@@ -2,13 +2,20 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.moderation.listScheduledActions
 
 /// List scheduled moderation actions with optional filtering
-public enum ToolsOzoneModerationListScheduledActions {
+public struct ToolsOzoneModerationListScheduledActions {
+
     public static let typeIdentifier = "tools.ozone.moderation.listScheduledActions"
 
-    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
+
+
+
+public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
         /// Filter actions scheduled to execute after this time
         public let startsAfter: ATProtocolDate?
         /// Filter actions scheduled to execute before this time
@@ -60,12 +67,12 @@ public enum ToolsOzoneModerationListScheduledActions {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            startsAfter = try container.decodeIfPresent(ATProtocolDate.self, forKey: "startsAfter", rejectingNull: strict)
-            endsBefore = try container.decodeIfPresent(ATProtocolDate.self, forKey: "endsBefore", rejectingNull: strict)
-            subjects = try container.decodeIfPresent([DID].self, forKey: "subjects", rejectingNull: strict)
-            statuses = try container.decode(_LexiconStringArray.self, forKey: "statuses").values
-            limit = try container.decodeIfPresent(Int.self, forKey: "limit", rejectingNull: strict)
-            cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+            self.startsAfter = try container.decodeIfPresent(ATProtocolDate.self, forKey: "startsAfter", rejectingNull: strict)
+            self.endsBefore = try container.decodeIfPresent(ATProtocolDate.self, forKey: "endsBefore", rejectingNull: strict)
+            self.subjects = try container.decodeIfPresent([DID].self, forKey: "subjects", rejectingNull: strict)
+            self.statuses = try container.decode(_LexiconStringArray.self, forKey: "statuses").values
+            self.limit = try container.decodeIfPresent(Int.self, forKey: "limit", rejectingNull: strict)
+            self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -74,45 +81,220 @@ public enum ToolsOzoneModerationListScheduledActions {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = startsAfter {
+            if let value = self.startsAfter {
                 try container.encode(value, forKey: .startsAfter)
             }
-            if let value = endsBefore {
+            if let value = self.endsBefore {
                 try container.encode(value, forKey: .endsBefore)
             }
-            if let value = subjects {
+            if let value = self.subjects {
                 try container.encode(value, forKey: .subjects)
             }
-            try container.encode(statuses, forKey: .statuses)
-            if let value = limit {
+            try container.encode(self.statuses, forKey: .statuses)
+            if let value = self.limit {
                 try container.encode(value, forKey: .limit)
             }
-            if let value = cursor {
+            if let value = self.cursor {
                 try container.encode(value, forKey: .cursor)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case startsAfter
+            case endsBefore
+            case subjects
+            case statuses
+            case limit
+            case cursor
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .startsAfter: "startsAfter"
+                case .endsBefore: "endsBefore"
+                case .subjects: "subjects"
+                case .statuses: "statuses"
+                case .limit: "limit"
+                case .cursor: "cursor"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "startsAfter": .startsAfter
+                case "endsBefore": .endsBefore
+                case "subjects": .subjects
+                case "statuses": .statuses
+                case "limit": .limit
+                case "cursor": .cursor
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_startsAfter: ATProtocolDate?
+                var _nc_endsBefore: ATProtocolDate?
+                var _nc_subjects: [DID]?
+                var _nc_statuses: [String]?
+                var _nc_limit: Int?
+                var _nc_cursor: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .startsAfter:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'startsAfter' must not be null"
+                                )
+                            }
+                            _nc_startsAfter = nil
+                        } else {
+                            _nc_startsAfter = try valueDecoder.decode(ATProtocolDate.self)
+                        }
+                    case .endsBefore:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'endsBefore' must not be null"
+                                )
+                            }
+                            _nc_endsBefore = nil
+                        } else {
+                            _nc_endsBefore = try valueDecoder.decode(ATProtocolDate.self)
+                        }
+                    case .subjects:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'subjects' must not be null"
+                                )
+                            }
+                            _nc_subjects = nil
+                        } else {
+                            _nc_subjects = try valueDecoder.decode([DID].self)
+                        }
+                    case .statuses:
+                        _nc_statuses = try valueDecoder.decode([String].self)
+                    case .limit:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'limit' must not be null"
+                                )
+                            }
+                            _nc_limit = nil
+                        } else {
+                            _nc_limit = try valueDecoder.decode(Int.self)
+                        }
+                    case .cursor:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'cursor' must not be null"
+                                )
+                            }
+                            _nc_cursor = nil
+                        } else {
+                            _nc_cursor = try valueDecoder.decode(String.self)
+                        }
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_statuses else {
+                    throw CodingError.keyNotFound(
+                        "statuses",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    startsAfter: _nc_startsAfter,
+                    endsBefore: _nc_endsBefore,
+                    subjects: _nc_subjects,
+                    statuses: _nc_statuses,
+                    limit: _nc_limit,
+                    cursor: _nc_cursor
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                if let value = self.startsAfter {
+                    try d.encode(field: _NewCodableFields.startsAfter, value: value)
+                }
+                if let value = self.endsBefore {
+                    try d.encode(field: _NewCodableFields.endsBefore, value: value)
+                }
+                if let value = self.subjects {
+                    try d.encode(field: _NewCodableFields.subjects, value: value)
+                }
+                try d.encode(field: _NewCodableFields.statuses, value: self.statuses)
+                if let value = self.limit {
+                    try d.encode(field: _NewCodableFields.limit, value: value)
+                }
+                if let value = self.cursor {
+                    try d.encode(field: _NewCodableFields.cursor, value: value)
+                }
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
             }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 6)
-            if let value = startsAfter {
+            if let value = self.startsAfter {
                 let startsAfterValue = try value.toCBORValue()
                 map.append(key: "startsAfter", value: startsAfterValue)
             }
-            if let value = endsBefore {
+            if let value = self.endsBefore {
                 let endsBeforeValue = try value.toCBORValue()
                 map.append(key: "endsBefore", value: endsBeforeValue)
             }
-            if let value = subjects {
+            if let value = self.subjects {
                 let subjectsValue = try value.toCBORValue()
                 map.append(key: "subjects", value: subjectsValue)
             }
-            let statusesValue = try statuses.toCBORValue()
+            let statusesValue = try self.statuses.toCBORValue()
             map.append(key: "statuses", value: statusesValue)
-            if let value = limit {
+            if let value = self.limit {
                 let limitValue = try value.toCBORValue()
                 map.append(key: "limit", value: limitValue)
             }
-            if let value = cursor {
+            if let value = self.cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
@@ -130,6 +312,7 @@ public enum ToolsOzoneModerationListScheduledActions {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let actions: [ToolsOzoneModerationDefs.ScheduledActionView]
         /// Cursor for next page of results
         public let cursor: String?
@@ -164,13 +347,13 @@ public enum ToolsOzoneModerationListScheduledActions {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            actions = try container.decode([ToolsOzoneModerationDefs.ScheduledActionView].self, forKey: "actions")
+            self.actions = try container.decode([ToolsOzoneModerationDefs.ScheduledActionView].self, forKey: "actions")
             do {
-                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+                self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
-                cursor = nil
+                self.cursor = nil
             }
         }
 
@@ -180,17 +363,121 @@ public enum ToolsOzoneModerationListScheduledActions {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(actions, forKey: .actions)
-            if let value = cursor {
+            try container.encode(self.actions, forKey: .actions)
+            if let value = self.cursor {
                 try container.encode(value, forKey: .cursor)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case actions
+            case cursor
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .actions: "actions"
+                case .cursor: "cursor"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "actions": .actions
+                case "cursor": .cursor
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_actions: [ToolsOzoneModerationDefs.ScheduledActionView]?
+                var _nc_cursor: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .actions:
+                        _nc_actions = try valueDecoder.decode([ToolsOzoneModerationDefs.ScheduledActionView].self)
+                    case .cursor:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'cursor' must not be null"
+                                )
+                            }
+                            _nc_cursor = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(val):
+                                _nc_cursor = val
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
+                                _nc_cursor = nil
+                            }
+                        }
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_actions else {
+                    throw CodingError.keyNotFound(
+                        "actions",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    actions: _nc_actions,
+                    cursor: _nc_cursor
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.actions, value: self.actions)
+                if let value = self.cursor {
+                    try d.encode(field: _NewCodableFields.cursor, value: value)
+                }
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
             }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let actionsValue = try actions.toCBORValue()
+            let actionsValue = try self.actions.toCBORValue()
             map.append(key: "actions", value: actionsValue)
-            if let value = cursor {
+            if let value = self.cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
@@ -202,33 +489,55 @@ public enum ToolsOzoneModerationListScheduledActions {
             case cursor
         }
     }
+
+
+
+
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Moderation {
+extension ATProtoClient.Tools.Ozone.Moderation {
     // MARK: - listScheduledActions
-
     /// List scheduled moderation actions with optional filtering
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func listScheduledActions(
+    public func listScheduledActions(
+        
         input: ToolsOzoneModerationListScheduledActions.Input
-
+        
     ) async throws -> (responseCode: Int, data: ToolsOzoneModerationListScheduledActions.Output?) {
         let endpoint = "tools.ozone.moderation.listScheduledActions"
-
+        
         var headers: [String: String] = [:]
-
+        
         headers["Content-Type"] = "application/json"
-
+        
+        
+        
         headers["Accept"] = "application/json"
+        
 
-        let requestData: Data? = try JSONEncoder().encode(input)
-
+        
+        let requestData: Data?
+        
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            requestData = try PetrelJSON.encodeNewCodable(input)
+        } else {
+            requestData = try JSONEncoder().encode(input)
+        }
+        
+        
+        
         let queryItems: [URLQueryItem]? = nil
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -243,10 +552,12 @@ public extension ATProtoClient.Tools.Ozone.Moderation {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -254,12 +565,29 @@ public extension ATProtoClient.Tools.Ozone.Moderation {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneModerationListScheduledActions.Output.self, from: responseData)
+            let decodedData: ToolsOzoneModerationListScheduledActions.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneModerationListScheduledActions.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneModerationListScheduledActions.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneModerationListScheduledActions.Input: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneModerationListScheduledActions.Output: _LexiconObjectNewCodable {}

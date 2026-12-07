@@ -2,13 +2,18 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.setting.defs
 
-public enum ToolsOzoneSettingDefs {
+public struct ToolsOzoneSettingDefs {
+
     public static let typeIdentifier = "tools.ozone.setting.defs"
 
-    public struct Option: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-        public static let typeIdentifier = "tools.ozone.setting.defs#option"
+
+
+
+        public struct Option: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+            public static let typeIdentifier = "tools.ozone.setting.defs#option"
 
         public let key: NSID
         public let did: DID
@@ -23,7 +28,7 @@ public enum ToolsOzoneSettingDefs {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
-        private let wireTypeTag: String?
+        @usableFromInline internal let wireTypeTag: String?
 
         public init(
             key: NSID,
@@ -52,6 +57,35 @@ public enum ToolsOzoneSettingDefs {
             wireTypeTag = nil
         }
 
+        @usableFromInline
+        internal init(
+            key: NSID,
+            did: DID,
+            value: ATProtocolValueContainer,
+            description: String?,
+            createdAt: ATProtocolDate?,
+            updatedAt: ATProtocolDate?,
+            managerRole: String?,
+            scope: String,
+            createdBy: DID,
+            lastUpdatedBy: DID,
+            extraFields: [String: ATProtocolValueContainer],
+            _wireTypeTag: String?
+        ) {
+            self.key = key
+            self.did = did
+            self.value = value
+            self.description = description
+            self.createdAt = createdAt
+            self.updatedAt = updatedAt
+            self.managerRole = managerRole
+            self.scope = scope
+            self.createdBy = createdBy
+            self.lastUpdatedBy = lastUpdatedBy
+            self.extraFields = extraFields
+            wireTypeTag = _wireTypeTag
+        }
+
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -75,45 +109,45 @@ public enum ToolsOzoneSettingDefs {
             hidingTypeTag: Bool
         ) throws {
             var malformedFields: Swift.Set<String> = []
-            key = try container.decode(NSID.self, forKey: "key")
-            did = try container.decode(DID.self, forKey: "did")
-            value = try container.decode(ATProtocolValueContainer.self, forKey: "value")
+            self.key = try container.decode(NSID.self, forKey: "key")
+            self.did = try container.decode(DID.self, forKey: "did")
+            self.value = try container.decode(ATProtocolValueContainer.self, forKey: "value")
             do {
-                description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
+                self.description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("description", error)
-                description = nil
+                self.description = nil
                 malformedFields.insert("description")
             }
             do {
-                createdAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "createdAt", rejectingNull: strict)
+                self.createdAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "createdAt", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("createdAt", error)
-                createdAt = nil
+                self.createdAt = nil
                 malformedFields.insert("createdAt")
             }
             do {
-                updatedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "updatedAt", rejectingNull: strict)
+                self.updatedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "updatedAt", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("updatedAt", error)
-                updatedAt = nil
+                self.updatedAt = nil
                 malformedFields.insert("updatedAt")
             }
             do {
-                managerRole = try container.decodeIfPresent(String.self, forKey: "managerRole", rejectingNull: strict)
+                self.managerRole = try container.decodeIfPresent(String.self, forKey: "managerRole", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("managerRole", error)
-                managerRole = nil
+                self.managerRole = nil
                 malformedFields.insert("managerRole")
             }
-            scope = try container.decode(String.self, forKey: "scope")
-            createdBy = try container.decode(DID.self, forKey: "createdBy")
-            lastUpdatedBy = try container.decode(DID.self, forKey: "lastUpdatedBy")
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            self.scope = try container.decode(String.self, forKey: "scope")
+            self.createdBy = try container.decode(DID.self, forKey: "createdBy")
+            self.lastUpdatedBy = try container.decode(DID.self, forKey: "lastUpdatedBy")
+            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -123,24 +157,24 @@ public enum ToolsOzoneSettingDefs {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(key, forKey: .key)
-            try container.encode(did, forKey: .did)
-            try container.encode(value, forKey: .value)
-            if let value = description {
+            try container.encode(self.key, forKey: .key)
+            try container.encode(self.did, forKey: .did)
+            try container.encode(self.value, forKey: .value)
+            if let value = self.description {
                 try container.encode(value, forKey: .description)
             }
-            if let value = createdAt {
+            if let value = self.createdAt {
                 try container.encode(value, forKey: .createdAt)
             }
-            if let value = updatedAt {
+            if let value = self.updatedAt {
                 try container.encode(value, forKey: .updatedAt)
             }
-            if let value = managerRole {
+            if let value = self.managerRole {
                 try container.encode(value, forKey: .managerRole)
             }
-            try container.encode(scope, forKey: .scope)
-            try container.encode(createdBy, forKey: .createdBy)
-            try container.encode(lastUpdatedBy, forKey: .lastUpdatedBy)
+            try container.encode(self.scope, forKey: .scope)
+            try container.encode(self.createdBy, forKey: .createdBy)
+            try container.encode(self.lastUpdatedBy, forKey: .lastUpdatedBy)
             if !extraFields.isEmpty {
                 try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
@@ -149,33 +183,346 @@ public enum ToolsOzoneSettingDefs {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case key
+            case did
+            case value
+            case description
+            case createdAt
+            case updatedAt
+            case managerRole
+            case scope
+            case createdBy
+            case lastUpdatedBy
+            case _petrelDollarType
+            case _petrelUnknown(String)
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .key: "key"
+                case .did: "did"
+                case .value: "value"
+                case .description: "description"
+                case .createdAt: "createdAt"
+                case .updatedAt: "updatedAt"
+                case .managerRole: "managerRole"
+                case .scope: "scope"
+                case .createdBy: "createdBy"
+                case .lastUpdatedBy: "lastUpdatedBy"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "key": .key
+                case "did": .did
+                case "value": .value
+                case "description": .description
+                case "createdAt": .createdAt
+                case "updatedAt": .updatedAt
+                case "managerRole": .managerRole
+                case "scope": .scope
+                case "createdBy": .createdBy
+                case "lastUpdatedBy": .lastUpdatedBy
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown(String(copying: key))
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_key: NSID?
+                var _nc_did: DID?
+                var _nc_value: ATProtocolValueContainer?
+                var _nc_description: String?
+                var _nc_createdAt: ATProtocolDate?
+                var _nc_updatedAt: ATProtocolDate?
+                var _nc_managerRole: String?
+                var _nc_scope: String?
+                var _nc_createdBy: DID?
+                var _nc_lastUpdatedBy: DID?
+                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncWireTypeTag: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .key:
+                        _nc_key = try valueDecoder.decode(NSID.self)
+                    case .did:
+                        _nc_did = try valueDecoder.decode(DID.self)
+                    case .value:
+                        _nc_value = try valueDecoder.decode(ATProtocolValueContainer.self)
+                    case .description:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'description' must not be null"
+                                )
+                            }
+                            _nc_description = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(val):
+                                _nc_description = val
+                                _ncExtraFields.removeValue(forKey: "description")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("description", err)
+                                _nc_description = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["description"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .createdAt:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'createdAt' must not be null"
+                                )
+                            }
+                            _nc_createdAt = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(ATProtocolDate.self)
+                            }) {
+                            case let .success(val):
+                                _nc_createdAt = val
+                                _ncExtraFields.removeValue(forKey: "createdAt")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("createdAt", err)
+                                _nc_createdAt = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["createdAt"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .updatedAt:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'updatedAt' must not be null"
+                                )
+                            }
+                            _nc_updatedAt = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(ATProtocolDate.self)
+                            }) {
+                            case let .success(val):
+                                _nc_updatedAt = val
+                                _ncExtraFields.removeValue(forKey: "updatedAt")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("updatedAt", err)
+                                _nc_updatedAt = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["updatedAt"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .managerRole:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'managerRole' must not be null"
+                                )
+                            }
+                            _nc_managerRole = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(val):
+                                _nc_managerRole = val
+                                _ncExtraFields.removeValue(forKey: "managerRole")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("managerRole", err)
+                                _nc_managerRole = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["managerRole"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .scope:
+                        _nc_scope = try valueDecoder.decode(String.self)
+                    case .createdBy:
+                        _nc_createdBy = try valueDecoder.decode(DID.self)
+                    case .lastUpdatedBy:
+                        _nc_lastUpdatedBy = try valueDecoder.decode(DID.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(tag):
+                                _ncWireTypeTag = tag
+                            case .failure:
+                                _PetrelPureDecodeScope.markImpure()
+                            }
+                        }
+                    case let ._petrelUnknown(key):
+                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
+                guard let _nc_key else {
+                    throw CodingError.keyNotFound(
+                        "key",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_did else {
+                    throw CodingError.keyNotFound(
+                        "did",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_value else {
+                    throw CodingError.keyNotFound(
+                        "value",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_scope else {
+                    throw CodingError.keyNotFound(
+                        "scope",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_createdBy else {
+                    throw CodingError.keyNotFound(
+                        "createdBy",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_lastUpdatedBy else {
+                    throw CodingError.keyNotFound(
+                        "lastUpdatedBy",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    key: _nc_key,
+                    did: _nc_did,
+                    value: _nc_value,
+                    description: _nc_description,
+                    createdAt: _nc_createdAt,
+                    updatedAt: _nc_updatedAt,
+                    managerRole: _nc_managerRole,
+                    scope: _nc_scope,
+                    createdBy: _nc_createdBy,
+                    lastUpdatedBy: _nc_lastUpdatedBy,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.key, value: self.key)
+                try d.encode(field: _NewCodableFields.did, value: self.did)
+                try d.encode(field: _NewCodableFields.value, value: self.value)
+                if let value = self.description {
+                    try d.encode(field: _NewCodableFields.description, value: value)
+                }
+                if let value = self.createdAt {
+                    try d.encode(field: _NewCodableFields.createdAt, value: value)
+                }
+                if let value = self.updatedAt {
+                    try d.encode(field: _NewCodableFields.updatedAt, value: value)
+                }
+                if let value = self.managerRole {
+                    try d.encode(field: _NewCodableFields.managerRole, value: value)
+                }
+                try d.encode(field: _NewCodableFields.scope, value: self.scope)
+                try d.encode(field: _NewCodableFields.createdBy, value: self.createdBy)
+                try d.encode(field: _NewCodableFields.lastUpdatedBy, value: self.lastUpdatedBy)
+                if !extraFields.isEmpty {
+                    for (key, value) in extraFields {
+                        if hasValue(forField: key) { continue }
+                        try d.encode(key: key, value: value)
+                    }
+                }
+                if let tag = typeTag ?? wireTypeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                }
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(key)
-            hasher.combine(did)
-            hasher.combine(value)
-            if let value = description {
+            hasher.combine(self.key)
+            hasher.combine(self.did)
+            hasher.combine(self.value)
+            if let value = self.description {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = createdAt {
+            if let value = self.createdAt {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = updatedAt {
+            if let value = self.updatedAt {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = managerRole {
+            if let value = self.managerRole {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            hasher.combine(scope)
-            hasher.combine(createdBy)
-            hasher.combine(lastUpdatedBy)
+            hasher.combine(self.scope)
+            hasher.combine(self.createdBy)
+            hasher.combine(self.lastUpdatedBy)
             hasher.combine(extraFields)
         }
 
@@ -220,33 +567,33 @@ public enum ToolsOzoneSettingDefs {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 10)
-            let keyValue = try key.toCBORValue()
+            let keyValue = try self.key.toCBORValue()
             map.append(key: "key", value: keyValue)
-            let didValue = try did.toCBORValue()
+            let didValue = try self.did.toCBORValue()
             map.append(key: "did", value: didValue)
-            let valueValue = try value.toCBORValue()
+            let valueValue = try self.value.toCBORValue()
             map.append(key: "value", value: valueValue)
-            if let value = description {
+            if let value = self.description {
                 let descriptionValue = try value.toCBORValue()
                 map.append(key: "description", value: descriptionValue)
             }
-            if let value = createdAt {
+            if let value = self.createdAt {
                 let createdAtValue = try value.toCBORValue()
                 map.append(key: "createdAt", value: createdAtValue)
             }
-            if let value = updatedAt {
+            if let value = self.updatedAt {
                 let updatedAtValue = try value.toCBORValue()
                 map.append(key: "updatedAt", value: updatedAtValue)
             }
-            if let value = managerRole {
+            if let value = self.managerRole {
                 let managerRoleValue = try value.toCBORValue()
                 map.append(key: "managerRole", value: managerRoleValue)
             }
-            let scopeValue = try scope.toCBORValue()
+            let scopeValue = try self.scope.toCBORValue()
             map.append(key: "scope", value: scopeValue)
-            let createdByValue = try createdBy.toCBORValue()
+            let createdByValue = try self.createdBy.toCBORValue()
             map.append(key: "createdBy", value: createdByValue)
-            let lastUpdatedByValue = try lastUpdatedBy.toCBORValue()
+            let lastUpdatedByValue = try self.lastUpdatedBy.toCBORValue()
             map.append(key: "lastUpdatedBy", value: lastUpdatedByValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
@@ -258,15 +605,16 @@ public enum ToolsOzoneSettingDefs {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        private func hasValue(forField name: String) -> Bool {
+        @usableFromInline
+        internal func hasValue(forField name: String) -> Bool {
             switch name {
             case "key": return true
             case "did": return true
             case "value": return true
-            case "description": return description != nil
-            case "createdAt": return createdAt != nil
-            case "updatedAt": return updatedAt != nil
-            case "managerRole": return managerRole != nil
+            case "description": return self.description != nil
+            case "createdAt": return self.createdAt != nil
+            case "updatedAt": return self.updatedAt != nil
+            case "managerRole": return self.managerRole != nil
             case "scope": return true
             case "createdBy": return true
             case "lastUpdatedBy": return true
@@ -287,5 +635,22 @@ public enum ToolsOzoneSettingDefs {
             case createdBy
             case lastUpdatedBy
         }
-    }
+        }
+
+
+
+
+
+
+
+
+
+
 }
+
+
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneSettingDefs.Option: _LexiconObjectNewCodable {}

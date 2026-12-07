@@ -2,11 +2,16 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.setting.listOptions
 
 /// List settings with optional filtering
-public enum ToolsOzoneSettingListOptions {
+public struct ToolsOzoneSettingListOptions {
+
     public static let typeIdentifier = "tools.ozone.setting.listOptions"
+
+
+
 
     public struct Parameters: Parametrizable {
         public let limit: Int?
@@ -14,23 +19,26 @@ public enum ToolsOzoneSettingListOptions {
         public let scope: String?
         public let prefix: String?
         public let keys: [NSID]?
-
+        
         public init(
-            limit: Int? = 50,
-            cursor: String? = nil,
-            scope: String? = "instance",
-            prefix: String? = nil,
+            limit: Int? = 50, 
+            cursor: String? = nil, 
+            scope: String? = "instance", 
+            prefix: String? = nil, 
             keys: [NSID]? = nil
-        ) {
+            ) {
             self.limit = limit
             self.cursor = cursor
             self.scope = scope
             self.prefix = prefix
             self.keys = keys
+            
         }
     }
 
+
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let cursor: String?
         public let options: [ToolsOzoneSettingDefs.Option]
 
@@ -65,13 +73,13 @@ public enum ToolsOzoneSettingListOptions {
             hidingTypeTag _: Bool
         ) throws {
             do {
-                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+                self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
-                cursor = nil
+                self.cursor = nil
             }
-            options = try container.decode([ToolsOzoneSettingDefs.Option].self, forKey: "options")
+            self.options = try container.decode([ToolsOzoneSettingDefs.Option].self, forKey: "options")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -80,19 +88,123 @@ public enum ToolsOzoneSettingListOptions {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = cursor {
+            if let value = self.cursor {
                 try container.encode(value, forKey: .cursor)
             }
-            try container.encode(options, forKey: .options)
+            try container.encode(self.options, forKey: .options)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case cursor
+            case options
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .cursor: "cursor"
+                case .options: "options"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "cursor": .cursor
+                case "options": .options
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_cursor: String?
+                var _nc_options: [ToolsOzoneSettingDefs.Option]?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .cursor:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'cursor' must not be null"
+                                )
+                            }
+                            _nc_cursor = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(val):
+                                _nc_cursor = val
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
+                                _nc_cursor = nil
+                            }
+                        }
+                    case .options:
+                        _nc_options = try valueDecoder.decode([ToolsOzoneSettingDefs.Option].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_options else {
+                    throw CodingError.keyNotFound(
+                        "options",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    cursor: _nc_cursor,
+                    options: _nc_options
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                if let value = self.cursor {
+                    try d.encode(field: _NewCodableFields.cursor, value: value)
+                }
+                try d.encode(field: _NewCodableFields.options, value: self.options)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            if let value = cursor {
+            if let value = self.cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
-            let optionsValue = try options.toCBORValue()
+            let optionsValue = try self.options.toCBORValue()
             map.append(key: "options", value: optionsValue)
             return map
         }
@@ -102,21 +214,31 @@ public enum ToolsOzoneSettingListOptions {
             case options
         }
     }
+
+
+
+
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Setting {
-    // MARK: - listOptions
 
+
+extension ATProtoClient.Tools.Ozone.Setting {
+    // MARK: - listOptions
     /// List settings with optional filtering
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func listOptions(input: ToolsOzoneSettingListOptions.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneSettingListOptions.Output?) {
+    public func listOptions(input: ToolsOzoneSettingListOptions.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneSettingListOptions.Output?) {
         let endpoint = "tools.ozone.setting.listOptions"
 
+        
         let queryItems = input.asQueryItems()
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -131,10 +253,12 @@ public extension ATProtoClient.Tools.Ozone.Setting {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -142,15 +266,26 @@ public extension ATProtoClient.Tools.Ozone.Setting {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneSettingListOptions.Output.self, from: responseData)
+            let decodedData: ToolsOzoneSettingListOptions.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneSettingListOptions.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneSettingListOptions.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
 
 extension ToolsOzoneSettingListOptions.Parameters: XRPCCursorPaginatedParameters {
     public func withCursor(_ cursor: String?) -> Self {
@@ -159,3 +294,8 @@ extension ToolsOzoneSettingListOptions.Parameters: XRPCCursorPaginatedParameters
 }
 
 extension ToolsOzoneSettingListOptions.Output: XRPCCursorPaginatedOutput {}
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneSettingListOptions.Output: _LexiconObjectNewCodable {}

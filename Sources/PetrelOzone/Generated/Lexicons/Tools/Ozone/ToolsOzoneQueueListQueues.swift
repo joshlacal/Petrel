@@ -2,11 +2,16 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.queue.listQueues
 
 /// List all configured moderation queues with statistics.
-public enum ToolsOzoneQueueListQueues {
+public struct ToolsOzoneQueueListQueues {
+
     public static let typeIdentifier = "tools.ozone.queue.listQueues"
+
+
+
 
     public struct Parameters: Parametrizable {
         public let enabled: Bool?
@@ -15,25 +20,28 @@ public enum ToolsOzoneQueueListQueues {
         public let reportTypes: [String]?
         public let limit: Int?
         public let cursor: String?
-
+        
         public init(
-            enabled: Bool? = nil,
-            subjectType: String? = nil,
-            collection: String? = nil,
-            reportTypes: [String]? = nil,
-            limit: Int? = 50,
+            enabled: Bool? = nil, 
+            subjectType: String? = nil, 
+            collection: String? = nil, 
+            reportTypes: [String]? = nil, 
+            limit: Int? = 50, 
             cursor: String? = nil
-        ) {
+            ) {
             self.enabled = enabled
             self.subjectType = subjectType
             self.collection = collection
             self.reportTypes = reportTypes
             self.limit = limit
             self.cursor = cursor
+            
         }
     }
 
+
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let cursor: String?
         public let queues: [ToolsOzoneQueueDefs.QueueView]
 
@@ -68,13 +76,13 @@ public enum ToolsOzoneQueueListQueues {
             hidingTypeTag _: Bool
         ) throws {
             do {
-                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+                self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
-                cursor = nil
+                self.cursor = nil
             }
-            queues = try container.decode([ToolsOzoneQueueDefs.QueueView].self, forKey: "queues")
+            self.queues = try container.decode([ToolsOzoneQueueDefs.QueueView].self, forKey: "queues")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -83,19 +91,123 @@ public enum ToolsOzoneQueueListQueues {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = cursor {
+            if let value = self.cursor {
                 try container.encode(value, forKey: .cursor)
             }
-            try container.encode(queues, forKey: .queues)
+            try container.encode(self.queues, forKey: .queues)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case cursor
+            case queues
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .cursor: "cursor"
+                case .queues: "queues"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "cursor": .cursor
+                case "queues": .queues
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_cursor: String?
+                var _nc_queues: [ToolsOzoneQueueDefs.QueueView]?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .cursor:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'cursor' must not be null"
+                                )
+                            }
+                            _nc_cursor = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(val):
+                                _nc_cursor = val
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
+                                _nc_cursor = nil
+                            }
+                        }
+                    case .queues:
+                        _nc_queues = try valueDecoder.decode([ToolsOzoneQueueDefs.QueueView].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_queues else {
+                    throw CodingError.keyNotFound(
+                        "queues",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    cursor: _nc_cursor,
+                    queues: _nc_queues
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                if let value = self.cursor {
+                    try d.encode(field: _NewCodableFields.cursor, value: value)
+                }
+                try d.encode(field: _NewCodableFields.queues, value: self.queues)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            if let value = cursor {
+            if let value = self.cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
-            let queuesValue = try queues.toCBORValue()
+            let queuesValue = try self.queues.toCBORValue()
             map.append(key: "queues", value: queuesValue)
             return map
         }
@@ -105,21 +217,31 @@ public enum ToolsOzoneQueueListQueues {
             case queues
         }
     }
+
+
+
+
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Queue {
-    // MARK: - listQueues
 
+
+extension ATProtoClient.Tools.Ozone.Queue {
+    // MARK: - listQueues
     /// List all configured moderation queues with statistics.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func listQueues(input: ToolsOzoneQueueListQueues.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneQueueListQueues.Output?) {
+    public func listQueues(input: ToolsOzoneQueueListQueues.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneQueueListQueues.Output?) {
         let endpoint = "tools.ozone.queue.listQueues"
 
+        
         let queryItems = input.asQueryItems()
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -134,10 +256,12 @@ public extension ATProtoClient.Tools.Ozone.Queue {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -145,15 +269,26 @@ public extension ATProtoClient.Tools.Ozone.Queue {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneQueueListQueues.Output.self, from: responseData)
+            let decodedData: ToolsOzoneQueueListQueues.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneQueueListQueues.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneQueueListQueues.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
 
 extension ToolsOzoneQueueListQueues.Parameters: XRPCCursorPaginatedParameters {
     public func withCursor(_ cursor: String?) -> Self {
@@ -162,3 +297,8 @@ extension ToolsOzoneQueueListQueues.Parameters: XRPCCursorPaginatedParameters {
 }
 
 extension ToolsOzoneQueueListQueues.Output: XRPCCursorPaginatedOutput {}
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneQueueListQueues.Output: _LexiconObjectNewCodable {}

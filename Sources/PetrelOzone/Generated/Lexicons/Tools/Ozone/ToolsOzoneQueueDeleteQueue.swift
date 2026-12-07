@@ -2,13 +2,20 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.queue.deleteQueue
 
 /// Delete a moderation queue. Optionally migrate reports to another queue.
-public enum ToolsOzoneQueueDeleteQueue {
+public struct ToolsOzoneQueueDeleteQueue {
+
     public static let typeIdentifier = "tools.ozone.queue.deleteQueue"
 
-    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
+
+
+
+public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
         /// ID of the queue to delete
         public let queueId: Int
         /// Optional: migrate all reports to this queue. If not specified, reports will be set to unassigned (-1).
@@ -44,8 +51,8 @@ public enum ToolsOzoneQueueDeleteQueue {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            queueId = try container.decode(Int.self, forKey: "queueId")
-            migrateToQueueId = try container.decodeIfPresent(Int.self, forKey: "migrateToQueueId", rejectingNull: strict)
+            self.queueId = try container.decode(Int.self, forKey: "queueId")
+            self.migrateToQueueId = try container.decodeIfPresent(Int.self, forKey: "migrateToQueueId", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -54,17 +61,112 @@ public enum ToolsOzoneQueueDeleteQueue {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(queueId, forKey: .queueId)
-            if let value = migrateToQueueId {
+            try container.encode(self.queueId, forKey: .queueId)
+            if let value = self.migrateToQueueId {
                 try container.encode(value, forKey: .migrateToQueueId)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case queueId
+            case migrateToQueueId
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .queueId: "queueId"
+                case .migrateToQueueId: "migrateToQueueId"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "queueId": .queueId
+                case "migrateToQueueId": .migrateToQueueId
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_queueId: Int?
+                var _nc_migrateToQueueId: Int?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .queueId:
+                        _nc_queueId = try valueDecoder.decode(Int.self)
+                    case .migrateToQueueId:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'migrateToQueueId' must not be null"
+                                )
+                            }
+                            _nc_migrateToQueueId = nil
+                        } else {
+                            _nc_migrateToQueueId = try valueDecoder.decode(Int.self)
+                        }
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_queueId else {
+                    throw CodingError.keyNotFound(
+                        "queueId",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    queueId: _nc_queueId,
+                    migrateToQueueId: _nc_migrateToQueueId
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.queueId, value: self.queueId)
+                if let value = self.migrateToQueueId {
+                    try d.encode(field: _NewCodableFields.migrateToQueueId, value: value)
+                }
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
             }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let queueIdValue = try queueId.toCBORValue()
+            let queueIdValue = try self.queueId.toCBORValue()
             map.append(key: "queueId", value: queueIdValue)
-            if let value = migrateToQueueId {
+            if let value = self.migrateToQueueId {
                 let migrateToQueueIdValue = try value.toCBORValue()
                 map.append(key: "migrateToQueueId", value: migrateToQueueIdValue)
             }
@@ -78,6 +180,7 @@ public enum ToolsOzoneQueueDeleteQueue {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let deleted: Bool
         /// Number of reports that were migrated (if migration occurred)
         public let reportsMigrated: Int?
@@ -112,13 +215,13 @@ public enum ToolsOzoneQueueDeleteQueue {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            deleted = try container.decode(Bool.self, forKey: "deleted")
+            self.deleted = try container.decode(Bool.self, forKey: "deleted")
             do {
-                reportsMigrated = try container.decodeIfPresent(Int.self, forKey: "reportsMigrated", rejectingNull: strict)
+                self.reportsMigrated = try container.decodeIfPresent(Int.self, forKey: "reportsMigrated", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("reportsMigrated", error)
-                reportsMigrated = nil
+                self.reportsMigrated = nil
             }
         }
 
@@ -128,17 +231,121 @@ public enum ToolsOzoneQueueDeleteQueue {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(deleted, forKey: .deleted)
-            if let value = reportsMigrated {
+            try container.encode(self.deleted, forKey: .deleted)
+            if let value = self.reportsMigrated {
                 try container.encode(value, forKey: .reportsMigrated)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case deleted
+            case reportsMigrated
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .deleted: "deleted"
+                case .reportsMigrated: "reportsMigrated"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "deleted": .deleted
+                case "reportsMigrated": .reportsMigrated
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_deleted: Bool?
+                var _nc_reportsMigrated: Int?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .deleted:
+                        _nc_deleted = try valueDecoder.decode(Bool.self)
+                    case .reportsMigrated:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'reportsMigrated' must not be null"
+                                )
+                            }
+                            _nc_reportsMigrated = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_reportsMigrated = val
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("reportsMigrated", err)
+                                _nc_reportsMigrated = nil
+                            }
+                        }
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_deleted else {
+                    throw CodingError.keyNotFound(
+                        "deleted",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    deleted: _nc_deleted,
+                    reportsMigrated: _nc_reportsMigrated
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.deleted, value: self.deleted)
+                if let value = self.reportsMigrated {
+                    try d.encode(field: _NewCodableFields.reportsMigrated, value: value)
+                }
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
             }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let deletedValue = try deleted.toCBORValue()
+            let deletedValue = try self.deleted.toCBORValue()
             map.append(key: "deleted", value: deletedValue)
-            if let value = reportsMigrated {
+            if let value = self.reportsMigrated {
                 let reportsMigratedValue = try value.toCBORValue()
                 map.append(key: "reportsMigrated", value: reportsMigratedValue)
             }
@@ -150,33 +357,55 @@ public enum ToolsOzoneQueueDeleteQueue {
             case reportsMigrated
         }
     }
+
+
+
+
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Queue {
+extension ATProtoClient.Tools.Ozone.Queue {
     // MARK: - deleteQueue
-
     /// Delete a moderation queue. Optionally migrate reports to another queue.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func deleteQueue(
+    public func deleteQueue(
+        
         input: ToolsOzoneQueueDeleteQueue.Input
-
+        
     ) async throws -> (responseCode: Int, data: ToolsOzoneQueueDeleteQueue.Output?) {
         let endpoint = "tools.ozone.queue.deleteQueue"
-
+        
         var headers: [String: String] = [:]
-
+        
         headers["Content-Type"] = "application/json"
-
+        
+        
+        
         headers["Accept"] = "application/json"
+        
 
-        let requestData: Data? = try JSONEncoder().encode(input)
-
+        
+        let requestData: Data?
+        
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            requestData = try PetrelJSON.encodeNewCodable(input)
+        } else {
+            requestData = try JSONEncoder().encode(input)
+        }
+        
+        
+        
         let queryItems: [URLQueryItem]? = nil
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -191,10 +420,12 @@ public extension ATProtoClient.Tools.Ozone.Queue {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -202,12 +433,29 @@ public extension ATProtoClient.Tools.Ozone.Queue {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneQueueDeleteQueue.Output.self, from: responseData)
+            let decodedData: ToolsOzoneQueueDeleteQueue.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneQueueDeleteQueue.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneQueueDeleteQueue.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneQueueDeleteQueue.Input: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneQueueDeleteQueue.Output: _LexiconObjectNewCodable {}

@@ -1763,18 +1763,7 @@ public actor NetworkService: NetworkServiceProtocol {
 
                     // 2. Check if it's specifically a 'use_dpop_nonce' error
                     var isNonceError = false
-                    // Attempt to decode the standard OAuth error response structure
-                    // Need to define OAuthErrorResponse struct or import it if defined elsewhere
-                    struct OAuthErrorResponse: Decodable {
-                        let error: String
-                        let errorDescription: String?
-                        enum CodingKeys: String, CodingKey {
-                            case error
-                            case errorDescription = "error_description"
-                        }
-                    }
-
-                    if let errorResponse = try? jsonDecoder.decode(OAuthErrorResponse.self, from: decompressedData),
+                    if let errorResponse = try? PetrelJSON.decode(OAuthErrorResponse.self, from: decompressedData),
                        errorResponse.error == "use_dpop_nonce"
                     {
                         isNonceError = true
@@ -2418,8 +2407,7 @@ public actor NetworkService: NetworkServiceProtocol {
     /// The lexicon `error` code of a proxied service's 401 when it is not about the
     /// account session; `nil` when the body is unparseable or names a session code.
     nonisolated static func serviceScopedUnauthorizedError(in data: Data) -> String? {
-        struct Body: Decodable { let error: String }
-        guard let code = try? JSONDecoder().decode(Body.self, from: data).error,
+        guard let code = try? PetrelJSON.decode(XRPCErrorBody.self, from: data).error,
               !code.isEmpty,
               !sessionScopedUnauthorizedCodes.contains(code)
         else { return nil }
@@ -2450,7 +2438,7 @@ public actor NetworkService: NetworkServiceProtocol {
         let (data, _) = try await request(urlRequest, additionalHeaders: additionalHeaders)
 
         do {
-            return try jsonDecoder.decode(T.self, from: data)
+            return try PetrelJSON.decode(T.self, from: data, fallback: jsonDecoder)
         } catch {
             // DIAGNOSTIC: Log raw response bytes to debug ANSI escape code issue
             let hexPrefix = data.prefix(40).map { String(format: "%02x", $0) }.joined(separator: " ")
@@ -2478,7 +2466,7 @@ public actor NetworkService: NetworkServiceProtocol {
     ) async throws -> T {
         var bodyData: Data? = nil
         if let body = body {
-            bodyData = try jsonEncoder.encode(body)
+            bodyData = try PetrelJSON.encode(body, fallback: jsonEncoder)
         }
 
         let urlRequest = try await createURLRequest(
@@ -2492,7 +2480,7 @@ public actor NetworkService: NetworkServiceProtocol {
         let (data, _) = try await request(urlRequest, additionalHeaders: additionalHeaders)
 
         do {
-            return try jsonDecoder.decode(T.self, from: data)
+            return try PetrelJSON.decode(T.self, from: data, fallback: jsonDecoder)
         } catch {
             // DIAGNOSTIC: Log raw response bytes to debug ANSI escape code issue
             let hexPrefix = data.prefix(40).map { String(format: "%02x", $0) }.joined(separator: " ")
@@ -3102,7 +3090,7 @@ public actor NetworkService: NetworkServiceProtocol {
             return nil
         }
         do {
-            return try jsonDecoder.decode(Message.self, from: decoded.jsonData)
+            return try PetrelJSON.decode(Message.self, from: decoded.jsonData, fallback: jsonDecoder)
         } catch {
             LogManager.logError("Failed to decode JSON payload (\(decoded.jsonData.count) bytes) for message type: \(decoded.messageType)")
             throw error

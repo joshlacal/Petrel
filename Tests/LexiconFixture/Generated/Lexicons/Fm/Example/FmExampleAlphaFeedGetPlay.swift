@@ -2,28 +2,34 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: fm.example.alpha.feed.getPlay
 
 /// A five-segment NSID.
-public enum FmExampleAlphaFeedGetPlay {
+public struct FmExampleAlphaFeedGetPlay {
+
     public static let typeIdentifier = "fm.example.alpha.feed.getPlay"
+
+
+
 
     public struct Parameters: Parametrizable {
         public let play: ATProtocolURI
         public let maxAge: Int?
         public let `default`: Bool?
         public let tags: [String]?
-
+        
         public init(
-            play: ATProtocolURI,
-            maxAge: Int? = nil,
-            default: Bool? = nil,
+            play: ATProtocolURI, 
+            maxAge: Int? = nil, 
+            `default`: Bool? = nil, 
             tags: [String]? = nil
-        ) {
+            ) {
             self.play = play
             self.maxAge = maxAge
-            self.default = `default`
+            self.`default` = `default`
             self.tags = tags
+            
         }
 
         /// Query parameter names that are not valid Swift identifiers, keyed by the
@@ -33,34 +39,43 @@ public enum FmExampleAlphaFeedGetPlay {
         }
     }
 
+
     public typealias Output = ComExampleWidgetDefs.Gadget
 
-    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-        /// No such play.
-        case playNotFound = "PlayNotFound"
-        public var description: String {
-            return rawValue
+
+        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+                /// No such play.
+                case playNotFound = "PlayNotFound"
+            public var description: String {
+                return self.rawValue
+            }
+
+            public var errorName: String {
+                return self.rawValue
+            }
         }
 
-        public var errorName: String {
-            return rawValue
-        }
-    }
+
+
+
+
 }
 
-public extension ATProtoClient.Fm.Example.Alpha.Feed {
-    // MARK: - getPlay
 
+
+extension ATProtoClient.Fm.Example.Alpha.Feed {
+    // MARK: - getPlay
     /// A five-segment NSID.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<FmExampleAlphaFeedGetPlay.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func getPlay(input: FmExampleAlphaFeedGetPlay.Parameters) async throws -> (responseCode: Int, data: FmExampleAlphaFeedGetPlay.Output?) {
+    public func getPlay(input: FmExampleAlphaFeedGetPlay.Parameters) async throws -> (responseCode: Int, data: FmExampleAlphaFeedGetPlay.Output?) {
         let endpoint = "fm.example.alpha.feed.getPlay"
 
+        
         let queryItems = input.asQueryItems()
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -75,10 +90,12 @@ public extension ATProtoClient.Fm.Example.Alpha.Feed {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: FmExampleAlphaFeedGetPlay.Error.self)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -86,12 +103,24 @@ public extension ATProtoClient.Fm.Example.Alpha.Feed {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(FmExampleAlphaFeedGetPlay.Output.self, from: responseData)
+            let decodedData: FmExampleAlphaFeedGetPlay.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(FmExampleAlphaFeedGetPlay.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(FmExampleAlphaFeedGetPlay.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+

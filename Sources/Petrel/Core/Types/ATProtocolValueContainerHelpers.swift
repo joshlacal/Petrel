@@ -1177,4 +1177,10 @@ public enum ATProtoDecoding {
         decoder.userInfo[.atprotoStrictDecoding] = true
         return decoder
     }
+
+    /// Decodes `type` in strict Lexicon mode using `swift-serialization` on OS 26+
+    /// (falling back to ``strictJSONDecoder()`` on earlier OS versions).
+    public static func decodeStrict<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+        try PetrelJSON.decodeStrict(type, from: data)
+    }
 }

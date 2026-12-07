@@ -2,11 +2,16 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.inbox.listActionedSubjects
 
 /// List subjects belonging to the authenticated account that have moderation actions from this moderation service.
-public enum ToolsOzoneInboxListActionedSubjects {
+public struct ToolsOzoneInboxListActionedSubjects {
+
     public static let typeIdentifier = "tools.ozone.inbox.listActionedSubjects"
+
+
+
 
     public struct Parameters: Parametrizable {
         public let did: DID?
@@ -15,25 +20,28 @@ public enum ToolsOzoneInboxListActionedSubjects {
         public let sortDirection: ParametersSortDirection?
         public let limit: Int?
         public let cursor: String?
-
+        
         public init(
-            did: DID? = nil,
-            filter: ParametersFilter? = .value_all,
-            sortField: ParametersSortField? = .value_updatedAt,
-            sortDirection: ParametersSortDirection? = .value_desc,
-            limit: Int? = 50,
+            did: DID? = nil, 
+            filter: ParametersFilter? = .value_all, 
+            sortField: ParametersSortField? = .value_updatedAt, 
+            sortDirection: ParametersSortDirection? = .value_desc, 
+            limit: Int? = 50, 
             cursor: String? = nil
-        ) {
+            ) {
             self.did = did
             self.filter = filter
             self.sortField = sortField
             self.sortDirection = sortDirection
             self.limit = limit
             self.cursor = cursor
+            
         }
     }
 
+
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let cursor: String?
         public let subjects: [ToolsOzoneInboxDefs.SubjectView]
 
@@ -68,13 +76,13 @@ public enum ToolsOzoneInboxListActionedSubjects {
             hidingTypeTag _: Bool
         ) throws {
             do {
-                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+                self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
-                cursor = nil
+                self.cursor = nil
             }
-            subjects = try container.decode([ToolsOzoneInboxDefs.SubjectView].self, forKey: "subjects")
+            self.subjects = try container.decode([ToolsOzoneInboxDefs.SubjectView].self, forKey: "subjects")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -83,19 +91,123 @@ public enum ToolsOzoneInboxListActionedSubjects {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = cursor {
+            if let value = self.cursor {
                 try container.encode(value, forKey: .cursor)
             }
-            try container.encode(subjects, forKey: .subjects)
+            try container.encode(self.subjects, forKey: .subjects)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case cursor
+            case subjects
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .cursor: "cursor"
+                case .subjects: "subjects"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "cursor": .cursor
+                case "subjects": .subjects
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_cursor: String?
+                var _nc_subjects: [ToolsOzoneInboxDefs.SubjectView]?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .cursor:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'cursor' must not be null"
+                                )
+                            }
+                            _nc_cursor = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(val):
+                                _nc_cursor = val
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
+                                _nc_cursor = nil
+                            }
+                        }
+                    case .subjects:
+                        _nc_subjects = try valueDecoder.decode([ToolsOzoneInboxDefs.SubjectView].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_subjects else {
+                    throw CodingError.keyNotFound(
+                        "subjects",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    cursor: _nc_cursor,
+                    subjects: _nc_subjects
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                if let value = self.cursor {
+                    try d.encode(field: _NewCodableFields.cursor, value: value)
+                }
+                try d.encode(field: _NewCodableFields.subjects, value: self.subjects)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            if let value = cursor {
+            if let value = self.cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
-            let subjectsValue = try subjects.toCBORValue()
+            let subjectsValue = try self.subjects.toCBORValue()
             map.append(key: "subjects", value: subjectsValue)
             return map
         }
@@ -106,209 +218,258 @@ public enum ToolsOzoneInboxListActionedSubjects {
         }
     }
 
-    /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
-    /// before this build knows it: such a value decodes as `.unknown` and is written back
-    /// unchanged, instead of failing the object that holds it.
-    public enum ParametersFilter: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
-        case value_all
-        case value_pending
-        case value_resolved
-        case value_unread
-        /// A value this build does not know (a newer peer added it), kept verbatim.
-        case unknown(String)
 
-        /// Never returns `nil`: a value this build does not know is `.unknown`. The
-        /// initializer stays failable to keep the shape of `RawRepresentable`.
-        public init?(rawValue: String) {
-            self = Self.parse(rawValue)
-        }
 
-        public var rawValue: String {
-            switch self {
-            case .value_all: return "all"
-            case .value_pending: return "pending"
-            case .value_resolved: return "resolved"
-            case .value_unread: return "unread"
-            case let .unknown(value): return value
-            }
-        }
 
-        private static func parse(_ value: String) -> Self {
-            switch value {
-            case "all": return .value_all
-            case "pending": return .value_pending
-            case "resolved": return .value_resolved
-            case "unread": return .value_unread
-            default: return .unknown(value)
-            }
-        }
 
-        public init(from decoder: Decoder) throws {
-            let container = try decoder.singleValueContainer()
-            self = try Self.parse(container.decode(String.self))
-        }
 
-        public func encode(to encoder: Encoder) throws {
-            var container = encoder.singleValueContainer()
-            try container.encode(rawValue)
-        }
 
-        /// Values are equal when their wire strings are, so `.unknown` holding a known
-        /// value equals that value's case.
-        public static func == (lhs: Self, rhs: Self) -> Bool {
-            lhs.rawValue == rhs.rawValue
-        }
+/// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
+/// before this build knows it: such a value decodes as `.unknown` and is written back
+/// unchanged, instead of failing the object that holds it.
+public enum ParametersFilter: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    case value_all
+    case value_pending
+    case value_resolved
+    case value_unread
+    /// A value this build does not know (a newer peer added it), kept verbatim.
+    case unknown(String)
 
-        public func hash(into hasher: inout Hasher) {
-            hasher.combine(rawValue)
-        }
+    /// Never returns `nil`: a value this build does not know is `.unknown`. The
+    /// initializer stays failable to keep the shape of `RawRepresentable`.
+    public init?(rawValue: String) {
+        self = Self.parse(rawValue)
+    }
 
-        public func isEqual(to other: any ATProtocolValue) -> Bool {
-            guard let otherValue = other as? ParametersFilter else { return false }
-            return self == otherValue
-        }
-
-        public func toCBORValue() throws -> Any {
-            return rawValue
+    public var rawValue: String {
+        switch self {
+        case .value_all: return "all"
+        case .value_pending: return "pending"
+        case .value_resolved: return "resolved"
+        case .value_unread: return "unread"
+        case let .unknown(value): return value
         }
     }
 
-    /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
-    /// before this build knows it: such a value decodes as `.unknown` and is written back
-    /// unchanged, instead of failing the object that holds it.
-    public enum ParametersSortField: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
-        case value_createdAt
-        case value_updatedAt
-        /// A value this build does not know (a newer peer added it), kept verbatim.
-        case unknown(String)
-
-        /// Never returns `nil`: a value this build does not know is `.unknown`. The
-        /// initializer stays failable to keep the shape of `RawRepresentable`.
-        public init?(rawValue: String) {
-            self = Self.parse(rawValue)
-        }
-
-        public var rawValue: String {
-            switch self {
-            case .value_createdAt: return "createdAt"
-            case .value_updatedAt: return "updatedAt"
-            case let .unknown(value): return value
-            }
-        }
-
-        private static func parse(_ value: String) -> Self {
-            switch value {
-            case "createdAt": return .value_createdAt
-            case "updatedAt": return .value_updatedAt
-            default: return .unknown(value)
-            }
-        }
-
-        public init(from decoder: Decoder) throws {
-            let container = try decoder.singleValueContainer()
-            self = try Self.parse(container.decode(String.self))
-        }
-
-        public func encode(to encoder: Encoder) throws {
-            var container = encoder.singleValueContainer()
-            try container.encode(rawValue)
-        }
-
-        /// Values are equal when their wire strings are, so `.unknown` holding a known
-        /// value equals that value's case.
-        public static func == (lhs: Self, rhs: Self) -> Bool {
-            lhs.rawValue == rhs.rawValue
-        }
-
-        public func hash(into hasher: inout Hasher) {
-            hasher.combine(rawValue)
-        }
-
-        public func isEqual(to other: any ATProtocolValue) -> Bool {
-            guard let otherValue = other as? ParametersSortField else { return false }
-            return self == otherValue
-        }
-
-        public func toCBORValue() throws -> Any {
-            return rawValue
+    @usableFromInline
+    internal static func parse(_ value: String) -> Self {
+        switch value {
+        case "all": return .value_all
+        case "pending": return .value_pending
+        case "resolved": return .value_resolved
+        case "unread": return .value_unread
+        default: return .unknown(value)
         }
     }
 
-    /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
-    /// before this build knows it: such a value decodes as `.unknown` and is written back
-    /// unchanged, instead of failing the object that holds it.
-    public enum ParametersSortDirection: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
-        case value_asc
-        case value_desc
-        /// A value this build does not know (a newer peer added it), kept verbatim.
-        case unknown(String)
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        self = try Self.parse(container.decode(String.self))
+    }
 
-        /// Never returns `nil`: a value this build does not know is `.unknown`. The
-        /// initializer stays failable to keep the shape of `RawRepresentable`.
-        public init?(rawValue: String) {
-            self = Self.parse(rawValue)
-        }
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
 
-        public var rawValue: String {
-            switch self {
-            case .value_asc: return "asc"
-            case .value_desc: return "desc"
-            case let .unknown(value): return value
-            }
-        }
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ParametersFilter {
+        Self.parse(try decoder.decode(String.self))
+    }
 
-        private static func parse(_ value: String) -> Self {
-            switch value {
-            case "asc": return .value_asc
-            case "desc": return .value_desc
-            default: return .unknown(value)
-            }
-        }
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeString(rawValue)
+    }
 
-        public init(from decoder: Decoder) throws {
-            let container = try decoder.singleValueContainer()
-            self = try Self.parse(container.decode(String.self))
-        }
+    /// Values are equal when their wire strings are, so `.unknown` holding a known
+    /// value equals that value's case.
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.rawValue == rhs.rawValue
+    }
 
-        public func encode(to encoder: Encoder) throws {
-            var container = encoder.singleValueContainer()
-            try container.encode(rawValue)
-        }
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(rawValue)
+    }
 
-        /// Values are equal when their wire strings are, so `.unknown` holding a known
-        /// value equals that value's case.
-        public static func == (lhs: Self, rhs: Self) -> Bool {
-            lhs.rawValue == rhs.rawValue
-        }
+    public func isEqual(to other: any ATProtocolValue) -> Bool {
+        guard let otherValue = other as? ParametersFilter else { return false }
+        return self == otherValue
+    }
 
-        public func hash(into hasher: inout Hasher) {
-            hasher.combine(rawValue)
-        }
-
-        public func isEqual(to other: any ATProtocolValue) -> Bool {
-            guard let otherValue = other as? ParametersSortDirection else { return false }
-            return self == otherValue
-        }
-
-        public func toCBORValue() throws -> Any {
-            return rawValue
-        }
+    public func toCBORValue() throws -> Any {
+        return rawValue
     }
 }
 
-public extension ATProtoClient.Tools.Ozone.Inbox {
-    // MARK: - listActionedSubjects
+/// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
+/// before this build knows it: such a value decodes as `.unknown` and is written back
+/// unchanged, instead of failing the object that holds it.
+public enum ParametersSortField: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    case value_createdAt
+    case value_updatedAt
+    /// A value this build does not know (a newer peer added it), kept verbatim.
+    case unknown(String)
 
+    /// Never returns `nil`: a value this build does not know is `.unknown`. The
+    /// initializer stays failable to keep the shape of `RawRepresentable`.
+    public init?(rawValue: String) {
+        self = Self.parse(rawValue)
+    }
+
+    public var rawValue: String {
+        switch self {
+        case .value_createdAt: return "createdAt"
+        case .value_updatedAt: return "updatedAt"
+        case let .unknown(value): return value
+        }
+    }
+
+    @usableFromInline
+    internal static func parse(_ value: String) -> Self {
+        switch value {
+        case "createdAt": return .value_createdAt
+        case "updatedAt": return .value_updatedAt
+        default: return .unknown(value)
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        self = try Self.parse(container.decode(String.self))
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ParametersSortField {
+        Self.parse(try decoder.decode(String.self))
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeString(rawValue)
+    }
+
+    /// Values are equal when their wire strings are, so `.unknown` holding a known
+    /// value equals that value's case.
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.rawValue == rhs.rawValue
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(rawValue)
+    }
+
+    public func isEqual(to other: any ATProtocolValue) -> Bool {
+        guard let otherValue = other as? ParametersSortField else { return false }
+        return self == otherValue
+    }
+
+    public func toCBORValue() throws -> Any {
+        return rawValue
+    }
+}
+
+/// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
+/// before this build knows it: such a value decodes as `.unknown` and is written back
+/// unchanged, instead of failing the object that holds it.
+public enum ParametersSortDirection: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    case value_asc
+    case value_desc
+    /// A value this build does not know (a newer peer added it), kept verbatim.
+    case unknown(String)
+
+    /// Never returns `nil`: a value this build does not know is `.unknown`. The
+    /// initializer stays failable to keep the shape of `RawRepresentable`.
+    public init?(rawValue: String) {
+        self = Self.parse(rawValue)
+    }
+
+    public var rawValue: String {
+        switch self {
+        case .value_asc: return "asc"
+        case .value_desc: return "desc"
+        case let .unknown(value): return value
+        }
+    }
+
+    @usableFromInline
+    internal static func parse(_ value: String) -> Self {
+        switch value {
+        case "asc": return .value_asc
+        case "desc": return .value_desc
+        default: return .unknown(value)
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        self = try Self.parse(container.decode(String.self))
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ParametersSortDirection {
+        Self.parse(try decoder.decode(String.self))
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeString(rawValue)
+    }
+
+    /// Values are equal when their wire strings are, so `.unknown` holding a known
+    /// value equals that value's case.
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.rawValue == rhs.rawValue
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(rawValue)
+    }
+
+    public func isEqual(to other: any ATProtocolValue) -> Bool {
+        guard let otherValue = other as? ParametersSortDirection else { return false }
+        return self == otherValue
+    }
+
+    public func toCBORValue() throws -> Any {
+        return rawValue
+    }
+}
+
+
+}
+
+
+
+extension ATProtoClient.Tools.Ozone.Inbox {
+    // MARK: - listActionedSubjects
     /// List subjects belonging to the authenticated account that have moderation actions from this moderation service.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func listActionedSubjects(input: ToolsOzoneInboxListActionedSubjects.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneInboxListActionedSubjects.Output?) {
+    public func listActionedSubjects(input: ToolsOzoneInboxListActionedSubjects.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneInboxListActionedSubjects.Output?) {
         let endpoint = "tools.ozone.inbox.listActionedSubjects"
 
+        
         let queryItems = input.asQueryItems()
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -323,10 +484,12 @@ public extension ATProtoClient.Tools.Ozone.Inbox {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -334,15 +497,26 @@ public extension ATProtoClient.Tools.Ozone.Inbox {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneInboxListActionedSubjects.Output.self, from: responseData)
+            let decodedData: ToolsOzoneInboxListActionedSubjects.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneInboxListActionedSubjects.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneInboxListActionedSubjects.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
 
 extension ToolsOzoneInboxListActionedSubjects.Parameters: XRPCCursorPaginatedParameters {
     public func withCursor(_ cursor: String?) -> Self {
@@ -351,3 +525,17 @@ extension ToolsOzoneInboxListActionedSubjects.Parameters: XRPCCursorPaginatedPar
 }
 
 extension ToolsOzoneInboxListActionedSubjects.Output: XRPCCursorPaginatedOutput {}
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneInboxListActionedSubjects.ParametersFilter: PetrelJSONCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneInboxListActionedSubjects.ParametersSortField: PetrelJSONCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneInboxListActionedSubjects.ParametersSortDirection: PetrelJSONCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneInboxListActionedSubjects.Output: _LexiconObjectNewCodable {}

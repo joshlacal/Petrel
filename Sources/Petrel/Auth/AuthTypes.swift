@@ -253,6 +253,24 @@ struct TokenResponse: Decodable {
         case dpopJkt = "dpop_jkt"
     }
 
+    init(
+        accessToken: String,
+        tokenType: String,
+        expiresIn: Int?,
+        refreshToken: String?,
+        scope: String,
+        sub: String?,
+        dpopJkt: String?
+    ) {
+        self.accessToken = accessToken
+        self.tokenType = tokenType
+        self.expiresIn = expiresIn
+        self.refreshToken = refreshToken
+        self.scope = scope
+        self.sub = sub
+        self.dpopJkt = dpopJkt
+    }
+
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         accessToken = try container.decode(String.self, forKey: .accessToken)

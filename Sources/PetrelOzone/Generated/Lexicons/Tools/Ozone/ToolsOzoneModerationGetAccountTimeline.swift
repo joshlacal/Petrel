@@ -2,21 +2,26 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.moderation.getAccountTimeline
 
 /// Get timeline of all available events of an account. This includes moderation events, account history and did history.
-public enum ToolsOzoneModerationGetAccountTimeline {
+public struct ToolsOzoneModerationGetAccountTimeline {
+
     public static let typeIdentifier = "tools.ozone.moderation.getAccountTimeline"
 
-    public struct TimelineItem: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-        public static let typeIdentifier = "tools.ozone.moderation.getAccountTimeline#timelineItem"
+
+
+
+        public struct TimelineItem: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+            public static let typeIdentifier = "tools.ozone.moderation.getAccountTimeline#timelineItem"
 
         public let day: String
         public let summary: [TimelineItemSummary]
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
-        private let wireTypeTag: String?
+        @usableFromInline internal let wireTypeTag: String?
 
         public init(
             day: String,
@@ -27,6 +32,19 @@ public enum ToolsOzoneModerationGetAccountTimeline {
             self.summary = summary
             self.extraFields = extraFields
             wireTypeTag = nil
+        }
+
+        @usableFromInline
+        internal init(
+            day: String,
+            summary: [TimelineItemSummary],
+            extraFields: [String: ATProtocolValueContainer],
+            _wireTypeTag: String?
+        ) {
+            self.day = day
+            self.summary = summary
+            self.extraFields = extraFields
+            wireTypeTag = _wireTypeTag
         }
 
         public init(from decoder: Decoder) throws {
@@ -51,9 +69,9 @@ public enum ToolsOzoneModerationGetAccountTimeline {
             strict _: Bool,
             hidingTypeTag: Bool
         ) throws {
-            day = try container.decode(String.self, forKey: "day")
-            summary = try container.decode([TimelineItemSummary].self, forKey: "summary")
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            self.day = try container.decode(String.self, forKey: "day")
+            self.summary = try container.decode([TimelineItemSummary].self, forKey: "summary")
+            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -63,8 +81,8 @@ public enum ToolsOzoneModerationGetAccountTimeline {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(day, forKey: .day)
-            try container.encode(summary, forKey: .summary)
+            try container.encode(self.day, forKey: .day)
+            try container.encode(self.summary, forKey: .summary)
             if !extraFields.isEmpty {
                 try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
             }
@@ -73,9 +91,116 @@ public enum ToolsOzoneModerationGetAccountTimeline {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case day
+            case summary
+            case _petrelDollarType
+            case _petrelUnknown(String)
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .day: "day"
+                case .summary: "summary"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "day": .day
+                case "summary": .summary
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown(String(copying: key))
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_day: String?
+                var _nc_summary: [TimelineItemSummary]?
+                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncWireTypeTag: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .day:
+                        _nc_day = try valueDecoder.decode(String.self)
+                    case .summary:
+                        _nc_summary = try valueDecoder.decode([TimelineItemSummary].self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(tag):
+                                _ncWireTypeTag = tag
+                            case .failure:
+                                _PetrelPureDecodeScope.markImpure()
+                            }
+                        }
+                    case let ._petrelUnknown(key):
+                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
+                guard let _nc_day else {
+                    throw CodingError.keyNotFound(
+                        "day",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_summary else {
+                    throw CodingError.keyNotFound(
+                        "summary",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    day: _nc_day,
+                    summary: _nc_summary,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.day, value: self.day)
+                try d.encode(field: _NewCodableFields.summary, value: self.summary)
+                if !extraFields.isEmpty {
+                    for (key, value) in extraFields {
+                        try d.encode(key: key, value: value)
+                    }
+                }
+                if let tag = typeTag ?? wireTypeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                }
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(day)
-            hasher.combine(summary)
+            hasher.combine(self.day)
+            hasher.combine(self.summary)
             hasher.combine(extraFields)
         }
 
@@ -96,9 +221,9 @@ public enum ToolsOzoneModerationGetAccountTimeline {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let dayValue = try day.toCBORValue()
+            let dayValue = try self.day.toCBORValue()
             map.append(key: "day", value: dayValue)
-            let summaryValue = try summary.toCBORValue()
+            let summaryValue = try self.summary.toCBORValue()
             map.append(key: "summary", value: summaryValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
@@ -113,10 +238,9 @@ public enum ToolsOzoneModerationGetAccountTimeline {
             case day
             case summary
         }
-    }
-
-    public struct TimelineItemSummary: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-        public static let typeIdentifier = "tools.ozone.moderation.getAccountTimeline#timelineItemSummary"
+        }
+        public struct TimelineItemSummary: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+            public static let typeIdentifier = "tools.ozone.moderation.getAccountTimeline#timelineItemSummary"
 
         public let eventSubjectType: String
         public let eventType: String
@@ -124,7 +248,7 @@ public enum ToolsOzoneModerationGetAccountTimeline {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
-        private let wireTypeTag: String?
+        @usableFromInline internal let wireTypeTag: String?
 
         public init(
             eventSubjectType: String,
@@ -137,6 +261,21 @@ public enum ToolsOzoneModerationGetAccountTimeline {
             self.count = count
             self.extraFields = extraFields
             wireTypeTag = nil
+        }
+
+        @usableFromInline
+        internal init(
+            eventSubjectType: String,
+            eventType: String,
+            count: Int,
+            extraFields: [String: ATProtocolValueContainer],
+            _wireTypeTag: String?
+        ) {
+            self.eventSubjectType = eventSubjectType
+            self.eventType = eventType
+            self.count = count
+            self.extraFields = extraFields
+            wireTypeTag = _wireTypeTag
         }
 
         public init(from decoder: Decoder) throws {
@@ -161,10 +300,10 @@ public enum ToolsOzoneModerationGetAccountTimeline {
             strict _: Bool,
             hidingTypeTag: Bool
         ) throws {
-            eventSubjectType = try container.decode(String.self, forKey: "eventSubjectType")
-            eventType = try container.decode(String.self, forKey: "eventType")
-            count = try container.decode(Int.self, forKey: "count")
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            self.eventSubjectType = try container.decode(String.self, forKey: "eventSubjectType")
+            self.eventType = try container.decode(String.self, forKey: "eventType")
+            self.count = try container.decode(Int.self, forKey: "count")
+            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -174,9 +313,9 @@ public enum ToolsOzoneModerationGetAccountTimeline {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(eventSubjectType, forKey: .eventSubjectType)
-            try container.encode(eventType, forKey: .eventType)
-            try container.encode(count, forKey: .count)
+            try container.encode(self.eventSubjectType, forKey: .eventSubjectType)
+            try container.encode(self.eventType, forKey: .eventType)
+            try container.encode(self.count, forKey: .count)
             if !extraFields.isEmpty {
                 try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
             }
@@ -185,10 +324,131 @@ public enum ToolsOzoneModerationGetAccountTimeline {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case eventSubjectType
+            case eventType
+            case count
+            case _petrelDollarType
+            case _petrelUnknown(String)
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .eventSubjectType: "eventSubjectType"
+                case .eventType: "eventType"
+                case .count: "count"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "eventSubjectType": .eventSubjectType
+                case "eventType": .eventType
+                case "count": .count
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown(String(copying: key))
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_eventSubjectType: String?
+                var _nc_eventType: String?
+                var _nc_count: Int?
+                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncWireTypeTag: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .eventSubjectType:
+                        _nc_eventSubjectType = try valueDecoder.decode(String.self)
+                    case .eventType:
+                        _nc_eventType = try valueDecoder.decode(String.self)
+                    case .count:
+                        _nc_count = try valueDecoder.decode(Int.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(tag):
+                                _ncWireTypeTag = tag
+                            case .failure:
+                                _PetrelPureDecodeScope.markImpure()
+                            }
+                        }
+                    case let ._petrelUnknown(key):
+                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
+                guard let _nc_eventSubjectType else {
+                    throw CodingError.keyNotFound(
+                        "eventSubjectType",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_eventType else {
+                    throw CodingError.keyNotFound(
+                        "eventType",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_count else {
+                    throw CodingError.keyNotFound(
+                        "count",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    eventSubjectType: _nc_eventSubjectType,
+                    eventType: _nc_eventType,
+                    count: _nc_count,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.eventSubjectType, value: self.eventSubjectType)
+                try d.encode(field: _NewCodableFields.eventType, value: self.eventType)
+                try d.encode(field: _NewCodableFields.count, value: self.count)
+                if !extraFields.isEmpty {
+                    for (key, value) in extraFields {
+                        try d.encode(key: key, value: value)
+                    }
+                }
+                if let tag = typeTag ?? wireTypeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                }
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(eventSubjectType)
-            hasher.combine(eventType)
-            hasher.combine(count)
+            hasher.combine(self.eventSubjectType)
+            hasher.combine(self.eventType)
+            hasher.combine(self.count)
             hasher.combine(extraFields)
         }
 
@@ -212,11 +472,11 @@ public enum ToolsOzoneModerationGetAccountTimeline {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 3)
-            let eventSubjectTypeValue = try eventSubjectType.toCBORValue()
+            let eventSubjectTypeValue = try self.eventSubjectType.toCBORValue()
             map.append(key: "eventSubjectType", value: eventSubjectTypeValue)
-            let eventTypeValue = try eventType.toCBORValue()
+            let eventTypeValue = try self.eventType.toCBORValue()
             map.append(key: "eventType", value: eventTypeValue)
-            let countValue = try count.toCBORValue()
+            let countValue = try self.count.toCBORValue()
             map.append(key: "count", value: countValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
@@ -232,19 +492,21 @@ public enum ToolsOzoneModerationGetAccountTimeline {
             case eventType
             case count
         }
-    }
-
+        }
     public struct Parameters: Parametrizable {
         public let did: DID
-
+        
         public init(
             did: DID
-        ) {
+            ) {
             self.did = did
+            
         }
     }
 
+
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let timeline: [TimelineItem]
 
         public init(
@@ -275,7 +537,7 @@ public enum ToolsOzoneModerationGetAccountTimeline {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            timeline = try container.decode([TimelineItem].self, forKey: "timeline")
+            self.timeline = try container.decode([TimelineItem].self, forKey: "timeline")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -284,12 +546,86 @@ public enum ToolsOzoneModerationGetAccountTimeline {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(timeline, forKey: .timeline)
+            try container.encode(self.timeline, forKey: .timeline)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case timeline
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .timeline: "timeline"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "timeline": .timeline
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_timeline: [TimelineItem]?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .timeline:
+                        _nc_timeline = try valueDecoder.decode([TimelineItem].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_timeline else {
+                    throw CodingError.keyNotFound(
+                        "timeline",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    timeline: _nc_timeline
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.timeline, value: self.timeline)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let timelineValue = try timeline.toCBORValue()
+            let timelineValue = try self.timeline.toCBORValue()
             map.append(key: "timeline", value: timelineValue)
             return map
         }
@@ -299,31 +635,39 @@ public enum ToolsOzoneModerationGetAccountTimeline {
         }
     }
 
-    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-        case repoNotFound = "RepoNotFound"
-        public var description: String {
-            return rawValue
+
+        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+                case repoNotFound = "RepoNotFound"
+            public var description: String {
+                return self.rawValue
+            }
+
+            public var errorName: String {
+                return self.rawValue
+            }
         }
 
-        public var errorName: String {
-            return rawValue
-        }
-    }
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Moderation {
-    // MARK: - getAccountTimeline
 
+
+extension ATProtoClient.Tools.Ozone.Moderation {
+    // MARK: - getAccountTimeline
     /// Get timeline of all available events of an account. This includes moderation events, account history and did history.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ToolsOzoneModerationGetAccountTimeline.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func getAccountTimeline(input: ToolsOzoneModerationGetAccountTimeline.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneModerationGetAccountTimeline.Output?) {
+    public func getAccountTimeline(input: ToolsOzoneModerationGetAccountTimeline.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneModerationGetAccountTimeline.Output?) {
         let endpoint = "tools.ozone.moderation.getAccountTimeline"
 
+        
         let queryItems = input.asQueryItems()
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -338,10 +682,12 @@ public extension ATProtoClient.Tools.Ozone.Moderation {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneModerationGetAccountTimeline.Error.self)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -349,12 +695,33 @@ public extension ATProtoClient.Tools.Ozone.Moderation {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneModerationGetAccountTimeline.Output.self, from: responseData)
+            let decodedData: ToolsOzoneModerationGetAccountTimeline.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneModerationGetAccountTimeline.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneModerationGetAccountTimeline.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneModerationGetAccountTimeline.Output: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneModerationGetAccountTimeline.TimelineItem: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneModerationGetAccountTimeline.TimelineItemSummary: _LexiconObjectNewCodable {}

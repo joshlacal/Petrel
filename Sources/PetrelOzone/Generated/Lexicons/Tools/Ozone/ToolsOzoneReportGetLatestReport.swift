@@ -2,17 +2,28 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.report.getLatestReport
 
 /// Get the most recent report.
-public enum ToolsOzoneReportGetLatestReport {
+public struct ToolsOzoneReportGetLatestReport {
+
     public static let typeIdentifier = "tools.ozone.report.getLatestReport"
 
+
+
+
     public struct Parameters: Parametrizable {
-        public init() {}
+        
+        public init(
+            ) {
+            
+        }
     }
 
+
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let report: ToolsOzoneReportDefs.ReportView
 
         public init(
@@ -43,7 +54,7 @@ public enum ToolsOzoneReportGetLatestReport {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            report = try container.decode(ToolsOzoneReportDefs.ReportView.self, forKey: "report")
+            self.report = try container.decode(ToolsOzoneReportDefs.ReportView.self, forKey: "report")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -52,12 +63,86 @@ public enum ToolsOzoneReportGetLatestReport {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(report, forKey: .report)
+            try container.encode(self.report, forKey: .report)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case report
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .report: "report"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "report": .report
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_report: ToolsOzoneReportDefs.ReportView?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .report:
+                        _nc_report = try valueDecoder.decode(ToolsOzoneReportDefs.ReportView.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_report else {
+                    throw CodingError.keyNotFound(
+                        "report",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    report: _nc_report
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.report, value: self.report)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let reportValue = try report.toCBORValue()
+            let reportValue = try self.report.toCBORValue()
             map.append(key: "report", value: reportValue)
             return map
         }
@@ -67,32 +152,40 @@ public enum ToolsOzoneReportGetLatestReport {
         }
     }
 
-    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-        /// No report found.
-        case notFound = "NotFound"
-        public var description: String {
-            return rawValue
+
+        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+                /// No report found.
+                case notFound = "NotFound"
+            public var description: String {
+                return self.rawValue
+            }
+
+            public var errorName: String {
+                return self.rawValue
+            }
         }
 
-        public var errorName: String {
-            return rawValue
-        }
-    }
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Report {
-    // MARK: - getLatestReport
 
+
+extension ATProtoClient.Tools.Ozone.Report {
+    // MARK: - getLatestReport
     /// Get the most recent report.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ToolsOzoneReportGetLatestReport.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func getLatestReport(input: ToolsOzoneReportGetLatestReport.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneReportGetLatestReport.Output?) {
+    public func getLatestReport(input: ToolsOzoneReportGetLatestReport.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneReportGetLatestReport.Output?) {
         let endpoint = "tools.ozone.report.getLatestReport"
 
+        
         let queryItems = input.asQueryItems()
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -107,10 +200,12 @@ public extension ATProtoClient.Tools.Ozone.Report {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneReportGetLatestReport.Error.self)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -118,12 +213,27 @@ public extension ATProtoClient.Tools.Ozone.Report {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneReportGetLatestReport.Output.self, from: responseData)
+            let decodedData: ToolsOzoneReportGetLatestReport.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneReportGetLatestReport.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneReportGetLatestReport.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneReportGetLatestReport.Output: _LexiconObjectNewCodable {}

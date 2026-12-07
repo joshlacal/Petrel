@@ -157,7 +157,7 @@ public enum XRPCBody: Sendable, Equatable {
     /// A JSON body encoded from any `Encodable` value, for example an
     /// ``ATProtocolValueContainer``, a generated Lexicon type, or a dictionary.
     public static func json(encoding value: some Encodable) throws -> XRPCBody {
-        try .json(JSONEncoder().encode(value))
+        try .json(PetrelJSON.encode(value))
     }
 
     var data: Data {
@@ -200,8 +200,14 @@ public struct XRPCResponse: Sendable, Equatable {
         try decode(ATProtocolValueContainer.self)
     }
 
-    /// The body decoded as `type`.
-    public func decode<T: Decodable>(_ type: T.Type = T.self, using decoder: JSONDecoder = JSONDecoder()) throws -> T {
+    /// The body decoded as `type`, using `swift-serialization` on OS 26+ when supported
+    /// and falling back to Foundation `JSONDecoder` otherwise.
+    public func decode<T: Decodable>(_ type: T.Type = T.self) throws -> T {
+        try PetrelJSON.decode(type, from: body)
+    }
+
+    /// The body decoded as `type` using a custom Foundation `JSONDecoder`.
+    public func decode<T: Decodable>(_ type: T.Type = T.self, using decoder: JSONDecoder) throws -> T {
         try decoder.decode(type, from: body)
     }
 }

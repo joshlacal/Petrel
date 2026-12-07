@@ -58,11 +58,16 @@ indirect enum BskyJSON: Sendable, Equatable, Codable {
 
     /// Parses JSON bytes into a tree.
     static func parse(_ data: Data) throws -> BskyJSON {
-        try JSONDecoder().decode(BskyJSON.self, from: data)
+        try PetrelJSON.decode(BskyJSON.self, from: data)
     }
 
     /// Serializes the tree. Keys are sorted so output is deterministic.
     func serialized() throws -> Data {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            return try PetrelJSON.encodeNewCodable(self, options: .init(withoutEscapingSlashes: true))
+        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(self)
@@ -70,12 +75,12 @@ indirect enum BskyJSON: Sendable, Equatable, Codable {
 
     /// Encodes any `Encodable` value (typically a generated lexicon type) into a tree.
     static func encoding<T: Encodable>(_ value: T) throws -> BskyJSON {
-        try parse(JSONEncoder().encode(value))
+        try parse(PetrelJSON.encode(value))
     }
 
     /// Decodes the tree into a `Decodable` value (typically a generated lexicon type).
     func decoded<T: Decodable>(as type: T.Type = T.self) throws -> T {
-        try JSONDecoder().decode(type, from: serialized())
+        try PetrelJSON.decode(type, from: serialized())
     }
 
     // MARK: Accessors
@@ -131,5 +136,109 @@ indirect enum BskyJSON: Sendable, Equatable, Codable {
             base[key] = value
         }
         return .object(base)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension BskyJSON: PetrelJSONCodable {
+    private struct _Visitor: JSONDecodingVisitor {
+        typealias DecodedValue = BskyJSON
+        var prefersArbitraryPrecisionNumbers: Bool { true }
+
+        func visitNone() throws(CodingError.Decoding) -> BskyJSON { .null }
+        func visit(_ bool: Bool) throws(CodingError.Decoding) -> BskyJSON { .bool(bool) }
+        func visit(_ integer: Int) throws(CodingError.Decoding) -> BskyJSON { .integer(integer) }
+        func visit(_ integer: Int64) throws(CodingError.Decoding) -> BskyJSON { .integer(Int(integer)) }
+        func visit(_ integer: UInt64) throws(CodingError.Decoding) -> BskyJSON {
+            if let exact = Int(exactly: integer) { return .integer(exact) }
+            return .double(Double(integer))
+        }
+
+        func visit(_ double: Double) throws(CodingError.Decoding) -> BskyJSON {
+            if double.isFinite, double == double.rounded(.towardZero), let exact = Int(exactly: double) {
+                return .integer(exact)
+            }
+            return .double(double)
+        }
+
+        func visitArbitraryPrecisionNumber(_ span: UTF8Span) throws(CodingError.Decoding) -> BskyJSON {
+            try Self._decodeNumber(String(copying: span))
+        }
+
+        func visitArbitraryPrecisionNumber(_ string: String) throws(CodingError.Decoding) -> BskyJSON {
+            try Self._decodeNumber(string)
+        }
+
+        private static func _decodeNumber(_ s: String) throws(CodingError.Decoding) -> BskyJSON {
+            if let i = Int(s) { return .integer(i) }
+            if let d = Double(s), d.isFinite {
+                if d == d.rounded(.towardZero), let exact = Int(exactly: d) {
+                    return .integer(exact)
+                }
+                return .double(d)
+            }
+            throw CodingError.dataCorrupted(at: CodingPath([]), debugDescription: "Invalid JSON number: \(s)")
+        }
+
+        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> BskyJSON {
+            .string(String(copying: buffer))
+        }
+
+        func visit(decoder: inout some JSONArrayDecoder & ~Escapable) throws(CodingError.Decoding) -> BskyJSON {
+            var array: [BskyJSON] = []
+            if let hint = decoder.sizeHint {
+                array.reserveCapacity(hint)
+            }
+            try decoder.decodeEachElement { elemDecoder throws(CodingError.Decoding) in
+                array.append(try elemDecoder.decodeAny(self))
+            }
+            return .array(array)
+        }
+
+        func visit(decoder: inout some JSONDictionaryDecoder & ~Escapable) throws(CodingError.Decoding) -> BskyJSON {
+            var dict: [String: BskyJSON] = [:]
+            if let hint = decoder.sizeHint {
+                dict.reserveCapacity(hint)
+            }
+            try decoder.decodeEachKeyAndValue { key, valDecoder throws(CodingError.Decoding) in
+                dict[key] = try valDecoder.decodeAny(self)
+            }
+            return .object(dict)
+        }
+    }
+
+    static func decode(
+        from decoder: inout some JSONDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> BskyJSON {
+        try decoder.decodeAny(_Visitor())
+    }
+
+    func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        switch self {
+        case .null:
+            try encoder.encodeNil()
+        case let .bool(value):
+            try encoder.encode(value)
+        case let .integer(value):
+            try encoder.encode(value)
+        case let .double(value):
+            try encoder.encode(value)
+        case let .string(value):
+            try encoder.encodeString(value)
+        case let .array(array):
+            try encoder.encodeArray { a throws(CodingError.Encoding) in
+                for item in array {
+                    try a.encode(item)
+                }
+            }
+        case let .object(dict):
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                for key in dict.keys.sorted() {
+                    if let val = dict[key] {
+                        try d.encode(key: key, value: val)
+                    }
+                }
+            }
+        }
     }
 }

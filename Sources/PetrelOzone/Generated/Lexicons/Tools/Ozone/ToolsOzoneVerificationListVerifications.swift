@@ -2,11 +2,16 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.verification.listVerifications
 
 /// List verifications
-public enum ToolsOzoneVerificationListVerifications {
+public struct ToolsOzoneVerificationListVerifications {
+
     public static let typeIdentifier = "tools.ozone.verification.listVerifications"
+
+
+
 
     public struct Parameters: Parametrizable {
         public let cursor: String?
@@ -17,17 +22,17 @@ public enum ToolsOzoneVerificationListVerifications {
         public let subjects: [DID]?
         public let sortDirection: ParametersSortDirection?
         public let isRevoked: Bool?
-
+        
         public init(
-            cursor: String? = nil,
-            limit: Int? = 50,
-            createdAfter: ATProtocolDate? = nil,
-            createdBefore: ATProtocolDate? = nil,
-            issuers: [DID]? = nil,
-            subjects: [DID]? = nil,
-            sortDirection: ParametersSortDirection? = .value_desc,
+            cursor: String? = nil, 
+            limit: Int? = 50, 
+            createdAfter: ATProtocolDate? = nil, 
+            createdBefore: ATProtocolDate? = nil, 
+            issuers: [DID]? = nil, 
+            subjects: [DID]? = nil, 
+            sortDirection: ParametersSortDirection? = .value_desc, 
             isRevoked: Bool? = nil
-        ) {
+            ) {
             self.cursor = cursor
             self.limit = limit
             self.createdAfter = createdAfter
@@ -36,10 +41,13 @@ public enum ToolsOzoneVerificationListVerifications {
             self.subjects = subjects
             self.sortDirection = sortDirection
             self.isRevoked = isRevoked
+            
         }
     }
 
+
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let cursor: String?
         public let verifications: [ToolsOzoneVerificationDefs.VerificationView]
 
@@ -74,13 +82,13 @@ public enum ToolsOzoneVerificationListVerifications {
             hidingTypeTag _: Bool
         ) throws {
             do {
-                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+                self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
-                cursor = nil
+                self.cursor = nil
             }
-            verifications = try container.decode([ToolsOzoneVerificationDefs.VerificationView].self, forKey: "verifications")
+            self.verifications = try container.decode([ToolsOzoneVerificationDefs.VerificationView].self, forKey: "verifications")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -89,19 +97,123 @@ public enum ToolsOzoneVerificationListVerifications {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = cursor {
+            if let value = self.cursor {
                 try container.encode(value, forKey: .cursor)
             }
-            try container.encode(verifications, forKey: .verifications)
+            try container.encode(self.verifications, forKey: .verifications)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case cursor
+            case verifications
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .cursor: "cursor"
+                case .verifications: "verifications"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "cursor": .cursor
+                case "verifications": .verifications
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_cursor: String?
+                var _nc_verifications: [ToolsOzoneVerificationDefs.VerificationView]?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .cursor:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'cursor' must not be null"
+                                )
+                            }
+                            _nc_cursor = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(val):
+                                _nc_cursor = val
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
+                                _nc_cursor = nil
+                            }
+                        }
+                    case .verifications:
+                        _nc_verifications = try valueDecoder.decode([ToolsOzoneVerificationDefs.VerificationView].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_verifications else {
+                    throw CodingError.keyNotFound(
+                        "verifications",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    cursor: _nc_cursor,
+                    verifications: _nc_verifications
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                if let value = self.cursor {
+                    try d.encode(field: _NewCodableFields.cursor, value: value)
+                }
+                try d.encode(field: _NewCodableFields.verifications, value: self.verifications)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            if let value = cursor {
+            if let value = self.cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
-            let verificationsValue = try verifications.toCBORValue()
+            let verificationsValue = try self.verifications.toCBORValue()
             map.append(key: "verifications", value: verificationsValue)
             return map
         }
@@ -112,81 +224,104 @@ public enum ToolsOzoneVerificationListVerifications {
         }
     }
 
-    /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
-    /// before this build knows it: such a value decodes as `.unknown` and is written back
-    /// unchanged, instead of failing the object that holds it.
-    public enum ParametersSortDirection: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
-        case value_asc
-        case value_desc
-        /// A value this build does not know (a newer peer added it), kept verbatim.
-        case unknown(String)
 
-        /// Never returns `nil`: a value this build does not know is `.unknown`. The
-        /// initializer stays failable to keep the shape of `RawRepresentable`.
-        public init?(rawValue: String) {
-            self = Self.parse(rawValue)
-        }
 
-        public var rawValue: String {
-            switch self {
-            case .value_asc: return "asc"
-            case .value_desc: return "desc"
-            case let .unknown(value): return value
-            }
-        }
 
-        private static func parse(_ value: String) -> Self {
-            switch value {
-            case "asc": return .value_asc
-            case "desc": return .value_desc
-            default: return .unknown(value)
-            }
-        }
 
-        public init(from decoder: Decoder) throws {
-            let container = try decoder.singleValueContainer()
-            self = try Self.parse(container.decode(String.self))
-        }
 
-        public func encode(to encoder: Encoder) throws {
-            var container = encoder.singleValueContainer()
-            try container.encode(rawValue)
-        }
 
-        /// Values are equal when their wire strings are, so `.unknown` holding a known
-        /// value equals that value's case.
-        public static func == (lhs: Self, rhs: Self) -> Bool {
-            lhs.rawValue == rhs.rawValue
-        }
+/// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
+/// before this build knows it: such a value decodes as `.unknown` and is written back
+/// unchanged, instead of failing the object that holds it.
+public enum ParametersSortDirection: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    case value_asc
+    case value_desc
+    /// A value this build does not know (a newer peer added it), kept verbatim.
+    case unknown(String)
 
-        public func hash(into hasher: inout Hasher) {
-            hasher.combine(rawValue)
-        }
+    /// Never returns `nil`: a value this build does not know is `.unknown`. The
+    /// initializer stays failable to keep the shape of `RawRepresentable`.
+    public init?(rawValue: String) {
+        self = Self.parse(rawValue)
+    }
 
-        public func isEqual(to other: any ATProtocolValue) -> Bool {
-            guard let otherValue = other as? ParametersSortDirection else { return false }
-            return self == otherValue
+    public var rawValue: String {
+        switch self {
+        case .value_asc: return "asc"
+        case .value_desc: return "desc"
+        case let .unknown(value): return value
         }
+    }
 
-        public func toCBORValue() throws -> Any {
-            return rawValue
+    @usableFromInline
+    internal static func parse(_ value: String) -> Self {
+        switch value {
+        case "asc": return .value_asc
+        case "desc": return .value_desc
+        default: return .unknown(value)
         }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        self = try Self.parse(container.decode(String.self))
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ParametersSortDirection {
+        Self.parse(try decoder.decode(String.self))
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeString(rawValue)
+    }
+
+    /// Values are equal when their wire strings are, so `.unknown` holding a known
+    /// value equals that value's case.
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.rawValue == rhs.rawValue
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(rawValue)
+    }
+
+    public func isEqual(to other: any ATProtocolValue) -> Bool {
+        guard let otherValue = other as? ParametersSortDirection else { return false }
+        return self == otherValue
+    }
+
+    public func toCBORValue() throws -> Any {
+        return rawValue
     }
 }
 
-public extension ATProtoClient.Tools.Ozone.Verification {
-    // MARK: - listVerifications
 
+}
+
+
+
+extension ATProtoClient.Tools.Ozone.Verification {
+    // MARK: - listVerifications
     /// List verifications
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func listVerifications(input: ToolsOzoneVerificationListVerifications.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneVerificationListVerifications.Output?) {
+    public func listVerifications(input: ToolsOzoneVerificationListVerifications.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneVerificationListVerifications.Output?) {
         let endpoint = "tools.ozone.verification.listVerifications"
 
+        
         let queryItems = input.asQueryItems()
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -201,10 +336,12 @@ public extension ATProtoClient.Tools.Ozone.Verification {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -212,15 +349,26 @@ public extension ATProtoClient.Tools.Ozone.Verification {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneVerificationListVerifications.Output.self, from: responseData)
+            let decodedData: ToolsOzoneVerificationListVerifications.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneVerificationListVerifications.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneVerificationListVerifications.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
 
 extension ToolsOzoneVerificationListVerifications.Parameters: XRPCCursorPaginatedParameters {
     public func withCursor(_ cursor: String?) -> Self {
@@ -229,3 +377,11 @@ extension ToolsOzoneVerificationListVerifications.Parameters: XRPCCursorPaginate
 }
 
 extension ToolsOzoneVerificationListVerifications.Output: XRPCCursorPaginatedOutput {}
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneVerificationListVerifications.ParametersSortDirection: PetrelJSONCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneVerificationListVerifications.Output: _LexiconObjectNewCodable {}

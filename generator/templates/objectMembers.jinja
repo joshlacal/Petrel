@@ -384,10 +384,8 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                             }) {
                                 _ncExtraFields["{{ prop.name | escapeStringLiteral }}"] = raw
                             } else {
-                                _ = try? valueDecoder.decode(BlackHoleDecodable.self)
+                                _ = try? valueDecoder.decodeJSONPrimitive()
                             }
-                            {%- else %}
-                            _ = try? valueDecoder.decode(BlackHoleDecodable.self)
                             {%- endif %}
                         }
                         {%- else %}
@@ -460,10 +458,8 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                                 }) {
                                     _ncExtraFields["{{ prop.name | escapeStringLiteral }}"] = raw
                                 } else {
-                                    _ = try? valueDecoder.decode(BlackHoleDecodable.self)
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
                                 }
-                                {%- else %}
-                                _ = try? valueDecoder.decode(BlackHoleDecodable.self)
                                 {%- endif %}
                             }
                             {%- else %}
@@ -493,10 +489,8 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                                 }) {
                                     _ncExtraFields["{{ prop.name | escapeStringLiteral }}"] = raw
                                 } else {
-                                    _ = try? valueDecoder.decode(BlackHoleDecodable.self)
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
                                 }
-                                {%- else %}
-                                _ = try? valueDecoder.decode(BlackHoleDecodable.self)
                                 {%- endif %}
                             }
                         }
@@ -517,7 +511,6 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                                 _ncWireTypeTag = tag
                             case .failure:
                                 _PetrelPureDecodeScope.markImpure()
-                                _ = try? valueDecoder.decode(BlackHoleDecodable.self)
                             }
                         }
                         {%- else %}
@@ -536,16 +529,16 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                 {%- for prop in properties %}
                 {%- if prop.required_nullable %}
                 guard _has_{{ prop.ident_bare }} else {
-                    throw CodingError.dataCorrupted(
-                        at: structDecoder.codingPath,
-                        debugDescription: "Missing required property '{{ prop.name | escapeStringLiteral }}'"
+                    throw CodingError.keyNotFound(
+                        "{{ prop.name | escapeStringLiteral }}",
+                        at: structDecoder.codingPath
                     )
                 }
                 {%- elif not prop.optional %}
                 guard let _nc_{{ prop.ident_bare }} else {
-                    throw CodingError.dataCorrupted(
-                        at: structDecoder.codingPath,
-                        debugDescription: "Missing required property '{{ prop.name | escapeStringLiteral }}'"
+                    throw CodingError.keyNotFound(
+                        "{{ prop.name | escapeStringLiteral }}",
+                        at: structDecoder.codingPath
                     )
                 }
                 {%- endif %}

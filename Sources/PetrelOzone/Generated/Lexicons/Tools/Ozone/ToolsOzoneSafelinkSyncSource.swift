@@ -2,14 +2,19 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.safelink.syncSource
 
 /// Replace stored rules for one source from a complete snapshot. Existing rules owned by another source remain unchanged.
-public enum ToolsOzoneSafelinkSyncSource {
+public struct ToolsOzoneSafelinkSyncSource {
+
     public static let typeIdentifier = "tools.ozone.safelink.syncSource"
 
-    public struct SourceRule: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-        public static let typeIdentifier = "tools.ozone.safelink.syncSource#sourceRule"
+
+
+
+        public struct SourceRule: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+            public static let typeIdentifier = "tools.ozone.safelink.syncSource#sourceRule"
 
         public let url: String
         public let pattern: ToolsOzoneSafelinkDefs.PatternType
@@ -18,7 +23,7 @@ public enum ToolsOzoneSafelinkSyncSource {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
-        private let wireTypeTag: String?
+        @usableFromInline internal let wireTypeTag: String?
 
         public init(
             url: String,
@@ -33,6 +38,23 @@ public enum ToolsOzoneSafelinkSyncSource {
             self.reason = reason
             self.extraFields = extraFields
             wireTypeTag = nil
+        }
+
+        @usableFromInline
+        internal init(
+            url: String,
+            pattern: ToolsOzoneSafelinkDefs.PatternType,
+            action: ToolsOzoneSafelinkDefs.ActionType,
+            reason: ToolsOzoneSafelinkDefs.ReasonType,
+            extraFields: [String: ATProtocolValueContainer],
+            _wireTypeTag: String?
+        ) {
+            self.url = url
+            self.pattern = pattern
+            self.action = action
+            self.reason = reason
+            self.extraFields = extraFields
+            wireTypeTag = _wireTypeTag
         }
 
         public init(from decoder: Decoder) throws {
@@ -57,11 +79,11 @@ public enum ToolsOzoneSafelinkSyncSource {
             strict _: Bool,
             hidingTypeTag: Bool
         ) throws {
-            url = try container.decode(String.self, forKey: "url")
-            pattern = try container.decode(ToolsOzoneSafelinkDefs.PatternType.self, forKey: "pattern")
-            action = try container.decode(ToolsOzoneSafelinkDefs.ActionType.self, forKey: "action")
-            reason = try container.decode(ToolsOzoneSafelinkDefs.ReasonType.self, forKey: "reason")
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            self.url = try container.decode(String.self, forKey: "url")
+            self.pattern = try container.decode(ToolsOzoneSafelinkDefs.PatternType.self, forKey: "pattern")
+            self.action = try container.decode(ToolsOzoneSafelinkDefs.ActionType.self, forKey: "action")
+            self.reason = try container.decode(ToolsOzoneSafelinkDefs.ReasonType.self, forKey: "reason")
+            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -71,10 +93,10 @@ public enum ToolsOzoneSafelinkSyncSource {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(url, forKey: .url)
-            try container.encode(pattern, forKey: .pattern)
-            try container.encode(action, forKey: .action)
-            try container.encode(reason, forKey: .reason)
+            try container.encode(self.url, forKey: .url)
+            try container.encode(self.pattern, forKey: .pattern)
+            try container.encode(self.action, forKey: .action)
+            try container.encode(self.reason, forKey: .reason)
             if !extraFields.isEmpty {
                 try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
             }
@@ -83,11 +105,146 @@ public enum ToolsOzoneSafelinkSyncSource {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case url
+            case pattern
+            case action
+            case reason
+            case _petrelDollarType
+            case _petrelUnknown(String)
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .url: "url"
+                case .pattern: "pattern"
+                case .action: "action"
+                case .reason: "reason"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "url": .url
+                case "pattern": .pattern
+                case "action": .action
+                case "reason": .reason
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown(String(copying: key))
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_url: String?
+                var _nc_pattern: ToolsOzoneSafelinkDefs.PatternType?
+                var _nc_action: ToolsOzoneSafelinkDefs.ActionType?
+                var _nc_reason: ToolsOzoneSafelinkDefs.ReasonType?
+                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncWireTypeTag: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .url:
+                        _nc_url = try valueDecoder.decode(String.self)
+                    case .pattern:
+                        _nc_pattern = try valueDecoder.decode(ToolsOzoneSafelinkDefs.PatternType.self)
+                    case .action:
+                        _nc_action = try valueDecoder.decode(ToolsOzoneSafelinkDefs.ActionType.self)
+                    case .reason:
+                        _nc_reason = try valueDecoder.decode(ToolsOzoneSafelinkDefs.ReasonType.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(tag):
+                                _ncWireTypeTag = tag
+                            case .failure:
+                                _PetrelPureDecodeScope.markImpure()
+                            }
+                        }
+                    case let ._petrelUnknown(key):
+                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
+                guard let _nc_url else {
+                    throw CodingError.keyNotFound(
+                        "url",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_pattern else {
+                    throw CodingError.keyNotFound(
+                        "pattern",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_action else {
+                    throw CodingError.keyNotFound(
+                        "action",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_reason else {
+                    throw CodingError.keyNotFound(
+                        "reason",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    url: _nc_url,
+                    pattern: _nc_pattern,
+                    action: _nc_action,
+                    reason: _nc_reason,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.url, value: self.url)
+                try d.encode(field: _NewCodableFields.pattern, value: self.pattern)
+                try d.encode(field: _NewCodableFields.action, value: self.action)
+                try d.encode(field: _NewCodableFields.reason, value: self.reason)
+                if !extraFields.isEmpty {
+                    for (key, value) in extraFields {
+                        try d.encode(key: key, value: value)
+                    }
+                }
+                if let tag = typeTag ?? wireTypeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                }
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(url)
-            hasher.combine(pattern)
-            hasher.combine(action)
-            hasher.combine(reason)
+            hasher.combine(self.url)
+            hasher.combine(self.pattern)
+            hasher.combine(self.action)
+            hasher.combine(self.reason)
             hasher.combine(extraFields)
         }
 
@@ -114,13 +271,13 @@ public enum ToolsOzoneSafelinkSyncSource {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 4)
-            let urlValue = try url.toCBORValue()
+            let urlValue = try self.url.toCBORValue()
             map.append(key: "url", value: urlValue)
-            let patternValue = try pattern.toCBORValue()
+            let patternValue = try self.pattern.toCBORValue()
             map.append(key: "pattern", value: patternValue)
-            let actionValue = try action.toCBORValue()
+            let actionValue = try self.action.toCBORValue()
             map.append(key: "action", value: actionValue)
-            let reasonValue = try reason.toCBORValue()
+            let reasonValue = try self.reason.toCBORValue()
             map.append(key: "reason", value: reasonValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
@@ -137,9 +294,10 @@ public enum ToolsOzoneSafelinkSyncSource {
             case action
             case reason
         }
-    }
+        }
 
-    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
         /// Source whose rules are being synchronized
         public let source: String
         public let rules: [SourceRule]
@@ -174,8 +332,8 @@ public enum ToolsOzoneSafelinkSyncSource {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            source = try container.decode(String.self, forKey: "source")
-            rules = try container.decode([SourceRule].self, forKey: "rules")
+            self.source = try container.decode(String.self, forKey: "source")
+            self.rules = try container.decode([SourceRule].self, forKey: "rules")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -184,15 +342,103 @@ public enum ToolsOzoneSafelinkSyncSource {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(source, forKey: .source)
-            try container.encode(rules, forKey: .rules)
+            try container.encode(self.source, forKey: .source)
+            try container.encode(self.rules, forKey: .rules)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case source
+            case rules
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .source: "source"
+                case .rules: "rules"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "source": .source
+                case "rules": .rules
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_source: String?
+                var _nc_rules: [SourceRule]?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .source:
+                        _nc_source = try valueDecoder.decode(String.self)
+                    case .rules:
+                        _nc_rules = try valueDecoder.decode([SourceRule].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_source else {
+                    throw CodingError.keyNotFound(
+                        "source",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_rules else {
+                    throw CodingError.keyNotFound(
+                        "rules",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    source: _nc_source,
+                    rules: _nc_rules
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.source, value: self.source)
+                try d.encode(field: _NewCodableFields.rules, value: self.rules)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let sourceValue = try source.toCBORValue()
+            let sourceValue = try self.source.toCBORValue()
             map.append(key: "source", value: sourceValue)
-            let rulesValue = try rules.toCBORValue()
+            let rulesValue = try self.rules.toCBORValue()
             map.append(key: "rules", value: rulesValue)
             return map
         }
@@ -204,6 +450,7 @@ public enum ToolsOzoneSafelinkSyncSource {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let added: Int
         public let updated: Int
         public let removed: Int
@@ -243,10 +490,10 @@ public enum ToolsOzoneSafelinkSyncSource {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            added = try container.decode(Int.self, forKey: "added")
-            updated = try container.decode(Int.self, forKey: "updated")
-            removed = try container.decode(Int.self, forKey: "removed")
-            events = try container.decode(Int.self, forKey: "events")
+            self.added = try container.decode(Int.self, forKey: "added")
+            self.updated = try container.decode(Int.self, forKey: "updated")
+            self.removed = try container.decode(Int.self, forKey: "removed")
+            self.events = try container.decode(Int.self, forKey: "events")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -255,21 +502,137 @@ public enum ToolsOzoneSafelinkSyncSource {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(added, forKey: .added)
-            try container.encode(updated, forKey: .updated)
-            try container.encode(removed, forKey: .removed)
-            try container.encode(events, forKey: .events)
+            try container.encode(self.added, forKey: .added)
+            try container.encode(self.updated, forKey: .updated)
+            try container.encode(self.removed, forKey: .removed)
+            try container.encode(self.events, forKey: .events)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case added
+            case updated
+            case removed
+            case events
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .added: "added"
+                case .updated: "updated"
+                case .removed: "removed"
+                case .events: "events"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "added": .added
+                case "updated": .updated
+                case "removed": .removed
+                case "events": .events
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_added: Int?
+                var _nc_updated: Int?
+                var _nc_removed: Int?
+                var _nc_events: Int?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .added:
+                        _nc_added = try valueDecoder.decode(Int.self)
+                    case .updated:
+                        _nc_updated = try valueDecoder.decode(Int.self)
+                    case .removed:
+                        _nc_removed = try valueDecoder.decode(Int.self)
+                    case .events:
+                        _nc_events = try valueDecoder.decode(Int.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_added else {
+                    throw CodingError.keyNotFound(
+                        "added",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_updated else {
+                    throw CodingError.keyNotFound(
+                        "updated",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_removed else {
+                    throw CodingError.keyNotFound(
+                        "removed",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_events else {
+                    throw CodingError.keyNotFound(
+                        "events",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    added: _nc_added,
+                    updated: _nc_updated,
+                    removed: _nc_removed,
+                    events: _nc_events
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.added, value: self.added)
+                try d.encode(field: _NewCodableFields.updated, value: self.updated)
+                try d.encode(field: _NewCodableFields.removed, value: self.removed)
+                try d.encode(field: _NewCodableFields.events, value: self.events)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 4)
-            let addedValue = try added.toCBORValue()
+            let addedValue = try self.added.toCBORValue()
             map.append(key: "added", value: addedValue)
-            let updatedValue = try updated.toCBORValue()
+            let updatedValue = try self.updated.toCBORValue()
             map.append(key: "updated", value: updatedValue)
-            let removedValue = try removed.toCBORValue()
+            let removedValue = try self.removed.toCBORValue()
             map.append(key: "removed", value: removedValue)
-            let eventsValue = try events.toCBORValue()
+            let eventsValue = try self.events.toCBORValue()
             map.append(key: "events", value: eventsValue)
             return map
         }
@@ -281,33 +644,55 @@ public enum ToolsOzoneSafelinkSyncSource {
             case events
         }
     }
+
+
+
+
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Safelink {
+extension ATProtoClient.Tools.Ozone.Safelink {
     // MARK: - syncSource
-
     /// Replace stored rules for one source from a complete snapshot. Existing rules owned by another source remain unchanged.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func syncSource(
+    public func syncSource(
+        
         input: ToolsOzoneSafelinkSyncSource.Input
-
+        
     ) async throws -> (responseCode: Int, data: ToolsOzoneSafelinkSyncSource.Output?) {
         let endpoint = "tools.ozone.safelink.syncSource"
-
+        
         var headers: [String: String] = [:]
-
+        
         headers["Content-Type"] = "application/json"
-
+        
+        
+        
         headers["Accept"] = "application/json"
+        
 
-        let requestData: Data? = try JSONEncoder().encode(input)
-
+        
+        let requestData: Data?
+        
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            requestData = try PetrelJSON.encodeNewCodable(input)
+        } else {
+            requestData = try JSONEncoder().encode(input)
+        }
+        
+        
+        
         let queryItems: [URLQueryItem]? = nil
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -322,10 +707,12 @@ public extension ATProtoClient.Tools.Ozone.Safelink {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -333,12 +720,32 @@ public extension ATProtoClient.Tools.Ozone.Safelink {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneSafelinkSyncSource.Output.self, from: responseData)
+            let decodedData: ToolsOzoneSafelinkSyncSource.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneSafelinkSyncSource.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneSafelinkSyncSource.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneSafelinkSyncSource.Input: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneSafelinkSyncSource.Output: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneSafelinkSyncSource.SourceRule: _LexiconObjectNewCodable {}

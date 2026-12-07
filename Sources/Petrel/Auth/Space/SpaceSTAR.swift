@@ -209,7 +209,7 @@ enum SpaceResponseVerifier {
 
     private static func decodeBytes(_ encoded: String) throws -> Data {
         let json = try JSONSerialization.data(withJSONObject: ["$bytes": encoded])
-        return try JSONDecoder().decode(Bytes.self, from: json).data
+        return try PetrelJSON.decode(Bytes.self, from: json).data
     }
 
     private static func lexiconValue(_ value: Any) throws -> Any {

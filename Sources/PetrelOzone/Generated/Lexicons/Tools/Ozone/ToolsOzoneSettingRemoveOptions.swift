@@ -2,13 +2,20 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.setting.removeOptions
 
 /// Delete settings by key
-public enum ToolsOzoneSettingRemoveOptions {
+public struct ToolsOzoneSettingRemoveOptions {
+
     public static let typeIdentifier = "tools.ozone.setting.removeOptions"
 
-    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
+
+
+
+public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
         public let keys: [NSID]
         public let scope: String
 
@@ -42,8 +49,8 @@ public enum ToolsOzoneSettingRemoveOptions {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            keys = try container.decode([NSID].self, forKey: "keys")
-            scope = try container.decode(String.self, forKey: "scope")
+            self.keys = try container.decode([NSID].self, forKey: "keys")
+            self.scope = try container.decode(String.self, forKey: "scope")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -52,15 +59,103 @@ public enum ToolsOzoneSettingRemoveOptions {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(keys, forKey: .keys)
-            try container.encode(scope, forKey: .scope)
+            try container.encode(self.keys, forKey: .keys)
+            try container.encode(self.scope, forKey: .scope)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case keys
+            case scope
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .keys: "keys"
+                case .scope: "scope"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "keys": .keys
+                case "scope": .scope
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_keys: [NSID]?
+                var _nc_scope: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .keys:
+                        _nc_keys = try valueDecoder.decode([NSID].self)
+                    case .scope:
+                        _nc_scope = try valueDecoder.decode(String.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_keys else {
+                    throw CodingError.keyNotFound(
+                        "keys",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_scope else {
+                    throw CodingError.keyNotFound(
+                        "scope",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    keys: _nc_keys,
+                    scope: _nc_scope
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.keys, value: self.keys)
+                try d.encode(field: _NewCodableFields.scope, value: self.scope)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let keysValue = try keys.toCBORValue()
+            let keysValue = try self.keys.toCBORValue()
             map.append(key: "keys", value: keysValue)
-            let scopeValue = try scope.toCBORValue()
+            let scopeValue = try self.scope.toCBORValue()
             map.append(key: "scope", value: scopeValue)
             return map
         }
@@ -72,7 +167,11 @@ public enum ToolsOzoneSettingRemoveOptions {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-        public init() {}
+
+
+        public init(
+        ) {
+        }
 
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
@@ -95,7 +194,8 @@ public enum ToolsOzoneSettingRemoveOptions {
             _lexiconContainer _: KeyedDecodingContainer<LexiconCodingKey>,
             strict _: Bool,
             hidingTypeTag _: Bool
-        ) throws {}
+        ) throws {
+        }
 
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
@@ -110,39 +210,123 @@ public enum ToolsOzoneSettingRemoveOptions {
             }
         }
 
-        public func toCBORValue() throws -> Any {
-            return OrderedCBORMap()
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
         }
 
-        private enum CodingKeys: CodingKey {}
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                return Self(
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
+        }
+
+        public func toCBORValue() throws -> Any {
+            let map = OrderedCBORMap()
+            return map
+        }
+
+        private enum CodingKeys: CodingKey {
+        }
     }
+
+
+
+
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Setting {
+extension ATProtoClient.Tools.Ozone.Setting {
     // MARK: - removeOptions
-
     /// Delete settings by key
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func removeOptions(
+    public func removeOptions(
+        
         input: ToolsOzoneSettingRemoveOptions.Input
-
+        
     ) async throws -> (responseCode: Int, data: ToolsOzoneSettingRemoveOptions.Output?) {
         let endpoint = "tools.ozone.setting.removeOptions"
-
+        
         var headers: [String: String] = [:]
-
+        
         headers["Content-Type"] = "application/json"
-
+        
+        
+        
         headers["Accept"] = "application/json"
+        
 
-        let requestData: Data? = try JSONEncoder().encode(input)
-
+        
+        let requestData: Data?
+        
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            requestData = try PetrelJSON.encodeNewCodable(input)
+        } else {
+            requestData = try JSONEncoder().encode(input)
+        }
+        
+        
+        
         let queryItems: [URLQueryItem]? = nil
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -157,10 +341,12 @@ public extension ATProtoClient.Tools.Ozone.Setting {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -168,12 +354,29 @@ public extension ATProtoClient.Tools.Ozone.Setting {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneSettingRemoveOptions.Output.self, from: responseData)
+            let decodedData: ToolsOzoneSettingRemoveOptions.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneSettingRemoveOptions.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneSettingRemoveOptions.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneSettingRemoveOptions.Input: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneSettingRemoveOptions.Output: _LexiconObjectNewCodable {}

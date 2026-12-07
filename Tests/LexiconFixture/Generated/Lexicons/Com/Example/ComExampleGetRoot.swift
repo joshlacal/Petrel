@@ -2,13 +2,22 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: com.example.getRoot
 
 /// A three-segment NSID: authority com.example, name getRoot.
-public enum ComExampleGetRoot {
+public struct ComExampleGetRoot {
+
     public static let typeIdentifier = "com.example.getRoot"
 
+
+
+
+
+
+
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let ok: Bool
 
         public init(
@@ -39,7 +48,7 @@ public enum ComExampleGetRoot {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            ok = try container.decode(Bool.self, forKey: "ok")
+            self.ok = try container.decode(Bool.self, forKey: "ok")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -48,12 +57,86 @@ public enum ComExampleGetRoot {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(ok, forKey: .ok)
+            try container.encode(self.ok, forKey: .ok)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case ok
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .ok: "ok"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "ok": .ok
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_ok: Bool?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .ok:
+                        _nc_ok = try valueDecoder.decode(Bool.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_ok else {
+                    throw CodingError.keyNotFound(
+                        "ok",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    ok: _nc_ok
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.ok, value: self.ok)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let okValue = try ok.toCBORValue()
+            let okValue = try self.ok.toCBORValue()
             map.append(key: "ok", value: okValue)
             return map
         }
@@ -62,20 +145,30 @@ public enum ComExampleGetRoot {
             case ok
         }
     }
+
+
+
+
+
+
+
+
 }
 
-public extension ATProtoClient.Com.Example {
-    // MARK: - getRoot
 
+
+extension ATProtoClient.Com.Example {
+    // MARK: - getRoot
     /// A three-segment NSID: authority com.example, name getRoot.
     ///
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func getRoot() async throws -> (responseCode: Int, data: ComExampleGetRoot.Output?) {
+    public func getRoot() async throws -> (responseCode: Int, data: ComExampleGetRoot.Output?) {
         let endpoint = "com.example.getRoot"
 
+        
         let queryItems: [URLQueryItem]? = nil
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -90,10 +183,12 @@ public extension ATProtoClient.Com.Example {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -101,12 +196,27 @@ public extension ATProtoClient.Com.Example {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ComExampleGetRoot.Output.self, from: responseData)
+            let decodedData: ComExampleGetRoot.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ComExampleGetRoot.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ComExampleGetRoot.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ComExampleGetRoot.Output: _LexiconObjectNewCodable {}

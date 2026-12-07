@@ -727,7 +727,7 @@ public actor IdentityResolver: DIDResolving {
         }
         let document: DIDDocument
         do {
-            document = try JSONDecoder().decode(DIDDocument.self, from: response.body)
+            document = try PetrelJSON.decode(DIDDocument.self, from: response.body)
         } catch {
             throw IdentityError.invalidDIDDocument(did: did, reason: "The response is not a JSON DID document.")
         }

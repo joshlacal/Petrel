@@ -2,23 +2,31 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.moderation.getSubjects
 
 /// Get details about subjects.
-public enum ToolsOzoneModerationGetSubjects {
+public struct ToolsOzoneModerationGetSubjects {
+
     public static let typeIdentifier = "tools.ozone.moderation.getSubjects"
+
+
+
 
     public struct Parameters: Parametrizable {
         public let subjects: [String]
-
+        
         public init(
             subjects: [String]
-        ) {
+            ) {
             self.subjects = subjects
+            
         }
     }
 
+
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let subjects: [ToolsOzoneModerationDefs.SubjectView]
 
         public init(
@@ -49,7 +57,7 @@ public enum ToolsOzoneModerationGetSubjects {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            subjects = try container.decode([ToolsOzoneModerationDefs.SubjectView].self, forKey: "subjects")
+            self.subjects = try container.decode([ToolsOzoneModerationDefs.SubjectView].self, forKey: "subjects")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -58,12 +66,86 @@ public enum ToolsOzoneModerationGetSubjects {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(subjects, forKey: .subjects)
+            try container.encode(self.subjects, forKey: .subjects)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case subjects
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .subjects: "subjects"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "subjects": .subjects
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_subjects: [ToolsOzoneModerationDefs.SubjectView]?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .subjects:
+                        _nc_subjects = try valueDecoder.decode([ToolsOzoneModerationDefs.SubjectView].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_subjects else {
+                    throw CodingError.keyNotFound(
+                        "subjects",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    subjects: _nc_subjects
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.subjects, value: self.subjects)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let subjectsValue = try subjects.toCBORValue()
+            let subjectsValue = try self.subjects.toCBORValue()
             map.append(key: "subjects", value: subjectsValue)
             return map
         }
@@ -72,21 +154,31 @@ public enum ToolsOzoneModerationGetSubjects {
             case subjects
         }
     }
+
+
+
+
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Moderation {
-    // MARK: - getSubjects
 
+
+extension ATProtoClient.Tools.Ozone.Moderation {
+    // MARK: - getSubjects
     /// Get details about subjects.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func getSubjects(input: ToolsOzoneModerationGetSubjects.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneModerationGetSubjects.Output?) {
+    public func getSubjects(input: ToolsOzoneModerationGetSubjects.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneModerationGetSubjects.Output?) {
         let endpoint = "tools.ozone.moderation.getSubjects"
 
+        
         let queryItems = input.asQueryItems()
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -101,10 +193,12 @@ public extension ATProtoClient.Tools.Ozone.Moderation {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -112,12 +206,27 @@ public extension ATProtoClient.Tools.Ozone.Moderation {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneModerationGetSubjects.Output.self, from: responseData)
+            let decodedData: ToolsOzoneModerationGetSubjects.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneModerationGetSubjects.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneModerationGetSubjects.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneModerationGetSubjects.Output: _LexiconObjectNewCodable {}

@@ -5,16 +5,10 @@ import PetrelCore
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ATProtocolValueContainer: PetrelJSONCodable {
     final class NewCodableEntryBox: Sendable {
-        let decodeParser: @Sendable (inout JSONParserDecoder) throws(CodingError.Decoding) -> any ATProtocolValue
-        let decodePrimitive: @Sendable (inout JSONPrimitiveDecoder) throws(CodingError.Decoding) -> any ATProtocolValue
+        let metatype: any (ATProtocolValue & PetrelJSONDecodable).Type
 
-        init<T: ATProtocolValue & JSONDecodable>(_ type: T.Type) {
-            decodeParser = { decoder throws(CodingError.Decoding) in
-                try T.decode(from: &decoder)
-            }
-            decodePrimitive = { decoder throws(CodingError.Decoding) in
-                try T.decode(from: &decoder)
-            }
+        init<T: ATProtocolValue & PetrelJSONDecodable>(_ type: T.Type) {
+            metatype = type
         }
     }
 
@@ -24,27 +18,18 @@ extension ATProtocolValueContainer: PetrelJSONCodable {
         NewCodableEntryBox(type)
     }
 
+    private static func _openDecode<T: ATProtocolValue & PetrelJSONDecodable, D: JSONDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> any ATProtocolValue {
+        try T.decode(from: &decoder)
+    }
+
     private static func _decodeWithBox<D: JSONDecoderProtocol & ~Escapable>(
         _ box: NewCodableEntryBox,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> any ATProtocolValue {
-        if D.self == JSONParserDecoder.self {
-            return try withUnsafeMutablePointer(to: &decoder) { ptr throws(CodingError.Decoding) in
-                let raw = UnsafeMutableRawPointer(ptr)
-                let parserPtr = raw.assumingMemoryBound(to: JSONParserDecoder.self)
-                return try box.decodeParser(&parserPtr.pointee)
-            }
-        }
-        if D.self == JSONPrimitiveDecoder.self {
-            return try withUnsafeMutablePointer(to: &decoder) { ptr throws(CodingError.Decoding) in
-                let raw = UnsafeMutableRawPointer(ptr)
-                let primPtr = raw.assumingMemoryBound(to: JSONPrimitiveDecoder.self)
-                return try box.decodePrimitive(&primPtr.pointee)
-            }
-        }
-        let prim = try decoder.decodeJSONPrimitive()
-        var primDecoder = JSONPrimitiveDecoder(value: prim)
-        return try box.decodePrimitive(&primDecoder)
+        try _openDecode(box.metatype, from: &decoder)
     }
 
     private static func _decodeNumberString(
@@ -145,11 +130,11 @@ extension ATProtocolValueContainer: PetrelJSONCodable {
         }
 
         func visitArbitraryPrecisionNumber(_ span: UTF8Span) throws(CodingError.Decoding) -> ATProtocolValueContainer {
-            try ATProtocolValueContainer._decodeNumberString(String(copying: span), at: CodingPath())
+            try ATProtocolValueContainer._decodeNumberString(String(copying: span), at: CodingPath([]))
         }
 
         func visitArbitraryPrecisionNumber(_ string: String) throws(CodingError.Decoding) -> ATProtocolValueContainer {
-            try ATProtocolValueContainer._decodeNumberString(string, at: CodingPath())
+            try ATProtocolValueContainer._decodeNumberString(string, at: CodingPath([]))
         }
 
         func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> ATProtocolValueContainer {
@@ -188,8 +173,15 @@ extension ATProtocolValueContainer: PetrelJSONCodable {
                 let fastResult: Result<ATProtocolValueContainer, CodingError.Decoding> =
                     try decoder.withWrappingDecoder { d throws(CodingError.Decoding) in
                         d.tryDecode { inner throws(CodingError.Decoding) in
-                            let decoded = try _PetrelPureDecodeScope.$current.withValue(pureBox) { () throws(CodingError.Decoding) in
-                                try ATProtocolValueContainer._decodeWithBox(box, from: &inner)
+                            let decoded: any ATProtocolValue
+                            do {
+                                decoded = try _PetrelPureDecodeScope.$current.withValue(pureBox) { () throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer._decodeWithBox(box, from: &inner)
+                                }
+                            } catch let decodeErr as CodingError.Decoding {
+                                throw decodeErr
+                            } catch {
+                                throw CodingError.dataCorrupted(at: inner.codingPath, debugDescription: String(describing: error))
                             }
                             if entry.isPureEligibleCoreType, pureBox.isPure {
                                 return .knownType(decoded)
@@ -357,22 +349,22 @@ extension ATProtocolValueContainer: PetrelJSONCodable {
                             at: encoder.codingPath
                         )
                     }
+                    let prim: JSONPrimitive
                     do {
-                        let prim = try NewJSONDecoder().decode(JSONPrimitive.self, fromData: data)
-                        if case var .dictionary(dict) = prim {
-                            dict["$type"] = .string(typeIdentifier)
-                            try JSONPrimitive.dictionary(dict).encode(to: &encoder)
-                            return
-                        }
-                        try prim.encode(to: &encoder)
-                    } catch let encError as CodingError.Encoding {
-                        throw encError
+                        prim = try NewJSONDecoder().decode(JSONPrimitive.self, fromData: data)
                     } catch {
                         throw CodingError.invalidEncodedValue(
                             valueDescription: String(describing: error),
                             at: encoder.codingPath
                         )
                     }
+                    if case var .dictionary(pairs) = prim {
+                        pairs.removeAll { $0.key == "$type" }
+                        pairs.insert((key: "$type", value: .string(typeIdentifier)), at: 0)
+                        try JSONPrimitive.dictionary(pairs).encode(to: &encoder)
+                        return
+                    }
+                    try prim.encode(to: &encoder)
                 }
             }
         case let .unknownType(_, unknownValue):

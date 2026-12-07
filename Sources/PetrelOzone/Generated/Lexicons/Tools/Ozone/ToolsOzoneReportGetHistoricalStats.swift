@@ -2,11 +2,16 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.report.getHistoricalStats
 
 /// Get historical daily report statistics. Returns a paginated list of daily stat snapshots, newest first. Filter by queue, moderator, or report type.
-public enum ToolsOzoneReportGetHistoricalStats {
+public struct ToolsOzoneReportGetHistoricalStats {
+
     public static let typeIdentifier = "tools.ozone.report.getHistoricalStats"
+
+
+
 
     public struct Parameters: Parametrizable {
         public let queueId: Int?
@@ -16,16 +21,16 @@ public enum ToolsOzoneReportGetHistoricalStats {
         public let endDate: ATProtocolDate?
         public let limit: Int?
         public let cursor: String?
-
+        
         public init(
-            queueId: Int? = nil,
-            moderatorDid: DID? = nil,
-            reportTypes: [String]? = nil,
-            startDate: ATProtocolDate? = nil,
-            endDate: ATProtocolDate? = nil,
-            limit: Int? = 30,
+            queueId: Int? = nil, 
+            moderatorDid: DID? = nil, 
+            reportTypes: [String]? = nil, 
+            startDate: ATProtocolDate? = nil, 
+            endDate: ATProtocolDate? = nil, 
+            limit: Int? = 30, 
             cursor: String? = nil
-        ) {
+            ) {
             self.queueId = queueId
             self.moderatorDid = moderatorDid
             self.reportTypes = reportTypes
@@ -33,10 +38,13 @@ public enum ToolsOzoneReportGetHistoricalStats {
             self.endDate = endDate
             self.limit = limit
             self.cursor = cursor
+            
         }
     }
 
+
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let stats: [ToolsOzoneReportDefs.HistoricalStats]
         public let cursor: String?
 
@@ -70,13 +78,13 @@ public enum ToolsOzoneReportGetHistoricalStats {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            stats = try container.decode([ToolsOzoneReportDefs.HistoricalStats].self, forKey: "stats")
+            self.stats = try container.decode([ToolsOzoneReportDefs.HistoricalStats].self, forKey: "stats")
             do {
-                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+                self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
-                cursor = nil
+                self.cursor = nil
             }
         }
 
@@ -86,17 +94,121 @@ public enum ToolsOzoneReportGetHistoricalStats {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(stats, forKey: .stats)
-            if let value = cursor {
+            try container.encode(self.stats, forKey: .stats)
+            if let value = self.cursor {
                 try container.encode(value, forKey: .cursor)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case stats
+            case cursor
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .stats: "stats"
+                case .cursor: "cursor"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "stats": .stats
+                case "cursor": .cursor
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_stats: [ToolsOzoneReportDefs.HistoricalStats]?
+                var _nc_cursor: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .stats:
+                        _nc_stats = try valueDecoder.decode([ToolsOzoneReportDefs.HistoricalStats].self)
+                    case .cursor:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'cursor' must not be null"
+                                )
+                            }
+                            _nc_cursor = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(val):
+                                _nc_cursor = val
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
+                                _nc_cursor = nil
+                            }
+                        }
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_stats else {
+                    throw CodingError.keyNotFound(
+                        "stats",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    stats: _nc_stats,
+                    cursor: _nc_cursor
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.stats, value: self.stats)
+                if let value = self.cursor {
+                    try d.encode(field: _NewCodableFields.cursor, value: value)
+                }
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
             }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let statsValue = try stats.toCBORValue()
+            let statsValue = try self.stats.toCBORValue()
             map.append(key: "stats", value: statsValue)
-            if let value = cursor {
+            if let value = self.cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
@@ -108,21 +220,31 @@ public enum ToolsOzoneReportGetHistoricalStats {
             case cursor
         }
     }
+
+
+
+
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Report {
-    // MARK: - getHistoricalStats
 
+
+extension ATProtoClient.Tools.Ozone.Report {
+    // MARK: - getHistoricalStats
     /// Get historical daily report statistics. Returns a paginated list of daily stat snapshots, newest first. Filter by queue, moderator, or report type.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func getHistoricalStats(input: ToolsOzoneReportGetHistoricalStats.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneReportGetHistoricalStats.Output?) {
+    public func getHistoricalStats(input: ToolsOzoneReportGetHistoricalStats.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneReportGetHistoricalStats.Output?) {
         let endpoint = "tools.ozone.report.getHistoricalStats"
 
+        
         let queryItems = input.asQueryItems()
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -137,10 +259,12 @@ public extension ATProtoClient.Tools.Ozone.Report {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -148,15 +272,26 @@ public extension ATProtoClient.Tools.Ozone.Report {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneReportGetHistoricalStats.Output.self, from: responseData)
+            let decodedData: ToolsOzoneReportGetHistoricalStats.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneReportGetHistoricalStats.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneReportGetHistoricalStats.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
 
 extension ToolsOzoneReportGetHistoricalStats.Parameters: XRPCCursorPaginatedParameters {
     public func withCursor(_ cursor: String?) -> Self {
@@ -165,3 +300,8 @@ extension ToolsOzoneReportGetHistoricalStats.Parameters: XRPCCursorPaginatedPara
 }
 
 extension ToolsOzoneReportGetHistoricalStats.Output: XRPCCursorPaginatedOutput {}
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneReportGetHistoricalStats.Output: _LexiconObjectNewCodable {}

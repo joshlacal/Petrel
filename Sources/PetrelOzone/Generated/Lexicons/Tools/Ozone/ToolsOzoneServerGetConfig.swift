@@ -2,20 +2,25 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.server.getConfig
 
 /// Get details about ozone's server configuration.
-public enum ToolsOzoneServerGetConfig {
+public struct ToolsOzoneServerGetConfig {
+
     public static let typeIdentifier = "tools.ozone.server.getConfig"
 
-    public struct ServiceConfig: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-        public static let typeIdentifier = "tools.ozone.server.getConfig#serviceConfig"
+
+
+
+        public struct ServiceConfig: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+            public static let typeIdentifier = "tools.ozone.server.getConfig#serviceConfig"
 
         public let url: URI?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
-        private let wireTypeTag: String?
+        @usableFromInline internal let wireTypeTag: String?
 
         public init(
             url: URI? = nil,
@@ -24,6 +29,17 @@ public enum ToolsOzoneServerGetConfig {
             self.url = url
             self.extraFields = extraFields
             wireTypeTag = nil
+        }
+
+        @usableFromInline
+        internal init(
+            url: URI?,
+            extraFields: [String: ATProtocolValueContainer],
+            _wireTypeTag: String?
+        ) {
+            self.url = url
+            self.extraFields = extraFields
+            wireTypeTag = _wireTypeTag
         }
 
         public init(from decoder: Decoder) throws {
@@ -50,14 +66,14 @@ public enum ToolsOzoneServerGetConfig {
         ) throws {
             var malformedFields: Swift.Set<String> = []
             do {
-                url = try container.decodeIfPresent(URI.self, forKey: "url", rejectingNull: strict)
+                self.url = try container.decodeIfPresent(URI.self, forKey: "url", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("url", error)
-                url = nil
+                self.url = nil
                 malformedFields.insert("url")
             }
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -67,7 +83,7 @@ public enum ToolsOzoneServerGetConfig {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = url {
+            if let value = self.url {
                 try container.encode(value, forKey: .url)
             }
             if !extraFields.isEmpty {
@@ -78,8 +94,126 @@ public enum ToolsOzoneServerGetConfig {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case url
+            case _petrelDollarType
+            case _petrelUnknown(String)
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .url: "url"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "url": .url
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown(String(copying: key))
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_url: URI?
+                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncWireTypeTag: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .url:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'url' must not be null"
+                                )
+                            }
+                            _nc_url = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(URI.self)
+                            }) {
+                            case let .success(val):
+                                _nc_url = val
+                                _ncExtraFields.removeValue(forKey: "url")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("url", err)
+                                _nc_url = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["url"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(tag):
+                                _ncWireTypeTag = tag
+                            case .failure:
+                                _PetrelPureDecodeScope.markImpure()
+                            }
+                        }
+                    case let ._petrelUnknown(key):
+                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
+                return Self(
+                    url: _nc_url,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                if let value = self.url {
+                    try d.encode(field: _NewCodableFields.url, value: value)
+                }
+                if !extraFields.isEmpty {
+                    for (key, value) in extraFields {
+                        if hasValue(forField: key) { continue }
+                        try d.encode(key: key, value: value)
+                    }
+                }
+                if let tag = typeTag ?? wireTypeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                }
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
-            if let value = url {
+            if let value = self.url {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -101,7 +235,7 @@ public enum ToolsOzoneServerGetConfig {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            if let value = url {
+            if let value = self.url {
                 let urlValue = try value.toCBORValue()
                 map.append(key: "url", value: urlValue)
             }
@@ -115,9 +249,10 @@ public enum ToolsOzoneServerGetConfig {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        private func hasValue(forField name: String) -> Bool {
+        @usableFromInline
+        internal func hasValue(forField name: String) -> Bool {
             switch name {
-            case "url": return url != nil
+            case "url": return self.url != nil
             default: return false
             }
         }
@@ -126,16 +261,15 @@ public enum ToolsOzoneServerGetConfig {
             case typeIdentifier = "$type"
             case url
         }
-    }
-
-    public struct ViewerConfig: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-        public static let typeIdentifier = "tools.ozone.server.getConfig#viewerConfig"
+        }
+        public struct ViewerConfig: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+            public static let typeIdentifier = "tools.ozone.server.getConfig#viewerConfig"
 
         public let role: String?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
-        private let wireTypeTag: String?
+        @usableFromInline internal let wireTypeTag: String?
 
         public init(
             role: String? = nil,
@@ -144,6 +278,17 @@ public enum ToolsOzoneServerGetConfig {
             self.role = role
             self.extraFields = extraFields
             wireTypeTag = nil
+        }
+
+        @usableFromInline
+        internal init(
+            role: String?,
+            extraFields: [String: ATProtocolValueContainer],
+            _wireTypeTag: String?
+        ) {
+            self.role = role
+            self.extraFields = extraFields
+            wireTypeTag = _wireTypeTag
         }
 
         public init(from decoder: Decoder) throws {
@@ -170,14 +315,14 @@ public enum ToolsOzoneServerGetConfig {
         ) throws {
             var malformedFields: Swift.Set<String> = []
             do {
-                role = try container.decodeIfPresent(String.self, forKey: "role", rejectingNull: strict)
+                self.role = try container.decodeIfPresent(String.self, forKey: "role", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("role", error)
-                role = nil
+                self.role = nil
                 malformedFields.insert("role")
             }
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -187,7 +332,7 @@ public enum ToolsOzoneServerGetConfig {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = role {
+            if let value = self.role {
                 try container.encode(value, forKey: .role)
             }
             if !extraFields.isEmpty {
@@ -198,8 +343,126 @@ public enum ToolsOzoneServerGetConfig {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case role
+            case _petrelDollarType
+            case _petrelUnknown(String)
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .role: "role"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "role": .role
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown(String(copying: key))
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_role: String?
+                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncWireTypeTag: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .role:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'role' must not be null"
+                                )
+                            }
+                            _nc_role = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(val):
+                                _nc_role = val
+                                _ncExtraFields.removeValue(forKey: "role")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("role", err)
+                                _nc_role = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["role"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(tag):
+                                _ncWireTypeTag = tag
+                            case .failure:
+                                _PetrelPureDecodeScope.markImpure()
+                            }
+                        }
+                    case let ._petrelUnknown(key):
+                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
+                return Self(
+                    role: _nc_role,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                if let value = self.role {
+                    try d.encode(field: _NewCodableFields.role, value: value)
+                }
+                if !extraFields.isEmpty {
+                    for (key, value) in extraFields {
+                        if hasValue(forField: key) { continue }
+                        try d.encode(key: key, value: value)
+                    }
+                }
+                if let tag = typeTag ?? wireTypeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                }
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
-            if let value = role {
+            if let value = self.role {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -221,7 +484,7 @@ public enum ToolsOzoneServerGetConfig {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            if let value = role {
+            if let value = self.role {
                 let roleValue = try value.toCBORValue()
                 map.append(key: "role", value: roleValue)
             }
@@ -235,9 +498,10 @@ public enum ToolsOzoneServerGetConfig {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        private func hasValue(forField name: String) -> Bool {
+        @usableFromInline
+        internal func hasValue(forField name: String) -> Bool {
             switch name {
-            case "role": return role != nil
+            case "role": return self.role != nil
             default: return false
             }
         }
@@ -246,9 +510,12 @@ public enum ToolsOzoneServerGetConfig {
             case typeIdentifier = "$type"
             case role
         }
-    }
+        }
+
+
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let appview: ServiceConfig?
         public let pds: ServiceConfig?
         public let blobDivert: ServiceConfig?
@@ -296,46 +563,46 @@ public enum ToolsOzoneServerGetConfig {
             hidingTypeTag _: Bool
         ) throws {
             do {
-                appview = try container.decodeIfPresent(ServiceConfig.self, forKey: "appview", rejectingNull: strict)
+                self.appview = try container.decodeIfPresent(ServiceConfig.self, forKey: "appview", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("appview", error)
-                appview = nil
+                self.appview = nil
             }
             do {
-                pds = try container.decodeIfPresent(ServiceConfig.self, forKey: "pds", rejectingNull: strict)
+                self.pds = try container.decodeIfPresent(ServiceConfig.self, forKey: "pds", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("pds", error)
-                pds = nil
+                self.pds = nil
             }
             do {
-                blobDivert = try container.decodeIfPresent(ServiceConfig.self, forKey: "blobDivert", rejectingNull: strict)
+                self.blobDivert = try container.decodeIfPresent(ServiceConfig.self, forKey: "blobDivert", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("blobDivert", error)
-                blobDivert = nil
+                self.blobDivert = nil
             }
             do {
-                chat = try container.decodeIfPresent(ServiceConfig.self, forKey: "chat", rejectingNull: strict)
+                self.chat = try container.decodeIfPresent(ServiceConfig.self, forKey: "chat", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("chat", error)
-                chat = nil
+                self.chat = nil
             }
             do {
-                viewer = try container.decodeIfPresent(ViewerConfig.self, forKey: "viewer", rejectingNull: strict)
+                self.viewer = try container.decodeIfPresent(ViewerConfig.self, forKey: "viewer", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("viewer", error)
-                viewer = nil
+                self.viewer = nil
             }
             do {
-                verifierDid = try container.decodeIfPresent(DID.self, forKey: "verifierDid", rejectingNull: strict)
+                self.verifierDid = try container.decodeIfPresent(DID.self, forKey: "verifierDid", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("verifierDid", error)
-                verifierDid = nil
+                self.verifierDid = nil
             }
         }
 
@@ -345,49 +612,284 @@ public enum ToolsOzoneServerGetConfig {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = appview {
+            if let value = self.appview {
                 try container.encode(value, forKey: .appview)
             }
-            if let value = pds {
+            if let value = self.pds {
                 try container.encode(value, forKey: .pds)
             }
-            if let value = blobDivert {
+            if let value = self.blobDivert {
                 try container.encode(value, forKey: .blobDivert)
             }
-            if let value = chat {
+            if let value = self.chat {
                 try container.encode(value, forKey: .chat)
             }
-            if let value = viewer {
+            if let value = self.viewer {
                 try container.encode(value, forKey: .viewer)
             }
-            if let value = verifierDid {
+            if let value = self.verifierDid {
                 try container.encode(value, forKey: .verifierDid)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case appview
+            case pds
+            case blobDivert
+            case chat
+            case viewer
+            case verifierDid
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .appview: "appview"
+                case .pds: "pds"
+                case .blobDivert: "blobDivert"
+                case .chat: "chat"
+                case .viewer: "viewer"
+                case .verifierDid: "verifierDid"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "appview": .appview
+                case "pds": .pds
+                case "blobDivert": .blobDivert
+                case "chat": .chat
+                case "viewer": .viewer
+                case "verifierDid": .verifierDid
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_appview: ServiceConfig?
+                var _nc_pds: ServiceConfig?
+                var _nc_blobDivert: ServiceConfig?
+                var _nc_chat: ServiceConfig?
+                var _nc_viewer: ViewerConfig?
+                var _nc_verifierDid: DID?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .appview:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'appview' must not be null"
+                                )
+                            }
+                            _nc_appview = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(ServiceConfig.self)
+                            }) {
+                            case let .success(val):
+                                _nc_appview = val
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("appview", err)
+                                _nc_appview = nil
+                            }
+                        }
+                    case .pds:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'pds' must not be null"
+                                )
+                            }
+                            _nc_pds = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(ServiceConfig.self)
+                            }) {
+                            case let .success(val):
+                                _nc_pds = val
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("pds", err)
+                                _nc_pds = nil
+                            }
+                        }
+                    case .blobDivert:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'blobDivert' must not be null"
+                                )
+                            }
+                            _nc_blobDivert = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(ServiceConfig.self)
+                            }) {
+                            case let .success(val):
+                                _nc_blobDivert = val
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("blobDivert", err)
+                                _nc_blobDivert = nil
+                            }
+                        }
+                    case .chat:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'chat' must not be null"
+                                )
+                            }
+                            _nc_chat = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(ServiceConfig.self)
+                            }) {
+                            case let .success(val):
+                                _nc_chat = val
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("chat", err)
+                                _nc_chat = nil
+                            }
+                        }
+                    case .viewer:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'viewer' must not be null"
+                                )
+                            }
+                            _nc_viewer = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(ViewerConfig.self)
+                            }) {
+                            case let .success(val):
+                                _nc_viewer = val
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("viewer", err)
+                                _nc_viewer = nil
+                            }
+                        }
+                    case .verifierDid:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'verifierDid' must not be null"
+                                )
+                            }
+                            _nc_verifierDid = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(DID.self)
+                            }) {
+                            case let .success(val):
+                                _nc_verifierDid = val
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("verifierDid", err)
+                                _nc_verifierDid = nil
+                            }
+                        }
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                return Self(
+                    appview: _nc_appview,
+                    pds: _nc_pds,
+                    blobDivert: _nc_blobDivert,
+                    chat: _nc_chat,
+                    viewer: _nc_viewer,
+                    verifierDid: _nc_verifierDid
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                if let value = self.appview {
+                    try d.encode(field: _NewCodableFields.appview, value: value)
+                }
+                if let value = self.pds {
+                    try d.encode(field: _NewCodableFields.pds, value: value)
+                }
+                if let value = self.blobDivert {
+                    try d.encode(field: _NewCodableFields.blobDivert, value: value)
+                }
+                if let value = self.chat {
+                    try d.encode(field: _NewCodableFields.chat, value: value)
+                }
+                if let value = self.viewer {
+                    try d.encode(field: _NewCodableFields.viewer, value: value)
+                }
+                if let value = self.verifierDid {
+                    try d.encode(field: _NewCodableFields.verifierDid, value: value)
+                }
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
             }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 6)
-            if let value = appview {
+            if let value = self.appview {
                 let appviewValue = try value.toCBORValue()
                 map.append(key: "appview", value: appviewValue)
             }
-            if let value = pds {
+            if let value = self.pds {
                 let pdsValue = try value.toCBORValue()
                 map.append(key: "pds", value: pdsValue)
             }
-            if let value = blobDivert {
+            if let value = self.blobDivert {
                 let blobDivertValue = try value.toCBORValue()
                 map.append(key: "blobDivert", value: blobDivertValue)
             }
-            if let value = chat {
+            if let value = self.chat {
                 let chatValue = try value.toCBORValue()
                 map.append(key: "chat", value: chatValue)
             }
-            if let value = viewer {
+            if let value = self.viewer {
                 let viewerValue = try value.toCBORValue()
                 map.append(key: "viewer", value: viewerValue)
             }
-            if let value = verifierDid {
+            if let value = self.verifierDid {
                 let verifierDidValue = try value.toCBORValue()
                 map.append(key: "verifierDid", value: verifierDidValue)
             }
@@ -403,20 +905,30 @@ public enum ToolsOzoneServerGetConfig {
             case verifierDid
         }
     }
+
+
+
+
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Server {
-    // MARK: - getConfig
 
+
+extension ATProtoClient.Tools.Ozone.Server {
+    // MARK: - getConfig
     /// Get details about ozone's server configuration.
     ///
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func getConfig() async throws -> (responseCode: Int, data: ToolsOzoneServerGetConfig.Output?) {
+    public func getConfig() async throws -> (responseCode: Int, data: ToolsOzoneServerGetConfig.Output?) {
         let endpoint = "tools.ozone.server.getConfig"
 
+        
         let queryItems: [URLQueryItem]? = nil
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -431,10 +943,12 @@ public extension ATProtoClient.Tools.Ozone.Server {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -442,12 +956,33 @@ public extension ATProtoClient.Tools.Ozone.Server {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneServerGetConfig.Output.self, from: responseData)
+            let decodedData: ToolsOzoneServerGetConfig.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneServerGetConfig.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneServerGetConfig.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneServerGetConfig.Output: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneServerGetConfig.ServiceConfig: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneServerGetConfig.ViewerConfig: _LexiconObjectNewCodable {}

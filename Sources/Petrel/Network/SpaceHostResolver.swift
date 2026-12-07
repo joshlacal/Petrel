@@ -323,7 +323,7 @@ public actor SpaceHostResolver {
 
         let document: DIDDocument
         do {
-            document = try JSONDecoder().decode(DIDDocument.self, from: data)
+            document = try PetrelJSON.decode(DIDDocument.self, from: data)
         } catch {
             throw SpaceHostResolutionError.decodingError(error.localizedDescription)
         }

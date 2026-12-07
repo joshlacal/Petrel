@@ -2,11 +2,16 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.moderation.queryEvents
 
 /// List moderation events related to a subject.
-public enum ToolsOzoneModerationQueryEvents {
+public struct ToolsOzoneModerationQueryEvents {
+
     public static let typeIdentifier = "tools.ozone.moderation.queryEvents"
+
+
+
 
     public struct Parameters: Parametrizable {
         public let types: [String]?
@@ -32,32 +37,32 @@ public enum ToolsOzoneModerationQueryEvents {
         public let ageAssuranceState: String?
         public let withStrike: Bool?
         public let cursor: String?
-
+        
         public init(
-            types: [String]? = nil,
-            createdBy: DID? = nil,
-            sortDirection: ParametersSortDirection? = .value_desc,
-            createdAfter: ATProtocolDate? = nil,
-            createdBefore: ATProtocolDate? = nil,
-            subject: URI? = nil,
-            collections: [NSID]? = nil,
-            subjectType: String? = nil,
-            includeAllUserRecords: Bool? = false,
-            limit: Int? = 50,
-            hasComment: Bool? = nil,
-            comment: String? = nil,
-            addedLabels: [String]? = nil,
-            removedLabels: [String]? = nil,
-            addedTags: [String]? = nil,
-            removedTags: [String]? = nil,
-            reportTypes: [String]? = nil,
-            policies: [String]? = nil,
-            modTool: [String]? = nil,
-            batchId: String? = nil,
-            ageAssuranceState: String? = nil,
-            withStrike: Bool? = nil,
+            types: [String]? = nil, 
+            createdBy: DID? = nil, 
+            sortDirection: ParametersSortDirection? = .value_desc, 
+            createdAfter: ATProtocolDate? = nil, 
+            createdBefore: ATProtocolDate? = nil, 
+            subject: URI? = nil, 
+            collections: [NSID]? = nil, 
+            subjectType: String? = nil, 
+            includeAllUserRecords: Bool? = false, 
+            limit: Int? = 50, 
+            hasComment: Bool? = nil, 
+            comment: String? = nil, 
+            addedLabels: [String]? = nil, 
+            removedLabels: [String]? = nil, 
+            addedTags: [String]? = nil, 
+            removedTags: [String]? = nil, 
+            reportTypes: [String]? = nil, 
+            policies: [String]? = nil, 
+            modTool: [String]? = nil, 
+            batchId: String? = nil, 
+            ageAssuranceState: String? = nil, 
+            withStrike: Bool? = nil, 
             cursor: String? = nil
-        ) {
+            ) {
             self.types = types
             self.createdBy = createdBy
             self.sortDirection = sortDirection
@@ -81,10 +86,13 @@ public enum ToolsOzoneModerationQueryEvents {
             self.ageAssuranceState = ageAssuranceState
             self.withStrike = withStrike
             self.cursor = cursor
+            
         }
     }
 
+
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let cursor: String?
         public let events: [ToolsOzoneModerationDefs.ModEventView]
 
@@ -119,13 +127,13 @@ public enum ToolsOzoneModerationQueryEvents {
             hidingTypeTag _: Bool
         ) throws {
             do {
-                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+                self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
-                cursor = nil
+                self.cursor = nil
             }
-            events = try container.decode([ToolsOzoneModerationDefs.ModEventView].self, forKey: "events")
+            self.events = try container.decode([ToolsOzoneModerationDefs.ModEventView].self, forKey: "events")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -134,19 +142,123 @@ public enum ToolsOzoneModerationQueryEvents {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = cursor {
+            if let value = self.cursor {
                 try container.encode(value, forKey: .cursor)
             }
-            try container.encode(events, forKey: .events)
+            try container.encode(self.events, forKey: .events)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case cursor
+            case events
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .cursor: "cursor"
+                case .events: "events"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "cursor": .cursor
+                case "events": .events
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_cursor: String?
+                var _nc_events: [ToolsOzoneModerationDefs.ModEventView]?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .cursor:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'cursor' must not be null"
+                                )
+                            }
+                            _nc_cursor = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(val):
+                                _nc_cursor = val
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
+                                _nc_cursor = nil
+                            }
+                        }
+                    case .events:
+                        _nc_events = try valueDecoder.decode([ToolsOzoneModerationDefs.ModEventView].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_events else {
+                    throw CodingError.keyNotFound(
+                        "events",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    cursor: _nc_cursor,
+                    events: _nc_events
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                if let value = self.cursor {
+                    try d.encode(field: _NewCodableFields.cursor, value: value)
+                }
+                try d.encode(field: _NewCodableFields.events, value: self.events)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            if let value = cursor {
+            if let value = self.cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
-            let eventsValue = try events.toCBORValue()
+            let eventsValue = try self.events.toCBORValue()
             map.append(key: "events", value: eventsValue)
             return map
         }
@@ -157,81 +269,104 @@ public enum ToolsOzoneModerationQueryEvents {
         }
     }
 
-    /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
-    /// before this build knows it: such a value decodes as `.unknown` and is written back
-    /// unchanged, instead of failing the object that holds it.
-    public enum ParametersSortDirection: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
-        case value_asc
-        case value_desc
-        /// A value this build does not know (a newer peer added it), kept verbatim.
-        case unknown(String)
 
-        /// Never returns `nil`: a value this build does not know is `.unknown`. The
-        /// initializer stays failable to keep the shape of `RawRepresentable`.
-        public init?(rawValue: String) {
-            self = Self.parse(rawValue)
-        }
 
-        public var rawValue: String {
-            switch self {
-            case .value_asc: return "asc"
-            case .value_desc: return "desc"
-            case let .unknown(value): return value
-            }
-        }
 
-        private static func parse(_ value: String) -> Self {
-            switch value {
-            case "asc": return .value_asc
-            case "desc": return .value_desc
-            default: return .unknown(value)
-            }
-        }
 
-        public init(from decoder: Decoder) throws {
-            let container = try decoder.singleValueContainer()
-            self = try Self.parse(container.decode(String.self))
-        }
 
-        public func encode(to encoder: Encoder) throws {
-            var container = encoder.singleValueContainer()
-            try container.encode(rawValue)
-        }
 
-        /// Values are equal when their wire strings are, so `.unknown` holding a known
-        /// value equals that value's case.
-        public static func == (lhs: Self, rhs: Self) -> Bool {
-            lhs.rawValue == rhs.rawValue
-        }
+/// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
+/// before this build knows it: such a value decodes as `.unknown` and is written back
+/// unchanged, instead of failing the object that holds it.
+public enum ParametersSortDirection: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    case value_asc
+    case value_desc
+    /// A value this build does not know (a newer peer added it), kept verbatim.
+    case unknown(String)
 
-        public func hash(into hasher: inout Hasher) {
-            hasher.combine(rawValue)
-        }
+    /// Never returns `nil`: a value this build does not know is `.unknown`. The
+    /// initializer stays failable to keep the shape of `RawRepresentable`.
+    public init?(rawValue: String) {
+        self = Self.parse(rawValue)
+    }
 
-        public func isEqual(to other: any ATProtocolValue) -> Bool {
-            guard let otherValue = other as? ParametersSortDirection else { return false }
-            return self == otherValue
+    public var rawValue: String {
+        switch self {
+        case .value_asc: return "asc"
+        case .value_desc: return "desc"
+        case let .unknown(value): return value
         }
+    }
 
-        public func toCBORValue() throws -> Any {
-            return rawValue
+    @usableFromInline
+    internal static func parse(_ value: String) -> Self {
+        switch value {
+        case "asc": return .value_asc
+        case "desc": return .value_desc
+        default: return .unknown(value)
         }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        self = try Self.parse(container.decode(String.self))
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ParametersSortDirection {
+        Self.parse(try decoder.decode(String.self))
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeString(rawValue)
+    }
+
+    /// Values are equal when their wire strings are, so `.unknown` holding a known
+    /// value equals that value's case.
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.rawValue == rhs.rawValue
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(rawValue)
+    }
+
+    public func isEqual(to other: any ATProtocolValue) -> Bool {
+        guard let otherValue = other as? ParametersSortDirection else { return false }
+        return self == otherValue
+    }
+
+    public func toCBORValue() throws -> Any {
+        return rawValue
     }
 }
 
-public extension ATProtoClient.Tools.Ozone.Moderation {
-    // MARK: - queryEvents
 
+}
+
+
+
+extension ATProtoClient.Tools.Ozone.Moderation {
+    // MARK: - queryEvents
     /// List moderation events related to a subject.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func queryEvents(input: ToolsOzoneModerationQueryEvents.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneModerationQueryEvents.Output?) {
+    public func queryEvents(input: ToolsOzoneModerationQueryEvents.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneModerationQueryEvents.Output?) {
         let endpoint = "tools.ozone.moderation.queryEvents"
 
+        
         let queryItems = input.asQueryItems()
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -246,10 +381,12 @@ public extension ATProtoClient.Tools.Ozone.Moderation {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -257,15 +394,26 @@ public extension ATProtoClient.Tools.Ozone.Moderation {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneModerationQueryEvents.Output.self, from: responseData)
+            let decodedData: ToolsOzoneModerationQueryEvents.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneModerationQueryEvents.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneModerationQueryEvents.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
 
 extension ToolsOzoneModerationQueryEvents.Parameters: XRPCCursorPaginatedParameters {
     public func withCursor(_ cursor: String?) -> Self {
@@ -274,3 +422,11 @@ extension ToolsOzoneModerationQueryEvents.Parameters: XRPCCursorPaginatedParamet
 }
 
 extension ToolsOzoneModerationQueryEvents.Output: XRPCCursorPaginatedOutput {}
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneModerationQueryEvents.ParametersSortDirection: PetrelJSONCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneModerationQueryEvents.Output: _LexiconObjectNewCodable {}

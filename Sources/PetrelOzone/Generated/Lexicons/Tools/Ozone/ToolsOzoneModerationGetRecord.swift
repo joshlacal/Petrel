@@ -2,52 +2,67 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.moderation.getRecord
 
 /// Get details about a record.
-public enum ToolsOzoneModerationGetRecord {
+public struct ToolsOzoneModerationGetRecord {
+
     public static let typeIdentifier = "tools.ozone.moderation.getRecord"
+
+
+
 
     public struct Parameters: Parametrizable {
         public let uri: ATProtocolURI
         public let cid: CIDString?
-
+        
         public init(
-            uri: ATProtocolURI,
+            uri: ATProtocolURI, 
             cid: CIDString? = nil
-        ) {
+            ) {
             self.uri = uri
             self.cid = cid
+            
         }
     }
+
 
     public typealias Output = ToolsOzoneModerationDefs.RecordViewDetail
 
-    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-        case recordNotFound = "RecordNotFound"
-        public var description: String {
-            return rawValue
+
+        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+                case recordNotFound = "RecordNotFound"
+            public var description: String {
+                return self.rawValue
+            }
+
+            public var errorName: String {
+                return self.rawValue
+            }
         }
 
-        public var errorName: String {
-            return rawValue
-        }
-    }
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Moderation {
-    // MARK: - getRecord
 
+
+extension ATProtoClient.Tools.Ozone.Moderation {
+    // MARK: - getRecord
     /// Get details about a record.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ToolsOzoneModerationGetRecord.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func getRecord(input: ToolsOzoneModerationGetRecord.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneModerationGetRecord.Output?) {
+    public func getRecord(input: ToolsOzoneModerationGetRecord.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneModerationGetRecord.Output?) {
         let endpoint = "tools.ozone.moderation.getRecord"
 
+        
         let queryItems = input.asQueryItems()
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -62,10 +77,12 @@ public extension ATProtoClient.Tools.Ozone.Moderation {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneModerationGetRecord.Error.self)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -73,12 +90,24 @@ public extension ATProtoClient.Tools.Ozone.Moderation {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneModerationGetRecord.Output.self, from: responseData)
+            let decodedData: ToolsOzoneModerationGetRecord.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneModerationGetRecord.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneModerationGetRecord.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+

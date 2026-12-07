@@ -2,13 +2,20 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.set.deleteValues
 
 /// Delete values from a specific set. Attempting to delete values that are not in the set will not result in an error
-public enum ToolsOzoneSetDeleteValues {
+public struct ToolsOzoneSetDeleteValues {
+
     public static let typeIdentifier = "tools.ozone.set.deleteValues"
 
-    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
+
+
+
+public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
         /// Name of the set to delete values from
         public let name: String
         /// Array of string values to delete from the set
@@ -44,8 +51,8 @@ public enum ToolsOzoneSetDeleteValues {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            name = try container.decode(String.self, forKey: "name")
-            values = try container.decode(_LexiconStringArray.self, forKey: "values").values
+            self.name = try container.decode(String.self, forKey: "name")
+            self.values = try container.decode(_LexiconStringArray.self, forKey: "values").values
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -54,15 +61,103 @@ public enum ToolsOzoneSetDeleteValues {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(name, forKey: .name)
-            try container.encode(values, forKey: .values)
+            try container.encode(self.name, forKey: .name)
+            try container.encode(self.values, forKey: .values)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case name
+            case values
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .name: "name"
+                case .values: "values"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "name": .name
+                case "values": .values
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_name: String?
+                var _nc_values: [String]?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .name:
+                        _nc_name = try valueDecoder.decode(String.self)
+                    case .values:
+                        _nc_values = try valueDecoder.decode([String].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_name else {
+                    throw CodingError.keyNotFound(
+                        "name",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_values else {
+                    throw CodingError.keyNotFound(
+                        "values",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    name: _nc_name,
+                    values: _nc_values
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.name, value: self.name)
+                try d.encode(field: _NewCodableFields.values, value: self.values)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let nameValue = try name.toCBORValue()
+            let nameValue = try self.name.toCBORValue()
             map.append(key: "name", value: nameValue)
-            let valuesValue = try values.toCBORValue()
+            let valuesValue = try self.values.toCBORValue()
             map.append(key: "values", value: valuesValue)
             return map
         }
@@ -73,42 +168,62 @@ public enum ToolsOzoneSetDeleteValues {
         }
     }
 
-    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-        /// set with the given name does not exist
-        case setNotFound = "SetNotFound"
-        public var description: String {
-            return rawValue
+
+        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+                /// set with the given name does not exist
+                case setNotFound = "SetNotFound"
+            public var description: String {
+                return self.rawValue
+            }
+
+            public var errorName: String {
+                return self.rawValue
+            }
         }
 
-        public var errorName: String {
-            return rawValue
-        }
-    }
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Set {
+extension ATProtoClient.Tools.Ozone.Set {
     // MARK: - deleteValues
-
     /// Delete values from a specific set. Attempting to delete values that are not in the set will not result in an error
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx).
     /// - Throws: `ATProtoError<ToolsOzoneSetDeleteValues.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), and `NetworkError` for transport failures.
-    func deleteValues(
+    public func deleteValues(
+        
         input: ToolsOzoneSetDeleteValues.Input
-
+        
     ) async throws -> Int {
         let endpoint = "tools.ozone.set.deleteValues"
-
+        
         var headers: [String: String] = [:]
-
+        
         headers["Content-Type"] = "application/json"
+        
+        
+        
 
-        let requestData: Data? = try JSONEncoder().encode(input)
-
+        
+        let requestData: Data?
+        
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            requestData = try PetrelJSON.encodeNewCodable(input)
+        } else {
+            requestData = try JSONEncoder().encode(input)
+        }
+        
+        
+        
         let queryItems: [URLQueryItem]? = nil
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -123,10 +238,17 @@ public extension ATProtoClient.Tools.Ozone.Set {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneSetDeleteValues.Error.self)
         }
 
+        
         return responseCode
+        
     }
 }
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneSetDeleteValues.Input: _LexiconObjectNewCodable {}

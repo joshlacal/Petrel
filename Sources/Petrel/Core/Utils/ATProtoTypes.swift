@@ -1418,6 +1418,7 @@ public struct Bytes: Codable, ATProtocolCodable, Hashable, Equatable, Sendable {
         self.data = data
     }
 
+    @usableFromInline
     static func decodeRFC4648Base64(_ value: String) -> Data? {
         withSyntaxBytes(value) { encoded -> Data? in
             let totalCount = encoded.count

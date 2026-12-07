@@ -2,11 +2,22 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: example.lexicon.permissionset
 
 /// exercises many lexicon features for the permission-set type
-public enum ExampleLexiconPermissionset {
+public struct ExampleLexiconPermissionset {
+
     public static let typeIdentifier = "example.lexicon.permissionset"
+
+
+
+
+
+
+
+
+
 
     /// The permission set this lexicon declares. Request it as an OAuth scope with
     /// `permissionSet.includeScope(audience:)`.
@@ -22,7 +33,16 @@ public enum ExampleLexiconPermissionset {
             LexiconPermission(resource: "repo", parameters: ["collection": ["com.example.calendar.eventV2"], "action": ["create"]], inheritAud: false),
             LexiconPermission(resource: "rpc", parameters: ["lxm": ["com.example.calendar.listEvents"], "aud": ["*"]], inheritAud: false),
             LexiconPermission(resource: "rpc", parameters: ["lxm": ["*"]], inheritAud: true),
-            LexiconPermission(resource: "rpc", parameters: ["lxm": ["com.example.calendar.listEvents"]], inheritAud: true),
+            LexiconPermission(resource: "rpc", parameters: ["lxm": ["com.example.calendar.listEvents"]], inheritAud: true)
         ]
     )
+
+
+
+
+
 }
+
+
+
+

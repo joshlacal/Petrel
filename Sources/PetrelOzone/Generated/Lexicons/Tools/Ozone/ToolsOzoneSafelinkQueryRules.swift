@@ -2,13 +2,20 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.safelink.queryRules
 
 /// Query URL safety rules
-public enum ToolsOzoneSafelinkQueryRules {
+public struct ToolsOzoneSafelinkQueryRules {
+
     public static let typeIdentifier = "tools.ozone.safelink.queryRules"
 
-    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
+
+
+
+public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
         /// Cursor for pagination
         public let cursor: String?
         /// Maximum number of results to return
@@ -72,15 +79,15 @@ public enum ToolsOzoneSafelinkQueryRules {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
-            limit = try container.decodeIfPresent(Int.self, forKey: "limit", rejectingNull: strict)
-            urls = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "urls", rejectingNull: strict)?.values
-            patternType = try container.decodeIfPresent(String.self, forKey: "patternType", rejectingNull: strict)
-            actions = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "actions", rejectingNull: strict)?.values
-            reason = try container.decodeIfPresent(String.self, forKey: "reason", rejectingNull: strict)
-            source = try container.decodeIfPresent(String.self, forKey: "source", rejectingNull: strict)
-            createdBy = try container.decodeIfPresent(DID.self, forKey: "createdBy", rejectingNull: strict)
-            sortDirection = try container.decodeIfPresent(String.self, forKey: "sortDirection", rejectingNull: strict)
+            self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+            self.limit = try container.decodeIfPresent(Int.self, forKey: "limit", rejectingNull: strict)
+            self.urls = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "urls", rejectingNull: strict)?.values
+            self.patternType = try container.decodeIfPresent(String.self, forKey: "patternType", rejectingNull: strict)
+            self.actions = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "actions", rejectingNull: strict)?.values
+            self.reason = try container.decodeIfPresent(String.self, forKey: "reason", rejectingNull: strict)
+            self.source = try container.decodeIfPresent(String.self, forKey: "source", rejectingNull: strict)
+            self.createdBy = try container.decodeIfPresent(DID.self, forKey: "createdBy", rejectingNull: strict)
+            self.sortDirection = try container.decodeIfPresent(String.self, forKey: "sortDirection", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -89,70 +96,311 @@ public enum ToolsOzoneSafelinkQueryRules {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = cursor {
+            if let value = self.cursor {
                 try container.encode(value, forKey: .cursor)
             }
-            if let value = limit {
+            if let value = self.limit {
                 try container.encode(value, forKey: .limit)
             }
-            if let value = urls {
+            if let value = self.urls {
                 try container.encode(value, forKey: .urls)
             }
-            if let value = patternType {
+            if let value = self.patternType {
                 try container.encode(value, forKey: .patternType)
             }
-            if let value = actions {
+            if let value = self.actions {
                 try container.encode(value, forKey: .actions)
             }
-            if let value = reason {
+            if let value = self.reason {
                 try container.encode(value, forKey: .reason)
             }
-            if let value = source {
+            if let value = self.source {
                 try container.encode(value, forKey: .source)
             }
-            if let value = createdBy {
+            if let value = self.createdBy {
                 try container.encode(value, forKey: .createdBy)
             }
-            if let value = sortDirection {
+            if let value = self.sortDirection {
                 try container.encode(value, forKey: .sortDirection)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case cursor
+            case limit
+            case urls
+            case patternType
+            case actions
+            case reason
+            case source
+            case createdBy
+            case sortDirection
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .cursor: "cursor"
+                case .limit: "limit"
+                case .urls: "urls"
+                case .patternType: "patternType"
+                case .actions: "actions"
+                case .reason: "reason"
+                case .source: "source"
+                case .createdBy: "createdBy"
+                case .sortDirection: "sortDirection"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "cursor": .cursor
+                case "limit": .limit
+                case "urls": .urls
+                case "patternType": .patternType
+                case "actions": .actions
+                case "reason": .reason
+                case "source": .source
+                case "createdBy": .createdBy
+                case "sortDirection": .sortDirection
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_cursor: String?
+                var _nc_limit: Int?
+                var _nc_urls: [String]?
+                var _nc_patternType: String?
+                var _nc_actions: [String]?
+                var _nc_reason: String?
+                var _nc_source: String?
+                var _nc_createdBy: DID?
+                var _nc_sortDirection: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .cursor:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'cursor' must not be null"
+                                )
+                            }
+                            _nc_cursor = nil
+                        } else {
+                            _nc_cursor = try valueDecoder.decode(String.self)
+                        }
+                    case .limit:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'limit' must not be null"
+                                )
+                            }
+                            _nc_limit = nil
+                        } else {
+                            _nc_limit = try valueDecoder.decode(Int.self)
+                        }
+                    case .urls:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'urls' must not be null"
+                                )
+                            }
+                            _nc_urls = nil
+                        } else {
+                            _nc_urls = try valueDecoder.decode([String].self)
+                        }
+                    case .patternType:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'patternType' must not be null"
+                                )
+                            }
+                            _nc_patternType = nil
+                        } else {
+                            _nc_patternType = try valueDecoder.decode(String.self)
+                        }
+                    case .actions:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'actions' must not be null"
+                                )
+                            }
+                            _nc_actions = nil
+                        } else {
+                            _nc_actions = try valueDecoder.decode([String].self)
+                        }
+                    case .reason:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'reason' must not be null"
+                                )
+                            }
+                            _nc_reason = nil
+                        } else {
+                            _nc_reason = try valueDecoder.decode(String.self)
+                        }
+                    case .source:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'source' must not be null"
+                                )
+                            }
+                            _nc_source = nil
+                        } else {
+                            _nc_source = try valueDecoder.decode(String.self)
+                        }
+                    case .createdBy:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'createdBy' must not be null"
+                                )
+                            }
+                            _nc_createdBy = nil
+                        } else {
+                            _nc_createdBy = try valueDecoder.decode(DID.self)
+                        }
+                    case .sortDirection:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'sortDirection' must not be null"
+                                )
+                            }
+                            _nc_sortDirection = nil
+                        } else {
+                            _nc_sortDirection = try valueDecoder.decode(String.self)
+                        }
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                return Self(
+                    cursor: _nc_cursor,
+                    limit: _nc_limit,
+                    urls: _nc_urls,
+                    patternType: _nc_patternType,
+                    actions: _nc_actions,
+                    reason: _nc_reason,
+                    source: _nc_source,
+                    createdBy: _nc_createdBy,
+                    sortDirection: _nc_sortDirection
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                if let value = self.cursor {
+                    try d.encode(field: _NewCodableFields.cursor, value: value)
+                }
+                if let value = self.limit {
+                    try d.encode(field: _NewCodableFields.limit, value: value)
+                }
+                if let value = self.urls {
+                    try d.encode(field: _NewCodableFields.urls, value: value)
+                }
+                if let value = self.patternType {
+                    try d.encode(field: _NewCodableFields.patternType, value: value)
+                }
+                if let value = self.actions {
+                    try d.encode(field: _NewCodableFields.actions, value: value)
+                }
+                if let value = self.reason {
+                    try d.encode(field: _NewCodableFields.reason, value: value)
+                }
+                if let value = self.source {
+                    try d.encode(field: _NewCodableFields.source, value: value)
+                }
+                if let value = self.createdBy {
+                    try d.encode(field: _NewCodableFields.createdBy, value: value)
+                }
+                if let value = self.sortDirection {
+                    try d.encode(field: _NewCodableFields.sortDirection, value: value)
+                }
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
             }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 9)
-            if let value = cursor {
+            if let value = self.cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
-            if let value = limit {
+            if let value = self.limit {
                 let limitValue = try value.toCBORValue()
                 map.append(key: "limit", value: limitValue)
             }
-            if let value = urls {
+            if let value = self.urls {
                 let urlsValue = try value.toCBORValue()
                 map.append(key: "urls", value: urlsValue)
             }
-            if let value = patternType {
+            if let value = self.patternType {
                 let patternTypeValue = try value.toCBORValue()
                 map.append(key: "patternType", value: patternTypeValue)
             }
-            if let value = actions {
+            if let value = self.actions {
                 let actionsValue = try value.toCBORValue()
                 map.append(key: "actions", value: actionsValue)
             }
-            if let value = reason {
+            if let value = self.reason {
                 let reasonValue = try value.toCBORValue()
                 map.append(key: "reason", value: reasonValue)
             }
-            if let value = source {
+            if let value = self.source {
                 let sourceValue = try value.toCBORValue()
                 map.append(key: "source", value: sourceValue)
             }
-            if let value = createdBy {
+            if let value = self.createdBy {
                 let createdByValue = try value.toCBORValue()
                 map.append(key: "createdBy", value: createdByValue)
             }
-            if let value = sortDirection {
+            if let value = self.sortDirection {
                 let sortDirectionValue = try value.toCBORValue()
                 map.append(key: "sortDirection", value: sortDirectionValue)
             }
@@ -173,6 +421,7 @@ public enum ToolsOzoneSafelinkQueryRules {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         /// Next cursor for pagination. Only present if there are more results.
         public let cursor: String?
         public let rules: [ToolsOzoneSafelinkDefs.UrlRule]
@@ -208,13 +457,13 @@ public enum ToolsOzoneSafelinkQueryRules {
             hidingTypeTag _: Bool
         ) throws {
             do {
-                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+                self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
-                cursor = nil
+                self.cursor = nil
             }
-            rules = try container.decode([ToolsOzoneSafelinkDefs.UrlRule].self, forKey: "rules")
+            self.rules = try container.decode([ToolsOzoneSafelinkDefs.UrlRule].self, forKey: "rules")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -223,19 +472,123 @@ public enum ToolsOzoneSafelinkQueryRules {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = cursor {
+            if let value = self.cursor {
                 try container.encode(value, forKey: .cursor)
             }
-            try container.encode(rules, forKey: .rules)
+            try container.encode(self.rules, forKey: .rules)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case cursor
+            case rules
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .cursor: "cursor"
+                case .rules: "rules"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "cursor": .cursor
+                case "rules": .rules
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_cursor: String?
+                var _nc_rules: [ToolsOzoneSafelinkDefs.UrlRule]?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .cursor:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'cursor' must not be null"
+                                )
+                            }
+                            _nc_cursor = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(val):
+                                _nc_cursor = val
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
+                                _nc_cursor = nil
+                            }
+                        }
+                    case .rules:
+                        _nc_rules = try valueDecoder.decode([ToolsOzoneSafelinkDefs.UrlRule].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_rules else {
+                    throw CodingError.keyNotFound(
+                        "rules",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    cursor: _nc_cursor,
+                    rules: _nc_rules
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                if let value = self.cursor {
+                    try d.encode(field: _NewCodableFields.cursor, value: value)
+                }
+                try d.encode(field: _NewCodableFields.rules, value: self.rules)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            if let value = cursor {
+            if let value = self.cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
-            let rulesValue = try rules.toCBORValue()
+            let rulesValue = try self.rules.toCBORValue()
             map.append(key: "rules", value: rulesValue)
             return map
         }
@@ -245,33 +598,55 @@ public enum ToolsOzoneSafelinkQueryRules {
             case rules
         }
     }
+
+
+
+
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Safelink {
+extension ATProtoClient.Tools.Ozone.Safelink {
     // MARK: - queryRules
-
     /// Query URL safety rules
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func queryRules(
+    public func queryRules(
+        
         input: ToolsOzoneSafelinkQueryRules.Input
-
+        
     ) async throws -> (responseCode: Int, data: ToolsOzoneSafelinkQueryRules.Output?) {
         let endpoint = "tools.ozone.safelink.queryRules"
-
+        
         var headers: [String: String] = [:]
-
+        
         headers["Content-Type"] = "application/json"
-
+        
+        
+        
         headers["Accept"] = "application/json"
+        
 
-        let requestData: Data? = try JSONEncoder().encode(input)
-
+        
+        let requestData: Data?
+        
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            requestData = try PetrelJSON.encodeNewCodable(input)
+        } else {
+            requestData = try JSONEncoder().encode(input)
+        }
+        
+        
+        
         let queryItems: [URLQueryItem]? = nil
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -286,10 +661,12 @@ public extension ATProtoClient.Tools.Ozone.Safelink {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -297,12 +674,29 @@ public extension ATProtoClient.Tools.Ozone.Safelink {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneSafelinkQueryRules.Output.self, from: responseData)
+            let decodedData: ToolsOzoneSafelinkQueryRules.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneSafelinkQueryRules.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneSafelinkQueryRules.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneSafelinkQueryRules.Input: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneSafelinkQueryRules.Output: _LexiconObjectNewCodable {}

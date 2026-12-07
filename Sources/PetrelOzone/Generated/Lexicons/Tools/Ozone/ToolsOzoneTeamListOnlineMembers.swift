@@ -2,21 +2,26 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.team.listOnlineMembers
 
 /// List recent active team members, ordered by latest activity.
-public enum ToolsOzoneTeamListOnlineMembers {
+public struct ToolsOzoneTeamListOnlineMembers {
+
     public static let typeIdentifier = "tools.ozone.team.listOnlineMembers"
 
-    public struct OnlineMember: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-        public static let typeIdentifier = "tools.ozone.team.listOnlineMembers#onlineMember"
+
+
+
+        public struct OnlineMember: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+            public static let typeIdentifier = "tools.ozone.team.listOnlineMembers#onlineMember"
 
         public let did: DID
         public let lastActive: ATProtocolDate
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
-        private let wireTypeTag: String?
+        @usableFromInline internal let wireTypeTag: String?
 
         public init(
             did: DID,
@@ -27,6 +32,19 @@ public enum ToolsOzoneTeamListOnlineMembers {
             self.lastActive = lastActive
             self.extraFields = extraFields
             wireTypeTag = nil
+        }
+
+        @usableFromInline
+        internal init(
+            did: DID,
+            lastActive: ATProtocolDate,
+            extraFields: [String: ATProtocolValueContainer],
+            _wireTypeTag: String?
+        ) {
+            self.did = did
+            self.lastActive = lastActive
+            self.extraFields = extraFields
+            wireTypeTag = _wireTypeTag
         }
 
         public init(from decoder: Decoder) throws {
@@ -51,9 +69,9 @@ public enum ToolsOzoneTeamListOnlineMembers {
             strict _: Bool,
             hidingTypeTag: Bool
         ) throws {
-            did = try container.decode(DID.self, forKey: "did")
-            lastActive = try container.decode(ATProtocolDate.self, forKey: "lastActive")
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            self.did = try container.decode(DID.self, forKey: "did")
+            self.lastActive = try container.decode(ATProtocolDate.self, forKey: "lastActive")
+            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -63,8 +81,8 @@ public enum ToolsOzoneTeamListOnlineMembers {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(did, forKey: .did)
-            try container.encode(lastActive, forKey: .lastActive)
+            try container.encode(self.did, forKey: .did)
+            try container.encode(self.lastActive, forKey: .lastActive)
             if !extraFields.isEmpty {
                 try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
             }
@@ -73,9 +91,116 @@ public enum ToolsOzoneTeamListOnlineMembers {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case did
+            case lastActive
+            case _petrelDollarType
+            case _petrelUnknown(String)
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .did: "did"
+                case .lastActive: "lastActive"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "did": .did
+                case "lastActive": .lastActive
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown(String(copying: key))
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_did: DID?
+                var _nc_lastActive: ATProtocolDate?
+                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncWireTypeTag: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .did:
+                        _nc_did = try valueDecoder.decode(DID.self)
+                    case .lastActive:
+                        _nc_lastActive = try valueDecoder.decode(ATProtocolDate.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(tag):
+                                _ncWireTypeTag = tag
+                            case .failure:
+                                _PetrelPureDecodeScope.markImpure()
+                            }
+                        }
+                    case let ._petrelUnknown(key):
+                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
+                guard let _nc_did else {
+                    throw CodingError.keyNotFound(
+                        "did",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_lastActive else {
+                    throw CodingError.keyNotFound(
+                        "lastActive",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    did: _nc_did,
+                    lastActive: _nc_lastActive,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.did, value: self.did)
+                try d.encode(field: _NewCodableFields.lastActive, value: self.lastActive)
+                if !extraFields.isEmpty {
+                    for (key, value) in extraFields {
+                        try d.encode(key: key, value: value)
+                    }
+                }
+                if let tag = typeTag ?? wireTypeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                }
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(did)
-            hasher.combine(lastActive)
+            hasher.combine(self.did)
+            hasher.combine(self.lastActive)
             hasher.combine(extraFields)
         }
 
@@ -96,9 +221,9 @@ public enum ToolsOzoneTeamListOnlineMembers {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let didValue = try did.toCBORValue()
+            let didValue = try self.did.toCBORValue()
             map.append(key: "did", value: didValue)
-            let lastActiveValue = try lastActive.toCBORValue()
+            let lastActiveValue = try self.lastActive.toCBORValue()
             map.append(key: "lastActive", value: lastActiveValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
@@ -113,19 +238,21 @@ public enum ToolsOzoneTeamListOnlineMembers {
             case did
             case lastActive
         }
-    }
-
+        }
     public struct Parameters: Parametrizable {
         public let limit: Int?
-
+        
         public init(
             limit: Int? = 50
-        ) {
+            ) {
             self.limit = limit
+            
         }
     }
 
+
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let members: [OnlineMember]
 
         public init(
@@ -156,7 +283,7 @@ public enum ToolsOzoneTeamListOnlineMembers {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            members = try container.decode([OnlineMember].self, forKey: "members")
+            self.members = try container.decode([OnlineMember].self, forKey: "members")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -165,12 +292,86 @@ public enum ToolsOzoneTeamListOnlineMembers {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(members, forKey: .members)
+            try container.encode(self.members, forKey: .members)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case members
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .members: "members"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "members": .members
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_members: [OnlineMember]?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .members:
+                        _nc_members = try valueDecoder.decode([OnlineMember].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_members else {
+                    throw CodingError.keyNotFound(
+                        "members",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    members: _nc_members
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.members, value: self.members)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let membersValue = try members.toCBORValue()
+            let membersValue = try self.members.toCBORValue()
             map.append(key: "members", value: membersValue)
             return map
         }
@@ -179,21 +380,31 @@ public enum ToolsOzoneTeamListOnlineMembers {
             case members
         }
     }
+
+
+
+
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Team {
-    // MARK: - listOnlineMembers
 
+
+extension ATProtoClient.Tools.Ozone.Team {
+    // MARK: - listOnlineMembers
     /// List recent active team members, ordered by latest activity.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func listOnlineMembers(input: ToolsOzoneTeamListOnlineMembers.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneTeamListOnlineMembers.Output?) {
+    public func listOnlineMembers(input: ToolsOzoneTeamListOnlineMembers.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneTeamListOnlineMembers.Output?) {
         let endpoint = "tools.ozone.team.listOnlineMembers"
 
+        
         let queryItems = input.asQueryItems()
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -208,10 +419,12 @@ public extension ATProtoClient.Tools.Ozone.Team {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -219,12 +432,30 @@ public extension ATProtoClient.Tools.Ozone.Team {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneTeamListOnlineMembers.Output.self, from: responseData)
+            let decodedData: ToolsOzoneTeamListOnlineMembers.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneTeamListOnlineMembers.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneTeamListOnlineMembers.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneTeamListOnlineMembers.Output: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneTeamListOnlineMembers.OnlineMember: _LexiconObjectNewCodable {}

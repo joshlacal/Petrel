@@ -127,6 +127,72 @@ public enum _PetrelSerializationBackendControl: Sendable {
 
 // MARK: - Unified Availability-Gated JSON Entry Points
 
+private struct _PetrelBridgedCodingKey: CodingKey {
+    let stringValue: String
+    let intValue: Int?
+
+    init(stringValue: String) {
+        self.stringValue = stringValue
+        self.intValue = nil
+    }
+
+    init(intValue: Int) {
+        self.stringValue = "\(intValue)"
+        self.intValue = intValue
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+@inline(never)
+@usableFromInline
+internal func _petrelBridgeDecodingError(_ error: CodingError.Decoding) -> DecodingError {
+    let path: [any CodingKey] = (error.codingPath?.components ?? []).map { comp in
+        switch comp {
+        case let .stringKey(s): _PetrelBridgedCodingKey(stringValue: s)
+        case let .integerKey(i), let .index(i): _PetrelBridgedCodingKey(intValue: i)
+        }
+    }
+    let desc = error.userDebugDescription ?? "\(error)"
+    let context = DecodingError.Context(
+        codingPath: path,
+        debugDescription: desc,
+        underlyingError: error
+    )
+    switch error.kind {
+    case let .keyNotFound(expectedKey):
+        let key: _PetrelBridgedCodingKey = switch expectedKey {
+        case let .stringKey(s): _PetrelBridgedCodingKey(stringValue: s)
+        case let .integerKey(i), let .index(i): _PetrelBridgedCodingKey(intValue: i)
+        }
+        return .keyNotFound(key, context)
+    case .typeMismatch:
+        return .typeMismatch(Any.self, context)
+    case .valueNotFound:
+        return .valueNotFound(Any.self, context)
+    case .dataCorrupted, .unknownKey, .unsupportedType, .custom:
+        return .dataCorrupted(context)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+@inline(never)
+@usableFromInline
+internal func _petrelBridgeEncodingError(_ error: CodingError.Encoding) -> EncodingError {
+    let path: [any CodingKey] = (error.codingPath?.components ?? []).map { comp in
+        switch comp {
+        case let .stringKey(s): _PetrelBridgedCodingKey(stringValue: s)
+        case let .integerKey(i), let .index(i): _PetrelBridgedCodingKey(intValue: i)
+        }
+    }
+    let desc = error.userDebugDescription ?? "\(error)"
+    let context = EncodingError.Context(
+        codingPath: path,
+        debugDescription: desc,
+        underlyingError: error
+    )
+    return .invalidValue(desc, context)
+}
+
 /// Availability-gated JSON coding entry points for Petrel.
 ///
 /// On Apple OS 26+ (and Linux), types conforming to `PetrelJSONDecodable` / `PetrelJSONEncodable`
@@ -148,7 +214,11 @@ public enum PetrelJSON: Sendable {
         _ type: T.Type,
         from data: Data
     ) throws -> Any {
-        try NewJSONDecoder().decode(type, fromData: data)
+        do {
+            return try NewJSONDecoder().decode(type, fromData: data)
+        } catch {
+            throw _petrelBridgeDecodingError(error)
+        }
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -156,7 +226,11 @@ public enum PetrelJSON: Sendable {
     internal static func _openAndEncode<T: PetrelJSONEncodable>(
         _ value: T
     ) throws -> Data {
-        try NewJSONEncoder().encodeToData(value)
+        do {
+            return try NewJSONEncoder().encodeToData(value)
+        } catch {
+            throw _petrelBridgeEncodingError(error)
+        }
     }
 
     /// Decodes `type` from JSON `data`, using `NewJSONDecoder` on OS 26+ when `T` conforms
@@ -171,6 +245,22 @@ public enum PetrelJSON: Sendable {
         return try JSONDecoder().decode(type, from: data)
     }
 
+    /// Decodes `type` from JSON `data`, using `NewJSONDecoder` on OS 26+ when `T` conforms
+    /// to `PetrelJSONDecodable` and falling back to the supplied Foundation `JSONDecoder` otherwise.
+    public static func decode<T: Decodable>(
+        _ type: T.Type,
+        from data: Data,
+        fallback decoder: JSONDecoder
+    ) throws -> T {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable,
+           let ncType = T.self as? any PetrelJSONDecodable.Type
+        {
+            return try _openAndDecode(ncType, from: data) as! T
+        }
+        return try decoder.decode(type, from: data)
+    }
+
     /// Encodes `value` to JSON `Data`, using `NewJSONEncoder` on OS 26+ when `T` conforms
     /// to `PetrelJSONEncodable` and falling back to Foundation `JSONEncoder` otherwise.
     public static func encode<T: Encodable>(_ value: T) throws -> Data {
@@ -181,6 +271,21 @@ public enum PetrelJSON: Sendable {
             return try _openAndEncode(ncValue)
         }
         return try JSONEncoder().encode(value)
+    }
+
+    /// Encodes `value` to JSON `Data`, using `NewJSONEncoder` on OS 26+ when `T` conforms
+    /// to `PetrelJSONEncodable` and falling back to the supplied Foundation `JSONEncoder` otherwise.
+    public static func encode<T: Encodable>(
+        _ value: T,
+        fallback encoder: JSONEncoder
+    ) throws -> Data {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable,
+           let ncValue = value as? any PetrelJSONEncodable
+        {
+            return try _openAndEncode(ncValue)
+        }
+        return try encoder.encode(value)
     }
 
     /// Decodes `type` in strict Lexicon mode (no lenient degradation of optional properties
@@ -203,13 +308,24 @@ public enum PetrelJSON: Sendable {
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @inlinable
     public static func decodeNewCodable<T: JSONDecodable>(_ type: T.Type, from data: Data) throws -> T {
-        try NewJSONDecoder().decode(type, fromData: data)
+        do {
+            return try NewJSONDecoder().decode(type, fromData: data)
+        } catch {
+            throw _petrelBridgeDecodingError(error)
+        }
     }
 
     /// Static fast-path encode for callers already inside `if #available(macOS 26, ...)`.
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @inlinable
-    public static func encodeNewCodable<T: JSONEncodable>(_ value: T) throws -> Data {
-        try NewJSONEncoder().encodeToData(value)
+    public static func encodeNewCodable<T: JSONEncodable>(
+        _ value: T,
+        options: NewJSONEncoder.Options = .init()
+    ) throws -> Data {
+        do {
+            return try NewJSONEncoder(options: options).encodeToData(value)
+        } catch {
+            throw _petrelBridgeEncodingError(error)
+        }
     }
 }

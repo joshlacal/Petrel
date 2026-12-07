@@ -85,7 +85,7 @@ extension ATProtoClient.{{ template_namespace_name }} {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
-            requestData = try NewJSONEncoder().encodeToData(input)
+            requestData = try PetrelJSON.encodeNewCodable(input)
         } else {
             requestData = try JSONEncoder().encode(input)
         }
@@ -134,7 +134,7 @@ extension ATProtoClient.{{ template_namespace_name }} {
             if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
                _PetrelSerializationBackendControl.shouldUseNewCodable
             {
-                decodedData = try NewJSONDecoder().decode({{ output_type }}.self, fromData: responseData)
+                decodedData = try PetrelJSON.decodeNewCodable({{ output_type }}.self, from: responseData)
             } else {
                 decodedData = try JSONDecoder().decode({{ output_type }}.self, from: responseData)
             }

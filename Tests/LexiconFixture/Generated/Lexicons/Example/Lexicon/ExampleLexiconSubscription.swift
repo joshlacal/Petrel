@@ -2,21 +2,26 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: example.lexicon.subscription
 
 /// demonstrates lexicon features for the subscription type an example event stream
-public enum ExampleLexiconSubscription {
+public struct ExampleLexiconSubscription {
+
     public static let typeIdentifier = "example.lexicon.subscription"
 
-    public struct Yo: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-        public static let typeIdentifier = "example.lexicon.subscription#yo"
+
+
+
+        public struct Yo: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+            public static let typeIdentifier = "example.lexicon.subscription#yo"
 
         public let seq: Int
         public let yo: Bool
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
-        private let wireTypeTag: String?
+        @usableFromInline internal let wireTypeTag: String?
 
         public init(
             seq: Int,
@@ -27,6 +32,19 @@ public enum ExampleLexiconSubscription {
             self.yo = yo
             self.extraFields = extraFields
             wireTypeTag = nil
+        }
+
+        @usableFromInline
+        internal init(
+            seq: Int,
+            yo: Bool,
+            extraFields: [String: ATProtocolValueContainer],
+            _wireTypeTag: String?
+        ) {
+            self.seq = seq
+            self.yo = yo
+            self.extraFields = extraFields
+            wireTypeTag = _wireTypeTag
         }
 
         public init(from decoder: Decoder) throws {
@@ -51,9 +69,9 @@ public enum ExampleLexiconSubscription {
             strict _: Bool,
             hidingTypeTag: Bool
         ) throws {
-            seq = try container.decode(Int.self, forKey: "seq")
-            yo = try container.decode(Bool.self, forKey: "yo")
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            self.seq = try container.decode(Int.self, forKey: "seq")
+            self.yo = try container.decode(Bool.self, forKey: "yo")
+            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -63,8 +81,8 @@ public enum ExampleLexiconSubscription {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(seq, forKey: .seq)
-            try container.encode(yo, forKey: .yo)
+            try container.encode(self.seq, forKey: .seq)
+            try container.encode(self.yo, forKey: .yo)
             if !extraFields.isEmpty {
                 try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
             }
@@ -73,9 +91,116 @@ public enum ExampleLexiconSubscription {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case seq
+            case yo
+            case _petrelDollarType
+            case _petrelUnknown(String)
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .seq: "seq"
+                case .yo: "yo"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "seq": .seq
+                case "yo": .yo
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown(String(copying: key))
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_seq: Int?
+                var _nc_yo: Bool?
+                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncWireTypeTag: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .seq:
+                        _nc_seq = try valueDecoder.decode(Int.self)
+                    case .yo:
+                        _nc_yo = try valueDecoder.decode(Bool.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(tag):
+                                _ncWireTypeTag = tag
+                            case .failure:
+                                _PetrelPureDecodeScope.markImpure()
+                            }
+                        }
+                    case let ._petrelUnknown(key):
+                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
+                guard let _nc_seq else {
+                    throw CodingError.keyNotFound(
+                        "seq",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_yo else {
+                    throw CodingError.keyNotFound(
+                        "yo",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    seq: _nc_seq,
+                    yo: _nc_yo,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.seq, value: self.seq)
+                try d.encode(field: _NewCodableFields.yo, value: self.yo)
+                if !extraFields.isEmpty {
+                    for (key, value) in extraFields {
+                        try d.encode(key: key, value: value)
+                    }
+                }
+                if let tag = typeTag ?? wireTypeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                }
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(seq)
-            hasher.combine(yo)
+            hasher.combine(self.seq)
+            hasher.combine(self.yo)
             hasher.combine(extraFields)
         }
 
@@ -96,9 +221,9 @@ public enum ExampleLexiconSubscription {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let seqValue = try seq.toCBORValue()
+            let seqValue = try self.seq.toCBORValue()
             map.append(key: "seq", value: seqValue)
-            let yoValue = try yo.toCBORValue()
+            let yoValue = try self.yo.toCBORValue()
             map.append(key: "yo", value: yoValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
@@ -113,17 +238,16 @@ public enum ExampleLexiconSubscription {
             case seq
             case yo
         }
-    }
-
-    public struct Info: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-        public static let typeIdentifier = "example.lexicon.subscription#info"
+        }
+        public struct Info: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+            public static let typeIdentifier = "example.lexicon.subscription#info"
 
         public let name: String
         public let message: String?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
-        private let wireTypeTag: String?
+        @usableFromInline internal let wireTypeTag: String?
 
         public init(
             name: String,
@@ -134,6 +258,19 @@ public enum ExampleLexiconSubscription {
             self.message = message
             self.extraFields = extraFields
             wireTypeTag = nil
+        }
+
+        @usableFromInline
+        internal init(
+            name: String,
+            message: String?,
+            extraFields: [String: ATProtocolValueContainer],
+            _wireTypeTag: String?
+        ) {
+            self.name = name
+            self.message = message
+            self.extraFields = extraFields
+            wireTypeTag = _wireTypeTag
         }
 
         public init(from decoder: Decoder) throws {
@@ -159,16 +296,16 @@ public enum ExampleLexiconSubscription {
             hidingTypeTag: Bool
         ) throws {
             var malformedFields: Swift.Set<String> = []
-            name = try container.decode(String.self, forKey: "name")
+            self.name = try container.decode(String.self, forKey: "name")
             do {
-                message = try container.decodeIfPresent(String.self, forKey: "message", rejectingNull: strict)
+                self.message = try container.decodeIfPresent(String.self, forKey: "message", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("message", error)
-                message = nil
+                self.message = nil
                 malformedFields.insert("message")
             }
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -178,8 +315,8 @@ public enum ExampleLexiconSubscription {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(name, forKey: .name)
-            if let value = message {
+            try container.encode(self.name, forKey: .name)
+            if let value = self.message {
                 try container.encode(value, forKey: .message)
             }
             if !extraFields.isEmpty {
@@ -190,9 +327,141 @@ public enum ExampleLexiconSubscription {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case name
+            case message
+            case _petrelDollarType
+            case _petrelUnknown(String)
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .name: "name"
+                case .message: "message"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "name": .name
+                case "message": .message
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown(String(copying: key))
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_name: String?
+                var _nc_message: String?
+                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncWireTypeTag: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .name:
+                        _nc_name = try valueDecoder.decode(String.self)
+                    case .message:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'message' must not be null"
+                                )
+                            }
+                            _nc_message = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(val):
+                                _nc_message = val
+                                _ncExtraFields.removeValue(forKey: "message")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("message", err)
+                                _nc_message = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["message"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(tag):
+                                _ncWireTypeTag = tag
+                            case .failure:
+                                _PetrelPureDecodeScope.markImpure()
+                            }
+                        }
+                    case let ._petrelUnknown(key):
+                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
+                guard let _nc_name else {
+                    throw CodingError.keyNotFound(
+                        "name",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    name: _nc_name,
+                    message: _nc_message,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.name, value: self.name)
+                if let value = self.message {
+                    try d.encode(field: _NewCodableFields.message, value: value)
+                }
+                if !extraFields.isEmpty {
+                    for (key, value) in extraFields {
+                        if hasValue(forField: key) { continue }
+                        try d.encode(key: key, value: value)
+                    }
+                }
+                if let tag = typeTag ?? wireTypeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                }
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(name)
-            if let value = message {
+            hasher.combine(self.name)
+            if let value = self.message {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -217,9 +486,9 @@ public enum ExampleLexiconSubscription {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let nameValue = try name.toCBORValue()
+            let nameValue = try self.name.toCBORValue()
             map.append(key: "name", value: nameValue)
-            if let value = message {
+            if let value = self.message {
                 let messageValue = try value.toCBORValue()
                 map.append(key: "message", value: messageValue)
             }
@@ -233,10 +502,11 @@ public enum ExampleLexiconSubscription {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        private func hasValue(forField name: String) -> Bool {
+        @usableFromInline
+        internal func hasValue(forField name: String) -> Bool {
             switch name {
             case "name": return true
-            case "message": return message != nil
+            case "message": return self.message != nil
             default: return false
             }
         }
@@ -246,98 +516,193 @@ public enum ExampleLexiconSubscription {
             case name
             case message
         }
-    }
-
+        }
     public struct Parameters: Parametrizable {
         public let cursor: Int?
-
+        
         public init(
             cursor: Int? = nil
-        ) {
+            ) {
             self.cursor = cursor
+            
         }
     }
 
-    public enum Message: Codable, Sendable, XRPCSubscriptionMessage {
-        case yo(Yo)
 
-        case info(Info)
+public enum Message: Codable, Sendable, XRPCSubscriptionMessage {
 
-        /// The message types this subscription's Lexicon declares. Frames of any other
-        /// type are skipped by the transport, as the event-stream specification asks.
-        public static let knownMessageTypes: Swift.Set<String> = [
-            "example.lexicon.subscription#yo",
+    case yo(Yo)
 
-            "example.lexicon.subscription#info",
-        ]
+    case info(Info)
 
-        enum CodingKeys: String, CodingKey {
-            case type = "$type"
+
+    /// The message types this subscription's Lexicon declares. Frames of any other
+    /// type are skipped by the transport, as the event-stream specification asks.
+    public static let knownMessageTypes: Swift.Set<String> = [
+
+        "example.lexicon.subscription#yo",
+
+        "example.lexicon.subscription#info",
+
+    ]
+
+    enum CodingKeys: String, CodingKey {
+        case type = "$type"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let type = try container.decode(String.self, forKey: .type)
+        
+        switch type {
+
+        case "example.lexicon.subscription#yo":
+            let value = try Yo(from: decoder)
+            self = .yo(value)
+
+        case "example.lexicon.subscription#info":
+            let value = try Info(from: decoder)
+            self = .info(value)
+
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .type,
+                in: container,
+                debugDescription: "Unknown message type: \(type)"
+            )
         }
+    }
 
-        public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            let type = try container.decode(String.self, forKey: .type)
+    public func encode(to encoder: Encoder) throws {
+        switch self {
 
-            switch type {
-            case "example.lexicon.subscription#yo":
-                let value = try Yo(from: decoder)
-                self = .yo(value)
+        case .yo(let value):
+            try value.encode(to: encoder)
 
-            case "example.lexicon.subscription#info":
-                let value = try Info(from: decoder)
-                self = .info(value)
+        case .info(let value):
+            try value.encode(to: encoder)
 
-            default:
-                throw DecodingError.dataCorruptedError(
-                    forKey: .type,
-                    in: container,
-                    debugDescription: "Unknown message type: \(type)"
-                )
-            }
         }
+    }
 
-        public func encode(to encoder: Encoder) throws {
-            switch self {
-            case let .yo(value):
-                try value.encode(to: encoder)
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    internal enum _NewCodableTypeTag {
 
-            case let .info(value):
-                try value.encode(to: encoder)
+        case yo
+
+        case info
+
+        case _petrelUnknown(String)
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    internal struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = _NewCodableTypeTag
+        @inlinable init() {}
+
+        @inlinable
+        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
+            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+
+            case "example.lexicon.subscription#yo": .yo
+
+            case "example.lexicon.subscription#info": .info
+
+            default: ._petrelUnknown(String(copying: buffer))
             }
         }
     }
 
-    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-        case futureCursor = "FutureCursor"
-        public var description: String {
-            return rawValue
-        }
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Message {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_NewCodableTypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Message: missing '$type'")
+            }
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
 
-        public var errorName: String {
-            return rawValue
+                case .yo:
+                    return .yo(try Yo.decode(from: &d))
+
+                case .info:
+                    return .info(try Info.decode(from: &d))
+
+                case let ._petrelUnknown(type):
+                    throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "Unknown message type: \(type)")
+                }
+            }
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        switch self {
+
+        case .yo(let value):
+            try value.encode(to: &encoder)
+
+        case .info(let value):
+            try value.encode(to: &encoder)
+
         }
     }
 }
+        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+                case futureCursor = "FutureCursor"
+            public var description: String {
+                return self.rawValue
+            }
 
-// demonstrates lexicon features for the subscription type an example event stream
+            public var errorName: String {
+                return self.rawValue
+            }
+        }
 
-public extension ATProtoClient.Example.Lexicon {
-    func subscription(
+
+
+
+
+}
+
+
+
+
+/// demonstrates lexicon features for the subscription type an example event stream
+
+extension ATProtoClient.Example.Lexicon {
+    
+    public func subscription(
         cursor: Int? = nil
     ) async throws -> AsyncThrowingStream<ExampleLexiconSubscription.Message, Error> {
         let params = ExampleLexiconSubscription.Parameters(cursor: cursor)
-        return try await networkService.subscribe(
+        return try await self.networkService.subscribe(
             endpoint: "example.lexicon.subscription",
             parameters: params
         )
     }
 
     /// Alternative signature accepting input struct
-    func subscription(input: ExampleLexiconSubscription.Parameters) async throws -> AsyncThrowingStream<ExampleLexiconSubscription.Message, Error> {
-        return try await networkService.subscribe(
+    public func subscription(input: ExampleLexiconSubscription.Parameters) async throws -> AsyncThrowingStream<ExampleLexiconSubscription.Message, Error> {
+        return try await self.networkService.subscribe(
             endpoint: "example.lexicon.subscription",
             parameters: input
         )
     }
+    
 }
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ExampleLexiconSubscription.Message: PetrelJSONCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ExampleLexiconSubscription.Yo: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ExampleLexiconSubscription.Info: _LexiconObjectNewCodable {}

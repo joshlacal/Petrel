@@ -2,14 +2,19 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.safelink.defs
 
-public enum ToolsOzoneSafelinkDefs {
+public struct ToolsOzoneSafelinkDefs {
+
     public static let typeIdentifier = "tools.ozone.safelink.defs"
 
-    /// An event for URL safety decisions
-    public struct Event: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-        public static let typeIdentifier = "tools.ozone.safelink.defs#event"
+
+
+
+        /// An event for URL safety decisions
+        public struct Event: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+            public static let typeIdentifier = "tools.ozone.safelink.defs#event"
 
         /// Auto-incrementing row ID
         public let id: Int
@@ -29,7 +34,7 @@ public enum ToolsOzoneSafelinkDefs {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
-        private let wireTypeTag: String?
+        @usableFromInline internal let wireTypeTag: String?
 
         public init(
             id: Int,
@@ -58,6 +63,35 @@ public enum ToolsOzoneSafelinkDefs {
             wireTypeTag = nil
         }
 
+        @usableFromInline
+        internal init(
+            id: Int,
+            eventType: EventType,
+            url: String,
+            pattern: PatternType,
+            action: ActionType,
+            reason: ReasonType,
+            source: String?,
+            createdBy: DID,
+            createdAt: ATProtocolDate,
+            comment: String?,
+            extraFields: [String: ATProtocolValueContainer],
+            _wireTypeTag: String?
+        ) {
+            self.id = id
+            self.eventType = eventType
+            self.url = url
+            self.pattern = pattern
+            self.action = action
+            self.reason = reason
+            self.source = source
+            self.createdBy = createdBy
+            self.createdAt = createdAt
+            self.comment = comment
+            self.extraFields = extraFields
+            wireTypeTag = _wireTypeTag
+        }
+
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -81,31 +115,31 @@ public enum ToolsOzoneSafelinkDefs {
             hidingTypeTag: Bool
         ) throws {
             var malformedFields: Swift.Set<String> = []
-            id = try container.decode(Int.self, forKey: "id")
-            eventType = try container.decode(EventType.self, forKey: "eventType")
-            url = try container.decode(String.self, forKey: "url")
-            pattern = try container.decode(PatternType.self, forKey: "pattern")
-            action = try container.decode(ActionType.self, forKey: "action")
-            reason = try container.decode(ReasonType.self, forKey: "reason")
+            self.id = try container.decode(Int.self, forKey: "id")
+            self.eventType = try container.decode(EventType.self, forKey: "eventType")
+            self.url = try container.decode(String.self, forKey: "url")
+            self.pattern = try container.decode(PatternType.self, forKey: "pattern")
+            self.action = try container.decode(ActionType.self, forKey: "action")
+            self.reason = try container.decode(ReasonType.self, forKey: "reason")
             do {
-                source = try container.decodeIfPresent(String.self, forKey: "source", rejectingNull: strict)
+                self.source = try container.decodeIfPresent(String.self, forKey: "source", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("source", error)
-                source = nil
+                self.source = nil
                 malformedFields.insert("source")
             }
-            createdBy = try container.decode(DID.self, forKey: "createdBy")
-            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+            self.createdBy = try container.decode(DID.self, forKey: "createdBy")
+            self.createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
             do {
-                comment = try container.decodeIfPresent(String.self, forKey: "comment", rejectingNull: strict)
+                self.comment = try container.decodeIfPresent(String.self, forKey: "comment", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("comment", error)
-                comment = nil
+                self.comment = nil
                 malformedFields.insert("comment")
             }
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -115,18 +149,18 @@ public enum ToolsOzoneSafelinkDefs {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(id, forKey: .id)
-            try container.encode(eventType, forKey: .eventType)
-            try container.encode(url, forKey: .url)
-            try container.encode(pattern, forKey: .pattern)
-            try container.encode(action, forKey: .action)
-            try container.encode(reason, forKey: .reason)
-            if let value = source {
+            try container.encode(self.id, forKey: .id)
+            try container.encode(self.eventType, forKey: .eventType)
+            try container.encode(self.url, forKey: .url)
+            try container.encode(self.pattern, forKey: .pattern)
+            try container.encode(self.action, forKey: .action)
+            try container.encode(self.reason, forKey: .reason)
+            if let value = self.source {
                 try container.encode(value, forKey: .source)
             }
-            try container.encode(createdBy, forKey: .createdBy)
-            try container.encode(createdAt, forKey: .createdAt)
-            if let value = comment {
+            try container.encode(self.createdBy, forKey: .createdBy)
+            try container.encode(self.createdAt, forKey: .createdAt)
+            if let value = self.comment {
                 try container.encode(value, forKey: .comment)
             }
             if !extraFields.isEmpty {
@@ -137,21 +171,288 @@ public enum ToolsOzoneSafelinkDefs {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case id
+            case eventType
+            case url
+            case pattern
+            case action
+            case reason
+            case source
+            case createdBy
+            case createdAt
+            case comment
+            case _petrelDollarType
+            case _petrelUnknown(String)
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .id: "id"
+                case .eventType: "eventType"
+                case .url: "url"
+                case .pattern: "pattern"
+                case .action: "action"
+                case .reason: "reason"
+                case .source: "source"
+                case .createdBy: "createdBy"
+                case .createdAt: "createdAt"
+                case .comment: "comment"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "id": .id
+                case "eventType": .eventType
+                case "url": .url
+                case "pattern": .pattern
+                case "action": .action
+                case "reason": .reason
+                case "source": .source
+                case "createdBy": .createdBy
+                case "createdAt": .createdAt
+                case "comment": .comment
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown(String(copying: key))
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_id: Int?
+                var _nc_eventType: EventType?
+                var _nc_url: String?
+                var _nc_pattern: PatternType?
+                var _nc_action: ActionType?
+                var _nc_reason: ReasonType?
+                var _nc_source: String?
+                var _nc_createdBy: DID?
+                var _nc_createdAt: ATProtocolDate?
+                var _nc_comment: String?
+                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncWireTypeTag: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .id:
+                        _nc_id = try valueDecoder.decode(Int.self)
+                    case .eventType:
+                        _nc_eventType = try valueDecoder.decode(EventType.self)
+                    case .url:
+                        _nc_url = try valueDecoder.decode(String.self)
+                    case .pattern:
+                        _nc_pattern = try valueDecoder.decode(PatternType.self)
+                    case .action:
+                        _nc_action = try valueDecoder.decode(ActionType.self)
+                    case .reason:
+                        _nc_reason = try valueDecoder.decode(ReasonType.self)
+                    case .source:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'source' must not be null"
+                                )
+                            }
+                            _nc_source = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(val):
+                                _nc_source = val
+                                _ncExtraFields.removeValue(forKey: "source")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("source", err)
+                                _nc_source = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["source"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .createdBy:
+                        _nc_createdBy = try valueDecoder.decode(DID.self)
+                    case .createdAt:
+                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .comment:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'comment' must not be null"
+                                )
+                            }
+                            _nc_comment = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(val):
+                                _nc_comment = val
+                                _ncExtraFields.removeValue(forKey: "comment")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("comment", err)
+                                _nc_comment = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["comment"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(tag):
+                                _ncWireTypeTag = tag
+                            case .failure:
+                                _PetrelPureDecodeScope.markImpure()
+                            }
+                        }
+                    case let ._petrelUnknown(key):
+                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
+                guard let _nc_id else {
+                    throw CodingError.keyNotFound(
+                        "id",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_eventType else {
+                    throw CodingError.keyNotFound(
+                        "eventType",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_url else {
+                    throw CodingError.keyNotFound(
+                        "url",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_pattern else {
+                    throw CodingError.keyNotFound(
+                        "pattern",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_action else {
+                    throw CodingError.keyNotFound(
+                        "action",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_reason else {
+                    throw CodingError.keyNotFound(
+                        "reason",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_createdBy else {
+                    throw CodingError.keyNotFound(
+                        "createdBy",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_createdAt else {
+                    throw CodingError.keyNotFound(
+                        "createdAt",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    id: _nc_id,
+                    eventType: _nc_eventType,
+                    url: _nc_url,
+                    pattern: _nc_pattern,
+                    action: _nc_action,
+                    reason: _nc_reason,
+                    source: _nc_source,
+                    createdBy: _nc_createdBy,
+                    createdAt: _nc_createdAt,
+                    comment: _nc_comment,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.id, value: self.id)
+                try d.encode(field: _NewCodableFields.eventType, value: self.eventType)
+                try d.encode(field: _NewCodableFields.url, value: self.url)
+                try d.encode(field: _NewCodableFields.pattern, value: self.pattern)
+                try d.encode(field: _NewCodableFields.action, value: self.action)
+                try d.encode(field: _NewCodableFields.reason, value: self.reason)
+                if let value = self.source {
+                    try d.encode(field: _NewCodableFields.source, value: value)
+                }
+                try d.encode(field: _NewCodableFields.createdBy, value: self.createdBy)
+                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
+                if let value = self.comment {
+                    try d.encode(field: _NewCodableFields.comment, value: value)
+                }
+                if !extraFields.isEmpty {
+                    for (key, value) in extraFields {
+                        if hasValue(forField: key) { continue }
+                        try d.encode(key: key, value: value)
+                    }
+                }
+                if let tag = typeTag ?? wireTypeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                }
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(id)
-            hasher.combine(eventType)
-            hasher.combine(url)
-            hasher.combine(pattern)
-            hasher.combine(action)
-            hasher.combine(reason)
-            if let value = source {
+            hasher.combine(self.id)
+            hasher.combine(self.eventType)
+            hasher.combine(self.url)
+            hasher.combine(self.pattern)
+            hasher.combine(self.action)
+            hasher.combine(self.reason)
+            if let value = self.source {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            hasher.combine(createdBy)
-            hasher.combine(createdAt)
-            if let value = comment {
+            hasher.combine(self.createdBy)
+            hasher.combine(self.createdAt)
+            if let value = self.comment {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -200,27 +501,27 @@ public enum ToolsOzoneSafelinkDefs {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 10)
-            let idValue = try id.toCBORValue()
+            let idValue = try self.id.toCBORValue()
             map.append(key: "id", value: idValue)
-            let eventTypeValue = try eventType.toCBORValue()
+            let eventTypeValue = try self.eventType.toCBORValue()
             map.append(key: "eventType", value: eventTypeValue)
-            let urlValue = try url.toCBORValue()
+            let urlValue = try self.url.toCBORValue()
             map.append(key: "url", value: urlValue)
-            let patternValue = try pattern.toCBORValue()
+            let patternValue = try self.pattern.toCBORValue()
             map.append(key: "pattern", value: patternValue)
-            let actionValue = try action.toCBORValue()
+            let actionValue = try self.action.toCBORValue()
             map.append(key: "action", value: actionValue)
-            let reasonValue = try reason.toCBORValue()
+            let reasonValue = try self.reason.toCBORValue()
             map.append(key: "reason", value: reasonValue)
-            if let value = source {
+            if let value = self.source {
                 let sourceValue = try value.toCBORValue()
                 map.append(key: "source", value: sourceValue)
             }
-            let createdByValue = try createdBy.toCBORValue()
+            let createdByValue = try self.createdBy.toCBORValue()
             map.append(key: "createdBy", value: createdByValue)
-            let createdAtValue = try createdAt.toCBORValue()
+            let createdAtValue = try self.createdAt.toCBORValue()
             map.append(key: "createdAt", value: createdAtValue)
-            if let value = comment {
+            if let value = self.comment {
                 let commentValue = try value.toCBORValue()
                 map.append(key: "comment", value: commentValue)
             }
@@ -234,7 +535,8 @@ public enum ToolsOzoneSafelinkDefs {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        private func hasValue(forField name: String) -> Bool {
+        @usableFromInline
+        internal func hasValue(forField name: String) -> Bool {
             switch name {
             case "id": return true
             case "eventType": return true
@@ -242,10 +544,10 @@ public enum ToolsOzoneSafelinkDefs {
             case "pattern": return true
             case "action": return true
             case "reason": return true
-            case "source": return source != nil
+            case "source": return self.source != nil
             case "createdBy": return true
             case "createdAt": return true
-            case "comment": return comment != nil
+            case "comment": return self.comment != nil
             default: return false
             }
         }
@@ -263,11 +565,10 @@ public enum ToolsOzoneSafelinkDefs {
             case createdAt
             case comment
         }
-    }
-
-    /// An active URL safety rule
-    public struct UrlRule: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-        public static let typeIdentifier = "tools.ozone.safelink.defs#urlRule"
+        }
+        /// An active URL safety rule
+        public struct UrlRule: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+            public static let typeIdentifier = "tools.ozone.safelink.defs#urlRule"
 
         /// The URL or domain to apply the rule to
         public let url: String
@@ -287,7 +588,7 @@ public enum ToolsOzoneSafelinkDefs {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
-        private let wireTypeTag: String?
+        @usableFromInline internal let wireTypeTag: String?
 
         public init(
             url: String,
@@ -314,6 +615,33 @@ public enum ToolsOzoneSafelinkDefs {
             wireTypeTag = nil
         }
 
+        @usableFromInline
+        internal init(
+            url: String,
+            pattern: PatternType,
+            action: ActionType,
+            reason: ReasonType,
+            source: String?,
+            comment: String?,
+            createdBy: DID,
+            createdAt: ATProtocolDate,
+            updatedAt: ATProtocolDate,
+            extraFields: [String: ATProtocolValueContainer],
+            _wireTypeTag: String?
+        ) {
+            self.url = url
+            self.pattern = pattern
+            self.action = action
+            self.reason = reason
+            self.source = source
+            self.comment = comment
+            self.createdBy = createdBy
+            self.createdAt = createdAt
+            self.updatedAt = updatedAt
+            self.extraFields = extraFields
+            wireTypeTag = _wireTypeTag
+        }
+
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -337,30 +665,30 @@ public enum ToolsOzoneSafelinkDefs {
             hidingTypeTag: Bool
         ) throws {
             var malformedFields: Swift.Set<String> = []
-            url = try container.decode(String.self, forKey: "url")
-            pattern = try container.decode(PatternType.self, forKey: "pattern")
-            action = try container.decode(ActionType.self, forKey: "action")
-            reason = try container.decode(ReasonType.self, forKey: "reason")
+            self.url = try container.decode(String.self, forKey: "url")
+            self.pattern = try container.decode(PatternType.self, forKey: "pattern")
+            self.action = try container.decode(ActionType.self, forKey: "action")
+            self.reason = try container.decode(ReasonType.self, forKey: "reason")
             do {
-                source = try container.decodeIfPresent(String.self, forKey: "source", rejectingNull: strict)
+                self.source = try container.decodeIfPresent(String.self, forKey: "source", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("source", error)
-                source = nil
+                self.source = nil
                 malformedFields.insert("source")
             }
             do {
-                comment = try container.decodeIfPresent(String.self, forKey: "comment", rejectingNull: strict)
+                self.comment = try container.decodeIfPresent(String.self, forKey: "comment", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("comment", error)
-                comment = nil
+                self.comment = nil
                 malformedFields.insert("comment")
             }
-            createdBy = try container.decode(DID.self, forKey: "createdBy")
-            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
-            updatedAt = try container.decode(ATProtocolDate.self, forKey: "updatedAt")
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            self.createdBy = try container.decode(DID.self, forKey: "createdBy")
+            self.createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+            self.updatedAt = try container.decode(ATProtocolDate.self, forKey: "updatedAt")
+            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -370,19 +698,19 @@ public enum ToolsOzoneSafelinkDefs {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(url, forKey: .url)
-            try container.encode(pattern, forKey: .pattern)
-            try container.encode(action, forKey: .action)
-            try container.encode(reason, forKey: .reason)
-            if let value = source {
+            try container.encode(self.url, forKey: .url)
+            try container.encode(self.pattern, forKey: .pattern)
+            try container.encode(self.action, forKey: .action)
+            try container.encode(self.reason, forKey: .reason)
+            if let value = self.source {
                 try container.encode(value, forKey: .source)
             }
-            if let value = comment {
+            if let value = self.comment {
                 try container.encode(value, forKey: .comment)
             }
-            try container.encode(createdBy, forKey: .createdBy)
-            try container.encode(createdAt, forKey: .createdAt)
-            try container.encode(updatedAt, forKey: .updatedAt)
+            try container.encode(self.createdBy, forKey: .createdBy)
+            try container.encode(self.createdAt, forKey: .createdAt)
+            try container.encode(self.updatedAt, forKey: .updatedAt)
             if !extraFields.isEmpty {
                 try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
@@ -391,24 +719,277 @@ public enum ToolsOzoneSafelinkDefs {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case url
+            case pattern
+            case action
+            case reason
+            case source
+            case comment
+            case createdBy
+            case createdAt
+            case updatedAt
+            case _petrelDollarType
+            case _petrelUnknown(String)
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .url: "url"
+                case .pattern: "pattern"
+                case .action: "action"
+                case .reason: "reason"
+                case .source: "source"
+                case .comment: "comment"
+                case .createdBy: "createdBy"
+                case .createdAt: "createdAt"
+                case .updatedAt: "updatedAt"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "url": .url
+                case "pattern": .pattern
+                case "action": .action
+                case "reason": .reason
+                case "source": .source
+                case "comment": .comment
+                case "createdBy": .createdBy
+                case "createdAt": .createdAt
+                case "updatedAt": .updatedAt
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown(String(copying: key))
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_url: String?
+                var _nc_pattern: PatternType?
+                var _nc_action: ActionType?
+                var _nc_reason: ReasonType?
+                var _nc_source: String?
+                var _nc_comment: String?
+                var _nc_createdBy: DID?
+                var _nc_createdAt: ATProtocolDate?
+                var _nc_updatedAt: ATProtocolDate?
+                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncWireTypeTag: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .url:
+                        _nc_url = try valueDecoder.decode(String.self)
+                    case .pattern:
+                        _nc_pattern = try valueDecoder.decode(PatternType.self)
+                    case .action:
+                        _nc_action = try valueDecoder.decode(ActionType.self)
+                    case .reason:
+                        _nc_reason = try valueDecoder.decode(ReasonType.self)
+                    case .source:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'source' must not be null"
+                                )
+                            }
+                            _nc_source = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(val):
+                                _nc_source = val
+                                _ncExtraFields.removeValue(forKey: "source")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("source", err)
+                                _nc_source = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["source"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .comment:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'comment' must not be null"
+                                )
+                            }
+                            _nc_comment = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(val):
+                                _nc_comment = val
+                                _ncExtraFields.removeValue(forKey: "comment")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("comment", err)
+                                _nc_comment = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["comment"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .createdBy:
+                        _nc_createdBy = try valueDecoder.decode(DID.self)
+                    case .createdAt:
+                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .updatedAt:
+                        _nc_updatedAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(tag):
+                                _ncWireTypeTag = tag
+                            case .failure:
+                                _PetrelPureDecodeScope.markImpure()
+                            }
+                        }
+                    case let ._petrelUnknown(key):
+                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
+                guard let _nc_url else {
+                    throw CodingError.keyNotFound(
+                        "url",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_pattern else {
+                    throw CodingError.keyNotFound(
+                        "pattern",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_action else {
+                    throw CodingError.keyNotFound(
+                        "action",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_reason else {
+                    throw CodingError.keyNotFound(
+                        "reason",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_createdBy else {
+                    throw CodingError.keyNotFound(
+                        "createdBy",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_createdAt else {
+                    throw CodingError.keyNotFound(
+                        "createdAt",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_updatedAt else {
+                    throw CodingError.keyNotFound(
+                        "updatedAt",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    url: _nc_url,
+                    pattern: _nc_pattern,
+                    action: _nc_action,
+                    reason: _nc_reason,
+                    source: _nc_source,
+                    comment: _nc_comment,
+                    createdBy: _nc_createdBy,
+                    createdAt: _nc_createdAt,
+                    updatedAt: _nc_updatedAt,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.url, value: self.url)
+                try d.encode(field: _NewCodableFields.pattern, value: self.pattern)
+                try d.encode(field: _NewCodableFields.action, value: self.action)
+                try d.encode(field: _NewCodableFields.reason, value: self.reason)
+                if let value = self.source {
+                    try d.encode(field: _NewCodableFields.source, value: value)
+                }
+                if let value = self.comment {
+                    try d.encode(field: _NewCodableFields.comment, value: value)
+                }
+                try d.encode(field: _NewCodableFields.createdBy, value: self.createdBy)
+                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
+                try d.encode(field: _NewCodableFields.updatedAt, value: self.updatedAt)
+                if !extraFields.isEmpty {
+                    for (key, value) in extraFields {
+                        if hasValue(forField: key) { continue }
+                        try d.encode(key: key, value: value)
+                    }
+                }
+                if let tag = typeTag ?? wireTypeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                }
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(url)
-            hasher.combine(pattern)
-            hasher.combine(action)
-            hasher.combine(reason)
-            if let value = source {
+            hasher.combine(self.url)
+            hasher.combine(self.pattern)
+            hasher.combine(self.action)
+            hasher.combine(self.reason)
+            if let value = self.source {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = comment {
+            if let value = self.comment {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            hasher.combine(createdBy)
-            hasher.combine(createdAt)
-            hasher.combine(updatedAt)
+            hasher.combine(self.createdBy)
+            hasher.combine(self.createdAt)
+            hasher.combine(self.updatedAt)
             hasher.combine(extraFields)
         }
 
@@ -450,27 +1031,27 @@ public enum ToolsOzoneSafelinkDefs {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 9)
-            let urlValue = try url.toCBORValue()
+            let urlValue = try self.url.toCBORValue()
             map.append(key: "url", value: urlValue)
-            let patternValue = try pattern.toCBORValue()
+            let patternValue = try self.pattern.toCBORValue()
             map.append(key: "pattern", value: patternValue)
-            let actionValue = try action.toCBORValue()
+            let actionValue = try self.action.toCBORValue()
             map.append(key: "action", value: actionValue)
-            let reasonValue = try reason.toCBORValue()
+            let reasonValue = try self.reason.toCBORValue()
             map.append(key: "reason", value: reasonValue)
-            if let value = source {
+            if let value = self.source {
                 let sourceValue = try value.toCBORValue()
                 map.append(key: "source", value: sourceValue)
             }
-            if let value = comment {
+            if let value = self.comment {
                 let commentValue = try value.toCBORValue()
                 map.append(key: "comment", value: commentValue)
             }
-            let createdByValue = try createdBy.toCBORValue()
+            let createdByValue = try self.createdBy.toCBORValue()
             map.append(key: "createdBy", value: createdByValue)
-            let createdAtValue = try createdAt.toCBORValue()
+            let createdAtValue = try self.createdAt.toCBORValue()
             map.append(key: "createdAt", value: createdAtValue)
-            let updatedAtValue = try updatedAt.toCBORValue()
+            let updatedAtValue = try self.updatedAt.toCBORValue()
             map.append(key: "updatedAt", value: updatedAtValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
@@ -482,14 +1063,15 @@ public enum ToolsOzoneSafelinkDefs {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        private func hasValue(forField name: String) -> Bool {
+        @usableFromInline
+        internal func hasValue(forField name: String) -> Bool {
             switch name {
             case "url": return true
             case "pattern": return true
             case "action": return true
             case "reason": return true
-            case "source": return source != nil
-            case "comment": return comment != nil
+            case "source": return self.source != nil
+            case "comment": return self.comment != nil
             case "createdBy": return true
             case "createdAt": return true
             case "updatedAt": return true
@@ -509,189 +1091,269 @@ public enum ToolsOzoneSafelinkDefs {
             case createdAt
             case updatedAt
         }
-    }
-
-    public struct EventType: Codable, ATProtocolCodable, ATProtocolValue {
-        public let rawValue: String
-
-        /// Predefined constants
-        ///
-        public static let addrule = EventType(rawValue: "addRule")
-        ///
-        public static let updaterule = EventType(rawValue: "updateRule")
-        ///
-        public static let removerule = EventType(rawValue: "removeRule")
-
-        public init(rawValue: String) {
-            self.rawValue = rawValue
         }
 
-        public init(from decoder: Decoder) throws {
-            let container = try decoder.singleValueContainer()
-            rawValue = try container.decode(String.self)
+
+
+
+
+
+
+
+
+public struct EventType: Codable, ATProtocolCodable, ATProtocolValue {
+            public let rawValue: String
+            
+            // Predefined constants
+            // 
+            public static let addrule = EventType(rawValue: "addRule")
+            // 
+            public static let updaterule = EventType(rawValue: "updateRule")
+            // 
+            public static let removerule = EventType(rawValue: "removeRule")
+            
+            public init(rawValue: String) {
+                self.rawValue = rawValue
+            }
+            
+            public init(from decoder: Decoder) throws {
+                let container = try decoder.singleValueContainer()
+                rawValue = try container.decode(String.self)
+            }
+            
+            public func encode(to encoder: Encoder) throws {
+                var container = encoder.singleValueContainer()
+                try container.encode(rawValue)
+            }
+
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            @inlinable
+            public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> EventType {
+                EventType(rawValue: try decoder.decode(String.self))
+            }
+
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            @inlinable
+            public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+                try encoder.encodeString(rawValue)
+            }
+            
+            public func isEqual(to other: any ATProtocolValue) -> Bool {
+                guard let otherValue = other as? EventType else { return false }
+                return self.rawValue == otherValue.rawValue
+            }
+            
+            // DAGCBOR encoding with field ordering
+            public func toCBORValue() throws -> Any {
+                // For string-based enum types, we return the raw string value directly
+                return rawValue
+            }
+            
+            // Provide allCases-like functionality
+            public static var predefinedValues: [EventType] {
+                return [
+                    .addrule,
+                    .updaterule,
+                    .removerule,
+                ]
+            }
         }
 
-        public func encode(to encoder: Encoder) throws {
-            var container = encoder.singleValueContainer()
-            try container.encode(rawValue)
+public struct PatternType: Codable, ATProtocolCodable, ATProtocolValue {
+            public let rawValue: String
+            
+            // Predefined constants
+            // 
+            public static let domain = PatternType(rawValue: "domain")
+            // 
+            public static let url = PatternType(rawValue: "url")
+            
+            public init(rawValue: String) {
+                self.rawValue = rawValue
+            }
+            
+            public init(from decoder: Decoder) throws {
+                let container = try decoder.singleValueContainer()
+                rawValue = try container.decode(String.self)
+            }
+            
+            public func encode(to encoder: Encoder) throws {
+                var container = encoder.singleValueContainer()
+                try container.encode(rawValue)
+            }
+
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            @inlinable
+            public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> PatternType {
+                PatternType(rawValue: try decoder.decode(String.self))
+            }
+
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            @inlinable
+            public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+                try encoder.encodeString(rawValue)
+            }
+            
+            public func isEqual(to other: any ATProtocolValue) -> Bool {
+                guard let otherValue = other as? PatternType else { return false }
+                return self.rawValue == otherValue.rawValue
+            }
+            
+            // DAGCBOR encoding with field ordering
+            public func toCBORValue() throws -> Any {
+                // For string-based enum types, we return the raw string value directly
+                return rawValue
+            }
+            
+            // Provide allCases-like functionality
+            public static var predefinedValues: [PatternType] {
+                return [
+                    .domain,
+                    .url,
+                ]
+            }
         }
 
-        public func isEqual(to other: any ATProtocolValue) -> Bool {
-            guard let otherValue = other as? EventType else { return false }
-            return rawValue == otherValue.rawValue
+public struct ActionType: Codable, ATProtocolCodable, ATProtocolValue {
+            public let rawValue: String
+            
+            // Predefined constants
+            // 
+            public static let block = ActionType(rawValue: "block")
+            // 
+            public static let warn = ActionType(rawValue: "warn")
+            // 
+            public static let whitelist = ActionType(rawValue: "whitelist")
+            
+            public init(rawValue: String) {
+                self.rawValue = rawValue
+            }
+            
+            public init(from decoder: Decoder) throws {
+                let container = try decoder.singleValueContainer()
+                rawValue = try container.decode(String.self)
+            }
+            
+            public func encode(to encoder: Encoder) throws {
+                var container = encoder.singleValueContainer()
+                try container.encode(rawValue)
+            }
+
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            @inlinable
+            public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ActionType {
+                ActionType(rawValue: try decoder.decode(String.self))
+            }
+
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            @inlinable
+            public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+                try encoder.encodeString(rawValue)
+            }
+            
+            public func isEqual(to other: any ATProtocolValue) -> Bool {
+                guard let otherValue = other as? ActionType else { return false }
+                return self.rawValue == otherValue.rawValue
+            }
+            
+            // DAGCBOR encoding with field ordering
+            public func toCBORValue() throws -> Any {
+                // For string-based enum types, we return the raw string value directly
+                return rawValue
+            }
+            
+            // Provide allCases-like functionality
+            public static var predefinedValues: [ActionType] {
+                return [
+                    .block,
+                    .warn,
+                    .whitelist,
+                ]
+            }
         }
 
-        /// DAGCBOR encoding with field ordering
-        public func toCBORValue() throws -> Any {
-            // For string-based enum types, we return the raw string value directly
-            return rawValue
+public struct ReasonType: Codable, ATProtocolCodable, ATProtocolValue {
+            public let rawValue: String
+            
+            // Predefined constants
+            // 
+            public static let csam = ReasonType(rawValue: "csam")
+            // 
+            public static let spam = ReasonType(rawValue: "spam")
+            // 
+            public static let phishing = ReasonType(rawValue: "phishing")
+            // 
+            public static let none = ReasonType(rawValue: "none")
+            
+            public init(rawValue: String) {
+                self.rawValue = rawValue
+            }
+            
+            public init(from decoder: Decoder) throws {
+                let container = try decoder.singleValueContainer()
+                rawValue = try container.decode(String.self)
+            }
+            
+            public func encode(to encoder: Encoder) throws {
+                var container = encoder.singleValueContainer()
+                try container.encode(rawValue)
+            }
+
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            @inlinable
+            public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ReasonType {
+                ReasonType(rawValue: try decoder.decode(String.self))
+            }
+
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            @inlinable
+            public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+                try encoder.encodeString(rawValue)
+            }
+            
+            public func isEqual(to other: any ATProtocolValue) -> Bool {
+                guard let otherValue = other as? ReasonType else { return false }
+                return self.rawValue == otherValue.rawValue
+            }
+            
+            // DAGCBOR encoding with field ordering
+            public func toCBORValue() throws -> Any {
+                // For string-based enum types, we return the raw string value directly
+                return rawValue
+            }
+            
+            // Provide allCases-like functionality
+            public static var predefinedValues: [ReasonType] {
+                return [
+                    .csam,
+                    .spam,
+                    .phishing,
+                    .none,
+                ]
+            }
         }
 
-        /// Provide allCases-like functionality
-        public static var predefinedValues: [EventType] {
-            return [
-                .addrule,
-                .updaterule,
-                .removerule,
-            ]
-        }
-    }
 
-    public struct PatternType: Codable, ATProtocolCodable, ATProtocolValue {
-        public let rawValue: String
-
-        /// Predefined constants
-        ///
-        public static let domain = PatternType(rawValue: "domain")
-        ///
-        public static let url = PatternType(rawValue: "url")
-
-        public init(rawValue: String) {
-            self.rawValue = rawValue
-        }
-
-        public init(from decoder: Decoder) throws {
-            let container = try decoder.singleValueContainer()
-            rawValue = try container.decode(String.self)
-        }
-
-        public func encode(to encoder: Encoder) throws {
-            var container = encoder.singleValueContainer()
-            try container.encode(rawValue)
-        }
-
-        public func isEqual(to other: any ATProtocolValue) -> Bool {
-            guard let otherValue = other as? PatternType else { return false }
-            return rawValue == otherValue.rawValue
-        }
-
-        /// DAGCBOR encoding with field ordering
-        public func toCBORValue() throws -> Any {
-            // For string-based enum types, we return the raw string value directly
-            return rawValue
-        }
-
-        /// Provide allCases-like functionality
-        public static var predefinedValues: [PatternType] {
-            return [
-                .domain,
-                .url,
-            ]
-        }
-    }
-
-    public struct ActionType: Codable, ATProtocolCodable, ATProtocolValue {
-        public let rawValue: String
-
-        /// Predefined constants
-        ///
-        public static let block = ActionType(rawValue: "block")
-        ///
-        public static let warn = ActionType(rawValue: "warn")
-        ///
-        public static let whitelist = ActionType(rawValue: "whitelist")
-
-        public init(rawValue: String) {
-            self.rawValue = rawValue
-        }
-
-        public init(from decoder: Decoder) throws {
-            let container = try decoder.singleValueContainer()
-            rawValue = try container.decode(String.self)
-        }
-
-        public func encode(to encoder: Encoder) throws {
-            var container = encoder.singleValueContainer()
-            try container.encode(rawValue)
-        }
-
-        public func isEqual(to other: any ATProtocolValue) -> Bool {
-            guard let otherValue = other as? ActionType else { return false }
-            return rawValue == otherValue.rawValue
-        }
-
-        /// DAGCBOR encoding with field ordering
-        public func toCBORValue() throws -> Any {
-            // For string-based enum types, we return the raw string value directly
-            return rawValue
-        }
-
-        /// Provide allCases-like functionality
-        public static var predefinedValues: [ActionType] {
-            return [
-                .block,
-                .warn,
-                .whitelist,
-            ]
-        }
-    }
-
-    public struct ReasonType: Codable, ATProtocolCodable, ATProtocolValue {
-        public let rawValue: String
-
-        /// Predefined constants
-        ///
-        public static let csam = ReasonType(rawValue: "csam")
-        ///
-        public static let spam = ReasonType(rawValue: "spam")
-        ///
-        public static let phishing = ReasonType(rawValue: "phishing")
-        ///
-        public static let none = ReasonType(rawValue: "none")
-
-        public init(rawValue: String) {
-            self.rawValue = rawValue
-        }
-
-        public init(from decoder: Decoder) throws {
-            let container = try decoder.singleValueContainer()
-            rawValue = try container.decode(String.self)
-        }
-
-        public func encode(to encoder: Encoder) throws {
-            var container = encoder.singleValueContainer()
-            try container.encode(rawValue)
-        }
-
-        public func isEqual(to other: any ATProtocolValue) -> Bool {
-            guard let otherValue = other as? ReasonType else { return false }
-            return rawValue == otherValue.rawValue
-        }
-
-        /// DAGCBOR encoding with field ordering
-        public func toCBORValue() throws -> Any {
-            // For string-based enum types, we return the raw string value directly
-            return rawValue
-        }
-
-        /// Provide allCases-like functionality
-        public static var predefinedValues: [ReasonType] {
-            return [
-                .csam,
-                .spam,
-                .phishing,
-                .none,
-            ]
-        }
-    }
 }
+
+
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneSafelinkDefs.Event: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneSafelinkDefs.EventType: PetrelJSONCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneSafelinkDefs.PatternType: PetrelJSONCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneSafelinkDefs.ActionType: PetrelJSONCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneSafelinkDefs.ReasonType: PetrelJSONCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneSafelinkDefs.UrlRule: _LexiconObjectNewCodable {}

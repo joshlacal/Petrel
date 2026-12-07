@@ -637,7 +637,7 @@ public actor SpaceCredentialManager {
             delegationToken: delegationToken,
             clientAttestation: await clientAttestationProvider?(space)
         )
-        request.httpBody = try JSONEncoder().encode(input)
+        request.httpBody = try PetrelJSON.encode(input)
 
         let data: Data
         let response: URLResponse
@@ -711,7 +711,7 @@ public actor SpaceCredentialManager {
             throw SpaceCredentialError.exchangeFailed(statusCode: httpResponse.statusCode, message: message)
         }
 
-        let output = try JSONDecoder().decode(ComAtprotoSpaceAuthorizeSpaceSync.Output.self, from: data)
+        let output = try PetrelJSON.decode(ComAtprotoSpaceAuthorizeSpaceSync.Output.self, from: data)
         return try await verifyIssuedCredential(
             token: output.credential,
             spaceRev: output.spaceRev,

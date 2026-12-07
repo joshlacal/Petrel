@@ -2,38 +2,55 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.moderation.getEvent
 
 /// Get details about a moderation event.
-public enum ToolsOzoneModerationGetEvent {
+public struct ToolsOzoneModerationGetEvent {
+
     public static let typeIdentifier = "tools.ozone.moderation.getEvent"
+
+
+
 
     public struct Parameters: Parametrizable {
         public let id: Int
-
+        
         public init(
             id: Int
-        ) {
+            ) {
             self.id = id
+            
         }
     }
 
+
     public typealias Output = ToolsOzoneModerationDefs.ModEventViewDetail
+
+
+
+
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Moderation {
-    // MARK: - getEvent
 
+
+extension ATProtoClient.Tools.Ozone.Moderation {
+    // MARK: - getEvent
     /// Get details about a moderation event.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func getEvent(input: ToolsOzoneModerationGetEvent.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneModerationGetEvent.Output?) {
+    public func getEvent(input: ToolsOzoneModerationGetEvent.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneModerationGetEvent.Output?) {
         let endpoint = "tools.ozone.moderation.getEvent"
 
+        
         let queryItems = input.asQueryItems()
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -48,10 +65,12 @@ public extension ATProtoClient.Tools.Ozone.Moderation {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -59,12 +78,24 @@ public extension ATProtoClient.Tools.Ozone.Moderation {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneModerationGetEvent.Output.self, from: responseData)
+            let decodedData: ToolsOzoneModerationGetEvent.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneModerationGetEvent.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneModerationGetEvent.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+

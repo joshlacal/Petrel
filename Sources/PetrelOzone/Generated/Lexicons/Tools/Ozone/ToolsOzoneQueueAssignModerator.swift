@@ -2,13 +2,20 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.queue.assignModerator
 
 /// Assign a user to a queue.
-public enum ToolsOzoneQueueAssignModerator {
+public struct ToolsOzoneQueueAssignModerator {
+
     public static let typeIdentifier = "tools.ozone.queue.assignModerator"
 
-    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
+
+
+
+public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
         /// The ID of the queue to assign the user to.
         public let queueId: Int
         /// DID to be assigned.
@@ -44,8 +51,8 @@ public enum ToolsOzoneQueueAssignModerator {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            queueId = try container.decode(Int.self, forKey: "queueId")
-            did = try container.decode(String.self, forKey: "did")
+            self.queueId = try container.decode(Int.self, forKey: "queueId")
+            self.did = try container.decode(String.self, forKey: "did")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -54,15 +61,103 @@ public enum ToolsOzoneQueueAssignModerator {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(queueId, forKey: .queueId)
-            try container.encode(did, forKey: .did)
+            try container.encode(self.queueId, forKey: .queueId)
+            try container.encode(self.did, forKey: .did)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case queueId
+            case did
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .queueId: "queueId"
+                case .did: "did"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "queueId": .queueId
+                case "did": .did
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_queueId: Int?
+                var _nc_did: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .queueId:
+                        _nc_queueId = try valueDecoder.decode(Int.self)
+                    case .did:
+                        _nc_did = try valueDecoder.decode(String.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_queueId else {
+                    throw CodingError.keyNotFound(
+                        "queueId",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_did else {
+                    throw CodingError.keyNotFound(
+                        "did",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    queueId: _nc_queueId,
+                    did: _nc_did
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.queueId, value: self.queueId)
+                try d.encode(field: _NewCodableFields.did, value: self.did)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let queueIdValue = try queueId.toCBORValue()
+            let queueIdValue = try self.queueId.toCBORValue()
             map.append(key: "queueId", value: queueIdValue)
-            let didValue = try did.toCBORValue()
+            let didValue = try self.did.toCBORValue()
             map.append(key: "did", value: didValue)
             return map
         }
@@ -75,44 +170,64 @@ public enum ToolsOzoneQueueAssignModerator {
 
     public typealias Output = ToolsOzoneQueueDefs.AssignmentView
 
-    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-        /// The specified queue does not exist or is not enabled.
-        case invalidAssignment = "InvalidAssignment"
-        public var description: String {
-            return rawValue
+
+        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+                /// The specified queue does not exist or is not enabled.
+                case invalidAssignment = "InvalidAssignment"
+            public var description: String {
+                return self.rawValue
+            }
+
+            public var errorName: String {
+                return self.rawValue
+            }
         }
 
-        public var errorName: String {
-            return rawValue
-        }
-    }
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Queue {
+extension ATProtoClient.Tools.Ozone.Queue {
     // MARK: - assignModerator
-
     /// Assign a user to a queue.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ToolsOzoneQueueAssignModerator.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func assignModerator(
+    public func assignModerator(
+        
         input: ToolsOzoneQueueAssignModerator.Input
-
+        
     ) async throws -> (responseCode: Int, data: ToolsOzoneQueueAssignModerator.Output?) {
         let endpoint = "tools.ozone.queue.assignModerator"
-
+        
         var headers: [String: String] = [:]
-
+        
         headers["Content-Type"] = "application/json"
-
+        
+        
+        
         headers["Accept"] = "application/json"
+        
 
-        let requestData: Data? = try JSONEncoder().encode(input)
-
+        
+        let requestData: Data?
+        
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            requestData = try PetrelJSON.encodeNewCodable(input)
+        } else {
+            requestData = try JSONEncoder().encode(input)
+        }
+        
+        
+        
         let queryItems: [URLQueryItem]? = nil
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -127,10 +242,12 @@ public extension ATProtoClient.Tools.Ozone.Queue {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneQueueAssignModerator.Error.self)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -138,12 +255,26 @@ public extension ATProtoClient.Tools.Ozone.Queue {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneQueueAssignModerator.Output.self, from: responseData)
+            let decodedData: ToolsOzoneQueueAssignModerator.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneQueueAssignModerator.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneQueueAssignModerator.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneQueueAssignModerator.Input: _LexiconObjectNewCodable {}

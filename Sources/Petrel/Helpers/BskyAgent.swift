@@ -276,7 +276,7 @@ struct BskyXRPCResponse: Sendable {
 
     func decode<T: Decodable>(_ type: T.Type, nsid: String) throws -> T {
         do {
-            return try JSONDecoder().decode(type, from: data)
+            return try PetrelJSON.decode(type, from: data)
         } catch {
             throw BskyAgentError.invalidResponse(nsid: nsid, reason: "Body does not match the lexicon output")
         }

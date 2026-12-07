@@ -74,15 +74,17 @@ public enum _LexiconUnionNewCoding {
     ) throws(CodingError.Encoding) {
         // Encode to an intermediate JSONPrimitive so we can ensure `$type` is written.
         let bytes = try NewJSONEncoder().encode(value)
+        let primitive: JSONPrimitive?
         do {
-            let primitive = try NewJSONDecoder().decode(JSONPrimitive.self, from: bytes.bytes)
-            if case var .dictionary(dict) = primitive {
-                dict["$type"] = .string(typeTag)
-                try JSONPrimitive.dictionary(dict).encode(to: &encoder)
-                return
-            }
+            primitive = try NewJSONDecoder().decode(JSONPrimitive.self, from: bytes.bytes)
         } catch {
-            // Fall through to raw encoding if not an object.
+            primitive = nil
+        }
+        if case var .dictionary(pairs) = primitive {
+            pairs.removeAll { $0.key == "$type" }
+            pairs.insert((key: "$type", value: .string(typeTag)), at: 0)
+            try JSONPrimitive.dictionary(pairs).encode(to: &encoder)
+            return
         }
         try value.encode(to: &encoder)
     }
@@ -114,7 +116,7 @@ public enum _LexiconStrictRefNewCoding {
                 debugDescription: "Strict reference contains unknown keys: \(unknownKeys.sorted())"
             )
         }
-        if let typeVal = dict["$type"] {
+        if let typeVal = dict.last(where: { $0.key == "$type" })?.value {
             guard case let .string(actualType) = typeVal else {
                 throw CodingError.dataCorrupted(
                     at: decoder.codingPath,
@@ -382,7 +384,7 @@ extension TID: PetrelJSONCodable {
 
     @inlinable
     public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
-        try encoder.encodeString(originalString)
+        try encoder.encodeString(description)
     }
 }
 
@@ -878,7 +880,7 @@ extension DIDDocument: PetrelJSONCodable {
                     }) {
                         result.append(elem)
                     } else {
-                        _ = try elemDecoder.decode(BlackHoleDecodable.self)
+                        _ = try elemDecoder.decodeJSONPrimitive()
                     }
                 }
             }
@@ -887,7 +889,6 @@ extension DIDDocument: PetrelJSONCodable {
         case let .success(arr):
             return arr
         case .failure:
-            _ = try? decoder.decode(BlackHoleDecodable.self)
             return []
         }
     }
@@ -1118,5 +1119,619 @@ extension TokenType: PetrelJSONCodable {
 
     public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
         try encoder.encodeString(rawValue)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension XRPCErrorBody: PetrelJSONDecodable {
+    enum _Fields: JSONOptimizedCodingField {
+        case error
+        case message
+        case unknown
+
+        @_transparent
+        var staticString: StaticString {
+            switch self {
+            case .error: "error"
+            case .message: "message"
+            case .unknown: fatalError()
+            }
+        }
+
+        static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _Fields {
+            switch UTF8SpanComparator(key) {
+            case "error": .error
+            case "message": .message
+            default: .unknown
+            }
+        }
+    }
+
+    static func decode(
+        from decoder: inout some JSONDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> XRPCErrorBody {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            var errorVal: String?
+            var messageVal: String?
+            var _field: _Fields?
+            try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                _field = try fieldDecoder.decode(_Fields.self)
+            } andValue: { valueDecoder throws(CodingError.Decoding) in
+                switch _field! {
+                case .error:
+                    errorVal = try valueDecoder.decode(String.self)
+                case .message:
+                    messageVal = try valueDecoder.decode(String?.self)
+                case .unknown:
+                    break
+                }
+            }
+            guard let errorVal else {
+                throw CodingError.keyNotFound("error", at: structDecoder.codingPath)
+            }
+            return XRPCErrorBody(error: errorVal, message: messageVal)
+        }
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension OAuthErrorResponse: PetrelJSONDecodable {
+    enum _Fields: JSONOptimizedCodingField {
+        case error
+        case errorDescription
+        case unknown
+
+        @_transparent
+        var staticString: StaticString {
+            switch self {
+            case .error: "error"
+            case .errorDescription: "error_description"
+            case .unknown: fatalError()
+            }
+        }
+
+        static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _Fields {
+            switch UTF8SpanComparator(key) {
+            case "error": .error
+            case "error_description": .errorDescription
+            default: .unknown
+            }
+        }
+    }
+
+    static func decode(
+        from decoder: inout some JSONDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> OAuthErrorResponse {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            var errorVal: String?
+            var descVal: String?
+            var _field: _Fields?
+            try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                _field = try fieldDecoder.decode(_Fields.self)
+            } andValue: { valueDecoder throws(CodingError.Decoding) in
+                switch _field! {
+                case .error:
+                    errorVal = try valueDecoder.decode(String.self)
+                case .errorDescription:
+                    descVal = try valueDecoder.decode(String?.self)
+                case .unknown:
+                    break
+                }
+            }
+            guard let errorVal else {
+                throw CodingError.keyNotFound("error", at: structDecoder.codingPath)
+            }
+            return OAuthErrorResponse(error: errorVal, errorDescription: descVal)
+        }
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension PARResponse: PetrelJSONDecodable {
+    enum _Fields: JSONOptimizedCodingField {
+        case requestURI
+        case expiresIn
+        case unknown
+
+        @_transparent
+        var staticString: StaticString {
+            switch self {
+            case .requestURI: "request_uri"
+            case .expiresIn: "expires_in"
+            case .unknown: fatalError()
+            }
+        }
+
+        static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _Fields {
+            switch UTF8SpanComparator(key) {
+            case "request_uri": .requestURI
+            case "expires_in": .expiresIn
+            default: .unknown
+            }
+        }
+    }
+
+    static func decode(
+        from decoder: inout some JSONDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> PARResponse {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            var requestURIVal: String?
+            var expiresInVal: Int?
+            var _field: _Fields?
+            try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                _field = try fieldDecoder.decode(_Fields.self)
+            } andValue: { valueDecoder throws(CodingError.Decoding) in
+                switch _field! {
+                case .requestURI:
+                    requestURIVal = try valueDecoder.decode(String.self)
+                case .expiresIn:
+                    expiresInVal = try valueDecoder.decode(Int?.self)
+                case .unknown:
+                    break
+                }
+            }
+            guard let requestURIVal else {
+                throw CodingError.keyNotFound("request_uri", at: structDecoder.codingPath)
+            }
+            return PARResponse(requestURI: requestURIVal, expiresIn: expiresInVal)
+        }
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension TokenResponse: PetrelJSONDecodable {
+    enum _Fields: JSONOptimizedCodingField {
+        case accessToken
+        case tokenType
+        case expiresIn
+        case refreshToken
+        case scope
+        case sub
+        case dpopJkt
+        case unknown
+
+        @_transparent
+        var staticString: StaticString {
+            switch self {
+            case .accessToken: "access_token"
+            case .tokenType: "token_type"
+            case .expiresIn: "expires_in"
+            case .refreshToken: "refresh_token"
+            case .scope: "scope"
+            case .sub: "sub"
+            case .dpopJkt: "dpop_jkt"
+            case .unknown: fatalError()
+            }
+        }
+
+        static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _Fields {
+            switch UTF8SpanComparator(key) {
+            case "access_token": .accessToken
+            case "token_type": .tokenType
+            case "expires_in": .expiresIn
+            case "refresh_token": .refreshToken
+            case "scope": .scope
+            case "sub": .sub
+            case "dpop_jkt": .dpopJkt
+            default: .unknown
+            }
+        }
+    }
+
+    static func decode(
+        from decoder: inout some JSONDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> TokenResponse {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            var accessTokenVal: String?
+            var tokenTypeVal: String?
+            var expiresInVal: Int?
+            var refreshTokenVal: String?
+            var scopeVal: String?
+            var subVal: String?
+            var dpopJktVal: String?
+            var _field: _Fields?
+            try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                _field = try fieldDecoder.decode(_Fields.self)
+            } andValue: { valueDecoder throws(CodingError.Decoding) in
+                switch _field! {
+                case .accessToken:
+                    accessTokenVal = try valueDecoder.decode(String.self)
+                case .tokenType:
+                    tokenTypeVal = try valueDecoder.decode(String.self)
+                case .expiresIn:
+                    expiresInVal = try valueDecoder.decode(Int?.self)
+                case .refreshToken:
+                    refreshTokenVal = try valueDecoder.decode(String?.self)
+                case .scope:
+                    scopeVal = try valueDecoder.decode(String.self)
+                case .sub:
+                    subVal = try valueDecoder.decode(String?.self)
+                case .dpopJkt:
+                    dpopJktVal = try valueDecoder.decode(String?.self)
+                case .unknown:
+                    break
+                }
+            }
+            guard let accessTokenVal else {
+                throw CodingError.keyNotFound("access_token", at: structDecoder.codingPath)
+            }
+            guard let tokenTypeVal else {
+                throw CodingError.keyNotFound("token_type", at: structDecoder.codingPath)
+            }
+            guard let scopeVal else {
+                throw CodingError.keyNotFound("scope", at: structDecoder.codingPath)
+            }
+            let result = TokenResponse(
+                accessToken: accessTokenVal,
+                tokenType: tokenTypeVal,
+                expiresIn: expiresInVal,
+                refreshToken: refreshTokenVal,
+                scope: scopeVal,
+                sub: subVal,
+                dpopJkt: dpopJktVal
+            )
+            guard result.grantedScopes.contains("atproto") else {
+                throw CodingError.dataCorrupted(
+                    at: structDecoder.codingPath,
+                    debugDescription: "OAuth token response scope must contain atproto"
+                )
+            }
+            return result
+        }
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ProtectedResourceMetadata: PetrelJSONCodable {
+    enum _Fields: JSONOptimizedCodingField {
+        case resource
+        case authorizationServers
+        case scopesSupported
+        case bearerMethodsSupported
+        case resourceDocumentation
+        case unknown
+
+        @_transparent
+        var staticString: StaticString {
+            switch self {
+            case .resource: "resource"
+            case .authorizationServers: "authorization_servers"
+            case .scopesSupported: "scopes_supported"
+            case .bearerMethodsSupported: "bearer_methods_supported"
+            case .resourceDocumentation: "resource_documentation"
+            case .unknown: fatalError()
+            }
+        }
+
+        static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _Fields {
+            switch UTF8SpanComparator(key) {
+            case "resource": .resource
+            case "authorization_servers": .authorizationServers
+            case "scopes_supported": .scopesSupported
+            case "bearer_methods_supported": .bearerMethodsSupported
+            case "resource_documentation": .resourceDocumentation
+            default: .unknown
+            }
+        }
+    }
+
+    public static func decode(
+        from decoder: inout some JSONDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> ProtectedResourceMetadata {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            var resourceVal: URL?
+            var authorizationServersVal: [URL]?
+            var scopesSupportedVal: [String]?
+            var bearerMethodsSupportedVal: [String]?
+            var resourceDocumentationVal: URL?
+            var _field: _Fields?
+            try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                _field = try fieldDecoder.decode(_Fields.self)
+            } andValue: { valueDecoder throws(CodingError.Decoding) in
+                switch _field! {
+                case .resource:
+                    let raw = try valueDecoder.decode(String.self)
+                    guard let url = URL(string: raw) else {
+                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Invalid URL: \(raw)")
+                    }
+                    resourceVal = url
+                case .authorizationServers:
+                    let rawList = try valueDecoder.decode([String].self)
+                    var urls: [URL] = []
+                    urls.reserveCapacity(rawList.count)
+                    for item in rawList {
+                        guard let url = URL(string: item) else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Invalid URL: \(item)")
+                        }
+                        urls.append(url)
+                    }
+                    authorizationServersVal = urls
+                case .scopesSupported:
+                    scopesSupportedVal = try valueDecoder.decode([String]?.self)
+                case .bearerMethodsSupported:
+                    bearerMethodsSupportedVal = try valueDecoder.decode([String]?.self)
+                case .resourceDocumentation:
+                    if let raw = try valueDecoder.decode(String?.self) {
+                        guard let url = URL(string: raw) else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Invalid URL: \(raw)")
+                        }
+                        resourceDocumentationVal = url
+                    }
+                case .unknown:
+                    break
+                }
+            }
+            guard let resourceVal else {
+                throw CodingError.keyNotFound("resource", at: structDecoder.codingPath)
+            }
+            guard let authorizationServersVal else {
+                throw CodingError.keyNotFound("authorization_servers", at: structDecoder.codingPath)
+            }
+            return ProtectedResourceMetadata(
+                resource: resourceVal,
+                authorizationServers: authorizationServersVal,
+                scopesSupported: scopesSupportedVal,
+                bearerMethodsSupported: bearerMethodsSupportedVal,
+                resourceDocumentation: resourceDocumentationVal
+            )
+        }
+    }
+
+    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+            try d.encode(field: _Fields.resource, value: resource.absoluteString)
+            try d.encode(field: _Fields.authorizationServers, value: authorizationServers.map(\.absoluteString))
+            if let scopesSupported {
+                try d.encode(field: _Fields.scopesSupported, value: scopesSupported)
+            }
+            if let bearerMethodsSupported {
+                try d.encode(field: _Fields.bearerMethodsSupported, value: bearerMethodsSupported)
+            }
+            if let resourceDocumentation {
+                try d.encode(field: _Fields.resourceDocumentation, value: resourceDocumentation.absoluteString)
+            }
+        }
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension AuthorizationServerMetadata: PetrelJSONCodable {
+    enum _Fields: JSONOptimizedCodingField {
+        case issuer
+        case scopesSupported
+        case subjectTypesSupported
+        case responseTypesSupported
+        case responseModesSupported
+        case grantTypesSupported
+        case codeChallengeMethodsSupported
+        case uiLocalesSupported
+        case displayValuesSupported
+        case authorizationResponseIssParameterSupported
+        case requestObjectSigningAlgValuesSupported
+        case requestObjectEncryptionAlgValuesSupported
+        case requestObjectEncryptionEncValuesSupported
+        case requestParameterSupported
+        case requestUriParameterSupported
+        case requireRequestUriRegistration
+        case jwksUri
+        case authorizationEndpoint
+        case tokenEndpoint
+        case tokenEndpointAuthMethodsSupported
+        case tokenEndpointAuthSigningAlgValuesSupported
+        case revocationEndpoint
+        case introspectionEndpoint
+        case pushedAuthorizationRequestEndpoint
+        case requirePushedAuthorizationRequests
+        case dpopSigningAlgValuesSupported
+        case clientIdMetadataDocumentSupported
+        case protectedResources
+        case unknown
+
+        @_transparent
+        var staticString: StaticString {
+            switch self {
+            case .issuer: "issuer"
+            case .scopesSupported: "scopes_supported"
+            case .subjectTypesSupported: "subject_types_supported"
+            case .responseTypesSupported: "response_types_supported"
+            case .responseModesSupported: "response_modes_supported"
+            case .grantTypesSupported: "grant_types_supported"
+            case .codeChallengeMethodsSupported: "code_challenge_methods_supported"
+            case .uiLocalesSupported: "ui_locales_supported"
+            case .displayValuesSupported: "display_values_supported"
+            case .authorizationResponseIssParameterSupported: "authorization_response_iss_parameter_supported"
+            case .requestObjectSigningAlgValuesSupported: "request_object_signing_alg_values_supported"
+            case .requestObjectEncryptionAlgValuesSupported: "request_object_encryption_alg_values_supported"
+            case .requestObjectEncryptionEncValuesSupported: "request_object_encryption_enc_values_supported"
+            case .requestParameterSupported: "request_parameter_supported"
+            case .requestUriParameterSupported: "request_uri_parameter_supported"
+            case .requireRequestUriRegistration: "require_request_uri_registration"
+            case .jwksUri: "jwks_uri"
+            case .authorizationEndpoint: "authorization_endpoint"
+            case .tokenEndpoint: "token_endpoint"
+            case .tokenEndpointAuthMethodsSupported: "token_endpoint_auth_methods_supported"
+            case .tokenEndpointAuthSigningAlgValuesSupported: "token_endpoint_auth_signing_alg_values_supported"
+            case .revocationEndpoint: "revocation_endpoint"
+            case .introspectionEndpoint: "introspection_endpoint"
+            case .pushedAuthorizationRequestEndpoint: "pushed_authorization_request_endpoint"
+            case .requirePushedAuthorizationRequests: "require_pushed_authorization_requests"
+            case .dpopSigningAlgValuesSupported: "dpop_signing_alg_values_supported"
+            case .clientIdMetadataDocumentSupported: "client_id_metadata_document_supported"
+            case .protectedResources: "protected_resources"
+            case .unknown: fatalError()
+            }
+        }
+
+        static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _Fields {
+            switch UTF8SpanComparator(key) {
+            case "issuer": .issuer
+            case "scopes_supported": .scopesSupported
+            case "subject_types_supported": .subjectTypesSupported
+            case "response_types_supported": .responseTypesSupported
+            case "response_modes_supported": .responseModesSupported
+            case "grant_types_supported": .grantTypesSupported
+            case "code_challenge_methods_supported": .codeChallengeMethodsSupported
+            case "ui_locales_supported": .uiLocalesSupported
+            case "display_values_supported": .displayValuesSupported
+            case "authorization_response_iss_parameter_supported": .authorizationResponseIssParameterSupported
+            case "request_object_signing_alg_values_supported": .requestObjectSigningAlgValuesSupported
+            case "request_object_encryption_alg_values_supported": .requestObjectEncryptionAlgValuesSupported
+            case "request_object_encryption_enc_values_supported": .requestObjectEncryptionEncValuesSupported
+            case "request_parameter_supported": .requestParameterSupported
+            case "request_uri_parameter_supported": .requestUriParameterSupported
+            case "require_request_uri_registration": .requireRequestUriRegistration
+            case "jwks_uri": .jwksUri
+            case "authorization_endpoint": .authorizationEndpoint
+            case "token_endpoint": .tokenEndpoint
+            case "token_endpoint_auth_methods_supported": .tokenEndpointAuthMethodsSupported
+            case "token_endpoint_auth_signing_alg_values_supported": .tokenEndpointAuthSigningAlgValuesSupported
+            case "revocation_endpoint": .revocationEndpoint
+            case "introspection_endpoint": .introspectionEndpoint
+            case "pushed_authorization_request_endpoint": .pushedAuthorizationRequestEndpoint
+            case "require_pushed_authorization_requests": .requirePushedAuthorizationRequests
+            case "dpop_signing_alg_values_supported": .dpopSigningAlgValuesSupported
+            case "client_id_metadata_document_supported": .clientIdMetadataDocumentSupported
+            case "protected_resources": .protectedResources
+            default: .unknown
+            }
+        }
+    }
+
+    public static func decode(
+        from decoder: inout some JSONDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> AuthorizationServerMetadata {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            var issuerVal: String?
+            var scopesSupportedVal: [String]?
+            var subjectTypesSupportedVal: [String]?
+            var responseTypesSupportedVal: [String]?
+            var responseModesSupportedVal: [String]?
+            var grantTypesSupportedVal: [String]?
+            var codeChallengeMethodsSupportedVal: [String]?
+            var uiLocalesSupportedVal: [String]?
+            var displayValuesSupportedVal: [String]?
+            var authorizationResponseIssParameterSupportedVal: Bool?
+            var requestObjectSigningAlgValuesSupportedVal: [String]?
+            var requestObjectEncryptionAlgValuesSupportedVal: [String]?
+            var requestObjectEncryptionEncValuesSupportedVal: [String]?
+            var requestParameterSupportedVal: Bool?
+            var requestUriParameterSupportedVal: Bool?
+            var requireRequestUriRegistrationVal: Bool?
+            var jwksUriVal: String?
+            var authorizationEndpointVal: String?
+            var tokenEndpointVal: String?
+            var tokenEndpointAuthMethodsSupportedVal: [String]?
+            var tokenEndpointAuthSigningAlgValuesSupportedVal: [String]?
+            var revocationEndpointVal: String?
+            var introspectionEndpointVal: String?
+            var pushedAuthorizationRequestEndpointVal: String?
+            var requirePushedAuthorizationRequestsVal: Bool?
+            var dpopSigningAlgValuesSupportedVal: [String]?
+            var clientIdMetadataDocumentSupportedVal: Bool?
+            var protectedResourcesVal: [String]?
+            var _field: _Fields?
+            try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                _field = try fieldDecoder.decode(_Fields.self)
+            } andValue: { valueDecoder throws(CodingError.Decoding) in
+                switch _field! {
+                case .issuer: issuerVal = try valueDecoder.decode(String.self)
+                case .scopesSupported: scopesSupportedVal = try valueDecoder.decode([String]?.self)
+                case .subjectTypesSupported: subjectTypesSupportedVal = try valueDecoder.decode([String]?.self)
+                case .responseTypesSupported: responseTypesSupportedVal = try valueDecoder.decode([String]?.self)
+                case .responseModesSupported: responseModesSupportedVal = try valueDecoder.decode([String]?.self)
+                case .grantTypesSupported: grantTypesSupportedVal = try valueDecoder.decode([String]?.self)
+                case .codeChallengeMethodsSupported: codeChallengeMethodsSupportedVal = try valueDecoder.decode([String]?.self)
+                case .uiLocalesSupported: uiLocalesSupportedVal = try valueDecoder.decode([String]?.self)
+                case .displayValuesSupported: displayValuesSupportedVal = try valueDecoder.decode([String]?.self)
+                case .authorizationResponseIssParameterSupported: authorizationResponseIssParameterSupportedVal = try valueDecoder.decode(Bool?.self)
+                case .requestObjectSigningAlgValuesSupported: requestObjectSigningAlgValuesSupportedVal = try valueDecoder.decode([String]?.self)
+                case .requestObjectEncryptionAlgValuesSupported: requestObjectEncryptionAlgValuesSupportedVal = try valueDecoder.decode([String]?.self)
+                case .requestObjectEncryptionEncValuesSupported: requestObjectEncryptionEncValuesSupportedVal = try valueDecoder.decode([String]?.self)
+                case .requestParameterSupported: requestParameterSupportedVal = try valueDecoder.decode(Bool?.self)
+                case .requestUriParameterSupported: requestUriParameterSupportedVal = try valueDecoder.decode(Bool?.self)
+                case .requireRequestUriRegistration: requireRequestUriRegistrationVal = try valueDecoder.decode(Bool?.self)
+                case .jwksUri: jwksUriVal = try valueDecoder.decode(String?.self)
+                case .authorizationEndpoint: authorizationEndpointVal = try valueDecoder.decode(String.self)
+                case .tokenEndpoint: tokenEndpointVal = try valueDecoder.decode(String.self)
+                case .tokenEndpointAuthMethodsSupported: tokenEndpointAuthMethodsSupportedVal = try valueDecoder.decode([String]?.self)
+                case .tokenEndpointAuthSigningAlgValuesSupported: tokenEndpointAuthSigningAlgValuesSupportedVal = try valueDecoder.decode([String]?.self)
+                case .revocationEndpoint: revocationEndpointVal = try valueDecoder.decode(String?.self)
+                case .introspectionEndpoint: introspectionEndpointVal = try valueDecoder.decode(String?.self)
+                case .pushedAuthorizationRequestEndpoint: pushedAuthorizationRequestEndpointVal = try valueDecoder.decode(String.self)
+                case .requirePushedAuthorizationRequests: requirePushedAuthorizationRequestsVal = try valueDecoder.decode(Bool?.self)
+                case .dpopSigningAlgValuesSupported: dpopSigningAlgValuesSupportedVal = try valueDecoder.decode([String]?.self)
+                case .clientIdMetadataDocumentSupported: clientIdMetadataDocumentSupportedVal = try valueDecoder.decode(Bool?.self)
+                case .protectedResources: protectedResourcesVal = try valueDecoder.decode([String]?.self)
+                case .unknown: break
+                }
+            }
+            guard let issuerVal else { throw CodingError.keyNotFound("issuer", at: structDecoder.codingPath) }
+            guard let authorizationEndpointVal else { throw CodingError.keyNotFound("authorization_endpoint", at: structDecoder.codingPath) }
+            guard let tokenEndpointVal else { throw CodingError.keyNotFound("token_endpoint", at: structDecoder.codingPath) }
+            guard let pushedAuthorizationRequestEndpointVal else { throw CodingError.keyNotFound("pushed_authorization_request_endpoint", at: structDecoder.codingPath) }
+            return AuthorizationServerMetadata(
+                issuer: issuerVal,
+                scopesSupported: scopesSupportedVal,
+                subjectTypesSupported: subjectTypesSupportedVal,
+                responseTypesSupported: responseTypesSupportedVal,
+                responseModesSupported: responseModesSupportedVal,
+                grantTypesSupported: grantTypesSupportedVal,
+                codeChallengeMethodsSupported: codeChallengeMethodsSupportedVal,
+                uiLocalesSupported: uiLocalesSupportedVal,
+                displayValuesSupported: displayValuesSupportedVal,
+                authorizationResponseIssParameterSupported: authorizationResponseIssParameterSupportedVal,
+                requestObjectSigningAlgValuesSupported: requestObjectSigningAlgValuesSupportedVal,
+                requestObjectEncryptionAlgValuesSupported: requestObjectEncryptionAlgValuesSupportedVal,
+                requestObjectEncryptionEncValuesSupported: requestObjectEncryptionEncValuesSupportedVal,
+                requestParameterSupported: requestParameterSupportedVal,
+                requestUriParameterSupported: requestUriParameterSupportedVal,
+                requireRequestUriRegistration: requireRequestUriRegistrationVal,
+                jwksUri: jwksUriVal,
+                authorizationEndpoint: authorizationEndpointVal,
+                tokenEndpoint: tokenEndpointVal,
+                tokenEndpointAuthMethodsSupported: tokenEndpointAuthMethodsSupportedVal,
+                tokenEndpointAuthSigningAlgValuesSupported: tokenEndpointAuthSigningAlgValuesSupportedVal,
+                revocationEndpoint: revocationEndpointVal,
+                introspectionEndpoint: introspectionEndpointVal,
+                pushedAuthorizationRequestEndpoint: pushedAuthorizationRequestEndpointVal,
+                requirePushedAuthorizationRequests: requirePushedAuthorizationRequestsVal,
+                dpopSigningAlgValuesSupported: dpopSigningAlgValuesSupportedVal,
+                clientIdMetadataDocumentSupported: clientIdMetadataDocumentSupportedVal,
+                protectedResources: protectedResourcesVal
+            )
+        }
+    }
+
+    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+            try d.encode(field: _Fields.issuer, value: issuer)
+            if let scopesSupported { try d.encode(field: _Fields.scopesSupported, value: scopesSupported) }
+            if let subjectTypesSupported { try d.encode(field: _Fields.subjectTypesSupported, value: subjectTypesSupported) }
+            if let responseTypesSupported { try d.encode(field: _Fields.responseTypesSupported, value: responseTypesSupported) }
+            if let responseModesSupported { try d.encode(field: _Fields.responseModesSupported, value: responseModesSupported) }
+            if let grantTypesSupported { try d.encode(field: _Fields.grantTypesSupported, value: grantTypesSupported) }
+            if let codeChallengeMethodsSupported { try d.encode(field: _Fields.codeChallengeMethodsSupported, value: codeChallengeMethodsSupported) }
+            if let uiLocalesSupported { try d.encode(field: _Fields.uiLocalesSupported, value: uiLocalesSupported) }
+            if let displayValuesSupported { try d.encode(field: _Fields.displayValuesSupported, value: displayValuesSupported) }
+            if let authorizationResponseIssParameterSupported { try d.encode(field: _Fields.authorizationResponseIssParameterSupported, value: authorizationResponseIssParameterSupported) }
+            if let requestObjectSigningAlgValuesSupported { try d.encode(field: _Fields.requestObjectSigningAlgValuesSupported, value: requestObjectSigningAlgValuesSupported) }
+            if let requestObjectEncryptionAlgValuesSupported { try d.encode(field: _Fields.requestObjectEncryptionAlgValuesSupported, value: requestObjectEncryptionAlgValuesSupported) }
+            if let requestObjectEncryptionEncValuesSupported { try d.encode(field: _Fields.requestObjectEncryptionEncValuesSupported, value: requestObjectEncryptionEncValuesSupported) }
+            if let requestParameterSupported { try d.encode(field: _Fields.requestParameterSupported, value: requestParameterSupported) }
+            if let requestUriParameterSupported { try d.encode(field: _Fields.requestUriParameterSupported, value: requestUriParameterSupported) }
+            if let requireRequestUriRegistration { try d.encode(field: _Fields.requireRequestUriRegistration, value: requireRequestUriRegistration) }
+            if let jwksUri { try d.encode(field: _Fields.jwksUri, value: jwksUri) }
+            try d.encode(field: _Fields.authorizationEndpoint, value: authorizationEndpoint)
+            try d.encode(field: _Fields.tokenEndpoint, value: tokenEndpoint)
+            if let tokenEndpointAuthMethodsSupported { try d.encode(field: _Fields.tokenEndpointAuthMethodsSupported, value: tokenEndpointAuthMethodsSupported) }
+            if let tokenEndpointAuthSigningAlgValuesSupported { try d.encode(field: _Fields.tokenEndpointAuthSigningAlgValuesSupported, value: tokenEndpointAuthSigningAlgValuesSupported) }
+            if let revocationEndpoint { try d.encode(field: _Fields.revocationEndpoint, value: revocationEndpoint) }
+            if let introspectionEndpoint { try d.encode(field: _Fields.introspectionEndpoint, value: introspectionEndpoint) }
+            try d.encode(field: _Fields.pushedAuthorizationRequestEndpoint, value: pushedAuthorizationRequestEndpoint)
+            if let requirePushedAuthorizationRequests { try d.encode(field: _Fields.requirePushedAuthorizationRequests, value: requirePushedAuthorizationRequests) }
+            if let dpopSigningAlgValuesSupported { try d.encode(field: _Fields.dpopSigningAlgValuesSupported, value: dpopSigningAlgValuesSupported) }
+            if let clientIdMetadataDocumentSupported { try d.encode(field: _Fields.clientIdMetadataDocumentSupported, value: clientIdMetadataDocumentSupported) }
+            if let protectedResources { try d.encode(field: _Fields.protectedResources, value: protectedResources) }
+        }
     }
 }

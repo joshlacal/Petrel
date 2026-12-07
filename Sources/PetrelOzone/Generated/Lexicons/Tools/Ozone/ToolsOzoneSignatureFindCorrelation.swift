@@ -2,23 +2,31 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.signature.findCorrelation
 
 /// Find all correlated threat signatures between 2 or more accounts.
-public enum ToolsOzoneSignatureFindCorrelation {
+public struct ToolsOzoneSignatureFindCorrelation {
+
     public static let typeIdentifier = "tools.ozone.signature.findCorrelation"
+
+
+
 
     public struct Parameters: Parametrizable {
         public let dids: [DID]
-
+        
         public init(
             dids: [DID]
-        ) {
+            ) {
             self.dids = dids
+            
         }
     }
 
+
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let details: [ToolsOzoneSignatureDefs.SigDetail]
 
         public init(
@@ -49,7 +57,7 @@ public enum ToolsOzoneSignatureFindCorrelation {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            details = try container.decode([ToolsOzoneSignatureDefs.SigDetail].self, forKey: "details")
+            self.details = try container.decode([ToolsOzoneSignatureDefs.SigDetail].self, forKey: "details")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -58,12 +66,86 @@ public enum ToolsOzoneSignatureFindCorrelation {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(details, forKey: .details)
+            try container.encode(self.details, forKey: .details)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case details
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .details: "details"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "details": .details
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_details: [ToolsOzoneSignatureDefs.SigDetail]?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .details:
+                        _nc_details = try valueDecoder.decode([ToolsOzoneSignatureDefs.SigDetail].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_details else {
+                    throw CodingError.keyNotFound(
+                        "details",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    details: _nc_details
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.details, value: self.details)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let detailsValue = try details.toCBORValue()
+            let detailsValue = try self.details.toCBORValue()
             map.append(key: "details", value: detailsValue)
             return map
         }
@@ -72,21 +154,31 @@ public enum ToolsOzoneSignatureFindCorrelation {
             case details
         }
     }
+
+
+
+
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Signature {
-    // MARK: - findCorrelation
 
+
+extension ATProtoClient.Tools.Ozone.Signature {
+    // MARK: - findCorrelation
     /// Find all correlated threat signatures between 2 or more accounts.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func findCorrelation(input: ToolsOzoneSignatureFindCorrelation.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneSignatureFindCorrelation.Output?) {
+    public func findCorrelation(input: ToolsOzoneSignatureFindCorrelation.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneSignatureFindCorrelation.Output?) {
         let endpoint = "tools.ozone.signature.findCorrelation"
 
+        
         let queryItems = input.asQueryItems()
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -101,10 +193,12 @@ public extension ATProtoClient.Tools.Ozone.Signature {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -112,12 +206,27 @@ public extension ATProtoClient.Tools.Ozone.Signature {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneSignatureFindCorrelation.Output.self, from: responseData)
+            let decodedData: ToolsOzoneSignatureFindCorrelation.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneSignatureFindCorrelation.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneSignatureFindCorrelation.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneSignatureFindCorrelation.Output: _LexiconObjectNewCodable {}

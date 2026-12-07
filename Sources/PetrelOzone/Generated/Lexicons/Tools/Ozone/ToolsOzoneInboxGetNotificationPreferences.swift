@@ -2,23 +2,31 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.inbox.getNotificationPreferences
 
 /// Get moderation push notification preferences for report outcomes, account actions, and labeling. Returns all three categories, defaulting to enabled for an account without saved preferences.
-public enum ToolsOzoneInboxGetNotificationPreferences {
+public struct ToolsOzoneInboxGetNotificationPreferences {
+
     public static let typeIdentifier = "tools.ozone.inbox.getNotificationPreferences"
+
+
+
 
     public struct Parameters: Parametrizable {
         public let did: DID?
-
+        
         public init(
             did: DID? = nil
-        ) {
+            ) {
             self.did = did
+            
         }
     }
 
+
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let preferences: ToolsOzoneInboxDefs.NotificationPreferences
 
         public init(
@@ -49,7 +57,7 @@ public enum ToolsOzoneInboxGetNotificationPreferences {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            preferences = try container.decode(ToolsOzoneInboxDefs.NotificationPreferences.self, forKey: "preferences")
+            self.preferences = try container.decode(ToolsOzoneInboxDefs.NotificationPreferences.self, forKey: "preferences")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -58,12 +66,86 @@ public enum ToolsOzoneInboxGetNotificationPreferences {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(preferences, forKey: .preferences)
+            try container.encode(self.preferences, forKey: .preferences)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case preferences
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .preferences: "preferences"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "preferences": .preferences
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_preferences: ToolsOzoneInboxDefs.NotificationPreferences?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .preferences:
+                        _nc_preferences = try valueDecoder.decode(ToolsOzoneInboxDefs.NotificationPreferences.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_preferences else {
+                    throw CodingError.keyNotFound(
+                        "preferences",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    preferences: _nc_preferences
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.preferences, value: self.preferences)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let preferencesValue = try preferences.toCBORValue()
+            let preferencesValue = try self.preferences.toCBORValue()
             map.append(key: "preferences", value: preferencesValue)
             return map
         }
@@ -72,21 +154,31 @@ public enum ToolsOzoneInboxGetNotificationPreferences {
             case preferences
         }
     }
+
+
+
+
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Inbox {
-    // MARK: - getNotificationPreferences
 
+
+extension ATProtoClient.Tools.Ozone.Inbox {
+    // MARK: - getNotificationPreferences
     /// Get moderation push notification preferences for report outcomes, account actions, and labeling. Returns all three categories, defaulting to enabled for an account without saved preferences.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func getNotificationPreferences(input: ToolsOzoneInboxGetNotificationPreferences.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneInboxGetNotificationPreferences.Output?) {
+    public func getNotificationPreferences(input: ToolsOzoneInboxGetNotificationPreferences.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneInboxGetNotificationPreferences.Output?) {
         let endpoint = "tools.ozone.inbox.getNotificationPreferences"
 
+        
         let queryItems = input.asQueryItems()
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -101,10 +193,12 @@ public extension ATProtoClient.Tools.Ozone.Inbox {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -112,12 +206,27 @@ public extension ATProtoClient.Tools.Ozone.Inbox {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneInboxGetNotificationPreferences.Output.self, from: responseData)
+            let decodedData: ToolsOzoneInboxGetNotificationPreferences.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneInboxGetNotificationPreferences.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneInboxGetNotificationPreferences.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneInboxGetNotificationPreferences.Output: _LexiconObjectNewCodable {}

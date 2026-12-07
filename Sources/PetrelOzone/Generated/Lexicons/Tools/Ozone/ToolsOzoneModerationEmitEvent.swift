@@ -2,15 +2,20 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.moderation.emitEvent
 
 /// Take a moderation action on an actor.
-public enum ToolsOzoneModerationEmitEvent {
+public struct ToolsOzoneModerationEmitEvent {
+
     public static let typeIdentifier = "tools.ozone.moderation.emitEvent"
 
-    /// Target specific reports when emitting a moderation event
-    public struct ReportAction: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-        public static let typeIdentifier = "tools.ozone.moderation.emitEvent#reportAction"
+
+
+
+        /// Target specific reports when emitting a moderation event
+        public struct ReportAction: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+            public static let typeIdentifier = "tools.ozone.moderation.emitEvent#reportAction"
 
         /// Target specific report IDs
         public let ids: [Int]?
@@ -31,7 +36,7 @@ public enum ToolsOzoneModerationEmitEvent {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
-        private let wireTypeTag: String?
+        @usableFromInline internal let wireTypeTag: String?
 
         public init(
             ids: [Int]? = nil,
@@ -54,6 +59,31 @@ public enum ToolsOzoneModerationEmitEvent {
             self.isAutomated = isAutomated
             self.extraFields = extraFields
             wireTypeTag = nil
+        }
+
+        @usableFromInline
+        internal init(
+            ids: [Int]?,
+            types: [String]?,
+            all: Bool?,
+            allOwned: Bool?,
+            subjects: [ReportActionSubjectsUnion]?,
+            subjectTypes: [ReportActionSubjectTypes]?,
+            note: String?,
+            isAutomated: Bool?,
+            extraFields: [String: ATProtocolValueContainer],
+            _wireTypeTag: String?
+        ) {
+            self.ids = ids
+            self.types = types
+            self.all = all
+            self.allOwned = allOwned
+            self.subjects = subjects
+            self.subjectTypes = subjectTypes
+            self.note = note
+            self.isAutomated = isAutomated
+            self.extraFields = extraFields
+            wireTypeTag = _wireTypeTag
         }
 
         public init(from decoder: Decoder) throws {
@@ -80,70 +110,70 @@ public enum ToolsOzoneModerationEmitEvent {
         ) throws {
             var malformedFields: Swift.Set<String> = []
             do {
-                ids = try container.decodeIfPresent(_LexiconIntArray.self, forKey: "ids", rejectingNull: strict)?.values
+                self.ids = try container.decodeIfPresent(_LexiconIntArray.self, forKey: "ids", rejectingNull: strict)?.values
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("ids", error)
-                ids = nil
+                self.ids = nil
                 malformedFields.insert("ids")
             }
             do {
-                types = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "types", rejectingNull: strict)?.values
+                self.types = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "types", rejectingNull: strict)?.values
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("types", error)
-                types = nil
+                self.types = nil
                 malformedFields.insert("types")
             }
             do {
-                all = try container.decodeIfPresent(Bool.self, forKey: "all", rejectingNull: strict)
+                self.all = try container.decodeIfPresent(Bool.self, forKey: "all", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("all", error)
-                all = nil
+                self.all = nil
                 malformedFields.insert("all")
             }
             do {
-                allOwned = try container.decodeIfPresent(Bool.self, forKey: "allOwned", rejectingNull: strict)
+                self.allOwned = try container.decodeIfPresent(Bool.self, forKey: "allOwned", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("allOwned", error)
-                allOwned = nil
+                self.allOwned = nil
                 malformedFields.insert("allOwned")
             }
             do {
-                subjects = try container.decodeIfPresent([ReportActionSubjectsUnion].self, forKey: "subjects", rejectingNull: strict)
+                self.subjects = try container.decodeIfPresent([ReportActionSubjectsUnion].self, forKey: "subjects", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("subjects", error)
-                subjects = nil
+                self.subjects = nil
                 malformedFields.insert("subjects")
             }
             do {
-                subjectTypes = try container.decodeIfPresent([ReportActionSubjectTypes].self, forKey: "subjectTypes", rejectingNull: strict)
+                self.subjectTypes = try container.decodeIfPresent([ReportActionSubjectTypes].self, forKey: "subjectTypes", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("subjectTypes", error)
-                subjectTypes = nil
+                self.subjectTypes = nil
                 malformedFields.insert("subjectTypes")
             }
             do {
-                note = try container.decodeIfPresent(String.self, forKey: "note", rejectingNull: strict)
+                self.note = try container.decodeIfPresent(String.self, forKey: "note", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("note", error)
-                note = nil
+                self.note = nil
                 malformedFields.insert("note")
             }
             do {
-                isAutomated = try container.decodeIfPresent(Bool.self, forKey: "isAutomated", rejectingNull: strict)
+                self.isAutomated = try container.decodeIfPresent(Bool.self, forKey: "isAutomated", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("isAutomated", error)
-                isAutomated = nil
+                self.isAutomated = nil
                 malformedFields.insert("isAutomated")
             }
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -153,28 +183,28 @@ public enum ToolsOzoneModerationEmitEvent {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = ids {
+            if let value = self.ids {
                 try container.encode(value, forKey: .ids)
             }
-            if let value = types {
+            if let value = self.types {
                 try container.encode(value, forKey: .types)
             }
-            if let value = all {
+            if let value = self.all {
                 try container.encode(value, forKey: .all)
             }
-            if let value = allOwned {
+            if let value = self.allOwned {
                 try container.encode(value, forKey: .allOwned)
             }
-            if let value = subjects {
+            if let value = self.subjects {
                 try container.encode(value, forKey: .subjects)
             }
-            if let value = subjectTypes {
+            if let value = self.subjectTypes {
                 try container.encode(value, forKey: .subjectTypes)
             }
-            if let value = note {
+            if let value = self.note {
                 try container.encode(value, forKey: .note)
             }
-            if let value = isAutomated {
+            if let value = self.isAutomated {
                 try container.encode(value, forKey: .isAutomated)
             }
             if !extraFields.isEmpty {
@@ -185,43 +215,420 @@ public enum ToolsOzoneModerationEmitEvent {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case ids
+            case types
+            case all
+            case allOwned
+            case subjects
+            case subjectTypes
+            case note
+            case isAutomated
+            case _petrelDollarType
+            case _petrelUnknown(String)
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .ids: "ids"
+                case .types: "types"
+                case .all: "all"
+                case .allOwned: "allOwned"
+                case .subjects: "subjects"
+                case .subjectTypes: "subjectTypes"
+                case .note: "note"
+                case .isAutomated: "isAutomated"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "ids": .ids
+                case "types": .types
+                case "all": .all
+                case "allOwned": .allOwned
+                case "subjects": .subjects
+                case "subjectTypes": .subjectTypes
+                case "note": .note
+                case "isAutomated": .isAutomated
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown(String(copying: key))
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_ids: [Int]?
+                var _nc_types: [String]?
+                var _nc_all: Bool?
+                var _nc_allOwned: Bool?
+                var _nc_subjects: [ReportActionSubjectsUnion]?
+                var _nc_subjectTypes: [ReportActionSubjectTypes]?
+                var _nc_note: String?
+                var _nc_isAutomated: Bool?
+                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncWireTypeTag: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .ids:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'ids' must not be null"
+                                )
+                            }
+                            _nc_ids = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode([Int].self)
+                            }) {
+                            case let .success(val):
+                                _nc_ids = val
+                                _ncExtraFields.removeValue(forKey: "ids")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("ids", err)
+                                _nc_ids = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["ids"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .types:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'types' must not be null"
+                                )
+                            }
+                            _nc_types = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode([String].self)
+                            }) {
+                            case let .success(val):
+                                _nc_types = val
+                                _ncExtraFields.removeValue(forKey: "types")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("types", err)
+                                _nc_types = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["types"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .all:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'all' must not be null"
+                                )
+                            }
+                            _nc_all = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Bool.self)
+                            }) {
+                            case let .success(val):
+                                _nc_all = val
+                                _ncExtraFields.removeValue(forKey: "all")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("all", err)
+                                _nc_all = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["all"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .allOwned:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'allOwned' must not be null"
+                                )
+                            }
+                            _nc_allOwned = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Bool.self)
+                            }) {
+                            case let .success(val):
+                                _nc_allOwned = val
+                                _ncExtraFields.removeValue(forKey: "allOwned")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("allOwned", err)
+                                _nc_allOwned = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["allOwned"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .subjects:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'subjects' must not be null"
+                                )
+                            }
+                            _nc_subjects = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode([ReportActionSubjectsUnion].self)
+                            }) {
+                            case let .success(val):
+                                _nc_subjects = val
+                                _ncExtraFields.removeValue(forKey: "subjects")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("subjects", err)
+                                _nc_subjects = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["subjects"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .subjectTypes:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'subjectTypes' must not be null"
+                                )
+                            }
+                            _nc_subjectTypes = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode([ReportActionSubjectTypes].self)
+                            }) {
+                            case let .success(val):
+                                _nc_subjectTypes = val
+                                _ncExtraFields.removeValue(forKey: "subjectTypes")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("subjectTypes", err)
+                                _nc_subjectTypes = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["subjectTypes"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .note:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'note' must not be null"
+                                )
+                            }
+                            _nc_note = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(val):
+                                _nc_note = val
+                                _ncExtraFields.removeValue(forKey: "note")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("note", err)
+                                _nc_note = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["note"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .isAutomated:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'isAutomated' must not be null"
+                                )
+                            }
+                            _nc_isAutomated = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Bool.self)
+                            }) {
+                            case let .success(val):
+                                _nc_isAutomated = val
+                                _ncExtraFields.removeValue(forKey: "isAutomated")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("isAutomated", err)
+                                _nc_isAutomated = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["isAutomated"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(tag):
+                                _ncWireTypeTag = tag
+                            case .failure:
+                                _PetrelPureDecodeScope.markImpure()
+                            }
+                        }
+                    case let ._petrelUnknown(key):
+                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
+                return Self(
+                    ids: _nc_ids,
+                    types: _nc_types,
+                    all: _nc_all,
+                    allOwned: _nc_allOwned,
+                    subjects: _nc_subjects,
+                    subjectTypes: _nc_subjectTypes,
+                    note: _nc_note,
+                    isAutomated: _nc_isAutomated,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                if let value = self.ids {
+                    try d.encode(field: _NewCodableFields.ids, value: value)
+                }
+                if let value = self.types {
+                    try d.encode(field: _NewCodableFields.types, value: value)
+                }
+                if let value = self.all {
+                    try d.encode(field: _NewCodableFields.all, value: value)
+                }
+                if let value = self.allOwned {
+                    try d.encode(field: _NewCodableFields.allOwned, value: value)
+                }
+                if let value = self.subjects {
+                    try d.encode(field: _NewCodableFields.subjects, value: value)
+                }
+                if let value = self.subjectTypes {
+                    try d.encode(field: _NewCodableFields.subjectTypes, value: value)
+                }
+                if let value = self.note {
+                    try d.encode(field: _NewCodableFields.note, value: value)
+                }
+                if let value = self.isAutomated {
+                    try d.encode(field: _NewCodableFields.isAutomated, value: value)
+                }
+                if !extraFields.isEmpty {
+                    for (key, value) in extraFields {
+                        if hasValue(forField: key) { continue }
+                        try d.encode(key: key, value: value)
+                    }
+                }
+                if let tag = typeTag ?? wireTypeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                }
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
-            if let value = ids {
+            if let value = self.ids {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = types {
+            if let value = self.types {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = all {
+            if let value = self.all {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = allOwned {
+            if let value = self.allOwned {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = subjects {
+            if let value = self.subjects {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = subjectTypes {
+            if let value = self.subjectTypes {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = note {
+            if let value = self.note {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = isAutomated {
+            if let value = self.isAutomated {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -264,35 +671,35 @@ public enum ToolsOzoneModerationEmitEvent {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 8)
-            if let value = ids {
+            if let value = self.ids {
                 let idsValue = try value.toCBORValue()
                 map.append(key: "ids", value: idsValue)
             }
-            if let value = types {
+            if let value = self.types {
                 let typesValue = try value.toCBORValue()
                 map.append(key: "types", value: typesValue)
             }
-            if let value = all {
+            if let value = self.all {
                 let allValue = try value.toCBORValue()
                 map.append(key: "all", value: allValue)
             }
-            if let value = allOwned {
+            if let value = self.allOwned {
                 let allOwnedValue = try value.toCBORValue()
                 map.append(key: "allOwned", value: allOwnedValue)
             }
-            if let value = subjects {
+            if let value = self.subjects {
                 let subjectsValue = try value.toCBORValue()
                 map.append(key: "subjects", value: subjectsValue)
             }
-            if let value = subjectTypes {
+            if let value = self.subjectTypes {
                 let subjectTypesValue = try value.toCBORValue()
                 map.append(key: "subjectTypes", value: subjectTypesValue)
             }
-            if let value = note {
+            if let value = self.note {
                 let noteValue = try value.toCBORValue()
                 map.append(key: "note", value: noteValue)
             }
-            if let value = isAutomated {
+            if let value = self.isAutomated {
                 let isAutomatedValue = try value.toCBORValue()
                 map.append(key: "isAutomated", value: isAutomatedValue)
             }
@@ -306,16 +713,17 @@ public enum ToolsOzoneModerationEmitEvent {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        private func hasValue(forField name: String) -> Bool {
+        @usableFromInline
+        internal func hasValue(forField name: String) -> Bool {
             switch name {
-            case "ids": return ids != nil
-            case "types": return types != nil
-            case "all": return all != nil
-            case "allOwned": return allOwned != nil
-            case "subjects": return subjects != nil
-            case "subjectTypes": return subjectTypes != nil
-            case "note": return note != nil
-            case "isAutomated": return isAutomated != nil
+            case "ids": return self.ids != nil
+            case "types": return self.types != nil
+            case "all": return self.all != nil
+            case "allOwned": return self.allOwned != nil
+            case "subjects": return self.subjects != nil
+            case "subjectTypes": return self.subjectTypes != nil
+            case "note": return self.note != nil
+            case "isAutomated": return self.isAutomated != nil
             default: return false
             }
         }
@@ -331,9 +739,10 @@ public enum ToolsOzoneModerationEmitEvent {
             case note
             case isAutomated
         }
-    }
+        }
 
-    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
         public let event: InputEventUnion
         public let subject: InputSubjectUnion
         public let subjectBlobCids: [CIDString]?
@@ -384,13 +793,13 @@ public enum ToolsOzoneModerationEmitEvent {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            event = try container.decode(InputEventUnion.self, forKey: "event")
-            subject = try container.decode(InputSubjectUnion.self, forKey: "subject")
-            subjectBlobCids = try container.decodeIfPresent([CIDString].self, forKey: "subjectBlobCids", rejectingNull: strict)
-            createdBy = try container.decode(DID.self, forKey: "createdBy")
-            modTool = try container.decodeIfPresent(ToolsOzoneModerationDefs.ModTool.self, forKey: "modTool", rejectingNull: strict)
-            externalId = try container.decodeIfPresent(String.self, forKey: "externalId", rejectingNull: strict)
-            reportAction = try container.decodeIfPresent(ReportAction.self, forKey: "reportAction", rejectingNull: strict)
+            self.event = try container.decode(InputEventUnion.self, forKey: "event")
+            self.subject = try container.decode(InputSubjectUnion.self, forKey: "subject")
+            self.subjectBlobCids = try container.decodeIfPresent([CIDString].self, forKey: "subjectBlobCids", rejectingNull: strict)
+            self.createdBy = try container.decode(DID.self, forKey: "createdBy")
+            self.modTool = try container.decodeIfPresent(ToolsOzoneModerationDefs.ModTool.self, forKey: "modTool", rejectingNull: strict)
+            self.externalId = try container.decodeIfPresent(String.self, forKey: "externalId", rejectingNull: strict)
+            self.reportAction = try container.decodeIfPresent(ReportAction.self, forKey: "reportAction", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -399,44 +808,227 @@ public enum ToolsOzoneModerationEmitEvent {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(event, forKey: .event)
-            try container.encode(subject, forKey: .subject)
-            if let value = subjectBlobCids {
+            try container.encode(self.event, forKey: .event)
+            try container.encode(self.subject, forKey: .subject)
+            if let value = self.subjectBlobCids {
                 try container.encode(value, forKey: .subjectBlobCids)
             }
-            try container.encode(createdBy, forKey: .createdBy)
-            if let value = modTool {
+            try container.encode(self.createdBy, forKey: .createdBy)
+            if let value = self.modTool {
                 try container.encode(value, forKey: .modTool)
             }
-            if let value = externalId {
+            if let value = self.externalId {
                 try container.encode(value, forKey: .externalId)
             }
-            if let value = reportAction {
+            if let value = self.reportAction {
                 try container.encode(value, forKey: .reportAction)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case event
+            case subject
+            case subjectBlobCids
+            case createdBy
+            case modTool
+            case externalId
+            case reportAction
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .event: "event"
+                case .subject: "subject"
+                case .subjectBlobCids: "subjectBlobCids"
+                case .createdBy: "createdBy"
+                case .modTool: "modTool"
+                case .externalId: "externalId"
+                case .reportAction: "reportAction"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "event": .event
+                case "subject": .subject
+                case "subjectBlobCids": .subjectBlobCids
+                case "createdBy": .createdBy
+                case "modTool": .modTool
+                case "externalId": .externalId
+                case "reportAction": .reportAction
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_event: InputEventUnion?
+                var _nc_subject: InputSubjectUnion?
+                var _nc_subjectBlobCids: [CIDString]?
+                var _nc_createdBy: DID?
+                var _nc_modTool: ToolsOzoneModerationDefs.ModTool?
+                var _nc_externalId: String?
+                var _nc_reportAction: ReportAction?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .event:
+                        _nc_event = try valueDecoder.decode(InputEventUnion.self)
+                    case .subject:
+                        _nc_subject = try valueDecoder.decode(InputSubjectUnion.self)
+                    case .subjectBlobCids:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'subjectBlobCids' must not be null"
+                                )
+                            }
+                            _nc_subjectBlobCids = nil
+                        } else {
+                            _nc_subjectBlobCids = try valueDecoder.decode([CIDString].self)
+                        }
+                    case .createdBy:
+                        _nc_createdBy = try valueDecoder.decode(DID.self)
+                    case .modTool:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'modTool' must not be null"
+                                )
+                            }
+                            _nc_modTool = nil
+                        } else {
+                            _nc_modTool = try valueDecoder.decode(ToolsOzoneModerationDefs.ModTool.self)
+                        }
+                    case .externalId:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'externalId' must not be null"
+                                )
+                            }
+                            _nc_externalId = nil
+                        } else {
+                            _nc_externalId = try valueDecoder.decode(String.self)
+                        }
+                    case .reportAction:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'reportAction' must not be null"
+                                )
+                            }
+                            _nc_reportAction = nil
+                        } else {
+                            _nc_reportAction = try valueDecoder.decode(ReportAction.self)
+                        }
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_event else {
+                    throw CodingError.keyNotFound(
+                        "event",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_subject else {
+                    throw CodingError.keyNotFound(
+                        "subject",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_createdBy else {
+                    throw CodingError.keyNotFound(
+                        "createdBy",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    event: _nc_event,
+                    subject: _nc_subject,
+                    subjectBlobCids: _nc_subjectBlobCids,
+                    createdBy: _nc_createdBy,
+                    modTool: _nc_modTool,
+                    externalId: _nc_externalId,
+                    reportAction: _nc_reportAction
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.event, value: self.event)
+                try d.encode(field: _NewCodableFields.subject, value: self.subject)
+                if let value = self.subjectBlobCids {
+                    try d.encode(field: _NewCodableFields.subjectBlobCids, value: value)
+                }
+                try d.encode(field: _NewCodableFields.createdBy, value: self.createdBy)
+                if let value = self.modTool {
+                    try d.encode(field: _NewCodableFields.modTool, value: value)
+                }
+                if let value = self.externalId {
+                    try d.encode(field: _NewCodableFields.externalId, value: value)
+                }
+                if let value = self.reportAction {
+                    try d.encode(field: _NewCodableFields.reportAction, value: value)
+                }
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
             }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 7)
-            let eventValue = try event.toCBORValue()
+            let eventValue = try self.event.toCBORValue()
             map.append(key: "event", value: eventValue)
-            let subjectValue = try subject.toCBORValue()
+            let subjectValue = try self.subject.toCBORValue()
             map.append(key: "subject", value: subjectValue)
-            if let value = subjectBlobCids {
+            if let value = self.subjectBlobCids {
                 let subjectBlobCidsValue = try value.toCBORValue()
                 map.append(key: "subjectBlobCids", value: subjectBlobCidsValue)
             }
-            let createdByValue = try createdBy.toCBORValue()
+            let createdByValue = try self.createdBy.toCBORValue()
             map.append(key: "createdBy", value: createdByValue)
-            if let value = modTool {
+            if let value = self.modTool {
                 let modToolValue = try value.toCBORValue()
                 map.append(key: "modTool", value: modToolValue)
             }
-            if let value = externalId {
+            if let value = self.externalId {
                 let externalIdValue = try value.toCBORValue()
                 map.append(key: "externalId", value: externalIdValue)
             }
-            if let value = reportAction {
+            if let value = self.reportAction {
                 let reportActionValue = try value.toCBORValue()
                 map.append(key: "reportAction", value: reportActionValue)
             }
@@ -456,941 +1048,1269 @@ public enum ToolsOzoneModerationEmitEvent {
 
     public typealias Output = ToolsOzoneModerationDefs.ModEventView
 
-    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-        case subjectHasAction = "SubjectHasAction"
-        /// An event with the same external ID already exists for the subject.
-        case duplicateExternalId = "DuplicateExternalId"
-        public var description: String {
-            return rawValue
+
+        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+                case subjectHasAction = "SubjectHasAction"
+                /// An event with the same external ID already exists for the subject.
+                case duplicateExternalId = "DuplicateExternalId"
+            public var description: String {
+                return self.rawValue
+            }
+
+            public var errorName: String {
+                return self.rawValue
+            }
         }
 
-        public var errorName: String {
-            return rawValue
-        }
+
+
+
+
+
+public enum InputEventUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
+    case toolsOzoneModerationDefsModEventTakedown(ToolsOzoneModerationDefs.ModEventTakedown)
+    case toolsOzoneModerationDefsModEventAcknowledge(ToolsOzoneModerationDefs.ModEventAcknowledge)
+    case toolsOzoneModerationDefsModEventEscalate(ToolsOzoneModerationDefs.ModEventEscalate)
+    case toolsOzoneModerationDefsModEventComment(ToolsOzoneModerationDefs.ModEventComment)
+    case toolsOzoneModerationDefsModEventLabel(ToolsOzoneModerationDefs.ModEventLabel)
+    case toolsOzoneModerationDefsModEventReport(ToolsOzoneModerationDefs.ModEventReport)
+    case toolsOzoneModerationDefsModEventMute(ToolsOzoneModerationDefs.ModEventMute)
+    case toolsOzoneModerationDefsModEventUnmute(ToolsOzoneModerationDefs.ModEventUnmute)
+    case toolsOzoneModerationDefsModEventMuteReporter(ToolsOzoneModerationDefs.ModEventMuteReporter)
+    case toolsOzoneModerationDefsModEventUnmuteReporter(ToolsOzoneModerationDefs.ModEventUnmuteReporter)
+    case toolsOzoneModerationDefsModEventReverseTakedown(ToolsOzoneModerationDefs.ModEventReverseTakedown)
+    case toolsOzoneModerationDefsModEventResolveAppeal(ToolsOzoneModerationDefs.ModEventResolveAppeal)
+    case toolsOzoneModerationDefsModEventEmail(ToolsOzoneModerationDefs.ModEventEmail)
+    case toolsOzoneModerationDefsModEventDivert(ToolsOzoneModerationDefs.ModEventDivert)
+    case toolsOzoneModerationDefsModEventTag(ToolsOzoneModerationDefs.ModEventTag)
+    case toolsOzoneModerationDefsAccountEvent(ToolsOzoneModerationDefs.AccountEvent)
+    case toolsOzoneModerationDefsIdentityEvent(ToolsOzoneModerationDefs.IdentityEvent)
+    case toolsOzoneModerationDefsRecordEvent(ToolsOzoneModerationDefs.RecordEvent)
+    case toolsOzoneModerationDefsModEventPriorityScore(ToolsOzoneModerationDefs.ModEventPriorityScore)
+    case toolsOzoneModerationDefsAgeAssuranceEvent(ToolsOzoneModerationDefs.AgeAssuranceEvent)
+    case toolsOzoneModerationDefsAgeAssuranceOverrideEvent(ToolsOzoneModerationDefs.AgeAssuranceOverrideEvent)
+    case toolsOzoneModerationDefsAgeAssurancePurgeEvent(ToolsOzoneModerationDefs.AgeAssurancePurgeEvent)
+    case toolsOzoneModerationDefsRevokeAccountCredentialsEvent(ToolsOzoneModerationDefs.RevokeAccountCredentialsEvent)
+    case toolsOzoneModerationDefsScheduleTakedownEvent(ToolsOzoneModerationDefs.ScheduleTakedownEvent)
+    case toolsOzoneModerationDefsCancelScheduledTakedownEvent(ToolsOzoneModerationDefs.CancelScheduledTakedownEvent)
+    /// A value whose `$type` this union does not declare. Open unions accept and
+    /// re-encode such values unchanged.
+    case unexpected(ATProtocolValueContainer)
+    public init(_ value: ToolsOzoneModerationDefs.ModEventTakedown) {
+        self = .toolsOzoneModerationDefsModEventTakedown(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.ModEventAcknowledge) {
+        self = .toolsOzoneModerationDefsModEventAcknowledge(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.ModEventEscalate) {
+        self = .toolsOzoneModerationDefsModEventEscalate(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.ModEventComment) {
+        self = .toolsOzoneModerationDefsModEventComment(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.ModEventLabel) {
+        self = .toolsOzoneModerationDefsModEventLabel(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.ModEventReport) {
+        self = .toolsOzoneModerationDefsModEventReport(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.ModEventMute) {
+        self = .toolsOzoneModerationDefsModEventMute(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.ModEventUnmute) {
+        self = .toolsOzoneModerationDefsModEventUnmute(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.ModEventMuteReporter) {
+        self = .toolsOzoneModerationDefsModEventMuteReporter(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.ModEventUnmuteReporter) {
+        self = .toolsOzoneModerationDefsModEventUnmuteReporter(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.ModEventReverseTakedown) {
+        self = .toolsOzoneModerationDefsModEventReverseTakedown(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.ModEventResolveAppeal) {
+        self = .toolsOzoneModerationDefsModEventResolveAppeal(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.ModEventEmail) {
+        self = .toolsOzoneModerationDefsModEventEmail(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.ModEventDivert) {
+        self = .toolsOzoneModerationDefsModEventDivert(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.ModEventTag) {
+        self = .toolsOzoneModerationDefsModEventTag(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.AccountEvent) {
+        self = .toolsOzoneModerationDefsAccountEvent(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.IdentityEvent) {
+        self = .toolsOzoneModerationDefsIdentityEvent(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.RecordEvent) {
+        self = .toolsOzoneModerationDefsRecordEvent(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.ModEventPriorityScore) {
+        self = .toolsOzoneModerationDefsModEventPriorityScore(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.AgeAssuranceEvent) {
+        self = .toolsOzoneModerationDefsAgeAssuranceEvent(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.AgeAssuranceOverrideEvent) {
+        self = .toolsOzoneModerationDefsAgeAssuranceOverrideEvent(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.AgeAssurancePurgeEvent) {
+        self = .toolsOzoneModerationDefsAgeAssurancePurgeEvent(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.RevokeAccountCredentialsEvent) {
+        self = .toolsOzoneModerationDefsRevokeAccountCredentialsEvent(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.ScheduleTakedownEvent) {
+        self = .toolsOzoneModerationDefsScheduleTakedownEvent(value)
+    }
+    public init(_ value: ToolsOzoneModerationDefs.CancelScheduledTakedownEvent) {
+        self = .toolsOzoneModerationDefsCancelScheduledTakedownEvent(value)
     }
 
-    public enum InputEventUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
-        case toolsOzoneModerationDefsModEventTakedown(ToolsOzoneModerationDefs.ModEventTakedown)
-        case toolsOzoneModerationDefsModEventAcknowledge(ToolsOzoneModerationDefs.ModEventAcknowledge)
-        case toolsOzoneModerationDefsModEventEscalate(ToolsOzoneModerationDefs.ModEventEscalate)
-        case toolsOzoneModerationDefsModEventComment(ToolsOzoneModerationDefs.ModEventComment)
-        case toolsOzoneModerationDefsModEventLabel(ToolsOzoneModerationDefs.ModEventLabel)
-        case toolsOzoneModerationDefsModEventReport(ToolsOzoneModerationDefs.ModEventReport)
-        case toolsOzoneModerationDefsModEventMute(ToolsOzoneModerationDefs.ModEventMute)
-        case toolsOzoneModerationDefsModEventUnmute(ToolsOzoneModerationDefs.ModEventUnmute)
-        case toolsOzoneModerationDefsModEventMuteReporter(ToolsOzoneModerationDefs.ModEventMuteReporter)
-        case toolsOzoneModerationDefsModEventUnmuteReporter(ToolsOzoneModerationDefs.ModEventUnmuteReporter)
-        case toolsOzoneModerationDefsModEventReverseTakedown(ToolsOzoneModerationDefs.ModEventReverseTakedown)
-        case toolsOzoneModerationDefsModEventResolveAppeal(ToolsOzoneModerationDefs.ModEventResolveAppeal)
-        case toolsOzoneModerationDefsModEventEmail(ToolsOzoneModerationDefs.ModEventEmail)
-        case toolsOzoneModerationDefsModEventDivert(ToolsOzoneModerationDefs.ModEventDivert)
-        case toolsOzoneModerationDefsModEventTag(ToolsOzoneModerationDefs.ModEventTag)
-        case toolsOzoneModerationDefsAccountEvent(ToolsOzoneModerationDefs.AccountEvent)
-        case toolsOzoneModerationDefsIdentityEvent(ToolsOzoneModerationDefs.IdentityEvent)
-        case toolsOzoneModerationDefsRecordEvent(ToolsOzoneModerationDefs.RecordEvent)
-        case toolsOzoneModerationDefsModEventPriorityScore(ToolsOzoneModerationDefs.ModEventPriorityScore)
-        case toolsOzoneModerationDefsAgeAssuranceEvent(ToolsOzoneModerationDefs.AgeAssuranceEvent)
-        case toolsOzoneModerationDefsAgeAssuranceOverrideEvent(ToolsOzoneModerationDefs.AgeAssuranceOverrideEvent)
-        case toolsOzoneModerationDefsAgeAssurancePurgeEvent(ToolsOzoneModerationDefs.AgeAssurancePurgeEvent)
-        case toolsOzoneModerationDefsRevokeAccountCredentialsEvent(ToolsOzoneModerationDefs.RevokeAccountCredentialsEvent)
-        case toolsOzoneModerationDefsScheduleTakedownEvent(ToolsOzoneModerationDefs.ScheduleTakedownEvent)
-        case toolsOzoneModerationDefsCancelScheduledTakedownEvent(ToolsOzoneModerationDefs.CancelScheduledTakedownEvent)
-        /// A value whose `$type` this union does not declare. Open unions accept and
-        /// re-encode such values unchanged.
-        case unexpected(ATProtocolValueContainer)
-        public init(_ value: ToolsOzoneModerationDefs.ModEventTakedown) {
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+        let typeValue = try container.decode(String.self, forKey: "$type")
+
+        switch typeValue {
+        case "tools.ozone.moderation.defs#modEventTakedown":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventTakedown.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsModEventTakedown(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.ModEventAcknowledge) {
+        case "tools.ozone.moderation.defs#modEventAcknowledge":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventAcknowledge.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsModEventAcknowledge(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.ModEventEscalate) {
+        case "tools.ozone.moderation.defs#modEventEscalate":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventEscalate.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsModEventEscalate(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.ModEventComment) {
+        case "tools.ozone.moderation.defs#modEventComment":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventComment.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsModEventComment(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.ModEventLabel) {
+        case "tools.ozone.moderation.defs#modEventLabel":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventLabel.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsModEventLabel(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.ModEventReport) {
+        case "tools.ozone.moderation.defs#modEventReport":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventReport.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsModEventReport(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.ModEventMute) {
+        case "tools.ozone.moderation.defs#modEventMute":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventMute.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsModEventMute(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.ModEventUnmute) {
+        case "tools.ozone.moderation.defs#modEventUnmute":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventUnmute.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsModEventUnmute(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.ModEventMuteReporter) {
+        case "tools.ozone.moderation.defs#modEventMuteReporter":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventMuteReporter.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsModEventMuteReporter(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.ModEventUnmuteReporter) {
+        case "tools.ozone.moderation.defs#modEventUnmuteReporter":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventUnmuteReporter.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsModEventUnmuteReporter(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.ModEventReverseTakedown) {
+        case "tools.ozone.moderation.defs#modEventReverseTakedown":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventReverseTakedown.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsModEventReverseTakedown(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.ModEventResolveAppeal) {
+        case "tools.ozone.moderation.defs#modEventResolveAppeal":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventResolveAppeal.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsModEventResolveAppeal(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.ModEventEmail) {
+        case "tools.ozone.moderation.defs#modEventEmail":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventEmail.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsModEventEmail(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.ModEventDivert) {
+        case "tools.ozone.moderation.defs#modEventDivert":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventDivert.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsModEventDivert(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.ModEventTag) {
+        case "tools.ozone.moderation.defs#modEventTag":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventTag.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsModEventTag(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.AccountEvent) {
+        case "tools.ozone.moderation.defs#accountEvent":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.AccountEvent.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsAccountEvent(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.IdentityEvent) {
+        case "tools.ozone.moderation.defs#identityEvent":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.IdentityEvent.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsIdentityEvent(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.RecordEvent) {
+        case "tools.ozone.moderation.defs#recordEvent":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.RecordEvent.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsRecordEvent(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.ModEventPriorityScore) {
+        case "tools.ozone.moderation.defs#modEventPriorityScore":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventPriorityScore.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsModEventPriorityScore(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.AgeAssuranceEvent) {
+        case "tools.ozone.moderation.defs#ageAssuranceEvent":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.AgeAssuranceEvent.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsAgeAssuranceEvent(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.AgeAssuranceOverrideEvent) {
+        case "tools.ozone.moderation.defs#ageAssuranceOverrideEvent":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.AgeAssuranceOverrideEvent.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsAgeAssuranceOverrideEvent(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.AgeAssurancePurgeEvent) {
+        case "tools.ozone.moderation.defs#ageAssurancePurgeEvent":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.AgeAssurancePurgeEvent.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsAgeAssurancePurgeEvent(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.RevokeAccountCredentialsEvent) {
+        case "tools.ozone.moderation.defs#revokeAccountCredentialsEvent":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.RevokeAccountCredentialsEvent.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsRevokeAccountCredentialsEvent(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.ScheduleTakedownEvent) {
+        case "tools.ozone.moderation.defs#scheduleTakedownEvent":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ScheduleTakedownEvent.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsScheduleTakedownEvent(value)
-        }
-
-        public init(_ value: ToolsOzoneModerationDefs.CancelScheduledTakedownEvent) {
+        case "tools.ozone.moderation.defs#cancelScheduledTakedownEvent":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.CancelScheduledTakedownEvent.self, from: container, decoder: decoder)
             self = .toolsOzoneModerationDefsCancelScheduledTakedownEvent(value)
+        default:
+            let unknownValue = try ATProtocolValueContainer(from: decoder)
+            self = .unexpected(unknownValue)
         }
+    }
 
-        public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
-            let typeValue = try container.decode(String.self, forKey: "$type")
-
-            switch typeValue {
-            case "tools.ozone.moderation.defs#modEventTakedown":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventTakedown.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsModEventTakedown(value)
-            case "tools.ozone.moderation.defs#modEventAcknowledge":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventAcknowledge.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsModEventAcknowledge(value)
-            case "tools.ozone.moderation.defs#modEventEscalate":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventEscalate.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsModEventEscalate(value)
-            case "tools.ozone.moderation.defs#modEventComment":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventComment.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsModEventComment(value)
-            case "tools.ozone.moderation.defs#modEventLabel":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventLabel.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsModEventLabel(value)
-            case "tools.ozone.moderation.defs#modEventReport":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventReport.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsModEventReport(value)
-            case "tools.ozone.moderation.defs#modEventMute":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventMute.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsModEventMute(value)
-            case "tools.ozone.moderation.defs#modEventUnmute":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventUnmute.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsModEventUnmute(value)
-            case "tools.ozone.moderation.defs#modEventMuteReporter":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventMuteReporter.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsModEventMuteReporter(value)
-            case "tools.ozone.moderation.defs#modEventUnmuteReporter":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventUnmuteReporter.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsModEventUnmuteReporter(value)
-            case "tools.ozone.moderation.defs#modEventReverseTakedown":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventReverseTakedown.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsModEventReverseTakedown(value)
-            case "tools.ozone.moderation.defs#modEventResolveAppeal":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventResolveAppeal.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsModEventResolveAppeal(value)
-            case "tools.ozone.moderation.defs#modEventEmail":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventEmail.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsModEventEmail(value)
-            case "tools.ozone.moderation.defs#modEventDivert":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventDivert.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsModEventDivert(value)
-            case "tools.ozone.moderation.defs#modEventTag":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventTag.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsModEventTag(value)
-            case "tools.ozone.moderation.defs#accountEvent":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.AccountEvent.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsAccountEvent(value)
-            case "tools.ozone.moderation.defs#identityEvent":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.IdentityEvent.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsIdentityEvent(value)
-            case "tools.ozone.moderation.defs#recordEvent":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.RecordEvent.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsRecordEvent(value)
-            case "tools.ozone.moderation.defs#modEventPriorityScore":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ModEventPriorityScore.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsModEventPriorityScore(value)
-            case "tools.ozone.moderation.defs#ageAssuranceEvent":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.AgeAssuranceEvent.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsAgeAssuranceEvent(value)
-            case "tools.ozone.moderation.defs#ageAssuranceOverrideEvent":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.AgeAssuranceOverrideEvent.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsAgeAssuranceOverrideEvent(value)
-            case "tools.ozone.moderation.defs#ageAssurancePurgeEvent":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.AgeAssurancePurgeEvent.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsAgeAssurancePurgeEvent(value)
-            case "tools.ozone.moderation.defs#revokeAccountCredentialsEvent":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.RevokeAccountCredentialsEvent.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsRevokeAccountCredentialsEvent(value)
-            case "tools.ozone.moderation.defs#scheduleTakedownEvent":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.ScheduleTakedownEvent.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsScheduleTakedownEvent(value)
-            case "tools.ozone.moderation.defs#cancelScheduledTakedownEvent":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.CancelScheduledTakedownEvent.self, from: container, decoder: decoder)
-                self = .toolsOzoneModerationDefsCancelScheduledTakedownEvent(value)
-            default:
-                let unknownValue = try ATProtocolValueContainer(from: decoder)
-                self = .unexpected(unknownValue)
-            }
+    public func encode(to encoder: Encoder) throws {
+        switch self {
+        case .toolsOzoneModerationDefsModEventTakedown(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventTakedown", to: encoder)
+        case .toolsOzoneModerationDefsModEventAcknowledge(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventAcknowledge", to: encoder)
+        case .toolsOzoneModerationDefsModEventEscalate(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventEscalate", to: encoder)
+        case .toolsOzoneModerationDefsModEventComment(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventComment", to: encoder)
+        case .toolsOzoneModerationDefsModEventLabel(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventLabel", to: encoder)
+        case .toolsOzoneModerationDefsModEventReport(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventReport", to: encoder)
+        case .toolsOzoneModerationDefsModEventMute(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventMute", to: encoder)
+        case .toolsOzoneModerationDefsModEventUnmute(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventUnmute", to: encoder)
+        case .toolsOzoneModerationDefsModEventMuteReporter(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventMuteReporter", to: encoder)
+        case .toolsOzoneModerationDefsModEventUnmuteReporter(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventUnmuteReporter", to: encoder)
+        case .toolsOzoneModerationDefsModEventReverseTakedown(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventReverseTakedown", to: encoder)
+        case .toolsOzoneModerationDefsModEventResolveAppeal(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventResolveAppeal", to: encoder)
+        case .toolsOzoneModerationDefsModEventEmail(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventEmail", to: encoder)
+        case .toolsOzoneModerationDefsModEventDivert(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventDivert", to: encoder)
+        case .toolsOzoneModerationDefsModEventTag(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventTag", to: encoder)
+        case .toolsOzoneModerationDefsAccountEvent(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#accountEvent", to: encoder)
+        case .toolsOzoneModerationDefsIdentityEvent(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#identityEvent", to: encoder)
+        case .toolsOzoneModerationDefsRecordEvent(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#recordEvent", to: encoder)
+        case .toolsOzoneModerationDefsModEventPriorityScore(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventPriorityScore", to: encoder)
+        case .toolsOzoneModerationDefsAgeAssuranceEvent(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#ageAssuranceEvent", to: encoder)
+        case .toolsOzoneModerationDefsAgeAssuranceOverrideEvent(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#ageAssuranceOverrideEvent", to: encoder)
+        case .toolsOzoneModerationDefsAgeAssurancePurgeEvent(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#ageAssurancePurgeEvent", to: encoder)
+        case .toolsOzoneModerationDefsRevokeAccountCredentialsEvent(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#revokeAccountCredentialsEvent", to: encoder)
+        case .toolsOzoneModerationDefsScheduleTakedownEvent(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#scheduleTakedownEvent", to: encoder)
+        case .toolsOzoneModerationDefsCancelScheduledTakedownEvent(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#cancelScheduledTakedownEvent", to: encoder)
+        case .unexpected(let container):
+            try container.encode(to: encoder)
         }
+    }
 
-        public func encode(to encoder: Encoder) throws {
-            switch self {
-            case let .toolsOzoneModerationDefsModEventTakedown(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventTakedown", to: encoder)
-            case let .toolsOzoneModerationDefsModEventAcknowledge(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventAcknowledge", to: encoder)
-            case let .toolsOzoneModerationDefsModEventEscalate(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventEscalate", to: encoder)
-            case let .toolsOzoneModerationDefsModEventComment(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventComment", to: encoder)
-            case let .toolsOzoneModerationDefsModEventLabel(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventLabel", to: encoder)
-            case let .toolsOzoneModerationDefsModEventReport(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventReport", to: encoder)
-            case let .toolsOzoneModerationDefsModEventMute(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventMute", to: encoder)
-            case let .toolsOzoneModerationDefsModEventUnmute(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventUnmute", to: encoder)
-            case let .toolsOzoneModerationDefsModEventMuteReporter(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventMuteReporter", to: encoder)
-            case let .toolsOzoneModerationDefsModEventUnmuteReporter(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventUnmuteReporter", to: encoder)
-            case let .toolsOzoneModerationDefsModEventReverseTakedown(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventReverseTakedown", to: encoder)
-            case let .toolsOzoneModerationDefsModEventResolveAppeal(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventResolveAppeal", to: encoder)
-            case let .toolsOzoneModerationDefsModEventEmail(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventEmail", to: encoder)
-            case let .toolsOzoneModerationDefsModEventDivert(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventDivert", to: encoder)
-            case let .toolsOzoneModerationDefsModEventTag(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventTag", to: encoder)
-            case let .toolsOzoneModerationDefsAccountEvent(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#accountEvent", to: encoder)
-            case let .toolsOzoneModerationDefsIdentityEvent(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#identityEvent", to: encoder)
-            case let .toolsOzoneModerationDefsRecordEvent(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#recordEvent", to: encoder)
-            case let .toolsOzoneModerationDefsModEventPriorityScore(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventPriorityScore", to: encoder)
-            case let .toolsOzoneModerationDefsAgeAssuranceEvent(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#ageAssuranceEvent", to: encoder)
-            case let .toolsOzoneModerationDefsAgeAssuranceOverrideEvent(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#ageAssuranceOverrideEvent", to: encoder)
-            case let .toolsOzoneModerationDefsAgeAssurancePurgeEvent(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#ageAssurancePurgeEvent", to: encoder)
-            case let .toolsOzoneModerationDefsRevokeAccountCredentialsEvent(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#revokeAccountCredentialsEvent", to: encoder)
-            case let .toolsOzoneModerationDefsScheduleTakedownEvent(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#scheduleTakedownEvent", to: encoder)
-            case let .toolsOzoneModerationDefsCancelScheduledTakedownEvent(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#cancelScheduledTakedownEvent", to: encoder)
-            case let .unexpected(container):
-                try container.encode(to: encoder)
-            }
-        }
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    internal enum _NewCodableTypeTag {
+        case toolsOzoneModerationDefsModEventTakedown
+        case toolsOzoneModerationDefsModEventAcknowledge
+        case toolsOzoneModerationDefsModEventEscalate
+        case toolsOzoneModerationDefsModEventComment
+        case toolsOzoneModerationDefsModEventLabel
+        case toolsOzoneModerationDefsModEventReport
+        case toolsOzoneModerationDefsModEventMute
+        case toolsOzoneModerationDefsModEventUnmute
+        case toolsOzoneModerationDefsModEventMuteReporter
+        case toolsOzoneModerationDefsModEventUnmuteReporter
+        case toolsOzoneModerationDefsModEventReverseTakedown
+        case toolsOzoneModerationDefsModEventResolveAppeal
+        case toolsOzoneModerationDefsModEventEmail
+        case toolsOzoneModerationDefsModEventDivert
+        case toolsOzoneModerationDefsModEventTag
+        case toolsOzoneModerationDefsAccountEvent
+        case toolsOzoneModerationDefsIdentityEvent
+        case toolsOzoneModerationDefsRecordEvent
+        case toolsOzoneModerationDefsModEventPriorityScore
+        case toolsOzoneModerationDefsAgeAssuranceEvent
+        case toolsOzoneModerationDefsAgeAssuranceOverrideEvent
+        case toolsOzoneModerationDefsAgeAssurancePurgeEvent
+        case toolsOzoneModerationDefsRevokeAccountCredentialsEvent
+        case toolsOzoneModerationDefsScheduleTakedownEvent
+        case toolsOzoneModerationDefsCancelScheduledTakedownEvent
+        case _petrelUnknown(String)
+    }
 
-        public func hash(into hasher: inout Hasher) {
-            switch self {
-            case let .toolsOzoneModerationDefsModEventTakedown(value):
-                hasher.combine("tools.ozone.moderation.defs#modEventTakedown")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsModEventAcknowledge(value):
-                hasher.combine("tools.ozone.moderation.defs#modEventAcknowledge")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsModEventEscalate(value):
-                hasher.combine("tools.ozone.moderation.defs#modEventEscalate")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsModEventComment(value):
-                hasher.combine("tools.ozone.moderation.defs#modEventComment")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsModEventLabel(value):
-                hasher.combine("tools.ozone.moderation.defs#modEventLabel")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsModEventReport(value):
-                hasher.combine("tools.ozone.moderation.defs#modEventReport")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsModEventMute(value):
-                hasher.combine("tools.ozone.moderation.defs#modEventMute")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsModEventUnmute(value):
-                hasher.combine("tools.ozone.moderation.defs#modEventUnmute")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsModEventMuteReporter(value):
-                hasher.combine("tools.ozone.moderation.defs#modEventMuteReporter")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsModEventUnmuteReporter(value):
-                hasher.combine("tools.ozone.moderation.defs#modEventUnmuteReporter")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsModEventReverseTakedown(value):
-                hasher.combine("tools.ozone.moderation.defs#modEventReverseTakedown")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsModEventResolveAppeal(value):
-                hasher.combine("tools.ozone.moderation.defs#modEventResolveAppeal")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsModEventEmail(value):
-                hasher.combine("tools.ozone.moderation.defs#modEventEmail")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsModEventDivert(value):
-                hasher.combine("tools.ozone.moderation.defs#modEventDivert")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsModEventTag(value):
-                hasher.combine("tools.ozone.moderation.defs#modEventTag")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsAccountEvent(value):
-                hasher.combine("tools.ozone.moderation.defs#accountEvent")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsIdentityEvent(value):
-                hasher.combine("tools.ozone.moderation.defs#identityEvent")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsRecordEvent(value):
-                hasher.combine("tools.ozone.moderation.defs#recordEvent")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsModEventPriorityScore(value):
-                hasher.combine("tools.ozone.moderation.defs#modEventPriorityScore")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsAgeAssuranceEvent(value):
-                hasher.combine("tools.ozone.moderation.defs#ageAssuranceEvent")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsAgeAssuranceOverrideEvent(value):
-                hasher.combine("tools.ozone.moderation.defs#ageAssuranceOverrideEvent")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsAgeAssurancePurgeEvent(value):
-                hasher.combine("tools.ozone.moderation.defs#ageAssurancePurgeEvent")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsRevokeAccountCredentialsEvent(value):
-                hasher.combine("tools.ozone.moderation.defs#revokeAccountCredentialsEvent")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsScheduleTakedownEvent(value):
-                hasher.combine("tools.ozone.moderation.defs#scheduleTakedownEvent")
-                hasher.combine(value)
-            case let .toolsOzoneModerationDefsCancelScheduledTakedownEvent(value):
-                hasher.combine("tools.ozone.moderation.defs#cancelScheduledTakedownEvent")
-                hasher.combine(value)
-            case let .unexpected(container):
-                hasher.combine("unexpected")
-                hasher.combine(container)
-            }
-        }
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    internal struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = _NewCodableTypeTag
+        @inlinable init() {}
 
-        public static func == (lhs: InputEventUnion, rhs: InputEventUnion) -> Bool {
-            switch (lhs, rhs) {
-            case let (
-                .toolsOzoneModerationDefsModEventTakedown(lhsValue),
-                .toolsOzoneModerationDefsModEventTakedown(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsModEventAcknowledge(lhsValue),
-                .toolsOzoneModerationDefsModEventAcknowledge(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsModEventEscalate(lhsValue),
-                .toolsOzoneModerationDefsModEventEscalate(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsModEventComment(lhsValue),
-                .toolsOzoneModerationDefsModEventComment(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsModEventLabel(lhsValue),
-                .toolsOzoneModerationDefsModEventLabel(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsModEventReport(lhsValue),
-                .toolsOzoneModerationDefsModEventReport(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsModEventMute(lhsValue),
-                .toolsOzoneModerationDefsModEventMute(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsModEventUnmute(lhsValue),
-                .toolsOzoneModerationDefsModEventUnmute(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsModEventMuteReporter(lhsValue),
-                .toolsOzoneModerationDefsModEventMuteReporter(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsModEventUnmuteReporter(lhsValue),
-                .toolsOzoneModerationDefsModEventUnmuteReporter(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsModEventReverseTakedown(lhsValue),
-                .toolsOzoneModerationDefsModEventReverseTakedown(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsModEventResolveAppeal(lhsValue),
-                .toolsOzoneModerationDefsModEventResolveAppeal(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsModEventEmail(lhsValue),
-                .toolsOzoneModerationDefsModEventEmail(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsModEventDivert(lhsValue),
-                .toolsOzoneModerationDefsModEventDivert(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsModEventTag(lhsValue),
-                .toolsOzoneModerationDefsModEventTag(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsAccountEvent(lhsValue),
-                .toolsOzoneModerationDefsAccountEvent(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsIdentityEvent(lhsValue),
-                .toolsOzoneModerationDefsIdentityEvent(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsRecordEvent(lhsValue),
-                .toolsOzoneModerationDefsRecordEvent(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsModEventPriorityScore(lhsValue),
-                .toolsOzoneModerationDefsModEventPriorityScore(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsAgeAssuranceEvent(lhsValue),
-                .toolsOzoneModerationDefsAgeAssuranceEvent(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsAgeAssuranceOverrideEvent(lhsValue),
-                .toolsOzoneModerationDefsAgeAssuranceOverrideEvent(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsAgeAssurancePurgeEvent(lhsValue),
-                .toolsOzoneModerationDefsAgeAssurancePurgeEvent(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsRevokeAccountCredentialsEvent(lhsValue),
-                .toolsOzoneModerationDefsRevokeAccountCredentialsEvent(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsScheduleTakedownEvent(lhsValue),
-                .toolsOzoneModerationDefsScheduleTakedownEvent(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneModerationDefsCancelScheduledTakedownEvent(lhsValue),
-                .toolsOzoneModerationDefsCancelScheduledTakedownEvent(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue == rhsValue
-            default:
-                return false
-            }
-        }
-
-        public func isEqual(to other: any ATProtocolValue) -> Bool {
-            guard let other = other as? InputEventUnion else { return false }
-            return self == other
-        }
-
-        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
-        /// own entries in order (see OrderedCBORMap.unionVariant).
-        public func toCBORValue() throws -> Any {
-            switch self {
-            case let .toolsOzoneModerationDefsModEventTakedown(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#modEventTakedown",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsModEventAcknowledge(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#modEventAcknowledge",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsModEventEscalate(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#modEventEscalate",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsModEventComment(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#modEventComment",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsModEventLabel(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#modEventLabel",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsModEventReport(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#modEventReport",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsModEventMute(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#modEventMute",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsModEventUnmute(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#modEventUnmute",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsModEventMuteReporter(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#modEventMuteReporter",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsModEventUnmuteReporter(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#modEventUnmuteReporter",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsModEventReverseTakedown(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#modEventReverseTakedown",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsModEventResolveAppeal(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#modEventResolveAppeal",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsModEventEmail(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#modEventEmail",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsModEventDivert(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#modEventDivert",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsModEventTag(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#modEventTag",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsAccountEvent(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#accountEvent",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsIdentityEvent(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#identityEvent",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsRecordEvent(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#recordEvent",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsModEventPriorityScore(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#modEventPriorityScore",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsAgeAssuranceEvent(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#ageAssuranceEvent",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsAgeAssuranceOverrideEvent(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#ageAssuranceOverrideEvent",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsAgeAssurancePurgeEvent(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#ageAssurancePurgeEvent",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsRevokeAccountCredentialsEvent(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#revokeAccountCredentialsEvent",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsScheduleTakedownEvent(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#scheduleTakedownEvent",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsCancelScheduledTakedownEvent(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#cancelScheduledTakedownEvent",
-                    payload: value.toCBORValue()
-                )
-            case let .unexpected(container):
-                return try container.toCBORValue()
+        @inlinable
+        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
+            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+            case "tools.ozone.moderation.defs#modEventTakedown": .toolsOzoneModerationDefsModEventTakedown
+            case "tools.ozone.moderation.defs#modEventAcknowledge": .toolsOzoneModerationDefsModEventAcknowledge
+            case "tools.ozone.moderation.defs#modEventEscalate": .toolsOzoneModerationDefsModEventEscalate
+            case "tools.ozone.moderation.defs#modEventComment": .toolsOzoneModerationDefsModEventComment
+            case "tools.ozone.moderation.defs#modEventLabel": .toolsOzoneModerationDefsModEventLabel
+            case "tools.ozone.moderation.defs#modEventReport": .toolsOzoneModerationDefsModEventReport
+            case "tools.ozone.moderation.defs#modEventMute": .toolsOzoneModerationDefsModEventMute
+            case "tools.ozone.moderation.defs#modEventUnmute": .toolsOzoneModerationDefsModEventUnmute
+            case "tools.ozone.moderation.defs#modEventMuteReporter": .toolsOzoneModerationDefsModEventMuteReporter
+            case "tools.ozone.moderation.defs#modEventUnmuteReporter": .toolsOzoneModerationDefsModEventUnmuteReporter
+            case "tools.ozone.moderation.defs#modEventReverseTakedown": .toolsOzoneModerationDefsModEventReverseTakedown
+            case "tools.ozone.moderation.defs#modEventResolveAppeal": .toolsOzoneModerationDefsModEventResolveAppeal
+            case "tools.ozone.moderation.defs#modEventEmail": .toolsOzoneModerationDefsModEventEmail
+            case "tools.ozone.moderation.defs#modEventDivert": .toolsOzoneModerationDefsModEventDivert
+            case "tools.ozone.moderation.defs#modEventTag": .toolsOzoneModerationDefsModEventTag
+            case "tools.ozone.moderation.defs#accountEvent": .toolsOzoneModerationDefsAccountEvent
+            case "tools.ozone.moderation.defs#identityEvent": .toolsOzoneModerationDefsIdentityEvent
+            case "tools.ozone.moderation.defs#recordEvent": .toolsOzoneModerationDefsRecordEvent
+            case "tools.ozone.moderation.defs#modEventPriorityScore": .toolsOzoneModerationDefsModEventPriorityScore
+            case "tools.ozone.moderation.defs#ageAssuranceEvent": .toolsOzoneModerationDefsAgeAssuranceEvent
+            case "tools.ozone.moderation.defs#ageAssuranceOverrideEvent": .toolsOzoneModerationDefsAgeAssuranceOverrideEvent
+            case "tools.ozone.moderation.defs#ageAssurancePurgeEvent": .toolsOzoneModerationDefsAgeAssurancePurgeEvent
+            case "tools.ozone.moderation.defs#revokeAccountCredentialsEvent": .toolsOzoneModerationDefsRevokeAccountCredentialsEvent
+            case "tools.ozone.moderation.defs#scheduleTakedownEvent": .toolsOzoneModerationDefsScheduleTakedownEvent
+            case "tools.ozone.moderation.defs#cancelScheduledTakedownEvent": .toolsOzoneModerationDefsCancelScheduledTakedownEvent
+            default: ._petrelUnknown(String(copying: buffer))
             }
         }
     }
 
-    public enum InputSubjectUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
-        case comAtprotoAdminDefsRepoRef(ComAtprotoAdminDefs.RepoRef)
-        case comAtprotoRepoStrongRef(ComAtprotoRepoStrongRef)
-        /// A value whose `$type` this union does not declare. Open unions accept and
-        /// re-encode such values unchanged.
-        case unexpected(ATProtocolValueContainer)
-        public init(_ value: ComAtprotoAdminDefs.RepoRef) {
-            self = .comAtprotoAdminDefsRepoRef(value)
-        }
-
-        public init(_ value: ComAtprotoRepoStrongRef) {
-            self = .comAtprotoRepoStrongRef(value)
-        }
-
-        public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
-            let typeValue = try container.decode(String.self, forKey: "$type")
-
-            switch typeValue {
-            case "com.atproto.admin.defs#repoRef":
-                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoAdminDefs.RepoRef.self, from: container, decoder: decoder)
-                self = .comAtprotoAdminDefsRepoRef(value)
-            case "com.atproto.repo.strongRef":
-                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoRepoStrongRef.self, from: container, decoder: decoder)
-                self = .comAtprotoRepoStrongRef(value)
-            default:
-                let unknownValue = try ATProtocolValueContainer(from: decoder)
-                self = .unexpected(unknownValue)
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> InputEventUnion {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_NewCodableTypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "InputEventUnion: missing '$type'")
             }
-        }
-
-        public func encode(to encoder: Encoder) throws {
-            switch self {
-            case let .comAtprotoAdminDefsRepoRef(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.admin.defs#repoRef", to: encoder)
-            case let .comAtprotoRepoStrongRef(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.repo.strongRef", to: encoder)
-            case let .unexpected(container):
-                try container.encode(to: encoder)
-            }
-        }
-
-        public func hash(into hasher: inout Hasher) {
-            switch self {
-            case let .comAtprotoAdminDefsRepoRef(value):
-                hasher.combine("com.atproto.admin.defs#repoRef")
-                hasher.combine(value)
-            case let .comAtprotoRepoStrongRef(value):
-                hasher.combine("com.atproto.repo.strongRef")
-                hasher.combine(value)
-            case let .unexpected(container):
-                hasher.combine("unexpected")
-                hasher.combine(container)
-            }
-        }
-
-        public static func == (lhs: InputSubjectUnion, rhs: InputSubjectUnion) -> Bool {
-            switch (lhs, rhs) {
-            case let (
-                .comAtprotoAdminDefsRepoRef(lhsValue),
-                .comAtprotoAdminDefsRepoRef(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .comAtprotoRepoStrongRef(lhsValue),
-                .comAtprotoRepoStrongRef(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue == rhsValue
-            default:
-                return false
-            }
-        }
-
-        public func isEqual(to other: any ATProtocolValue) -> Bool {
-            guard let other = other as? InputSubjectUnion else { return false }
-            return self == other
-        }
-
-        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
-        /// own entries in order (see OrderedCBORMap.unionVariant).
-        public func toCBORValue() throws -> Any {
-            switch self {
-            case let .comAtprotoAdminDefsRepoRef(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "com.atproto.admin.defs#repoRef",
-                    payload: value.toCBORValue()
-                )
-            case let .comAtprotoRepoStrongRef(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "com.atproto.repo.strongRef",
-                    payload: value.toCBORValue()
-                )
-            case let .unexpected(container):
-                return try container.toCBORValue()
-            }
-        }
-    }
-
-    public enum ReportActionSubjectsUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
-        case comAtprotoAdminDefsRepoRef(ComAtprotoAdminDefs.RepoRef)
-        case comAtprotoRepoStrongRef(ComAtprotoRepoStrongRef)
-        /// A value whose `$type` this union does not declare. Open unions accept and
-        /// re-encode such values unchanged.
-        case unexpected(ATProtocolValueContainer)
-        public init(_ value: ComAtprotoAdminDefs.RepoRef) {
-            self = .comAtprotoAdminDefsRepoRef(value)
-        }
-
-        public init(_ value: ComAtprotoRepoStrongRef) {
-            self = .comAtprotoRepoStrongRef(value)
-        }
-
-        public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
-            let typeValue = try container.decode(String.self, forKey: "$type")
-
-            switch typeValue {
-            case "com.atproto.admin.defs#repoRef":
-                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoAdminDefs.RepoRef.self, from: container, decoder: decoder)
-                self = .comAtprotoAdminDefsRepoRef(value)
-            case "com.atproto.repo.strongRef":
-                let value = try _LexiconUnionCoding.decodeMember(ComAtprotoRepoStrongRef.self, from: container, decoder: decoder)
-                self = .comAtprotoRepoStrongRef(value)
-            default:
-                let unknownValue = try ATProtocolValueContainer(from: decoder)
-                self = .unexpected(unknownValue)
-            }
-        }
-
-        public func encode(to encoder: Encoder) throws {
-            switch self {
-            case let .comAtprotoAdminDefsRepoRef(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.admin.defs#repoRef", to: encoder)
-            case let .comAtprotoRepoStrongRef(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.repo.strongRef", to: encoder)
-            case let .unexpected(container):
-                try container.encode(to: encoder)
-            }
-        }
-
-        public func hash(into hasher: inout Hasher) {
-            switch self {
-            case let .comAtprotoAdminDefsRepoRef(value):
-                hasher.combine("com.atproto.admin.defs#repoRef")
-                hasher.combine(value)
-            case let .comAtprotoRepoStrongRef(value):
-                hasher.combine("com.atproto.repo.strongRef")
-                hasher.combine(value)
-            case let .unexpected(container):
-                hasher.combine("unexpected")
-                hasher.combine(container)
-            }
-        }
-
-        public static func == (lhs: ReportActionSubjectsUnion, rhs: ReportActionSubjectsUnion) -> Bool {
-            switch (lhs, rhs) {
-            case let (
-                .comAtprotoAdminDefsRepoRef(lhsValue),
-                .comAtprotoAdminDefsRepoRef(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .comAtprotoRepoStrongRef(lhsValue),
-                .comAtprotoRepoStrongRef(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue == rhsValue
-            default:
-                return false
-            }
-        }
-
-        public func isEqual(to other: any ATProtocolValue) -> Bool {
-            guard let other = other as? ReportActionSubjectsUnion else { return false }
-            return self == other
-        }
-
-        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
-        /// own entries in order (see OrderedCBORMap.unionVariant).
-        public func toCBORValue() throws -> Any {
-            switch self {
-            case let .comAtprotoAdminDefsRepoRef(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "com.atproto.admin.defs#repoRef",
-                    payload: value.toCBORValue()
-                )
-            case let .comAtprotoRepoStrongRef(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "com.atproto.repo.strongRef",
-                    payload: value.toCBORValue()
-                )
-            case let .unexpected(container):
-                return try container.toCBORValue()
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+                case .toolsOzoneModerationDefsModEventTakedown:
+                    return .toolsOzoneModerationDefsModEventTakedown(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.ModEventTakedown.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsModEventAcknowledge:
+                    return .toolsOzoneModerationDefsModEventAcknowledge(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.ModEventAcknowledge.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsModEventEscalate:
+                    return .toolsOzoneModerationDefsModEventEscalate(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.ModEventEscalate.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsModEventComment:
+                    return .toolsOzoneModerationDefsModEventComment(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.ModEventComment.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsModEventLabel:
+                    return .toolsOzoneModerationDefsModEventLabel(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.ModEventLabel.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsModEventReport:
+                    return .toolsOzoneModerationDefsModEventReport(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.ModEventReport.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsModEventMute:
+                    return .toolsOzoneModerationDefsModEventMute(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.ModEventMute.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsModEventUnmute:
+                    return .toolsOzoneModerationDefsModEventUnmute(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.ModEventUnmute.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsModEventMuteReporter:
+                    return .toolsOzoneModerationDefsModEventMuteReporter(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.ModEventMuteReporter.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsModEventUnmuteReporter:
+                    return .toolsOzoneModerationDefsModEventUnmuteReporter(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.ModEventUnmuteReporter.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsModEventReverseTakedown:
+                    return .toolsOzoneModerationDefsModEventReverseTakedown(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.ModEventReverseTakedown.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsModEventResolveAppeal:
+                    return .toolsOzoneModerationDefsModEventResolveAppeal(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.ModEventResolveAppeal.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsModEventEmail:
+                    return .toolsOzoneModerationDefsModEventEmail(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.ModEventEmail.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsModEventDivert:
+                    return .toolsOzoneModerationDefsModEventDivert(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.ModEventDivert.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsModEventTag:
+                    return .toolsOzoneModerationDefsModEventTag(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.ModEventTag.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsAccountEvent:
+                    return .toolsOzoneModerationDefsAccountEvent(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.AccountEvent.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsIdentityEvent:
+                    return .toolsOzoneModerationDefsIdentityEvent(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.IdentityEvent.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsRecordEvent:
+                    return .toolsOzoneModerationDefsRecordEvent(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.RecordEvent.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsModEventPriorityScore:
+                    return .toolsOzoneModerationDefsModEventPriorityScore(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.ModEventPriorityScore.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsAgeAssuranceEvent:
+                    return .toolsOzoneModerationDefsAgeAssuranceEvent(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.AgeAssuranceEvent.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsAgeAssuranceOverrideEvent:
+                    return .toolsOzoneModerationDefsAgeAssuranceOverrideEvent(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.AgeAssuranceOverrideEvent.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsAgeAssurancePurgeEvent:
+                    return .toolsOzoneModerationDefsAgeAssurancePurgeEvent(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.AgeAssurancePurgeEvent.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsRevokeAccountCredentialsEvent:
+                    return .toolsOzoneModerationDefsRevokeAccountCredentialsEvent(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.RevokeAccountCredentialsEvent.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsScheduleTakedownEvent:
+                    return .toolsOzoneModerationDefsScheduleTakedownEvent(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.ScheduleTakedownEvent.self, from: &d)
+                    )
+                case .toolsOzoneModerationDefsCancelScheduledTakedownEvent:
+                    return .toolsOzoneModerationDefsCancelScheduledTakedownEvent(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.CancelScheduledTakedownEvent.self, from: &d)
+                    )
+                case ._petrelUnknown:
+                    return .unexpected(try ATProtocolValueContainer.decode(from: &d))
+                }
             }
         }
     }
 
-    /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
-    /// before this build knows it: such a value decodes as `.unknown` and is written back
-    /// unchanged, instead of failing the object that holds it.
-    public enum ReportActionSubjectTypes: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
-        case value_account
-        case value_record
-        case value_message
-        case value_conversation
-        /// A value this build does not know (a newer peer added it), kept verbatim.
-        case unknown(String)
-
-        /// Never returns `nil`: a value this build does not know is `.unknown`. The
-        /// initializer stays failable to keep the shape of `RawRepresentable`.
-        public init?(rawValue: String) {
-            self = Self.parse(rawValue)
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        switch self {
+        case .toolsOzoneModerationDefsModEventTakedown(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventTakedown", to: &encoder)
+        case .toolsOzoneModerationDefsModEventAcknowledge(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventAcknowledge", to: &encoder)
+        case .toolsOzoneModerationDefsModEventEscalate(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventEscalate", to: &encoder)
+        case .toolsOzoneModerationDefsModEventComment(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventComment", to: &encoder)
+        case .toolsOzoneModerationDefsModEventLabel(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventLabel", to: &encoder)
+        case .toolsOzoneModerationDefsModEventReport(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventReport", to: &encoder)
+        case .toolsOzoneModerationDefsModEventMute(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventMute", to: &encoder)
+        case .toolsOzoneModerationDefsModEventUnmute(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventUnmute", to: &encoder)
+        case .toolsOzoneModerationDefsModEventMuteReporter(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventMuteReporter", to: &encoder)
+        case .toolsOzoneModerationDefsModEventUnmuteReporter(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventUnmuteReporter", to: &encoder)
+        case .toolsOzoneModerationDefsModEventReverseTakedown(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventReverseTakedown", to: &encoder)
+        case .toolsOzoneModerationDefsModEventResolveAppeal(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventResolveAppeal", to: &encoder)
+        case .toolsOzoneModerationDefsModEventEmail(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventEmail", to: &encoder)
+        case .toolsOzoneModerationDefsModEventDivert(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventDivert", to: &encoder)
+        case .toolsOzoneModerationDefsModEventTag(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventTag", to: &encoder)
+        case .toolsOzoneModerationDefsAccountEvent(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#accountEvent", to: &encoder)
+        case .toolsOzoneModerationDefsIdentityEvent(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#identityEvent", to: &encoder)
+        case .toolsOzoneModerationDefsRecordEvent(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#recordEvent", to: &encoder)
+        case .toolsOzoneModerationDefsModEventPriorityScore(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#modEventPriorityScore", to: &encoder)
+        case .toolsOzoneModerationDefsAgeAssuranceEvent(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#ageAssuranceEvent", to: &encoder)
+        case .toolsOzoneModerationDefsAgeAssuranceOverrideEvent(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#ageAssuranceOverrideEvent", to: &encoder)
+        case .toolsOzoneModerationDefsAgeAssurancePurgeEvent(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#ageAssurancePurgeEvent", to: &encoder)
+        case .toolsOzoneModerationDefsRevokeAccountCredentialsEvent(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#revokeAccountCredentialsEvent", to: &encoder)
+        case .toolsOzoneModerationDefsScheduleTakedownEvent(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#scheduleTakedownEvent", to: &encoder)
+        case .toolsOzoneModerationDefsCancelScheduledTakedownEvent(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#cancelScheduledTakedownEvent", to: &encoder)
+        case .unexpected(let container):
+            try container.encode(to: &encoder)
         }
+    }
 
-        public var rawValue: String {
-            switch self {
-            case .value_account: return "account"
-            case .value_record: return "record"
-            case .value_message: return "message"
-            case .value_conversation: return "conversation"
-            case let .unknown(value): return value
-            }
+    public func hash(into hasher: inout Hasher) {
+        switch self {
+        case .toolsOzoneModerationDefsModEventTakedown(let value):
+            hasher.combine("tools.ozone.moderation.defs#modEventTakedown")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsModEventAcknowledge(let value):
+            hasher.combine("tools.ozone.moderation.defs#modEventAcknowledge")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsModEventEscalate(let value):
+            hasher.combine("tools.ozone.moderation.defs#modEventEscalate")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsModEventComment(let value):
+            hasher.combine("tools.ozone.moderation.defs#modEventComment")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsModEventLabel(let value):
+            hasher.combine("tools.ozone.moderation.defs#modEventLabel")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsModEventReport(let value):
+            hasher.combine("tools.ozone.moderation.defs#modEventReport")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsModEventMute(let value):
+            hasher.combine("tools.ozone.moderation.defs#modEventMute")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsModEventUnmute(let value):
+            hasher.combine("tools.ozone.moderation.defs#modEventUnmute")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsModEventMuteReporter(let value):
+            hasher.combine("tools.ozone.moderation.defs#modEventMuteReporter")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsModEventUnmuteReporter(let value):
+            hasher.combine("tools.ozone.moderation.defs#modEventUnmuteReporter")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsModEventReverseTakedown(let value):
+            hasher.combine("tools.ozone.moderation.defs#modEventReverseTakedown")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsModEventResolveAppeal(let value):
+            hasher.combine("tools.ozone.moderation.defs#modEventResolveAppeal")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsModEventEmail(let value):
+            hasher.combine("tools.ozone.moderation.defs#modEventEmail")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsModEventDivert(let value):
+            hasher.combine("tools.ozone.moderation.defs#modEventDivert")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsModEventTag(let value):
+            hasher.combine("tools.ozone.moderation.defs#modEventTag")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsAccountEvent(let value):
+            hasher.combine("tools.ozone.moderation.defs#accountEvent")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsIdentityEvent(let value):
+            hasher.combine("tools.ozone.moderation.defs#identityEvent")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsRecordEvent(let value):
+            hasher.combine("tools.ozone.moderation.defs#recordEvent")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsModEventPriorityScore(let value):
+            hasher.combine("tools.ozone.moderation.defs#modEventPriorityScore")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsAgeAssuranceEvent(let value):
+            hasher.combine("tools.ozone.moderation.defs#ageAssuranceEvent")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsAgeAssuranceOverrideEvent(let value):
+            hasher.combine("tools.ozone.moderation.defs#ageAssuranceOverrideEvent")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsAgeAssurancePurgeEvent(let value):
+            hasher.combine("tools.ozone.moderation.defs#ageAssurancePurgeEvent")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsRevokeAccountCredentialsEvent(let value):
+            hasher.combine("tools.ozone.moderation.defs#revokeAccountCredentialsEvent")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsScheduleTakedownEvent(let value):
+            hasher.combine("tools.ozone.moderation.defs#scheduleTakedownEvent")
+            hasher.combine(value)
+        case .toolsOzoneModerationDefsCancelScheduledTakedownEvent(let value):
+            hasher.combine("tools.ozone.moderation.defs#cancelScheduledTakedownEvent")
+            hasher.combine(value)
+        case .unexpected(let container):
+            hasher.combine("unexpected")
+            hasher.combine(container)
         }
+    }
 
-        private static func parse(_ value: String) -> Self {
-            switch value {
-            case "account": return .value_account
-            case "record": return .value_record
-            case "message": return .value_message
-            case "conversation": return .value_conversation
-            default: return .unknown(value)
-            }
+    public static func == (lhs: InputEventUnion, rhs: InputEventUnion) -> Bool {
+        switch (lhs, rhs) {
+        case (.toolsOzoneModerationDefsModEventTakedown(let lhsValue),
+              .toolsOzoneModerationDefsModEventTakedown(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsModEventAcknowledge(let lhsValue),
+              .toolsOzoneModerationDefsModEventAcknowledge(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsModEventEscalate(let lhsValue),
+              .toolsOzoneModerationDefsModEventEscalate(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsModEventComment(let lhsValue),
+              .toolsOzoneModerationDefsModEventComment(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsModEventLabel(let lhsValue),
+              .toolsOzoneModerationDefsModEventLabel(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsModEventReport(let lhsValue),
+              .toolsOzoneModerationDefsModEventReport(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsModEventMute(let lhsValue),
+              .toolsOzoneModerationDefsModEventMute(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsModEventUnmute(let lhsValue),
+              .toolsOzoneModerationDefsModEventUnmute(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsModEventMuteReporter(let lhsValue),
+              .toolsOzoneModerationDefsModEventMuteReporter(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsModEventUnmuteReporter(let lhsValue),
+              .toolsOzoneModerationDefsModEventUnmuteReporter(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsModEventReverseTakedown(let lhsValue),
+              .toolsOzoneModerationDefsModEventReverseTakedown(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsModEventResolveAppeal(let lhsValue),
+              .toolsOzoneModerationDefsModEventResolveAppeal(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsModEventEmail(let lhsValue),
+              .toolsOzoneModerationDefsModEventEmail(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsModEventDivert(let lhsValue),
+              .toolsOzoneModerationDefsModEventDivert(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsModEventTag(let lhsValue),
+              .toolsOzoneModerationDefsModEventTag(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsAccountEvent(let lhsValue),
+              .toolsOzoneModerationDefsAccountEvent(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsIdentityEvent(let lhsValue),
+              .toolsOzoneModerationDefsIdentityEvent(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsRecordEvent(let lhsValue),
+              .toolsOzoneModerationDefsRecordEvent(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsModEventPriorityScore(let lhsValue),
+              .toolsOzoneModerationDefsModEventPriorityScore(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsAgeAssuranceEvent(let lhsValue),
+              .toolsOzoneModerationDefsAgeAssuranceEvent(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsAgeAssuranceOverrideEvent(let lhsValue),
+              .toolsOzoneModerationDefsAgeAssuranceOverrideEvent(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsAgeAssurancePurgeEvent(let lhsValue),
+              .toolsOzoneModerationDefsAgeAssurancePurgeEvent(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsRevokeAccountCredentialsEvent(let lhsValue),
+              .toolsOzoneModerationDefsRevokeAccountCredentialsEvent(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsScheduleTakedownEvent(let lhsValue),
+              .toolsOzoneModerationDefsScheduleTakedownEvent(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneModerationDefsCancelScheduledTakedownEvent(let lhsValue),
+              .toolsOzoneModerationDefsCancelScheduledTakedownEvent(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.unexpected(let lhsValue), .unexpected(let rhsValue)):
+            return lhsValue == rhsValue
+        default:
+            return false
         }
-
-        public init(from decoder: Decoder) throws {
-            let container = try decoder.singleValueContainer()
-            self = try Self.parse(container.decode(String.self))
-        }
-
-        public func encode(to encoder: Encoder) throws {
-            var container = encoder.singleValueContainer()
-            try container.encode(rawValue)
-        }
-
-        /// Values are equal when their wire strings are, so `.unknown` holding a known
-        /// value equals that value's case.
-        public static func == (lhs: Self, rhs: Self) -> Bool {
-            lhs.rawValue == rhs.rawValue
-        }
-
-        public func hash(into hasher: inout Hasher) {
-            hasher.combine(rawValue)
-        }
-
-        public func isEqual(to other: any ATProtocolValue) -> Bool {
-            guard let otherValue = other as? ReportActionSubjectTypes else { return false }
-            return self == otherValue
-        }
-
-        public func toCBORValue() throws -> Any {
-            return rawValue
+    }
+    
+    public func isEqual(to other: any ATProtocolValue) -> Bool {
+        guard let other = other as? InputEventUnion else { return false }
+        return self == other
+    }
+    
+    // DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+    // own entries in order (see OrderedCBORMap.unionVariant).
+    public func toCBORValue() throws -> Any {
+        switch self {
+        case .toolsOzoneModerationDefsModEventTakedown(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#modEventTakedown",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsModEventAcknowledge(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#modEventAcknowledge",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsModEventEscalate(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#modEventEscalate",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsModEventComment(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#modEventComment",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsModEventLabel(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#modEventLabel",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsModEventReport(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#modEventReport",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsModEventMute(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#modEventMute",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsModEventUnmute(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#modEventUnmute",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsModEventMuteReporter(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#modEventMuteReporter",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsModEventUnmuteReporter(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#modEventUnmuteReporter",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsModEventReverseTakedown(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#modEventReverseTakedown",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsModEventResolveAppeal(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#modEventResolveAppeal",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsModEventEmail(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#modEventEmail",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsModEventDivert(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#modEventDivert",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsModEventTag(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#modEventTag",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsAccountEvent(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#accountEvent",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsIdentityEvent(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#identityEvent",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsRecordEvent(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#recordEvent",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsModEventPriorityScore(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#modEventPriorityScore",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsAgeAssuranceEvent(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#ageAssuranceEvent",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsAgeAssuranceOverrideEvent(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#ageAssuranceOverrideEvent",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsAgeAssurancePurgeEvent(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#ageAssurancePurgeEvent",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsRevokeAccountCredentialsEvent(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#revokeAccountCredentialsEvent",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsScheduleTakedownEvent(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#scheduleTakedownEvent",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneModerationDefsCancelScheduledTakedownEvent(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.moderation.defs#cancelScheduledTakedownEvent",
+                payload: value.toCBORValue()
+            )
+        case .unexpected(let container):
+            return try container.toCBORValue()
         }
     }
 }
 
-public extension ATProtoClient.Tools.Ozone.Moderation {
-    // MARK: - emitEvent
 
+
+public enum InputSubjectUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
+    case comAtprotoAdminDefsRepoRef(ComAtprotoAdminDefs.RepoRef)
+    case comAtprotoRepoStrongRef(ComAtprotoRepoStrongRef)
+    /// A value whose `$type` this union does not declare. Open unions accept and
+    /// re-encode such values unchanged.
+    case unexpected(ATProtocolValueContainer)
+    public init(_ value: ComAtprotoAdminDefs.RepoRef) {
+        self = .comAtprotoAdminDefsRepoRef(value)
+    }
+    public init(_ value: ComAtprotoRepoStrongRef) {
+        self = .comAtprotoRepoStrongRef(value)
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+        let typeValue = try container.decode(String.self, forKey: "$type")
+
+        switch typeValue {
+        case "com.atproto.admin.defs#repoRef":
+            let value = try _LexiconUnionCoding.decodeMember(ComAtprotoAdminDefs.RepoRef.self, from: container, decoder: decoder)
+            self = .comAtprotoAdminDefsRepoRef(value)
+        case "com.atproto.repo.strongRef":
+            let value = try _LexiconUnionCoding.decodeMember(ComAtprotoRepoStrongRef.self, from: container, decoder: decoder)
+            self = .comAtprotoRepoStrongRef(value)
+        default:
+            let unknownValue = try ATProtocolValueContainer(from: decoder)
+            self = .unexpected(unknownValue)
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        switch self {
+        case .comAtprotoAdminDefsRepoRef(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.admin.defs#repoRef", to: encoder)
+        case .comAtprotoRepoStrongRef(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.repo.strongRef", to: encoder)
+        case .unexpected(let container):
+            try container.encode(to: encoder)
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    internal enum _NewCodableTypeTag {
+        case comAtprotoAdminDefsRepoRef
+        case comAtprotoRepoStrongRef
+        case _petrelUnknown(String)
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    internal struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = _NewCodableTypeTag
+        @inlinable init() {}
+
+        @inlinable
+        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
+            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+            case "com.atproto.admin.defs#repoRef": .comAtprotoAdminDefsRepoRef
+            case "com.atproto.repo.strongRef": .comAtprotoRepoStrongRef
+            default: ._petrelUnknown(String(copying: buffer))
+            }
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> InputSubjectUnion {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_NewCodableTypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "InputSubjectUnion: missing '$type'")
+            }
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+                case .comAtprotoAdminDefsRepoRef:
+                    return .comAtprotoAdminDefsRepoRef(
+                        try _LexiconUnionNewCoding.decodeMember(ComAtprotoAdminDefs.RepoRef.self, from: &d)
+                    )
+                case .comAtprotoRepoStrongRef:
+                    return .comAtprotoRepoStrongRef(
+                        try _LexiconUnionNewCoding.decodeMember(ComAtprotoRepoStrongRef.self, from: &d)
+                    )
+                case ._petrelUnknown:
+                    return .unexpected(try ATProtocolValueContainer.decode(from: &d))
+                }
+            }
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        switch self {
+        case .comAtprotoAdminDefsRepoRef(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "com.atproto.admin.defs#repoRef", to: &encoder)
+        case .comAtprotoRepoStrongRef(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "com.atproto.repo.strongRef", to: &encoder)
+        case .unexpected(let container):
+            try container.encode(to: &encoder)
+        }
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        switch self {
+        case .comAtprotoAdminDefsRepoRef(let value):
+            hasher.combine("com.atproto.admin.defs#repoRef")
+            hasher.combine(value)
+        case .comAtprotoRepoStrongRef(let value):
+            hasher.combine("com.atproto.repo.strongRef")
+            hasher.combine(value)
+        case .unexpected(let container):
+            hasher.combine("unexpected")
+            hasher.combine(container)
+        }
+    }
+
+    public static func == (lhs: InputSubjectUnion, rhs: InputSubjectUnion) -> Bool {
+        switch (lhs, rhs) {
+        case (.comAtprotoAdminDefsRepoRef(let lhsValue),
+              .comAtprotoAdminDefsRepoRef(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.comAtprotoRepoStrongRef(let lhsValue),
+              .comAtprotoRepoStrongRef(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.unexpected(let lhsValue), .unexpected(let rhsValue)):
+            return lhsValue == rhsValue
+        default:
+            return false
+        }
+    }
+    
+    public func isEqual(to other: any ATProtocolValue) -> Bool {
+        guard let other = other as? InputSubjectUnion else { return false }
+        return self == other
+    }
+    
+    // DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+    // own entries in order (see OrderedCBORMap.unionVariant).
+    public func toCBORValue() throws -> Any {
+        switch self {
+        case .comAtprotoAdminDefsRepoRef(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "com.atproto.admin.defs#repoRef",
+                payload: value.toCBORValue()
+            )
+        case .comAtprotoRepoStrongRef(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "com.atproto.repo.strongRef",
+                payload: value.toCBORValue()
+            )
+        case .unexpected(let container):
+            return try container.toCBORValue()
+        }
+    }
+}
+
+
+
+public enum ReportActionSubjectsUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
+    case comAtprotoAdminDefsRepoRef(ComAtprotoAdminDefs.RepoRef)
+    case comAtprotoRepoStrongRef(ComAtprotoRepoStrongRef)
+    /// A value whose `$type` this union does not declare. Open unions accept and
+    /// re-encode such values unchanged.
+    case unexpected(ATProtocolValueContainer)
+    public init(_ value: ComAtprotoAdminDefs.RepoRef) {
+        self = .comAtprotoAdminDefsRepoRef(value)
+    }
+    public init(_ value: ComAtprotoRepoStrongRef) {
+        self = .comAtprotoRepoStrongRef(value)
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+        let typeValue = try container.decode(String.self, forKey: "$type")
+
+        switch typeValue {
+        case "com.atproto.admin.defs#repoRef":
+            let value = try _LexiconUnionCoding.decodeMember(ComAtprotoAdminDefs.RepoRef.self, from: container, decoder: decoder)
+            self = .comAtprotoAdminDefsRepoRef(value)
+        case "com.atproto.repo.strongRef":
+            let value = try _LexiconUnionCoding.decodeMember(ComAtprotoRepoStrongRef.self, from: container, decoder: decoder)
+            self = .comAtprotoRepoStrongRef(value)
+        default:
+            let unknownValue = try ATProtocolValueContainer(from: decoder)
+            self = .unexpected(unknownValue)
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        switch self {
+        case .comAtprotoAdminDefsRepoRef(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.admin.defs#repoRef", to: encoder)
+        case .comAtprotoRepoStrongRef(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "com.atproto.repo.strongRef", to: encoder)
+        case .unexpected(let container):
+            try container.encode(to: encoder)
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    internal enum _NewCodableTypeTag {
+        case comAtprotoAdminDefsRepoRef
+        case comAtprotoRepoStrongRef
+        case _petrelUnknown(String)
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    internal struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = _NewCodableTypeTag
+        @inlinable init() {}
+
+        @inlinable
+        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
+            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+            case "com.atproto.admin.defs#repoRef": .comAtprotoAdminDefsRepoRef
+            case "com.atproto.repo.strongRef": .comAtprotoRepoStrongRef
+            default: ._petrelUnknown(String(copying: buffer))
+            }
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ReportActionSubjectsUnion {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_NewCodableTypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "ReportActionSubjectsUnion: missing '$type'")
+            }
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+                case .comAtprotoAdminDefsRepoRef:
+                    return .comAtprotoAdminDefsRepoRef(
+                        try _LexiconUnionNewCoding.decodeMember(ComAtprotoAdminDefs.RepoRef.self, from: &d)
+                    )
+                case .comAtprotoRepoStrongRef:
+                    return .comAtprotoRepoStrongRef(
+                        try _LexiconUnionNewCoding.decodeMember(ComAtprotoRepoStrongRef.self, from: &d)
+                    )
+                case ._petrelUnknown:
+                    return .unexpected(try ATProtocolValueContainer.decode(from: &d))
+                }
+            }
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        switch self {
+        case .comAtprotoAdminDefsRepoRef(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "com.atproto.admin.defs#repoRef", to: &encoder)
+        case .comAtprotoRepoStrongRef(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "com.atproto.repo.strongRef", to: &encoder)
+        case .unexpected(let container):
+            try container.encode(to: &encoder)
+        }
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        switch self {
+        case .comAtprotoAdminDefsRepoRef(let value):
+            hasher.combine("com.atproto.admin.defs#repoRef")
+            hasher.combine(value)
+        case .comAtprotoRepoStrongRef(let value):
+            hasher.combine("com.atproto.repo.strongRef")
+            hasher.combine(value)
+        case .unexpected(let container):
+            hasher.combine("unexpected")
+            hasher.combine(container)
+        }
+    }
+
+    public static func == (lhs: ReportActionSubjectsUnion, rhs: ReportActionSubjectsUnion) -> Bool {
+        switch (lhs, rhs) {
+        case (.comAtprotoAdminDefsRepoRef(let lhsValue),
+              .comAtprotoAdminDefsRepoRef(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.comAtprotoRepoStrongRef(let lhsValue),
+              .comAtprotoRepoStrongRef(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.unexpected(let lhsValue), .unexpected(let rhsValue)):
+            return lhsValue == rhsValue
+        default:
+            return false
+        }
+    }
+    
+    public func isEqual(to other: any ATProtocolValue) -> Bool {
+        guard let other = other as? ReportActionSubjectsUnion else { return false }
+        return self == other
+    }
+    
+    // DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+    // own entries in order (see OrderedCBORMap.unionVariant).
+    public func toCBORValue() throws -> Any {
+        switch self {
+        case .comAtprotoAdminDefsRepoRef(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "com.atproto.admin.defs#repoRef",
+                payload: value.toCBORValue()
+            )
+        case .comAtprotoRepoStrongRef(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "com.atproto.repo.strongRef",
+                payload: value.toCBORValue()
+            )
+        case .unexpected(let container):
+            return try container.toCBORValue()
+        }
+    }
+}
+
+/// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
+/// before this build knows it: such a value decodes as `.unknown` and is written back
+/// unchanged, instead of failing the object that holds it.
+public enum ReportActionSubjectTypes: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    case value_account
+    case value_record
+    case value_message
+    case value_conversation
+    /// A value this build does not know (a newer peer added it), kept verbatim.
+    case unknown(String)
+
+    /// Never returns `nil`: a value this build does not know is `.unknown`. The
+    /// initializer stays failable to keep the shape of `RawRepresentable`.
+    public init?(rawValue: String) {
+        self = Self.parse(rawValue)
+    }
+
+    public var rawValue: String {
+        switch self {
+        case .value_account: return "account"
+        case .value_record: return "record"
+        case .value_message: return "message"
+        case .value_conversation: return "conversation"
+        case let .unknown(value): return value
+        }
+    }
+
+    @usableFromInline
+    internal static func parse(_ value: String) -> Self {
+        switch value {
+        case "account": return .value_account
+        case "record": return .value_record
+        case "message": return .value_message
+        case "conversation": return .value_conversation
+        default: return .unknown(value)
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        self = try Self.parse(container.decode(String.self))
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ReportActionSubjectTypes {
+        Self.parse(try decoder.decode(String.self))
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeString(rawValue)
+    }
+
+    /// Values are equal when their wire strings are, so `.unknown` holding a known
+    /// value equals that value's case.
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.rawValue == rhs.rawValue
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(rawValue)
+    }
+
+    public func isEqual(to other: any ATProtocolValue) -> Bool {
+        guard let otherValue = other as? ReportActionSubjectTypes else { return false }
+        return self == otherValue
+    }
+
+    public func toCBORValue() throws -> Any {
+        return rawValue
+    }
+}
+
+
+}
+
+extension ATProtoClient.Tools.Ozone.Moderation {
+    // MARK: - emitEvent
     /// Take a moderation action on an actor.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ToolsOzoneModerationEmitEvent.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func emitEvent(
+    public func emitEvent(
+        
         input: ToolsOzoneModerationEmitEvent.Input
-
+        
     ) async throws -> (responseCode: Int, data: ToolsOzoneModerationEmitEvent.Output?) {
         let endpoint = "tools.ozone.moderation.emitEvent"
-
+        
         var headers: [String: String] = [:]
-
+        
         headers["Content-Type"] = "application/json"
-
+        
+        
+        
         headers["Accept"] = "application/json"
+        
 
-        let requestData: Data? = try JSONEncoder().encode(input)
-
+        
+        let requestData: Data?
+        
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            requestData = try PetrelJSON.encodeNewCodable(input)
+        } else {
+            requestData = try JSONEncoder().encode(input)
+        }
+        
+        
+        
         let queryItems: [URLQueryItem]? = nil
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -1405,10 +2325,12 @@ public extension ATProtoClient.Tools.Ozone.Moderation {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneModerationEmitEvent.Error.self)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -1416,12 +2338,41 @@ public extension ATProtoClient.Tools.Ozone.Moderation {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneModerationEmitEvent.Output.self, from: responseData)
+            let decodedData: ToolsOzoneModerationEmitEvent.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneModerationEmitEvent.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneModerationEmitEvent.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneModerationEmitEvent.InputEventUnion: PetrelJSONCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneModerationEmitEvent.InputSubjectUnion: PetrelJSONCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneModerationEmitEvent.Input: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneModerationEmitEvent.ReportActionSubjectsUnion: PetrelJSONCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneModerationEmitEvent.ReportActionSubjectTypes: PetrelJSONCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneModerationEmitEvent.ReportAction: _LexiconObjectNewCodable {}

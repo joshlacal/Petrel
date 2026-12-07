@@ -222,7 +222,7 @@ actor LegacyPasswordStrategy: AuthStrategy {
 
     /// Maps a failed `createSession` / `refreshSession` response to a typed error.
     static func sessionError(status: Int, body: Data) -> Error {
-        let xrpcError = try? JSONDecoder().decode(XRPCErrorBody.self, from: body)
+        let xrpcError = try? PetrelJSON.decode(XRPCErrorBody.self, from: body)
         if let xrpcError {
             if let statusError = AccountStatusError(xrpcErrorName: xrpcError.error, message: xrpcError.message) {
                 return statusError

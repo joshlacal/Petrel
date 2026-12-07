@@ -61,7 +61,7 @@ public extension BskyAgent {
 
     private static func encodeBody<Input: Encodable>(_ input: Input, nsid: String) throws -> Data {
         do {
-            return try JSONEncoder().encode(input)
+            return try PetrelJSON.encode(input)
         } catch {
             throw BskyAgentError.invalidInput("The input for \(nsid) could not be encoded: \(error)")
         }

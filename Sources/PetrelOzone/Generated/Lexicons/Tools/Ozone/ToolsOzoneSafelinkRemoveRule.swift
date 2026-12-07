@@ -2,13 +2,20 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.safelink.removeRule
 
 /// Remove an existing URL safety rule
-public enum ToolsOzoneSafelinkRemoveRule {
+public struct ToolsOzoneSafelinkRemoveRule {
+
     public static let typeIdentifier = "tools.ozone.safelink.removeRule"
 
-    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
+
+
+
+public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
         /// The URL or domain to remove the rule for
         public let url: String
         public let pattern: ToolsOzoneSafelinkDefs.PatternType
@@ -55,11 +62,11 @@ public enum ToolsOzoneSafelinkRemoveRule {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            url = try container.decode(String.self, forKey: "url")
-            pattern = try container.decode(ToolsOzoneSafelinkDefs.PatternType.self, forKey: "pattern")
-            source = try container.decodeIfPresent(String.self, forKey: "source", rejectingNull: strict)
-            comment = try container.decodeIfPresent(String.self, forKey: "comment", rejectingNull: strict)
-            createdBy = try container.decodeIfPresent(DID.self, forKey: "createdBy", rejectingNull: strict)
+            self.url = try container.decode(String.self, forKey: "url")
+            self.pattern = try container.decode(ToolsOzoneSafelinkDefs.PatternType.self, forKey: "pattern")
+            self.source = try container.decodeIfPresent(String.self, forKey: "source", rejectingNull: strict)
+            self.comment = try container.decodeIfPresent(String.self, forKey: "comment", rejectingNull: strict)
+            self.createdBy = try container.decodeIfPresent(DID.self, forKey: "createdBy", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -68,34 +75,183 @@ public enum ToolsOzoneSafelinkRemoveRule {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(url, forKey: .url)
-            try container.encode(pattern, forKey: .pattern)
-            if let value = source {
+            try container.encode(self.url, forKey: .url)
+            try container.encode(self.pattern, forKey: .pattern)
+            if let value = self.source {
                 try container.encode(value, forKey: .source)
             }
-            if let value = comment {
+            if let value = self.comment {
                 try container.encode(value, forKey: .comment)
             }
-            if let value = createdBy {
+            if let value = self.createdBy {
                 try container.encode(value, forKey: .createdBy)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case url
+            case pattern
+            case source
+            case comment
+            case createdBy
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .url: "url"
+                case .pattern: "pattern"
+                case .source: "source"
+                case .comment: "comment"
+                case .createdBy: "createdBy"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "url": .url
+                case "pattern": .pattern
+                case "source": .source
+                case "comment": .comment
+                case "createdBy": .createdBy
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_url: String?
+                var _nc_pattern: ToolsOzoneSafelinkDefs.PatternType?
+                var _nc_source: String?
+                var _nc_comment: String?
+                var _nc_createdBy: DID?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .url:
+                        _nc_url = try valueDecoder.decode(String.self)
+                    case .pattern:
+                        _nc_pattern = try valueDecoder.decode(ToolsOzoneSafelinkDefs.PatternType.self)
+                    case .source:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'source' must not be null"
+                                )
+                            }
+                            _nc_source = nil
+                        } else {
+                            _nc_source = try valueDecoder.decode(String.self)
+                        }
+                    case .comment:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'comment' must not be null"
+                                )
+                            }
+                            _nc_comment = nil
+                        } else {
+                            _nc_comment = try valueDecoder.decode(String.self)
+                        }
+                    case .createdBy:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'createdBy' must not be null"
+                                )
+                            }
+                            _nc_createdBy = nil
+                        } else {
+                            _nc_createdBy = try valueDecoder.decode(DID.self)
+                        }
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_url else {
+                    throw CodingError.keyNotFound(
+                        "url",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_pattern else {
+                    throw CodingError.keyNotFound(
+                        "pattern",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    url: _nc_url,
+                    pattern: _nc_pattern,
+                    source: _nc_source,
+                    comment: _nc_comment,
+                    createdBy: _nc_createdBy
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.url, value: self.url)
+                try d.encode(field: _NewCodableFields.pattern, value: self.pattern)
+                if let value = self.source {
+                    try d.encode(field: _NewCodableFields.source, value: value)
+                }
+                if let value = self.comment {
+                    try d.encode(field: _NewCodableFields.comment, value: value)
+                }
+                if let value = self.createdBy {
+                    try d.encode(field: _NewCodableFields.createdBy, value: value)
+                }
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
             }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 5)
-            let urlValue = try url.toCBORValue()
+            let urlValue = try self.url.toCBORValue()
             map.append(key: "url", value: urlValue)
-            let patternValue = try pattern.toCBORValue()
+            let patternValue = try self.pattern.toCBORValue()
             map.append(key: "pattern", value: patternValue)
-            if let value = source {
+            if let value = self.source {
                 let sourceValue = try value.toCBORValue()
                 map.append(key: "source", value: sourceValue)
             }
-            if let value = comment {
+            if let value = self.comment {
                 let commentValue = try value.toCBORValue()
                 map.append(key: "comment", value: commentValue)
             }
-            if let value = createdBy {
+            if let value = self.createdBy {
                 let createdByValue = try value.toCBORValue()
                 map.append(key: "createdBy", value: createdByValue)
             }
@@ -113,44 +269,64 @@ public enum ToolsOzoneSafelinkRemoveRule {
 
     public typealias Output = ToolsOzoneSafelinkDefs.Event
 
-    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-        /// No active rule found for this URL/domain
-        case ruleNotFound = "RuleNotFound"
-        public var description: String {
-            return rawValue
+
+        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+                /// No active rule found for this URL/domain
+                case ruleNotFound = "RuleNotFound"
+            public var description: String {
+                return self.rawValue
+            }
+
+            public var errorName: String {
+                return self.rawValue
+            }
         }
 
-        public var errorName: String {
-            return rawValue
-        }
-    }
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Safelink {
+extension ATProtoClient.Tools.Ozone.Safelink {
     // MARK: - removeRule
-
     /// Remove an existing URL safety rule
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ToolsOzoneSafelinkRemoveRule.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func removeRule(
+    public func removeRule(
+        
         input: ToolsOzoneSafelinkRemoveRule.Input
-
+        
     ) async throws -> (responseCode: Int, data: ToolsOzoneSafelinkRemoveRule.Output?) {
         let endpoint = "tools.ozone.safelink.removeRule"
-
+        
         var headers: [String: String] = [:]
-
+        
         headers["Content-Type"] = "application/json"
-
+        
+        
+        
         headers["Accept"] = "application/json"
+        
 
-        let requestData: Data? = try JSONEncoder().encode(input)
-
+        
+        let requestData: Data?
+        
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            requestData = try PetrelJSON.encodeNewCodable(input)
+        } else {
+            requestData = try JSONEncoder().encode(input)
+        }
+        
+        
+        
         let queryItems: [URLQueryItem]? = nil
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -165,10 +341,12 @@ public extension ATProtoClient.Tools.Ozone.Safelink {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneSafelinkRemoveRule.Error.self)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -176,12 +354,26 @@ public extension ATProtoClient.Tools.Ozone.Safelink {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneSafelinkRemoveRule.Output.self, from: responseData)
+            let decodedData: ToolsOzoneSafelinkRemoveRule.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneSafelinkRemoveRule.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneSafelinkRemoveRule.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneSafelinkRemoveRule.Input: _LexiconObjectNewCodable {}

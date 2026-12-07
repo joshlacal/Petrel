@@ -4,10 +4,10 @@ import PetrelCore
 import SwiftCBOR
 import Synchronization
 
-/// Only cases whose payload exceeds 16 bytes (`any ATProtocolValue` is 40 bytes,
-/// `ATProtoLink` is 32 bytes) or directly recurses are boxed. Scalar, string, bytes,
-/// and collection payloads are stored inline, keeping the enum at 17 bytes (stride 24)
-/// so it fits inline inside `any CodingKey` / existential buffers without heap boxing.
+// Only cases whose payload exceeds 16 bytes (`any ATProtocolValue` is 40 bytes,
+// `ATProtoLink` is 32 bytes) or directly recurses are boxed. Scalar, string, bytes,
+// and collection payloads are stored inline, keeping the enum at 17 bytes (stride 24)
+// so it fits inline inside `any CodingKey` / existential buffers without heap boxing.
 public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
     indirect case knownType(any ATProtocolValue)
     case string(String)
@@ -33,13 +33,13 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
     /// The registered Swift type's own throwing decode (see `TypeDecoderFactory.Entry.decodeTyped`).
     typealias TypedDecoderFunction = @Sendable (Decoder) throws -> any ATProtocolValue
 
-    /// A factory for resolving decoders based on type string. Extensible so
-    /// overlay packages (extra lexicon namespaces generated against this core)
-    /// can register their own typed decoders at startup; unregistered types
-    /// decode as .unknownType. A later registration replaces an earlier one for
-    /// the same id, including a generated core id, so overlays always win.
+    // A factory for resolving decoders based on type string. Extensible so
+    // overlay packages (extra lexicon namespaces generated against this core)
+    // can register their own typed decoders at startup; unregistered types
+    // decode as .unknownType. A later registration replaces an earlier one for
+    // the same id, including a generated core id, so overlays always win.
     final class TypeDecoderFactory: Sendable {
-        struct Entry {
+        struct Entry: Sendable {
             let decode: DecoderFunction
             /// For a typed registration, the Swift type's own initializer with the error rethrown
             /// after the debug log line. `decode` wraps the same initializer and renders the error
@@ -58,6 +58,9 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
             let isPureEligibleCoreType: Bool
             /// The Swift type registered through a typed overload; nil for closure registrations.
             let registeredType: ObjectIdentifier?
+            /// Type-erased `NewCodable` typed decoder box (populated on OS 26+ when the registered
+            /// type conforms to `PetrelJSONDecodable`).
+            let newCodableBox: (any Sendable)?
 
             init(
                 decode: @escaping DecoderFunction,
@@ -65,7 +68,8 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 typeIdentifierVerified: Bool,
                 isCoreID: Bool,
                 isPureEligibleCoreType: Bool = false,
-                registeredType: ObjectIdentifier?
+                registeredType: ObjectIdentifier?,
+                newCodableBox: (any Sendable)? = nil
             ) {
                 self.decode = decode
                 self.decodeTyped = decodeTyped
@@ -73,10 +77,11 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 self.isCoreID = isCoreID
                 self.isPureEligibleCoreType = isPureEligibleCoreType
                 self.registeredType = registeredType
+                self.newCodableBox = newCodableBox
             }
 
             init(
-                decoders: (decode: DecoderFunction, decodeTyped: TypedDecoderFunction),
+                decoders: (decode: DecoderFunction, decodeTyped: TypedDecoderFunction, newCodableBox: (any Sendable)?),
                 typeIdentifierVerified: Bool,
                 isCoreID: Bool,
                 isPureEligibleCoreType: Bool = false,
@@ -88,7 +93,8 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                     typeIdentifierVerified: typeIdentifierVerified,
                     isCoreID: isCoreID,
                     isPureEligibleCoreType: isPureEligibleCoreType,
-                    registeredType: registeredType
+                    registeredType: registeredType,
+                    newCodableBox: decoders.newCodableBox
                 )
             }
 
@@ -108,43 +114,43 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
         init() {
             var entries: [String: Entry] = [:]
             entries.reserveCapacity(432)
-
+            
             Self.registerChunk0(into: &entries)
-
+            
             Self.registerChunk1(into: &entries)
-
+            
             Self.registerChunk2(into: &entries)
-
+            
             Self.registerChunk3(into: &entries)
-
+            
             Self.registerChunk4(into: &entries)
-
+            
             Self.registerChunk5(into: &entries)
-
+            
             Self.registerChunk6(into: &entries)
-
+            
             Self.registerChunk7(into: &entries)
-
+            
             Self.registerChunk8(into: &entries)
-
+            
             Self.registerChunk9(into: &entries)
-
+            
             Self.registerChunk10(into: &entries)
-
+            
             Self.registerChunk11(into: &entries)
-
+            
             Self.registerChunk12(into: &entries)
-
+            
             Self.registerChunk13(into: &entries)
-
+            
             Self.registerChunk14(into: &entries)
-
+            
             Self.registerChunk15(into: &entries)
-
+            
             Self.registerChunk16(into: &entries)
-
+            
             Self.registerChunk17(into: &entries)
-
+            
             self.entries = Mutex(entries)
         }
 
@@ -155,7 +161,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
         static func typedDecoders<T: ATProtocolValue & Decodable>(
             _: T.Type,
             label: String
-        ) -> (decode: DecoderFunction, decodeTyped: TypedDecoderFunction) {
+        ) -> (decode: DecoderFunction, decodeTyped: TypedDecoderFunction, newCodableBox: (any Sendable)?) {
             let decode: DecoderFunction = { decoder in
                 do {
                     let decodedObject = try T(from: decoder)
@@ -173,10 +179,20 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                     throw error
                 }
             }
-            return (decode, decodeTyped)
+            let newCodableBox: (any Sendable)?
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               let ncType = T.self as? any (ATProtocolValue & PetrelJSONDecodable).Type
+            {
+                newCodableBox = ATProtocolValueContainer._makeNewCodableEntryBox(ncType)
+            } else {
+                newCodableBox = nil
+            }
+            return (decode, decodeTyped, newCodableBox)
         }
 
+        
         private static func registerChunk0(into entries: inout [String: Entry]) {
+            
             entries["app.bsky.actor.contentVisibilityDeclaration"] = Entry(
                 decoders: typedDecoders(AppBskyActorContentVisibilityDeclaration.self, label: "AppBskyActorContentVisibilityDeclaration"),
                 typeIdentifierVerified: AppBskyActorContentVisibilityDeclaration.typeIdentifier == "app.bsky.actor.contentVisibilityDeclaration",
@@ -184,7 +200,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorContentVisibilityDeclaration.typeIdentifier == "app.bsky.actor.contentVisibilityDeclaration") && isGeneratedObject(AppBskyActorContentVisibilityDeclaration.self),
                 registeredType: ObjectIdentifier(AppBskyActorContentVisibilityDeclaration.self)
             )
-
+            
             entries["app.bsky.actor.defs#profileViewBasic"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.ProfileViewBasic.self, label: "AppBskyActorDefs.ProfileViewBasic"),
                 typeIdentifierVerified: AppBskyActorDefs.ProfileViewBasic.typeIdentifier == "app.bsky.actor.defs#profileViewBasic",
@@ -192,7 +208,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.ProfileViewBasic.typeIdentifier == "app.bsky.actor.defs#profileViewBasic") && isGeneratedObject(AppBskyActorDefs.ProfileViewBasic.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.ProfileViewBasic.self)
             )
-
+            
             entries["app.bsky.actor.defs#profileView"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.ProfileView.self, label: "AppBskyActorDefs.ProfileView"),
                 typeIdentifierVerified: AppBskyActorDefs.ProfileView.typeIdentifier == "app.bsky.actor.defs#profileView",
@@ -200,7 +216,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.ProfileView.typeIdentifier == "app.bsky.actor.defs#profileView") && isGeneratedObject(AppBskyActorDefs.ProfileView.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.ProfileView.self)
             )
-
+            
             entries["app.bsky.actor.defs#profileViewDetailed"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.ProfileViewDetailed.self, label: "AppBskyActorDefs.ProfileViewDetailed"),
                 typeIdentifierVerified: AppBskyActorDefs.ProfileViewDetailed.typeIdentifier == "app.bsky.actor.defs#profileViewDetailed",
@@ -208,7 +224,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.ProfileViewDetailed.typeIdentifier == "app.bsky.actor.defs#profileViewDetailed") && isGeneratedObject(AppBskyActorDefs.ProfileViewDetailed.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.ProfileViewDetailed.self)
             )
-
+            
             entries["app.bsky.actor.defs#profileAssociated"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.ProfileAssociated.self, label: "AppBskyActorDefs.ProfileAssociated"),
                 typeIdentifierVerified: AppBskyActorDefs.ProfileAssociated.typeIdentifier == "app.bsky.actor.defs#profileAssociated",
@@ -216,7 +232,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.ProfileAssociated.typeIdentifier == "app.bsky.actor.defs#profileAssociated") && isGeneratedObject(AppBskyActorDefs.ProfileAssociated.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.ProfileAssociated.self)
             )
-
+            
             entries["app.bsky.actor.defs#profileAssociatedChat"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.ProfileAssociatedChat.self, label: "AppBskyActorDefs.ProfileAssociatedChat"),
                 typeIdentifierVerified: AppBskyActorDefs.ProfileAssociatedChat.typeIdentifier == "app.bsky.actor.defs#profileAssociatedChat",
@@ -224,7 +240,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.ProfileAssociatedChat.typeIdentifier == "app.bsky.actor.defs#profileAssociatedChat") && isGeneratedObject(AppBskyActorDefs.ProfileAssociatedChat.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.ProfileAssociatedChat.self)
             )
-
+            
             entries["app.bsky.actor.defs#profileAssociatedGerm"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.ProfileAssociatedGerm.self, label: "AppBskyActorDefs.ProfileAssociatedGerm"),
                 typeIdentifierVerified: AppBskyActorDefs.ProfileAssociatedGerm.typeIdentifier == "app.bsky.actor.defs#profileAssociatedGerm",
@@ -232,7 +248,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.ProfileAssociatedGerm.typeIdentifier == "app.bsky.actor.defs#profileAssociatedGerm") && isGeneratedObject(AppBskyActorDefs.ProfileAssociatedGerm.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.ProfileAssociatedGerm.self)
             )
-
+            
             entries["app.bsky.actor.defs#profileLinkView"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.ProfileLinkView.self, label: "AppBskyActorDefs.ProfileLinkView"),
                 typeIdentifierVerified: AppBskyActorDefs.ProfileLinkView.typeIdentifier == "app.bsky.actor.defs#profileLinkView",
@@ -240,7 +256,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.ProfileLinkView.typeIdentifier == "app.bsky.actor.defs#profileLinkView") && isGeneratedObject(AppBskyActorDefs.ProfileLinkView.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.ProfileLinkView.self)
             )
-
+            
             entries["app.bsky.actor.defs#profileAssociatedActivitySubscription"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.ProfileAssociatedActivitySubscription.self, label: "AppBskyActorDefs.ProfileAssociatedActivitySubscription"),
                 typeIdentifierVerified: AppBskyActorDefs.ProfileAssociatedActivitySubscription.typeIdentifier == "app.bsky.actor.defs#profileAssociatedActivitySubscription",
@@ -248,7 +264,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.ProfileAssociatedActivitySubscription.typeIdentifier == "app.bsky.actor.defs#profileAssociatedActivitySubscription") && isGeneratedObject(AppBskyActorDefs.ProfileAssociatedActivitySubscription.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.ProfileAssociatedActivitySubscription.self)
             )
-
+            
             entries["app.bsky.actor.defs#viewerState"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.ViewerState.self, label: "AppBskyActorDefs.ViewerState"),
                 typeIdentifierVerified: AppBskyActorDefs.ViewerState.typeIdentifier == "app.bsky.actor.defs#viewerState",
@@ -256,7 +272,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.ViewerState.typeIdentifier == "app.bsky.actor.defs#viewerState") && isGeneratedObject(AppBskyActorDefs.ViewerState.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.ViewerState.self)
             )
-
+            
             entries["app.bsky.actor.defs#knownFollowers"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.KnownFollowers.self, label: "AppBskyActorDefs.KnownFollowers"),
                 typeIdentifierVerified: AppBskyActorDefs.KnownFollowers.typeIdentifier == "app.bsky.actor.defs#knownFollowers",
@@ -264,7 +280,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.KnownFollowers.typeIdentifier == "app.bsky.actor.defs#knownFollowers") && isGeneratedObject(AppBskyActorDefs.KnownFollowers.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.KnownFollowers.self)
             )
-
+            
             entries["app.bsky.actor.defs#verificationState"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.VerificationState.self, label: "AppBskyActorDefs.VerificationState"),
                 typeIdentifierVerified: AppBskyActorDefs.VerificationState.typeIdentifier == "app.bsky.actor.defs#verificationState",
@@ -272,7 +288,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.VerificationState.typeIdentifier == "app.bsky.actor.defs#verificationState") && isGeneratedObject(AppBskyActorDefs.VerificationState.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.VerificationState.self)
             )
-
+            
             entries["app.bsky.actor.defs#verificationView"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.VerificationView.self, label: "AppBskyActorDefs.VerificationView"),
                 typeIdentifierVerified: AppBskyActorDefs.VerificationView.typeIdentifier == "app.bsky.actor.defs#verificationView",
@@ -280,7 +296,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.VerificationView.typeIdentifier == "app.bsky.actor.defs#verificationView") && isGeneratedObject(AppBskyActorDefs.VerificationView.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.VerificationView.self)
             )
-
+            
             entries["app.bsky.actor.defs#adultContentPref"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.AdultContentPref.self, label: "AppBskyActorDefs.AdultContentPref"),
                 typeIdentifierVerified: AppBskyActorDefs.AdultContentPref.typeIdentifier == "app.bsky.actor.defs#adultContentPref",
@@ -288,7 +304,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.AdultContentPref.typeIdentifier == "app.bsky.actor.defs#adultContentPref") && isGeneratedObject(AppBskyActorDefs.AdultContentPref.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.AdultContentPref.self)
             )
-
+            
             entries["app.bsky.actor.defs#contentLabelPref"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.ContentLabelPref.self, label: "AppBskyActorDefs.ContentLabelPref"),
                 typeIdentifierVerified: AppBskyActorDefs.ContentLabelPref.typeIdentifier == "app.bsky.actor.defs#contentLabelPref",
@@ -296,7 +312,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.ContentLabelPref.typeIdentifier == "app.bsky.actor.defs#contentLabelPref") && isGeneratedObject(AppBskyActorDefs.ContentLabelPref.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.ContentLabelPref.self)
             )
-
+            
             entries["app.bsky.actor.defs#savedFeed"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.SavedFeed.self, label: "AppBskyActorDefs.SavedFeed"),
                 typeIdentifierVerified: AppBskyActorDefs.SavedFeed.typeIdentifier == "app.bsky.actor.defs#savedFeed",
@@ -304,7 +320,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.SavedFeed.typeIdentifier == "app.bsky.actor.defs#savedFeed") && isGeneratedObject(AppBskyActorDefs.SavedFeed.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.SavedFeed.self)
             )
-
+            
             entries["app.bsky.actor.defs#savedFeedsPrefV2"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.SavedFeedsPrefV2.self, label: "AppBskyActorDefs.SavedFeedsPrefV2"),
                 typeIdentifierVerified: AppBskyActorDefs.SavedFeedsPrefV2.typeIdentifier == "app.bsky.actor.defs#savedFeedsPrefV2",
@@ -312,7 +328,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.SavedFeedsPrefV2.typeIdentifier == "app.bsky.actor.defs#savedFeedsPrefV2") && isGeneratedObject(AppBskyActorDefs.SavedFeedsPrefV2.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.SavedFeedsPrefV2.self)
             )
-
+            
             entries["app.bsky.actor.defs#savedFeedsPref"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.SavedFeedsPref.self, label: "AppBskyActorDefs.SavedFeedsPref"),
                 typeIdentifierVerified: AppBskyActorDefs.SavedFeedsPref.typeIdentifier == "app.bsky.actor.defs#savedFeedsPref",
@@ -320,7 +336,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.SavedFeedsPref.typeIdentifier == "app.bsky.actor.defs#savedFeedsPref") && isGeneratedObject(AppBskyActorDefs.SavedFeedsPref.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.SavedFeedsPref.self)
             )
-
+            
             entries["app.bsky.actor.defs#personalDetailsPref"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.PersonalDetailsPref.self, label: "AppBskyActorDefs.PersonalDetailsPref"),
                 typeIdentifierVerified: AppBskyActorDefs.PersonalDetailsPref.typeIdentifier == "app.bsky.actor.defs#personalDetailsPref",
@@ -328,7 +344,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.PersonalDetailsPref.typeIdentifier == "app.bsky.actor.defs#personalDetailsPref") && isGeneratedObject(AppBskyActorDefs.PersonalDetailsPref.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.PersonalDetailsPref.self)
             )
-
+            
             entries["app.bsky.actor.defs#declaredAgePref"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.DeclaredAgePref.self, label: "AppBskyActorDefs.DeclaredAgePref"),
                 typeIdentifierVerified: AppBskyActorDefs.DeclaredAgePref.typeIdentifier == "app.bsky.actor.defs#declaredAgePref",
@@ -336,7 +352,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.DeclaredAgePref.typeIdentifier == "app.bsky.actor.defs#declaredAgePref") && isGeneratedObject(AppBskyActorDefs.DeclaredAgePref.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.DeclaredAgePref.self)
             )
-
+            
             entries["app.bsky.actor.defs#feedViewPref"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.FeedViewPref.self, label: "AppBskyActorDefs.FeedViewPref"),
                 typeIdentifierVerified: AppBskyActorDefs.FeedViewPref.typeIdentifier == "app.bsky.actor.defs#feedViewPref",
@@ -344,7 +360,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.FeedViewPref.typeIdentifier == "app.bsky.actor.defs#feedViewPref") && isGeneratedObject(AppBskyActorDefs.FeedViewPref.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.FeedViewPref.self)
             )
-
+            
             entries["app.bsky.actor.defs#threadViewPref"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.ThreadViewPref.self, label: "AppBskyActorDefs.ThreadViewPref"),
                 typeIdentifierVerified: AppBskyActorDefs.ThreadViewPref.typeIdentifier == "app.bsky.actor.defs#threadViewPref",
@@ -352,7 +368,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.ThreadViewPref.typeIdentifier == "app.bsky.actor.defs#threadViewPref") && isGeneratedObject(AppBskyActorDefs.ThreadViewPref.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.ThreadViewPref.self)
             )
-
+            
             entries["app.bsky.actor.defs#interestsPref"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.InterestsPref.self, label: "AppBskyActorDefs.InterestsPref"),
                 typeIdentifierVerified: AppBskyActorDefs.InterestsPref.typeIdentifier == "app.bsky.actor.defs#interestsPref",
@@ -360,7 +376,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.InterestsPref.typeIdentifier == "app.bsky.actor.defs#interestsPref") && isGeneratedObject(AppBskyActorDefs.InterestsPref.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.InterestsPref.self)
             )
-
+            
             entries["app.bsky.actor.defs#mutedWord"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.MutedWord.self, label: "AppBskyActorDefs.MutedWord"),
                 typeIdentifierVerified: AppBskyActorDefs.MutedWord.typeIdentifier == "app.bsky.actor.defs#mutedWord",
@@ -368,7 +384,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.MutedWord.typeIdentifier == "app.bsky.actor.defs#mutedWord") && isGeneratedObject(AppBskyActorDefs.MutedWord.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.MutedWord.self)
             )
-
+            
             entries["app.bsky.actor.defs#mutedWordsPref"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.MutedWordsPref.self, label: "AppBskyActorDefs.MutedWordsPref"),
                 typeIdentifierVerified: AppBskyActorDefs.MutedWordsPref.typeIdentifier == "app.bsky.actor.defs#mutedWordsPref",
@@ -376,9 +392,11 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.MutedWordsPref.typeIdentifier == "app.bsky.actor.defs#mutedWordsPref") && isGeneratedObject(AppBskyActorDefs.MutedWordsPref.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.MutedWordsPref.self)
             )
+            
         }
-
+        
         private static func registerChunk1(into entries: inout [String: Entry]) {
+            
             entries["app.bsky.actor.defs#hiddenPostsPref"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.HiddenPostsPref.self, label: "AppBskyActorDefs.HiddenPostsPref"),
                 typeIdentifierVerified: AppBskyActorDefs.HiddenPostsPref.typeIdentifier == "app.bsky.actor.defs#hiddenPostsPref",
@@ -386,7 +404,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.HiddenPostsPref.typeIdentifier == "app.bsky.actor.defs#hiddenPostsPref") && isGeneratedObject(AppBskyActorDefs.HiddenPostsPref.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.HiddenPostsPref.self)
             )
-
+            
             entries["app.bsky.actor.defs#labelersPref"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.LabelersPref.self, label: "AppBskyActorDefs.LabelersPref"),
                 typeIdentifierVerified: AppBskyActorDefs.LabelersPref.typeIdentifier == "app.bsky.actor.defs#labelersPref",
@@ -394,7 +412,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.LabelersPref.typeIdentifier == "app.bsky.actor.defs#labelersPref") && isGeneratedObject(AppBskyActorDefs.LabelersPref.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.LabelersPref.self)
             )
-
+            
             entries["app.bsky.actor.defs#labelerPrefItem"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.LabelerPrefItem.self, label: "AppBskyActorDefs.LabelerPrefItem"),
                 typeIdentifierVerified: AppBskyActorDefs.LabelerPrefItem.typeIdentifier == "app.bsky.actor.defs#labelerPrefItem",
@@ -402,7 +420,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.LabelerPrefItem.typeIdentifier == "app.bsky.actor.defs#labelerPrefItem") && isGeneratedObject(AppBskyActorDefs.LabelerPrefItem.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.LabelerPrefItem.self)
             )
-
+            
             entries["app.bsky.actor.defs#bskyAppStatePref"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.BskyAppStatePref.self, label: "AppBskyActorDefs.BskyAppStatePref"),
                 typeIdentifierVerified: AppBskyActorDefs.BskyAppStatePref.typeIdentifier == "app.bsky.actor.defs#bskyAppStatePref",
@@ -410,7 +428,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.BskyAppStatePref.typeIdentifier == "app.bsky.actor.defs#bskyAppStatePref") && isGeneratedObject(AppBskyActorDefs.BskyAppStatePref.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.BskyAppStatePref.self)
             )
-
+            
             entries["app.bsky.actor.defs#bskyAppProgressGuide"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.BskyAppProgressGuide.self, label: "AppBskyActorDefs.BskyAppProgressGuide"),
                 typeIdentifierVerified: AppBskyActorDefs.BskyAppProgressGuide.typeIdentifier == "app.bsky.actor.defs#bskyAppProgressGuide",
@@ -418,7 +436,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.BskyAppProgressGuide.typeIdentifier == "app.bsky.actor.defs#bskyAppProgressGuide") && isGeneratedObject(AppBskyActorDefs.BskyAppProgressGuide.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.BskyAppProgressGuide.self)
             )
-
+            
             entries["app.bsky.actor.defs#nux"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.Nux.self, label: "AppBskyActorDefs.Nux"),
                 typeIdentifierVerified: AppBskyActorDefs.Nux.typeIdentifier == "app.bsky.actor.defs#nux",
@@ -426,7 +444,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.Nux.typeIdentifier == "app.bsky.actor.defs#nux") && isGeneratedObject(AppBskyActorDefs.Nux.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.Nux.self)
             )
-
+            
             entries["app.bsky.actor.defs#verificationPrefs"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.VerificationPrefs.self, label: "AppBskyActorDefs.VerificationPrefs"),
                 typeIdentifierVerified: AppBskyActorDefs.VerificationPrefs.typeIdentifier == "app.bsky.actor.defs#verificationPrefs",
@@ -434,7 +452,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.VerificationPrefs.typeIdentifier == "app.bsky.actor.defs#verificationPrefs") && isGeneratedObject(AppBskyActorDefs.VerificationPrefs.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.VerificationPrefs.self)
             )
-
+            
             entries["app.bsky.actor.defs#liveEventPreferences"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.LiveEventPreferences.self, label: "AppBskyActorDefs.LiveEventPreferences"),
                 typeIdentifierVerified: AppBskyActorDefs.LiveEventPreferences.typeIdentifier == "app.bsky.actor.defs#liveEventPreferences",
@@ -442,7 +460,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.LiveEventPreferences.typeIdentifier == "app.bsky.actor.defs#liveEventPreferences") && isGeneratedObject(AppBskyActorDefs.LiveEventPreferences.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.LiveEventPreferences.self)
             )
-
+            
             entries["app.bsky.actor.defs#postInteractionSettingsPref"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.PostInteractionSettingsPref.self, label: "AppBskyActorDefs.PostInteractionSettingsPref"),
                 typeIdentifierVerified: AppBskyActorDefs.PostInteractionSettingsPref.typeIdentifier == "app.bsky.actor.defs#postInteractionSettingsPref",
@@ -450,7 +468,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.PostInteractionSettingsPref.typeIdentifier == "app.bsky.actor.defs#postInteractionSettingsPref") && isGeneratedObject(AppBskyActorDefs.PostInteractionSettingsPref.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.PostInteractionSettingsPref.self)
             )
-
+            
             entries["app.bsky.actor.defs#statusView"] = Entry(
                 decoders: typedDecoders(AppBskyActorDefs.StatusView.self, label: "AppBskyActorDefs.StatusView"),
                 typeIdentifierVerified: AppBskyActorDefs.StatusView.typeIdentifier == "app.bsky.actor.defs#statusView",
@@ -458,7 +476,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorDefs.StatusView.typeIdentifier == "app.bsky.actor.defs#statusView") && isGeneratedObject(AppBskyActorDefs.StatusView.self),
                 registeredType: ObjectIdentifier(AppBskyActorDefs.StatusView.self)
             )
-
+            
             entries["app.bsky.actor.link"] = Entry(
                 decoders: typedDecoders(AppBskyActorLink.self, label: "AppBskyActorLink"),
                 typeIdentifierVerified: AppBskyActorLink.typeIdentifier == "app.bsky.actor.link",
@@ -466,7 +484,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorLink.typeIdentifier == "app.bsky.actor.link") && isGeneratedObject(AppBskyActorLink.self),
                 registeredType: ObjectIdentifier(AppBskyActorLink.self)
             )
-
+            
             entries["app.bsky.actor.profile"] = Entry(
                 decoders: typedDecoders(AppBskyActorProfile.self, label: "AppBskyActorProfile"),
                 typeIdentifierVerified: AppBskyActorProfile.typeIdentifier == "app.bsky.actor.profile",
@@ -474,7 +492,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorProfile.typeIdentifier == "app.bsky.actor.profile") && isGeneratedObject(AppBskyActorProfile.self),
                 registeredType: ObjectIdentifier(AppBskyActorProfile.self)
             )
-
+            
             entries["app.bsky.actor.status"] = Entry(
                 decoders: typedDecoders(AppBskyActorStatus.self, label: "AppBskyActorStatus"),
                 typeIdentifierVerified: AppBskyActorStatus.typeIdentifier == "app.bsky.actor.status",
@@ -482,7 +500,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyActorStatus.typeIdentifier == "app.bsky.actor.status") && isGeneratedObject(AppBskyActorStatus.self),
                 registeredType: ObjectIdentifier(AppBskyActorStatus.self)
             )
-
+            
             entries["app.bsky.ageassurance.defs#state"] = Entry(
                 decoders: typedDecoders(AppBskyAgeassuranceDefs.State.self, label: "AppBskyAgeassuranceDefs.State"),
                 typeIdentifierVerified: AppBskyAgeassuranceDefs.State.typeIdentifier == "app.bsky.ageassurance.defs#state",
@@ -490,7 +508,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyAgeassuranceDefs.State.typeIdentifier == "app.bsky.ageassurance.defs#state") && isGeneratedObject(AppBskyAgeassuranceDefs.State.self),
                 registeredType: ObjectIdentifier(AppBskyAgeassuranceDefs.State.self)
             )
-
+            
             entries["app.bsky.ageassurance.defs#stateMetadata"] = Entry(
                 decoders: typedDecoders(AppBskyAgeassuranceDefs.StateMetadata.self, label: "AppBskyAgeassuranceDefs.StateMetadata"),
                 typeIdentifierVerified: AppBskyAgeassuranceDefs.StateMetadata.typeIdentifier == "app.bsky.ageassurance.defs#stateMetadata",
@@ -498,7 +516,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyAgeassuranceDefs.StateMetadata.typeIdentifier == "app.bsky.ageassurance.defs#stateMetadata") && isGeneratedObject(AppBskyAgeassuranceDefs.StateMetadata.self),
                 registeredType: ObjectIdentifier(AppBskyAgeassuranceDefs.StateMetadata.self)
             )
-
+            
             entries["app.bsky.ageassurance.defs#config"] = Entry(
                 decoders: typedDecoders(AppBskyAgeassuranceDefs.Config.self, label: "AppBskyAgeassuranceDefs.Config"),
                 typeIdentifierVerified: AppBskyAgeassuranceDefs.Config.typeIdentifier == "app.bsky.ageassurance.defs#config",
@@ -506,7 +524,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyAgeassuranceDefs.Config.typeIdentifier == "app.bsky.ageassurance.defs#config") && isGeneratedObject(AppBskyAgeassuranceDefs.Config.self),
                 registeredType: ObjectIdentifier(AppBskyAgeassuranceDefs.Config.self)
             )
-
+            
             entries["app.bsky.ageassurance.defs#configRegion"] = Entry(
                 decoders: typedDecoders(AppBskyAgeassuranceDefs.ConfigRegion.self, label: "AppBskyAgeassuranceDefs.ConfigRegion"),
                 typeIdentifierVerified: AppBskyAgeassuranceDefs.ConfigRegion.typeIdentifier == "app.bsky.ageassurance.defs#configRegion",
@@ -514,7 +532,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyAgeassuranceDefs.ConfigRegion.typeIdentifier == "app.bsky.ageassurance.defs#configRegion") && isGeneratedObject(AppBskyAgeassuranceDefs.ConfigRegion.self),
                 registeredType: ObjectIdentifier(AppBskyAgeassuranceDefs.ConfigRegion.self)
             )
-
+            
             entries["app.bsky.ageassurance.defs#configRegionRuleDefault"] = Entry(
                 decoders: typedDecoders(AppBskyAgeassuranceDefs.ConfigRegionRuleDefault.self, label: "AppBskyAgeassuranceDefs.ConfigRegionRuleDefault"),
                 typeIdentifierVerified: AppBskyAgeassuranceDefs.ConfigRegionRuleDefault.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleDefault",
@@ -522,7 +540,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyAgeassuranceDefs.ConfigRegionRuleDefault.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleDefault") && isGeneratedObject(AppBskyAgeassuranceDefs.ConfigRegionRuleDefault.self),
                 registeredType: ObjectIdentifier(AppBskyAgeassuranceDefs.ConfigRegionRuleDefault.self)
             )
-
+            
             entries["app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge"] = Entry(
                 decoders: typedDecoders(AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredOverAge.self, label: "AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredOverAge"),
                 typeIdentifierVerified: AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredOverAge.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge",
@@ -530,7 +548,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredOverAge.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge") && isGeneratedObject(AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredOverAge.self),
                 registeredType: ObjectIdentifier(AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredOverAge.self)
             )
-
+            
             entries["app.bsky.ageassurance.defs#configRegionRuleIfDeclaredUnderAge"] = Entry(
                 decoders: typedDecoders(AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredUnderAge.self, label: "AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredUnderAge"),
                 typeIdentifierVerified: AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredUnderAge.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredUnderAge",
@@ -538,7 +556,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredUnderAge.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredUnderAge") && isGeneratedObject(AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredUnderAge.self),
                 registeredType: ObjectIdentifier(AppBskyAgeassuranceDefs.ConfigRegionRuleIfDeclaredUnderAge.self)
             )
-
+            
             entries["app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge"] = Entry(
                 decoders: typedDecoders(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredOverAge.self, label: "AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredOverAge"),
                 typeIdentifierVerified: AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredOverAge.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge",
@@ -546,7 +564,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredOverAge.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge") && isGeneratedObject(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredOverAge.self),
                 registeredType: ObjectIdentifier(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredOverAge.self)
             )
-
+            
             entries["app.bsky.ageassurance.defs#configRegionRuleIfAssuredUnderAge"] = Entry(
                 decoders: typedDecoders(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredUnderAge.self, label: "AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredUnderAge"),
                 typeIdentifierVerified: AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredUnderAge.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleIfAssuredUnderAge",
@@ -554,7 +572,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredUnderAge.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleIfAssuredUnderAge") && isGeneratedObject(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredUnderAge.self),
                 registeredType: ObjectIdentifier(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAssuredUnderAge.self)
             )
-
+            
             entries["app.bsky.ageassurance.defs#configRegionRuleIfAccountNewerThan"] = Entry(
                 decoders: typedDecoders(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountNewerThan.self, label: "AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountNewerThan"),
                 typeIdentifierVerified: AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountNewerThan.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleIfAccountNewerThan",
@@ -562,7 +580,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountNewerThan.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleIfAccountNewerThan") && isGeneratedObject(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountNewerThan.self),
                 registeredType: ObjectIdentifier(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountNewerThan.self)
             )
-
+            
             entries["app.bsky.ageassurance.defs#configRegionRuleIfAccountOlderThan"] = Entry(
                 decoders: typedDecoders(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountOlderThan.self, label: "AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountOlderThan"),
                 typeIdentifierVerified: AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountOlderThan.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleIfAccountOlderThan",
@@ -570,7 +588,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountOlderThan.typeIdentifier == "app.bsky.ageassurance.defs#configRegionRuleIfAccountOlderThan") && isGeneratedObject(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountOlderThan.self),
                 registeredType: ObjectIdentifier(AppBskyAgeassuranceDefs.ConfigRegionRuleIfAccountOlderThan.self)
             )
-
+            
             entries["app.bsky.ageassurance.defs#event"] = Entry(
                 decoders: typedDecoders(AppBskyAgeassuranceDefs.Event.self, label: "AppBskyAgeassuranceDefs.Event"),
                 typeIdentifierVerified: AppBskyAgeassuranceDefs.Event.typeIdentifier == "app.bsky.ageassurance.defs#event",
@@ -578,9 +596,11 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyAgeassuranceDefs.Event.typeIdentifier == "app.bsky.ageassurance.defs#event") && isGeneratedObject(AppBskyAgeassuranceDefs.Event.self),
                 registeredType: ObjectIdentifier(AppBskyAgeassuranceDefs.Event.self)
             )
+            
         }
-
+        
         private static func registerChunk2(into entries: inout [String: Entry]) {
+            
             entries["app.bsky.bookmark.defs#bookmark"] = Entry(
                 decoders: typedDecoders(AppBskyBookmarkDefs.Bookmark.self, label: "AppBskyBookmarkDefs.Bookmark"),
                 typeIdentifierVerified: AppBskyBookmarkDefs.Bookmark.typeIdentifier == "app.bsky.bookmark.defs#bookmark",
@@ -588,7 +608,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyBookmarkDefs.Bookmark.typeIdentifier == "app.bsky.bookmark.defs#bookmark") && isGeneratedObject(AppBskyBookmarkDefs.Bookmark.self),
                 registeredType: ObjectIdentifier(AppBskyBookmarkDefs.Bookmark.self)
             )
-
+            
             entries["app.bsky.bookmark.defs#bookmarkView"] = Entry(
                 decoders: typedDecoders(AppBskyBookmarkDefs.BookmarkView.self, label: "AppBskyBookmarkDefs.BookmarkView"),
                 typeIdentifierVerified: AppBskyBookmarkDefs.BookmarkView.typeIdentifier == "app.bsky.bookmark.defs#bookmarkView",
@@ -596,7 +616,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyBookmarkDefs.BookmarkView.typeIdentifier == "app.bsky.bookmark.defs#bookmarkView") && isGeneratedObject(AppBskyBookmarkDefs.BookmarkView.self),
                 registeredType: ObjectIdentifier(AppBskyBookmarkDefs.BookmarkView.self)
             )
-
+            
             entries["app.bsky.contact.defs#matchAndContactIndex"] = Entry(
                 decoders: typedDecoders(AppBskyContactDefs.MatchAndContactIndex.self, label: "AppBskyContactDefs.MatchAndContactIndex"),
                 typeIdentifierVerified: AppBskyContactDefs.MatchAndContactIndex.typeIdentifier == "app.bsky.contact.defs#matchAndContactIndex",
@@ -604,7 +624,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyContactDefs.MatchAndContactIndex.typeIdentifier == "app.bsky.contact.defs#matchAndContactIndex") && isGeneratedObject(AppBskyContactDefs.MatchAndContactIndex.self),
                 registeredType: ObjectIdentifier(AppBskyContactDefs.MatchAndContactIndex.self)
             )
-
+            
             entries["app.bsky.contact.defs#syncStatus"] = Entry(
                 decoders: typedDecoders(AppBskyContactDefs.SyncStatus.self, label: "AppBskyContactDefs.SyncStatus"),
                 typeIdentifierVerified: AppBskyContactDefs.SyncStatus.typeIdentifier == "app.bsky.contact.defs#syncStatus",
@@ -612,7 +632,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyContactDefs.SyncStatus.typeIdentifier == "app.bsky.contact.defs#syncStatus") && isGeneratedObject(AppBskyContactDefs.SyncStatus.self),
                 registeredType: ObjectIdentifier(AppBskyContactDefs.SyncStatus.self)
             )
-
+            
             entries["app.bsky.contact.defs#notification"] = Entry(
                 decoders: typedDecoders(AppBskyContactDefs.Notification.self, label: "AppBskyContactDefs.Notification"),
                 typeIdentifierVerified: AppBskyContactDefs.Notification.typeIdentifier == "app.bsky.contact.defs#notification",
@@ -620,7 +640,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyContactDefs.Notification.typeIdentifier == "app.bsky.contact.defs#notification") && isGeneratedObject(AppBskyContactDefs.Notification.self),
                 registeredType: ObjectIdentifier(AppBskyContactDefs.Notification.self)
             )
-
+            
             entries["app.bsky.draft.defs#draftWithId"] = Entry(
                 decoders: typedDecoders(AppBskyDraftDefs.DraftWithId.self, label: "AppBskyDraftDefs.DraftWithId"),
                 typeIdentifierVerified: AppBskyDraftDefs.DraftWithId.typeIdentifier == "app.bsky.draft.defs#draftWithId",
@@ -628,7 +648,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyDraftDefs.DraftWithId.typeIdentifier == "app.bsky.draft.defs#draftWithId") && isGeneratedObject(AppBskyDraftDefs.DraftWithId.self),
                 registeredType: ObjectIdentifier(AppBskyDraftDefs.DraftWithId.self)
             )
-
+            
             entries["app.bsky.draft.defs#draft"] = Entry(
                 decoders: typedDecoders(AppBskyDraftDefs.Draft.self, label: "AppBskyDraftDefs.Draft"),
                 typeIdentifierVerified: AppBskyDraftDefs.Draft.typeIdentifier == "app.bsky.draft.defs#draft",
@@ -636,7 +656,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyDraftDefs.Draft.typeIdentifier == "app.bsky.draft.defs#draft") && isGeneratedObject(AppBskyDraftDefs.Draft.self),
                 registeredType: ObjectIdentifier(AppBskyDraftDefs.Draft.self)
             )
-
+            
             entries["app.bsky.draft.defs#draftPost"] = Entry(
                 decoders: typedDecoders(AppBskyDraftDefs.DraftPost.self, label: "AppBskyDraftDefs.DraftPost"),
                 typeIdentifierVerified: AppBskyDraftDefs.DraftPost.typeIdentifier == "app.bsky.draft.defs#draftPost",
@@ -644,7 +664,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyDraftDefs.DraftPost.typeIdentifier == "app.bsky.draft.defs#draftPost") && isGeneratedObject(AppBskyDraftDefs.DraftPost.self),
                 registeredType: ObjectIdentifier(AppBskyDraftDefs.DraftPost.self)
             )
-
+            
             entries["app.bsky.draft.defs#draftView"] = Entry(
                 decoders: typedDecoders(AppBskyDraftDefs.DraftView.self, label: "AppBskyDraftDefs.DraftView"),
                 typeIdentifierVerified: AppBskyDraftDefs.DraftView.typeIdentifier == "app.bsky.draft.defs#draftView",
@@ -652,7 +672,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyDraftDefs.DraftView.typeIdentifier == "app.bsky.draft.defs#draftView") && isGeneratedObject(AppBskyDraftDefs.DraftView.self),
                 registeredType: ObjectIdentifier(AppBskyDraftDefs.DraftView.self)
             )
-
+            
             entries["app.bsky.draft.defs#draftEmbedLocalRef"] = Entry(
                 decoders: typedDecoders(AppBskyDraftDefs.DraftEmbedLocalRef.self, label: "AppBskyDraftDefs.DraftEmbedLocalRef"),
                 typeIdentifierVerified: AppBskyDraftDefs.DraftEmbedLocalRef.typeIdentifier == "app.bsky.draft.defs#draftEmbedLocalRef",
@@ -660,7 +680,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyDraftDefs.DraftEmbedLocalRef.typeIdentifier == "app.bsky.draft.defs#draftEmbedLocalRef") && isGeneratedObject(AppBskyDraftDefs.DraftEmbedLocalRef.self),
                 registeredType: ObjectIdentifier(AppBskyDraftDefs.DraftEmbedLocalRef.self)
             )
-
+            
             entries["app.bsky.draft.defs#draftEmbedCaption"] = Entry(
                 decoders: typedDecoders(AppBskyDraftDefs.DraftEmbedCaption.self, label: "AppBskyDraftDefs.DraftEmbedCaption"),
                 typeIdentifierVerified: AppBskyDraftDefs.DraftEmbedCaption.typeIdentifier == "app.bsky.draft.defs#draftEmbedCaption",
@@ -668,7 +688,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyDraftDefs.DraftEmbedCaption.typeIdentifier == "app.bsky.draft.defs#draftEmbedCaption") && isGeneratedObject(AppBskyDraftDefs.DraftEmbedCaption.self),
                 registeredType: ObjectIdentifier(AppBskyDraftDefs.DraftEmbedCaption.self)
             )
-
+            
             entries["app.bsky.draft.defs#draftEmbedGallery"] = Entry(
                 decoders: typedDecoders(AppBskyDraftDefs.DraftEmbedGallery.self, label: "AppBskyDraftDefs.DraftEmbedGallery"),
                 typeIdentifierVerified: AppBskyDraftDefs.DraftEmbedGallery.typeIdentifier == "app.bsky.draft.defs#draftEmbedGallery",
@@ -676,7 +696,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyDraftDefs.DraftEmbedGallery.typeIdentifier == "app.bsky.draft.defs#draftEmbedGallery") && isGeneratedObject(AppBskyDraftDefs.DraftEmbedGallery.self),
                 registeredType: ObjectIdentifier(AppBskyDraftDefs.DraftEmbedGallery.self)
             )
-
+            
             entries["app.bsky.draft.defs#draftEmbedImage"] = Entry(
                 decoders: typedDecoders(AppBskyDraftDefs.DraftEmbedImage.self, label: "AppBskyDraftDefs.DraftEmbedImage"),
                 typeIdentifierVerified: AppBskyDraftDefs.DraftEmbedImage.typeIdentifier == "app.bsky.draft.defs#draftEmbedImage",
@@ -684,7 +704,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyDraftDefs.DraftEmbedImage.typeIdentifier == "app.bsky.draft.defs#draftEmbedImage") && isGeneratedObject(AppBskyDraftDefs.DraftEmbedImage.self),
                 registeredType: ObjectIdentifier(AppBskyDraftDefs.DraftEmbedImage.self)
             )
-
+            
             entries["app.bsky.draft.defs#draftEmbedVideo"] = Entry(
                 decoders: typedDecoders(AppBskyDraftDefs.DraftEmbedVideo.self, label: "AppBskyDraftDefs.DraftEmbedVideo"),
                 typeIdentifierVerified: AppBskyDraftDefs.DraftEmbedVideo.typeIdentifier == "app.bsky.draft.defs#draftEmbedVideo",
@@ -692,7 +712,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyDraftDefs.DraftEmbedVideo.typeIdentifier == "app.bsky.draft.defs#draftEmbedVideo") && isGeneratedObject(AppBskyDraftDefs.DraftEmbedVideo.self),
                 registeredType: ObjectIdentifier(AppBskyDraftDefs.DraftEmbedVideo.self)
             )
-
+            
             entries["app.bsky.draft.defs#draftEmbedExternal"] = Entry(
                 decoders: typedDecoders(AppBskyDraftDefs.DraftEmbedExternal.self, label: "AppBskyDraftDefs.DraftEmbedExternal"),
                 typeIdentifierVerified: AppBskyDraftDefs.DraftEmbedExternal.typeIdentifier == "app.bsky.draft.defs#draftEmbedExternal",
@@ -700,7 +720,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyDraftDefs.DraftEmbedExternal.typeIdentifier == "app.bsky.draft.defs#draftEmbedExternal") && isGeneratedObject(AppBskyDraftDefs.DraftEmbedExternal.self),
                 registeredType: ObjectIdentifier(AppBskyDraftDefs.DraftEmbedExternal.self)
             )
-
+            
             entries["app.bsky.draft.defs#draftEmbedRecord"] = Entry(
                 decoders: typedDecoders(AppBskyDraftDefs.DraftEmbedRecord.self, label: "AppBskyDraftDefs.DraftEmbedRecord"),
                 typeIdentifierVerified: AppBskyDraftDefs.DraftEmbedRecord.typeIdentifier == "app.bsky.draft.defs#draftEmbedRecord",
@@ -708,7 +728,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyDraftDefs.DraftEmbedRecord.typeIdentifier == "app.bsky.draft.defs#draftEmbedRecord") && isGeneratedObject(AppBskyDraftDefs.DraftEmbedRecord.self),
                 registeredType: ObjectIdentifier(AppBskyDraftDefs.DraftEmbedRecord.self)
             )
-
+            
             entries["app.bsky.embed.defs#aspectRatio"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedDefs.AspectRatio.self, label: "AppBskyEmbedDefs.AspectRatio"),
                 typeIdentifierVerified: AppBskyEmbedDefs.AspectRatio.typeIdentifier == "app.bsky.embed.defs#aspectRatio",
@@ -716,7 +736,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedDefs.AspectRatio.typeIdentifier == "app.bsky.embed.defs#aspectRatio") && isGeneratedObject(AppBskyEmbedDefs.AspectRatio.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedDefs.AspectRatio.self)
             )
-
+            
             entries["app.bsky.embed.external"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedExternal.self, label: "AppBskyEmbedExternal"),
                 typeIdentifierVerified: AppBskyEmbedExternal.typeIdentifier == "app.bsky.embed.external",
@@ -724,7 +744,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedExternal.typeIdentifier == "app.bsky.embed.external") && isGeneratedObject(AppBskyEmbedExternal.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedExternal.self)
             )
-
+            
             entries["app.bsky.embed.external#external"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedExternal.External.self, label: "AppBskyEmbedExternal.External"),
                 typeIdentifierVerified: AppBskyEmbedExternal.External.typeIdentifier == "app.bsky.embed.external#external",
@@ -732,7 +752,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedExternal.External.typeIdentifier == "app.bsky.embed.external#external") && isGeneratedObject(AppBskyEmbedExternal.External.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedExternal.External.self)
             )
-
+            
             entries["app.bsky.embed.external#view"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedExternal.View.self, label: "AppBskyEmbedExternal.View"),
                 typeIdentifierVerified: AppBskyEmbedExternal.View.typeIdentifier == "app.bsky.embed.external#view",
@@ -740,7 +760,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedExternal.View.typeIdentifier == "app.bsky.embed.external#view") && isGeneratedObject(AppBskyEmbedExternal.View.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedExternal.View.self)
             )
-
+            
             entries["app.bsky.embed.external#viewExternal"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedExternal.ViewExternal.self, label: "AppBskyEmbedExternal.ViewExternal"),
                 typeIdentifierVerified: AppBskyEmbedExternal.ViewExternal.typeIdentifier == "app.bsky.embed.external#viewExternal",
@@ -748,7 +768,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedExternal.ViewExternal.typeIdentifier == "app.bsky.embed.external#viewExternal") && isGeneratedObject(AppBskyEmbedExternal.ViewExternal.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedExternal.ViewExternal.self)
             )
-
+            
             entries["app.bsky.embed.external#viewExternalSource"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedExternal.ViewExternalSource.self, label: "AppBskyEmbedExternal.ViewExternalSource"),
                 typeIdentifierVerified: AppBskyEmbedExternal.ViewExternalSource.typeIdentifier == "app.bsky.embed.external#viewExternalSource",
@@ -756,7 +776,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedExternal.ViewExternalSource.typeIdentifier == "app.bsky.embed.external#viewExternalSource") && isGeneratedObject(AppBskyEmbedExternal.ViewExternalSource.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedExternal.ViewExternalSource.self)
             )
-
+            
             entries["app.bsky.embed.external#viewExternalSourceTheme"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedExternal.ViewExternalSourceTheme.self, label: "AppBskyEmbedExternal.ViewExternalSourceTheme"),
                 typeIdentifierVerified: AppBskyEmbedExternal.ViewExternalSourceTheme.typeIdentifier == "app.bsky.embed.external#viewExternalSourceTheme",
@@ -764,7 +784,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedExternal.ViewExternalSourceTheme.typeIdentifier == "app.bsky.embed.external#viewExternalSourceTheme") && isGeneratedObject(AppBskyEmbedExternal.ViewExternalSourceTheme.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedExternal.ViewExternalSourceTheme.self)
             )
-
+            
             entries["app.bsky.embed.external#colorRGB"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedExternal.ColorRGB.self, label: "AppBskyEmbedExternal.ColorRGB"),
                 typeIdentifierVerified: AppBskyEmbedExternal.ColorRGB.typeIdentifier == "app.bsky.embed.external#colorRGB",
@@ -772,7 +792,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedExternal.ColorRGB.typeIdentifier == "app.bsky.embed.external#colorRGB") && isGeneratedObject(AppBskyEmbedExternal.ColorRGB.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedExternal.ColorRGB.self)
             )
-
+            
             entries["app.bsky.embed.external#viewArticle"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedExternal.ViewArticle.self, label: "AppBskyEmbedExternal.ViewArticle"),
                 typeIdentifierVerified: AppBskyEmbedExternal.ViewArticle.typeIdentifier == "app.bsky.embed.external#viewArticle",
@@ -780,9 +800,11 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedExternal.ViewArticle.typeIdentifier == "app.bsky.embed.external#viewArticle") && isGeneratedObject(AppBskyEmbedExternal.ViewArticle.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedExternal.ViewArticle.self)
             )
+            
         }
-
+        
         private static func registerChunk3(into entries: inout [String: Entry]) {
+            
             entries["app.bsky.embed.external#viewArticleViewerState"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedExternal.ViewArticleViewerState.self, label: "AppBskyEmbedExternal.ViewArticleViewerState"),
                 typeIdentifierVerified: AppBskyEmbedExternal.ViewArticleViewerState.typeIdentifier == "app.bsky.embed.external#viewArticleViewerState",
@@ -790,7 +812,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedExternal.ViewArticleViewerState.typeIdentifier == "app.bsky.embed.external#viewArticleViewerState") && isGeneratedObject(AppBskyEmbedExternal.ViewArticleViewerState.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedExternal.ViewArticleViewerState.self)
             )
-
+            
             entries["app.bsky.embed.external#viewArticlePublication"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedExternal.ViewArticlePublication.self, label: "AppBskyEmbedExternal.ViewArticlePublication"),
                 typeIdentifierVerified: AppBskyEmbedExternal.ViewArticlePublication.typeIdentifier == "app.bsky.embed.external#viewArticlePublication",
@@ -798,7 +820,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedExternal.ViewArticlePublication.typeIdentifier == "app.bsky.embed.external#viewArticlePublication") && isGeneratedObject(AppBskyEmbedExternal.ViewArticlePublication.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedExternal.ViewArticlePublication.self)
             )
-
+            
             entries["app.bsky.embed.external#viewArticlePublicationViewerState"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedExternal.ViewArticlePublicationViewerState.self, label: "AppBskyEmbedExternal.ViewArticlePublicationViewerState"),
                 typeIdentifierVerified: AppBskyEmbedExternal.ViewArticlePublicationViewerState.typeIdentifier == "app.bsky.embed.external#viewArticlePublicationViewerState",
@@ -806,7 +828,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedExternal.ViewArticlePublicationViewerState.typeIdentifier == "app.bsky.embed.external#viewArticlePublicationViewerState") && isGeneratedObject(AppBskyEmbedExternal.ViewArticlePublicationViewerState.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedExternal.ViewArticlePublicationViewerState.self)
             )
-
+            
             entries["app.bsky.embed.external#viewArticlePublicationTheme"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedExternal.ViewArticlePublicationTheme.self, label: "AppBskyEmbedExternal.ViewArticlePublicationTheme"),
                 typeIdentifierVerified: AppBskyEmbedExternal.ViewArticlePublicationTheme.typeIdentifier == "app.bsky.embed.external#viewArticlePublicationTheme",
@@ -814,7 +836,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedExternal.ViewArticlePublicationTheme.typeIdentifier == "app.bsky.embed.external#viewArticlePublicationTheme") && isGeneratedObject(AppBskyEmbedExternal.ViewArticlePublicationTheme.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedExternal.ViewArticlePublicationTheme.self)
             )
-
+            
             entries["app.bsky.embed.external#viewGallery"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedExternal.ViewGallery.self, label: "AppBskyEmbedExternal.ViewGallery"),
                 typeIdentifierVerified: AppBskyEmbedExternal.ViewGallery.typeIdentifier == "app.bsky.embed.external#viewGallery",
@@ -822,7 +844,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedExternal.ViewGallery.typeIdentifier == "app.bsky.embed.external#viewGallery") && isGeneratedObject(AppBskyEmbedExternal.ViewGallery.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedExternal.ViewGallery.self)
             )
-
+            
             entries["app.bsky.embed.external#viewGalleryViewerState"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedExternal.ViewGalleryViewerState.self, label: "AppBskyEmbedExternal.ViewGalleryViewerState"),
                 typeIdentifierVerified: AppBskyEmbedExternal.ViewGalleryViewerState.typeIdentifier == "app.bsky.embed.external#viewGalleryViewerState",
@@ -830,7 +852,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedExternal.ViewGalleryViewerState.typeIdentifier == "app.bsky.embed.external#viewGalleryViewerState") && isGeneratedObject(AppBskyEmbedExternal.ViewGalleryViewerState.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedExternal.ViewGalleryViewerState.self)
             )
-
+            
             entries["app.bsky.embed.external#viewGalleryImage"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedExternal.ViewGalleryImage.self, label: "AppBskyEmbedExternal.ViewGalleryImage"),
                 typeIdentifierVerified: AppBskyEmbedExternal.ViewGalleryImage.typeIdentifier == "app.bsky.embed.external#viewGalleryImage",
@@ -838,7 +860,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedExternal.ViewGalleryImage.typeIdentifier == "app.bsky.embed.external#viewGalleryImage") && isGeneratedObject(AppBskyEmbedExternal.ViewGalleryImage.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedExternal.ViewGalleryImage.self)
             )
-
+            
             entries["app.bsky.embed.external#viewLivestream"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedExternal.ViewLivestream.self, label: "AppBskyEmbedExternal.ViewLivestream"),
                 typeIdentifierVerified: AppBskyEmbedExternal.ViewLivestream.typeIdentifier == "app.bsky.embed.external#viewLivestream",
@@ -846,7 +868,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedExternal.ViewLivestream.typeIdentifier == "app.bsky.embed.external#viewLivestream") && isGeneratedObject(AppBskyEmbedExternal.ViewLivestream.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedExternal.ViewLivestream.self)
             )
-
+            
             entries["app.bsky.embed.gallery"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedGallery.self, label: "AppBskyEmbedGallery"),
                 typeIdentifierVerified: AppBskyEmbedGallery.typeIdentifier == "app.bsky.embed.gallery",
@@ -854,7 +876,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedGallery.typeIdentifier == "app.bsky.embed.gallery") && isGeneratedObject(AppBskyEmbedGallery.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedGallery.self)
             )
-
+            
             entries["app.bsky.embed.gallery#image"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedGallery.Image.self, label: "AppBskyEmbedGallery.Image"),
                 typeIdentifierVerified: AppBskyEmbedGallery.Image.typeIdentifier == "app.bsky.embed.gallery#image",
@@ -862,7 +884,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedGallery.Image.typeIdentifier == "app.bsky.embed.gallery#image") && isGeneratedObject(AppBskyEmbedGallery.Image.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedGallery.Image.self)
             )
-
+            
             entries["app.bsky.embed.gallery#view"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedGallery.View.self, label: "AppBskyEmbedGallery.View"),
                 typeIdentifierVerified: AppBskyEmbedGallery.View.typeIdentifier == "app.bsky.embed.gallery#view",
@@ -870,7 +892,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedGallery.View.typeIdentifier == "app.bsky.embed.gallery#view") && isGeneratedObject(AppBskyEmbedGallery.View.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedGallery.View.self)
             )
-
+            
             entries["app.bsky.embed.gallery#viewImage"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedGallery.ViewImage.self, label: "AppBskyEmbedGallery.ViewImage"),
                 typeIdentifierVerified: AppBskyEmbedGallery.ViewImage.typeIdentifier == "app.bsky.embed.gallery#viewImage",
@@ -878,7 +900,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedGallery.ViewImage.typeIdentifier == "app.bsky.embed.gallery#viewImage") && isGeneratedObject(AppBskyEmbedGallery.ViewImage.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedGallery.ViewImage.self)
             )
-
+            
             entries["app.bsky.embed.images"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedImages.self, label: "AppBskyEmbedImages"),
                 typeIdentifierVerified: AppBskyEmbedImages.typeIdentifier == "app.bsky.embed.images",
@@ -886,7 +908,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedImages.typeIdentifier == "app.bsky.embed.images") && isGeneratedObject(AppBskyEmbedImages.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedImages.self)
             )
-
+            
             entries["app.bsky.embed.images#image"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedImages.Image.self, label: "AppBskyEmbedImages.Image"),
                 typeIdentifierVerified: AppBskyEmbedImages.Image.typeIdentifier == "app.bsky.embed.images#image",
@@ -894,7 +916,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedImages.Image.typeIdentifier == "app.bsky.embed.images#image") && isGeneratedObject(AppBskyEmbedImages.Image.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedImages.Image.self)
             )
-
+            
             entries["app.bsky.embed.images#view"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedImages.View.self, label: "AppBskyEmbedImages.View"),
                 typeIdentifierVerified: AppBskyEmbedImages.View.typeIdentifier == "app.bsky.embed.images#view",
@@ -902,7 +924,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedImages.View.typeIdentifier == "app.bsky.embed.images#view") && isGeneratedObject(AppBskyEmbedImages.View.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedImages.View.self)
             )
-
+            
             entries["app.bsky.embed.images#viewImage"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedImages.ViewImage.self, label: "AppBskyEmbedImages.ViewImage"),
                 typeIdentifierVerified: AppBskyEmbedImages.ViewImage.typeIdentifier == "app.bsky.embed.images#viewImage",
@@ -910,7 +932,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedImages.ViewImage.typeIdentifier == "app.bsky.embed.images#viewImage") && isGeneratedObject(AppBskyEmbedImages.ViewImage.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedImages.ViewImage.self)
             )
-
+            
             entries["app.bsky.embed.record"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedRecord.self, label: "AppBskyEmbedRecord"),
                 typeIdentifierVerified: AppBskyEmbedRecord.typeIdentifier == "app.bsky.embed.record",
@@ -918,7 +940,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedRecord.typeIdentifier == "app.bsky.embed.record") && isGeneratedObject(AppBskyEmbedRecord.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedRecord.self)
             )
-
+            
             entries["app.bsky.embed.record#view"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedRecord.View.self, label: "AppBskyEmbedRecord.View"),
                 typeIdentifierVerified: AppBskyEmbedRecord.View.typeIdentifier == "app.bsky.embed.record#view",
@@ -926,7 +948,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedRecord.View.typeIdentifier == "app.bsky.embed.record#view") && isGeneratedObject(AppBskyEmbedRecord.View.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedRecord.View.self)
             )
-
+            
             entries["app.bsky.embed.record#viewRecord"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedRecord.ViewRecord.self, label: "AppBskyEmbedRecord.ViewRecord"),
                 typeIdentifierVerified: AppBskyEmbedRecord.ViewRecord.typeIdentifier == "app.bsky.embed.record#viewRecord",
@@ -934,7 +956,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedRecord.ViewRecord.typeIdentifier == "app.bsky.embed.record#viewRecord") && isGeneratedObject(AppBskyEmbedRecord.ViewRecord.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedRecord.ViewRecord.self)
             )
-
+            
             entries["app.bsky.embed.record#viewNotFound"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedRecord.ViewNotFound.self, label: "AppBskyEmbedRecord.ViewNotFound"),
                 typeIdentifierVerified: AppBskyEmbedRecord.ViewNotFound.typeIdentifier == "app.bsky.embed.record#viewNotFound",
@@ -942,7 +964,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedRecord.ViewNotFound.typeIdentifier == "app.bsky.embed.record#viewNotFound") && isGeneratedObject(AppBskyEmbedRecord.ViewNotFound.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedRecord.ViewNotFound.self)
             )
-
+            
             entries["app.bsky.embed.record#viewBlocked"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedRecord.ViewBlocked.self, label: "AppBskyEmbedRecord.ViewBlocked"),
                 typeIdentifierVerified: AppBskyEmbedRecord.ViewBlocked.typeIdentifier == "app.bsky.embed.record#viewBlocked",
@@ -950,7 +972,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedRecord.ViewBlocked.typeIdentifier == "app.bsky.embed.record#viewBlocked") && isGeneratedObject(AppBskyEmbedRecord.ViewBlocked.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedRecord.ViewBlocked.self)
             )
-
+            
             entries["app.bsky.embed.record#viewDetached"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedRecord.ViewDetached.self, label: "AppBskyEmbedRecord.ViewDetached"),
                 typeIdentifierVerified: AppBskyEmbedRecord.ViewDetached.typeIdentifier == "app.bsky.embed.record#viewDetached",
@@ -958,7 +980,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedRecord.ViewDetached.typeIdentifier == "app.bsky.embed.record#viewDetached") && isGeneratedObject(AppBskyEmbedRecord.ViewDetached.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedRecord.ViewDetached.self)
             )
-
+            
             entries["app.bsky.embed.recordWithMedia"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedRecordWithMedia.self, label: "AppBskyEmbedRecordWithMedia"),
                 typeIdentifierVerified: AppBskyEmbedRecordWithMedia.typeIdentifier == "app.bsky.embed.recordWithMedia",
@@ -966,7 +988,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedRecordWithMedia.typeIdentifier == "app.bsky.embed.recordWithMedia") && isGeneratedObject(AppBskyEmbedRecordWithMedia.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedRecordWithMedia.self)
             )
-
+            
             entries["app.bsky.embed.recordWithMedia#view"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedRecordWithMedia.View.self, label: "AppBskyEmbedRecordWithMedia.View"),
                 typeIdentifierVerified: AppBskyEmbedRecordWithMedia.View.typeIdentifier == "app.bsky.embed.recordWithMedia#view",
@@ -974,7 +996,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedRecordWithMedia.View.typeIdentifier == "app.bsky.embed.recordWithMedia#view") && isGeneratedObject(AppBskyEmbedRecordWithMedia.View.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedRecordWithMedia.View.self)
             )
-
+            
             entries["app.bsky.embed.video"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedVideo.self, label: "AppBskyEmbedVideo"),
                 typeIdentifierVerified: AppBskyEmbedVideo.typeIdentifier == "app.bsky.embed.video",
@@ -982,9 +1004,11 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedVideo.typeIdentifier == "app.bsky.embed.video") && isGeneratedObject(AppBskyEmbedVideo.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedVideo.self)
             )
+            
         }
-
+        
         private static func registerChunk4(into entries: inout [String: Entry]) {
+            
             entries["app.bsky.embed.video#caption"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedVideo.Caption.self, label: "AppBskyEmbedVideo.Caption"),
                 typeIdentifierVerified: AppBskyEmbedVideo.Caption.typeIdentifier == "app.bsky.embed.video#caption",
@@ -992,7 +1016,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedVideo.Caption.typeIdentifier == "app.bsky.embed.video#caption") && isGeneratedObject(AppBskyEmbedVideo.Caption.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedVideo.Caption.self)
             )
-
+            
             entries["app.bsky.embed.video#view"] = Entry(
                 decoders: typedDecoders(AppBskyEmbedVideo.View.self, label: "AppBskyEmbedVideo.View"),
                 typeIdentifierVerified: AppBskyEmbedVideo.View.typeIdentifier == "app.bsky.embed.video#view",
@@ -1000,7 +1024,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyEmbedVideo.View.typeIdentifier == "app.bsky.embed.video#view") && isGeneratedObject(AppBskyEmbedVideo.View.self),
                 registeredType: ObjectIdentifier(AppBskyEmbedVideo.View.self)
             )
-
+            
             entries["app.bsky.feed.defs#postView"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDefs.PostView.self, label: "AppBskyFeedDefs.PostView"),
                 typeIdentifierVerified: AppBskyFeedDefs.PostView.typeIdentifier == "app.bsky.feed.defs#postView",
@@ -1008,7 +1032,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDefs.PostView.typeIdentifier == "app.bsky.feed.defs#postView") && isGeneratedObject(AppBskyFeedDefs.PostView.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDefs.PostView.self)
             )
-
+            
             entries["app.bsky.feed.defs#viewerState"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDefs.ViewerState.self, label: "AppBskyFeedDefs.ViewerState"),
                 typeIdentifierVerified: AppBskyFeedDefs.ViewerState.typeIdentifier == "app.bsky.feed.defs#viewerState",
@@ -1016,7 +1040,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDefs.ViewerState.typeIdentifier == "app.bsky.feed.defs#viewerState") && isGeneratedObject(AppBskyFeedDefs.ViewerState.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDefs.ViewerState.self)
             )
-
+            
             entries["app.bsky.feed.defs#knownLikers"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDefs.KnownLikers.self, label: "AppBskyFeedDefs.KnownLikers"),
                 typeIdentifierVerified: AppBskyFeedDefs.KnownLikers.typeIdentifier == "app.bsky.feed.defs#knownLikers",
@@ -1024,7 +1048,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDefs.KnownLikers.typeIdentifier == "app.bsky.feed.defs#knownLikers") && isGeneratedObject(AppBskyFeedDefs.KnownLikers.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDefs.KnownLikers.self)
             )
-
+            
             entries["app.bsky.feed.defs#threadContext"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDefs.ThreadContext.self, label: "AppBskyFeedDefs.ThreadContext"),
                 typeIdentifierVerified: AppBskyFeedDefs.ThreadContext.typeIdentifier == "app.bsky.feed.defs#threadContext",
@@ -1032,7 +1056,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDefs.ThreadContext.typeIdentifier == "app.bsky.feed.defs#threadContext") && isGeneratedObject(AppBskyFeedDefs.ThreadContext.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDefs.ThreadContext.self)
             )
-
+            
             entries["app.bsky.feed.defs#feedViewPost"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDefs.FeedViewPost.self, label: "AppBskyFeedDefs.FeedViewPost"),
                 typeIdentifierVerified: AppBskyFeedDefs.FeedViewPost.typeIdentifier == "app.bsky.feed.defs#feedViewPost",
@@ -1040,7 +1064,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDefs.FeedViewPost.typeIdentifier == "app.bsky.feed.defs#feedViewPost") && isGeneratedObject(AppBskyFeedDefs.FeedViewPost.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDefs.FeedViewPost.self)
             )
-
+            
             entries["app.bsky.feed.defs#replyRef"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDefs.ReplyRef.self, label: "AppBskyFeedDefs.ReplyRef"),
                 typeIdentifierVerified: AppBskyFeedDefs.ReplyRef.typeIdentifier == "app.bsky.feed.defs#replyRef",
@@ -1048,7 +1072,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDefs.ReplyRef.typeIdentifier == "app.bsky.feed.defs#replyRef") && isGeneratedObject(AppBskyFeedDefs.ReplyRef.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDefs.ReplyRef.self)
             )
-
+            
             entries["app.bsky.feed.defs#reasonRepost"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDefs.ReasonRepost.self, label: "AppBskyFeedDefs.ReasonRepost"),
                 typeIdentifierVerified: AppBskyFeedDefs.ReasonRepost.typeIdentifier == "app.bsky.feed.defs#reasonRepost",
@@ -1056,7 +1080,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDefs.ReasonRepost.typeIdentifier == "app.bsky.feed.defs#reasonRepost") && isGeneratedObject(AppBskyFeedDefs.ReasonRepost.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDefs.ReasonRepost.self)
             )
-
+            
             entries["app.bsky.feed.defs#reasonPin"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDefs.ReasonPin.self, label: "AppBskyFeedDefs.ReasonPin"),
                 typeIdentifierVerified: AppBskyFeedDefs.ReasonPin.typeIdentifier == "app.bsky.feed.defs#reasonPin",
@@ -1064,7 +1088,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDefs.ReasonPin.typeIdentifier == "app.bsky.feed.defs#reasonPin") && isGeneratedObject(AppBskyFeedDefs.ReasonPin.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDefs.ReasonPin.self)
             )
-
+            
             entries["app.bsky.feed.defs#threadViewPost"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDefs.ThreadViewPost.self, label: "AppBskyFeedDefs.ThreadViewPost"),
                 typeIdentifierVerified: AppBskyFeedDefs.ThreadViewPost.typeIdentifier == "app.bsky.feed.defs#threadViewPost",
@@ -1072,7 +1096,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDefs.ThreadViewPost.typeIdentifier == "app.bsky.feed.defs#threadViewPost") && isGeneratedObject(AppBskyFeedDefs.ThreadViewPost.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDefs.ThreadViewPost.self)
             )
-
+            
             entries["app.bsky.feed.defs#notFoundPost"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDefs.NotFoundPost.self, label: "AppBskyFeedDefs.NotFoundPost"),
                 typeIdentifierVerified: AppBskyFeedDefs.NotFoundPost.typeIdentifier == "app.bsky.feed.defs#notFoundPost",
@@ -1080,7 +1104,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDefs.NotFoundPost.typeIdentifier == "app.bsky.feed.defs#notFoundPost") && isGeneratedObject(AppBskyFeedDefs.NotFoundPost.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDefs.NotFoundPost.self)
             )
-
+            
             entries["app.bsky.feed.defs#blockedPost"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDefs.BlockedPost.self, label: "AppBskyFeedDefs.BlockedPost"),
                 typeIdentifierVerified: AppBskyFeedDefs.BlockedPost.typeIdentifier == "app.bsky.feed.defs#blockedPost",
@@ -1088,7 +1112,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDefs.BlockedPost.typeIdentifier == "app.bsky.feed.defs#blockedPost") && isGeneratedObject(AppBskyFeedDefs.BlockedPost.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDefs.BlockedPost.self)
             )
-
+            
             entries["app.bsky.feed.defs#blockedAuthor"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDefs.BlockedAuthor.self, label: "AppBskyFeedDefs.BlockedAuthor"),
                 typeIdentifierVerified: AppBskyFeedDefs.BlockedAuthor.typeIdentifier == "app.bsky.feed.defs#blockedAuthor",
@@ -1096,7 +1120,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDefs.BlockedAuthor.typeIdentifier == "app.bsky.feed.defs#blockedAuthor") && isGeneratedObject(AppBskyFeedDefs.BlockedAuthor.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDefs.BlockedAuthor.self)
             )
-
+            
             entries["app.bsky.feed.defs#generatorView"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDefs.GeneratorView.self, label: "AppBskyFeedDefs.GeneratorView"),
                 typeIdentifierVerified: AppBskyFeedDefs.GeneratorView.typeIdentifier == "app.bsky.feed.defs#generatorView",
@@ -1104,7 +1128,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDefs.GeneratorView.typeIdentifier == "app.bsky.feed.defs#generatorView") && isGeneratedObject(AppBskyFeedDefs.GeneratorView.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDefs.GeneratorView.self)
             )
-
+            
             entries["app.bsky.feed.defs#generatorViewerState"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDefs.GeneratorViewerState.self, label: "AppBskyFeedDefs.GeneratorViewerState"),
                 typeIdentifierVerified: AppBskyFeedDefs.GeneratorViewerState.typeIdentifier == "app.bsky.feed.defs#generatorViewerState",
@@ -1112,7 +1136,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDefs.GeneratorViewerState.typeIdentifier == "app.bsky.feed.defs#generatorViewerState") && isGeneratedObject(AppBskyFeedDefs.GeneratorViewerState.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDefs.GeneratorViewerState.self)
             )
-
+            
             entries["app.bsky.feed.defs#skeletonFeedPost"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDefs.SkeletonFeedPost.self, label: "AppBskyFeedDefs.SkeletonFeedPost"),
                 typeIdentifierVerified: AppBskyFeedDefs.SkeletonFeedPost.typeIdentifier == "app.bsky.feed.defs#skeletonFeedPost",
@@ -1120,7 +1144,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDefs.SkeletonFeedPost.typeIdentifier == "app.bsky.feed.defs#skeletonFeedPost") && isGeneratedObject(AppBskyFeedDefs.SkeletonFeedPost.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDefs.SkeletonFeedPost.self)
             )
-
+            
             entries["app.bsky.feed.defs#skeletonReasonRepost"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDefs.SkeletonReasonRepost.self, label: "AppBskyFeedDefs.SkeletonReasonRepost"),
                 typeIdentifierVerified: AppBskyFeedDefs.SkeletonReasonRepost.typeIdentifier == "app.bsky.feed.defs#skeletonReasonRepost",
@@ -1128,7 +1152,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDefs.SkeletonReasonRepost.typeIdentifier == "app.bsky.feed.defs#skeletonReasonRepost") && isGeneratedObject(AppBskyFeedDefs.SkeletonReasonRepost.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDefs.SkeletonReasonRepost.self)
             )
-
+            
             entries["app.bsky.feed.defs#skeletonReasonPin"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDefs.SkeletonReasonPin.self, label: "AppBskyFeedDefs.SkeletonReasonPin"),
                 typeIdentifierVerified: AppBskyFeedDefs.SkeletonReasonPin.typeIdentifier == "app.bsky.feed.defs#skeletonReasonPin",
@@ -1136,7 +1160,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDefs.SkeletonReasonPin.typeIdentifier == "app.bsky.feed.defs#skeletonReasonPin") && isGeneratedObject(AppBskyFeedDefs.SkeletonReasonPin.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDefs.SkeletonReasonPin.self)
             )
-
+            
             entries["app.bsky.feed.defs#threadgateView"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDefs.ThreadgateView.self, label: "AppBskyFeedDefs.ThreadgateView"),
                 typeIdentifierVerified: AppBskyFeedDefs.ThreadgateView.typeIdentifier == "app.bsky.feed.defs#threadgateView",
@@ -1144,7 +1168,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDefs.ThreadgateView.typeIdentifier == "app.bsky.feed.defs#threadgateView") && isGeneratedObject(AppBskyFeedDefs.ThreadgateView.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDefs.ThreadgateView.self)
             )
-
+            
             entries["app.bsky.feed.defs#interaction"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDefs.Interaction.self, label: "AppBskyFeedDefs.Interaction"),
                 typeIdentifierVerified: AppBskyFeedDefs.Interaction.typeIdentifier == "app.bsky.feed.defs#interaction",
@@ -1152,7 +1176,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDefs.Interaction.typeIdentifier == "app.bsky.feed.defs#interaction") && isGeneratedObject(AppBskyFeedDefs.Interaction.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDefs.Interaction.self)
             )
-
+            
             entries["app.bsky.feed.describeFeedGenerator#feed"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDescribeFeedGenerator.Feed.self, label: "AppBskyFeedDescribeFeedGenerator.Feed"),
                 typeIdentifierVerified: AppBskyFeedDescribeFeedGenerator.Feed.typeIdentifier == "app.bsky.feed.describeFeedGenerator#feed",
@@ -1160,7 +1184,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDescribeFeedGenerator.Feed.typeIdentifier == "app.bsky.feed.describeFeedGenerator#feed") && isGeneratedObject(AppBskyFeedDescribeFeedGenerator.Feed.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDescribeFeedGenerator.Feed.self)
             )
-
+            
             entries["app.bsky.feed.describeFeedGenerator#links"] = Entry(
                 decoders: typedDecoders(AppBskyFeedDescribeFeedGenerator.Links.self, label: "AppBskyFeedDescribeFeedGenerator.Links"),
                 typeIdentifierVerified: AppBskyFeedDescribeFeedGenerator.Links.typeIdentifier == "app.bsky.feed.describeFeedGenerator#links",
@@ -1168,7 +1192,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedDescribeFeedGenerator.Links.typeIdentifier == "app.bsky.feed.describeFeedGenerator#links") && isGeneratedObject(AppBskyFeedDescribeFeedGenerator.Links.self),
                 registeredType: ObjectIdentifier(AppBskyFeedDescribeFeedGenerator.Links.self)
             )
-
+            
             entries["app.bsky.feed.generator"] = Entry(
                 decoders: typedDecoders(AppBskyFeedGenerator.self, label: "AppBskyFeedGenerator"),
                 typeIdentifierVerified: AppBskyFeedGenerator.typeIdentifier == "app.bsky.feed.generator",
@@ -1176,7 +1200,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedGenerator.typeIdentifier == "app.bsky.feed.generator") && isGeneratedObject(AppBskyFeedGenerator.self),
                 registeredType: ObjectIdentifier(AppBskyFeedGenerator.self)
             )
-
+            
             entries["app.bsky.feed.getLikes#like"] = Entry(
                 decoders: typedDecoders(AppBskyFeedGetLikes.Like.self, label: "AppBskyFeedGetLikes.Like"),
                 typeIdentifierVerified: AppBskyFeedGetLikes.Like.typeIdentifier == "app.bsky.feed.getLikes#like",
@@ -1184,9 +1208,11 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedGetLikes.Like.typeIdentifier == "app.bsky.feed.getLikes#like") && isGeneratedObject(AppBskyFeedGetLikes.Like.self),
                 registeredType: ObjectIdentifier(AppBskyFeedGetLikes.Like.self)
             )
+            
         }
-
+        
         private static func registerChunk5(into entries: inout [String: Entry]) {
+            
             entries["app.bsky.feed.like"] = Entry(
                 decoders: typedDecoders(AppBskyFeedLike.self, label: "AppBskyFeedLike"),
                 typeIdentifierVerified: AppBskyFeedLike.typeIdentifier == "app.bsky.feed.like",
@@ -1194,7 +1220,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedLike.typeIdentifier == "app.bsky.feed.like") && isGeneratedObject(AppBskyFeedLike.self),
                 registeredType: ObjectIdentifier(AppBskyFeedLike.self)
             )
-
+            
             entries["app.bsky.feed.post"] = Entry(
                 decoders: typedDecoders(AppBskyFeedPost.self, label: "AppBskyFeedPost"),
                 typeIdentifierVerified: AppBskyFeedPost.typeIdentifier == "app.bsky.feed.post",
@@ -1202,7 +1228,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedPost.typeIdentifier == "app.bsky.feed.post") && isGeneratedObject(AppBskyFeedPost.self),
                 registeredType: ObjectIdentifier(AppBskyFeedPost.self)
             )
-
+            
             entries["app.bsky.feed.post#replyRef"] = Entry(
                 decoders: typedDecoders(AppBskyFeedPost.ReplyRef.self, label: "AppBskyFeedPost.ReplyRef"),
                 typeIdentifierVerified: AppBskyFeedPost.ReplyRef.typeIdentifier == "app.bsky.feed.post#replyRef",
@@ -1210,7 +1236,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedPost.ReplyRef.typeIdentifier == "app.bsky.feed.post#replyRef") && isGeneratedObject(AppBskyFeedPost.ReplyRef.self),
                 registeredType: ObjectIdentifier(AppBskyFeedPost.ReplyRef.self)
             )
-
+            
             entries["app.bsky.feed.post#entity"] = Entry(
                 decoders: typedDecoders(AppBskyFeedPost.Entity.self, label: "AppBskyFeedPost.Entity"),
                 typeIdentifierVerified: AppBskyFeedPost.Entity.typeIdentifier == "app.bsky.feed.post#entity",
@@ -1218,7 +1244,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedPost.Entity.typeIdentifier == "app.bsky.feed.post#entity") && isGeneratedObject(AppBskyFeedPost.Entity.self),
                 registeredType: ObjectIdentifier(AppBskyFeedPost.Entity.self)
             )
-
+            
             entries["app.bsky.feed.post#textSlice"] = Entry(
                 decoders: typedDecoders(AppBskyFeedPost.TextSlice.self, label: "AppBskyFeedPost.TextSlice"),
                 typeIdentifierVerified: AppBskyFeedPost.TextSlice.typeIdentifier == "app.bsky.feed.post#textSlice",
@@ -1226,7 +1252,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedPost.TextSlice.typeIdentifier == "app.bsky.feed.post#textSlice") && isGeneratedObject(AppBskyFeedPost.TextSlice.self),
                 registeredType: ObjectIdentifier(AppBskyFeedPost.TextSlice.self)
             )
-
+            
             entries["app.bsky.feed.postgate"] = Entry(
                 decoders: typedDecoders(AppBskyFeedPostgate.self, label: "AppBskyFeedPostgate"),
                 typeIdentifierVerified: AppBskyFeedPostgate.typeIdentifier == "app.bsky.feed.postgate",
@@ -1234,7 +1260,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedPostgate.typeIdentifier == "app.bsky.feed.postgate") && isGeneratedObject(AppBskyFeedPostgate.self),
                 registeredType: ObjectIdentifier(AppBskyFeedPostgate.self)
             )
-
+            
             entries["app.bsky.feed.postgate#disableRule"] = Entry(
                 decoders: typedDecoders(AppBskyFeedPostgate.DisableRule.self, label: "AppBskyFeedPostgate.DisableRule"),
                 typeIdentifierVerified: AppBskyFeedPostgate.DisableRule.typeIdentifier == "app.bsky.feed.postgate#disableRule",
@@ -1242,7 +1268,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedPostgate.DisableRule.typeIdentifier == "app.bsky.feed.postgate#disableRule") && isGeneratedObject(AppBskyFeedPostgate.DisableRule.self),
                 registeredType: ObjectIdentifier(AppBskyFeedPostgate.DisableRule.self)
             )
-
+            
             entries["app.bsky.feed.repost"] = Entry(
                 decoders: typedDecoders(AppBskyFeedRepost.self, label: "AppBskyFeedRepost"),
                 typeIdentifierVerified: AppBskyFeedRepost.typeIdentifier == "app.bsky.feed.repost",
@@ -1250,7 +1276,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedRepost.typeIdentifier == "app.bsky.feed.repost") && isGeneratedObject(AppBskyFeedRepost.self),
                 registeredType: ObjectIdentifier(AppBskyFeedRepost.self)
             )
-
+            
             entries["app.bsky.feed.threadgate"] = Entry(
                 decoders: typedDecoders(AppBskyFeedThreadgate.self, label: "AppBskyFeedThreadgate"),
                 typeIdentifierVerified: AppBskyFeedThreadgate.typeIdentifier == "app.bsky.feed.threadgate",
@@ -1258,7 +1284,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedThreadgate.typeIdentifier == "app.bsky.feed.threadgate") && isGeneratedObject(AppBskyFeedThreadgate.self),
                 registeredType: ObjectIdentifier(AppBskyFeedThreadgate.self)
             )
-
+            
             entries["app.bsky.feed.threadgate#mentionRule"] = Entry(
                 decoders: typedDecoders(AppBskyFeedThreadgate.MentionRule.self, label: "AppBskyFeedThreadgate.MentionRule"),
                 typeIdentifierVerified: AppBskyFeedThreadgate.MentionRule.typeIdentifier == "app.bsky.feed.threadgate#mentionRule",
@@ -1266,7 +1292,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedThreadgate.MentionRule.typeIdentifier == "app.bsky.feed.threadgate#mentionRule") && isGeneratedObject(AppBskyFeedThreadgate.MentionRule.self),
                 registeredType: ObjectIdentifier(AppBskyFeedThreadgate.MentionRule.self)
             )
-
+            
             entries["app.bsky.feed.threadgate#followerRule"] = Entry(
                 decoders: typedDecoders(AppBskyFeedThreadgate.FollowerRule.self, label: "AppBskyFeedThreadgate.FollowerRule"),
                 typeIdentifierVerified: AppBskyFeedThreadgate.FollowerRule.typeIdentifier == "app.bsky.feed.threadgate#followerRule",
@@ -1274,7 +1300,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedThreadgate.FollowerRule.typeIdentifier == "app.bsky.feed.threadgate#followerRule") && isGeneratedObject(AppBskyFeedThreadgate.FollowerRule.self),
                 registeredType: ObjectIdentifier(AppBskyFeedThreadgate.FollowerRule.self)
             )
-
+            
             entries["app.bsky.feed.threadgate#followingRule"] = Entry(
                 decoders: typedDecoders(AppBskyFeedThreadgate.FollowingRule.self, label: "AppBskyFeedThreadgate.FollowingRule"),
                 typeIdentifierVerified: AppBskyFeedThreadgate.FollowingRule.typeIdentifier == "app.bsky.feed.threadgate#followingRule",
@@ -1282,7 +1308,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedThreadgate.FollowingRule.typeIdentifier == "app.bsky.feed.threadgate#followingRule") && isGeneratedObject(AppBskyFeedThreadgate.FollowingRule.self),
                 registeredType: ObjectIdentifier(AppBskyFeedThreadgate.FollowingRule.self)
             )
-
+            
             entries["app.bsky.feed.threadgate#listRule"] = Entry(
                 decoders: typedDecoders(AppBskyFeedThreadgate.ListRule.self, label: "AppBskyFeedThreadgate.ListRule"),
                 typeIdentifierVerified: AppBskyFeedThreadgate.ListRule.typeIdentifier == "app.bsky.feed.threadgate#listRule",
@@ -1290,7 +1316,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyFeedThreadgate.ListRule.typeIdentifier == "app.bsky.feed.threadgate#listRule") && isGeneratedObject(AppBskyFeedThreadgate.ListRule.self),
                 registeredType: ObjectIdentifier(AppBskyFeedThreadgate.ListRule.self)
             )
-
+            
             entries["app.bsky.graph.block"] = Entry(
                 decoders: typedDecoders(AppBskyGraphBlock.self, label: "AppBskyGraphBlock"),
                 typeIdentifierVerified: AppBskyGraphBlock.typeIdentifier == "app.bsky.graph.block",
@@ -1298,7 +1324,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphBlock.typeIdentifier == "app.bsky.graph.block") && isGeneratedObject(AppBskyGraphBlock.self),
                 registeredType: ObjectIdentifier(AppBskyGraphBlock.self)
             )
-
+            
             entries["app.bsky.graph.defs#listViewBasic"] = Entry(
                 decoders: typedDecoders(AppBskyGraphDefs.ListViewBasic.self, label: "AppBskyGraphDefs.ListViewBasic"),
                 typeIdentifierVerified: AppBskyGraphDefs.ListViewBasic.typeIdentifier == "app.bsky.graph.defs#listViewBasic",
@@ -1306,7 +1332,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphDefs.ListViewBasic.typeIdentifier == "app.bsky.graph.defs#listViewBasic") && isGeneratedObject(AppBskyGraphDefs.ListViewBasic.self),
                 registeredType: ObjectIdentifier(AppBskyGraphDefs.ListViewBasic.self)
             )
-
+            
             entries["app.bsky.graph.defs#listView"] = Entry(
                 decoders: typedDecoders(AppBskyGraphDefs.ListView.self, label: "AppBskyGraphDefs.ListView"),
                 typeIdentifierVerified: AppBskyGraphDefs.ListView.typeIdentifier == "app.bsky.graph.defs#listView",
@@ -1314,7 +1340,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphDefs.ListView.typeIdentifier == "app.bsky.graph.defs#listView") && isGeneratedObject(AppBskyGraphDefs.ListView.self),
                 registeredType: ObjectIdentifier(AppBskyGraphDefs.ListView.self)
             )
-
+            
             entries["app.bsky.graph.defs#listItemView"] = Entry(
                 decoders: typedDecoders(AppBskyGraphDefs.ListItemView.self, label: "AppBskyGraphDefs.ListItemView"),
                 typeIdentifierVerified: AppBskyGraphDefs.ListItemView.typeIdentifier == "app.bsky.graph.defs#listItemView",
@@ -1322,7 +1348,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphDefs.ListItemView.typeIdentifier == "app.bsky.graph.defs#listItemView") && isGeneratedObject(AppBskyGraphDefs.ListItemView.self),
                 registeredType: ObjectIdentifier(AppBskyGraphDefs.ListItemView.self)
             )
-
+            
             entries["app.bsky.graph.defs#starterPackView"] = Entry(
                 decoders: typedDecoders(AppBskyGraphDefs.StarterPackView.self, label: "AppBskyGraphDefs.StarterPackView"),
                 typeIdentifierVerified: AppBskyGraphDefs.StarterPackView.typeIdentifier == "app.bsky.graph.defs#starterPackView",
@@ -1330,7 +1356,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphDefs.StarterPackView.typeIdentifier == "app.bsky.graph.defs#starterPackView") && isGeneratedObject(AppBskyGraphDefs.StarterPackView.self),
                 registeredType: ObjectIdentifier(AppBskyGraphDefs.StarterPackView.self)
             )
-
+            
             entries["app.bsky.graph.defs#starterPackViewBasic"] = Entry(
                 decoders: typedDecoders(AppBskyGraphDefs.StarterPackViewBasic.self, label: "AppBskyGraphDefs.StarterPackViewBasic"),
                 typeIdentifierVerified: AppBskyGraphDefs.StarterPackViewBasic.typeIdentifier == "app.bsky.graph.defs#starterPackViewBasic",
@@ -1338,7 +1364,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphDefs.StarterPackViewBasic.typeIdentifier == "app.bsky.graph.defs#starterPackViewBasic") && isGeneratedObject(AppBskyGraphDefs.StarterPackViewBasic.self),
                 registeredType: ObjectIdentifier(AppBskyGraphDefs.StarterPackViewBasic.self)
             )
-
+            
             entries["app.bsky.graph.defs#listViewerState"] = Entry(
                 decoders: typedDecoders(AppBskyGraphDefs.ListViewerState.self, label: "AppBskyGraphDefs.ListViewerState"),
                 typeIdentifierVerified: AppBskyGraphDefs.ListViewerState.typeIdentifier == "app.bsky.graph.defs#listViewerState",
@@ -1346,7 +1372,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphDefs.ListViewerState.typeIdentifier == "app.bsky.graph.defs#listViewerState") && isGeneratedObject(AppBskyGraphDefs.ListViewerState.self),
                 registeredType: ObjectIdentifier(AppBskyGraphDefs.ListViewerState.self)
             )
-
+            
             entries["app.bsky.graph.defs#notFoundActor"] = Entry(
                 decoders: typedDecoders(AppBskyGraphDefs.NotFoundActor.self, label: "AppBskyGraphDefs.NotFoundActor"),
                 typeIdentifierVerified: AppBskyGraphDefs.NotFoundActor.typeIdentifier == "app.bsky.graph.defs#notFoundActor",
@@ -1354,7 +1380,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphDefs.NotFoundActor.typeIdentifier == "app.bsky.graph.defs#notFoundActor") && isGeneratedObject(AppBskyGraphDefs.NotFoundActor.self),
                 registeredType: ObjectIdentifier(AppBskyGraphDefs.NotFoundActor.self)
             )
-
+            
             entries["app.bsky.graph.defs#relationship"] = Entry(
                 decoders: typedDecoders(AppBskyGraphDefs.Relationship.self, label: "AppBskyGraphDefs.Relationship"),
                 typeIdentifierVerified: AppBskyGraphDefs.Relationship.typeIdentifier == "app.bsky.graph.defs#relationship",
@@ -1362,7 +1388,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphDefs.Relationship.typeIdentifier == "app.bsky.graph.defs#relationship") && isGeneratedObject(AppBskyGraphDefs.Relationship.self),
                 registeredType: ObjectIdentifier(AppBskyGraphDefs.Relationship.self)
             )
-
+            
             entries["app.bsky.graph.follow"] = Entry(
                 decoders: typedDecoders(AppBskyGraphFollow.self, label: "AppBskyGraphFollow"),
                 typeIdentifierVerified: AppBskyGraphFollow.typeIdentifier == "app.bsky.graph.follow",
@@ -1370,7 +1396,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphFollow.typeIdentifier == "app.bsky.graph.follow") && isGeneratedObject(AppBskyGraphFollow.self),
                 registeredType: ObjectIdentifier(AppBskyGraphFollow.self)
             )
-
+            
             entries["app.bsky.graph.getListsWithMembership#listWithMembership"] = Entry(
                 decoders: typedDecoders(AppBskyGraphGetListsWithMembership.ListWithMembership.self, label: "AppBskyGraphGetListsWithMembership.ListWithMembership"),
                 typeIdentifierVerified: AppBskyGraphGetListsWithMembership.ListWithMembership.typeIdentifier == "app.bsky.graph.getListsWithMembership#listWithMembership",
@@ -1378,7 +1404,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphGetListsWithMembership.ListWithMembership.typeIdentifier == "app.bsky.graph.getListsWithMembership#listWithMembership") && isGeneratedObject(AppBskyGraphGetListsWithMembership.ListWithMembership.self),
                 registeredType: ObjectIdentifier(AppBskyGraphGetListsWithMembership.ListWithMembership.self)
             )
-
+            
             entries["app.bsky.graph.getStarterPacksWithMembership#starterPackWithMembership"] = Entry(
                 decoders: typedDecoders(AppBskyGraphGetStarterPacksWithMembership.StarterPackWithMembership.self, label: "AppBskyGraphGetStarterPacksWithMembership.StarterPackWithMembership"),
                 typeIdentifierVerified: AppBskyGraphGetStarterPacksWithMembership.StarterPackWithMembership.typeIdentifier == "app.bsky.graph.getStarterPacksWithMembership#starterPackWithMembership",
@@ -1386,9 +1412,11 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphGetStarterPacksWithMembership.StarterPackWithMembership.typeIdentifier == "app.bsky.graph.getStarterPacksWithMembership#starterPackWithMembership") && isGeneratedObject(AppBskyGraphGetStarterPacksWithMembership.StarterPackWithMembership.self),
                 registeredType: ObjectIdentifier(AppBskyGraphGetStarterPacksWithMembership.StarterPackWithMembership.self)
             )
+            
         }
-
+        
         private static func registerChunk6(into entries: inout [String: Entry]) {
+            
             entries["app.bsky.graph.list"] = Entry(
                 decoders: typedDecoders(AppBskyGraphList.self, label: "AppBskyGraphList"),
                 typeIdentifierVerified: AppBskyGraphList.typeIdentifier == "app.bsky.graph.list",
@@ -1396,7 +1424,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphList.typeIdentifier == "app.bsky.graph.list") && isGeneratedObject(AppBskyGraphList.self),
                 registeredType: ObjectIdentifier(AppBskyGraphList.self)
             )
-
+            
             entries["app.bsky.graph.listblock"] = Entry(
                 decoders: typedDecoders(AppBskyGraphListblock.self, label: "AppBskyGraphListblock"),
                 typeIdentifierVerified: AppBskyGraphListblock.typeIdentifier == "app.bsky.graph.listblock",
@@ -1404,7 +1432,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphListblock.typeIdentifier == "app.bsky.graph.listblock") && isGeneratedObject(AppBskyGraphListblock.self),
                 registeredType: ObjectIdentifier(AppBskyGraphListblock.self)
             )
-
+            
             entries["app.bsky.graph.listitem"] = Entry(
                 decoders: typedDecoders(AppBskyGraphListitem.self, label: "AppBskyGraphListitem"),
                 typeIdentifierVerified: AppBskyGraphListitem.typeIdentifier == "app.bsky.graph.listitem",
@@ -1412,7 +1440,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphListitem.typeIdentifier == "app.bsky.graph.listitem") && isGeneratedObject(AppBskyGraphListitem.self),
                 registeredType: ObjectIdentifier(AppBskyGraphListitem.self)
             )
-
+            
             entries["app.bsky.graph.referencelistoptout"] = Entry(
                 decoders: typedDecoders(AppBskyGraphReferencelistoptout.self, label: "AppBskyGraphReferencelistoptout"),
                 typeIdentifierVerified: AppBskyGraphReferencelistoptout.typeIdentifier == "app.bsky.graph.referencelistoptout",
@@ -1420,7 +1448,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphReferencelistoptout.typeIdentifier == "app.bsky.graph.referencelistoptout") && isGeneratedObject(AppBskyGraphReferencelistoptout.self),
                 registeredType: ObjectIdentifier(AppBskyGraphReferencelistoptout.self)
             )
-
+            
             entries["app.bsky.graph.starterpack"] = Entry(
                 decoders: typedDecoders(AppBskyGraphStarterpack.self, label: "AppBskyGraphStarterpack"),
                 typeIdentifierVerified: AppBskyGraphStarterpack.typeIdentifier == "app.bsky.graph.starterpack",
@@ -1428,7 +1456,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphStarterpack.typeIdentifier == "app.bsky.graph.starterpack") && isGeneratedObject(AppBskyGraphStarterpack.self),
                 registeredType: ObjectIdentifier(AppBskyGraphStarterpack.self)
             )
-
+            
             entries["app.bsky.graph.starterpack#feedItem"] = Entry(
                 decoders: typedDecoders(AppBskyGraphStarterpack.FeedItem.self, label: "AppBskyGraphStarterpack.FeedItem"),
                 typeIdentifierVerified: AppBskyGraphStarterpack.FeedItem.typeIdentifier == "app.bsky.graph.starterpack#feedItem",
@@ -1436,7 +1464,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphStarterpack.FeedItem.typeIdentifier == "app.bsky.graph.starterpack#feedItem") && isGeneratedObject(AppBskyGraphStarterpack.FeedItem.self),
                 registeredType: ObjectIdentifier(AppBskyGraphStarterpack.FeedItem.self)
             )
-
+            
             entries["app.bsky.graph.verification"] = Entry(
                 decoders: typedDecoders(AppBskyGraphVerification.self, label: "AppBskyGraphVerification"),
                 typeIdentifierVerified: AppBskyGraphVerification.typeIdentifier == "app.bsky.graph.verification",
@@ -1444,7 +1472,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyGraphVerification.typeIdentifier == "app.bsky.graph.verification") && isGeneratedObject(AppBskyGraphVerification.self),
                 registeredType: ObjectIdentifier(AppBskyGraphVerification.self)
             )
-
+            
             entries["app.bsky.labeler.defs#labelerView"] = Entry(
                 decoders: typedDecoders(AppBskyLabelerDefs.LabelerView.self, label: "AppBskyLabelerDefs.LabelerView"),
                 typeIdentifierVerified: AppBskyLabelerDefs.LabelerView.typeIdentifier == "app.bsky.labeler.defs#labelerView",
@@ -1452,7 +1480,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyLabelerDefs.LabelerView.typeIdentifier == "app.bsky.labeler.defs#labelerView") && isGeneratedObject(AppBskyLabelerDefs.LabelerView.self),
                 registeredType: ObjectIdentifier(AppBskyLabelerDefs.LabelerView.self)
             )
-
+            
             entries["app.bsky.labeler.defs#labelerViewDetailed"] = Entry(
                 decoders: typedDecoders(AppBskyLabelerDefs.LabelerViewDetailed.self, label: "AppBskyLabelerDefs.LabelerViewDetailed"),
                 typeIdentifierVerified: AppBskyLabelerDefs.LabelerViewDetailed.typeIdentifier == "app.bsky.labeler.defs#labelerViewDetailed",
@@ -1460,7 +1488,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyLabelerDefs.LabelerViewDetailed.typeIdentifier == "app.bsky.labeler.defs#labelerViewDetailed") && isGeneratedObject(AppBskyLabelerDefs.LabelerViewDetailed.self),
                 registeredType: ObjectIdentifier(AppBskyLabelerDefs.LabelerViewDetailed.self)
             )
-
+            
             entries["app.bsky.labeler.defs#labelerViewerState"] = Entry(
                 decoders: typedDecoders(AppBskyLabelerDefs.LabelerViewerState.self, label: "AppBskyLabelerDefs.LabelerViewerState"),
                 typeIdentifierVerified: AppBskyLabelerDefs.LabelerViewerState.typeIdentifier == "app.bsky.labeler.defs#labelerViewerState",
@@ -1468,7 +1496,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyLabelerDefs.LabelerViewerState.typeIdentifier == "app.bsky.labeler.defs#labelerViewerState") && isGeneratedObject(AppBskyLabelerDefs.LabelerViewerState.self),
                 registeredType: ObjectIdentifier(AppBskyLabelerDefs.LabelerViewerState.self)
             )
-
+            
             entries["app.bsky.labeler.defs#labelerPolicies"] = Entry(
                 decoders: typedDecoders(AppBskyLabelerDefs.LabelerPolicies.self, label: "AppBskyLabelerDefs.LabelerPolicies"),
                 typeIdentifierVerified: AppBskyLabelerDefs.LabelerPolicies.typeIdentifier == "app.bsky.labeler.defs#labelerPolicies",
@@ -1476,7 +1504,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyLabelerDefs.LabelerPolicies.typeIdentifier == "app.bsky.labeler.defs#labelerPolicies") && isGeneratedObject(AppBskyLabelerDefs.LabelerPolicies.self),
                 registeredType: ObjectIdentifier(AppBskyLabelerDefs.LabelerPolicies.self)
             )
-
+            
             entries["app.bsky.labeler.service"] = Entry(
                 decoders: typedDecoders(AppBskyLabelerService.self, label: "AppBskyLabelerService"),
                 typeIdentifierVerified: AppBskyLabelerService.typeIdentifier == "app.bsky.labeler.service",
@@ -1484,7 +1512,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyLabelerService.typeIdentifier == "app.bsky.labeler.service") && isGeneratedObject(AppBskyLabelerService.self),
                 registeredType: ObjectIdentifier(AppBskyLabelerService.self)
             )
-
+            
             entries["app.bsky.notification.declaration"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationDeclaration.self, label: "AppBskyNotificationDeclaration"),
                 typeIdentifierVerified: AppBskyNotificationDeclaration.typeIdentifier == "app.bsky.notification.declaration",
@@ -1492,7 +1520,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationDeclaration.typeIdentifier == "app.bsky.notification.declaration") && isGeneratedObject(AppBskyNotificationDeclaration.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationDeclaration.self)
             )
-
+            
             entries["app.bsky.notification.defs#recordDeleted"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationDefs.RecordDeleted.self, label: "AppBskyNotificationDefs.RecordDeleted"),
                 typeIdentifierVerified: AppBskyNotificationDefs.RecordDeleted.typeIdentifier == "app.bsky.notification.defs#recordDeleted",
@@ -1500,7 +1528,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationDefs.RecordDeleted.typeIdentifier == "app.bsky.notification.defs#recordDeleted") && isGeneratedObject(AppBskyNotificationDefs.RecordDeleted.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationDefs.RecordDeleted.self)
             )
-
+            
             entries["app.bsky.notification.defs#chatPreference"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationDefs.ChatPreference.self, label: "AppBskyNotificationDefs.ChatPreference"),
                 typeIdentifierVerified: AppBskyNotificationDefs.ChatPreference.typeIdentifier == "app.bsky.notification.defs#chatPreference",
@@ -1508,7 +1536,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationDefs.ChatPreference.typeIdentifier == "app.bsky.notification.defs#chatPreference") && isGeneratedObject(AppBskyNotificationDefs.ChatPreference.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationDefs.ChatPreference.self)
             )
-
+            
             entries["app.bsky.notification.defs#filterablePreference"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationDefs.FilterablePreference.self, label: "AppBskyNotificationDefs.FilterablePreference"),
                 typeIdentifierVerified: AppBskyNotificationDefs.FilterablePreference.typeIdentifier == "app.bsky.notification.defs#filterablePreference",
@@ -1516,7 +1544,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationDefs.FilterablePreference.typeIdentifier == "app.bsky.notification.defs#filterablePreference") && isGeneratedObject(AppBskyNotificationDefs.FilterablePreference.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationDefs.FilterablePreference.self)
             )
-
+            
             entries["app.bsky.notification.defs#preference"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationDefs.Preference.self, label: "AppBskyNotificationDefs.Preference"),
                 typeIdentifierVerified: AppBskyNotificationDefs.Preference.typeIdentifier == "app.bsky.notification.defs#preference",
@@ -1524,7 +1552,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationDefs.Preference.typeIdentifier == "app.bsky.notification.defs#preference") && isGeneratedObject(AppBskyNotificationDefs.Preference.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationDefs.Preference.self)
             )
-
+            
             entries["app.bsky.notification.defs#preferences"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationDefs.Preferences.self, label: "AppBskyNotificationDefs.Preferences"),
                 typeIdentifierVerified: AppBskyNotificationDefs.Preferences.typeIdentifier == "app.bsky.notification.defs#preferences",
@@ -1532,7 +1560,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationDefs.Preferences.typeIdentifier == "app.bsky.notification.defs#preferences") && isGeneratedObject(AppBskyNotificationDefs.Preferences.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationDefs.Preferences.self)
             )
-
+            
             entries["app.bsky.notification.defs#activitySubscription"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationDefs.ActivitySubscription.self, label: "AppBskyNotificationDefs.ActivitySubscription"),
                 typeIdentifierVerified: AppBskyNotificationDefs.ActivitySubscription.typeIdentifier == "app.bsky.notification.defs#activitySubscription",
@@ -1540,7 +1568,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationDefs.ActivitySubscription.typeIdentifier == "app.bsky.notification.defs#activitySubscription") && isGeneratedObject(AppBskyNotificationDefs.ActivitySubscription.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationDefs.ActivitySubscription.self)
             )
-
+            
             entries["app.bsky.notification.defs#subjectActivitySubscription"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationDefs.SubjectActivitySubscription.self, label: "AppBskyNotificationDefs.SubjectActivitySubscription"),
                 typeIdentifierVerified: AppBskyNotificationDefs.SubjectActivitySubscription.typeIdentifier == "app.bsky.notification.defs#subjectActivitySubscription",
@@ -1548,7 +1576,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationDefs.SubjectActivitySubscription.typeIdentifier == "app.bsky.notification.defs#subjectActivitySubscription") && isGeneratedObject(AppBskyNotificationDefs.SubjectActivitySubscription.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationDefs.SubjectActivitySubscription.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#group"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.Group.self, label: "AppBskyNotificationGetGroupedNotifications.Group"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.Group.typeIdentifier == "app.bsky.notification.getGroupedNotifications#group",
@@ -1556,7 +1584,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.Group.typeIdentifier == "app.bsky.notification.getGroupedNotifications#group") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.Group.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.Group.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#likeGroup"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.LikeGroup.self, label: "AppBskyNotificationGetGroupedNotifications.LikeGroup"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.LikeGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#likeGroup",
@@ -1564,7 +1592,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.LikeGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#likeGroup") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.LikeGroup.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.LikeGroup.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#likeItem"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.LikeItem.self, label: "AppBskyNotificationGetGroupedNotifications.LikeItem"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.LikeItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#likeItem",
@@ -1572,7 +1600,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.LikeItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#likeItem") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.LikeItem.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.LikeItem.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#multiPostLikeGroup"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.MultiPostLikeGroup.self, label: "AppBskyNotificationGetGroupedNotifications.MultiPostLikeGroup"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.MultiPostLikeGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostLikeGroup",
@@ -1580,7 +1608,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.MultiPostLikeGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostLikeGroup") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.MultiPostLikeGroup.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.MultiPostLikeGroup.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#multiPostLikeItem"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.MultiPostLikeItem.self, label: "AppBskyNotificationGetGroupedNotifications.MultiPostLikeItem"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.MultiPostLikeItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostLikeItem",
@@ -1588,9 +1616,11 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.MultiPostLikeItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostLikeItem") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.MultiPostLikeItem.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.MultiPostLikeItem.self)
             )
+            
         }
-
+        
         private static func registerChunk7(into entries: inout [String: Entry]) {
+            
             entries["app.bsky.notification.getGroupedNotifications#multiPostRepostGroup"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.MultiPostRepostGroup.self, label: "AppBskyNotificationGetGroupedNotifications.MultiPostRepostGroup"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.MultiPostRepostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostRepostGroup",
@@ -1598,7 +1628,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.MultiPostRepostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostRepostGroup") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.MultiPostRepostGroup.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.MultiPostRepostGroup.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#multiPostRepostItem"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.MultiPostRepostItem.self, label: "AppBskyNotificationGetGroupedNotifications.MultiPostRepostItem"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.MultiPostRepostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostRepostItem",
@@ -1606,7 +1636,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.MultiPostRepostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostRepostItem") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.MultiPostRepostItem.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.MultiPostRepostItem.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostGroup"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostGroup.self, label: "AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostGroup"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostGroup",
@@ -1614,7 +1644,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostGroup") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostGroup.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostGroup.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostItem"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostItem.self, label: "AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostItem"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostItem",
@@ -1622,7 +1652,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostLikeViaRepostItem") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostItem.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostItem.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#multiPostRepostViaRepostGroup"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostGroup.self, label: "AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostGroup"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostRepostViaRepostGroup",
@@ -1630,7 +1660,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostRepostViaRepostGroup") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostGroup.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostGroup.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#multiPostRepostViaRepostItem"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostItem.self, label: "AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostItem"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostRepostViaRepostItem",
@@ -1638,7 +1668,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#multiPostRepostViaRepostItem") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostItem.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostItem.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#repostGroup"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.RepostGroup.self, label: "AppBskyNotificationGetGroupedNotifications.RepostGroup"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.RepostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#repostGroup",
@@ -1646,7 +1676,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.RepostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#repostGroup") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.RepostGroup.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.RepostGroup.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#repostItem"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.RepostItem.self, label: "AppBskyNotificationGetGroupedNotifications.RepostItem"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.RepostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#repostItem",
@@ -1654,7 +1684,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.RepostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#repostItem") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.RepostItem.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.RepostItem.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#likeViaRepostGroup"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.LikeViaRepostGroup.self, label: "AppBskyNotificationGetGroupedNotifications.LikeViaRepostGroup"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.LikeViaRepostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#likeViaRepostGroup",
@@ -1662,7 +1692,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.LikeViaRepostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#likeViaRepostGroup") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.LikeViaRepostGroup.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.LikeViaRepostGroup.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#likeViaRepostItem"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.LikeViaRepostItem.self, label: "AppBskyNotificationGetGroupedNotifications.LikeViaRepostItem"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.LikeViaRepostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#likeViaRepostItem",
@@ -1670,7 +1700,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.LikeViaRepostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#likeViaRepostItem") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.LikeViaRepostItem.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.LikeViaRepostItem.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#repostViaRepostGroup"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.RepostViaRepostGroup.self, label: "AppBskyNotificationGetGroupedNotifications.RepostViaRepostGroup"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.RepostViaRepostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#repostViaRepostGroup",
@@ -1678,7 +1708,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.RepostViaRepostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#repostViaRepostGroup") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.RepostViaRepostGroup.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.RepostViaRepostGroup.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#repostViaRepostItem"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.RepostViaRepostItem.self, label: "AppBskyNotificationGetGroupedNotifications.RepostViaRepostItem"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.RepostViaRepostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#repostViaRepostItem",
@@ -1686,7 +1716,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.RepostViaRepostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#repostViaRepostItem") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.RepostViaRepostItem.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.RepostViaRepostItem.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#followGroup"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.FollowGroup.self, label: "AppBskyNotificationGetGroupedNotifications.FollowGroup"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.FollowGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#followGroup",
@@ -1694,7 +1724,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.FollowGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#followGroup") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.FollowGroup.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.FollowGroup.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#followItem"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.FollowItem.self, label: "AppBskyNotificationGetGroupedNotifications.FollowItem"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.FollowItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#followItem",
@@ -1702,7 +1732,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.FollowItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#followItem") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.FollowItem.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.FollowItem.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#subscribedPostGroup"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.SubscribedPostGroup.self, label: "AppBskyNotificationGetGroupedNotifications.SubscribedPostGroup"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.SubscribedPostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#subscribedPostGroup",
@@ -1710,7 +1740,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.SubscribedPostGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#subscribedPostGroup") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.SubscribedPostGroup.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.SubscribedPostGroup.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#subscribedPostItem"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.SubscribedPostItem.self, label: "AppBskyNotificationGetGroupedNotifications.SubscribedPostItem"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.SubscribedPostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#subscribedPostItem",
@@ -1718,7 +1748,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.SubscribedPostItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#subscribedPostItem") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.SubscribedPostItem.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.SubscribedPostItem.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#generatorLikeGroup"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.GeneratorLikeGroup.self, label: "AppBskyNotificationGetGroupedNotifications.GeneratorLikeGroup"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.GeneratorLikeGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#generatorLikeGroup",
@@ -1726,7 +1756,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.GeneratorLikeGroup.typeIdentifier == "app.bsky.notification.getGroupedNotifications#generatorLikeGroup") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.GeneratorLikeGroup.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.GeneratorLikeGroup.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#generatorLikeItem"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.GeneratorLikeItem.self, label: "AppBskyNotificationGetGroupedNotifications.GeneratorLikeItem"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.GeneratorLikeItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#generatorLikeItem",
@@ -1734,7 +1764,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.GeneratorLikeItem.typeIdentifier == "app.bsky.notification.getGroupedNotifications#generatorLikeItem") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.GeneratorLikeItem.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.GeneratorLikeItem.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#replyNotification"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.ReplyNotification.self, label: "AppBskyNotificationGetGroupedNotifications.ReplyNotification"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.ReplyNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#replyNotification",
@@ -1742,7 +1772,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.ReplyNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#replyNotification") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.ReplyNotification.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.ReplyNotification.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#quoteNotification"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.QuoteNotification.self, label: "AppBskyNotificationGetGroupedNotifications.QuoteNotification"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.QuoteNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#quoteNotification",
@@ -1750,7 +1780,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.QuoteNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#quoteNotification") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.QuoteNotification.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.QuoteNotification.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#mentionNotification"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.MentionNotification.self, label: "AppBskyNotificationGetGroupedNotifications.MentionNotification"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.MentionNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#mentionNotification",
@@ -1758,7 +1788,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.MentionNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#mentionNotification") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.MentionNotification.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.MentionNotification.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#followBackNotification"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.FollowBackNotification.self, label: "AppBskyNotificationGetGroupedNotifications.FollowBackNotification"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.FollowBackNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#followBackNotification",
@@ -1766,7 +1796,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.FollowBackNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#followBackNotification") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.FollowBackNotification.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.FollowBackNotification.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#verifiedNotification"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.VerifiedNotification.self, label: "AppBskyNotificationGetGroupedNotifications.VerifiedNotification"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.VerifiedNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#verifiedNotification",
@@ -1774,7 +1804,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.VerifiedNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#verifiedNotification") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.VerifiedNotification.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.VerifiedNotification.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#unverifiedNotification"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.UnverifiedNotification.self, label: "AppBskyNotificationGetGroupedNotifications.UnverifiedNotification"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.UnverifiedNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#unverifiedNotification",
@@ -1782,7 +1812,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.UnverifiedNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#unverifiedNotification") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.UnverifiedNotification.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.UnverifiedNotification.self)
             )
-
+            
             entries["app.bsky.notification.getGroupedNotifications#starterPackJoinedNotification"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.StarterPackJoinedNotification.self, label: "AppBskyNotificationGetGroupedNotifications.StarterPackJoinedNotification"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.StarterPackJoinedNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#starterPackJoinedNotification",
@@ -1790,9 +1820,11 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.StarterPackJoinedNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#starterPackJoinedNotification") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.StarterPackJoinedNotification.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.StarterPackJoinedNotification.self)
             )
+            
         }
-
+        
         private static func registerChunk8(into entries: inout [String: Entry]) {
+            
             entries["app.bsky.notification.getGroupedNotifications#contactMatchNotification"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationGetGroupedNotifications.ContactMatchNotification.self, label: "AppBskyNotificationGetGroupedNotifications.ContactMatchNotification"),
                 typeIdentifierVerified: AppBskyNotificationGetGroupedNotifications.ContactMatchNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#contactMatchNotification",
@@ -1800,7 +1832,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationGetGroupedNotifications.ContactMatchNotification.typeIdentifier == "app.bsky.notification.getGroupedNotifications#contactMatchNotification") && isGeneratedObject(AppBskyNotificationGetGroupedNotifications.ContactMatchNotification.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationGetGroupedNotifications.ContactMatchNotification.self)
             )
-
+            
             entries["app.bsky.notification.listNotifications#notification"] = Entry(
                 decoders: typedDecoders(AppBskyNotificationListNotifications.Notification.self, label: "AppBskyNotificationListNotifications.Notification"),
                 typeIdentifierVerified: AppBskyNotificationListNotifications.Notification.typeIdentifier == "app.bsky.notification.listNotifications#notification",
@@ -1808,7 +1840,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyNotificationListNotifications.Notification.typeIdentifier == "app.bsky.notification.listNotifications#notification") && isGeneratedObject(AppBskyNotificationListNotifications.Notification.self),
                 registeredType: ObjectIdentifier(AppBskyNotificationListNotifications.Notification.self)
             )
-
+            
             entries["app.bsky.richtext.facet"] = Entry(
                 decoders: typedDecoders(AppBskyRichtextFacet.self, label: "AppBskyRichtextFacet"),
                 typeIdentifierVerified: AppBskyRichtextFacet.typeIdentifier == "app.bsky.richtext.facet",
@@ -1816,7 +1848,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyRichtextFacet.typeIdentifier == "app.bsky.richtext.facet") && isGeneratedObject(AppBskyRichtextFacet.self),
                 registeredType: ObjectIdentifier(AppBskyRichtextFacet.self)
             )
-
+            
             entries["app.bsky.richtext.facet#mention"] = Entry(
                 decoders: typedDecoders(AppBskyRichtextFacet.Mention.self, label: "AppBskyRichtextFacet.Mention"),
                 typeIdentifierVerified: AppBskyRichtextFacet.Mention.typeIdentifier == "app.bsky.richtext.facet#mention",
@@ -1824,7 +1856,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyRichtextFacet.Mention.typeIdentifier == "app.bsky.richtext.facet#mention") && isGeneratedObject(AppBskyRichtextFacet.Mention.self),
                 registeredType: ObjectIdentifier(AppBskyRichtextFacet.Mention.self)
             )
-
+            
             entries["app.bsky.richtext.facet#link"] = Entry(
                 decoders: typedDecoders(AppBskyRichtextFacet.Link.self, label: "AppBskyRichtextFacet.Link"),
                 typeIdentifierVerified: AppBskyRichtextFacet.Link.typeIdentifier == "app.bsky.richtext.facet#link",
@@ -1832,7 +1864,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyRichtextFacet.Link.typeIdentifier == "app.bsky.richtext.facet#link") && isGeneratedObject(AppBskyRichtextFacet.Link.self),
                 registeredType: ObjectIdentifier(AppBskyRichtextFacet.Link.self)
             )
-
+            
             entries["app.bsky.richtext.facet#tag"] = Entry(
                 decoders: typedDecoders(AppBskyRichtextFacet.Tag.self, label: "AppBskyRichtextFacet.Tag"),
                 typeIdentifierVerified: AppBskyRichtextFacet.Tag.typeIdentifier == "app.bsky.richtext.facet#tag",
@@ -1840,7 +1872,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyRichtextFacet.Tag.typeIdentifier == "app.bsky.richtext.facet#tag") && isGeneratedObject(AppBskyRichtextFacet.Tag.self),
                 registeredType: ObjectIdentifier(AppBskyRichtextFacet.Tag.self)
             )
-
+            
             entries["app.bsky.richtext.facet#byteSlice"] = Entry(
                 decoders: typedDecoders(AppBskyRichtextFacet.ByteSlice.self, label: "AppBskyRichtextFacet.ByteSlice"),
                 typeIdentifierVerified: AppBskyRichtextFacet.ByteSlice.typeIdentifier == "app.bsky.richtext.facet#byteSlice",
@@ -1848,7 +1880,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyRichtextFacet.ByteSlice.typeIdentifier == "app.bsky.richtext.facet#byteSlice") && isGeneratedObject(AppBskyRichtextFacet.ByteSlice.self),
                 registeredType: ObjectIdentifier(AppBskyRichtextFacet.ByteSlice.self)
             )
-
+            
             entries["app.bsky.unspecced.defs#skeletonSearchPost"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedDefs.SkeletonSearchPost.self, label: "AppBskyUnspeccedDefs.SkeletonSearchPost"),
                 typeIdentifierVerified: AppBskyUnspeccedDefs.SkeletonSearchPost.typeIdentifier == "app.bsky.unspecced.defs#skeletonSearchPost",
@@ -1856,7 +1888,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedDefs.SkeletonSearchPost.typeIdentifier == "app.bsky.unspecced.defs#skeletonSearchPost") && isGeneratedObject(AppBskyUnspeccedDefs.SkeletonSearchPost.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedDefs.SkeletonSearchPost.self)
             )
-
+            
             entries["app.bsky.unspecced.defs#skeletonSearchActor"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedDefs.SkeletonSearchActor.self, label: "AppBskyUnspeccedDefs.SkeletonSearchActor"),
                 typeIdentifierVerified: AppBskyUnspeccedDefs.SkeletonSearchActor.typeIdentifier == "app.bsky.unspecced.defs#skeletonSearchActor",
@@ -1864,7 +1896,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedDefs.SkeletonSearchActor.typeIdentifier == "app.bsky.unspecced.defs#skeletonSearchActor") && isGeneratedObject(AppBskyUnspeccedDefs.SkeletonSearchActor.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedDefs.SkeletonSearchActor.self)
             )
-
+            
             entries["app.bsky.unspecced.defs#skeletonSearchStarterPack"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedDefs.SkeletonSearchStarterPack.self, label: "AppBskyUnspeccedDefs.SkeletonSearchStarterPack"),
                 typeIdentifierVerified: AppBskyUnspeccedDefs.SkeletonSearchStarterPack.typeIdentifier == "app.bsky.unspecced.defs#skeletonSearchStarterPack",
@@ -1872,7 +1904,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedDefs.SkeletonSearchStarterPack.typeIdentifier == "app.bsky.unspecced.defs#skeletonSearchStarterPack") && isGeneratedObject(AppBskyUnspeccedDefs.SkeletonSearchStarterPack.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedDefs.SkeletonSearchStarterPack.self)
             )
-
+            
             entries["app.bsky.unspecced.defs#trendingTopic"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedDefs.TrendingTopic.self, label: "AppBskyUnspeccedDefs.TrendingTopic"),
                 typeIdentifierVerified: AppBskyUnspeccedDefs.TrendingTopic.typeIdentifier == "app.bsky.unspecced.defs#trendingTopic",
@@ -1880,7 +1912,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedDefs.TrendingTopic.typeIdentifier == "app.bsky.unspecced.defs#trendingTopic") && isGeneratedObject(AppBskyUnspeccedDefs.TrendingTopic.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedDefs.TrendingTopic.self)
             )
-
+            
             entries["app.bsky.unspecced.defs#skeletonTrend"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedDefs.SkeletonTrend.self, label: "AppBskyUnspeccedDefs.SkeletonTrend"),
                 typeIdentifierVerified: AppBskyUnspeccedDefs.SkeletonTrend.typeIdentifier == "app.bsky.unspecced.defs#skeletonTrend",
@@ -1888,7 +1920,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedDefs.SkeletonTrend.typeIdentifier == "app.bsky.unspecced.defs#skeletonTrend") && isGeneratedObject(AppBskyUnspeccedDefs.SkeletonTrend.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedDefs.SkeletonTrend.self)
             )
-
+            
             entries["app.bsky.unspecced.defs#trendView"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedDefs.TrendView.self, label: "AppBskyUnspeccedDefs.TrendView"),
                 typeIdentifierVerified: AppBskyUnspeccedDefs.TrendView.typeIdentifier == "app.bsky.unspecced.defs#trendView",
@@ -1896,7 +1928,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedDefs.TrendView.typeIdentifier == "app.bsky.unspecced.defs#trendView") && isGeneratedObject(AppBskyUnspeccedDefs.TrendView.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedDefs.TrendView.self)
             )
-
+            
             entries["app.bsky.unspecced.defs#threadItemPost"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedDefs.ThreadItemPost.self, label: "AppBskyUnspeccedDefs.ThreadItemPost"),
                 typeIdentifierVerified: AppBskyUnspeccedDefs.ThreadItemPost.typeIdentifier == "app.bsky.unspecced.defs#threadItemPost",
@@ -1904,7 +1936,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedDefs.ThreadItemPost.typeIdentifier == "app.bsky.unspecced.defs#threadItemPost") && isGeneratedObject(AppBskyUnspeccedDefs.ThreadItemPost.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedDefs.ThreadItemPost.self)
             )
-
+            
             entries["app.bsky.unspecced.defs#threadItemNoUnauthenticated"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedDefs.ThreadItemNoUnauthenticated.self, label: "AppBskyUnspeccedDefs.ThreadItemNoUnauthenticated"),
                 typeIdentifierVerified: AppBskyUnspeccedDefs.ThreadItemNoUnauthenticated.typeIdentifier == "app.bsky.unspecced.defs#threadItemNoUnauthenticated",
@@ -1912,7 +1944,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedDefs.ThreadItemNoUnauthenticated.typeIdentifier == "app.bsky.unspecced.defs#threadItemNoUnauthenticated") && isGeneratedObject(AppBskyUnspeccedDefs.ThreadItemNoUnauthenticated.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedDefs.ThreadItemNoUnauthenticated.self)
             )
-
+            
             entries["app.bsky.unspecced.defs#threadItemNotFound"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedDefs.ThreadItemNotFound.self, label: "AppBskyUnspeccedDefs.ThreadItemNotFound"),
                 typeIdentifierVerified: AppBskyUnspeccedDefs.ThreadItemNotFound.typeIdentifier == "app.bsky.unspecced.defs#threadItemNotFound",
@@ -1920,7 +1952,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedDefs.ThreadItemNotFound.typeIdentifier == "app.bsky.unspecced.defs#threadItemNotFound") && isGeneratedObject(AppBskyUnspeccedDefs.ThreadItemNotFound.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedDefs.ThreadItemNotFound.self)
             )
-
+            
             entries["app.bsky.unspecced.defs#threadItemBlocked"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedDefs.ThreadItemBlocked.self, label: "AppBskyUnspeccedDefs.ThreadItemBlocked"),
                 typeIdentifierVerified: AppBskyUnspeccedDefs.ThreadItemBlocked.typeIdentifier == "app.bsky.unspecced.defs#threadItemBlocked",
@@ -1928,7 +1960,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedDefs.ThreadItemBlocked.typeIdentifier == "app.bsky.unspecced.defs#threadItemBlocked") && isGeneratedObject(AppBskyUnspeccedDefs.ThreadItemBlocked.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedDefs.ThreadItemBlocked.self)
             )
-
+            
             entries["app.bsky.unspecced.defs#ageAssuranceState"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedDefs.AgeAssuranceState.self, label: "AppBskyUnspeccedDefs.AgeAssuranceState"),
                 typeIdentifierVerified: AppBskyUnspeccedDefs.AgeAssuranceState.typeIdentifier == "app.bsky.unspecced.defs#ageAssuranceState",
@@ -1936,7 +1968,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedDefs.AgeAssuranceState.typeIdentifier == "app.bsky.unspecced.defs#ageAssuranceState") && isGeneratedObject(AppBskyUnspeccedDefs.AgeAssuranceState.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedDefs.AgeAssuranceState.self)
             )
-
+            
             entries["app.bsky.unspecced.defs#ageAssuranceEvent"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedDefs.AgeAssuranceEvent.self, label: "AppBskyUnspeccedDefs.AgeAssuranceEvent"),
                 typeIdentifierVerified: AppBskyUnspeccedDefs.AgeAssuranceEvent.typeIdentifier == "app.bsky.unspecced.defs#ageAssuranceEvent",
@@ -1944,7 +1976,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedDefs.AgeAssuranceEvent.typeIdentifier == "app.bsky.unspecced.defs#ageAssuranceEvent") && isGeneratedObject(AppBskyUnspeccedDefs.AgeAssuranceEvent.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedDefs.AgeAssuranceEvent.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereActivityRecommendations#item"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereActivityRecommendations.Item.self, label: "AppBskyUnspeccedGetAtmosphereActivityRecommendations.Item"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereActivityRecommendations.Item.typeIdentifier == "app.bsky.unspecced.getAtmosphereActivityRecommendations#item",
@@ -1952,7 +1984,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereActivityRecommendations.Item.typeIdentifier == "app.bsky.unspecced.getAtmosphereActivityRecommendations#item") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereActivityRecommendations.Item.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereActivityRecommendations.Item.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereApps#appCard"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereApps.AppCard.self, label: "AppBskyUnspeccedGetAtmosphereApps.AppCard"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereApps.AppCard.typeIdentifier == "app.bsky.unspecced.getAtmosphereApps#appCard",
@@ -1960,7 +1992,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereApps.AppCard.typeIdentifier == "app.bsky.unspecced.getAtmosphereApps#appCard") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereApps.AppCard.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereApps.AppCard.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereExploreArticleRecommendations#article"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereExploreArticleRecommendations.Article.self, label: "AppBskyUnspeccedGetAtmosphereExploreArticleRecommendations.Article"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereExploreArticleRecommendations.Article.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreArticleRecommendations#article",
@@ -1968,7 +2000,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereExploreArticleRecommendations.Article.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreArticleRecommendations#article") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreArticleRecommendations.Article.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereExploreArticleRecommendations.Article.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereExploreGalleryRecommendations#gallery"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Gallery.self, label: "AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Gallery"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Gallery.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreGalleryRecommendations#gallery",
@@ -1976,7 +2008,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Gallery.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreGalleryRecommendations#gallery") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Gallery.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Gallery.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereExploreTab#articleList"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereExploreTab.ArticleList.self, label: "AppBskyUnspeccedGetAtmosphereExploreTab.ArticleList"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereExploreTab.ArticleList.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#articleList",
@@ -1984,7 +2016,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereExploreTab.ArticleList.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#articleList") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.ArticleList.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereExploreTab.ArticleList.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereExploreTab#publicationList"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereExploreTab.PublicationList.self, label: "AppBskyUnspeccedGetAtmosphereExploreTab.PublicationList"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereExploreTab.PublicationList.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#publicationList",
@@ -1992,9 +2024,11 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereExploreTab.PublicationList.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#publicationList") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.PublicationList.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereExploreTab.PublicationList.self)
             )
+            
         }
-
+        
         private static func registerChunk9(into entries: inout [String: Entry]) {
+            
             entries["app.bsky.unspecced.getAtmosphereExploreTab#galleryList"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereExploreTab.GalleryList.self, label: "AppBskyUnspeccedGetAtmosphereExploreTab.GalleryList"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereExploreTab.GalleryList.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#galleryList",
@@ -2002,7 +2036,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereExploreTab.GalleryList.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#galleryList") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.GalleryList.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereExploreTab.GalleryList.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereExploreTab#livestreamList"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamList.self, label: "AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamList"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamList.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#livestreamList",
@@ -2010,7 +2044,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamList.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#livestreamList") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamList.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamList.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereExploreTab#articleItem"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereExploreTab.ArticleItem.self, label: "AppBskyUnspeccedGetAtmosphereExploreTab.ArticleItem"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereExploreTab.ArticleItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#articleItem",
@@ -2018,7 +2052,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereExploreTab.ArticleItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#articleItem") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.ArticleItem.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereExploreTab.ArticleItem.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereExploreTab#publicationItem"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereExploreTab.PublicationItem.self, label: "AppBskyUnspeccedGetAtmosphereExploreTab.PublicationItem"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereExploreTab.PublicationItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#publicationItem",
@@ -2026,7 +2060,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereExploreTab.PublicationItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#publicationItem") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.PublicationItem.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereExploreTab.PublicationItem.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereExploreTab#galleryItem"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereExploreTab.GalleryItem.self, label: "AppBskyUnspeccedGetAtmosphereExploreTab.GalleryItem"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereExploreTab.GalleryItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#galleryItem",
@@ -2034,7 +2068,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereExploreTab.GalleryItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#galleryItem") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.GalleryItem.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereExploreTab.GalleryItem.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereExploreTab#livestreamItem"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamItem.self, label: "AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamItem"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#livestreamItem",
@@ -2042,7 +2076,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#livestreamItem") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamItem.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereExploreTab.LivestreamItem.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereExploreTab#announcementBanner"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereExploreTab.AnnouncementBanner.self, label: "AppBskyUnspeccedGetAtmosphereExploreTab.AnnouncementBanner"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereExploreTab.AnnouncementBanner.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#announcementBanner",
@@ -2050,7 +2084,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereExploreTab.AnnouncementBanner.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#announcementBanner") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.AnnouncementBanner.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereExploreTab.AnnouncementBanner.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereExploreTab#appCard"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereExploreTab.AppCard.self, label: "AppBskyUnspeccedGetAtmosphereExploreTab.AppCard"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereExploreTab.AppCard.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#appCard",
@@ -2058,7 +2092,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereExploreTab.AppCard.typeIdentifier == "app.bsky.unspecced.getAtmosphereExploreTab#appCard") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereExploreTab.AppCard.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereExploreTab.AppCard.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereRecommendedActivity#item"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereRecommendedActivity.Item.self, label: "AppBskyUnspeccedGetAtmosphereRecommendedActivity.Item"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereRecommendedActivity.Item.typeIdentifier == "app.bsky.unspecced.getAtmosphereRecommendedActivity#item",
@@ -2066,7 +2100,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereRecommendedActivity.Item.typeIdentifier == "app.bsky.unspecced.getAtmosphereRecommendedActivity#item") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereRecommendedActivity.Item.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereRecommendedActivity.Item.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereRecordViews#recordRef"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereRecordViews.RecordRef.self, label: "AppBskyUnspeccedGetAtmosphereRecordViews.RecordRef"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereRecordViews.RecordRef.typeIdentifier == "app.bsky.unspecced.getAtmosphereRecordViews#recordRef",
@@ -2074,7 +2108,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereRecordViews.RecordRef.typeIdentifier == "app.bsky.unspecced.getAtmosphereRecordViews#recordRef") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereRecordViews.RecordRef.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereRecordViews.RecordRef.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereRecordViews#recordView"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereRecordViews.RecordView.self, label: "AppBskyUnspeccedGetAtmosphereRecordViews.RecordView"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereRecordViews.RecordView.typeIdentifier == "app.bsky.unspecced.getAtmosphereRecordViews#recordView",
@@ -2082,7 +2116,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereRecordViews.RecordView.typeIdentifier == "app.bsky.unspecced.getAtmosphereRecordViews#recordView") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereRecordViews.RecordView.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereRecordViews.RecordView.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereTimeline#activityRecord"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord.self, label: "AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityRecord",
@@ -2090,7 +2124,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityRecord") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereTimeline#viewerState"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimeline.ViewerState.self, label: "AppBskyUnspeccedGetAtmosphereTimeline.ViewerState"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimeline.ViewerState.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#viewerState",
@@ -2098,7 +2132,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimeline.ViewerState.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#viewerState") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ViewerState.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimeline.ViewerState.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereTimeline#activityItem"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem.self, label: "AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityItem",
@@ -2106,7 +2140,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityItem") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereTimeline#activityActorGroup"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup.self, label: "AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityActorGroup",
@@ -2114,7 +2148,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityActorGroup") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereTimeline#activitySubject"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject.self, label: "AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activitySubject",
@@ -2122,7 +2156,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activitySubject") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereTimeline#activityGroupItem"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem.self, label: "AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityGroupItem",
@@ -2130,7 +2164,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityGroupItem") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereTimeline#activityRelatedGroup"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup.self, label: "AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityRelatedGroup",
@@ -2138,7 +2172,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityRelatedGroup") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereTimeline#activitySubjectGroup"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup.self, label: "AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activitySubjectGroup",
@@ -2146,7 +2180,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activitySubjectGroup") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereTimelineV2#activityItem"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem.self, label: "AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityItem",
@@ -2154,7 +2188,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityItem") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereTimelineV2#activityItemRelatedActivity"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItemRelatedActivity.self, label: "AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItemRelatedActivity"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItemRelatedActivity.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityItemRelatedActivity",
@@ -2162,7 +2196,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItemRelatedActivity.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityItemRelatedActivity") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItemRelatedActivity.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItemRelatedActivity.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereTimelineV2#activitySubject"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubject.self, label: "AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubject"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubject.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubject",
@@ -2170,7 +2204,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubject.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubject") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubject.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubject.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroup"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroup.self, label: "AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroup"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroup",
@@ -2178,7 +2212,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroup") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroup.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroup.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroupItem"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroupItem.self, label: "AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroupItem"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroupItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroupItem",
@@ -2186,7 +2220,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroupItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroupItem") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroupItem.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroupItem.self)
             )
-
+            
             entries["app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroup"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroup.self, label: "AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroup"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroup",
@@ -2194,9 +2228,11 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroup") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroup.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroup.self)
             )
+            
         }
-
+        
         private static func registerChunk10(into entries: inout [String: Entry]) {
+            
             entries["app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroupItem"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroupItem.self, label: "AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroupItem"),
                 typeIdentifierVerified: AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroupItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroupItem",
@@ -2204,7 +2240,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroupItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroupItem") && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroupItem.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroupItem.self)
             )
-
+            
             entries["app.bsky.unspecced.getConfig#liveNowConfig"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetConfig.LiveNowConfig.self, label: "AppBskyUnspeccedGetConfig.LiveNowConfig"),
                 typeIdentifierVerified: AppBskyUnspeccedGetConfig.LiveNowConfig.typeIdentifier == "app.bsky.unspecced.getConfig#liveNowConfig",
@@ -2212,7 +2248,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetConfig.LiveNowConfig.typeIdentifier == "app.bsky.unspecced.getConfig#liveNowConfig") && isGeneratedObject(AppBskyUnspeccedGetConfig.LiveNowConfig.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetConfig.LiveNowConfig.self)
             )
-
+            
             entries["app.bsky.unspecced.getPostThreadOtherV2#threadItem"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetPostThreadOtherV2.ThreadItem.self, label: "AppBskyUnspeccedGetPostThreadOtherV2.ThreadItem"),
                 typeIdentifierVerified: AppBskyUnspeccedGetPostThreadOtherV2.ThreadItem.typeIdentifier == "app.bsky.unspecced.getPostThreadOtherV2#threadItem",
@@ -2220,7 +2256,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetPostThreadOtherV2.ThreadItem.typeIdentifier == "app.bsky.unspecced.getPostThreadOtherV2#threadItem") && isGeneratedObject(AppBskyUnspeccedGetPostThreadOtherV2.ThreadItem.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetPostThreadOtherV2.ThreadItem.self)
             )
-
+            
             entries["app.bsky.unspecced.getPostThreadV2#threadItem"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetPostThreadV2.ThreadItem.self, label: "AppBskyUnspeccedGetPostThreadV2.ThreadItem"),
                 typeIdentifierVerified: AppBskyUnspeccedGetPostThreadV2.ThreadItem.typeIdentifier == "app.bsky.unspecced.getPostThreadV2#threadItem",
@@ -2228,7 +2264,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetPostThreadV2.ThreadItem.typeIdentifier == "app.bsky.unspecced.getPostThreadV2#threadItem") && isGeneratedObject(AppBskyUnspeccedGetPostThreadV2.ThreadItem.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetPostThreadV2.ThreadItem.self)
             )
-
+            
             entries["app.bsky.unspecced.getTaggedSuggestions#suggestion"] = Entry(
                 decoders: typedDecoders(AppBskyUnspeccedGetTaggedSuggestions.Suggestion.self, label: "AppBskyUnspeccedGetTaggedSuggestions.Suggestion"),
                 typeIdentifierVerified: AppBskyUnspeccedGetTaggedSuggestions.Suggestion.typeIdentifier == "app.bsky.unspecced.getTaggedSuggestions#suggestion",
@@ -2236,7 +2272,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyUnspeccedGetTaggedSuggestions.Suggestion.typeIdentifier == "app.bsky.unspecced.getTaggedSuggestions#suggestion") && isGeneratedObject(AppBskyUnspeccedGetTaggedSuggestions.Suggestion.self),
                 registeredType: ObjectIdentifier(AppBskyUnspeccedGetTaggedSuggestions.Suggestion.self)
             )
-
+            
             entries["app.bsky.video.defs#jobStatus"] = Entry(
                 decoders: typedDecoders(AppBskyVideoDefs.JobStatus.self, label: "AppBskyVideoDefs.JobStatus"),
                 typeIdentifierVerified: AppBskyVideoDefs.JobStatus.typeIdentifier == "app.bsky.video.defs#jobStatus",
@@ -2244,7 +2280,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (AppBskyVideoDefs.JobStatus.typeIdentifier == "app.bsky.video.defs#jobStatus") && isGeneratedObject(AppBskyVideoDefs.JobStatus.self),
                 registeredType: ObjectIdentifier(AppBskyVideoDefs.JobStatus.self)
             )
-
+            
             entries["chat.bsky.actor.declaration"] = Entry(
                 decoders: typedDecoders(ChatBskyActorDeclaration.self, label: "ChatBskyActorDeclaration"),
                 typeIdentifierVerified: ChatBskyActorDeclaration.typeIdentifier == "chat.bsky.actor.declaration",
@@ -2252,7 +2288,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyActorDeclaration.typeIdentifier == "chat.bsky.actor.declaration") && isGeneratedObject(ChatBskyActorDeclaration.self),
                 registeredType: ObjectIdentifier(ChatBskyActorDeclaration.self)
             )
-
+            
             entries["chat.bsky.actor.defs#profileViewBasic"] = Entry(
                 decoders: typedDecoders(ChatBskyActorDefs.ProfileViewBasic.self, label: "ChatBskyActorDefs.ProfileViewBasic"),
                 typeIdentifierVerified: ChatBskyActorDefs.ProfileViewBasic.typeIdentifier == "chat.bsky.actor.defs#profileViewBasic",
@@ -2260,7 +2296,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyActorDefs.ProfileViewBasic.typeIdentifier == "chat.bsky.actor.defs#profileViewBasic") && isGeneratedObject(ChatBskyActorDefs.ProfileViewBasic.self),
                 registeredType: ObjectIdentifier(ChatBskyActorDefs.ProfileViewBasic.self)
             )
-
+            
             entries["chat.bsky.actor.defs#directConvoMember"] = Entry(
                 decoders: typedDecoders(ChatBskyActorDefs.DirectConvoMember.self, label: "ChatBskyActorDefs.DirectConvoMember"),
                 typeIdentifierVerified: ChatBskyActorDefs.DirectConvoMember.typeIdentifier == "chat.bsky.actor.defs#directConvoMember",
@@ -2268,7 +2304,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyActorDefs.DirectConvoMember.typeIdentifier == "chat.bsky.actor.defs#directConvoMember") && isGeneratedObject(ChatBskyActorDefs.DirectConvoMember.self),
                 registeredType: ObjectIdentifier(ChatBskyActorDefs.DirectConvoMember.self)
             )
-
+            
             entries["chat.bsky.actor.defs#groupConvoMember"] = Entry(
                 decoders: typedDecoders(ChatBskyActorDefs.GroupConvoMember.self, label: "ChatBskyActorDefs.GroupConvoMember"),
                 typeIdentifierVerified: ChatBskyActorDefs.GroupConvoMember.typeIdentifier == "chat.bsky.actor.defs#groupConvoMember",
@@ -2276,7 +2312,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyActorDefs.GroupConvoMember.typeIdentifier == "chat.bsky.actor.defs#groupConvoMember") && isGeneratedObject(ChatBskyActorDefs.GroupConvoMember.self),
                 registeredType: ObjectIdentifier(ChatBskyActorDefs.GroupConvoMember.self)
             )
-
+            
             entries["chat.bsky.actor.defs#pastGroupConvoMember"] = Entry(
                 decoders: typedDecoders(ChatBskyActorDefs.PastGroupConvoMember.self, label: "ChatBskyActorDefs.PastGroupConvoMember"),
                 typeIdentifierVerified: ChatBskyActorDefs.PastGroupConvoMember.typeIdentifier == "chat.bsky.actor.defs#pastGroupConvoMember",
@@ -2284,7 +2320,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyActorDefs.PastGroupConvoMember.typeIdentifier == "chat.bsky.actor.defs#pastGroupConvoMember") && isGeneratedObject(ChatBskyActorDefs.PastGroupConvoMember.self),
                 registeredType: ObjectIdentifier(ChatBskyActorDefs.PastGroupConvoMember.self)
             )
-
+            
             entries["chat.bsky.convo.defs#convoRef"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.ConvoRef.self, label: "ChatBskyConvoDefs.ConvoRef"),
                 typeIdentifierVerified: ChatBskyConvoDefs.ConvoRef.typeIdentifier == "chat.bsky.convo.defs#convoRef",
@@ -2292,7 +2328,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.ConvoRef.typeIdentifier == "chat.bsky.convo.defs#convoRef") && isGeneratedObject(ChatBskyConvoDefs.ConvoRef.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.ConvoRef.self)
             )
-
+            
             entries["chat.bsky.convo.defs#messageRef"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.MessageRef.self, label: "ChatBskyConvoDefs.MessageRef"),
                 typeIdentifierVerified: ChatBskyConvoDefs.MessageRef.typeIdentifier == "chat.bsky.convo.defs#messageRef",
@@ -2300,7 +2336,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.MessageRef.typeIdentifier == "chat.bsky.convo.defs#messageRef") && isGeneratedObject(ChatBskyConvoDefs.MessageRef.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.MessageRef.self)
             )
-
+            
             entries["chat.bsky.convo.defs#messageInput"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.MessageInput.self, label: "ChatBskyConvoDefs.MessageInput"),
                 typeIdentifierVerified: ChatBskyConvoDefs.MessageInput.typeIdentifier == "chat.bsky.convo.defs#messageInput",
@@ -2308,7 +2344,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.MessageInput.typeIdentifier == "chat.bsky.convo.defs#messageInput") && isGeneratedObject(ChatBskyConvoDefs.MessageInput.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.MessageInput.self)
             )
-
+            
             entries["chat.bsky.convo.defs#replyRef"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.ReplyRef.self, label: "ChatBskyConvoDefs.ReplyRef"),
                 typeIdentifierVerified: ChatBskyConvoDefs.ReplyRef.typeIdentifier == "chat.bsky.convo.defs#replyRef",
@@ -2316,7 +2352,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.ReplyRef.typeIdentifier == "chat.bsky.convo.defs#replyRef") && isGeneratedObject(ChatBskyConvoDefs.ReplyRef.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.ReplyRef.self)
             )
-
+            
             entries["chat.bsky.convo.defs#messageView"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.MessageView.self, label: "ChatBskyConvoDefs.MessageView"),
                 typeIdentifierVerified: ChatBskyConvoDefs.MessageView.typeIdentifier == "chat.bsky.convo.defs#messageView",
@@ -2324,7 +2360,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.MessageView.typeIdentifier == "chat.bsky.convo.defs#messageView") && isGeneratedObject(ChatBskyConvoDefs.MessageView.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.MessageView.self)
             )
-
+            
             entries["chat.bsky.convo.defs#systemMessageReferredUser"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.SystemMessageReferredUser.self, label: "ChatBskyConvoDefs.SystemMessageReferredUser"),
                 typeIdentifierVerified: ChatBskyConvoDefs.SystemMessageReferredUser.typeIdentifier == "chat.bsky.convo.defs#systemMessageReferredUser",
@@ -2332,7 +2368,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.SystemMessageReferredUser.typeIdentifier == "chat.bsky.convo.defs#systemMessageReferredUser") && isGeneratedObject(ChatBskyConvoDefs.SystemMessageReferredUser.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.SystemMessageReferredUser.self)
             )
-
+            
             entries["chat.bsky.convo.defs#systemMessageView"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.SystemMessageView.self, label: "ChatBskyConvoDefs.SystemMessageView"),
                 typeIdentifierVerified: ChatBskyConvoDefs.SystemMessageView.typeIdentifier == "chat.bsky.convo.defs#systemMessageView",
@@ -2340,7 +2376,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.SystemMessageView.typeIdentifier == "chat.bsky.convo.defs#systemMessageView") && isGeneratedObject(ChatBskyConvoDefs.SystemMessageView.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.SystemMessageView.self)
             )
-
+            
             entries["chat.bsky.convo.defs#systemMessageDataAddMember"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.SystemMessageDataAddMember.self, label: "ChatBskyConvoDefs.SystemMessageDataAddMember"),
                 typeIdentifierVerified: ChatBskyConvoDefs.SystemMessageDataAddMember.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataAddMember",
@@ -2348,7 +2384,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.SystemMessageDataAddMember.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataAddMember") && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataAddMember.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.SystemMessageDataAddMember.self)
             )
-
+            
             entries["chat.bsky.convo.defs#systemMessageDataRemoveMember"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.SystemMessageDataRemoveMember.self, label: "ChatBskyConvoDefs.SystemMessageDataRemoveMember"),
                 typeIdentifierVerified: ChatBskyConvoDefs.SystemMessageDataRemoveMember.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataRemoveMember",
@@ -2356,7 +2392,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.SystemMessageDataRemoveMember.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataRemoveMember") && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataRemoveMember.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.SystemMessageDataRemoveMember.self)
             )
-
+            
             entries["chat.bsky.convo.defs#systemMessageDataMemberJoin"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.SystemMessageDataMemberJoin.self, label: "ChatBskyConvoDefs.SystemMessageDataMemberJoin"),
                 typeIdentifierVerified: ChatBskyConvoDefs.SystemMessageDataMemberJoin.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataMemberJoin",
@@ -2364,7 +2400,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.SystemMessageDataMemberJoin.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataMemberJoin") && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataMemberJoin.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.SystemMessageDataMemberJoin.self)
             )
-
+            
             entries["chat.bsky.convo.defs#systemMessageDataMemberLeave"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.SystemMessageDataMemberLeave.self, label: "ChatBskyConvoDefs.SystemMessageDataMemberLeave"),
                 typeIdentifierVerified: ChatBskyConvoDefs.SystemMessageDataMemberLeave.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataMemberLeave",
@@ -2372,7 +2408,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.SystemMessageDataMemberLeave.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataMemberLeave") && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataMemberLeave.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.SystemMessageDataMemberLeave.self)
             )
-
+            
             entries["chat.bsky.convo.defs#systemMessageDataLockConvo"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.SystemMessageDataLockConvo.self, label: "ChatBskyConvoDefs.SystemMessageDataLockConvo"),
                 typeIdentifierVerified: ChatBskyConvoDefs.SystemMessageDataLockConvo.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataLockConvo",
@@ -2380,7 +2416,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.SystemMessageDataLockConvo.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataLockConvo") && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataLockConvo.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.SystemMessageDataLockConvo.self)
             )
-
+            
             entries["chat.bsky.convo.defs#systemMessageDataUnlockConvo"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.SystemMessageDataUnlockConvo.self, label: "ChatBskyConvoDefs.SystemMessageDataUnlockConvo"),
                 typeIdentifierVerified: ChatBskyConvoDefs.SystemMessageDataUnlockConvo.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataUnlockConvo",
@@ -2388,7 +2424,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.SystemMessageDataUnlockConvo.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataUnlockConvo") && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataUnlockConvo.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.SystemMessageDataUnlockConvo.self)
             )
-
+            
             entries["chat.bsky.convo.defs#systemMessageDataLockConvoPermanently"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.SystemMessageDataLockConvoPermanently.self, label: "ChatBskyConvoDefs.SystemMessageDataLockConvoPermanently"),
                 typeIdentifierVerified: ChatBskyConvoDefs.SystemMessageDataLockConvoPermanently.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataLockConvoPermanently",
@@ -2396,9 +2432,11 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.SystemMessageDataLockConvoPermanently.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataLockConvoPermanently") && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataLockConvoPermanently.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.SystemMessageDataLockConvoPermanently.self)
             )
+            
         }
-
+        
         private static func registerChunk11(into entries: inout [String: Entry]) {
+            
             entries["chat.bsky.convo.defs#systemMessageDataEditGroup"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.SystemMessageDataEditGroup.self, label: "ChatBskyConvoDefs.SystemMessageDataEditGroup"),
                 typeIdentifierVerified: ChatBskyConvoDefs.SystemMessageDataEditGroup.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataEditGroup",
@@ -2406,7 +2444,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.SystemMessageDataEditGroup.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataEditGroup") && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataEditGroup.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.SystemMessageDataEditGroup.self)
             )
-
+            
             entries["chat.bsky.convo.defs#systemMessageDataCreateJoinLink"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.SystemMessageDataCreateJoinLink.self, label: "ChatBskyConvoDefs.SystemMessageDataCreateJoinLink"),
                 typeIdentifierVerified: ChatBskyConvoDefs.SystemMessageDataCreateJoinLink.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataCreateJoinLink",
@@ -2414,7 +2452,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.SystemMessageDataCreateJoinLink.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataCreateJoinLink") && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataCreateJoinLink.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.SystemMessageDataCreateJoinLink.self)
             )
-
+            
             entries["chat.bsky.convo.defs#systemMessageDataEditJoinLink"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.SystemMessageDataEditJoinLink.self, label: "ChatBskyConvoDefs.SystemMessageDataEditJoinLink"),
                 typeIdentifierVerified: ChatBskyConvoDefs.SystemMessageDataEditJoinLink.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataEditJoinLink",
@@ -2422,7 +2460,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.SystemMessageDataEditJoinLink.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataEditJoinLink") && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataEditJoinLink.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.SystemMessageDataEditJoinLink.self)
             )
-
+            
             entries["chat.bsky.convo.defs#systemMessageDataEnableJoinLink"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.SystemMessageDataEnableJoinLink.self, label: "ChatBskyConvoDefs.SystemMessageDataEnableJoinLink"),
                 typeIdentifierVerified: ChatBskyConvoDefs.SystemMessageDataEnableJoinLink.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataEnableJoinLink",
@@ -2430,7 +2468,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.SystemMessageDataEnableJoinLink.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataEnableJoinLink") && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataEnableJoinLink.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.SystemMessageDataEnableJoinLink.self)
             )
-
+            
             entries["chat.bsky.convo.defs#systemMessageDataDisableJoinLink"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.SystemMessageDataDisableJoinLink.self, label: "ChatBskyConvoDefs.SystemMessageDataDisableJoinLink"),
                 typeIdentifierVerified: ChatBskyConvoDefs.SystemMessageDataDisableJoinLink.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataDisableJoinLink",
@@ -2438,7 +2476,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.SystemMessageDataDisableJoinLink.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataDisableJoinLink") && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataDisableJoinLink.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.SystemMessageDataDisableJoinLink.self)
             )
-
+            
             entries["chat.bsky.convo.defs#deletedMessageView"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.DeletedMessageView.self, label: "ChatBskyConvoDefs.DeletedMessageView"),
                 typeIdentifierVerified: ChatBskyConvoDefs.DeletedMessageView.typeIdentifier == "chat.bsky.convo.defs#deletedMessageView",
@@ -2446,7 +2484,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.DeletedMessageView.typeIdentifier == "chat.bsky.convo.defs#deletedMessageView") && isGeneratedObject(ChatBskyConvoDefs.DeletedMessageView.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.DeletedMessageView.self)
             )
-
+            
             entries["chat.bsky.convo.defs#messageBeforeUserJoinedGroupView"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.MessageBeforeUserJoinedGroupView.self, label: "ChatBskyConvoDefs.MessageBeforeUserJoinedGroupView"),
                 typeIdentifierVerified: ChatBskyConvoDefs.MessageBeforeUserJoinedGroupView.typeIdentifier == "chat.bsky.convo.defs#messageBeforeUserJoinedGroupView",
@@ -2454,7 +2492,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.MessageBeforeUserJoinedGroupView.typeIdentifier == "chat.bsky.convo.defs#messageBeforeUserJoinedGroupView") && isGeneratedObject(ChatBskyConvoDefs.MessageBeforeUserJoinedGroupView.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.MessageBeforeUserJoinedGroupView.self)
             )
-
+            
             entries["chat.bsky.convo.defs#messageViewSender"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.MessageViewSender.self, label: "ChatBskyConvoDefs.MessageViewSender"),
                 typeIdentifierVerified: ChatBskyConvoDefs.MessageViewSender.typeIdentifier == "chat.bsky.convo.defs#messageViewSender",
@@ -2462,7 +2500,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.MessageViewSender.typeIdentifier == "chat.bsky.convo.defs#messageViewSender") && isGeneratedObject(ChatBskyConvoDefs.MessageViewSender.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.MessageViewSender.self)
             )
-
+            
             entries["chat.bsky.convo.defs#reactionView"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.ReactionView.self, label: "ChatBskyConvoDefs.ReactionView"),
                 typeIdentifierVerified: ChatBskyConvoDefs.ReactionView.typeIdentifier == "chat.bsky.convo.defs#reactionView",
@@ -2470,7 +2508,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.ReactionView.typeIdentifier == "chat.bsky.convo.defs#reactionView") && isGeneratedObject(ChatBskyConvoDefs.ReactionView.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.ReactionView.self)
             )
-
+            
             entries["chat.bsky.convo.defs#reactionViewSender"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.ReactionViewSender.self, label: "ChatBskyConvoDefs.ReactionViewSender"),
                 typeIdentifierVerified: ChatBskyConvoDefs.ReactionViewSender.typeIdentifier == "chat.bsky.convo.defs#reactionViewSender",
@@ -2478,7 +2516,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.ReactionViewSender.typeIdentifier == "chat.bsky.convo.defs#reactionViewSender") && isGeneratedObject(ChatBskyConvoDefs.ReactionViewSender.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.ReactionViewSender.self)
             )
-
+            
             entries["chat.bsky.convo.defs#messageAndReactionView"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.MessageAndReactionView.self, label: "ChatBskyConvoDefs.MessageAndReactionView"),
                 typeIdentifierVerified: ChatBskyConvoDefs.MessageAndReactionView.typeIdentifier == "chat.bsky.convo.defs#messageAndReactionView",
@@ -2486,7 +2524,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.MessageAndReactionView.typeIdentifier == "chat.bsky.convo.defs#messageAndReactionView") && isGeneratedObject(ChatBskyConvoDefs.MessageAndReactionView.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.MessageAndReactionView.self)
             )
-
+            
             entries["chat.bsky.convo.defs#convoView"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.ConvoView.self, label: "ChatBskyConvoDefs.ConvoView"),
                 typeIdentifierVerified: ChatBskyConvoDefs.ConvoView.typeIdentifier == "chat.bsky.convo.defs#convoView",
@@ -2494,7 +2532,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.ConvoView.typeIdentifier == "chat.bsky.convo.defs#convoView") && isGeneratedObject(ChatBskyConvoDefs.ConvoView.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.ConvoView.self)
             )
-
+            
             entries["chat.bsky.convo.defs#directConvo"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.DirectConvo.self, label: "ChatBskyConvoDefs.DirectConvo"),
                 typeIdentifierVerified: ChatBskyConvoDefs.DirectConvo.typeIdentifier == "chat.bsky.convo.defs#directConvo",
@@ -2502,7 +2540,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.DirectConvo.typeIdentifier == "chat.bsky.convo.defs#directConvo") && isGeneratedObject(ChatBskyConvoDefs.DirectConvo.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.DirectConvo.self)
             )
-
+            
             entries["chat.bsky.convo.defs#groupConvo"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.GroupConvo.self, label: "ChatBskyConvoDefs.GroupConvo"),
                 typeIdentifierVerified: ChatBskyConvoDefs.GroupConvo.typeIdentifier == "chat.bsky.convo.defs#groupConvo",
@@ -2510,7 +2548,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.GroupConvo.typeIdentifier == "chat.bsky.convo.defs#groupConvo") && isGeneratedObject(ChatBskyConvoDefs.GroupConvo.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.GroupConvo.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logBeginConvo"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogBeginConvo.self, label: "ChatBskyConvoDefs.LogBeginConvo"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogBeginConvo.typeIdentifier == "chat.bsky.convo.defs#logBeginConvo",
@@ -2518,7 +2556,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogBeginConvo.typeIdentifier == "chat.bsky.convo.defs#logBeginConvo") && isGeneratedObject(ChatBskyConvoDefs.LogBeginConvo.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogBeginConvo.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logAcceptConvo"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogAcceptConvo.self, label: "ChatBskyConvoDefs.LogAcceptConvo"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogAcceptConvo.typeIdentifier == "chat.bsky.convo.defs#logAcceptConvo",
@@ -2526,7 +2564,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogAcceptConvo.typeIdentifier == "chat.bsky.convo.defs#logAcceptConvo") && isGeneratedObject(ChatBskyConvoDefs.LogAcceptConvo.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogAcceptConvo.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logLeaveConvo"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogLeaveConvo.self, label: "ChatBskyConvoDefs.LogLeaveConvo"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogLeaveConvo.typeIdentifier == "chat.bsky.convo.defs#logLeaveConvo",
@@ -2534,7 +2572,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogLeaveConvo.typeIdentifier == "chat.bsky.convo.defs#logLeaveConvo") && isGeneratedObject(ChatBskyConvoDefs.LogLeaveConvo.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogLeaveConvo.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logMuteConvo"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogMuteConvo.self, label: "ChatBskyConvoDefs.LogMuteConvo"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogMuteConvo.typeIdentifier == "chat.bsky.convo.defs#logMuteConvo",
@@ -2542,7 +2580,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogMuteConvo.typeIdentifier == "chat.bsky.convo.defs#logMuteConvo") && isGeneratedObject(ChatBskyConvoDefs.LogMuteConvo.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogMuteConvo.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logUnmuteConvo"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogUnmuteConvo.self, label: "ChatBskyConvoDefs.LogUnmuteConvo"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogUnmuteConvo.typeIdentifier == "chat.bsky.convo.defs#logUnmuteConvo",
@@ -2550,7 +2588,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogUnmuteConvo.typeIdentifier == "chat.bsky.convo.defs#logUnmuteConvo") && isGeneratedObject(ChatBskyConvoDefs.LogUnmuteConvo.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogUnmuteConvo.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logCreateMessage"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogCreateMessage.self, label: "ChatBskyConvoDefs.LogCreateMessage"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogCreateMessage.typeIdentifier == "chat.bsky.convo.defs#logCreateMessage",
@@ -2558,7 +2596,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogCreateMessage.typeIdentifier == "chat.bsky.convo.defs#logCreateMessage") && isGeneratedObject(ChatBskyConvoDefs.LogCreateMessage.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogCreateMessage.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logDeleteMessage"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogDeleteMessage.self, label: "ChatBskyConvoDefs.LogDeleteMessage"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogDeleteMessage.typeIdentifier == "chat.bsky.convo.defs#logDeleteMessage",
@@ -2566,7 +2604,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogDeleteMessage.typeIdentifier == "chat.bsky.convo.defs#logDeleteMessage") && isGeneratedObject(ChatBskyConvoDefs.LogDeleteMessage.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogDeleteMessage.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logReadMessage"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogReadMessage.self, label: "ChatBskyConvoDefs.LogReadMessage"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogReadMessage.typeIdentifier == "chat.bsky.convo.defs#logReadMessage",
@@ -2574,7 +2612,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogReadMessage.typeIdentifier == "chat.bsky.convo.defs#logReadMessage") && isGeneratedObject(ChatBskyConvoDefs.LogReadMessage.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogReadMessage.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logAddReaction"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogAddReaction.self, label: "ChatBskyConvoDefs.LogAddReaction"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogAddReaction.typeIdentifier == "chat.bsky.convo.defs#logAddReaction",
@@ -2582,7 +2620,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogAddReaction.typeIdentifier == "chat.bsky.convo.defs#logAddReaction") && isGeneratedObject(ChatBskyConvoDefs.LogAddReaction.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogAddReaction.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logRemoveReaction"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogRemoveReaction.self, label: "ChatBskyConvoDefs.LogRemoveReaction"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogRemoveReaction.typeIdentifier == "chat.bsky.convo.defs#logRemoveReaction",
@@ -2590,7 +2628,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogRemoveReaction.typeIdentifier == "chat.bsky.convo.defs#logRemoveReaction") && isGeneratedObject(ChatBskyConvoDefs.LogRemoveReaction.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogRemoveReaction.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logReadConvo"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogReadConvo.self, label: "ChatBskyConvoDefs.LogReadConvo"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogReadConvo.typeIdentifier == "chat.bsky.convo.defs#logReadConvo",
@@ -2598,9 +2636,11 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogReadConvo.typeIdentifier == "chat.bsky.convo.defs#logReadConvo") && isGeneratedObject(ChatBskyConvoDefs.LogReadConvo.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogReadConvo.self)
             )
+            
         }
-
+        
         private static func registerChunk12(into entries: inout [String: Entry]) {
+            
             entries["chat.bsky.convo.defs#logAddMember"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogAddMember.self, label: "ChatBskyConvoDefs.LogAddMember"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogAddMember.typeIdentifier == "chat.bsky.convo.defs#logAddMember",
@@ -2608,7 +2648,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogAddMember.typeIdentifier == "chat.bsky.convo.defs#logAddMember") && isGeneratedObject(ChatBskyConvoDefs.LogAddMember.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogAddMember.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logRemoveMember"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogRemoveMember.self, label: "ChatBskyConvoDefs.LogRemoveMember"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogRemoveMember.typeIdentifier == "chat.bsky.convo.defs#logRemoveMember",
@@ -2616,7 +2656,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogRemoveMember.typeIdentifier == "chat.bsky.convo.defs#logRemoveMember") && isGeneratedObject(ChatBskyConvoDefs.LogRemoveMember.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogRemoveMember.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logMemberJoin"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogMemberJoin.self, label: "ChatBskyConvoDefs.LogMemberJoin"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogMemberJoin.typeIdentifier == "chat.bsky.convo.defs#logMemberJoin",
@@ -2624,7 +2664,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogMemberJoin.typeIdentifier == "chat.bsky.convo.defs#logMemberJoin") && isGeneratedObject(ChatBskyConvoDefs.LogMemberJoin.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogMemberJoin.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logMemberLeave"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogMemberLeave.self, label: "ChatBskyConvoDefs.LogMemberLeave"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogMemberLeave.typeIdentifier == "chat.bsky.convo.defs#logMemberLeave",
@@ -2632,7 +2672,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogMemberLeave.typeIdentifier == "chat.bsky.convo.defs#logMemberLeave") && isGeneratedObject(ChatBskyConvoDefs.LogMemberLeave.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogMemberLeave.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logLockConvo"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogLockConvo.self, label: "ChatBskyConvoDefs.LogLockConvo"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogLockConvo.typeIdentifier == "chat.bsky.convo.defs#logLockConvo",
@@ -2640,7 +2680,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogLockConvo.typeIdentifier == "chat.bsky.convo.defs#logLockConvo") && isGeneratedObject(ChatBskyConvoDefs.LogLockConvo.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogLockConvo.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logUnlockConvo"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogUnlockConvo.self, label: "ChatBskyConvoDefs.LogUnlockConvo"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogUnlockConvo.typeIdentifier == "chat.bsky.convo.defs#logUnlockConvo",
@@ -2648,7 +2688,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogUnlockConvo.typeIdentifier == "chat.bsky.convo.defs#logUnlockConvo") && isGeneratedObject(ChatBskyConvoDefs.LogUnlockConvo.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogUnlockConvo.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logLockConvoPermanently"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogLockConvoPermanently.self, label: "ChatBskyConvoDefs.LogLockConvoPermanently"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogLockConvoPermanently.typeIdentifier == "chat.bsky.convo.defs#logLockConvoPermanently",
@@ -2656,7 +2696,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogLockConvoPermanently.typeIdentifier == "chat.bsky.convo.defs#logLockConvoPermanently") && isGeneratedObject(ChatBskyConvoDefs.LogLockConvoPermanently.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogLockConvoPermanently.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logEditGroup"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogEditGroup.self, label: "ChatBskyConvoDefs.LogEditGroup"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogEditGroup.typeIdentifier == "chat.bsky.convo.defs#logEditGroup",
@@ -2664,7 +2704,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogEditGroup.typeIdentifier == "chat.bsky.convo.defs#logEditGroup") && isGeneratedObject(ChatBskyConvoDefs.LogEditGroup.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogEditGroup.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logCreateJoinLink"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogCreateJoinLink.self, label: "ChatBskyConvoDefs.LogCreateJoinLink"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogCreateJoinLink.typeIdentifier == "chat.bsky.convo.defs#logCreateJoinLink",
@@ -2672,7 +2712,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogCreateJoinLink.typeIdentifier == "chat.bsky.convo.defs#logCreateJoinLink") && isGeneratedObject(ChatBskyConvoDefs.LogCreateJoinLink.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogCreateJoinLink.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logEditJoinLink"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogEditJoinLink.self, label: "ChatBskyConvoDefs.LogEditJoinLink"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogEditJoinLink.typeIdentifier == "chat.bsky.convo.defs#logEditJoinLink",
@@ -2680,7 +2720,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogEditJoinLink.typeIdentifier == "chat.bsky.convo.defs#logEditJoinLink") && isGeneratedObject(ChatBskyConvoDefs.LogEditJoinLink.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogEditJoinLink.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logEnableJoinLink"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogEnableJoinLink.self, label: "ChatBskyConvoDefs.LogEnableJoinLink"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogEnableJoinLink.typeIdentifier == "chat.bsky.convo.defs#logEnableJoinLink",
@@ -2688,7 +2728,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogEnableJoinLink.typeIdentifier == "chat.bsky.convo.defs#logEnableJoinLink") && isGeneratedObject(ChatBskyConvoDefs.LogEnableJoinLink.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogEnableJoinLink.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logDisableJoinLink"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogDisableJoinLink.self, label: "ChatBskyConvoDefs.LogDisableJoinLink"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogDisableJoinLink.typeIdentifier == "chat.bsky.convo.defs#logDisableJoinLink",
@@ -2696,7 +2736,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogDisableJoinLink.typeIdentifier == "chat.bsky.convo.defs#logDisableJoinLink") && isGeneratedObject(ChatBskyConvoDefs.LogDisableJoinLink.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogDisableJoinLink.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logIncomingJoinRequest"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogIncomingJoinRequest.self, label: "ChatBskyConvoDefs.LogIncomingJoinRequest"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogIncomingJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logIncomingJoinRequest",
@@ -2704,7 +2744,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogIncomingJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logIncomingJoinRequest") && isGeneratedObject(ChatBskyConvoDefs.LogIncomingJoinRequest.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogIncomingJoinRequest.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logApproveJoinRequest"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogApproveJoinRequest.self, label: "ChatBskyConvoDefs.LogApproveJoinRequest"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogApproveJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logApproveJoinRequest",
@@ -2712,7 +2752,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogApproveJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logApproveJoinRequest") && isGeneratedObject(ChatBskyConvoDefs.LogApproveJoinRequest.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogApproveJoinRequest.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logRejectJoinRequest"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogRejectJoinRequest.self, label: "ChatBskyConvoDefs.LogRejectJoinRequest"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogRejectJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logRejectJoinRequest",
@@ -2720,7 +2760,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogRejectJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logRejectJoinRequest") && isGeneratedObject(ChatBskyConvoDefs.LogRejectJoinRequest.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogRejectJoinRequest.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logOutgoingJoinRequest"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogOutgoingJoinRequest.self, label: "ChatBskyConvoDefs.LogOutgoingJoinRequest"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogOutgoingJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logOutgoingJoinRequest",
@@ -2728,7 +2768,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogOutgoingJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logOutgoingJoinRequest") && isGeneratedObject(ChatBskyConvoDefs.LogOutgoingJoinRequest.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogOutgoingJoinRequest.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logWithdrawIncomingJoinRequest"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogWithdrawIncomingJoinRequest.self, label: "ChatBskyConvoDefs.LogWithdrawIncomingJoinRequest"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogWithdrawIncomingJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest",
@@ -2736,7 +2776,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogWithdrawIncomingJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest") && isGeneratedObject(ChatBskyConvoDefs.LogWithdrawIncomingJoinRequest.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogWithdrawIncomingJoinRequest.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogWithdrawOutgoingJoinRequest.self, label: "ChatBskyConvoDefs.LogWithdrawOutgoingJoinRequest"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogWithdrawOutgoingJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest",
@@ -2744,7 +2784,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogWithdrawOutgoingJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest") && isGeneratedObject(ChatBskyConvoDefs.LogWithdrawOutgoingJoinRequest.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogWithdrawOutgoingJoinRequest.self)
             )
-
+            
             entries["chat.bsky.convo.defs#logReadJoinRequests"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoDefs.LogReadJoinRequests.self, label: "ChatBskyConvoDefs.LogReadJoinRequests"),
                 typeIdentifierVerified: ChatBskyConvoDefs.LogReadJoinRequests.typeIdentifier == "chat.bsky.convo.defs#logReadJoinRequests",
@@ -2752,7 +2792,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoDefs.LogReadJoinRequests.typeIdentifier == "chat.bsky.convo.defs#logReadJoinRequests") && isGeneratedObject(ChatBskyConvoDefs.LogReadJoinRequests.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoDefs.LogReadJoinRequests.self)
             )
-
+            
             entries["chat.bsky.convo.sendMessageBatch#batchItem"] = Entry(
                 decoders: typedDecoders(ChatBskyConvoSendMessageBatch.BatchItem.self, label: "ChatBskyConvoSendMessageBatch.BatchItem"),
                 typeIdentifierVerified: ChatBskyConvoSendMessageBatch.BatchItem.typeIdentifier == "chat.bsky.convo.sendMessageBatch#batchItem",
@@ -2760,7 +2800,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyConvoSendMessageBatch.BatchItem.typeIdentifier == "chat.bsky.convo.sendMessageBatch#batchItem") && isGeneratedObject(ChatBskyConvoSendMessageBatch.BatchItem.self),
                 registeredType: ObjectIdentifier(ChatBskyConvoSendMessageBatch.BatchItem.self)
             )
-
+            
             entries["chat.bsky.embed.joinLink"] = Entry(
                 decoders: typedDecoders(ChatBskyEmbedJoinLink.self, label: "ChatBskyEmbedJoinLink"),
                 typeIdentifierVerified: ChatBskyEmbedJoinLink.typeIdentifier == "chat.bsky.embed.joinLink",
@@ -2768,7 +2808,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyEmbedJoinLink.typeIdentifier == "chat.bsky.embed.joinLink") && isGeneratedObject(ChatBskyEmbedJoinLink.self),
                 registeredType: ObjectIdentifier(ChatBskyEmbedJoinLink.self)
             )
-
+            
             entries["chat.bsky.embed.joinLink#view"] = Entry(
                 decoders: typedDecoders(ChatBskyEmbedJoinLink.View.self, label: "ChatBskyEmbedJoinLink.View"),
                 typeIdentifierVerified: ChatBskyEmbedJoinLink.View.typeIdentifier == "chat.bsky.embed.joinLink#view",
@@ -2776,7 +2816,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyEmbedJoinLink.View.typeIdentifier == "chat.bsky.embed.joinLink#view") && isGeneratedObject(ChatBskyEmbedJoinLink.View.self),
                 registeredType: ObjectIdentifier(ChatBskyEmbedJoinLink.View.self)
             )
-
+            
             entries["chat.bsky.group.defs#joinLinkView"] = Entry(
                 decoders: typedDecoders(ChatBskyGroupDefs.JoinLinkView.self, label: "ChatBskyGroupDefs.JoinLinkView"),
                 typeIdentifierVerified: ChatBskyGroupDefs.JoinLinkView.typeIdentifier == "chat.bsky.group.defs#joinLinkView",
@@ -2784,7 +2824,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyGroupDefs.JoinLinkView.typeIdentifier == "chat.bsky.group.defs#joinLinkView") && isGeneratedObject(ChatBskyGroupDefs.JoinLinkView.self),
                 registeredType: ObjectIdentifier(ChatBskyGroupDefs.JoinLinkView.self)
             )
-
+            
             entries["chat.bsky.group.defs#joinLinkPreviewView"] = Entry(
                 decoders: typedDecoders(ChatBskyGroupDefs.JoinLinkPreviewView.self, label: "ChatBskyGroupDefs.JoinLinkPreviewView"),
                 typeIdentifierVerified: ChatBskyGroupDefs.JoinLinkPreviewView.typeIdentifier == "chat.bsky.group.defs#joinLinkPreviewView",
@@ -2792,7 +2832,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyGroupDefs.JoinLinkPreviewView.typeIdentifier == "chat.bsky.group.defs#joinLinkPreviewView") && isGeneratedObject(ChatBskyGroupDefs.JoinLinkPreviewView.self),
                 registeredType: ObjectIdentifier(ChatBskyGroupDefs.JoinLinkPreviewView.self)
             )
-
+            
             entries["chat.bsky.group.defs#disabledJoinLinkPreviewView"] = Entry(
                 decoders: typedDecoders(ChatBskyGroupDefs.DisabledJoinLinkPreviewView.self, label: "ChatBskyGroupDefs.DisabledJoinLinkPreviewView"),
                 typeIdentifierVerified: ChatBskyGroupDefs.DisabledJoinLinkPreviewView.typeIdentifier == "chat.bsky.group.defs#disabledJoinLinkPreviewView",
@@ -2800,9 +2840,11 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyGroupDefs.DisabledJoinLinkPreviewView.typeIdentifier == "chat.bsky.group.defs#disabledJoinLinkPreviewView") && isGeneratedObject(ChatBskyGroupDefs.DisabledJoinLinkPreviewView.self),
                 registeredType: ObjectIdentifier(ChatBskyGroupDefs.DisabledJoinLinkPreviewView.self)
             )
+            
         }
-
+        
         private static func registerChunk13(into entries: inout [String: Entry]) {
+            
             entries["chat.bsky.group.defs#invalidJoinLinkPreviewView"] = Entry(
                 decoders: typedDecoders(ChatBskyGroupDefs.InvalidJoinLinkPreviewView.self, label: "ChatBskyGroupDefs.InvalidJoinLinkPreviewView"),
                 typeIdentifierVerified: ChatBskyGroupDefs.InvalidJoinLinkPreviewView.typeIdentifier == "chat.bsky.group.defs#invalidJoinLinkPreviewView",
@@ -2810,7 +2852,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyGroupDefs.InvalidJoinLinkPreviewView.typeIdentifier == "chat.bsky.group.defs#invalidJoinLinkPreviewView") && isGeneratedObject(ChatBskyGroupDefs.InvalidJoinLinkPreviewView.self),
                 registeredType: ObjectIdentifier(ChatBskyGroupDefs.InvalidJoinLinkPreviewView.self)
             )
-
+            
             entries["chat.bsky.group.defs#joinLinkViewerState"] = Entry(
                 decoders: typedDecoders(ChatBskyGroupDefs.JoinLinkViewerState.self, label: "ChatBskyGroupDefs.JoinLinkViewerState"),
                 typeIdentifierVerified: ChatBskyGroupDefs.JoinLinkViewerState.typeIdentifier == "chat.bsky.group.defs#joinLinkViewerState",
@@ -2818,7 +2860,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyGroupDefs.JoinLinkViewerState.typeIdentifier == "chat.bsky.group.defs#joinLinkViewerState") && isGeneratedObject(ChatBskyGroupDefs.JoinLinkViewerState.self),
                 registeredType: ObjectIdentifier(ChatBskyGroupDefs.JoinLinkViewerState.self)
             )
-
+            
             entries["chat.bsky.group.defs#joinRequestView"] = Entry(
                 decoders: typedDecoders(ChatBskyGroupDefs.JoinRequestView.self, label: "ChatBskyGroupDefs.JoinRequestView"),
                 typeIdentifierVerified: ChatBskyGroupDefs.JoinRequestView.typeIdentifier == "chat.bsky.group.defs#joinRequestView",
@@ -2826,7 +2868,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyGroupDefs.JoinRequestView.typeIdentifier == "chat.bsky.group.defs#joinRequestView") && isGeneratedObject(ChatBskyGroupDefs.JoinRequestView.self),
                 registeredType: ObjectIdentifier(ChatBskyGroupDefs.JoinRequestView.self)
             )
-
+            
             entries["chat.bsky.group.defs#joinRequestConvoView"] = Entry(
                 decoders: typedDecoders(ChatBskyGroupDefs.JoinRequestConvoView.self, label: "ChatBskyGroupDefs.JoinRequestConvoView"),
                 typeIdentifierVerified: ChatBskyGroupDefs.JoinRequestConvoView.typeIdentifier == "chat.bsky.group.defs#joinRequestConvoView",
@@ -2834,7 +2876,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyGroupDefs.JoinRequestConvoView.typeIdentifier == "chat.bsky.group.defs#joinRequestConvoView") && isGeneratedObject(ChatBskyGroupDefs.JoinRequestConvoView.self),
                 registeredType: ObjectIdentifier(ChatBskyGroupDefs.JoinRequestConvoView.self)
             )
-
+            
             entries["chat.bsky.moderation.defs#convoView"] = Entry(
                 decoders: typedDecoders(ChatBskyModerationDefs.ConvoView.self, label: "ChatBskyModerationDefs.ConvoView"),
                 typeIdentifierVerified: ChatBskyModerationDefs.ConvoView.typeIdentifier == "chat.bsky.moderation.defs#convoView",
@@ -2842,7 +2884,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyModerationDefs.ConvoView.typeIdentifier == "chat.bsky.moderation.defs#convoView") && isGeneratedObject(ChatBskyModerationDefs.ConvoView.self),
                 registeredType: ObjectIdentifier(ChatBskyModerationDefs.ConvoView.self)
             )
-
+            
             entries["chat.bsky.moderation.defs#directConvo"] = Entry(
                 decoders: typedDecoders(ChatBskyModerationDefs.DirectConvo.self, label: "ChatBskyModerationDefs.DirectConvo"),
                 typeIdentifierVerified: ChatBskyModerationDefs.DirectConvo.typeIdentifier == "chat.bsky.moderation.defs#directConvo",
@@ -2850,7 +2892,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyModerationDefs.DirectConvo.typeIdentifier == "chat.bsky.moderation.defs#directConvo") && isGeneratedObject(ChatBskyModerationDefs.DirectConvo.self),
                 registeredType: ObjectIdentifier(ChatBskyModerationDefs.DirectConvo.self)
             )
-
+            
             entries["chat.bsky.moderation.defs#groupConvo"] = Entry(
                 decoders: typedDecoders(ChatBskyModerationDefs.GroupConvo.self, label: "ChatBskyModerationDefs.GroupConvo"),
                 typeIdentifierVerified: ChatBskyModerationDefs.GroupConvo.typeIdentifier == "chat.bsky.moderation.defs#groupConvo",
@@ -2858,7 +2900,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyModerationDefs.GroupConvo.typeIdentifier == "chat.bsky.moderation.defs#groupConvo") && isGeneratedObject(ChatBskyModerationDefs.GroupConvo.self),
                 registeredType: ObjectIdentifier(ChatBskyModerationDefs.GroupConvo.self)
             )
-
+            
             entries["chat.bsky.moderation.getActorMetadata#metadata"] = Entry(
                 decoders: typedDecoders(ChatBskyModerationGetActorMetadata.Metadata.self, label: "ChatBskyModerationGetActorMetadata.Metadata"),
                 typeIdentifierVerified: ChatBskyModerationGetActorMetadata.Metadata.typeIdentifier == "chat.bsky.moderation.getActorMetadata#metadata",
@@ -2866,7 +2908,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyModerationGetActorMetadata.Metadata.typeIdentifier == "chat.bsky.moderation.getActorMetadata#metadata") && isGeneratedObject(ChatBskyModerationGetActorMetadata.Metadata.self),
                 registeredType: ObjectIdentifier(ChatBskyModerationGetActorMetadata.Metadata.self)
             )
-
+            
             entries["chat.bsky.moderation.subscribeModEvents#eventConvoFirstMessage"] = Entry(
                 decoders: typedDecoders(ChatBskyModerationSubscribeModEvents.EventConvoFirstMessage.self, label: "ChatBskyModerationSubscribeModEvents.EventConvoFirstMessage"),
                 typeIdentifierVerified: ChatBskyModerationSubscribeModEvents.EventConvoFirstMessage.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventConvoFirstMessage",
@@ -2874,7 +2916,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyModerationSubscribeModEvents.EventConvoFirstMessage.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventConvoFirstMessage") && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventConvoFirstMessage.self),
                 registeredType: ObjectIdentifier(ChatBskyModerationSubscribeModEvents.EventConvoFirstMessage.self)
             )
-
+            
             entries["chat.bsky.moderation.subscribeModEvents#eventGroupChatCreated"] = Entry(
                 decoders: typedDecoders(ChatBskyModerationSubscribeModEvents.EventGroupChatCreated.self, label: "ChatBskyModerationSubscribeModEvents.EventGroupChatCreated"),
                 typeIdentifierVerified: ChatBskyModerationSubscribeModEvents.EventGroupChatCreated.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatCreated",
@@ -2882,7 +2924,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyModerationSubscribeModEvents.EventGroupChatCreated.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatCreated") && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatCreated.self),
                 registeredType: ObjectIdentifier(ChatBskyModerationSubscribeModEvents.EventGroupChatCreated.self)
             )
-
+            
             entries["chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberAdded"] = Entry(
                 decoders: typedDecoders(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberAdded.self, label: "ChatBskyModerationSubscribeModEvents.EventGroupChatMemberAdded"),
                 typeIdentifierVerified: ChatBskyModerationSubscribeModEvents.EventGroupChatMemberAdded.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberAdded",
@@ -2890,7 +2932,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyModerationSubscribeModEvents.EventGroupChatMemberAdded.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberAdded") && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberAdded.self),
                 registeredType: ObjectIdentifier(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberAdded.self)
             )
-
+            
             entries["chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberJoined"] = Entry(
                 decoders: typedDecoders(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberJoined.self, label: "ChatBskyModerationSubscribeModEvents.EventGroupChatMemberJoined"),
                 typeIdentifierVerified: ChatBskyModerationSubscribeModEvents.EventGroupChatMemberJoined.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberJoined",
@@ -2898,7 +2940,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyModerationSubscribeModEvents.EventGroupChatMemberJoined.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberJoined") && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberJoined.self),
                 registeredType: ObjectIdentifier(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberJoined.self)
             )
-
+            
             entries["chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequest"] = Entry(
                 decoders: typedDecoders(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequest.self, label: "ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequest"),
                 typeIdentifierVerified: ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequest.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequest",
@@ -2906,7 +2948,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequest.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequest") && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequest.self),
                 registeredType: ObjectIdentifier(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequest.self)
             )
-
+            
             entries["chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestApproved"] = Entry(
                 decoders: typedDecoders(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestApproved.self, label: "ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestApproved"),
                 typeIdentifierVerified: ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestApproved.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestApproved",
@@ -2914,7 +2956,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestApproved.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestApproved") && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestApproved.self),
                 registeredType: ObjectIdentifier(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestApproved.self)
             )
-
+            
             entries["chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestRejected"] = Entry(
                 decoders: typedDecoders(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestRejected.self, label: "ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestRejected"),
                 typeIdentifierVerified: ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestRejected.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestRejected",
@@ -2922,7 +2964,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestRejected.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestRejected") && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestRejected.self),
                 registeredType: ObjectIdentifier(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestRejected.self)
             )
-
+            
             entries["chat.bsky.moderation.subscribeModEvents#eventChatAccepted"] = Entry(
                 decoders: typedDecoders(ChatBskyModerationSubscribeModEvents.EventChatAccepted.self, label: "ChatBskyModerationSubscribeModEvents.EventChatAccepted"),
                 typeIdentifierVerified: ChatBskyModerationSubscribeModEvents.EventChatAccepted.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventChatAccepted",
@@ -2930,7 +2972,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyModerationSubscribeModEvents.EventChatAccepted.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventChatAccepted") && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventChatAccepted.self),
                 registeredType: ObjectIdentifier(ChatBskyModerationSubscribeModEvents.EventChatAccepted.self)
             )
-
+            
             entries["chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberLeft"] = Entry(
                 decoders: typedDecoders(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberLeft.self, label: "ChatBskyModerationSubscribeModEvents.EventGroupChatMemberLeft"),
                 typeIdentifierVerified: ChatBskyModerationSubscribeModEvents.EventGroupChatMemberLeft.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberLeft",
@@ -2938,7 +2980,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyModerationSubscribeModEvents.EventGroupChatMemberLeft.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberLeft") && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberLeft.self),
                 registeredType: ObjectIdentifier(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberLeft.self)
             )
-
+            
             entries["chat.bsky.moderation.subscribeModEvents#eventGroupChatUpdated"] = Entry(
                 decoders: typedDecoders(ChatBskyModerationSubscribeModEvents.EventGroupChatUpdated.self, label: "ChatBskyModerationSubscribeModEvents.EventGroupChatUpdated"),
                 typeIdentifierVerified: ChatBskyModerationSubscribeModEvents.EventGroupChatUpdated.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatUpdated",
@@ -2946,7 +2988,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyModerationSubscribeModEvents.EventGroupChatUpdated.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatUpdated") && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatUpdated.self),
                 registeredType: ObjectIdentifier(ChatBskyModerationSubscribeModEvents.EventGroupChatUpdated.self)
             )
-
+            
             entries["chat.bsky.moderation.subscribeModEvents#eventRateLimitExceeded"] = Entry(
                 decoders: typedDecoders(ChatBskyModerationSubscribeModEvents.EventRateLimitExceeded.self, label: "ChatBskyModerationSubscribeModEvents.EventRateLimitExceeded"),
                 typeIdentifierVerified: ChatBskyModerationSubscribeModEvents.EventRateLimitExceeded.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventRateLimitExceeded",
@@ -2954,7 +2996,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyModerationSubscribeModEvents.EventRateLimitExceeded.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventRateLimitExceeded") && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventRateLimitExceeded.self),
                 registeredType: ObjectIdentifier(ChatBskyModerationSubscribeModEvents.EventRateLimitExceeded.self)
             )
-
+            
             entries["chat.bsky.notification.defs#preferences"] = Entry(
                 decoders: typedDecoders(ChatBskyNotificationDefs.Preferences.self, label: "ChatBskyNotificationDefs.Preferences"),
                 typeIdentifierVerified: ChatBskyNotificationDefs.Preferences.typeIdentifier == "chat.bsky.notification.defs#preferences",
@@ -2962,7 +3004,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyNotificationDefs.Preferences.typeIdentifier == "chat.bsky.notification.defs#preferences") && isGeneratedObject(ChatBskyNotificationDefs.Preferences.self),
                 registeredType: ObjectIdentifier(ChatBskyNotificationDefs.Preferences.self)
             )
-
+            
             entries["chat.bsky.notification.defs#chatPreference"] = Entry(
                 decoders: typedDecoders(ChatBskyNotificationDefs.ChatPreference.self, label: "ChatBskyNotificationDefs.ChatPreference"),
                 typeIdentifierVerified: ChatBskyNotificationDefs.ChatPreference.typeIdentifier == "chat.bsky.notification.defs#chatPreference",
@@ -2970,7 +3012,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ChatBskyNotificationDefs.ChatPreference.typeIdentifier == "chat.bsky.notification.defs#chatPreference") && isGeneratedObject(ChatBskyNotificationDefs.ChatPreference.self),
                 registeredType: ObjectIdentifier(ChatBskyNotificationDefs.ChatPreference.self)
             )
-
+            
             entries["com.atproto.admin.defs#statusAttr"] = Entry(
                 decoders: typedDecoders(ComAtprotoAdminDefs.StatusAttr.self, label: "ComAtprotoAdminDefs.StatusAttr"),
                 typeIdentifierVerified: ComAtprotoAdminDefs.StatusAttr.typeIdentifier == "com.atproto.admin.defs#statusAttr",
@@ -2978,7 +3020,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoAdminDefs.StatusAttr.typeIdentifier == "com.atproto.admin.defs#statusAttr") && isGeneratedObject(ComAtprotoAdminDefs.StatusAttr.self),
                 registeredType: ObjectIdentifier(ComAtprotoAdminDefs.StatusAttr.self)
             )
-
+            
             entries["com.atproto.admin.defs#accountView"] = Entry(
                 decoders: typedDecoders(ComAtprotoAdminDefs.AccountView.self, label: "ComAtprotoAdminDefs.AccountView"),
                 typeIdentifierVerified: ComAtprotoAdminDefs.AccountView.typeIdentifier == "com.atproto.admin.defs#accountView",
@@ -2986,7 +3028,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoAdminDefs.AccountView.typeIdentifier == "com.atproto.admin.defs#accountView") && isGeneratedObject(ComAtprotoAdminDefs.AccountView.self),
                 registeredType: ObjectIdentifier(ComAtprotoAdminDefs.AccountView.self)
             )
-
+            
             entries["com.atproto.admin.defs#repoRef"] = Entry(
                 decoders: typedDecoders(ComAtprotoAdminDefs.RepoRef.self, label: "ComAtprotoAdminDefs.RepoRef"),
                 typeIdentifierVerified: ComAtprotoAdminDefs.RepoRef.typeIdentifier == "com.atproto.admin.defs#repoRef",
@@ -2994,7 +3036,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoAdminDefs.RepoRef.typeIdentifier == "com.atproto.admin.defs#repoRef") && isGeneratedObject(ComAtprotoAdminDefs.RepoRef.self),
                 registeredType: ObjectIdentifier(ComAtprotoAdminDefs.RepoRef.self)
             )
-
+            
             entries["com.atproto.admin.defs#repoBlobRef"] = Entry(
                 decoders: typedDecoders(ComAtprotoAdminDefs.RepoBlobRef.self, label: "ComAtprotoAdminDefs.RepoBlobRef"),
                 typeIdentifierVerified: ComAtprotoAdminDefs.RepoBlobRef.typeIdentifier == "com.atproto.admin.defs#repoBlobRef",
@@ -3002,9 +3044,11 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoAdminDefs.RepoBlobRef.typeIdentifier == "com.atproto.admin.defs#repoBlobRef") && isGeneratedObject(ComAtprotoAdminDefs.RepoBlobRef.self),
                 registeredType: ObjectIdentifier(ComAtprotoAdminDefs.RepoBlobRef.self)
             )
+            
         }
-
+        
         private static func registerChunk14(into entries: inout [String: Entry]) {
+            
             entries["com.atproto.admin.defs#threatSignature"] = Entry(
                 decoders: typedDecoders(ComAtprotoAdminDefs.ThreatSignature.self, label: "ComAtprotoAdminDefs.ThreatSignature"),
                 typeIdentifierVerified: ComAtprotoAdminDefs.ThreatSignature.typeIdentifier == "com.atproto.admin.defs#threatSignature",
@@ -3012,7 +3056,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoAdminDefs.ThreatSignature.typeIdentifier == "com.atproto.admin.defs#threatSignature") && isGeneratedObject(ComAtprotoAdminDefs.ThreatSignature.self),
                 registeredType: ObjectIdentifier(ComAtprotoAdminDefs.ThreatSignature.self)
             )
-
+            
             entries["com.atproto.identity.defs#identityInfo"] = Entry(
                 decoders: typedDecoders(ComAtprotoIdentityDefs.IdentityInfo.self, label: "ComAtprotoIdentityDefs.IdentityInfo"),
                 typeIdentifierVerified: ComAtprotoIdentityDefs.IdentityInfo.typeIdentifier == "com.atproto.identity.defs#identityInfo",
@@ -3020,7 +3064,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoIdentityDefs.IdentityInfo.typeIdentifier == "com.atproto.identity.defs#identityInfo") && isGeneratedObject(ComAtprotoIdentityDefs.IdentityInfo.self),
                 registeredType: ObjectIdentifier(ComAtprotoIdentityDefs.IdentityInfo.self)
             )
-
+            
             entries["com.atproto.label.defs#label"] = Entry(
                 decoders: typedDecoders(ComAtprotoLabelDefs.Label.self, label: "ComAtprotoLabelDefs.Label"),
                 typeIdentifierVerified: ComAtprotoLabelDefs.Label.typeIdentifier == "com.atproto.label.defs#label",
@@ -3028,7 +3072,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoLabelDefs.Label.typeIdentifier == "com.atproto.label.defs#label") && isGeneratedObject(ComAtprotoLabelDefs.Label.self),
                 registeredType: ObjectIdentifier(ComAtprotoLabelDefs.Label.self)
             )
-
+            
             entries["com.atproto.label.defs#selfLabels"] = Entry(
                 decoders: typedDecoders(ComAtprotoLabelDefs.SelfLabels.self, label: "ComAtprotoLabelDefs.SelfLabels"),
                 typeIdentifierVerified: ComAtprotoLabelDefs.SelfLabels.typeIdentifier == "com.atproto.label.defs#selfLabels",
@@ -3036,7 +3080,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoLabelDefs.SelfLabels.typeIdentifier == "com.atproto.label.defs#selfLabels") && isGeneratedObject(ComAtprotoLabelDefs.SelfLabels.self),
                 registeredType: ObjectIdentifier(ComAtprotoLabelDefs.SelfLabels.self)
             )
-
+            
             entries["com.atproto.label.defs#selfLabel"] = Entry(
                 decoders: typedDecoders(ComAtprotoLabelDefs.SelfLabel.self, label: "ComAtprotoLabelDefs.SelfLabel"),
                 typeIdentifierVerified: ComAtprotoLabelDefs.SelfLabel.typeIdentifier == "com.atproto.label.defs#selfLabel",
@@ -3044,7 +3088,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoLabelDefs.SelfLabel.typeIdentifier == "com.atproto.label.defs#selfLabel") && isGeneratedObject(ComAtprotoLabelDefs.SelfLabel.self),
                 registeredType: ObjectIdentifier(ComAtprotoLabelDefs.SelfLabel.self)
             )
-
+            
             entries["com.atproto.label.defs#labelValueDefinition"] = Entry(
                 decoders: typedDecoders(ComAtprotoLabelDefs.LabelValueDefinition.self, label: "ComAtprotoLabelDefs.LabelValueDefinition"),
                 typeIdentifierVerified: ComAtprotoLabelDefs.LabelValueDefinition.typeIdentifier == "com.atproto.label.defs#labelValueDefinition",
@@ -3052,7 +3096,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoLabelDefs.LabelValueDefinition.typeIdentifier == "com.atproto.label.defs#labelValueDefinition") && isGeneratedObject(ComAtprotoLabelDefs.LabelValueDefinition.self),
                 registeredType: ObjectIdentifier(ComAtprotoLabelDefs.LabelValueDefinition.self)
             )
-
+            
             entries["com.atproto.label.defs#labelValueDefinitionStrings"] = Entry(
                 decoders: typedDecoders(ComAtprotoLabelDefs.LabelValueDefinitionStrings.self, label: "ComAtprotoLabelDefs.LabelValueDefinitionStrings"),
                 typeIdentifierVerified: ComAtprotoLabelDefs.LabelValueDefinitionStrings.typeIdentifier == "com.atproto.label.defs#labelValueDefinitionStrings",
@@ -3060,7 +3104,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoLabelDefs.LabelValueDefinitionStrings.typeIdentifier == "com.atproto.label.defs#labelValueDefinitionStrings") && isGeneratedObject(ComAtprotoLabelDefs.LabelValueDefinitionStrings.self),
                 registeredType: ObjectIdentifier(ComAtprotoLabelDefs.LabelValueDefinitionStrings.self)
             )
-
+            
             entries["com.atproto.label.record"] = Entry(
                 decoders: typedDecoders(ComAtprotoLabelRecord.self, label: "ComAtprotoLabelRecord"),
                 typeIdentifierVerified: ComAtprotoLabelRecord.typeIdentifier == "com.atproto.label.record",
@@ -3068,7 +3112,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoLabelRecord.typeIdentifier == "com.atproto.label.record") && isGeneratedObject(ComAtprotoLabelRecord.self),
                 registeredType: ObjectIdentifier(ComAtprotoLabelRecord.self)
             )
-
+            
             entries["com.atproto.label.subscribeLabels#labels"] = Entry(
                 decoders: typedDecoders(ComAtprotoLabelSubscribeLabels.Labels.self, label: "ComAtprotoLabelSubscribeLabels.Labels"),
                 typeIdentifierVerified: ComAtprotoLabelSubscribeLabels.Labels.typeIdentifier == "com.atproto.label.subscribeLabels#labels",
@@ -3076,7 +3120,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoLabelSubscribeLabels.Labels.typeIdentifier == "com.atproto.label.subscribeLabels#labels") && isGeneratedObject(ComAtprotoLabelSubscribeLabels.Labels.self),
                 registeredType: ObjectIdentifier(ComAtprotoLabelSubscribeLabels.Labels.self)
             )
-
+            
             entries["com.atproto.label.subscribeLabels#info"] = Entry(
                 decoders: typedDecoders(ComAtprotoLabelSubscribeLabels.Info.self, label: "ComAtprotoLabelSubscribeLabels.Info"),
                 typeIdentifierVerified: ComAtprotoLabelSubscribeLabels.Info.typeIdentifier == "com.atproto.label.subscribeLabels#info",
@@ -3084,7 +3128,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoLabelSubscribeLabels.Info.typeIdentifier == "com.atproto.label.subscribeLabels#info") && isGeneratedObject(ComAtprotoLabelSubscribeLabels.Info.self),
                 registeredType: ObjectIdentifier(ComAtprotoLabelSubscribeLabels.Info.self)
             )
-
+            
             entries["com.atproto.lexicon.schema"] = Entry(
                 decoders: typedDecoders(ComAtprotoLexiconSchema.self, label: "ComAtprotoLexiconSchema"),
                 typeIdentifierVerified: ComAtprotoLexiconSchema.typeIdentifier == "com.atproto.lexicon.schema",
@@ -3092,7 +3136,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoLexiconSchema.typeIdentifier == "com.atproto.lexicon.schema") && isGeneratedObject(ComAtprotoLexiconSchema.self),
                 registeredType: ObjectIdentifier(ComAtprotoLexiconSchema.self)
             )
-
+            
             entries["com.atproto.managedspace.policy"] = Entry(
                 decoders: typedDecoders(ComAtprotoManagedspacePolicy.self, label: "ComAtprotoManagedspacePolicy"),
                 typeIdentifierVerified: ComAtprotoManagedspacePolicy.typeIdentifier == "com.atproto.managedspace.policy",
@@ -3100,7 +3144,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoManagedspacePolicy.typeIdentifier == "com.atproto.managedspace.policy") && isGeneratedObject(ComAtprotoManagedspacePolicy.self),
                 registeredType: ObjectIdentifier(ComAtprotoManagedspacePolicy.self)
             )
-
+            
             entries["com.atproto.memberspace.defs#member"] = Entry(
                 decoders: typedDecoders(ComAtprotoMemberspaceDefs.Member.self, label: "ComAtprotoMemberspaceDefs.Member"),
                 typeIdentifierVerified: ComAtprotoMemberspaceDefs.Member.typeIdentifier == "com.atproto.memberspace.defs#member",
@@ -3108,7 +3152,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoMemberspaceDefs.Member.typeIdentifier == "com.atproto.memberspace.defs#member") && isGeneratedObject(ComAtprotoMemberspaceDefs.Member.self),
                 registeredType: ObjectIdentifier(ComAtprotoMemberspaceDefs.Member.self)
             )
-
+            
             entries["com.atproto.memberspace.member"] = Entry(
                 decoders: typedDecoders(ComAtprotoMemberspaceMember.self, label: "ComAtprotoMemberspaceMember"),
                 typeIdentifierVerified: ComAtprotoMemberspaceMember.typeIdentifier == "com.atproto.memberspace.member",
@@ -3116,7 +3160,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoMemberspaceMember.typeIdentifier == "com.atproto.memberspace.member") && isGeneratedObject(ComAtprotoMemberspaceMember.self),
                 registeredType: ObjectIdentifier(ComAtprotoMemberspaceMember.self)
             )
-
+            
             entries["com.atproto.memberspace.policy"] = Entry(
                 decoders: typedDecoders(ComAtprotoMemberspacePolicy.self, label: "ComAtprotoMemberspacePolicy"),
                 typeIdentifierVerified: ComAtprotoMemberspacePolicy.typeIdentifier == "com.atproto.memberspace.policy",
@@ -3124,7 +3168,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoMemberspacePolicy.typeIdentifier == "com.atproto.memberspace.policy") && isGeneratedObject(ComAtprotoMemberspacePolicy.self),
                 registeredType: ObjectIdentifier(ComAtprotoMemberspacePolicy.self)
             )
-
+            
             entries["com.atproto.moderation.createReport#modTool"] = Entry(
                 decoders: typedDecoders(ComAtprotoModerationCreateReport.ModTool.self, label: "ComAtprotoModerationCreateReport.ModTool"),
                 typeIdentifierVerified: ComAtprotoModerationCreateReport.ModTool.typeIdentifier == "com.atproto.moderation.createReport#modTool",
@@ -3132,7 +3176,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoModerationCreateReport.ModTool.typeIdentifier == "com.atproto.moderation.createReport#modTool") && isGeneratedObject(ComAtprotoModerationCreateReport.ModTool.self),
                 registeredType: ObjectIdentifier(ComAtprotoModerationCreateReport.ModTool.self)
             )
-
+            
             entries["com.atproto.personalspace.policy"] = Entry(
                 decoders: typedDecoders(ComAtprotoPersonalspacePolicy.self, label: "ComAtprotoPersonalspacePolicy"),
                 typeIdentifierVerified: ComAtprotoPersonalspacePolicy.typeIdentifier == "com.atproto.personalspace.policy",
@@ -3140,7 +3184,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoPersonalspacePolicy.typeIdentifier == "com.atproto.personalspace.policy") && isGeneratedObject(ComAtprotoPersonalspacePolicy.self),
                 registeredType: ObjectIdentifier(ComAtprotoPersonalspacePolicy.self)
             )
-
+            
             entries["com.atproto.repo.applyWrites#create"] = Entry(
                 decoders: typedDecoders(ComAtprotoRepoApplyWrites.Create.self, label: "ComAtprotoRepoApplyWrites.Create"),
                 typeIdentifierVerified: ComAtprotoRepoApplyWrites.Create.typeIdentifier == "com.atproto.repo.applyWrites#create",
@@ -3148,7 +3192,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoRepoApplyWrites.Create.typeIdentifier == "com.atproto.repo.applyWrites#create") && isGeneratedObject(ComAtprotoRepoApplyWrites.Create.self),
                 registeredType: ObjectIdentifier(ComAtprotoRepoApplyWrites.Create.self)
             )
-
+            
             entries["com.atproto.repo.applyWrites#update"] = Entry(
                 decoders: typedDecoders(ComAtprotoRepoApplyWrites.Update.self, label: "ComAtprotoRepoApplyWrites.Update"),
                 typeIdentifierVerified: ComAtprotoRepoApplyWrites.Update.typeIdentifier == "com.atproto.repo.applyWrites#update",
@@ -3156,7 +3200,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoRepoApplyWrites.Update.typeIdentifier == "com.atproto.repo.applyWrites#update") && isGeneratedObject(ComAtprotoRepoApplyWrites.Update.self),
                 registeredType: ObjectIdentifier(ComAtprotoRepoApplyWrites.Update.self)
             )
-
+            
             entries["com.atproto.repo.applyWrites#delete"] = Entry(
                 decoders: typedDecoders(ComAtprotoRepoApplyWrites.Delete.self, label: "ComAtprotoRepoApplyWrites.Delete"),
                 typeIdentifierVerified: ComAtprotoRepoApplyWrites.Delete.typeIdentifier == "com.atproto.repo.applyWrites#delete",
@@ -3164,7 +3208,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoRepoApplyWrites.Delete.typeIdentifier == "com.atproto.repo.applyWrites#delete") && isGeneratedObject(ComAtprotoRepoApplyWrites.Delete.self),
                 registeredType: ObjectIdentifier(ComAtprotoRepoApplyWrites.Delete.self)
             )
-
+            
             entries["com.atproto.repo.applyWrites#createResult"] = Entry(
                 decoders: typedDecoders(ComAtprotoRepoApplyWrites.CreateResult.self, label: "ComAtprotoRepoApplyWrites.CreateResult"),
                 typeIdentifierVerified: ComAtprotoRepoApplyWrites.CreateResult.typeIdentifier == "com.atproto.repo.applyWrites#createResult",
@@ -3172,7 +3216,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoRepoApplyWrites.CreateResult.typeIdentifier == "com.atproto.repo.applyWrites#createResult") && isGeneratedObject(ComAtprotoRepoApplyWrites.CreateResult.self),
                 registeredType: ObjectIdentifier(ComAtprotoRepoApplyWrites.CreateResult.self)
             )
-
+            
             entries["com.atproto.repo.applyWrites#updateResult"] = Entry(
                 decoders: typedDecoders(ComAtprotoRepoApplyWrites.UpdateResult.self, label: "ComAtprotoRepoApplyWrites.UpdateResult"),
                 typeIdentifierVerified: ComAtprotoRepoApplyWrites.UpdateResult.typeIdentifier == "com.atproto.repo.applyWrites#updateResult",
@@ -3180,7 +3224,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoRepoApplyWrites.UpdateResult.typeIdentifier == "com.atproto.repo.applyWrites#updateResult") && isGeneratedObject(ComAtprotoRepoApplyWrites.UpdateResult.self),
                 registeredType: ObjectIdentifier(ComAtprotoRepoApplyWrites.UpdateResult.self)
             )
-
+            
             entries["com.atproto.repo.applyWrites#deleteResult"] = Entry(
                 decoders: typedDecoders(ComAtprotoRepoApplyWrites.DeleteResult.self, label: "ComAtprotoRepoApplyWrites.DeleteResult"),
                 typeIdentifierVerified: ComAtprotoRepoApplyWrites.DeleteResult.typeIdentifier == "com.atproto.repo.applyWrites#deleteResult",
@@ -3188,7 +3232,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoRepoApplyWrites.DeleteResult.typeIdentifier == "com.atproto.repo.applyWrites#deleteResult") && isGeneratedObject(ComAtprotoRepoApplyWrites.DeleteResult.self),
                 registeredType: ObjectIdentifier(ComAtprotoRepoApplyWrites.DeleteResult.self)
             )
-
+            
             entries["com.atproto.repo.defs#commitMeta"] = Entry(
                 decoders: typedDecoders(ComAtprotoRepoDefs.CommitMeta.self, label: "ComAtprotoRepoDefs.CommitMeta"),
                 typeIdentifierVerified: ComAtprotoRepoDefs.CommitMeta.typeIdentifier == "com.atproto.repo.defs#commitMeta",
@@ -3196,7 +3240,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoRepoDefs.CommitMeta.typeIdentifier == "com.atproto.repo.defs#commitMeta") && isGeneratedObject(ComAtprotoRepoDefs.CommitMeta.self),
                 registeredType: ObjectIdentifier(ComAtprotoRepoDefs.CommitMeta.self)
             )
-
+            
             entries["com.atproto.repo.listMissingBlobs#recordBlob"] = Entry(
                 decoders: typedDecoders(ComAtprotoRepoListMissingBlobs.RecordBlob.self, label: "ComAtprotoRepoListMissingBlobs.RecordBlob"),
                 typeIdentifierVerified: ComAtprotoRepoListMissingBlobs.RecordBlob.typeIdentifier == "com.atproto.repo.listMissingBlobs#recordBlob",
@@ -3204,9 +3248,11 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoRepoListMissingBlobs.RecordBlob.typeIdentifier == "com.atproto.repo.listMissingBlobs#recordBlob") && isGeneratedObject(ComAtprotoRepoListMissingBlobs.RecordBlob.self),
                 registeredType: ObjectIdentifier(ComAtprotoRepoListMissingBlobs.RecordBlob.self)
             )
+            
         }
-
+        
         private static func registerChunk15(into entries: inout [String: Entry]) {
+            
             entries["com.atproto.repo.listRecords#record"] = Entry(
                 decoders: typedDecoders(ComAtprotoRepoListRecords.Record.self, label: "ComAtprotoRepoListRecords.Record"),
                 typeIdentifierVerified: ComAtprotoRepoListRecords.Record.typeIdentifier == "com.atproto.repo.listRecords#record",
@@ -3214,7 +3260,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoRepoListRecords.Record.typeIdentifier == "com.atproto.repo.listRecords#record") && isGeneratedObject(ComAtprotoRepoListRecords.Record.self),
                 registeredType: ObjectIdentifier(ComAtprotoRepoListRecords.Record.self)
             )
-
+            
             entries["com.atproto.repo.strongRef"] = Entry(
                 decoders: typedDecoders(ComAtprotoRepoStrongRef.self, label: "ComAtprotoRepoStrongRef"),
                 typeIdentifierVerified: ComAtprotoRepoStrongRef.typeIdentifier == "com.atproto.repo.strongRef",
@@ -3222,7 +3268,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoRepoStrongRef.typeIdentifier == "com.atproto.repo.strongRef") && isGeneratedObject(ComAtprotoRepoStrongRef.self),
                 registeredType: ObjectIdentifier(ComAtprotoRepoStrongRef.self)
             )
-
+            
             entries["com.atproto.server.createAppPassword#appPassword"] = Entry(
                 decoders: typedDecoders(ComAtprotoServerCreateAppPassword.AppPassword.self, label: "ComAtprotoServerCreateAppPassword.AppPassword"),
                 typeIdentifierVerified: ComAtprotoServerCreateAppPassword.AppPassword.typeIdentifier == "com.atproto.server.createAppPassword#appPassword",
@@ -3230,7 +3276,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoServerCreateAppPassword.AppPassword.typeIdentifier == "com.atproto.server.createAppPassword#appPassword") && isGeneratedObject(ComAtprotoServerCreateAppPassword.AppPassword.self),
                 registeredType: ObjectIdentifier(ComAtprotoServerCreateAppPassword.AppPassword.self)
             )
-
+            
             entries["com.atproto.server.createInviteCodes#accountCodes"] = Entry(
                 decoders: typedDecoders(ComAtprotoServerCreateInviteCodes.AccountCodes.self, label: "ComAtprotoServerCreateInviteCodes.AccountCodes"),
                 typeIdentifierVerified: ComAtprotoServerCreateInviteCodes.AccountCodes.typeIdentifier == "com.atproto.server.createInviteCodes#accountCodes",
@@ -3238,7 +3284,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoServerCreateInviteCodes.AccountCodes.typeIdentifier == "com.atproto.server.createInviteCodes#accountCodes") && isGeneratedObject(ComAtprotoServerCreateInviteCodes.AccountCodes.self),
                 registeredType: ObjectIdentifier(ComAtprotoServerCreateInviteCodes.AccountCodes.self)
             )
-
+            
             entries["com.atproto.server.defs#inviteCode"] = Entry(
                 decoders: typedDecoders(ComAtprotoServerDefs.InviteCode.self, label: "ComAtprotoServerDefs.InviteCode"),
                 typeIdentifierVerified: ComAtprotoServerDefs.InviteCode.typeIdentifier == "com.atproto.server.defs#inviteCode",
@@ -3246,7 +3292,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoServerDefs.InviteCode.typeIdentifier == "com.atproto.server.defs#inviteCode") && isGeneratedObject(ComAtprotoServerDefs.InviteCode.self),
                 registeredType: ObjectIdentifier(ComAtprotoServerDefs.InviteCode.self)
             )
-
+            
             entries["com.atproto.server.defs#inviteCodeUse"] = Entry(
                 decoders: typedDecoders(ComAtprotoServerDefs.InviteCodeUse.self, label: "ComAtprotoServerDefs.InviteCodeUse"),
                 typeIdentifierVerified: ComAtprotoServerDefs.InviteCodeUse.typeIdentifier == "com.atproto.server.defs#inviteCodeUse",
@@ -3254,7 +3300,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoServerDefs.InviteCodeUse.typeIdentifier == "com.atproto.server.defs#inviteCodeUse") && isGeneratedObject(ComAtprotoServerDefs.InviteCodeUse.self),
                 registeredType: ObjectIdentifier(ComAtprotoServerDefs.InviteCodeUse.self)
             )
-
+            
             entries["com.atproto.server.describeServer#links"] = Entry(
                 decoders: typedDecoders(ComAtprotoServerDescribeServer.Links.self, label: "ComAtprotoServerDescribeServer.Links"),
                 typeIdentifierVerified: ComAtprotoServerDescribeServer.Links.typeIdentifier == "com.atproto.server.describeServer#links",
@@ -3262,7 +3308,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoServerDescribeServer.Links.typeIdentifier == "com.atproto.server.describeServer#links") && isGeneratedObject(ComAtprotoServerDescribeServer.Links.self),
                 registeredType: ObjectIdentifier(ComAtprotoServerDescribeServer.Links.self)
             )
-
+            
             entries["com.atproto.server.describeServer#contact"] = Entry(
                 decoders: typedDecoders(ComAtprotoServerDescribeServer.Contact.self, label: "ComAtprotoServerDescribeServer.Contact"),
                 typeIdentifierVerified: ComAtprotoServerDescribeServer.Contact.typeIdentifier == "com.atproto.server.describeServer#contact",
@@ -3270,7 +3316,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoServerDescribeServer.Contact.typeIdentifier == "com.atproto.server.describeServer#contact") && isGeneratedObject(ComAtprotoServerDescribeServer.Contact.self),
                 registeredType: ObjectIdentifier(ComAtprotoServerDescribeServer.Contact.self)
             )
-
+            
             entries["com.atproto.server.listAppPasswords#appPassword"] = Entry(
                 decoders: typedDecoders(ComAtprotoServerListAppPasswords.AppPassword.self, label: "ComAtprotoServerListAppPasswords.AppPassword"),
                 typeIdentifierVerified: ComAtprotoServerListAppPasswords.AppPassword.typeIdentifier == "com.atproto.server.listAppPasswords#appPassword",
@@ -3278,7 +3324,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoServerListAppPasswords.AppPassword.typeIdentifier == "com.atproto.server.listAppPasswords#appPassword") && isGeneratedObject(ComAtprotoServerListAppPasswords.AppPassword.self),
                 registeredType: ObjectIdentifier(ComAtprotoServerListAppPasswords.AppPassword.self)
             )
-
+            
             entries["com.atproto.space.applyWrites#create"] = Entry(
                 decoders: typedDecoders(ComAtprotoSpaceApplyWrites.Create.self, label: "ComAtprotoSpaceApplyWrites.Create"),
                 typeIdentifierVerified: ComAtprotoSpaceApplyWrites.Create.typeIdentifier == "com.atproto.space.applyWrites#create",
@@ -3286,7 +3332,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSpaceApplyWrites.Create.typeIdentifier == "com.atproto.space.applyWrites#create") && isGeneratedObject(ComAtprotoSpaceApplyWrites.Create.self),
                 registeredType: ObjectIdentifier(ComAtprotoSpaceApplyWrites.Create.self)
             )
-
+            
             entries["com.atproto.space.applyWrites#update"] = Entry(
                 decoders: typedDecoders(ComAtprotoSpaceApplyWrites.Update.self, label: "ComAtprotoSpaceApplyWrites.Update"),
                 typeIdentifierVerified: ComAtprotoSpaceApplyWrites.Update.typeIdentifier == "com.atproto.space.applyWrites#update",
@@ -3294,7 +3340,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSpaceApplyWrites.Update.typeIdentifier == "com.atproto.space.applyWrites#update") && isGeneratedObject(ComAtprotoSpaceApplyWrites.Update.self),
                 registeredType: ObjectIdentifier(ComAtprotoSpaceApplyWrites.Update.self)
             )
-
+            
             entries["com.atproto.space.applyWrites#delete"] = Entry(
                 decoders: typedDecoders(ComAtprotoSpaceApplyWrites.Delete.self, label: "ComAtprotoSpaceApplyWrites.Delete"),
                 typeIdentifierVerified: ComAtprotoSpaceApplyWrites.Delete.typeIdentifier == "com.atproto.space.applyWrites#delete",
@@ -3302,7 +3348,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSpaceApplyWrites.Delete.typeIdentifier == "com.atproto.space.applyWrites#delete") && isGeneratedObject(ComAtprotoSpaceApplyWrites.Delete.self),
                 registeredType: ObjectIdentifier(ComAtprotoSpaceApplyWrites.Delete.self)
             )
-
+            
             entries["com.atproto.space.applyWrites#createResult"] = Entry(
                 decoders: typedDecoders(ComAtprotoSpaceApplyWrites.CreateResult.self, label: "ComAtprotoSpaceApplyWrites.CreateResult"),
                 typeIdentifierVerified: ComAtprotoSpaceApplyWrites.CreateResult.typeIdentifier == "com.atproto.space.applyWrites#createResult",
@@ -3310,7 +3356,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSpaceApplyWrites.CreateResult.typeIdentifier == "com.atproto.space.applyWrites#createResult") && isGeneratedObject(ComAtprotoSpaceApplyWrites.CreateResult.self),
                 registeredType: ObjectIdentifier(ComAtprotoSpaceApplyWrites.CreateResult.self)
             )
-
+            
             entries["com.atproto.space.applyWrites#updateResult"] = Entry(
                 decoders: typedDecoders(ComAtprotoSpaceApplyWrites.UpdateResult.self, label: "ComAtprotoSpaceApplyWrites.UpdateResult"),
                 typeIdentifierVerified: ComAtprotoSpaceApplyWrites.UpdateResult.typeIdentifier == "com.atproto.space.applyWrites#updateResult",
@@ -3318,7 +3364,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSpaceApplyWrites.UpdateResult.typeIdentifier == "com.atproto.space.applyWrites#updateResult") && isGeneratedObject(ComAtprotoSpaceApplyWrites.UpdateResult.self),
                 registeredType: ObjectIdentifier(ComAtprotoSpaceApplyWrites.UpdateResult.self)
             )
-
+            
             entries["com.atproto.space.applyWrites#deleteResult"] = Entry(
                 decoders: typedDecoders(ComAtprotoSpaceApplyWrites.DeleteResult.self, label: "ComAtprotoSpaceApplyWrites.DeleteResult"),
                 typeIdentifierVerified: ComAtprotoSpaceApplyWrites.DeleteResult.typeIdentifier == "com.atproto.space.applyWrites#deleteResult",
@@ -3326,7 +3372,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSpaceApplyWrites.DeleteResult.typeIdentifier == "com.atproto.space.applyWrites#deleteResult") && isGeneratedObject(ComAtprotoSpaceApplyWrites.DeleteResult.self),
                 registeredType: ObjectIdentifier(ComAtprotoSpaceApplyWrites.DeleteResult.self)
             )
-
+            
             entries["com.atproto.space.authorizeSpaceSync#notify"] = Entry(
                 decoders: typedDecoders(ComAtprotoSpaceAuthorizeSpaceSync.Notify.self, label: "ComAtprotoSpaceAuthorizeSpaceSync.Notify"),
                 typeIdentifierVerified: ComAtprotoSpaceAuthorizeSpaceSync.Notify.typeIdentifier == "com.atproto.space.authorizeSpaceSync#notify",
@@ -3334,7 +3380,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSpaceAuthorizeSpaceSync.Notify.typeIdentifier == "com.atproto.space.authorizeSpaceSync#notify") && isGeneratedObject(ComAtprotoSpaceAuthorizeSpaceSync.Notify.self),
                 registeredType: ObjectIdentifier(ComAtprotoSpaceAuthorizeSpaceSync.Notify.self)
             )
-
+            
             entries["com.atproto.space.defs#commit"] = Entry(
                 decoders: typedDecoders(ComAtprotoSpaceDefs.Commit.self, label: "ComAtprotoSpaceDefs.Commit"),
                 typeIdentifierVerified: ComAtprotoSpaceDefs.Commit.typeIdentifier == "com.atproto.space.defs#commit",
@@ -3342,7 +3388,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSpaceDefs.Commit.typeIdentifier == "com.atproto.space.defs#commit") && isGeneratedObject(ComAtprotoSpaceDefs.Commit.self),
                 registeredType: ObjectIdentifier(ComAtprotoSpaceDefs.Commit.self)
             )
-
+            
             entries["com.atproto.space.defs#repoWrite"] = Entry(
                 decoders: typedDecoders(ComAtprotoSpaceDefs.RepoWrite.self, label: "ComAtprotoSpaceDefs.RepoWrite"),
                 typeIdentifierVerified: ComAtprotoSpaceDefs.RepoWrite.typeIdentifier == "com.atproto.space.defs#repoWrite",
@@ -3350,7 +3396,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSpaceDefs.RepoWrite.typeIdentifier == "com.atproto.space.defs#repoWrite") && isGeneratedObject(ComAtprotoSpaceDefs.RepoWrite.self),
                 registeredType: ObjectIdentifier(ComAtprotoSpaceDefs.RepoWrite.self)
             )
-
+            
             entries["com.atproto.space.defs#repoRemoved"] = Entry(
                 decoders: typedDecoders(ComAtprotoSpaceDefs.RepoRemoved.self, label: "ComAtprotoSpaceDefs.RepoRemoved"),
                 typeIdentifierVerified: ComAtprotoSpaceDefs.RepoRemoved.typeIdentifier == "com.atproto.space.defs#repoRemoved",
@@ -3358,7 +3404,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSpaceDefs.RepoRemoved.typeIdentifier == "com.atproto.space.defs#repoRemoved") && isGeneratedObject(ComAtprotoSpaceDefs.RepoRemoved.self),
                 registeredType: ObjectIdentifier(ComAtprotoSpaceDefs.RepoRemoved.self)
             )
-
+            
             entries["com.atproto.space.listRecords#record"] = Entry(
                 decoders: typedDecoders(ComAtprotoSpaceListRecords.Record.self, label: "ComAtprotoSpaceListRecords.Record"),
                 typeIdentifierVerified: ComAtprotoSpaceListRecords.Record.typeIdentifier == "com.atproto.space.listRecords#record",
@@ -3366,7 +3412,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSpaceListRecords.Record.typeIdentifier == "com.atproto.space.listRecords#record") && isGeneratedObject(ComAtprotoSpaceListRecords.Record.self),
                 registeredType: ObjectIdentifier(ComAtprotoSpaceListRecords.Record.self)
             )
-
+            
             entries["com.atproto.space.listRepoOps#opEntry"] = Entry(
                 decoders: typedDecoders(ComAtprotoSpaceListRepoOps.OpEntry.self, label: "ComAtprotoSpaceListRepoOps.OpEntry"),
                 typeIdentifierVerified: ComAtprotoSpaceListRepoOps.OpEntry.typeIdentifier == "com.atproto.space.listRepoOps#opEntry",
@@ -3374,7 +3420,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSpaceListRepoOps.OpEntry.typeIdentifier == "com.atproto.space.listRepoOps#opEntry") && isGeneratedObject(ComAtprotoSpaceListRepoOps.OpEntry.self),
                 registeredType: ObjectIdentifier(ComAtprotoSpaceListRepoOps.OpEntry.self)
             )
-
+            
             entries["com.atproto.space.listSpaces#spaceView"] = Entry(
                 decoders: typedDecoders(ComAtprotoSpaceListSpaces.SpaceView.self, label: "ComAtprotoSpaceListSpaces.SpaceView"),
                 typeIdentifierVerified: ComAtprotoSpaceListSpaces.SpaceView.typeIdentifier == "com.atproto.space.listSpaces#spaceView",
@@ -3382,7 +3428,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSpaceListSpaces.SpaceView.typeIdentifier == "com.atproto.space.listSpaces#spaceView") && isGeneratedObject(ComAtprotoSpaceListSpaces.SpaceView.self),
                 registeredType: ObjectIdentifier(ComAtprotoSpaceListSpaces.SpaceView.self)
             )
-
+            
             entries["com.atproto.space.notifySpaceUpdate#spaceDeleted"] = Entry(
                 decoders: typedDecoders(ComAtprotoSpaceNotifySpaceUpdate.SpaceDeleted.self, label: "ComAtprotoSpaceNotifySpaceUpdate.SpaceDeleted"),
                 typeIdentifierVerified: ComAtprotoSpaceNotifySpaceUpdate.SpaceDeleted.typeIdentifier == "com.atproto.space.notifySpaceUpdate#spaceDeleted",
@@ -3390,7 +3436,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSpaceNotifySpaceUpdate.SpaceDeleted.typeIdentifier == "com.atproto.space.notifySpaceUpdate#spaceDeleted") && isGeneratedObject(ComAtprotoSpaceNotifySpaceUpdate.SpaceDeleted.self),
                 registeredType: ObjectIdentifier(ComAtprotoSpaceNotifySpaceUpdate.SpaceDeleted.self)
             )
-
+            
             entries["com.atproto.space.notifySpaceUpdate#registrationExpired"] = Entry(
                 decoders: typedDecoders(ComAtprotoSpaceNotifySpaceUpdate.RegistrationExpired.self, label: "ComAtprotoSpaceNotifySpaceUpdate.RegistrationExpired"),
                 typeIdentifierVerified: ComAtprotoSpaceNotifySpaceUpdate.RegistrationExpired.typeIdentifier == "com.atproto.space.notifySpaceUpdate#registrationExpired",
@@ -3398,7 +3444,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSpaceNotifySpaceUpdate.RegistrationExpired.typeIdentifier == "com.atproto.space.notifySpaceUpdate#registrationExpired") && isGeneratedObject(ComAtprotoSpaceNotifySpaceUpdate.RegistrationExpired.self),
                 registeredType: ObjectIdentifier(ComAtprotoSpaceNotifySpaceUpdate.RegistrationExpired.self)
             )
-
+            
             entries["com.atproto.space.policy"] = Entry(
                 decoders: typedDecoders(ComAtprotoSpacePolicy.self, label: "ComAtprotoSpacePolicy"),
                 typeIdentifierVerified: ComAtprotoSpacePolicy.typeIdentifier == "com.atproto.space.policy",
@@ -3406,9 +3452,11 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSpacePolicy.typeIdentifier == "com.atproto.space.policy") && isGeneratedObject(ComAtprotoSpacePolicy.self),
                 registeredType: ObjectIdentifier(ComAtprotoSpacePolicy.self)
             )
+            
         }
-
+        
         private static func registerChunk16(into entries: inout [String: Entry]) {
+            
             entries["com.atproto.sync.listHosts#host"] = Entry(
                 decoders: typedDecoders(ComAtprotoSyncListHosts.Host.self, label: "ComAtprotoSyncListHosts.Host"),
                 typeIdentifierVerified: ComAtprotoSyncListHosts.Host.typeIdentifier == "com.atproto.sync.listHosts#host",
@@ -3416,7 +3464,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSyncListHosts.Host.typeIdentifier == "com.atproto.sync.listHosts#host") && isGeneratedObject(ComAtprotoSyncListHosts.Host.self),
                 registeredType: ObjectIdentifier(ComAtprotoSyncListHosts.Host.self)
             )
-
+            
             entries["com.atproto.sync.listRepos#repo"] = Entry(
                 decoders: typedDecoders(ComAtprotoSyncListRepos.Repo.self, label: "ComAtprotoSyncListRepos.Repo"),
                 typeIdentifierVerified: ComAtprotoSyncListRepos.Repo.typeIdentifier == "com.atproto.sync.listRepos#repo",
@@ -3424,7 +3472,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSyncListRepos.Repo.typeIdentifier == "com.atproto.sync.listRepos#repo") && isGeneratedObject(ComAtprotoSyncListRepos.Repo.self),
                 registeredType: ObjectIdentifier(ComAtprotoSyncListRepos.Repo.self)
             )
-
+            
             entries["com.atproto.sync.listReposByCollection#repo"] = Entry(
                 decoders: typedDecoders(ComAtprotoSyncListReposByCollection.Repo.self, label: "ComAtprotoSyncListReposByCollection.Repo"),
                 typeIdentifierVerified: ComAtprotoSyncListReposByCollection.Repo.typeIdentifier == "com.atproto.sync.listReposByCollection#repo",
@@ -3432,7 +3480,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSyncListReposByCollection.Repo.typeIdentifier == "com.atproto.sync.listReposByCollection#repo") && isGeneratedObject(ComAtprotoSyncListReposByCollection.Repo.self),
                 registeredType: ObjectIdentifier(ComAtprotoSyncListReposByCollection.Repo.self)
             )
-
+            
             entries["com.atproto.sync.subscribeRepos#commit"] = Entry(
                 decoders: typedDecoders(ComAtprotoSyncSubscribeRepos.Commit.self, label: "ComAtprotoSyncSubscribeRepos.Commit"),
                 typeIdentifierVerified: ComAtprotoSyncSubscribeRepos.Commit.typeIdentifier == "com.atproto.sync.subscribeRepos#commit",
@@ -3440,7 +3488,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSyncSubscribeRepos.Commit.typeIdentifier == "com.atproto.sync.subscribeRepos#commit") && isGeneratedObject(ComAtprotoSyncSubscribeRepos.Commit.self),
                 registeredType: ObjectIdentifier(ComAtprotoSyncSubscribeRepos.Commit.self)
             )
-
+            
             entries["com.atproto.sync.subscribeRepos#sync"] = Entry(
                 decoders: typedDecoders(ComAtprotoSyncSubscribeRepos.Sync.self, label: "ComAtprotoSyncSubscribeRepos.Sync"),
                 typeIdentifierVerified: ComAtprotoSyncSubscribeRepos.Sync.typeIdentifier == "com.atproto.sync.subscribeRepos#sync",
@@ -3448,7 +3496,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSyncSubscribeRepos.Sync.typeIdentifier == "com.atproto.sync.subscribeRepos#sync") && isGeneratedObject(ComAtprotoSyncSubscribeRepos.Sync.self),
                 registeredType: ObjectIdentifier(ComAtprotoSyncSubscribeRepos.Sync.self)
             )
-
+            
             entries["com.atproto.sync.subscribeRepos#identity"] = Entry(
                 decoders: typedDecoders(ComAtprotoSyncSubscribeRepos.Identity.self, label: "ComAtprotoSyncSubscribeRepos.Identity"),
                 typeIdentifierVerified: ComAtprotoSyncSubscribeRepos.Identity.typeIdentifier == "com.atproto.sync.subscribeRepos#identity",
@@ -3456,7 +3504,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSyncSubscribeRepos.Identity.typeIdentifier == "com.atproto.sync.subscribeRepos#identity") && isGeneratedObject(ComAtprotoSyncSubscribeRepos.Identity.self),
                 registeredType: ObjectIdentifier(ComAtprotoSyncSubscribeRepos.Identity.self)
             )
-
+            
             entries["com.atproto.sync.subscribeRepos#account"] = Entry(
                 decoders: typedDecoders(ComAtprotoSyncSubscribeRepos.Account.self, label: "ComAtprotoSyncSubscribeRepos.Account"),
                 typeIdentifierVerified: ComAtprotoSyncSubscribeRepos.Account.typeIdentifier == "com.atproto.sync.subscribeRepos#account",
@@ -3464,7 +3512,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSyncSubscribeRepos.Account.typeIdentifier == "com.atproto.sync.subscribeRepos#account") && isGeneratedObject(ComAtprotoSyncSubscribeRepos.Account.self),
                 registeredType: ObjectIdentifier(ComAtprotoSyncSubscribeRepos.Account.self)
             )
-
+            
             entries["com.atproto.sync.subscribeRepos#info"] = Entry(
                 decoders: typedDecoders(ComAtprotoSyncSubscribeRepos.Info.self, label: "ComAtprotoSyncSubscribeRepos.Info"),
                 typeIdentifierVerified: ComAtprotoSyncSubscribeRepos.Info.typeIdentifier == "com.atproto.sync.subscribeRepos#info",
@@ -3472,7 +3520,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSyncSubscribeRepos.Info.typeIdentifier == "com.atproto.sync.subscribeRepos#info") && isGeneratedObject(ComAtprotoSyncSubscribeRepos.Info.self),
                 registeredType: ObjectIdentifier(ComAtprotoSyncSubscribeRepos.Info.self)
             )
-
+            
             entries["com.atproto.sync.subscribeRepos#repoOp"] = Entry(
                 decoders: typedDecoders(ComAtprotoSyncSubscribeRepos.RepoOp.self, label: "ComAtprotoSyncSubscribeRepos.RepoOp"),
                 typeIdentifierVerified: ComAtprotoSyncSubscribeRepos.RepoOp.typeIdentifier == "com.atproto.sync.subscribeRepos#repoOp",
@@ -3480,7 +3528,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoSyncSubscribeRepos.RepoOp.typeIdentifier == "com.atproto.sync.subscribeRepos#repoOp") && isGeneratedObject(ComAtprotoSyncSubscribeRepos.RepoOp.self),
                 registeredType: ObjectIdentifier(ComAtprotoSyncSubscribeRepos.RepoOp.self)
             )
-
+            
             entries["com.atproto.temp.checkHandleAvailability#resultAvailable"] = Entry(
                 decoders: typedDecoders(ComAtprotoTempCheckHandleAvailability.ResultAvailable.self, label: "ComAtprotoTempCheckHandleAvailability.ResultAvailable"),
                 typeIdentifierVerified: ComAtprotoTempCheckHandleAvailability.ResultAvailable.typeIdentifier == "com.atproto.temp.checkHandleAvailability#resultAvailable",
@@ -3488,7 +3536,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoTempCheckHandleAvailability.ResultAvailable.typeIdentifier == "com.atproto.temp.checkHandleAvailability#resultAvailable") && isGeneratedObject(ComAtprotoTempCheckHandleAvailability.ResultAvailable.self),
                 registeredType: ObjectIdentifier(ComAtprotoTempCheckHandleAvailability.ResultAvailable.self)
             )
-
+            
             entries["com.atproto.temp.checkHandleAvailability#resultUnavailable"] = Entry(
                 decoders: typedDecoders(ComAtprotoTempCheckHandleAvailability.ResultUnavailable.self, label: "ComAtprotoTempCheckHandleAvailability.ResultUnavailable"),
                 typeIdentifierVerified: ComAtprotoTempCheckHandleAvailability.ResultUnavailable.typeIdentifier == "com.atproto.temp.checkHandleAvailability#resultUnavailable",
@@ -3496,7 +3544,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoTempCheckHandleAvailability.ResultUnavailable.typeIdentifier == "com.atproto.temp.checkHandleAvailability#resultUnavailable") && isGeneratedObject(ComAtprotoTempCheckHandleAvailability.ResultUnavailable.self),
                 registeredType: ObjectIdentifier(ComAtprotoTempCheckHandleAvailability.ResultUnavailable.self)
             )
-
+            
             entries["com.atproto.temp.checkHandleAvailability#suggestion"] = Entry(
                 decoders: typedDecoders(ComAtprotoTempCheckHandleAvailability.Suggestion.self, label: "ComAtprotoTempCheckHandleAvailability.Suggestion"),
                 typeIdentifierVerified: ComAtprotoTempCheckHandleAvailability.Suggestion.typeIdentifier == "com.atproto.temp.checkHandleAvailability#suggestion",
@@ -3504,7 +3552,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComAtprotoTempCheckHandleAvailability.Suggestion.typeIdentifier == "com.atproto.temp.checkHandleAvailability#suggestion") && isGeneratedObject(ComAtprotoTempCheckHandleAvailability.Suggestion.self),
                 registeredType: ObjectIdentifier(ComAtprotoTempCheckHandleAvailability.Suggestion.self)
             )
-
+            
             entries["com.germnetwork.declaration"] = Entry(
                 decoders: typedDecoders(ComGermnetworkDeclaration.self, label: "ComGermnetworkDeclaration"),
                 typeIdentifierVerified: ComGermnetworkDeclaration.typeIdentifier == "com.germnetwork.declaration",
@@ -3512,7 +3560,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComGermnetworkDeclaration.typeIdentifier == "com.germnetwork.declaration") && isGeneratedObject(ComGermnetworkDeclaration.self),
                 registeredType: ObjectIdentifier(ComGermnetworkDeclaration.self)
             )
-
+            
             entries["com.germnetwork.declaration#messageMe"] = Entry(
                 decoders: typedDecoders(ComGermnetworkDeclaration.MessageMe.self, label: "ComGermnetworkDeclaration.MessageMe"),
                 typeIdentifierVerified: ComGermnetworkDeclaration.MessageMe.typeIdentifier == "com.germnetwork.declaration#messageMe",
@@ -3520,7 +3568,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (ComGermnetworkDeclaration.MessageMe.typeIdentifier == "com.germnetwork.declaration#messageMe") && isGeneratedObject(ComGermnetworkDeclaration.MessageMe.self),
                 registeredType: ObjectIdentifier(ComGermnetworkDeclaration.MessageMe.self)
             )
-
+            
             entries["network.bsky.jetstream.listSegments#segment"] = Entry(
                 decoders: typedDecoders(NetworkBskyJetstreamListSegments.Segment.self, label: "NetworkBskyJetstreamListSegments.Segment"),
                 typeIdentifierVerified: NetworkBskyJetstreamListSegments.Segment.typeIdentifier == "network.bsky.jetstream.listSegments#segment",
@@ -3528,7 +3576,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (NetworkBskyJetstreamListSegments.Segment.typeIdentifier == "network.bsky.jetstream.listSegments#segment") && isGeneratedObject(NetworkBskyJetstreamListSegments.Segment.self),
                 registeredType: ObjectIdentifier(NetworkBskyJetstreamListSegments.Segment.self)
             )
-
+            
             entries["network.bsky.jetstream.planSnapshot#segment"] = Entry(
                 decoders: typedDecoders(NetworkBskyJetstreamPlanSnapshot.Segment.self, label: "NetworkBskyJetstreamPlanSnapshot.Segment"),
                 typeIdentifierVerified: NetworkBskyJetstreamPlanSnapshot.Segment.typeIdentifier == "network.bsky.jetstream.planSnapshot#segment",
@@ -3536,7 +3584,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (NetworkBskyJetstreamPlanSnapshot.Segment.typeIdentifier == "network.bsky.jetstream.planSnapshot#segment") && isGeneratedObject(NetworkBskyJetstreamPlanSnapshot.Segment.self),
                 registeredType: ObjectIdentifier(NetworkBskyJetstreamPlanSnapshot.Segment.self)
             )
-
+            
             entries["network.bsky.jetstream.planSnapshot#blockRange"] = Entry(
                 decoders: typedDecoders(NetworkBskyJetstreamPlanSnapshot.BlockRange.self, label: "NetworkBskyJetstreamPlanSnapshot.BlockRange"),
                 typeIdentifierVerified: NetworkBskyJetstreamPlanSnapshot.BlockRange.typeIdentifier == "network.bsky.jetstream.planSnapshot#blockRange",
@@ -3544,7 +3592,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (NetworkBskyJetstreamPlanSnapshot.BlockRange.typeIdentifier == "network.bsky.jetstream.planSnapshot#blockRange") && isGeneratedObject(NetworkBskyJetstreamPlanSnapshot.BlockRange.self),
                 registeredType: ObjectIdentifier(NetworkBskyJetstreamPlanSnapshot.BlockRange.self)
             )
-
+            
             entries["network.bsky.jetstream.planSnapshot#stats"] = Entry(
                 decoders: typedDecoders(NetworkBskyJetstreamPlanSnapshot.Stats.self, label: "NetworkBskyJetstreamPlanSnapshot.Stats"),
                 typeIdentifierVerified: NetworkBskyJetstreamPlanSnapshot.Stats.typeIdentifier == "network.bsky.jetstream.planSnapshot#stats",
@@ -3552,7 +3600,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (NetworkBskyJetstreamPlanSnapshot.Stats.typeIdentifier == "network.bsky.jetstream.planSnapshot#stats") && isGeneratedObject(NetworkBskyJetstreamPlanSnapshot.Stats.self),
                 registeredType: ObjectIdentifier(NetworkBskyJetstreamPlanSnapshot.Stats.self)
             )
-
+            
             entries["network.bsky.jetstream.subscribeEvents#commit"] = Entry(
                 decoders: typedDecoders(NetworkBskyJetstreamSubscribeEvents.Commit.self, label: "NetworkBskyJetstreamSubscribeEvents.Commit"),
                 typeIdentifierVerified: NetworkBskyJetstreamSubscribeEvents.Commit.typeIdentifier == "network.bsky.jetstream.subscribeEvents#commit",
@@ -3560,7 +3608,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (NetworkBskyJetstreamSubscribeEvents.Commit.typeIdentifier == "network.bsky.jetstream.subscribeEvents#commit") && isGeneratedObject(NetworkBskyJetstreamSubscribeEvents.Commit.self),
                 registeredType: ObjectIdentifier(NetworkBskyJetstreamSubscribeEvents.Commit.self)
             )
-
+            
             entries["network.bsky.jetstream.subscribeEvents#identity"] = Entry(
                 decoders: typedDecoders(NetworkBskyJetstreamSubscribeEvents.Identity.self, label: "NetworkBskyJetstreamSubscribeEvents.Identity"),
                 typeIdentifierVerified: NetworkBskyJetstreamSubscribeEvents.Identity.typeIdentifier == "network.bsky.jetstream.subscribeEvents#identity",
@@ -3568,7 +3616,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (NetworkBskyJetstreamSubscribeEvents.Identity.typeIdentifier == "network.bsky.jetstream.subscribeEvents#identity") && isGeneratedObject(NetworkBskyJetstreamSubscribeEvents.Identity.self),
                 registeredType: ObjectIdentifier(NetworkBskyJetstreamSubscribeEvents.Identity.self)
             )
-
+            
             entries["network.bsky.jetstream.subscribeEvents#account"] = Entry(
                 decoders: typedDecoders(NetworkBskyJetstreamSubscribeEvents.Account.self, label: "NetworkBskyJetstreamSubscribeEvents.Account"),
                 typeIdentifierVerified: NetworkBskyJetstreamSubscribeEvents.Account.typeIdentifier == "network.bsky.jetstream.subscribeEvents#account",
@@ -3576,7 +3624,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (NetworkBskyJetstreamSubscribeEvents.Account.typeIdentifier == "network.bsky.jetstream.subscribeEvents#account") && isGeneratedObject(NetworkBskyJetstreamSubscribeEvents.Account.self),
                 registeredType: ObjectIdentifier(NetworkBskyJetstreamSubscribeEvents.Account.self)
             )
-
+            
             entries["network.bsky.jetstream.subscribeEvents#sync"] = Entry(
                 decoders: typedDecoders(NetworkBskyJetstreamSubscribeEvents.Sync.self, label: "NetworkBskyJetstreamSubscribeEvents.Sync"),
                 typeIdentifierVerified: NetworkBskyJetstreamSubscribeEvents.Sync.typeIdentifier == "network.bsky.jetstream.subscribeEvents#sync",
@@ -3584,7 +3632,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (NetworkBskyJetstreamSubscribeEvents.Sync.typeIdentifier == "network.bsky.jetstream.subscribeEvents#sync") && isGeneratedObject(NetworkBskyJetstreamSubscribeEvents.Sync.self),
                 registeredType: ObjectIdentifier(NetworkBskyJetstreamSubscribeEvents.Sync.self)
             )
-
+            
             entries["network.bsky.jetstream.subscribeEvents#info"] = Entry(
                 decoders: typedDecoders(NetworkBskyJetstreamSubscribeEvents.Info.self, label: "NetworkBskyJetstreamSubscribeEvents.Info"),
                 typeIdentifierVerified: NetworkBskyJetstreamSubscribeEvents.Info.typeIdentifier == "network.bsky.jetstream.subscribeEvents#info",
@@ -3592,7 +3640,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (NetworkBskyJetstreamSubscribeEvents.Info.typeIdentifier == "network.bsky.jetstream.subscribeEvents#info") && isGeneratedObject(NetworkBskyJetstreamSubscribeEvents.Info.self),
                 registeredType: ObjectIdentifier(NetworkBskyJetstreamSubscribeEvents.Info.self)
             )
-
+            
             entries["site.standard.document#contributor"] = Entry(
                 decoders: typedDecoders(SiteStandardDocument.Contributor.self, label: "SiteStandardDocument.Contributor"),
                 typeIdentifierVerified: SiteStandardDocument.Contributor.typeIdentifier == "site.standard.document#contributor",
@@ -3600,7 +3648,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (SiteStandardDocument.Contributor.typeIdentifier == "site.standard.document#contributor") && isGeneratedObject(SiteStandardDocument.Contributor.self),
                 registeredType: ObjectIdentifier(SiteStandardDocument.Contributor.self)
             )
-
+            
             entries["site.standard.document"] = Entry(
                 decoders: typedDecoders(SiteStandardDocument.self, label: "SiteStandardDocument"),
                 typeIdentifierVerified: SiteStandardDocument.typeIdentifier == "site.standard.document",
@@ -3608,9 +3656,11 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (SiteStandardDocument.typeIdentifier == "site.standard.document") && isGeneratedObject(SiteStandardDocument.self),
                 registeredType: ObjectIdentifier(SiteStandardDocument.self)
             )
+            
         }
-
+        
         private static func registerChunk17(into entries: inout [String: Entry]) {
+            
             entries["site.standard.publication"] = Entry(
                 decoders: typedDecoders(SiteStandardPublication.self, label: "SiteStandardPublication"),
                 typeIdentifierVerified: SiteStandardPublication.typeIdentifier == "site.standard.publication",
@@ -3618,7 +3668,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (SiteStandardPublication.typeIdentifier == "site.standard.publication") && isGeneratedObject(SiteStandardPublication.self),
                 registeredType: ObjectIdentifier(SiteStandardPublication.self)
             )
-
+            
             entries["site.standard.publication#preferences"] = Entry(
                 decoders: typedDecoders(SiteStandardPublication.Preferences.self, label: "SiteStandardPublication.Preferences"),
                 typeIdentifierVerified: SiteStandardPublication.Preferences.typeIdentifier == "site.standard.publication#preferences",
@@ -3626,7 +3676,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (SiteStandardPublication.Preferences.typeIdentifier == "site.standard.publication#preferences") && isGeneratedObject(SiteStandardPublication.Preferences.self),
                 registeredType: ObjectIdentifier(SiteStandardPublication.Preferences.self)
             )
-
+            
             entries["site.standard.graph.recommend"] = Entry(
                 decoders: typedDecoders(SiteStandardGraphRecommend.self, label: "SiteStandardGraphRecommend"),
                 typeIdentifierVerified: SiteStandardGraphRecommend.typeIdentifier == "site.standard.graph.recommend",
@@ -3634,7 +3684,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (SiteStandardGraphRecommend.typeIdentifier == "site.standard.graph.recommend") && isGeneratedObject(SiteStandardGraphRecommend.self),
                 registeredType: ObjectIdentifier(SiteStandardGraphRecommend.self)
             )
-
+            
             entries["site.standard.graph.subscription"] = Entry(
                 decoders: typedDecoders(SiteStandardGraphSubscription.self, label: "SiteStandardGraphSubscription"),
                 typeIdentifierVerified: SiteStandardGraphSubscription.typeIdentifier == "site.standard.graph.subscription",
@@ -3642,7 +3692,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (SiteStandardGraphSubscription.typeIdentifier == "site.standard.graph.subscription") && isGeneratedObject(SiteStandardGraphSubscription.self),
                 registeredType: ObjectIdentifier(SiteStandardGraphSubscription.self)
             )
-
+            
             entries["site.standard.theme.basic"] = Entry(
                 decoders: typedDecoders(SiteStandardThemeBasic.self, label: "SiteStandardThemeBasic"),
                 typeIdentifierVerified: SiteStandardThemeBasic.typeIdentifier == "site.standard.theme.basic",
@@ -3650,7 +3700,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (SiteStandardThemeBasic.typeIdentifier == "site.standard.theme.basic") && isGeneratedObject(SiteStandardThemeBasic.self),
                 registeredType: ObjectIdentifier(SiteStandardThemeBasic.self)
             )
-
+            
             entries["site.standard.theme.color#rgb"] = Entry(
                 decoders: typedDecoders(SiteStandardThemeColor.Rgb.self, label: "SiteStandardThemeColor.Rgb"),
                 typeIdentifierVerified: SiteStandardThemeColor.Rgb.typeIdentifier == "site.standard.theme.color#rgb",
@@ -3658,7 +3708,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (SiteStandardThemeColor.Rgb.typeIdentifier == "site.standard.theme.color#rgb") && isGeneratedObject(SiteStandardThemeColor.Rgb.self),
                 registeredType: ObjectIdentifier(SiteStandardThemeColor.Rgb.self)
             )
-
+            
             entries["site.standard.theme.color#rgba"] = Entry(
                 decoders: typedDecoders(SiteStandardThemeColor.Rgba.self, label: "SiteStandardThemeColor.Rgba"),
                 typeIdentifierVerified: SiteStandardThemeColor.Rgba.typeIdentifier == "site.standard.theme.color#rgba",
@@ -3666,7 +3716,9 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 isPureEligibleCoreType: (SiteStandardThemeColor.Rgba.typeIdentifier == "site.standard.theme.color#rgba") && isGeneratedObject(SiteStandardThemeColor.Rgba.self),
                 registeredType: ObjectIdentifier(SiteStandardThemeColor.Rgba.self)
             )
+            
         }
+        
 
         func entry(for type: String) -> Entry? {
             entries.withLock { $0[type] }
@@ -3681,6 +3733,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
             registeredType: ObjectIdentifier?,
             typeIdentifierMatches: Bool,
             decodeTyped: TypedDecoderFunction?,
+            newCodableBox: (any Sendable)? = nil,
             _ decoderFunction: @escaping DecoderFunction
         ) {
             entries.withLock { entries in
@@ -3695,7 +3748,8 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                     decodeTyped: decodeTyped,
                     typeIdentifierVerified: verified,
                     isCoreID: isCoreID,
-                    registeredType: registeredType
+                    registeredType: registeredType,
+                    newCodableBox: newCodableBox
                 )
             }
         }
@@ -3718,6 +3772,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
             registeredType: ObjectIdentifier(valueType),
             typeIdentifierMatches: T.typeIdentifier == type,
             decodeTyped: decoders.decodeTyped,
+            newCodableBox: decoders.newCodableBox,
             decoders.decode
         )
     }
@@ -3773,10 +3828,10 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
         @TaskLocal static var insideRecord = false
     }
 
-    /// Legacy fidelity checks decode the raw fields and then ask the registered type
-    /// to decode the same object. Open unions may request the very same child from both
-    /// passes. Share only completed dynamic records within this Foundation decoder.
-    /// A nested JSONDecoder started by an overlay has its own identity and scope.
+    // Legacy fidelity checks decode the raw fields and then ask the registered type
+    // to decode the same object. Open unions may request the very same child from both
+    // passes. Share only completed dynamic records within this Foundation decoder.
+    // A nested JSONDecoder started by an overlay has its own identity and scope.
     private final class RecordMemo: Sendable {
         @TaskLocal static var current: RecordMemo?
         let owner: ObjectIdentifier
@@ -3823,7 +3878,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
 
     // MARK: Probe-order hints (Foundation JSONDecoder only)
 
-    enum RawKind: UInt8 {
+    enum RawKind: UInt8, Sendable {
         case bool, number, string, array, object
     }
 
@@ -3832,39 +3887,27 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
     }
 
     private enum NoHint: RawKindHint {
-        static var kind: RawKind? {
-            nil
-        }
+        static var kind: RawKind? { nil }
     }
 
     private enum BoolHint: RawKindHint {
-        static var kind: RawKind? {
-            .bool
-        }
+        static var kind: RawKind? { .bool }
     }
 
     private enum NumberHint: RawKindHint {
-        static var kind: RawKind? {
-            .number
-        }
+        static var kind: RawKind? { .number }
     }
 
     private enum StringHint: RawKindHint {
-        static var kind: RawKind? {
-            .string
-        }
+        static var kind: RawKind? { .string }
     }
 
     private enum ArrayHint: RawKindHint {
-        static var kind: RawKind? {
-            .array
-        }
+        static var kind: RawKind? { .array }
     }
 
     private enum ObjectHint: RawKindHint {
-        static var kind: RawKind? {
-            .object
-        }
+        static var kind: RawKind? { .object }
     }
 
     private protocol RawDecodeMode {
@@ -3872,15 +3915,11 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
     }
 
     private enum TypedFirstMode: RawDecodeMode {
-        static var typedFirst: Bool {
-            true
-        }
+        static var typedFirst: Bool { true }
     }
 
     private enum LegacyMode: RawDecodeMode {
-        static var typedFirst: Bool {
-            false
-        }
+        static var typedFirst: Bool { false }
     }
 
     private struct StrictRawValue<Hint: RawKindHint, Mode: RawDecodeMode>: Decodable {
@@ -3991,7 +4030,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
         if hint != .array {
             do {
                 var arrayContainer = try decoder.unkeyedContainer()
-                return try .array(decodeAny(from: &arrayContainer, foundationJSON: foundationJSON, typedFirst: typedFirst))
+                return .array(try decodeAny(from: &arrayContainer, foundationJSON: foundationJSON, typedFirst: typedFirst))
             } catch DecodingError.typeMismatch(_, _) {
                 // Continue to the keyed-object shape below.
             }
@@ -4028,7 +4067,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
         case .array:
             do {
                 var arrayContainer = try decoder.unkeyedContainer()
-                return try .array(decodeAny(from: &arrayContainer, foundationJSON: true, typedFirst: typedFirst))
+                return .array(try decodeAny(from: &arrayContainer, foundationJSON: true, typedFirst: typedFirst))
             } catch DecodingError.typeMismatch(_, _) {
                 return nil
             }
@@ -4874,7 +4913,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
             }
 
         case let .array(array):
-            return try .array(array.map {
+            return .array(try array.map {
                 try fromCBOR($0, stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax)
             })
 
@@ -4964,9 +5003,9 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
 
         switch onlyKey.stringValue {
         case "$link":
-            return try .link(ATProtoLink(from: decoder))
+            return .link(try ATProtoLink(from: decoder))
         case "$bytes":
-            return try .bytes(Bytes(from: decoder))
+            return .bytes(try Bytes(from: decoder))
         default:
             return nil
         }
@@ -4974,42 +5013,42 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
 
     public func encode(to encoder: Encoder) throws {
         switch self {
-        case let .string(stringValue):
+        case .string(let stringValue):
             var container = encoder.singleValueContainer()
             try container.encode(stringValue)
-        case let .number(intValue):
+        case .number(let intValue):
             var container = encoder.singleValueContainer()
             try container.encode(intValue)
-        case let .bigNumber(bigNumberString):
+        case .bigNumber(let bigNumberString):
             var container = encoder.singleValueContainer()
             try container.encode(bigNumberString)
-        case let .float(floatValue):
+        case .float(let floatValue):
             var container = encoder.singleValueContainer()
             try container.encode(floatValue)
-        case let .bool(boolValue):
+        case .bool(let boolValue):
             var container = encoder.singleValueContainer()
             try container.encode(boolValue)
         case .null:
             var container = encoder.singleValueContainer()
             try container.encodeNil()
-        case let .link(linkValue):
+        case .link(let linkValue):
             var container = encoder.singleValueContainer()
             try container.encode(linkValue)
-        case let .bytes(bytesValue):
+        case .bytes(let bytesValue):
             var container = encoder.singleValueContainer()
             try container.encode(bytesValue)
-        case let .array(arrayValue):
+        case .array(let arrayValue):
             var arrayContainer = encoder.unkeyedContainer()
             for value in arrayValue {
                 try arrayContainer.encode(value)
             }
-        case let .object(objectValue):
+        case .object(let objectValue):
             var objectContainer = encoder.container(keyedBy: DynamicCodingKeys.self)
             for (key, value) in objectValue {
                 let codingKey = DynamicCodingKeys(knownString: key)
                 try objectContainer.encode(value, forKey: codingKey)
             }
-        case let .knownType(customValue):
+        case .knownType(let customValue):
             let typeIdentifier = type(of: customValue).typeIdentifier
             if let lexiconObj = customValue as? any _LexiconObjectCodable {
                 try lexiconObj._encode(
@@ -5024,9 +5063,9 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                     try objectContainer.encode(typeIdentifier, forKey: typeKey)
                 }
             }
-        case let .unknownType(_, unknownValue):
+        case .unknownType(_, let unknownValue):
             try unknownValue.encode(to: encoder)
-        case let .decodeError(errorMessage):
+        case .decodeError(let errorMessage):
             throw EncodingError.invalidValue(
                 errorMessage,
                 EncodingError.Context(codingPath: encoder.codingPath, debugDescription: "Cannot encode a decoding error.")
@@ -5034,10 +5073,10 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
         }
     }
 
-    /// DAG-CBOR encoding with field ordering
+    // DAG-CBOR encoding with field ordering
     public func toCBORValue() throws -> Any {
         switch self {
-        case let .knownType(value):
+        case .knownType(let value):
             let cborValue = try value.toCBORValue()
             let typeIdentifier = type(of: value).typeIdentifier
             guard !typeIdentifier.isEmpty else {
@@ -5084,16 +5123,16 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
             throw DAGCBORError.encodingFailed(
                 "Typed value \(typeIdentifier) must encode as an object"
             )
-        case let .string(string):
+        case .string(let string):
             return string
-        case let .number(number):
+        case .number(let number):
             return number
-        case let .bigNumber(string):
+        case .bigNumber(let string):
             return string
-        case let .float(value):
+        case .float(let value):
             // DAGCBOR refuses a Double, so a float cannot reach a DAG-CBOR block or CID.
             return value
-        case let .object(dict):
+        case .object(let dict):
             var map = OrderedCBORMap(minimumCapacity: dict.count)
             let sortedKeys = dict.keys.sorted { a, b in
                 if a.utf8.count != b.utf8.count {
@@ -5109,25 +5148,25 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 }
             }
             return map
-        case let .array(array):
+        case .array(let array):
             return try array.map { try $0.toCBORValue() }
-        case let .bool(bool):
+        case .bool(let bool):
             return bool
         case .null:
             return NSNull()
-        case let .link(link):
+        case .link(let link):
             return link
-        case let .bytes(bytes):
+        case .bytes(let bytes):
             return bytes
-        case let .unknownType(_, container):
+        case .unknownType(_, let container):
             return try container.toCBORValue()
-        case let .decodeError(error):
+        case .decodeError(let error):
             throw DAGCBORError.encodingFailed("Cannot encode error: \(error)")
         }
     }
 
-    /// 24-byte coding key (`String` + `Int.min` sentinel) so Foundation coding-path nodes
-    /// store it inline in the 3-word existential buffer instead of heap-allocating a box.
+    // 24-byte coding key (`String` + `Int.min` sentinel) so Foundation coding-path nodes
+    // store it inline in the 3-word existential buffer instead of heap-allocating a box.
     struct DynamicCodingKeys: CodingKey {
         var stringValue: String
         private var rawIntValue: Int
@@ -5139,19 +5178,19 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
         @inline(__always)
         init?(stringValue: String) {
             self.stringValue = stringValue
-            rawIntValue = .min
+            self.rawIntValue = .min
         }
 
         @inline(__always)
         init(knownString stringValue: String) {
             self.stringValue = stringValue
-            rawIntValue = .min
+            self.rawIntValue = .min
         }
 
         init?(intValue: Int) {
             guard intValue != .min else { return nil }
-            rawIntValue = intValue
-            stringValue = String(intValue)
+            self.rawIntValue = intValue
+            self.stringValue = String(intValue)
         }
     }
 
@@ -5205,9 +5244,9 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 {
                     hint = previous
                 }
-                try array.append(decodeStrictRaw(&unkeyedContainer, hint: hint, typedFirst: typedFirst))
+                array.append(try decodeStrictRaw(&unkeyedContainer, hint: hint, typedFirst: typedFirst))
             } else {
-                try array.append(unkeyedContainer.decode(ATProtocolValueContainer.self))
+                array.append(try unkeyedContainer.decode(ATProtocolValueContainer.self))
             }
         }
         return array

@@ -2,13 +2,20 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.queue.updateQueue
 
 /// Update queue properties.
-public enum ToolsOzoneQueueUpdateQueue {
+public struct ToolsOzoneQueueUpdateQueue {
+
     public static let typeIdentifier = "tools.ozone.queue.updateQueue"
 
-    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
+
+
+
+public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
         /// ID of the queue to update
         public let queueId: Int
         /// New display name for the queue
@@ -64,13 +71,13 @@ public enum ToolsOzoneQueueUpdateQueue {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            queueId = try container.decode(Int.self, forKey: "queueId")
-            name = try container.decodeIfPresent(String.self, forKey: "name", rejectingNull: strict)
-            enabled = try container.decodeIfPresent(Bool.self, forKey: "enabled", rejectingNull: strict)
-            description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
-            recommendedPolicies = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "recommendedPolicies", rejectingNull: strict)?.values
-            recommendedLabels = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "recommendedLabels", rejectingNull: strict)?.values
-            strictAccess = try container.decodeIfPresent(Bool.self, forKey: "strictAccess", rejectingNull: strict)
+            self.queueId = try container.decode(Int.self, forKey: "queueId")
+            self.name = try container.decodeIfPresent(String.self, forKey: "name", rejectingNull: strict)
+            self.enabled = try container.decodeIfPresent(Bool.self, forKey: "enabled", rejectingNull: strict)
+            self.description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
+            self.recommendedPolicies = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "recommendedPolicies", rejectingNull: strict)?.values
+            self.recommendedLabels = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "recommendedLabels", rejectingNull: strict)?.values
+            self.strictAccess = try container.decodeIfPresent(Bool.self, forKey: "strictAccess", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -79,52 +86,247 @@ public enum ToolsOzoneQueueUpdateQueue {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(queueId, forKey: .queueId)
-            if let value = name {
+            try container.encode(self.queueId, forKey: .queueId)
+            if let value = self.name {
                 try container.encode(value, forKey: .name)
             }
-            if let value = enabled {
+            if let value = self.enabled {
                 try container.encode(value, forKey: .enabled)
             }
-            if let value = description {
+            if let value = self.description {
                 try container.encode(value, forKey: .description)
             }
-            if let value = recommendedPolicies {
+            if let value = self.recommendedPolicies {
                 try container.encode(value, forKey: .recommendedPolicies)
             }
-            if let value = recommendedLabels {
+            if let value = self.recommendedLabels {
                 try container.encode(value, forKey: .recommendedLabels)
             }
-            if let value = strictAccess {
+            if let value = self.strictAccess {
                 try container.encode(value, forKey: .strictAccess)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case queueId
+            case name
+            case enabled
+            case description
+            case recommendedPolicies
+            case recommendedLabels
+            case strictAccess
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .queueId: "queueId"
+                case .name: "name"
+                case .enabled: "enabled"
+                case .description: "description"
+                case .recommendedPolicies: "recommendedPolicies"
+                case .recommendedLabels: "recommendedLabels"
+                case .strictAccess: "strictAccess"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "queueId": .queueId
+                case "name": .name
+                case "enabled": .enabled
+                case "description": .description
+                case "recommendedPolicies": .recommendedPolicies
+                case "recommendedLabels": .recommendedLabels
+                case "strictAccess": .strictAccess
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_queueId: Int?
+                var _nc_name: String?
+                var _nc_enabled: Bool?
+                var _nc_description: String?
+                var _nc_recommendedPolicies: [String]?
+                var _nc_recommendedLabels: [String]?
+                var _nc_strictAccess: Bool?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .queueId:
+                        _nc_queueId = try valueDecoder.decode(Int.self)
+                    case .name:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'name' must not be null"
+                                )
+                            }
+                            _nc_name = nil
+                        } else {
+                            _nc_name = try valueDecoder.decode(String.self)
+                        }
+                    case .enabled:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'enabled' must not be null"
+                                )
+                            }
+                            _nc_enabled = nil
+                        } else {
+                            _nc_enabled = try valueDecoder.decode(Bool.self)
+                        }
+                    case .description:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'description' must not be null"
+                                )
+                            }
+                            _nc_description = nil
+                        } else {
+                            _nc_description = try valueDecoder.decode(String.self)
+                        }
+                    case .recommendedPolicies:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'recommendedPolicies' must not be null"
+                                )
+                            }
+                            _nc_recommendedPolicies = nil
+                        } else {
+                            _nc_recommendedPolicies = try valueDecoder.decode([String].self)
+                        }
+                    case .recommendedLabels:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'recommendedLabels' must not be null"
+                                )
+                            }
+                            _nc_recommendedLabels = nil
+                        } else {
+                            _nc_recommendedLabels = try valueDecoder.decode([String].self)
+                        }
+                    case .strictAccess:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'strictAccess' must not be null"
+                                )
+                            }
+                            _nc_strictAccess = nil
+                        } else {
+                            _nc_strictAccess = try valueDecoder.decode(Bool.self)
+                        }
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_queueId else {
+                    throw CodingError.keyNotFound(
+                        "queueId",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    queueId: _nc_queueId,
+                    name: _nc_name,
+                    enabled: _nc_enabled,
+                    description: _nc_description,
+                    recommendedPolicies: _nc_recommendedPolicies,
+                    recommendedLabels: _nc_recommendedLabels,
+                    strictAccess: _nc_strictAccess
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.queueId, value: self.queueId)
+                if let value = self.name {
+                    try d.encode(field: _NewCodableFields.name, value: value)
+                }
+                if let value = self.enabled {
+                    try d.encode(field: _NewCodableFields.enabled, value: value)
+                }
+                if let value = self.description {
+                    try d.encode(field: _NewCodableFields.description, value: value)
+                }
+                if let value = self.recommendedPolicies {
+                    try d.encode(field: _NewCodableFields.recommendedPolicies, value: value)
+                }
+                if let value = self.recommendedLabels {
+                    try d.encode(field: _NewCodableFields.recommendedLabels, value: value)
+                }
+                if let value = self.strictAccess {
+                    try d.encode(field: _NewCodableFields.strictAccess, value: value)
+                }
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
             }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 7)
-            let queueIdValue = try queueId.toCBORValue()
+            let queueIdValue = try self.queueId.toCBORValue()
             map.append(key: "queueId", value: queueIdValue)
-            if let value = name {
+            if let value = self.name {
                 let nameValue = try value.toCBORValue()
                 map.append(key: "name", value: nameValue)
             }
-            if let value = enabled {
+            if let value = self.enabled {
                 let enabledValue = try value.toCBORValue()
                 map.append(key: "enabled", value: enabledValue)
             }
-            if let value = description {
+            if let value = self.description {
                 let descriptionValue = try value.toCBORValue()
                 map.append(key: "description", value: descriptionValue)
             }
-            if let value = recommendedPolicies {
+            if let value = self.recommendedPolicies {
                 let recommendedPoliciesValue = try value.toCBORValue()
                 map.append(key: "recommendedPolicies", value: recommendedPoliciesValue)
             }
-            if let value = recommendedLabels {
+            if let value = self.recommendedLabels {
                 let recommendedLabelsValue = try value.toCBORValue()
                 map.append(key: "recommendedLabels", value: recommendedLabelsValue)
             }
-            if let value = strictAccess {
+            if let value = self.strictAccess {
                 let strictAccessValue = try value.toCBORValue()
                 map.append(key: "strictAccess", value: strictAccessValue)
             }
@@ -143,6 +345,7 @@ public enum ToolsOzoneQueueUpdateQueue {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let queue: ToolsOzoneQueueDefs.QueueView
 
         public init(
@@ -173,7 +376,7 @@ public enum ToolsOzoneQueueUpdateQueue {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            queue = try container.decode(ToolsOzoneQueueDefs.QueueView.self, forKey: "queue")
+            self.queue = try container.decode(ToolsOzoneQueueDefs.QueueView.self, forKey: "queue")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -182,12 +385,86 @@ public enum ToolsOzoneQueueUpdateQueue {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(queue, forKey: .queue)
+            try container.encode(self.queue, forKey: .queue)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case queue
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .queue: "queue"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "queue": .queue
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_queue: ToolsOzoneQueueDefs.QueueView?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .queue:
+                        _nc_queue = try valueDecoder.decode(ToolsOzoneQueueDefs.QueueView.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_queue else {
+                    throw CodingError.keyNotFound(
+                        "queue",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    queue: _nc_queue
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.queue, value: self.queue)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let queueValue = try queue.toCBORValue()
+            let queueValue = try self.queue.toCBORValue()
             map.append(key: "queue", value: queueValue)
             return map
         }
@@ -197,46 +474,66 @@ public enum ToolsOzoneQueueUpdateQueue {
         }
     }
 
-    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-        /// One or more recommended policy keys do not exist in the configured policy list
-        case invalidRecommendedPolicies = "InvalidRecommendedPolicies"
-        /// The queue configuration conflicts with an existing queue
-        case conflictingQueue = "ConflictingQueue"
-        public var description: String {
-            return rawValue
+
+        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+                /// One or more recommended policy keys do not exist in the configured policy list
+                case invalidRecommendedPolicies = "InvalidRecommendedPolicies"
+                /// The queue configuration conflicts with an existing queue
+                case conflictingQueue = "ConflictingQueue"
+            public var description: String {
+                return self.rawValue
+            }
+
+            public var errorName: String {
+                return self.rawValue
+            }
         }
 
-        public var errorName: String {
-            return rawValue
-        }
-    }
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Queue {
+extension ATProtoClient.Tools.Ozone.Queue {
     // MARK: - updateQueue
-
     /// Update queue properties.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ToolsOzoneQueueUpdateQueue.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func updateQueue(
+    public func updateQueue(
+        
         input: ToolsOzoneQueueUpdateQueue.Input
-
+        
     ) async throws -> (responseCode: Int, data: ToolsOzoneQueueUpdateQueue.Output?) {
         let endpoint = "tools.ozone.queue.updateQueue"
-
+        
         var headers: [String: String] = [:]
-
+        
         headers["Content-Type"] = "application/json"
-
+        
+        
+        
         headers["Accept"] = "application/json"
+        
 
-        let requestData: Data? = try JSONEncoder().encode(input)
-
+        
+        let requestData: Data?
+        
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            requestData = try PetrelJSON.encodeNewCodable(input)
+        } else {
+            requestData = try JSONEncoder().encode(input)
+        }
+        
+        
+        
         let queryItems: [URLQueryItem]? = nil
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -251,10 +548,12 @@ public extension ATProtoClient.Tools.Ozone.Queue {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneQueueUpdateQueue.Error.self)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -262,12 +561,29 @@ public extension ATProtoClient.Tools.Ozone.Queue {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneQueueUpdateQueue.Output.self, from: responseData)
+            let decodedData: ToolsOzoneQueueUpdateQueue.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneQueueUpdateQueue.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneQueueUpdateQueue.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneQueueUpdateQueue.Input: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneQueueUpdateQueue.Output: _LexiconObjectNewCodable {}

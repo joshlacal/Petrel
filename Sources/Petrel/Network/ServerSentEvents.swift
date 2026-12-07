@@ -285,10 +285,9 @@ public extension NetworkService {
             let consumer = Task {
                 defer { prepared.releaseAuthenticationLease() }
                 do {
-                    let decoder = JSONDecoder()
                     for try await event in events {
                         do {
-                            try continuation.yield(decoder.decode(outputType, from: Data(event.data.utf8)))
+                            try continuation.yield(PetrelJSON.decode(outputType, from: Data(event.data.utf8)))
                         } catch {
                             LogManager.logError("Failed to decode server-sent event for \(endpoint): \(error)")
                         }

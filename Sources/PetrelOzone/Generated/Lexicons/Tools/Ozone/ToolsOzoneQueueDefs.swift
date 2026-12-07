@@ -2,13 +2,18 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.queue.defs
 
-public enum ToolsOzoneQueueDefs {
+public struct ToolsOzoneQueueDefs {
+
     public static let typeIdentifier = "tools.ozone.queue.defs"
 
-    public struct QueueView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-        public static let typeIdentifier = "tools.ozone.queue.defs#queueView"
+
+
+
+        public struct QueueView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+            public static let typeIdentifier = "tools.ozone.queue.defs#queueView"
 
         /// Queue ID
         public let id: Int
@@ -45,7 +50,7 @@ public enum ToolsOzoneQueueDefs {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
-        private let wireTypeTag: String?
+        @usableFromInline internal let wireTypeTag: String?
 
         public init(
             id: Int,
@@ -88,6 +93,49 @@ public enum ToolsOzoneQueueDefs {
             wireTypeTag = nil
         }
 
+        @usableFromInline
+        internal init(
+            id: Int,
+            name: String,
+            subjectTypes: [String]?,
+            collection: NSID?,
+            reportTypes: [String]?,
+            reporterTags: [String]?,
+            accountTags: [String]?,
+            description: String?,
+            recommendedPolicies: [String]?,
+            recommendedLabels: [String]?,
+            createdBy: DID,
+            createdAt: ATProtocolDate,
+            updatedAt: ATProtocolDate,
+            enabled: Bool,
+            deletedAt: ATProtocolDate?,
+            stats: QueueStats,
+            strictAccess: Bool?,
+            extraFields: [String: ATProtocolValueContainer],
+            _wireTypeTag: String?
+        ) {
+            self.id = id
+            self.name = name
+            self.subjectTypes = subjectTypes
+            self.collection = collection
+            self.reportTypes = reportTypes
+            self.reporterTags = reporterTags
+            self.accountTags = accountTags
+            self.description = description
+            self.recommendedPolicies = recommendedPolicies
+            self.recommendedLabels = recommendedLabels
+            self.createdBy = createdBy
+            self.createdAt = createdAt
+            self.updatedAt = updatedAt
+            self.enabled = enabled
+            self.deletedAt = deletedAt
+            self.stats = stats
+            self.strictAccess = strictAccess
+            self.extraFields = extraFields
+            wireTypeTag = _wireTypeTag
+        }
+
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -111,94 +159,94 @@ public enum ToolsOzoneQueueDefs {
             hidingTypeTag: Bool
         ) throws {
             var malformedFields: Swift.Set<String> = []
-            id = try container.decode(Int.self, forKey: "id")
-            name = try container.decode(String.self, forKey: "name")
+            self.id = try container.decode(Int.self, forKey: "id")
+            self.name = try container.decode(String.self, forKey: "name")
             do {
-                subjectTypes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "subjectTypes", rejectingNull: strict)?.values
+                self.subjectTypes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "subjectTypes", rejectingNull: strict)?.values
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("subjectTypes", error)
-                subjectTypes = nil
+                self.subjectTypes = nil
                 malformedFields.insert("subjectTypes")
             }
             do {
-                collection = try container.decodeIfPresent(NSID.self, forKey: "collection", rejectingNull: strict)
+                self.collection = try container.decodeIfPresent(NSID.self, forKey: "collection", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("collection", error)
-                collection = nil
+                self.collection = nil
                 malformedFields.insert("collection")
             }
             do {
-                reportTypes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "reportTypes", rejectingNull: strict)?.values
+                self.reportTypes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "reportTypes", rejectingNull: strict)?.values
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("reportTypes", error)
-                reportTypes = nil
+                self.reportTypes = nil
                 malformedFields.insert("reportTypes")
             }
             do {
-                reporterTags = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "reporterTags", rejectingNull: strict)?.values
+                self.reporterTags = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "reporterTags", rejectingNull: strict)?.values
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("reporterTags", error)
-                reporterTags = nil
+                self.reporterTags = nil
                 malformedFields.insert("reporterTags")
             }
             do {
-                accountTags = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "accountTags", rejectingNull: strict)?.values
+                self.accountTags = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "accountTags", rejectingNull: strict)?.values
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("accountTags", error)
-                accountTags = nil
+                self.accountTags = nil
                 malformedFields.insert("accountTags")
             }
             do {
-                description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
+                self.description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("description", error)
-                description = nil
+                self.description = nil
                 malformedFields.insert("description")
             }
             do {
-                recommendedPolicies = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "recommendedPolicies", rejectingNull: strict)?.values
+                self.recommendedPolicies = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "recommendedPolicies", rejectingNull: strict)?.values
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("recommendedPolicies", error)
-                recommendedPolicies = nil
+                self.recommendedPolicies = nil
                 malformedFields.insert("recommendedPolicies")
             }
             do {
-                recommendedLabels = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "recommendedLabels", rejectingNull: strict)?.values
+                self.recommendedLabels = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "recommendedLabels", rejectingNull: strict)?.values
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("recommendedLabels", error)
-                recommendedLabels = nil
+                self.recommendedLabels = nil
                 malformedFields.insert("recommendedLabels")
             }
-            createdBy = try container.decode(DID.self, forKey: "createdBy")
-            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
-            updatedAt = try container.decode(ATProtocolDate.self, forKey: "updatedAt")
-            enabled = try container.decode(Bool.self, forKey: "enabled")
+            self.createdBy = try container.decode(DID.self, forKey: "createdBy")
+            self.createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+            self.updatedAt = try container.decode(ATProtocolDate.self, forKey: "updatedAt")
+            self.enabled = try container.decode(Bool.self, forKey: "enabled")
             do {
-                deletedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "deletedAt", rejectingNull: strict)
+                self.deletedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "deletedAt", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("deletedAt", error)
-                deletedAt = nil
+                self.deletedAt = nil
                 malformedFields.insert("deletedAt")
             }
-            stats = try container.decode(QueueStats.self, forKey: "stats")
+            self.stats = try container.decode(QueueStats.self, forKey: "stats")
             do {
-                strictAccess = try container.decodeIfPresent(Bool.self, forKey: "strictAccess", rejectingNull: strict)
+                self.strictAccess = try container.decodeIfPresent(Bool.self, forKey: "strictAccess", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("strictAccess", error)
-                strictAccess = nil
+                self.strictAccess = nil
                 malformedFields.insert("strictAccess")
             }
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -208,41 +256,41 @@ public enum ToolsOzoneQueueDefs {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(id, forKey: .id)
-            try container.encode(name, forKey: .name)
-            if let value = subjectTypes {
+            try container.encode(self.id, forKey: .id)
+            try container.encode(self.name, forKey: .name)
+            if let value = self.subjectTypes {
                 try container.encode(value, forKey: .subjectTypes)
             }
-            if let value = collection {
+            if let value = self.collection {
                 try container.encode(value, forKey: .collection)
             }
-            if let value = reportTypes {
+            if let value = self.reportTypes {
                 try container.encode(value, forKey: .reportTypes)
             }
-            if let value = reporterTags {
+            if let value = self.reporterTags {
                 try container.encode(value, forKey: .reporterTags)
             }
-            if let value = accountTags {
+            if let value = self.accountTags {
                 try container.encode(value, forKey: .accountTags)
             }
-            if let value = description {
+            if let value = self.description {
                 try container.encode(value, forKey: .description)
             }
-            if let value = recommendedPolicies {
+            if let value = self.recommendedPolicies {
                 try container.encode(value, forKey: .recommendedPolicies)
             }
-            if let value = recommendedLabels {
+            if let value = self.recommendedLabels {
                 try container.encode(value, forKey: .recommendedLabels)
             }
-            try container.encode(createdBy, forKey: .createdBy)
-            try container.encode(createdAt, forKey: .createdAt)
-            try container.encode(updatedAt, forKey: .updatedAt)
-            try container.encode(enabled, forKey: .enabled)
-            if let value = deletedAt {
+            try container.encode(self.createdBy, forKey: .createdBy)
+            try container.encode(self.createdAt, forKey: .createdAt)
+            try container.encode(self.updatedAt, forKey: .updatedAt)
+            try container.encode(self.enabled, forKey: .enabled)
+            if let value = self.deletedAt {
                 try container.encode(value, forKey: .deletedAt)
             }
-            try container.encode(stats, forKey: .stats)
-            if let value = strictAccess {
+            try container.encode(self.stats, forKey: .stats)
+            if let value = self.strictAccess {
                 try container.encode(value, forKey: .strictAccess)
             }
             if !extraFields.isEmpty {
@@ -253,60 +301,609 @@ public enum ToolsOzoneQueueDefs {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case id
+            case name
+            case subjectTypes
+            case collection
+            case reportTypes
+            case reporterTags
+            case accountTags
+            case description
+            case recommendedPolicies
+            case recommendedLabels
+            case createdBy
+            case createdAt
+            case updatedAt
+            case enabled
+            case deletedAt
+            case stats
+            case strictAccess
+            case _petrelDollarType
+            case _petrelUnknown(String)
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .id: "id"
+                case .name: "name"
+                case .subjectTypes: "subjectTypes"
+                case .collection: "collection"
+                case .reportTypes: "reportTypes"
+                case .reporterTags: "reporterTags"
+                case .accountTags: "accountTags"
+                case .description: "description"
+                case .recommendedPolicies: "recommendedPolicies"
+                case .recommendedLabels: "recommendedLabels"
+                case .createdBy: "createdBy"
+                case .createdAt: "createdAt"
+                case .updatedAt: "updatedAt"
+                case .enabled: "enabled"
+                case .deletedAt: "deletedAt"
+                case .stats: "stats"
+                case .strictAccess: "strictAccess"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "id": .id
+                case "name": .name
+                case "subjectTypes": .subjectTypes
+                case "collection": .collection
+                case "reportTypes": .reportTypes
+                case "reporterTags": .reporterTags
+                case "accountTags": .accountTags
+                case "description": .description
+                case "recommendedPolicies": .recommendedPolicies
+                case "recommendedLabels": .recommendedLabels
+                case "createdBy": .createdBy
+                case "createdAt": .createdAt
+                case "updatedAt": .updatedAt
+                case "enabled": .enabled
+                case "deletedAt": .deletedAt
+                case "stats": .stats
+                case "strictAccess": .strictAccess
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown(String(copying: key))
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_id: Int?
+                var _nc_name: String?
+                var _nc_subjectTypes: [String]?
+                var _nc_collection: NSID?
+                var _nc_reportTypes: [String]?
+                var _nc_reporterTags: [String]?
+                var _nc_accountTags: [String]?
+                var _nc_description: String?
+                var _nc_recommendedPolicies: [String]?
+                var _nc_recommendedLabels: [String]?
+                var _nc_createdBy: DID?
+                var _nc_createdAt: ATProtocolDate?
+                var _nc_updatedAt: ATProtocolDate?
+                var _nc_enabled: Bool?
+                var _nc_deletedAt: ATProtocolDate?
+                var _nc_stats: QueueStats?
+                var _nc_strictAccess: Bool?
+                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncWireTypeTag: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .id:
+                        _nc_id = try valueDecoder.decode(Int.self)
+                    case .name:
+                        _nc_name = try valueDecoder.decode(String.self)
+                    case .subjectTypes:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'subjectTypes' must not be null"
+                                )
+                            }
+                            _nc_subjectTypes = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode([String].self)
+                            }) {
+                            case let .success(val):
+                                _nc_subjectTypes = val
+                                _ncExtraFields.removeValue(forKey: "subjectTypes")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("subjectTypes", err)
+                                _nc_subjectTypes = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["subjectTypes"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .collection:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'collection' must not be null"
+                                )
+                            }
+                            _nc_collection = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(NSID.self)
+                            }) {
+                            case let .success(val):
+                                _nc_collection = val
+                                _ncExtraFields.removeValue(forKey: "collection")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("collection", err)
+                                _nc_collection = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["collection"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .reportTypes:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'reportTypes' must not be null"
+                                )
+                            }
+                            _nc_reportTypes = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode([String].self)
+                            }) {
+                            case let .success(val):
+                                _nc_reportTypes = val
+                                _ncExtraFields.removeValue(forKey: "reportTypes")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("reportTypes", err)
+                                _nc_reportTypes = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["reportTypes"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .reporterTags:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'reporterTags' must not be null"
+                                )
+                            }
+                            _nc_reporterTags = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode([String].self)
+                            }) {
+                            case let .success(val):
+                                _nc_reporterTags = val
+                                _ncExtraFields.removeValue(forKey: "reporterTags")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("reporterTags", err)
+                                _nc_reporterTags = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["reporterTags"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .accountTags:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'accountTags' must not be null"
+                                )
+                            }
+                            _nc_accountTags = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode([String].self)
+                            }) {
+                            case let .success(val):
+                                _nc_accountTags = val
+                                _ncExtraFields.removeValue(forKey: "accountTags")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("accountTags", err)
+                                _nc_accountTags = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["accountTags"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .description:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'description' must not be null"
+                                )
+                            }
+                            _nc_description = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(val):
+                                _nc_description = val
+                                _ncExtraFields.removeValue(forKey: "description")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("description", err)
+                                _nc_description = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["description"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .recommendedPolicies:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'recommendedPolicies' must not be null"
+                                )
+                            }
+                            _nc_recommendedPolicies = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode([String].self)
+                            }) {
+                            case let .success(val):
+                                _nc_recommendedPolicies = val
+                                _ncExtraFields.removeValue(forKey: "recommendedPolicies")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("recommendedPolicies", err)
+                                _nc_recommendedPolicies = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["recommendedPolicies"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .recommendedLabels:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'recommendedLabels' must not be null"
+                                )
+                            }
+                            _nc_recommendedLabels = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode([String].self)
+                            }) {
+                            case let .success(val):
+                                _nc_recommendedLabels = val
+                                _ncExtraFields.removeValue(forKey: "recommendedLabels")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("recommendedLabels", err)
+                                _nc_recommendedLabels = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["recommendedLabels"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .createdBy:
+                        _nc_createdBy = try valueDecoder.decode(DID.self)
+                    case .createdAt:
+                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .updatedAt:
+                        _nc_updatedAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .enabled:
+                        _nc_enabled = try valueDecoder.decode(Bool.self)
+                    case .deletedAt:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'deletedAt' must not be null"
+                                )
+                            }
+                            _nc_deletedAt = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(ATProtocolDate.self)
+                            }) {
+                            case let .success(val):
+                                _nc_deletedAt = val
+                                _ncExtraFields.removeValue(forKey: "deletedAt")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("deletedAt", err)
+                                _nc_deletedAt = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["deletedAt"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .stats:
+                        _nc_stats = try valueDecoder.decode(QueueStats.self)
+                    case .strictAccess:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'strictAccess' must not be null"
+                                )
+                            }
+                            _nc_strictAccess = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Bool.self)
+                            }) {
+                            case let .success(val):
+                                _nc_strictAccess = val
+                                _ncExtraFields.removeValue(forKey: "strictAccess")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("strictAccess", err)
+                                _nc_strictAccess = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["strictAccess"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(tag):
+                                _ncWireTypeTag = tag
+                            case .failure:
+                                _PetrelPureDecodeScope.markImpure()
+                            }
+                        }
+                    case let ._petrelUnknown(key):
+                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
+                guard let _nc_id else {
+                    throw CodingError.keyNotFound(
+                        "id",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_name else {
+                    throw CodingError.keyNotFound(
+                        "name",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_createdBy else {
+                    throw CodingError.keyNotFound(
+                        "createdBy",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_createdAt else {
+                    throw CodingError.keyNotFound(
+                        "createdAt",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_updatedAt else {
+                    throw CodingError.keyNotFound(
+                        "updatedAt",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_enabled else {
+                    throw CodingError.keyNotFound(
+                        "enabled",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_stats else {
+                    throw CodingError.keyNotFound(
+                        "stats",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    id: _nc_id,
+                    name: _nc_name,
+                    subjectTypes: _nc_subjectTypes,
+                    collection: _nc_collection,
+                    reportTypes: _nc_reportTypes,
+                    reporterTags: _nc_reporterTags,
+                    accountTags: _nc_accountTags,
+                    description: _nc_description,
+                    recommendedPolicies: _nc_recommendedPolicies,
+                    recommendedLabels: _nc_recommendedLabels,
+                    createdBy: _nc_createdBy,
+                    createdAt: _nc_createdAt,
+                    updatedAt: _nc_updatedAt,
+                    enabled: _nc_enabled,
+                    deletedAt: _nc_deletedAt,
+                    stats: _nc_stats,
+                    strictAccess: _nc_strictAccess,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.id, value: self.id)
+                try d.encode(field: _NewCodableFields.name, value: self.name)
+                if let value = self.subjectTypes {
+                    try d.encode(field: _NewCodableFields.subjectTypes, value: value)
+                }
+                if let value = self.collection {
+                    try d.encode(field: _NewCodableFields.collection, value: value)
+                }
+                if let value = self.reportTypes {
+                    try d.encode(field: _NewCodableFields.reportTypes, value: value)
+                }
+                if let value = self.reporterTags {
+                    try d.encode(field: _NewCodableFields.reporterTags, value: value)
+                }
+                if let value = self.accountTags {
+                    try d.encode(field: _NewCodableFields.accountTags, value: value)
+                }
+                if let value = self.description {
+                    try d.encode(field: _NewCodableFields.description, value: value)
+                }
+                if let value = self.recommendedPolicies {
+                    try d.encode(field: _NewCodableFields.recommendedPolicies, value: value)
+                }
+                if let value = self.recommendedLabels {
+                    try d.encode(field: _NewCodableFields.recommendedLabels, value: value)
+                }
+                try d.encode(field: _NewCodableFields.createdBy, value: self.createdBy)
+                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
+                try d.encode(field: _NewCodableFields.updatedAt, value: self.updatedAt)
+                try d.encode(field: _NewCodableFields.enabled, value: self.enabled)
+                if let value = self.deletedAt {
+                    try d.encode(field: _NewCodableFields.deletedAt, value: value)
+                }
+                try d.encode(field: _NewCodableFields.stats, value: self.stats)
+                if let value = self.strictAccess {
+                    try d.encode(field: _NewCodableFields.strictAccess, value: value)
+                }
+                if !extraFields.isEmpty {
+                    for (key, value) in extraFields {
+                        if hasValue(forField: key) { continue }
+                        try d.encode(key: key, value: value)
+                    }
+                }
+                if let tag = typeTag ?? wireTypeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                }
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(id)
-            hasher.combine(name)
-            if let value = subjectTypes {
+            hasher.combine(self.id)
+            hasher.combine(self.name)
+            if let value = self.subjectTypes {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = collection {
+            if let value = self.collection {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = reportTypes {
+            if let value = self.reportTypes {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = reporterTags {
+            if let value = self.reporterTags {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = accountTags {
+            if let value = self.accountTags {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = description {
+            if let value = self.description {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = recommendedPolicies {
+            if let value = self.recommendedPolicies {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = recommendedLabels {
+            if let value = self.recommendedLabels {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            hasher.combine(createdBy)
-            hasher.combine(createdAt)
-            hasher.combine(updatedAt)
-            hasher.combine(enabled)
-            if let value = deletedAt {
+            hasher.combine(self.createdBy)
+            hasher.combine(self.createdAt)
+            hasher.combine(self.updatedAt)
+            hasher.combine(self.enabled)
+            if let value = self.deletedAt {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            hasher.combine(stats)
-            if let value = strictAccess {
+            hasher.combine(self.stats)
+            if let value = self.strictAccess {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -376,57 +973,57 @@ public enum ToolsOzoneQueueDefs {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 17)
-            let idValue = try id.toCBORValue()
+            let idValue = try self.id.toCBORValue()
             map.append(key: "id", value: idValue)
-            let nameValue = try name.toCBORValue()
+            let nameValue = try self.name.toCBORValue()
             map.append(key: "name", value: nameValue)
-            if let value = subjectTypes {
+            if let value = self.subjectTypes {
                 let subjectTypesValue = try value.toCBORValue()
                 map.append(key: "subjectTypes", value: subjectTypesValue)
             }
-            if let value = collection {
+            if let value = self.collection {
                 let collectionValue = try value.toCBORValue()
                 map.append(key: "collection", value: collectionValue)
             }
-            if let value = reportTypes {
+            if let value = self.reportTypes {
                 let reportTypesValue = try value.toCBORValue()
                 map.append(key: "reportTypes", value: reportTypesValue)
             }
-            if let value = reporterTags {
+            if let value = self.reporterTags {
                 let reporterTagsValue = try value.toCBORValue()
                 map.append(key: "reporterTags", value: reporterTagsValue)
             }
-            if let value = accountTags {
+            if let value = self.accountTags {
                 let accountTagsValue = try value.toCBORValue()
                 map.append(key: "accountTags", value: accountTagsValue)
             }
-            if let value = description {
+            if let value = self.description {
                 let descriptionValue = try value.toCBORValue()
                 map.append(key: "description", value: descriptionValue)
             }
-            if let value = recommendedPolicies {
+            if let value = self.recommendedPolicies {
                 let recommendedPoliciesValue = try value.toCBORValue()
                 map.append(key: "recommendedPolicies", value: recommendedPoliciesValue)
             }
-            if let value = recommendedLabels {
+            if let value = self.recommendedLabels {
                 let recommendedLabelsValue = try value.toCBORValue()
                 map.append(key: "recommendedLabels", value: recommendedLabelsValue)
             }
-            let createdByValue = try createdBy.toCBORValue()
+            let createdByValue = try self.createdBy.toCBORValue()
             map.append(key: "createdBy", value: createdByValue)
-            let createdAtValue = try createdAt.toCBORValue()
+            let createdAtValue = try self.createdAt.toCBORValue()
             map.append(key: "createdAt", value: createdAtValue)
-            let updatedAtValue = try updatedAt.toCBORValue()
+            let updatedAtValue = try self.updatedAt.toCBORValue()
             map.append(key: "updatedAt", value: updatedAtValue)
-            let enabledValue = try enabled.toCBORValue()
+            let enabledValue = try self.enabled.toCBORValue()
             map.append(key: "enabled", value: enabledValue)
-            if let value = deletedAt {
+            if let value = self.deletedAt {
                 let deletedAtValue = try value.toCBORValue()
                 map.append(key: "deletedAt", value: deletedAtValue)
             }
-            let statsValue = try stats.toCBORValue()
+            let statsValue = try self.stats.toCBORValue()
             map.append(key: "stats", value: statsValue)
-            if let value = strictAccess {
+            if let value = self.strictAccess {
                 let strictAccessValue = try value.toCBORValue()
                 map.append(key: "strictAccess", value: strictAccessValue)
             }
@@ -440,25 +1037,26 @@ public enum ToolsOzoneQueueDefs {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        private func hasValue(forField name: String) -> Bool {
+        @usableFromInline
+        internal func hasValue(forField name: String) -> Bool {
             switch name {
             case "id": return true
             case "name": return true
-            case "subjectTypes": return subjectTypes != nil
-            case "collection": return collection != nil
-            case "reportTypes": return reportTypes != nil
-            case "reporterTags": return reporterTags != nil
-            case "accountTags": return accountTags != nil
-            case "description": return description != nil
-            case "recommendedPolicies": return recommendedPolicies != nil
-            case "recommendedLabels": return recommendedLabels != nil
+            case "subjectTypes": return self.subjectTypes != nil
+            case "collection": return self.collection != nil
+            case "reportTypes": return self.reportTypes != nil
+            case "reporterTags": return self.reporterTags != nil
+            case "accountTags": return self.accountTags != nil
+            case "description": return self.description != nil
+            case "recommendedPolicies": return self.recommendedPolicies != nil
+            case "recommendedLabels": return self.recommendedLabels != nil
             case "createdBy": return true
             case "createdAt": return true
             case "updatedAt": return true
             case "enabled": return true
-            case "deletedAt": return deletedAt != nil
+            case "deletedAt": return self.deletedAt != nil
             case "stats": return true
-            case "strictAccess": return strictAccess != nil
+            case "strictAccess": return self.strictAccess != nil
             default: return false
             }
         }
@@ -483,10 +1081,9 @@ public enum ToolsOzoneQueueDefs {
             case stats
             case strictAccess
         }
-    }
-
-    public struct QueueStats: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-        public static let typeIdentifier = "tools.ozone.queue.defs#queueStats"
+        }
+        public struct QueueStats: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+            public static let typeIdentifier = "tools.ozone.queue.defs#queueStats"
 
         /// Number of unmuted reports currently not closed.
         public let pendingCount: Int?
@@ -533,7 +1130,7 @@ public enum ToolsOzoneQueueDefs {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
-        private let wireTypeTag: String?
+        @usableFromInline internal let wireTypeTag: String?
 
         public init(
             pendingCount: Int? = nil,
@@ -584,6 +1181,57 @@ public enum ToolsOzoneQueueDefs {
             wireTypeTag = nil
         }
 
+        @usableFromInline
+        internal init(
+            pendingCount: Int?,
+            closureTargetOverdueCount: Int?,
+            closureTargetMetCount: Int?,
+            closureTargetMissedCount: Int?,
+            closureTargetMetRate: Int?,
+            closedCount: Int?,
+            actionedCount: Int?,
+            acknowledgedCount: Int?,
+            escalatedCount: Int?,
+            inboundCount: Int?,
+            labelActionCount: Int?,
+            tagActionCount: Int?,
+            takedownActionCount: Int?,
+            ahtDurationSec: Int?,
+            ahtSampleCount: Int?,
+            resolutionDurationSec: Int?,
+            resolutionSampleCount: Int?,
+            actionRate: Int?,
+            avgHandlingTimeSec: Int?,
+            avgResolutionTimeSec: Int?,
+            lastUpdated: ATProtocolDate?,
+            extraFields: [String: ATProtocolValueContainer],
+            _wireTypeTag: String?
+        ) {
+            self.pendingCount = pendingCount
+            self.closureTargetOverdueCount = closureTargetOverdueCount
+            self.closureTargetMetCount = closureTargetMetCount
+            self.closureTargetMissedCount = closureTargetMissedCount
+            self.closureTargetMetRate = closureTargetMetRate
+            self.closedCount = closedCount
+            self.actionedCount = actionedCount
+            self.acknowledgedCount = acknowledgedCount
+            self.escalatedCount = escalatedCount
+            self.inboundCount = inboundCount
+            self.labelActionCount = labelActionCount
+            self.tagActionCount = tagActionCount
+            self.takedownActionCount = takedownActionCount
+            self.ahtDurationSec = ahtDurationSec
+            self.ahtSampleCount = ahtSampleCount
+            self.resolutionDurationSec = resolutionDurationSec
+            self.resolutionSampleCount = resolutionSampleCount
+            self.actionRate = actionRate
+            self.avgHandlingTimeSec = avgHandlingTimeSec
+            self.avgResolutionTimeSec = avgResolutionTimeSec
+            self.lastUpdated = lastUpdated
+            self.extraFields = extraFields
+            wireTypeTag = _wireTypeTag
+        }
+
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -608,174 +1256,174 @@ public enum ToolsOzoneQueueDefs {
         ) throws {
             var malformedFields: Swift.Set<String> = []
             do {
-                pendingCount = try container.decodeIfPresent(Int.self, forKey: "pendingCount", rejectingNull: strict)
+                self.pendingCount = try container.decodeIfPresent(Int.self, forKey: "pendingCount", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("pendingCount", error)
-                pendingCount = nil
+                self.pendingCount = nil
                 malformedFields.insert("pendingCount")
             }
             do {
-                closureTargetOverdueCount = try container.decodeIfPresent(Int.self, forKey: "closureTargetOverdueCount", rejectingNull: strict)
+                self.closureTargetOverdueCount = try container.decodeIfPresent(Int.self, forKey: "closureTargetOverdueCount", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("closureTargetOverdueCount", error)
-                closureTargetOverdueCount = nil
+                self.closureTargetOverdueCount = nil
                 malformedFields.insert("closureTargetOverdueCount")
             }
             do {
-                closureTargetMetCount = try container.decodeIfPresent(Int.self, forKey: "closureTargetMetCount", rejectingNull: strict)
+                self.closureTargetMetCount = try container.decodeIfPresent(Int.self, forKey: "closureTargetMetCount", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("closureTargetMetCount", error)
-                closureTargetMetCount = nil
+                self.closureTargetMetCount = nil
                 malformedFields.insert("closureTargetMetCount")
             }
             do {
-                closureTargetMissedCount = try container.decodeIfPresent(Int.self, forKey: "closureTargetMissedCount", rejectingNull: strict)
+                self.closureTargetMissedCount = try container.decodeIfPresent(Int.self, forKey: "closureTargetMissedCount", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("closureTargetMissedCount", error)
-                closureTargetMissedCount = nil
+                self.closureTargetMissedCount = nil
                 malformedFields.insert("closureTargetMissedCount")
             }
             do {
-                closureTargetMetRate = try container.decodeIfPresent(Int.self, forKey: "closureTargetMetRate", rejectingNull: strict)
+                self.closureTargetMetRate = try container.decodeIfPresent(Int.self, forKey: "closureTargetMetRate", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("closureTargetMetRate", error)
-                closureTargetMetRate = nil
+                self.closureTargetMetRate = nil
                 malformedFields.insert("closureTargetMetRate")
             }
             do {
-                closedCount = try container.decodeIfPresent(Int.self, forKey: "closedCount", rejectingNull: strict)
+                self.closedCount = try container.decodeIfPresent(Int.self, forKey: "closedCount", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("closedCount", error)
-                closedCount = nil
+                self.closedCount = nil
                 malformedFields.insert("closedCount")
             }
             do {
-                actionedCount = try container.decodeIfPresent(Int.self, forKey: "actionedCount", rejectingNull: strict)
+                self.actionedCount = try container.decodeIfPresent(Int.self, forKey: "actionedCount", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("actionedCount", error)
-                actionedCount = nil
+                self.actionedCount = nil
                 malformedFields.insert("actionedCount")
             }
             do {
-                acknowledgedCount = try container.decodeIfPresent(Int.self, forKey: "acknowledgedCount", rejectingNull: strict)
+                self.acknowledgedCount = try container.decodeIfPresent(Int.self, forKey: "acknowledgedCount", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("acknowledgedCount", error)
-                acknowledgedCount = nil
+                self.acknowledgedCount = nil
                 malformedFields.insert("acknowledgedCount")
             }
             do {
-                escalatedCount = try container.decodeIfPresent(Int.self, forKey: "escalatedCount", rejectingNull: strict)
+                self.escalatedCount = try container.decodeIfPresent(Int.self, forKey: "escalatedCount", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("escalatedCount", error)
-                escalatedCount = nil
+                self.escalatedCount = nil
                 malformedFields.insert("escalatedCount")
             }
             do {
-                inboundCount = try container.decodeIfPresent(Int.self, forKey: "inboundCount", rejectingNull: strict)
+                self.inboundCount = try container.decodeIfPresent(Int.self, forKey: "inboundCount", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("inboundCount", error)
-                inboundCount = nil
+                self.inboundCount = nil
                 malformedFields.insert("inboundCount")
             }
             do {
-                labelActionCount = try container.decodeIfPresent(Int.self, forKey: "labelActionCount", rejectingNull: strict)
+                self.labelActionCount = try container.decodeIfPresent(Int.self, forKey: "labelActionCount", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("labelActionCount", error)
-                labelActionCount = nil
+                self.labelActionCount = nil
                 malformedFields.insert("labelActionCount")
             }
             do {
-                tagActionCount = try container.decodeIfPresent(Int.self, forKey: "tagActionCount", rejectingNull: strict)
+                self.tagActionCount = try container.decodeIfPresent(Int.self, forKey: "tagActionCount", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("tagActionCount", error)
-                tagActionCount = nil
+                self.tagActionCount = nil
                 malformedFields.insert("tagActionCount")
             }
             do {
-                takedownActionCount = try container.decodeIfPresent(Int.self, forKey: "takedownActionCount", rejectingNull: strict)
+                self.takedownActionCount = try container.decodeIfPresent(Int.self, forKey: "takedownActionCount", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("takedownActionCount", error)
-                takedownActionCount = nil
+                self.takedownActionCount = nil
                 malformedFields.insert("takedownActionCount")
             }
             do {
-                ahtDurationSec = try container.decodeIfPresent(Int.self, forKey: "ahtDurationSec", rejectingNull: strict)
+                self.ahtDurationSec = try container.decodeIfPresent(Int.self, forKey: "ahtDurationSec", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("ahtDurationSec", error)
-                ahtDurationSec = nil
+                self.ahtDurationSec = nil
                 malformedFields.insert("ahtDurationSec")
             }
             do {
-                ahtSampleCount = try container.decodeIfPresent(Int.self, forKey: "ahtSampleCount", rejectingNull: strict)
+                self.ahtSampleCount = try container.decodeIfPresent(Int.self, forKey: "ahtSampleCount", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("ahtSampleCount", error)
-                ahtSampleCount = nil
+                self.ahtSampleCount = nil
                 malformedFields.insert("ahtSampleCount")
             }
             do {
-                resolutionDurationSec = try container.decodeIfPresent(Int.self, forKey: "resolutionDurationSec", rejectingNull: strict)
+                self.resolutionDurationSec = try container.decodeIfPresent(Int.self, forKey: "resolutionDurationSec", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("resolutionDurationSec", error)
-                resolutionDurationSec = nil
+                self.resolutionDurationSec = nil
                 malformedFields.insert("resolutionDurationSec")
             }
             do {
-                resolutionSampleCount = try container.decodeIfPresent(Int.self, forKey: "resolutionSampleCount", rejectingNull: strict)
+                self.resolutionSampleCount = try container.decodeIfPresent(Int.self, forKey: "resolutionSampleCount", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("resolutionSampleCount", error)
-                resolutionSampleCount = nil
+                self.resolutionSampleCount = nil
                 malformedFields.insert("resolutionSampleCount")
             }
             do {
-                actionRate = try container.decodeIfPresent(Int.self, forKey: "actionRate", rejectingNull: strict)
+                self.actionRate = try container.decodeIfPresent(Int.self, forKey: "actionRate", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("actionRate", error)
-                actionRate = nil
+                self.actionRate = nil
                 malformedFields.insert("actionRate")
             }
             do {
-                avgHandlingTimeSec = try container.decodeIfPresent(Int.self, forKey: "avgHandlingTimeSec", rejectingNull: strict)
+                self.avgHandlingTimeSec = try container.decodeIfPresent(Int.self, forKey: "avgHandlingTimeSec", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("avgHandlingTimeSec", error)
-                avgHandlingTimeSec = nil
+                self.avgHandlingTimeSec = nil
                 malformedFields.insert("avgHandlingTimeSec")
             }
             do {
-                avgResolutionTimeSec = try container.decodeIfPresent(Int.self, forKey: "avgResolutionTimeSec", rejectingNull: strict)
+                self.avgResolutionTimeSec = try container.decodeIfPresent(Int.self, forKey: "avgResolutionTimeSec", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("avgResolutionTimeSec", error)
-                avgResolutionTimeSec = nil
+                self.avgResolutionTimeSec = nil
                 malformedFields.insert("avgResolutionTimeSec")
             }
             do {
-                lastUpdated = try container.decodeIfPresent(ATProtocolDate.self, forKey: "lastUpdated", rejectingNull: strict)
+                self.lastUpdated = try container.decodeIfPresent(ATProtocolDate.self, forKey: "lastUpdated", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("lastUpdated", error)
-                lastUpdated = nil
+                self.lastUpdated = nil
                 malformedFields.insert("lastUpdated")
             }
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -785,67 +1433,67 @@ public enum ToolsOzoneQueueDefs {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = pendingCount {
+            if let value = self.pendingCount {
                 try container.encode(value, forKey: .pendingCount)
             }
-            if let value = closureTargetOverdueCount {
+            if let value = self.closureTargetOverdueCount {
                 try container.encode(value, forKey: .closureTargetOverdueCount)
             }
-            if let value = closureTargetMetCount {
+            if let value = self.closureTargetMetCount {
                 try container.encode(value, forKey: .closureTargetMetCount)
             }
-            if let value = closureTargetMissedCount {
+            if let value = self.closureTargetMissedCount {
                 try container.encode(value, forKey: .closureTargetMissedCount)
             }
-            if let value = closureTargetMetRate {
+            if let value = self.closureTargetMetRate {
                 try container.encode(value, forKey: .closureTargetMetRate)
             }
-            if let value = closedCount {
+            if let value = self.closedCount {
                 try container.encode(value, forKey: .closedCount)
             }
-            if let value = actionedCount {
+            if let value = self.actionedCount {
                 try container.encode(value, forKey: .actionedCount)
             }
-            if let value = acknowledgedCount {
+            if let value = self.acknowledgedCount {
                 try container.encode(value, forKey: .acknowledgedCount)
             }
-            if let value = escalatedCount {
+            if let value = self.escalatedCount {
                 try container.encode(value, forKey: .escalatedCount)
             }
-            if let value = inboundCount {
+            if let value = self.inboundCount {
                 try container.encode(value, forKey: .inboundCount)
             }
-            if let value = labelActionCount {
+            if let value = self.labelActionCount {
                 try container.encode(value, forKey: .labelActionCount)
             }
-            if let value = tagActionCount {
+            if let value = self.tagActionCount {
                 try container.encode(value, forKey: .tagActionCount)
             }
-            if let value = takedownActionCount {
+            if let value = self.takedownActionCount {
                 try container.encode(value, forKey: .takedownActionCount)
             }
-            if let value = ahtDurationSec {
+            if let value = self.ahtDurationSec {
                 try container.encode(value, forKey: .ahtDurationSec)
             }
-            if let value = ahtSampleCount {
+            if let value = self.ahtSampleCount {
                 try container.encode(value, forKey: .ahtSampleCount)
             }
-            if let value = resolutionDurationSec {
+            if let value = self.resolutionDurationSec {
                 try container.encode(value, forKey: .resolutionDurationSec)
             }
-            if let value = resolutionSampleCount {
+            if let value = self.resolutionSampleCount {
                 try container.encode(value, forKey: .resolutionSampleCount)
             }
-            if let value = actionRate {
+            if let value = self.actionRate {
                 try container.encode(value, forKey: .actionRate)
             }
-            if let value = avgHandlingTimeSec {
+            if let value = self.avgHandlingTimeSec {
                 try container.encode(value, forKey: .avgHandlingTimeSec)
             }
-            if let value = avgResolutionTimeSec {
+            if let value = self.avgResolutionTimeSec {
                 try container.encode(value, forKey: .avgResolutionTimeSec)
             }
-            if let value = lastUpdated {
+            if let value = self.lastUpdated {
                 try container.encode(value, forKey: .lastUpdated)
             }
             if !extraFields.isEmpty {
@@ -856,108 +1504,966 @@ public enum ToolsOzoneQueueDefs {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case pendingCount
+            case closureTargetOverdueCount
+            case closureTargetMetCount
+            case closureTargetMissedCount
+            case closureTargetMetRate
+            case closedCount
+            case actionedCount
+            case acknowledgedCount
+            case escalatedCount
+            case inboundCount
+            case labelActionCount
+            case tagActionCount
+            case takedownActionCount
+            case ahtDurationSec
+            case ahtSampleCount
+            case resolutionDurationSec
+            case resolutionSampleCount
+            case actionRate
+            case avgHandlingTimeSec
+            case avgResolutionTimeSec
+            case lastUpdated
+            case _petrelDollarType
+            case _petrelUnknown(String)
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .pendingCount: "pendingCount"
+                case .closureTargetOverdueCount: "closureTargetOverdueCount"
+                case .closureTargetMetCount: "closureTargetMetCount"
+                case .closureTargetMissedCount: "closureTargetMissedCount"
+                case .closureTargetMetRate: "closureTargetMetRate"
+                case .closedCount: "closedCount"
+                case .actionedCount: "actionedCount"
+                case .acknowledgedCount: "acknowledgedCount"
+                case .escalatedCount: "escalatedCount"
+                case .inboundCount: "inboundCount"
+                case .labelActionCount: "labelActionCount"
+                case .tagActionCount: "tagActionCount"
+                case .takedownActionCount: "takedownActionCount"
+                case .ahtDurationSec: "ahtDurationSec"
+                case .ahtSampleCount: "ahtSampleCount"
+                case .resolutionDurationSec: "resolutionDurationSec"
+                case .resolutionSampleCount: "resolutionSampleCount"
+                case .actionRate: "actionRate"
+                case .avgHandlingTimeSec: "avgHandlingTimeSec"
+                case .avgResolutionTimeSec: "avgResolutionTimeSec"
+                case .lastUpdated: "lastUpdated"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "pendingCount": .pendingCount
+                case "closureTargetOverdueCount": .closureTargetOverdueCount
+                case "closureTargetMetCount": .closureTargetMetCount
+                case "closureTargetMissedCount": .closureTargetMissedCount
+                case "closureTargetMetRate": .closureTargetMetRate
+                case "closedCount": .closedCount
+                case "actionedCount": .actionedCount
+                case "acknowledgedCount": .acknowledgedCount
+                case "escalatedCount": .escalatedCount
+                case "inboundCount": .inboundCount
+                case "labelActionCount": .labelActionCount
+                case "tagActionCount": .tagActionCount
+                case "takedownActionCount": .takedownActionCount
+                case "ahtDurationSec": .ahtDurationSec
+                case "ahtSampleCount": .ahtSampleCount
+                case "resolutionDurationSec": .resolutionDurationSec
+                case "resolutionSampleCount": .resolutionSampleCount
+                case "actionRate": .actionRate
+                case "avgHandlingTimeSec": .avgHandlingTimeSec
+                case "avgResolutionTimeSec": .avgResolutionTimeSec
+                case "lastUpdated": .lastUpdated
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown(String(copying: key))
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_pendingCount: Int?
+                var _nc_closureTargetOverdueCount: Int?
+                var _nc_closureTargetMetCount: Int?
+                var _nc_closureTargetMissedCount: Int?
+                var _nc_closureTargetMetRate: Int?
+                var _nc_closedCount: Int?
+                var _nc_actionedCount: Int?
+                var _nc_acknowledgedCount: Int?
+                var _nc_escalatedCount: Int?
+                var _nc_inboundCount: Int?
+                var _nc_labelActionCount: Int?
+                var _nc_tagActionCount: Int?
+                var _nc_takedownActionCount: Int?
+                var _nc_ahtDurationSec: Int?
+                var _nc_ahtSampleCount: Int?
+                var _nc_resolutionDurationSec: Int?
+                var _nc_resolutionSampleCount: Int?
+                var _nc_actionRate: Int?
+                var _nc_avgHandlingTimeSec: Int?
+                var _nc_avgResolutionTimeSec: Int?
+                var _nc_lastUpdated: ATProtocolDate?
+                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncWireTypeTag: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .pendingCount:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'pendingCount' must not be null"
+                                )
+                            }
+                            _nc_pendingCount = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_pendingCount = val
+                                _ncExtraFields.removeValue(forKey: "pendingCount")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("pendingCount", err)
+                                _nc_pendingCount = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["pendingCount"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .closureTargetOverdueCount:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'closureTargetOverdueCount' must not be null"
+                                )
+                            }
+                            _nc_closureTargetOverdueCount = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_closureTargetOverdueCount = val
+                                _ncExtraFields.removeValue(forKey: "closureTargetOverdueCount")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("closureTargetOverdueCount", err)
+                                _nc_closureTargetOverdueCount = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["closureTargetOverdueCount"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .closureTargetMetCount:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'closureTargetMetCount' must not be null"
+                                )
+                            }
+                            _nc_closureTargetMetCount = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_closureTargetMetCount = val
+                                _ncExtraFields.removeValue(forKey: "closureTargetMetCount")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("closureTargetMetCount", err)
+                                _nc_closureTargetMetCount = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["closureTargetMetCount"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .closureTargetMissedCount:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'closureTargetMissedCount' must not be null"
+                                )
+                            }
+                            _nc_closureTargetMissedCount = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_closureTargetMissedCount = val
+                                _ncExtraFields.removeValue(forKey: "closureTargetMissedCount")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("closureTargetMissedCount", err)
+                                _nc_closureTargetMissedCount = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["closureTargetMissedCount"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .closureTargetMetRate:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'closureTargetMetRate' must not be null"
+                                )
+                            }
+                            _nc_closureTargetMetRate = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_closureTargetMetRate = val
+                                _ncExtraFields.removeValue(forKey: "closureTargetMetRate")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("closureTargetMetRate", err)
+                                _nc_closureTargetMetRate = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["closureTargetMetRate"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .closedCount:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'closedCount' must not be null"
+                                )
+                            }
+                            _nc_closedCount = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_closedCount = val
+                                _ncExtraFields.removeValue(forKey: "closedCount")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("closedCount", err)
+                                _nc_closedCount = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["closedCount"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .actionedCount:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'actionedCount' must not be null"
+                                )
+                            }
+                            _nc_actionedCount = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_actionedCount = val
+                                _ncExtraFields.removeValue(forKey: "actionedCount")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("actionedCount", err)
+                                _nc_actionedCount = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["actionedCount"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .acknowledgedCount:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'acknowledgedCount' must not be null"
+                                )
+                            }
+                            _nc_acknowledgedCount = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_acknowledgedCount = val
+                                _ncExtraFields.removeValue(forKey: "acknowledgedCount")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("acknowledgedCount", err)
+                                _nc_acknowledgedCount = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["acknowledgedCount"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .escalatedCount:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'escalatedCount' must not be null"
+                                )
+                            }
+                            _nc_escalatedCount = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_escalatedCount = val
+                                _ncExtraFields.removeValue(forKey: "escalatedCount")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("escalatedCount", err)
+                                _nc_escalatedCount = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["escalatedCount"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .inboundCount:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'inboundCount' must not be null"
+                                )
+                            }
+                            _nc_inboundCount = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_inboundCount = val
+                                _ncExtraFields.removeValue(forKey: "inboundCount")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("inboundCount", err)
+                                _nc_inboundCount = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["inboundCount"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .labelActionCount:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'labelActionCount' must not be null"
+                                )
+                            }
+                            _nc_labelActionCount = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_labelActionCount = val
+                                _ncExtraFields.removeValue(forKey: "labelActionCount")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("labelActionCount", err)
+                                _nc_labelActionCount = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["labelActionCount"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .tagActionCount:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'tagActionCount' must not be null"
+                                )
+                            }
+                            _nc_tagActionCount = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_tagActionCount = val
+                                _ncExtraFields.removeValue(forKey: "tagActionCount")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("tagActionCount", err)
+                                _nc_tagActionCount = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["tagActionCount"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .takedownActionCount:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'takedownActionCount' must not be null"
+                                )
+                            }
+                            _nc_takedownActionCount = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_takedownActionCount = val
+                                _ncExtraFields.removeValue(forKey: "takedownActionCount")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("takedownActionCount", err)
+                                _nc_takedownActionCount = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["takedownActionCount"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .ahtDurationSec:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'ahtDurationSec' must not be null"
+                                )
+                            }
+                            _nc_ahtDurationSec = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_ahtDurationSec = val
+                                _ncExtraFields.removeValue(forKey: "ahtDurationSec")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("ahtDurationSec", err)
+                                _nc_ahtDurationSec = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["ahtDurationSec"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .ahtSampleCount:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'ahtSampleCount' must not be null"
+                                )
+                            }
+                            _nc_ahtSampleCount = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_ahtSampleCount = val
+                                _ncExtraFields.removeValue(forKey: "ahtSampleCount")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("ahtSampleCount", err)
+                                _nc_ahtSampleCount = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["ahtSampleCount"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .resolutionDurationSec:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'resolutionDurationSec' must not be null"
+                                )
+                            }
+                            _nc_resolutionDurationSec = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_resolutionDurationSec = val
+                                _ncExtraFields.removeValue(forKey: "resolutionDurationSec")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("resolutionDurationSec", err)
+                                _nc_resolutionDurationSec = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["resolutionDurationSec"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .resolutionSampleCount:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'resolutionSampleCount' must not be null"
+                                )
+                            }
+                            _nc_resolutionSampleCount = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_resolutionSampleCount = val
+                                _ncExtraFields.removeValue(forKey: "resolutionSampleCount")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("resolutionSampleCount", err)
+                                _nc_resolutionSampleCount = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["resolutionSampleCount"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .actionRate:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'actionRate' must not be null"
+                                )
+                            }
+                            _nc_actionRate = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_actionRate = val
+                                _ncExtraFields.removeValue(forKey: "actionRate")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("actionRate", err)
+                                _nc_actionRate = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["actionRate"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .avgHandlingTimeSec:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'avgHandlingTimeSec' must not be null"
+                                )
+                            }
+                            _nc_avgHandlingTimeSec = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_avgHandlingTimeSec = val
+                                _ncExtraFields.removeValue(forKey: "avgHandlingTimeSec")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("avgHandlingTimeSec", err)
+                                _nc_avgHandlingTimeSec = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["avgHandlingTimeSec"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .avgResolutionTimeSec:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'avgResolutionTimeSec' must not be null"
+                                )
+                            }
+                            _nc_avgResolutionTimeSec = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_avgResolutionTimeSec = val
+                                _ncExtraFields.removeValue(forKey: "avgResolutionTimeSec")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("avgResolutionTimeSec", err)
+                                _nc_avgResolutionTimeSec = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["avgResolutionTimeSec"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .lastUpdated:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'lastUpdated' must not be null"
+                                )
+                            }
+                            _nc_lastUpdated = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(ATProtocolDate.self)
+                            }) {
+                            case let .success(val):
+                                _nc_lastUpdated = val
+                                _ncExtraFields.removeValue(forKey: "lastUpdated")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("lastUpdated", err)
+                                _nc_lastUpdated = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["lastUpdated"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(tag):
+                                _ncWireTypeTag = tag
+                            case .failure:
+                                _PetrelPureDecodeScope.markImpure()
+                            }
+                        }
+                    case let ._petrelUnknown(key):
+                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
+                return Self(
+                    pendingCount: _nc_pendingCount,
+                    closureTargetOverdueCount: _nc_closureTargetOverdueCount,
+                    closureTargetMetCount: _nc_closureTargetMetCount,
+                    closureTargetMissedCount: _nc_closureTargetMissedCount,
+                    closureTargetMetRate: _nc_closureTargetMetRate,
+                    closedCount: _nc_closedCount,
+                    actionedCount: _nc_actionedCount,
+                    acknowledgedCount: _nc_acknowledgedCount,
+                    escalatedCount: _nc_escalatedCount,
+                    inboundCount: _nc_inboundCount,
+                    labelActionCount: _nc_labelActionCount,
+                    tagActionCount: _nc_tagActionCount,
+                    takedownActionCount: _nc_takedownActionCount,
+                    ahtDurationSec: _nc_ahtDurationSec,
+                    ahtSampleCount: _nc_ahtSampleCount,
+                    resolutionDurationSec: _nc_resolutionDurationSec,
+                    resolutionSampleCount: _nc_resolutionSampleCount,
+                    actionRate: _nc_actionRate,
+                    avgHandlingTimeSec: _nc_avgHandlingTimeSec,
+                    avgResolutionTimeSec: _nc_avgResolutionTimeSec,
+                    lastUpdated: _nc_lastUpdated,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                if let value = self.pendingCount {
+                    try d.encode(field: _NewCodableFields.pendingCount, value: value)
+                }
+                if let value = self.closureTargetOverdueCount {
+                    try d.encode(field: _NewCodableFields.closureTargetOverdueCount, value: value)
+                }
+                if let value = self.closureTargetMetCount {
+                    try d.encode(field: _NewCodableFields.closureTargetMetCount, value: value)
+                }
+                if let value = self.closureTargetMissedCount {
+                    try d.encode(field: _NewCodableFields.closureTargetMissedCount, value: value)
+                }
+                if let value = self.closureTargetMetRate {
+                    try d.encode(field: _NewCodableFields.closureTargetMetRate, value: value)
+                }
+                if let value = self.closedCount {
+                    try d.encode(field: _NewCodableFields.closedCount, value: value)
+                }
+                if let value = self.actionedCount {
+                    try d.encode(field: _NewCodableFields.actionedCount, value: value)
+                }
+                if let value = self.acknowledgedCount {
+                    try d.encode(field: _NewCodableFields.acknowledgedCount, value: value)
+                }
+                if let value = self.escalatedCount {
+                    try d.encode(field: _NewCodableFields.escalatedCount, value: value)
+                }
+                if let value = self.inboundCount {
+                    try d.encode(field: _NewCodableFields.inboundCount, value: value)
+                }
+                if let value = self.labelActionCount {
+                    try d.encode(field: _NewCodableFields.labelActionCount, value: value)
+                }
+                if let value = self.tagActionCount {
+                    try d.encode(field: _NewCodableFields.tagActionCount, value: value)
+                }
+                if let value = self.takedownActionCount {
+                    try d.encode(field: _NewCodableFields.takedownActionCount, value: value)
+                }
+                if let value = self.ahtDurationSec {
+                    try d.encode(field: _NewCodableFields.ahtDurationSec, value: value)
+                }
+                if let value = self.ahtSampleCount {
+                    try d.encode(field: _NewCodableFields.ahtSampleCount, value: value)
+                }
+                if let value = self.resolutionDurationSec {
+                    try d.encode(field: _NewCodableFields.resolutionDurationSec, value: value)
+                }
+                if let value = self.resolutionSampleCount {
+                    try d.encode(field: _NewCodableFields.resolutionSampleCount, value: value)
+                }
+                if let value = self.actionRate {
+                    try d.encode(field: _NewCodableFields.actionRate, value: value)
+                }
+                if let value = self.avgHandlingTimeSec {
+                    try d.encode(field: _NewCodableFields.avgHandlingTimeSec, value: value)
+                }
+                if let value = self.avgResolutionTimeSec {
+                    try d.encode(field: _NewCodableFields.avgResolutionTimeSec, value: value)
+                }
+                if let value = self.lastUpdated {
+                    try d.encode(field: _NewCodableFields.lastUpdated, value: value)
+                }
+                if !extraFields.isEmpty {
+                    for (key, value) in extraFields {
+                        if hasValue(forField: key) { continue }
+                        try d.encode(key: key, value: value)
+                    }
+                }
+                if let tag = typeTag ?? wireTypeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                }
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
-            if let value = pendingCount {
+            if let value = self.pendingCount {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = closureTargetOverdueCount {
+            if let value = self.closureTargetOverdueCount {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = closureTargetMetCount {
+            if let value = self.closureTargetMetCount {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = closureTargetMissedCount {
+            if let value = self.closureTargetMissedCount {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = closureTargetMetRate {
+            if let value = self.closureTargetMetRate {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = closedCount {
+            if let value = self.closedCount {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = actionedCount {
+            if let value = self.actionedCount {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = acknowledgedCount {
+            if let value = self.acknowledgedCount {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = escalatedCount {
+            if let value = self.escalatedCount {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = inboundCount {
+            if let value = self.inboundCount {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = labelActionCount {
+            if let value = self.labelActionCount {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = tagActionCount {
+            if let value = self.tagActionCount {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = takedownActionCount {
+            if let value = self.takedownActionCount {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = ahtDurationSec {
+            if let value = self.ahtDurationSec {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = ahtSampleCount {
+            if let value = self.ahtSampleCount {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = resolutionDurationSec {
+            if let value = self.resolutionDurationSec {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = resolutionSampleCount {
+            if let value = self.resolutionSampleCount {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = actionRate {
+            if let value = self.actionRate {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = avgHandlingTimeSec {
+            if let value = self.avgHandlingTimeSec {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = avgResolutionTimeSec {
+            if let value = self.avgResolutionTimeSec {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = lastUpdated {
+            if let value = self.lastUpdated {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -1039,87 +2545,87 @@ public enum ToolsOzoneQueueDefs {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 21)
-            if let value = pendingCount {
+            if let value = self.pendingCount {
                 let pendingCountValue = try value.toCBORValue()
                 map.append(key: "pendingCount", value: pendingCountValue)
             }
-            if let value = closureTargetOverdueCount {
+            if let value = self.closureTargetOverdueCount {
                 let closureTargetOverdueCountValue = try value.toCBORValue()
                 map.append(key: "closureTargetOverdueCount", value: closureTargetOverdueCountValue)
             }
-            if let value = closureTargetMetCount {
+            if let value = self.closureTargetMetCount {
                 let closureTargetMetCountValue = try value.toCBORValue()
                 map.append(key: "closureTargetMetCount", value: closureTargetMetCountValue)
             }
-            if let value = closureTargetMissedCount {
+            if let value = self.closureTargetMissedCount {
                 let closureTargetMissedCountValue = try value.toCBORValue()
                 map.append(key: "closureTargetMissedCount", value: closureTargetMissedCountValue)
             }
-            if let value = closureTargetMetRate {
+            if let value = self.closureTargetMetRate {
                 let closureTargetMetRateValue = try value.toCBORValue()
                 map.append(key: "closureTargetMetRate", value: closureTargetMetRateValue)
             }
-            if let value = closedCount {
+            if let value = self.closedCount {
                 let closedCountValue = try value.toCBORValue()
                 map.append(key: "closedCount", value: closedCountValue)
             }
-            if let value = actionedCount {
+            if let value = self.actionedCount {
                 let actionedCountValue = try value.toCBORValue()
                 map.append(key: "actionedCount", value: actionedCountValue)
             }
-            if let value = acknowledgedCount {
+            if let value = self.acknowledgedCount {
                 let acknowledgedCountValue = try value.toCBORValue()
                 map.append(key: "acknowledgedCount", value: acknowledgedCountValue)
             }
-            if let value = escalatedCount {
+            if let value = self.escalatedCount {
                 let escalatedCountValue = try value.toCBORValue()
                 map.append(key: "escalatedCount", value: escalatedCountValue)
             }
-            if let value = inboundCount {
+            if let value = self.inboundCount {
                 let inboundCountValue = try value.toCBORValue()
                 map.append(key: "inboundCount", value: inboundCountValue)
             }
-            if let value = labelActionCount {
+            if let value = self.labelActionCount {
                 let labelActionCountValue = try value.toCBORValue()
                 map.append(key: "labelActionCount", value: labelActionCountValue)
             }
-            if let value = tagActionCount {
+            if let value = self.tagActionCount {
                 let tagActionCountValue = try value.toCBORValue()
                 map.append(key: "tagActionCount", value: tagActionCountValue)
             }
-            if let value = takedownActionCount {
+            if let value = self.takedownActionCount {
                 let takedownActionCountValue = try value.toCBORValue()
                 map.append(key: "takedownActionCount", value: takedownActionCountValue)
             }
-            if let value = ahtDurationSec {
+            if let value = self.ahtDurationSec {
                 let ahtDurationSecValue = try value.toCBORValue()
                 map.append(key: "ahtDurationSec", value: ahtDurationSecValue)
             }
-            if let value = ahtSampleCount {
+            if let value = self.ahtSampleCount {
                 let ahtSampleCountValue = try value.toCBORValue()
                 map.append(key: "ahtSampleCount", value: ahtSampleCountValue)
             }
-            if let value = resolutionDurationSec {
+            if let value = self.resolutionDurationSec {
                 let resolutionDurationSecValue = try value.toCBORValue()
                 map.append(key: "resolutionDurationSec", value: resolutionDurationSecValue)
             }
-            if let value = resolutionSampleCount {
+            if let value = self.resolutionSampleCount {
                 let resolutionSampleCountValue = try value.toCBORValue()
                 map.append(key: "resolutionSampleCount", value: resolutionSampleCountValue)
             }
-            if let value = actionRate {
+            if let value = self.actionRate {
                 let actionRateValue = try value.toCBORValue()
                 map.append(key: "actionRate", value: actionRateValue)
             }
-            if let value = avgHandlingTimeSec {
+            if let value = self.avgHandlingTimeSec {
                 let avgHandlingTimeSecValue = try value.toCBORValue()
                 map.append(key: "avgHandlingTimeSec", value: avgHandlingTimeSecValue)
             }
-            if let value = avgResolutionTimeSec {
+            if let value = self.avgResolutionTimeSec {
                 let avgResolutionTimeSecValue = try value.toCBORValue()
                 map.append(key: "avgResolutionTimeSec", value: avgResolutionTimeSecValue)
             }
-            if let value = lastUpdated {
+            if let value = self.lastUpdated {
                 let lastUpdatedValue = try value.toCBORValue()
                 map.append(key: "lastUpdated", value: lastUpdatedValue)
             }
@@ -1133,29 +2639,30 @@ public enum ToolsOzoneQueueDefs {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        private func hasValue(forField name: String) -> Bool {
+        @usableFromInline
+        internal func hasValue(forField name: String) -> Bool {
             switch name {
-            case "pendingCount": return pendingCount != nil
-            case "closureTargetOverdueCount": return closureTargetOverdueCount != nil
-            case "closureTargetMetCount": return closureTargetMetCount != nil
-            case "closureTargetMissedCount": return closureTargetMissedCount != nil
-            case "closureTargetMetRate": return closureTargetMetRate != nil
-            case "closedCount": return closedCount != nil
-            case "actionedCount": return actionedCount != nil
-            case "acknowledgedCount": return acknowledgedCount != nil
-            case "escalatedCount": return escalatedCount != nil
-            case "inboundCount": return inboundCount != nil
-            case "labelActionCount": return labelActionCount != nil
-            case "tagActionCount": return tagActionCount != nil
-            case "takedownActionCount": return takedownActionCount != nil
-            case "ahtDurationSec": return ahtDurationSec != nil
-            case "ahtSampleCount": return ahtSampleCount != nil
-            case "resolutionDurationSec": return resolutionDurationSec != nil
-            case "resolutionSampleCount": return resolutionSampleCount != nil
-            case "actionRate": return actionRate != nil
-            case "avgHandlingTimeSec": return avgHandlingTimeSec != nil
-            case "avgResolutionTimeSec": return avgResolutionTimeSec != nil
-            case "lastUpdated": return lastUpdated != nil
+            case "pendingCount": return self.pendingCount != nil
+            case "closureTargetOverdueCount": return self.closureTargetOverdueCount != nil
+            case "closureTargetMetCount": return self.closureTargetMetCount != nil
+            case "closureTargetMissedCount": return self.closureTargetMissedCount != nil
+            case "closureTargetMetRate": return self.closureTargetMetRate != nil
+            case "closedCount": return self.closedCount != nil
+            case "actionedCount": return self.actionedCount != nil
+            case "acknowledgedCount": return self.acknowledgedCount != nil
+            case "escalatedCount": return self.escalatedCount != nil
+            case "inboundCount": return self.inboundCount != nil
+            case "labelActionCount": return self.labelActionCount != nil
+            case "tagActionCount": return self.tagActionCount != nil
+            case "takedownActionCount": return self.takedownActionCount != nil
+            case "ahtDurationSec": return self.ahtDurationSec != nil
+            case "ahtSampleCount": return self.ahtSampleCount != nil
+            case "resolutionDurationSec": return self.resolutionDurationSec != nil
+            case "resolutionSampleCount": return self.resolutionSampleCount != nil
+            case "actionRate": return self.actionRate != nil
+            case "avgHandlingTimeSec": return self.avgHandlingTimeSec != nil
+            case "avgResolutionTimeSec": return self.avgResolutionTimeSec != nil
+            case "lastUpdated": return self.lastUpdated != nil
             default: return false
             }
         }
@@ -1184,10 +2691,9 @@ public enum ToolsOzoneQueueDefs {
             case avgResolutionTimeSec
             case lastUpdated
         }
-    }
-
-    public struct AssignmentView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-        public static let typeIdentifier = "tools.ozone.queue.defs#assignmentView"
+        }
+        public struct AssignmentView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+            public static let typeIdentifier = "tools.ozone.queue.defs#assignmentView"
 
         public let id: Int
         public let did: DID
@@ -1199,7 +2705,7 @@ public enum ToolsOzoneQueueDefs {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
-        private let wireTypeTag: String?
+        @usableFromInline internal let wireTypeTag: String?
 
         public init(
             id: Int,
@@ -1218,6 +2724,27 @@ public enum ToolsOzoneQueueDefs {
             self.endAt = endAt
             self.extraFields = extraFields
             wireTypeTag = nil
+        }
+
+        @usableFromInline
+        internal init(
+            id: Int,
+            did: DID,
+            moderator: ToolsOzoneTeamDefs.Member?,
+            queue: QueueView,
+            startAt: ATProtocolDate,
+            endAt: ATProtocolDate?,
+            extraFields: [String: ATProtocolValueContainer],
+            _wireTypeTag: String?
+        ) {
+            self.id = id
+            self.did = did
+            self.moderator = moderator
+            self.queue = queue
+            self.startAt = startAt
+            self.endAt = endAt
+            self.extraFields = extraFields
+            wireTypeTag = _wireTypeTag
         }
 
         public init(from decoder: Decoder) throws {
@@ -1243,27 +2770,27 @@ public enum ToolsOzoneQueueDefs {
             hidingTypeTag: Bool
         ) throws {
             var malformedFields: Swift.Set<String> = []
-            id = try container.decode(Int.self, forKey: "id")
-            did = try container.decode(DID.self, forKey: "did")
+            self.id = try container.decode(Int.self, forKey: "id")
+            self.did = try container.decode(DID.self, forKey: "did")
             do {
-                moderator = try container.decodeIfPresent(ToolsOzoneTeamDefs.Member.self, forKey: "moderator", rejectingNull: strict)
+                self.moderator = try container.decodeIfPresent(ToolsOzoneTeamDefs.Member.self, forKey: "moderator", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("moderator", error)
-                moderator = nil
+                self.moderator = nil
                 malformedFields.insert("moderator")
             }
-            queue = try container.decode(QueueView.self, forKey: "queue")
-            startAt = try container.decode(ATProtocolDate.self, forKey: "startAt")
+            self.queue = try container.decode(QueueView.self, forKey: "queue")
+            self.startAt = try container.decode(ATProtocolDate.self, forKey: "startAt")
             do {
-                endAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "endAt", rejectingNull: strict)
+                self.endAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "endAt", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("endAt", error)
-                endAt = nil
+                self.endAt = nil
                 malformedFields.insert("endAt")
             }
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -1273,14 +2800,14 @@ public enum ToolsOzoneQueueDefs {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(id, forKey: .id)
-            try container.encode(did, forKey: .did)
-            if let value = moderator {
+            try container.encode(self.id, forKey: .id)
+            try container.encode(self.did, forKey: .did)
+            if let value = self.moderator {
                 try container.encode(value, forKey: .moderator)
             }
-            try container.encode(queue, forKey: .queue)
-            try container.encode(startAt, forKey: .startAt)
-            if let value = endAt {
+            try container.encode(self.queue, forKey: .queue)
+            try container.encode(self.startAt, forKey: .startAt)
+            if let value = self.endAt {
                 try container.encode(value, forKey: .endAt)
             }
             if !extraFields.isEmpty {
@@ -1291,17 +2818,228 @@ public enum ToolsOzoneQueueDefs {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case id
+            case did
+            case moderator
+            case queue
+            case startAt
+            case endAt
+            case _petrelDollarType
+            case _petrelUnknown(String)
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .id: "id"
+                case .did: "did"
+                case .moderator: "moderator"
+                case .queue: "queue"
+                case .startAt: "startAt"
+                case .endAt: "endAt"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "id": .id
+                case "did": .did
+                case "moderator": .moderator
+                case "queue": .queue
+                case "startAt": .startAt
+                case "endAt": .endAt
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown(String(copying: key))
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_id: Int?
+                var _nc_did: DID?
+                var _nc_moderator: ToolsOzoneTeamDefs.Member?
+                var _nc_queue: QueueView?
+                var _nc_startAt: ATProtocolDate?
+                var _nc_endAt: ATProtocolDate?
+                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncWireTypeTag: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .id:
+                        _nc_id = try valueDecoder.decode(Int.self)
+                    case .did:
+                        _nc_did = try valueDecoder.decode(DID.self)
+                    case .moderator:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'moderator' must not be null"
+                                )
+                            }
+                            _nc_moderator = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(ToolsOzoneTeamDefs.Member.self)
+                            }) {
+                            case let .success(val):
+                                _nc_moderator = val
+                                _ncExtraFields.removeValue(forKey: "moderator")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("moderator", err)
+                                _nc_moderator = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["moderator"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .queue:
+                        _nc_queue = try valueDecoder.decode(QueueView.self)
+                    case .startAt:
+                        _nc_startAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .endAt:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'endAt' must not be null"
+                                )
+                            }
+                            _nc_endAt = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(ATProtocolDate.self)
+                            }) {
+                            case let .success(val):
+                                _nc_endAt = val
+                                _ncExtraFields.removeValue(forKey: "endAt")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("endAt", err)
+                                _nc_endAt = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["endAt"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(tag):
+                                _ncWireTypeTag = tag
+                            case .failure:
+                                _PetrelPureDecodeScope.markImpure()
+                            }
+                        }
+                    case let ._petrelUnknown(key):
+                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
+                guard let _nc_id else {
+                    throw CodingError.keyNotFound(
+                        "id",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_did else {
+                    throw CodingError.keyNotFound(
+                        "did",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_queue else {
+                    throw CodingError.keyNotFound(
+                        "queue",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_startAt else {
+                    throw CodingError.keyNotFound(
+                        "startAt",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    id: _nc_id,
+                    did: _nc_did,
+                    moderator: _nc_moderator,
+                    queue: _nc_queue,
+                    startAt: _nc_startAt,
+                    endAt: _nc_endAt,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.id, value: self.id)
+                try d.encode(field: _NewCodableFields.did, value: self.did)
+                if let value = self.moderator {
+                    try d.encode(field: _NewCodableFields.moderator, value: value)
+                }
+                try d.encode(field: _NewCodableFields.queue, value: self.queue)
+                try d.encode(field: _NewCodableFields.startAt, value: self.startAt)
+                if let value = self.endAt {
+                    try d.encode(field: _NewCodableFields.endAt, value: value)
+                }
+                if !extraFields.isEmpty {
+                    for (key, value) in extraFields {
+                        if hasValue(forField: key) { continue }
+                        try d.encode(key: key, value: value)
+                    }
+                }
+                if let tag = typeTag ?? wireTypeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                }
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(id)
-            hasher.combine(did)
-            if let value = moderator {
+            hasher.combine(self.id)
+            hasher.combine(self.did)
+            if let value = self.moderator {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            hasher.combine(queue)
-            hasher.combine(startAt)
-            if let value = endAt {
+            hasher.combine(self.queue)
+            hasher.combine(self.startAt)
+            if let value = self.endAt {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -1338,19 +3076,19 @@ public enum ToolsOzoneQueueDefs {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 6)
-            let idValue = try id.toCBORValue()
+            let idValue = try self.id.toCBORValue()
             map.append(key: "id", value: idValue)
-            let didValue = try did.toCBORValue()
+            let didValue = try self.did.toCBORValue()
             map.append(key: "did", value: didValue)
-            if let value = moderator {
+            if let value = self.moderator {
                 let moderatorValue = try value.toCBORValue()
                 map.append(key: "moderator", value: moderatorValue)
             }
-            let queueValue = try queue.toCBORValue()
+            let queueValue = try self.queue.toCBORValue()
             map.append(key: "queue", value: queueValue)
-            let startAtValue = try startAt.toCBORValue()
+            let startAtValue = try self.startAt.toCBORValue()
             map.append(key: "startAt", value: startAtValue)
-            if let value = endAt {
+            if let value = self.endAt {
                 let endAtValue = try value.toCBORValue()
                 map.append(key: "endAt", value: endAtValue)
             }
@@ -1364,14 +3102,15 @@ public enum ToolsOzoneQueueDefs {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        private func hasValue(forField name: String) -> Bool {
+        @usableFromInline
+        internal func hasValue(forField name: String) -> Bool {
             switch name {
             case "id": return true
             case "did": return true
-            case "moderator": return moderator != nil
+            case "moderator": return self.moderator != nil
             case "queue": return true
             case "startAt": return true
-            case "endAt": return endAt != nil
+            case "endAt": return self.endAt != nil
             default: return false
             }
         }
@@ -1385,5 +3124,28 @@ public enum ToolsOzoneQueueDefs {
             case startAt
             case endAt
         }
-    }
+        }
+
+
+
+
+
+
+
+
+
+
 }
+
+
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneQueueDefs.QueueView: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneQueueDefs.QueueStats: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneQueueDefs.AssignmentView: _LexiconObjectNewCodable {}

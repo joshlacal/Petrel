@@ -2,13 +2,20 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.report.createActivity
 
 /// Register an activity on a report. For state-change activity types, validates the transition and updates report.status atomically.
-public enum ToolsOzoneReportCreateActivity {
+public struct ToolsOzoneReportCreateActivity {
+
     public static let typeIdentifier = "tools.ozone.report.createActivity"
 
-    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
+
+
+
+public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
         /// ID of the report to record activity on. Exactly one of reportId or eventId must be provided.
         public let reportId: Int?
         /// ID of the report moderation event. Resolves to the report created from that event. Exactly one of reportId or eventId must be provided.
@@ -64,13 +71,13 @@ public enum ToolsOzoneReportCreateActivity {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            reportId = try container.decodeIfPresent(Int.self, forKey: "reportId", rejectingNull: strict)
-            eventId = try container.decodeIfPresent(Int.self, forKey: "eventId", rejectingNull: strict)
-            activity = try container.decode(InputActivityUnion.self, forKey: "activity")
-            internalNote = try container.decodeIfPresent(String.self, forKey: "internalNote", rejectingNull: strict)
-            publicNote = try container.decodeIfPresent(String.self, forKey: "publicNote", rejectingNull: strict)
-            isAutomated = try container.decodeIfPresent(Bool.self, forKey: "isAutomated", rejectingNull: strict)
-            meta = try container.decodeIfPresent(ATProtocolValueContainer.self, forKey: "meta", rejectingNull: strict)
+            self.reportId = try container.decodeIfPresent(Int.self, forKey: "reportId", rejectingNull: strict)
+            self.eventId = try container.decodeIfPresent(Int.self, forKey: "eventId", rejectingNull: strict)
+            self.activity = try container.decode(InputActivityUnion.self, forKey: "activity")
+            self.internalNote = try container.decodeIfPresent(String.self, forKey: "internalNote", rejectingNull: strict)
+            self.publicNote = try container.decodeIfPresent(String.self, forKey: "publicNote", rejectingNull: strict)
+            self.isAutomated = try container.decodeIfPresent(Bool.self, forKey: "isAutomated", rejectingNull: strict)
+            self.meta = try container.decodeIfPresent(ATProtocolValueContainer.self, forKey: "meta", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -79,52 +86,247 @@ public enum ToolsOzoneReportCreateActivity {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = reportId {
+            if let value = self.reportId {
                 try container.encode(value, forKey: .reportId)
             }
-            if let value = eventId {
+            if let value = self.eventId {
                 try container.encode(value, forKey: .eventId)
             }
-            try container.encode(activity, forKey: .activity)
-            if let value = internalNote {
+            try container.encode(self.activity, forKey: .activity)
+            if let value = self.internalNote {
                 try container.encode(value, forKey: .internalNote)
             }
-            if let value = publicNote {
+            if let value = self.publicNote {
                 try container.encode(value, forKey: .publicNote)
             }
-            if let value = isAutomated {
+            if let value = self.isAutomated {
                 try container.encode(value, forKey: .isAutomated)
             }
-            if let value = meta {
+            if let value = self.meta {
                 try container.encode(value, forKey: .meta)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case reportId
+            case eventId
+            case activity
+            case internalNote
+            case publicNote
+            case isAutomated
+            case meta
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .reportId: "reportId"
+                case .eventId: "eventId"
+                case .activity: "activity"
+                case .internalNote: "internalNote"
+                case .publicNote: "publicNote"
+                case .isAutomated: "isAutomated"
+                case .meta: "meta"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "reportId": .reportId
+                case "eventId": .eventId
+                case "activity": .activity
+                case "internalNote": .internalNote
+                case "publicNote": .publicNote
+                case "isAutomated": .isAutomated
+                case "meta": .meta
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_reportId: Int?
+                var _nc_eventId: Int?
+                var _nc_activity: InputActivityUnion?
+                var _nc_internalNote: String?
+                var _nc_publicNote: String?
+                var _nc_isAutomated: Bool?
+                var _nc_meta: ATProtocolValueContainer?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .reportId:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'reportId' must not be null"
+                                )
+                            }
+                            _nc_reportId = nil
+                        } else {
+                            _nc_reportId = try valueDecoder.decode(Int.self)
+                        }
+                    case .eventId:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'eventId' must not be null"
+                                )
+                            }
+                            _nc_eventId = nil
+                        } else {
+                            _nc_eventId = try valueDecoder.decode(Int.self)
+                        }
+                    case .activity:
+                        _nc_activity = try valueDecoder.decode(InputActivityUnion.self)
+                    case .internalNote:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'internalNote' must not be null"
+                                )
+                            }
+                            _nc_internalNote = nil
+                        } else {
+                            _nc_internalNote = try valueDecoder.decode(String.self)
+                        }
+                    case .publicNote:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'publicNote' must not be null"
+                                )
+                            }
+                            _nc_publicNote = nil
+                        } else {
+                            _nc_publicNote = try valueDecoder.decode(String.self)
+                        }
+                    case .isAutomated:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'isAutomated' must not be null"
+                                )
+                            }
+                            _nc_isAutomated = nil
+                        } else {
+                            _nc_isAutomated = try valueDecoder.decode(Bool.self)
+                        }
+                    case .meta:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'meta' must not be null"
+                                )
+                            }
+                            _nc_meta = nil
+                        } else {
+                            _nc_meta = try valueDecoder.decode(ATProtocolValueContainer.self)
+                        }
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_activity else {
+                    throw CodingError.keyNotFound(
+                        "activity",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    reportId: _nc_reportId,
+                    eventId: _nc_eventId,
+                    activity: _nc_activity,
+                    internalNote: _nc_internalNote,
+                    publicNote: _nc_publicNote,
+                    isAutomated: _nc_isAutomated,
+                    meta: _nc_meta
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                if let value = self.reportId {
+                    try d.encode(field: _NewCodableFields.reportId, value: value)
+                }
+                if let value = self.eventId {
+                    try d.encode(field: _NewCodableFields.eventId, value: value)
+                }
+                try d.encode(field: _NewCodableFields.activity, value: self.activity)
+                if let value = self.internalNote {
+                    try d.encode(field: _NewCodableFields.internalNote, value: value)
+                }
+                if let value = self.publicNote {
+                    try d.encode(field: _NewCodableFields.publicNote, value: value)
+                }
+                if let value = self.isAutomated {
+                    try d.encode(field: _NewCodableFields.isAutomated, value: value)
+                }
+                if let value = self.meta {
+                    try d.encode(field: _NewCodableFields.meta, value: value)
+                }
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
             }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 7)
-            if let value = reportId {
+            if let value = self.reportId {
                 let reportIdValue = try value.toCBORValue()
                 map.append(key: "reportId", value: reportIdValue)
             }
-            if let value = eventId {
+            if let value = self.eventId {
                 let eventIdValue = try value.toCBORValue()
                 map.append(key: "eventId", value: eventIdValue)
             }
-            let activityValue = try activity.toCBORValue()
+            let activityValue = try self.activity.toCBORValue()
             map.append(key: "activity", value: activityValue)
-            if let value = internalNote {
+            if let value = self.internalNote {
                 let internalNoteValue = try value.toCBORValue()
                 map.append(key: "internalNote", value: internalNoteValue)
             }
-            if let value = publicNote {
+            if let value = self.publicNote {
                 let publicNoteValue = try value.toCBORValue()
                 map.append(key: "publicNote", value: publicNoteValue)
             }
-            if let value = isAutomated {
+            if let value = self.isAutomated {
                 let isAutomatedValue = try value.toCBORValue()
                 map.append(key: "isAutomated", value: isAutomatedValue)
             }
-            if let value = meta {
+            if let value = self.meta {
                 let metaValue = try value.toCBORValue()
                 map.append(key: "meta", value: metaValue)
             }
@@ -143,6 +345,7 @@ public enum ToolsOzoneReportCreateActivity {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let activity: ToolsOzoneReportDefs.ReportActivityView
 
         public init(
@@ -173,7 +376,7 @@ public enum ToolsOzoneReportCreateActivity {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            activity = try container.decode(ToolsOzoneReportDefs.ReportActivityView.self, forKey: "activity")
+            self.activity = try container.decode(ToolsOzoneReportDefs.ReportActivityView.self, forKey: "activity")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -182,12 +385,86 @@ public enum ToolsOzoneReportCreateActivity {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(activity, forKey: .activity)
+            try container.encode(self.activity, forKey: .activity)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case activity
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .activity: "activity"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "activity": .activity
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_activity: ToolsOzoneReportDefs.ReportActivityView?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .activity:
+                        _nc_activity = try valueDecoder.decode(ToolsOzoneReportDefs.ReportActivityView.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_activity else {
+                    throw CodingError.keyNotFound(
+                        "activity",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    activity: _nc_activity
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.activity, value: self.activity)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let activityValue = try activity.toCBORValue()
+            let activityValue = try self.activity.toCBORValue()
             map.append(key: "activity", value: activityValue)
             return map
         }
@@ -197,240 +474,340 @@ public enum ToolsOzoneReportCreateActivity {
         }
     }
 
-    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-        /// No report exists with the given reportId or eventId
-        case reportNotFound = "ReportNotFound"
-        /// The requested state transition is not permitted from the report's current status
-        case invalidStateTransition = "InvalidStateTransition"
-        /// The report is already in the status implied by this activity type
-        case alreadyInTargetState = "AlreadyInTargetState"
-        public var description: String {
-            return rawValue
+
+        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+                /// No report exists with the given reportId or eventId
+                case reportNotFound = "ReportNotFound"
+                /// The requested state transition is not permitted from the report's current status
+                case invalidStateTransition = "InvalidStateTransition"
+                /// The report is already in the status implied by this activity type
+                case alreadyInTargetState = "AlreadyInTargetState"
+            public var description: String {
+                return self.rawValue
+            }
+
+            public var errorName: String {
+                return self.rawValue
+            }
         }
 
-        public var errorName: String {
-            return rawValue
+
+
+
+
+
+public enum InputActivityUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
+    case toolsOzoneReportDefsQueueActivity(ToolsOzoneReportDefs.QueueActivity)
+    case toolsOzoneReportDefsAssignmentActivity(ToolsOzoneReportDefs.AssignmentActivity)
+    case toolsOzoneReportDefsEscalationActivity(ToolsOzoneReportDefs.EscalationActivity)
+    case toolsOzoneReportDefsCloseActivity(ToolsOzoneReportDefs.CloseActivity)
+    case toolsOzoneReportDefsReopenActivity(ToolsOzoneReportDefs.ReopenActivity)
+    case toolsOzoneReportDefsNoteActivity(ToolsOzoneReportDefs.NoteActivity)
+    /// A value whose `$type` this union does not declare. Open unions accept and
+    /// re-encode such values unchanged.
+    case unexpected(ATProtocolValueContainer)
+    public init(_ value: ToolsOzoneReportDefs.QueueActivity) {
+        self = .toolsOzoneReportDefsQueueActivity(value)
+    }
+    public init(_ value: ToolsOzoneReportDefs.AssignmentActivity) {
+        self = .toolsOzoneReportDefsAssignmentActivity(value)
+    }
+    public init(_ value: ToolsOzoneReportDefs.EscalationActivity) {
+        self = .toolsOzoneReportDefsEscalationActivity(value)
+    }
+    public init(_ value: ToolsOzoneReportDefs.CloseActivity) {
+        self = .toolsOzoneReportDefsCloseActivity(value)
+    }
+    public init(_ value: ToolsOzoneReportDefs.ReopenActivity) {
+        self = .toolsOzoneReportDefsReopenActivity(value)
+    }
+    public init(_ value: ToolsOzoneReportDefs.NoteActivity) {
+        self = .toolsOzoneReportDefsNoteActivity(value)
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+        let typeValue = try container.decode(String.self, forKey: "$type")
+
+        switch typeValue {
+        case "tools.ozone.report.defs#queueActivity":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneReportDefs.QueueActivity.self, from: container, decoder: decoder)
+            self = .toolsOzoneReportDefsQueueActivity(value)
+        case "tools.ozone.report.defs#assignmentActivity":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneReportDefs.AssignmentActivity.self, from: container, decoder: decoder)
+            self = .toolsOzoneReportDefsAssignmentActivity(value)
+        case "tools.ozone.report.defs#escalationActivity":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneReportDefs.EscalationActivity.self, from: container, decoder: decoder)
+            self = .toolsOzoneReportDefsEscalationActivity(value)
+        case "tools.ozone.report.defs#closeActivity":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneReportDefs.CloseActivity.self, from: container, decoder: decoder)
+            self = .toolsOzoneReportDefsCloseActivity(value)
+        case "tools.ozone.report.defs#reopenActivity":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneReportDefs.ReopenActivity.self, from: container, decoder: decoder)
+            self = .toolsOzoneReportDefsReopenActivity(value)
+        case "tools.ozone.report.defs#noteActivity":
+            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneReportDefs.NoteActivity.self, from: container, decoder: decoder)
+            self = .toolsOzoneReportDefsNoteActivity(value)
+        default:
+            let unknownValue = try ATProtocolValueContainer(from: decoder)
+            self = .unexpected(unknownValue)
         }
     }
 
-    public enum InputActivityUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
-        case toolsOzoneReportDefsQueueActivity(ToolsOzoneReportDefs.QueueActivity)
-        case toolsOzoneReportDefsAssignmentActivity(ToolsOzoneReportDefs.AssignmentActivity)
-        case toolsOzoneReportDefsEscalationActivity(ToolsOzoneReportDefs.EscalationActivity)
-        case toolsOzoneReportDefsCloseActivity(ToolsOzoneReportDefs.CloseActivity)
-        case toolsOzoneReportDefsReopenActivity(ToolsOzoneReportDefs.ReopenActivity)
-        case toolsOzoneReportDefsNoteActivity(ToolsOzoneReportDefs.NoteActivity)
-        /// A value whose `$type` this union does not declare. Open unions accept and
-        /// re-encode such values unchanged.
-        case unexpected(ATProtocolValueContainer)
-        public init(_ value: ToolsOzoneReportDefs.QueueActivity) {
-            self = .toolsOzoneReportDefsQueueActivity(value)
+    public func encode(to encoder: Encoder) throws {
+        switch self {
+        case .toolsOzoneReportDefsQueueActivity(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#queueActivity", to: encoder)
+        case .toolsOzoneReportDefsAssignmentActivity(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#assignmentActivity", to: encoder)
+        case .toolsOzoneReportDefsEscalationActivity(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#escalationActivity", to: encoder)
+        case .toolsOzoneReportDefsCloseActivity(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#closeActivity", to: encoder)
+        case .toolsOzoneReportDefsReopenActivity(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#reopenActivity", to: encoder)
+        case .toolsOzoneReportDefsNoteActivity(let value):
+            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#noteActivity", to: encoder)
+        case .unexpected(let container):
+            try container.encode(to: encoder)
         }
+    }
 
-        public init(_ value: ToolsOzoneReportDefs.AssignmentActivity) {
-            self = .toolsOzoneReportDefsAssignmentActivity(value)
-        }
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    internal enum _NewCodableTypeTag {
+        case toolsOzoneReportDefsQueueActivity
+        case toolsOzoneReportDefsAssignmentActivity
+        case toolsOzoneReportDefsEscalationActivity
+        case toolsOzoneReportDefsCloseActivity
+        case toolsOzoneReportDefsReopenActivity
+        case toolsOzoneReportDefsNoteActivity
+        case _petrelUnknown(String)
+    }
 
-        public init(_ value: ToolsOzoneReportDefs.EscalationActivity) {
-            self = .toolsOzoneReportDefsEscalationActivity(value)
-        }
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    internal struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = _NewCodableTypeTag
+        @inlinable init() {}
 
-        public init(_ value: ToolsOzoneReportDefs.CloseActivity) {
-            self = .toolsOzoneReportDefsCloseActivity(value)
-        }
-
-        public init(_ value: ToolsOzoneReportDefs.ReopenActivity) {
-            self = .toolsOzoneReportDefsReopenActivity(value)
-        }
-
-        public init(_ value: ToolsOzoneReportDefs.NoteActivity) {
-            self = .toolsOzoneReportDefsNoteActivity(value)
-        }
-
-        public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
-            let typeValue = try container.decode(String.self, forKey: "$type")
-
-            switch typeValue {
-            case "tools.ozone.report.defs#queueActivity":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneReportDefs.QueueActivity.self, from: container, decoder: decoder)
-                self = .toolsOzoneReportDefsQueueActivity(value)
-            case "tools.ozone.report.defs#assignmentActivity":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneReportDefs.AssignmentActivity.self, from: container, decoder: decoder)
-                self = .toolsOzoneReportDefsAssignmentActivity(value)
-            case "tools.ozone.report.defs#escalationActivity":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneReportDefs.EscalationActivity.self, from: container, decoder: decoder)
-                self = .toolsOzoneReportDefsEscalationActivity(value)
-            case "tools.ozone.report.defs#closeActivity":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneReportDefs.CloseActivity.self, from: container, decoder: decoder)
-                self = .toolsOzoneReportDefsCloseActivity(value)
-            case "tools.ozone.report.defs#reopenActivity":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneReportDefs.ReopenActivity.self, from: container, decoder: decoder)
-                self = .toolsOzoneReportDefsReopenActivity(value)
-            case "tools.ozone.report.defs#noteActivity":
-                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneReportDefs.NoteActivity.self, from: container, decoder: decoder)
-                self = .toolsOzoneReportDefsNoteActivity(value)
-            default:
-                let unknownValue = try ATProtocolValueContainer(from: decoder)
-                self = .unexpected(unknownValue)
+        @inlinable
+        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
+            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+            case "tools.ozone.report.defs#queueActivity": .toolsOzoneReportDefsQueueActivity
+            case "tools.ozone.report.defs#assignmentActivity": .toolsOzoneReportDefsAssignmentActivity
+            case "tools.ozone.report.defs#escalationActivity": .toolsOzoneReportDefsEscalationActivity
+            case "tools.ozone.report.defs#closeActivity": .toolsOzoneReportDefsCloseActivity
+            case "tools.ozone.report.defs#reopenActivity": .toolsOzoneReportDefsReopenActivity
+            case "tools.ozone.report.defs#noteActivity": .toolsOzoneReportDefsNoteActivity
+            default: ._petrelUnknown(String(copying: buffer))
             }
         }
+    }
 
-        public func encode(to encoder: Encoder) throws {
-            switch self {
-            case let .toolsOzoneReportDefsQueueActivity(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#queueActivity", to: encoder)
-            case let .toolsOzoneReportDefsAssignmentActivity(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#assignmentActivity", to: encoder)
-            case let .toolsOzoneReportDefsEscalationActivity(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#escalationActivity", to: encoder)
-            case let .toolsOzoneReportDefsCloseActivity(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#closeActivity", to: encoder)
-            case let .toolsOzoneReportDefsReopenActivity(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#reopenActivity", to: encoder)
-            case let .toolsOzoneReportDefsNoteActivity(value):
-                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#noteActivity", to: encoder)
-            case let .unexpected(container):
-                try container.encode(to: encoder)
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> InputActivityUnion {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_NewCodableTypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "InputActivityUnion: missing '$type'")
+            }
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+                case .toolsOzoneReportDefsQueueActivity:
+                    return .toolsOzoneReportDefsQueueActivity(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneReportDefs.QueueActivity.self, from: &d)
+                    )
+                case .toolsOzoneReportDefsAssignmentActivity:
+                    return .toolsOzoneReportDefsAssignmentActivity(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneReportDefs.AssignmentActivity.self, from: &d)
+                    )
+                case .toolsOzoneReportDefsEscalationActivity:
+                    return .toolsOzoneReportDefsEscalationActivity(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneReportDefs.EscalationActivity.self, from: &d)
+                    )
+                case .toolsOzoneReportDefsCloseActivity:
+                    return .toolsOzoneReportDefsCloseActivity(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneReportDefs.CloseActivity.self, from: &d)
+                    )
+                case .toolsOzoneReportDefsReopenActivity:
+                    return .toolsOzoneReportDefsReopenActivity(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneReportDefs.ReopenActivity.self, from: &d)
+                    )
+                case .toolsOzoneReportDefsNoteActivity:
+                    return .toolsOzoneReportDefsNoteActivity(
+                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneReportDefs.NoteActivity.self, from: &d)
+                    )
+                case ._petrelUnknown:
+                    return .unexpected(try ATProtocolValueContainer.decode(from: &d))
+                }
             }
         }
+    }
 
-        public func hash(into hasher: inout Hasher) {
-            switch self {
-            case let .toolsOzoneReportDefsQueueActivity(value):
-                hasher.combine("tools.ozone.report.defs#queueActivity")
-                hasher.combine(value)
-            case let .toolsOzoneReportDefsAssignmentActivity(value):
-                hasher.combine("tools.ozone.report.defs#assignmentActivity")
-                hasher.combine(value)
-            case let .toolsOzoneReportDefsEscalationActivity(value):
-                hasher.combine("tools.ozone.report.defs#escalationActivity")
-                hasher.combine(value)
-            case let .toolsOzoneReportDefsCloseActivity(value):
-                hasher.combine("tools.ozone.report.defs#closeActivity")
-                hasher.combine(value)
-            case let .toolsOzoneReportDefsReopenActivity(value):
-                hasher.combine("tools.ozone.report.defs#reopenActivity")
-                hasher.combine(value)
-            case let .toolsOzoneReportDefsNoteActivity(value):
-                hasher.combine("tools.ozone.report.defs#noteActivity")
-                hasher.combine(value)
-            case let .unexpected(container):
-                hasher.combine("unexpected")
-                hasher.combine(container)
-            }
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        switch self {
+        case .toolsOzoneReportDefsQueueActivity(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#queueActivity", to: &encoder)
+        case .toolsOzoneReportDefsAssignmentActivity(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#assignmentActivity", to: &encoder)
+        case .toolsOzoneReportDefsEscalationActivity(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#escalationActivity", to: &encoder)
+        case .toolsOzoneReportDefsCloseActivity(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#closeActivity", to: &encoder)
+        case .toolsOzoneReportDefsReopenActivity(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#reopenActivity", to: &encoder)
+        case .toolsOzoneReportDefsNoteActivity(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#noteActivity", to: &encoder)
+        case .unexpected(let container):
+            try container.encode(to: &encoder)
         }
+    }
 
-        public static func == (lhs: InputActivityUnion, rhs: InputActivityUnion) -> Bool {
-            switch (lhs, rhs) {
-            case let (
-                .toolsOzoneReportDefsQueueActivity(lhsValue),
-                .toolsOzoneReportDefsQueueActivity(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneReportDefsAssignmentActivity(lhsValue),
-                .toolsOzoneReportDefsAssignmentActivity(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneReportDefsEscalationActivity(lhsValue),
-                .toolsOzoneReportDefsEscalationActivity(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneReportDefsCloseActivity(lhsValue),
-                .toolsOzoneReportDefsCloseActivity(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneReportDefsReopenActivity(lhsValue),
-                .toolsOzoneReportDefsReopenActivity(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (
-                .toolsOzoneReportDefsNoteActivity(lhsValue),
-                .toolsOzoneReportDefsNoteActivity(rhsValue)
-            ):
-                return lhsValue == rhsValue
-            case let (.unexpected(lhsValue), .unexpected(rhsValue)):
-                return lhsValue == rhsValue
-            default:
-                return false
-            }
+    public func hash(into hasher: inout Hasher) {
+        switch self {
+        case .toolsOzoneReportDefsQueueActivity(let value):
+            hasher.combine("tools.ozone.report.defs#queueActivity")
+            hasher.combine(value)
+        case .toolsOzoneReportDefsAssignmentActivity(let value):
+            hasher.combine("tools.ozone.report.defs#assignmentActivity")
+            hasher.combine(value)
+        case .toolsOzoneReportDefsEscalationActivity(let value):
+            hasher.combine("tools.ozone.report.defs#escalationActivity")
+            hasher.combine(value)
+        case .toolsOzoneReportDefsCloseActivity(let value):
+            hasher.combine("tools.ozone.report.defs#closeActivity")
+            hasher.combine(value)
+        case .toolsOzoneReportDefsReopenActivity(let value):
+            hasher.combine("tools.ozone.report.defs#reopenActivity")
+            hasher.combine(value)
+        case .toolsOzoneReportDefsNoteActivity(let value):
+            hasher.combine("tools.ozone.report.defs#noteActivity")
+            hasher.combine(value)
+        case .unexpected(let container):
+            hasher.combine("unexpected")
+            hasher.combine(container)
         }
+    }
 
-        public func isEqual(to other: any ATProtocolValue) -> Bool {
-            guard let other = other as? InputActivityUnion else { return false }
-            return self == other
+    public static func == (lhs: InputActivityUnion, rhs: InputActivityUnion) -> Bool {
+        switch (lhs, rhs) {
+        case (.toolsOzoneReportDefsQueueActivity(let lhsValue),
+              .toolsOzoneReportDefsQueueActivity(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneReportDefsAssignmentActivity(let lhsValue),
+              .toolsOzoneReportDefsAssignmentActivity(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneReportDefsEscalationActivity(let lhsValue),
+              .toolsOzoneReportDefsEscalationActivity(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneReportDefsCloseActivity(let lhsValue),
+              .toolsOzoneReportDefsCloseActivity(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneReportDefsReopenActivity(let lhsValue),
+              .toolsOzoneReportDefsReopenActivity(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.toolsOzoneReportDefsNoteActivity(let lhsValue),
+              .toolsOzoneReportDefsNoteActivity(let rhsValue)):
+            return lhsValue == rhsValue
+        case (.unexpected(let lhsValue), .unexpected(let rhsValue)):
+            return lhsValue == rhsValue
+        default:
+            return false
         }
-
-        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
-        /// own entries in order (see OrderedCBORMap.unionVariant).
-        public func toCBORValue() throws -> Any {
-            switch self {
-            case let .toolsOzoneReportDefsQueueActivity(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.report.defs#queueActivity",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneReportDefsAssignmentActivity(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.report.defs#assignmentActivity",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneReportDefsEscalationActivity(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.report.defs#escalationActivity",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneReportDefsCloseActivity(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.report.defs#closeActivity",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneReportDefsReopenActivity(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.report.defs#reopenActivity",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneReportDefsNoteActivity(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.report.defs#noteActivity",
-                    payload: value.toCBORValue()
-                )
-            case let .unexpected(container):
-                return try container.toCBORValue()
-            }
+    }
+    
+    public func isEqual(to other: any ATProtocolValue) -> Bool {
+        guard let other = other as? InputActivityUnion else { return false }
+        return self == other
+    }
+    
+    // DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+    // own entries in order (see OrderedCBORMap.unionVariant).
+    public func toCBORValue() throws -> Any {
+        switch self {
+        case .toolsOzoneReportDefsQueueActivity(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.report.defs#queueActivity",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneReportDefsAssignmentActivity(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.report.defs#assignmentActivity",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneReportDefsEscalationActivity(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.report.defs#escalationActivity",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneReportDefsCloseActivity(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.report.defs#closeActivity",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneReportDefsReopenActivity(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.report.defs#reopenActivity",
+                payload: value.toCBORValue()
+            )
+        case .toolsOzoneReportDefsNoteActivity(let value):
+            return try OrderedCBORMap.unionVariant(
+                typeIdentifier: "tools.ozone.report.defs#noteActivity",
+                payload: value.toCBORValue()
+            )
+        case .unexpected(let container):
+            return try container.toCBORValue()
         }
     }
 }
 
-public extension ATProtoClient.Tools.Ozone.Report {
-    // MARK: - createActivity
 
+}
+
+extension ATProtoClient.Tools.Ozone.Report {
+    // MARK: - createActivity
     /// Register an activity on a report. For state-change activity types, validates the transition and updates report.status atomically.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ToolsOzoneReportCreateActivity.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func createActivity(
+    public func createActivity(
+        
         input: ToolsOzoneReportCreateActivity.Input
-
+        
     ) async throws -> (responseCode: Int, data: ToolsOzoneReportCreateActivity.Output?) {
         let endpoint = "tools.ozone.report.createActivity"
-
+        
         var headers: [String: String] = [:]
-
+        
         headers["Content-Type"] = "application/json"
-
+        
+        
+        
         headers["Accept"] = "application/json"
+        
 
-        let requestData: Data? = try JSONEncoder().encode(input)
-
+        
+        let requestData: Data?
+        
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            requestData = try PetrelJSON.encodeNewCodable(input)
+        } else {
+            requestData = try JSONEncoder().encode(input)
+        }
+        
+        
+        
         let queryItems: [URLQueryItem]? = nil
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -445,10 +822,12 @@ public extension ATProtoClient.Tools.Ozone.Report {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneReportCreateActivity.Error.self)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -456,12 +835,32 @@ public extension ATProtoClient.Tools.Ozone.Report {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneReportCreateActivity.Output.self, from: responseData)
+            let decodedData: ToolsOzoneReportCreateActivity.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneReportCreateActivity.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneReportCreateActivity.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneReportCreateActivity.InputActivityUnion: PetrelJSONCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneReportCreateActivity.Input: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneReportCreateActivity.Output: _LexiconObjectNewCodable {}

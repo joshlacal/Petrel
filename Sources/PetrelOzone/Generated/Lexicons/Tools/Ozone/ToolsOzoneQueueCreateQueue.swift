@@ -2,13 +2,20 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.queue.createQueue
 
 /// Create a new moderation queue. A queue with omitted or empty subjectTypes or reportTypes must have reports assigned to it manually via (1) `modTool.meta.queueId` in `tools.ozone.moderation.emitEvent` or (2) `tools.ozone.report.reassignQueue`.
-public enum ToolsOzoneQueueCreateQueue {
+public struct ToolsOzoneQueueCreateQueue {
+
     public static let typeIdentifier = "tools.ozone.queue.createQueue"
 
-    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
+
+
+
+public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
         /// Display name for the queue (must be unique)
         public let name: String
         /// Subject types this queue accepts
@@ -76,16 +83,16 @@ public enum ToolsOzoneQueueCreateQueue {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            name = try container.decode(String.self, forKey: "name")
-            subjectTypes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "subjectTypes", rejectingNull: strict)?.values
-            collection = try container.decodeIfPresent(NSID.self, forKey: "collection", rejectingNull: strict)
-            reportTypes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "reportTypes", rejectingNull: strict)?.values
-            reporterTags = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "reporterTags", rejectingNull: strict)?.values
-            accountTags = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "accountTags", rejectingNull: strict)?.values
-            description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
-            recommendedPolicies = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "recommendedPolicies", rejectingNull: strict)?.values
-            recommendedLabels = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "recommendedLabels", rejectingNull: strict)?.values
-            strictAccess = try container.decodeIfPresent(Bool.self, forKey: "strictAccess", rejectingNull: strict)
+            self.name = try container.decode(String.self, forKey: "name")
+            self.subjectTypes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "subjectTypes", rejectingNull: strict)?.values
+            self.collection = try container.decodeIfPresent(NSID.self, forKey: "collection", rejectingNull: strict)
+            self.reportTypes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "reportTypes", rejectingNull: strict)?.values
+            self.reporterTags = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "reporterTags", rejectingNull: strict)?.values
+            self.accountTags = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "accountTags", rejectingNull: strict)?.values
+            self.description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
+            self.recommendedPolicies = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "recommendedPolicies", rejectingNull: strict)?.values
+            self.recommendedLabels = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "recommendedLabels", rejectingNull: strict)?.values
+            self.strictAccess = try container.decodeIfPresent(Bool.self, forKey: "strictAccess", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -94,73 +101,328 @@ public enum ToolsOzoneQueueCreateQueue {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(name, forKey: .name)
-            if let value = subjectTypes {
+            try container.encode(self.name, forKey: .name)
+            if let value = self.subjectTypes {
                 try container.encode(value, forKey: .subjectTypes)
             }
-            if let value = collection {
+            if let value = self.collection {
                 try container.encode(value, forKey: .collection)
             }
-            if let value = reportTypes {
+            if let value = self.reportTypes {
                 try container.encode(value, forKey: .reportTypes)
             }
-            if let value = reporterTags {
+            if let value = self.reporterTags {
                 try container.encode(value, forKey: .reporterTags)
             }
-            if let value = accountTags {
+            if let value = self.accountTags {
                 try container.encode(value, forKey: .accountTags)
             }
-            if let value = description {
+            if let value = self.description {
                 try container.encode(value, forKey: .description)
             }
-            if let value = recommendedPolicies {
+            if let value = self.recommendedPolicies {
                 try container.encode(value, forKey: .recommendedPolicies)
             }
-            if let value = recommendedLabels {
+            if let value = self.recommendedLabels {
                 try container.encode(value, forKey: .recommendedLabels)
             }
-            if let value = strictAccess {
+            if let value = self.strictAccess {
                 try container.encode(value, forKey: .strictAccess)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case name
+            case subjectTypes
+            case collection
+            case reportTypes
+            case reporterTags
+            case accountTags
+            case description
+            case recommendedPolicies
+            case recommendedLabels
+            case strictAccess
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .name: "name"
+                case .subjectTypes: "subjectTypes"
+                case .collection: "collection"
+                case .reportTypes: "reportTypes"
+                case .reporterTags: "reporterTags"
+                case .accountTags: "accountTags"
+                case .description: "description"
+                case .recommendedPolicies: "recommendedPolicies"
+                case .recommendedLabels: "recommendedLabels"
+                case .strictAccess: "strictAccess"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "name": .name
+                case "subjectTypes": .subjectTypes
+                case "collection": .collection
+                case "reportTypes": .reportTypes
+                case "reporterTags": .reporterTags
+                case "accountTags": .accountTags
+                case "description": .description
+                case "recommendedPolicies": .recommendedPolicies
+                case "recommendedLabels": .recommendedLabels
+                case "strictAccess": .strictAccess
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_name: String?
+                var _nc_subjectTypes: [String]?
+                var _nc_collection: NSID?
+                var _nc_reportTypes: [String]?
+                var _nc_reporterTags: [String]?
+                var _nc_accountTags: [String]?
+                var _nc_description: String?
+                var _nc_recommendedPolicies: [String]?
+                var _nc_recommendedLabels: [String]?
+                var _nc_strictAccess: Bool?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .name:
+                        _nc_name = try valueDecoder.decode(String.self)
+                    case .subjectTypes:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'subjectTypes' must not be null"
+                                )
+                            }
+                            _nc_subjectTypes = nil
+                        } else {
+                            _nc_subjectTypes = try valueDecoder.decode([String].self)
+                        }
+                    case .collection:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'collection' must not be null"
+                                )
+                            }
+                            _nc_collection = nil
+                        } else {
+                            _nc_collection = try valueDecoder.decode(NSID.self)
+                        }
+                    case .reportTypes:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'reportTypes' must not be null"
+                                )
+                            }
+                            _nc_reportTypes = nil
+                        } else {
+                            _nc_reportTypes = try valueDecoder.decode([String].self)
+                        }
+                    case .reporterTags:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'reporterTags' must not be null"
+                                )
+                            }
+                            _nc_reporterTags = nil
+                        } else {
+                            _nc_reporterTags = try valueDecoder.decode([String].self)
+                        }
+                    case .accountTags:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'accountTags' must not be null"
+                                )
+                            }
+                            _nc_accountTags = nil
+                        } else {
+                            _nc_accountTags = try valueDecoder.decode([String].self)
+                        }
+                    case .description:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'description' must not be null"
+                                )
+                            }
+                            _nc_description = nil
+                        } else {
+                            _nc_description = try valueDecoder.decode(String.self)
+                        }
+                    case .recommendedPolicies:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'recommendedPolicies' must not be null"
+                                )
+                            }
+                            _nc_recommendedPolicies = nil
+                        } else {
+                            _nc_recommendedPolicies = try valueDecoder.decode([String].self)
+                        }
+                    case .recommendedLabels:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'recommendedLabels' must not be null"
+                                )
+                            }
+                            _nc_recommendedLabels = nil
+                        } else {
+                            _nc_recommendedLabels = try valueDecoder.decode([String].self)
+                        }
+                    case .strictAccess:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'strictAccess' must not be null"
+                                )
+                            }
+                            _nc_strictAccess = nil
+                        } else {
+                            _nc_strictAccess = try valueDecoder.decode(Bool.self)
+                        }
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_name else {
+                    throw CodingError.keyNotFound(
+                        "name",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    name: _nc_name,
+                    subjectTypes: _nc_subjectTypes,
+                    collection: _nc_collection,
+                    reportTypes: _nc_reportTypes,
+                    reporterTags: _nc_reporterTags,
+                    accountTags: _nc_accountTags,
+                    description: _nc_description,
+                    recommendedPolicies: _nc_recommendedPolicies,
+                    recommendedLabels: _nc_recommendedLabels,
+                    strictAccess: _nc_strictAccess
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.name, value: self.name)
+                if let value = self.subjectTypes {
+                    try d.encode(field: _NewCodableFields.subjectTypes, value: value)
+                }
+                if let value = self.collection {
+                    try d.encode(field: _NewCodableFields.collection, value: value)
+                }
+                if let value = self.reportTypes {
+                    try d.encode(field: _NewCodableFields.reportTypes, value: value)
+                }
+                if let value = self.reporterTags {
+                    try d.encode(field: _NewCodableFields.reporterTags, value: value)
+                }
+                if let value = self.accountTags {
+                    try d.encode(field: _NewCodableFields.accountTags, value: value)
+                }
+                if let value = self.description {
+                    try d.encode(field: _NewCodableFields.description, value: value)
+                }
+                if let value = self.recommendedPolicies {
+                    try d.encode(field: _NewCodableFields.recommendedPolicies, value: value)
+                }
+                if let value = self.recommendedLabels {
+                    try d.encode(field: _NewCodableFields.recommendedLabels, value: value)
+                }
+                if let value = self.strictAccess {
+                    try d.encode(field: _NewCodableFields.strictAccess, value: value)
+                }
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
             }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 10)
-            let nameValue = try name.toCBORValue()
+            let nameValue = try self.name.toCBORValue()
             map.append(key: "name", value: nameValue)
-            if let value = subjectTypes {
+            if let value = self.subjectTypes {
                 let subjectTypesValue = try value.toCBORValue()
                 map.append(key: "subjectTypes", value: subjectTypesValue)
             }
-            if let value = collection {
+            if let value = self.collection {
                 let collectionValue = try value.toCBORValue()
                 map.append(key: "collection", value: collectionValue)
             }
-            if let value = reportTypes {
+            if let value = self.reportTypes {
                 let reportTypesValue = try value.toCBORValue()
                 map.append(key: "reportTypes", value: reportTypesValue)
             }
-            if let value = reporterTags {
+            if let value = self.reporterTags {
                 let reporterTagsValue = try value.toCBORValue()
                 map.append(key: "reporterTags", value: reporterTagsValue)
             }
-            if let value = accountTags {
+            if let value = self.accountTags {
                 let accountTagsValue = try value.toCBORValue()
                 map.append(key: "accountTags", value: accountTagsValue)
             }
-            if let value = description {
+            if let value = self.description {
                 let descriptionValue = try value.toCBORValue()
                 map.append(key: "description", value: descriptionValue)
             }
-            if let value = recommendedPolicies {
+            if let value = self.recommendedPolicies {
                 let recommendedPoliciesValue = try value.toCBORValue()
                 map.append(key: "recommendedPolicies", value: recommendedPoliciesValue)
             }
-            if let value = recommendedLabels {
+            if let value = self.recommendedLabels {
                 let recommendedLabelsValue = try value.toCBORValue()
                 map.append(key: "recommendedLabels", value: recommendedLabelsValue)
             }
-            if let value = strictAccess {
+            if let value = self.strictAccess {
                 let strictAccessValue = try value.toCBORValue()
                 map.append(key: "strictAccess", value: strictAccessValue)
             }
@@ -182,6 +444,7 @@ public enum ToolsOzoneQueueCreateQueue {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let queue: ToolsOzoneQueueDefs.QueueView
 
         public init(
@@ -212,7 +475,7 @@ public enum ToolsOzoneQueueCreateQueue {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            queue = try container.decode(ToolsOzoneQueueDefs.QueueView.self, forKey: "queue")
+            self.queue = try container.decode(ToolsOzoneQueueDefs.QueueView.self, forKey: "queue")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -221,12 +484,86 @@ public enum ToolsOzoneQueueCreateQueue {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(queue, forKey: .queue)
+            try container.encode(self.queue, forKey: .queue)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case queue
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .queue: "queue"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "queue": .queue
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_queue: ToolsOzoneQueueDefs.QueueView?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .queue:
+                        _nc_queue = try valueDecoder.decode(ToolsOzoneQueueDefs.QueueView.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_queue else {
+                    throw CodingError.keyNotFound(
+                        "queue",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    queue: _nc_queue
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.queue, value: self.queue)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let queueValue = try queue.toCBORValue()
+            let queueValue = try self.queue.toCBORValue()
             map.append(key: "queue", value: queueValue)
             return map
         }
@@ -236,46 +573,66 @@ public enum ToolsOzoneQueueCreateQueue {
         }
     }
 
-    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-        /// One or more recommended policy keys do not exist in the configured policy list
-        case invalidRecommendedPolicies = "InvalidRecommendedPolicies"
-        /// The queue configuration conflicts with an existing queue
-        case conflictingQueue = "ConflictingQueue"
-        public var description: String {
-            return rawValue
+
+        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+                /// One or more recommended policy keys do not exist in the configured policy list
+                case invalidRecommendedPolicies = "InvalidRecommendedPolicies"
+                /// The queue configuration conflicts with an existing queue
+                case conflictingQueue = "ConflictingQueue"
+            public var description: String {
+                return self.rawValue
+            }
+
+            public var errorName: String {
+                return self.rawValue
+            }
         }
 
-        public var errorName: String {
-            return rawValue
-        }
-    }
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Queue {
+extension ATProtoClient.Tools.Ozone.Queue {
     // MARK: - createQueue
-
     /// Create a new moderation queue. A queue with omitted or empty subjectTypes or reportTypes must have reports assigned to it manually via (1) `modTool.meta.queueId` in `tools.ozone.moderation.emitEvent` or (2) `tools.ozone.report.reassignQueue`.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ToolsOzoneQueueCreateQueue.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func createQueue(
+    public func createQueue(
+        
         input: ToolsOzoneQueueCreateQueue.Input
-
+        
     ) async throws -> (responseCode: Int, data: ToolsOzoneQueueCreateQueue.Output?) {
         let endpoint = "tools.ozone.queue.createQueue"
-
+        
         var headers: [String: String] = [:]
-
+        
         headers["Content-Type"] = "application/json"
-
+        
+        
+        
         headers["Accept"] = "application/json"
+        
 
-        let requestData: Data? = try JSONEncoder().encode(input)
-
+        
+        let requestData: Data?
+        
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            requestData = try PetrelJSON.encodeNewCodable(input)
+        } else {
+            requestData = try JSONEncoder().encode(input)
+        }
+        
+        
+        
         let queryItems: [URLQueryItem]? = nil
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -290,10 +647,12 @@ public extension ATProtoClient.Tools.Ozone.Queue {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneQueueCreateQueue.Error.self)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -301,12 +660,29 @@ public extension ATProtoClient.Tools.Ozone.Queue {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneQueueCreateQueue.Output.self, from: responseData)
+            let decodedData: ToolsOzoneQueueCreateQueue.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneQueueCreateQueue.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneQueueCreateQueue.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneQueueCreateQueue.Input: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneQueueCreateQueue.Output: _LexiconObjectNewCodable {}

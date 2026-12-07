@@ -127,7 +127,7 @@ public struct AccountStatusError: Error, LocalizedError, Equatable, Sendable {
 
     /// Recognises a status refusal in an XRPC error response body.
     init?(xrpcErrorBody data: Data) {
-        guard let body = try? JSONDecoder().decode(XRPCErrorBody.self, from: data) else { return nil }
+        guard let body = try? PetrelJSON.decode(XRPCErrorBody.self, from: data) else { return nil }
         self.init(xrpcErrorName: body.error, message: body.message)
     }
 

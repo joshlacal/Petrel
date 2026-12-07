@@ -2,13 +2,20 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.report.closeReports
 
 /// Close eligible reports on a subject matching the given criteria, optionally linking an existing moderation action. Assigned, escalated, and actively assigned reports are excluded unless explicitly targeted by reportId. Reports whose current status does not permit a transition to closed are skipped silently.
-public enum ToolsOzoneReportCloseReports {
+public struct ToolsOzoneReportCloseReports {
+
     public static let typeIdentifier = "tools.ozone.report.closeReports"
 
-    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
+
+
+
+public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
         /// Subject DID (account-level reports) or AT-URI (record-level reports) whose reports should be closed.
         public let subject: URI
         /// If true, also close reports on all subjects owned by the account, including records, messages, and conversations. Only valid when subject is an account DID.
@@ -72,15 +79,15 @@ public enum ToolsOzoneReportCloseReports {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            subject = try container.decode(URI.self, forKey: "subject")
-            includeAllOwned = try container.decodeIfPresent(Bool.self, forKey: "includeAllOwned", rejectingNull: strict)
-            reportId = try container.decodeIfPresent(Int.self, forKey: "reportId", rejectingNull: strict)
-            reportTypes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "reportTypes", rejectingNull: strict)?.values
-            excludedReportTypes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "excludedReportTypes", rejectingNull: strict)?.values
-            actionEventId = try container.decodeIfPresent(Int.self, forKey: "actionEventId", rejectingNull: strict)
-            internalNote = try container.decodeIfPresent(String.self, forKey: "internalNote", rejectingNull: strict)
-            isAutomated = try container.decodeIfPresent(Bool.self, forKey: "isAutomated", rejectingNull: strict)
-            meta = try container.decodeIfPresent(ATProtocolValueContainer.self, forKey: "meta", rejectingNull: strict)
+            self.subject = try container.decode(URI.self, forKey: "subject")
+            self.includeAllOwned = try container.decodeIfPresent(Bool.self, forKey: "includeAllOwned", rejectingNull: strict)
+            self.reportId = try container.decodeIfPresent(Int.self, forKey: "reportId", rejectingNull: strict)
+            self.reportTypes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "reportTypes", rejectingNull: strict)?.values
+            self.excludedReportTypes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "excludedReportTypes", rejectingNull: strict)?.values
+            self.actionEventId = try container.decodeIfPresent(Int.self, forKey: "actionEventId", rejectingNull: strict)
+            self.internalNote = try container.decodeIfPresent(String.self, forKey: "internalNote", rejectingNull: strict)
+            self.isAutomated = try container.decodeIfPresent(Bool.self, forKey: "isAutomated", rejectingNull: strict)
+            self.meta = try container.decodeIfPresent(ATProtocolValueContainer.self, forKey: "meta", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -89,66 +96,301 @@ public enum ToolsOzoneReportCloseReports {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(subject, forKey: .subject)
-            if let value = includeAllOwned {
+            try container.encode(self.subject, forKey: .subject)
+            if let value = self.includeAllOwned {
                 try container.encode(value, forKey: .includeAllOwned)
             }
-            if let value = reportId {
+            if let value = self.reportId {
                 try container.encode(value, forKey: .reportId)
             }
-            if let value = reportTypes {
+            if let value = self.reportTypes {
                 try container.encode(value, forKey: .reportTypes)
             }
-            if let value = excludedReportTypes {
+            if let value = self.excludedReportTypes {
                 try container.encode(value, forKey: .excludedReportTypes)
             }
-            if let value = actionEventId {
+            if let value = self.actionEventId {
                 try container.encode(value, forKey: .actionEventId)
             }
-            if let value = internalNote {
+            if let value = self.internalNote {
                 try container.encode(value, forKey: .internalNote)
             }
-            if let value = isAutomated {
+            if let value = self.isAutomated {
                 try container.encode(value, forKey: .isAutomated)
             }
-            if let value = meta {
+            if let value = self.meta {
                 try container.encode(value, forKey: .meta)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case subject
+            case includeAllOwned
+            case reportId
+            case reportTypes
+            case excludedReportTypes
+            case actionEventId
+            case internalNote
+            case isAutomated
+            case meta
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .subject: "subject"
+                case .includeAllOwned: "includeAllOwned"
+                case .reportId: "reportId"
+                case .reportTypes: "reportTypes"
+                case .excludedReportTypes: "excludedReportTypes"
+                case .actionEventId: "actionEventId"
+                case .internalNote: "internalNote"
+                case .isAutomated: "isAutomated"
+                case .meta: "meta"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "subject": .subject
+                case "includeAllOwned": .includeAllOwned
+                case "reportId": .reportId
+                case "reportTypes": .reportTypes
+                case "excludedReportTypes": .excludedReportTypes
+                case "actionEventId": .actionEventId
+                case "internalNote": .internalNote
+                case "isAutomated": .isAutomated
+                case "meta": .meta
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_subject: URI?
+                var _nc_includeAllOwned: Bool?
+                var _nc_reportId: Int?
+                var _nc_reportTypes: [String]?
+                var _nc_excludedReportTypes: [String]?
+                var _nc_actionEventId: Int?
+                var _nc_internalNote: String?
+                var _nc_isAutomated: Bool?
+                var _nc_meta: ATProtocolValueContainer?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .subject:
+                        _nc_subject = try valueDecoder.decode(URI.self)
+                    case .includeAllOwned:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'includeAllOwned' must not be null"
+                                )
+                            }
+                            _nc_includeAllOwned = nil
+                        } else {
+                            _nc_includeAllOwned = try valueDecoder.decode(Bool.self)
+                        }
+                    case .reportId:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'reportId' must not be null"
+                                )
+                            }
+                            _nc_reportId = nil
+                        } else {
+                            _nc_reportId = try valueDecoder.decode(Int.self)
+                        }
+                    case .reportTypes:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'reportTypes' must not be null"
+                                )
+                            }
+                            _nc_reportTypes = nil
+                        } else {
+                            _nc_reportTypes = try valueDecoder.decode([String].self)
+                        }
+                    case .excludedReportTypes:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'excludedReportTypes' must not be null"
+                                )
+                            }
+                            _nc_excludedReportTypes = nil
+                        } else {
+                            _nc_excludedReportTypes = try valueDecoder.decode([String].self)
+                        }
+                    case .actionEventId:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'actionEventId' must not be null"
+                                )
+                            }
+                            _nc_actionEventId = nil
+                        } else {
+                            _nc_actionEventId = try valueDecoder.decode(Int.self)
+                        }
+                    case .internalNote:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'internalNote' must not be null"
+                                )
+                            }
+                            _nc_internalNote = nil
+                        } else {
+                            _nc_internalNote = try valueDecoder.decode(String.self)
+                        }
+                    case .isAutomated:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'isAutomated' must not be null"
+                                )
+                            }
+                            _nc_isAutomated = nil
+                        } else {
+                            _nc_isAutomated = try valueDecoder.decode(Bool.self)
+                        }
+                    case .meta:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'meta' must not be null"
+                                )
+                            }
+                            _nc_meta = nil
+                        } else {
+                            _nc_meta = try valueDecoder.decode(ATProtocolValueContainer.self)
+                        }
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_subject else {
+                    throw CodingError.keyNotFound(
+                        "subject",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    subject: _nc_subject,
+                    includeAllOwned: _nc_includeAllOwned,
+                    reportId: _nc_reportId,
+                    reportTypes: _nc_reportTypes,
+                    excludedReportTypes: _nc_excludedReportTypes,
+                    actionEventId: _nc_actionEventId,
+                    internalNote: _nc_internalNote,
+                    isAutomated: _nc_isAutomated,
+                    meta: _nc_meta
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.subject, value: self.subject)
+                if let value = self.includeAllOwned {
+                    try d.encode(field: _NewCodableFields.includeAllOwned, value: value)
+                }
+                if let value = self.reportId {
+                    try d.encode(field: _NewCodableFields.reportId, value: value)
+                }
+                if let value = self.reportTypes {
+                    try d.encode(field: _NewCodableFields.reportTypes, value: value)
+                }
+                if let value = self.excludedReportTypes {
+                    try d.encode(field: _NewCodableFields.excludedReportTypes, value: value)
+                }
+                if let value = self.actionEventId {
+                    try d.encode(field: _NewCodableFields.actionEventId, value: value)
+                }
+                if let value = self.internalNote {
+                    try d.encode(field: _NewCodableFields.internalNote, value: value)
+                }
+                if let value = self.isAutomated {
+                    try d.encode(field: _NewCodableFields.isAutomated, value: value)
+                }
+                if let value = self.meta {
+                    try d.encode(field: _NewCodableFields.meta, value: value)
+                }
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
             }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 9)
-            let subjectValue = try subject.toCBORValue()
+            let subjectValue = try self.subject.toCBORValue()
             map.append(key: "subject", value: subjectValue)
-            if let value = includeAllOwned {
+            if let value = self.includeAllOwned {
                 let includeAllOwnedValue = try value.toCBORValue()
                 map.append(key: "includeAllOwned", value: includeAllOwnedValue)
             }
-            if let value = reportId {
+            if let value = self.reportId {
                 let reportIdValue = try value.toCBORValue()
                 map.append(key: "reportId", value: reportIdValue)
             }
-            if let value = reportTypes {
+            if let value = self.reportTypes {
                 let reportTypesValue = try value.toCBORValue()
                 map.append(key: "reportTypes", value: reportTypesValue)
             }
-            if let value = excludedReportTypes {
+            if let value = self.excludedReportTypes {
                 let excludedReportTypesValue = try value.toCBORValue()
                 map.append(key: "excludedReportTypes", value: excludedReportTypesValue)
             }
-            if let value = actionEventId {
+            if let value = self.actionEventId {
                 let actionEventIdValue = try value.toCBORValue()
                 map.append(key: "actionEventId", value: actionEventIdValue)
             }
-            if let value = internalNote {
+            if let value = self.internalNote {
                 let internalNoteValue = try value.toCBORValue()
                 map.append(key: "internalNote", value: internalNoteValue)
             }
-            if let value = isAutomated {
+            if let value = self.isAutomated {
                 let isAutomatedValue = try value.toCBORValue()
                 map.append(key: "isAutomated", value: isAutomatedValue)
             }
-            if let value = meta {
+            if let value = self.meta {
                 let metaValue = try value.toCBORValue()
                 map.append(key: "meta", value: metaValue)
             }
@@ -169,6 +411,7 @@ public enum ToolsOzoneReportCloseReports {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         /// Number of reports that were transitioned to closed.
         public let closedCount: Int
         /// IDs of the reports that were closed.
@@ -204,8 +447,8 @@ public enum ToolsOzoneReportCloseReports {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            closedCount = try container.decode(Int.self, forKey: "closedCount")
-            reportIds = try container.decode(_LexiconIntArray.self, forKey: "reportIds").values
+            self.closedCount = try container.decode(Int.self, forKey: "closedCount")
+            self.reportIds = try container.decode(_LexiconIntArray.self, forKey: "reportIds").values
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -214,15 +457,103 @@ public enum ToolsOzoneReportCloseReports {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(closedCount, forKey: .closedCount)
-            try container.encode(reportIds, forKey: .reportIds)
+            try container.encode(self.closedCount, forKey: .closedCount)
+            try container.encode(self.reportIds, forKey: .reportIds)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case closedCount
+            case reportIds
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .closedCount: "closedCount"
+                case .reportIds: "reportIds"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "closedCount": .closedCount
+                case "reportIds": .reportIds
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_closedCount: Int?
+                var _nc_reportIds: [Int]?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .closedCount:
+                        _nc_closedCount = try valueDecoder.decode(Int.self)
+                    case .reportIds:
+                        _nc_reportIds = try valueDecoder.decode([Int].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_closedCount else {
+                    throw CodingError.keyNotFound(
+                        "closedCount",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_reportIds else {
+                    throw CodingError.keyNotFound(
+                        "reportIds",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    closedCount: _nc_closedCount,
+                    reportIds: _nc_reportIds
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.closedCount, value: self.closedCount)
+                try d.encode(field: _NewCodableFields.reportIds, value: self.reportIds)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let closedCountValue = try closedCount.toCBORValue()
+            let closedCountValue = try self.closedCount.toCBORValue()
             map.append(key: "closedCount", value: closedCountValue)
-            let reportIdsValue = try reportIds.toCBORValue()
+            let reportIdsValue = try self.reportIds.toCBORValue()
             map.append(key: "reportIds", value: reportIdsValue)
             return map
         }
@@ -232,33 +563,55 @@ public enum ToolsOzoneReportCloseReports {
             case reportIds
         }
     }
+
+
+
+
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Report {
+extension ATProtoClient.Tools.Ozone.Report {
     // MARK: - closeReports
-
     /// Close eligible reports on a subject matching the given criteria, optionally linking an existing moderation action. Assigned, escalated, and actively assigned reports are excluded unless explicitly targeted by reportId. Reports whose current status does not permit a transition to closed are skipped silently.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func closeReports(
+    public func closeReports(
+        
         input: ToolsOzoneReportCloseReports.Input
-
+        
     ) async throws -> (responseCode: Int, data: ToolsOzoneReportCloseReports.Output?) {
         let endpoint = "tools.ozone.report.closeReports"
-
+        
         var headers: [String: String] = [:]
-
+        
         headers["Content-Type"] = "application/json"
-
+        
+        
+        
         headers["Accept"] = "application/json"
+        
 
-        let requestData: Data? = try JSONEncoder().encode(input)
-
+        
+        let requestData: Data?
+        
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            requestData = try PetrelJSON.encodeNewCodable(input)
+        } else {
+            requestData = try JSONEncoder().encode(input)
+        }
+        
+        
+        
         let queryItems: [URLQueryItem]? = nil
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -273,10 +626,12 @@ public extension ATProtoClient.Tools.Ozone.Report {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -284,12 +639,29 @@ public extension ATProtoClient.Tools.Ozone.Report {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneReportCloseReports.Output.self, from: responseData)
+            let decodedData: ToolsOzoneReportCloseReports.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneReportCloseReports.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneReportCloseReports.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneReportCloseReports.Input: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneReportCloseReports.Output: _LexiconObjectNewCodable {}

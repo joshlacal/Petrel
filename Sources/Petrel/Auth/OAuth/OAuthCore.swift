@@ -803,7 +803,7 @@ actor OAuthCore {
             throw OAuthMetadataError.unexpectedContentType(document: document, contentType: contentType)
         }
         do {
-            return try decoder.decode(Body.self, from: data)
+            return try PetrelJSON.decode(Body.self, from: data, fallback: decoder)
         } catch {
             throw OAuthMetadataError.malformedDocument(document: document)
         }
@@ -941,7 +941,7 @@ actor OAuthCore {
     /// `WWW-Authenticate` by resource servers (§9).
     static func isUseDPoPNonceChallenge(data: Data, response: HTTPURLResponse) -> Bool {
         guard response.statusCode == 400 || response.statusCode == 401 else { return false }
-        if let body = try? JSONDecoder().decode(OAuthErrorResponse.self, from: data),
+        if let body = try? PetrelJSON.decode(OAuthErrorResponse.self, from: data),
            body.error == "use_dpop_nonce"
         {
             return true
@@ -1020,7 +1020,7 @@ actor OAuthCore {
         guard (200 ... 299).contains(response.statusCode) else {
             throw parseOAuthError(from: data, statusCode: response.statusCode)
         }
-        guard let parResponse = try? decoder.decode(PARResponse.self, from: data) else {
+        guard let parResponse = try? PetrelJSON.decode(PARResponse.self, from: data) else {
             throw AuthError.invalidResponse
         }
         let nonce = try Self.requireNonce(in: response, endpoint: "pushed authorization request")
@@ -1041,7 +1041,7 @@ actor OAuthCore {
     }
 
     func parseOAuthError(from data: Data, statusCode: Int) -> AuthError {
-        if let errorResponse = try? JSONDecoder().decode(OAuthErrorResponse.self, from: data) {
+        if let errorResponse = try? PetrelJSON.decode(OAuthErrorResponse.self, from: data) {
             let desc = errorResponse.errorDescription ?? ""
             let isNativeNone = (errorResponse.error == "invalid_client_metadata" || errorResponse.error == "invalid_client")
                 && (desc.localizedCaseInsensitiveContains("none method")
@@ -1081,7 +1081,7 @@ actor OAuthCore {
         )
 
         guard (200 ..< 300).contains(response.statusCode) else {
-            if let errorResponse = try? decoder.decode(OAuthErrorResponse.self, from: data) {
+            if let errorResponse = try? PetrelJSON.decode(OAuthErrorResponse.self, from: data) {
                 if errorResponse.error == "invalid_grant" {
                     throw AuthError.invalidCredentials
                 }

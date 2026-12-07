@@ -189,12 +189,11 @@ public enum LabelStreamDecoder {
         }
 
         let decoded = try ATProtoWebSocketFrameDecoder.decodeFrame(frame, defaultLexicon: lexicon)
-        let decoder = JSONDecoder()
         if type == "#labels" {
-            let labels = try decoder.decode(ComAtprotoLabelSubscribeLabels.Labels.self, from: decoded.jsonData)
+            let labels = try PetrelJSON.decode(ComAtprotoLabelSubscribeLabels.Labels.self, from: decoded.jsonData)
             return .labels(seq: labels.seq, labels: labels.labels)
         }
-        let info = try decoder.decode(ComAtprotoLabelSubscribeLabels.Info.self, from: decoded.jsonData)
+        let info = try PetrelJSON.decode(ComAtprotoLabelSubscribeLabels.Info.self, from: decoded.jsonData)
         return .info(name: info.name, message: info.message)
     }
 }

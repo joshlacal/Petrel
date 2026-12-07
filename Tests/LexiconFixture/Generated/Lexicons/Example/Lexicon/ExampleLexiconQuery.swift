@@ -2,11 +2,16 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: example.lexicon.query
 
 /// exercises many lexicon features for the query type a query type
-public enum ExampleLexiconQuery {
+public struct ExampleLexiconQuery {
+
     public static let typeIdentifier = "example.lexicon.query"
+
+
+
 
     public struct Parameters: Parametrizable {
         public let boolean: Bool?
@@ -14,23 +19,26 @@ public enum ExampleLexiconQuery {
         public let stringField: String
         public let handle: Handle?
         public let array: [Int]?
-
+        
         public init(
-            boolean: Bool? = nil,
-            integer: Int? = nil,
-            stringField: String,
-            handle: Handle? = nil,
+            boolean: Bool? = nil, 
+            integer: Int? = nil, 
+            stringField: String, 
+            handle: Handle? = nil, 
             array: [Int]? = nil
-        ) {
+            ) {
             self.boolean = boolean
             self.integer = integer
             self.stringField = stringField
             self.handle = handle
             self.array = array
+            
         }
     }
 
+
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let a: Int?
         public let b: Int?
 
@@ -65,18 +73,18 @@ public enum ExampleLexiconQuery {
             hidingTypeTag _: Bool
         ) throws {
             do {
-                a = try container.decodeIfPresent(Int.self, forKey: "a", rejectingNull: strict)
+                self.a = try container.decodeIfPresent(Int.self, forKey: "a", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("a", error)
-                a = nil
+                self.a = nil
             }
             do {
-                b = try container.decodeIfPresent(Int.self, forKey: "b", rejectingNull: strict)
+                self.b = try container.decodeIfPresent(Int.self, forKey: "b", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("b", error)
-                b = nil
+                self.b = nil
             }
         }
 
@@ -86,21 +94,140 @@ public enum ExampleLexiconQuery {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = a {
+            if let value = self.a {
                 try container.encode(value, forKey: .a)
             }
-            if let value = b {
+            if let value = self.b {
                 try container.encode(value, forKey: .b)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case a
+            case b
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .a: "a"
+                case .b: "b"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "a": .a
+                case "b": .b
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_a: Int?
+                var _nc_b: Int?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .a:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'a' must not be null"
+                                )
+                            }
+                            _nc_a = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_a = val
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("a", err)
+                                _nc_a = nil
+                            }
+                        }
+                    case .b:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'b' must not be null"
+                                )
+                            }
+                            _nc_b = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_b = val
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("b", err)
+                                _nc_b = nil
+                            }
+                        }
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                return Self(
+                    a: _nc_a,
+                    b: _nc_b
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                if let value = self.a {
+                    try d.encode(field: _NewCodableFields.a, value: value)
+                }
+                if let value = self.b {
+                    try d.encode(field: _NewCodableFields.b, value: value)
+                }
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
             }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            if let value = a {
+            if let value = self.a {
                 let aValue = try value.toCBORValue()
                 map.append(key: "a", value: aValue)
             }
-            if let value = b {
+            if let value = self.b {
                 let bValue = try value.toCBORValue()
                 map.append(key: "b", value: bValue)
             }
@@ -113,34 +240,42 @@ public enum ExampleLexiconQuery {
         }
     }
 
-    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-        /// demo error value
-        case demoError = "DemoError"
-        /// another demo error value
-        case anotherDemoError = "AnotherDemoError"
-        public var description: String {
-            return rawValue
+
+        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+                /// demo error value
+                case demoError = "DemoError"
+                /// another demo error value
+                case anotherDemoError = "AnotherDemoError"
+            public var description: String {
+                return self.rawValue
+            }
+
+            public var errorName: String {
+                return self.rawValue
+            }
         }
 
-        public var errorName: String {
-            return rawValue
-        }
-    }
+
+
+
+
 }
 
-public extension ATProtoClient.Example.Lexicon {
-    // MARK: - query
 
+
+extension ATProtoClient.Example.Lexicon {
+    // MARK: - query
     /// exercises many lexicon features for the query type a query type
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ExampleLexiconQuery.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func query(input: ExampleLexiconQuery.Parameters) async throws -> (responseCode: Int, data: ExampleLexiconQuery.Output?) {
+    public func query(input: ExampleLexiconQuery.Parameters) async throws -> (responseCode: Int, data: ExampleLexiconQuery.Output?) {
         let endpoint = "example.lexicon.query"
 
+        
         let queryItems = input.asQueryItems()
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -155,10 +290,12 @@ public extension ATProtoClient.Example.Lexicon {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ExampleLexiconQuery.Error.self)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -166,12 +303,27 @@ public extension ATProtoClient.Example.Lexicon {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ExampleLexiconQuery.Output.self, from: responseData)
+            let decodedData: ExampleLexiconQuery.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ExampleLexiconQuery.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ExampleLexiconQuery.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ExampleLexiconQuery.Output: _LexiconObjectNewCodable {}

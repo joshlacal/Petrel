@@ -2,14 +2,19 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.verification.grantVerifications
 
 /// Grant verifications to multiple subjects. Allows batch processing of up to 100 verifications at once.
-public enum ToolsOzoneVerificationGrantVerifications {
+public struct ToolsOzoneVerificationGrantVerifications {
+
     public static let typeIdentifier = "tools.ozone.verification.grantVerifications"
 
-    public struct VerificationInput: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-        public static let typeIdentifier = "tools.ozone.verification.grantVerifications#verificationInput"
+
+
+
+        public struct VerificationInput: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+            public static let typeIdentifier = "tools.ozone.verification.grantVerifications#verificationInput"
 
         /// The did of the subject being verified
         public let subject: DID
@@ -22,7 +27,7 @@ public enum ToolsOzoneVerificationGrantVerifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
-        private let wireTypeTag: String?
+        @usableFromInline internal let wireTypeTag: String?
 
         public init(
             subject: DID,
@@ -37,6 +42,23 @@ public enum ToolsOzoneVerificationGrantVerifications {
             self.createdAt = createdAt
             self.extraFields = extraFields
             wireTypeTag = nil
+        }
+
+        @usableFromInline
+        internal init(
+            subject: DID,
+            handle: Handle,
+            displayName: String,
+            createdAt: ATProtocolDate?,
+            extraFields: [String: ATProtocolValueContainer],
+            _wireTypeTag: String?
+        ) {
+            self.subject = subject
+            self.handle = handle
+            self.displayName = displayName
+            self.createdAt = createdAt
+            self.extraFields = extraFields
+            wireTypeTag = _wireTypeTag
         }
 
         public init(from decoder: Decoder) throws {
@@ -62,18 +84,18 @@ public enum ToolsOzoneVerificationGrantVerifications {
             hidingTypeTag: Bool
         ) throws {
             var malformedFields: Swift.Set<String> = []
-            subject = try container.decode(DID.self, forKey: "subject")
-            handle = try container.decode(Handle.self, forKey: "handle")
-            displayName = try container.decode(String.self, forKey: "displayName")
+            self.subject = try container.decode(DID.self, forKey: "subject")
+            self.handle = try container.decode(Handle.self, forKey: "handle")
+            self.displayName = try container.decode(String.self, forKey: "displayName")
             do {
-                createdAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "createdAt", rejectingNull: strict)
+                self.createdAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "createdAt", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("createdAt", error)
-                createdAt = nil
+                self.createdAt = nil
                 malformedFields.insert("createdAt")
             }
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -83,10 +105,10 @@ public enum ToolsOzoneVerificationGrantVerifications {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(subject, forKey: .subject)
-            try container.encode(handle, forKey: .handle)
-            try container.encode(displayName, forKey: .displayName)
-            if let value = createdAt {
+            try container.encode(self.subject, forKey: .subject)
+            try container.encode(self.handle, forKey: .handle)
+            try container.encode(self.displayName, forKey: .displayName)
+            if let value = self.createdAt {
                 try container.encode(value, forKey: .createdAt)
             }
             if !extraFields.isEmpty {
@@ -97,11 +119,171 @@ public enum ToolsOzoneVerificationGrantVerifications {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case subject
+            case handle
+            case displayName
+            case createdAt
+            case _petrelDollarType
+            case _petrelUnknown(String)
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .subject: "subject"
+                case .handle: "handle"
+                case .displayName: "displayName"
+                case .createdAt: "createdAt"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "subject": .subject
+                case "handle": .handle
+                case "displayName": .displayName
+                case "createdAt": .createdAt
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown(String(copying: key))
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_subject: DID?
+                var _nc_handle: Handle?
+                var _nc_displayName: String?
+                var _nc_createdAt: ATProtocolDate?
+                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncWireTypeTag: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .subject:
+                        _nc_subject = try valueDecoder.decode(DID.self)
+                    case .handle:
+                        _nc_handle = try valueDecoder.decode(Handle.self)
+                    case .displayName:
+                        _nc_displayName = try valueDecoder.decode(String.self)
+                    case .createdAt:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'createdAt' must not be null"
+                                )
+                            }
+                            _nc_createdAt = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(ATProtocolDate.self)
+                            }) {
+                            case let .success(val):
+                                _nc_createdAt = val
+                                _ncExtraFields.removeValue(forKey: "createdAt")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("createdAt", err)
+                                _nc_createdAt = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["createdAt"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(tag):
+                                _ncWireTypeTag = tag
+                            case .failure:
+                                _PetrelPureDecodeScope.markImpure()
+                            }
+                        }
+                    case let ._petrelUnknown(key):
+                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
+                guard let _nc_subject else {
+                    throw CodingError.keyNotFound(
+                        "subject",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_handle else {
+                    throw CodingError.keyNotFound(
+                        "handle",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_displayName else {
+                    throw CodingError.keyNotFound(
+                        "displayName",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    subject: _nc_subject,
+                    handle: _nc_handle,
+                    displayName: _nc_displayName,
+                    createdAt: _nc_createdAt,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.subject, value: self.subject)
+                try d.encode(field: _NewCodableFields.handle, value: self.handle)
+                try d.encode(field: _NewCodableFields.displayName, value: self.displayName)
+                if let value = self.createdAt {
+                    try d.encode(field: _NewCodableFields.createdAt, value: value)
+                }
+                if !extraFields.isEmpty {
+                    for (key, value) in extraFields {
+                        if hasValue(forField: key) { continue }
+                        try d.encode(key: key, value: value)
+                    }
+                }
+                if let tag = typeTag ?? wireTypeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                }
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(subject)
-            hasher.combine(handle)
-            hasher.combine(displayName)
-            if let value = createdAt {
+            hasher.combine(self.subject)
+            hasher.combine(self.handle)
+            hasher.combine(self.displayName)
+            if let value = self.createdAt {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -132,13 +314,13 @@ public enum ToolsOzoneVerificationGrantVerifications {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 4)
-            let subjectValue = try subject.toCBORValue()
+            let subjectValue = try self.subject.toCBORValue()
             map.append(key: "subject", value: subjectValue)
-            let handleValue = try handle.toCBORValue()
+            let handleValue = try self.handle.toCBORValue()
             map.append(key: "handle", value: handleValue)
-            let displayNameValue = try displayName.toCBORValue()
+            let displayNameValue = try self.displayName.toCBORValue()
             map.append(key: "displayName", value: displayNameValue)
-            if let value = createdAt {
+            if let value = self.createdAt {
                 let createdAtValue = try value.toCBORValue()
                 map.append(key: "createdAt", value: createdAtValue)
             }
@@ -152,12 +334,13 @@ public enum ToolsOzoneVerificationGrantVerifications {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        private func hasValue(forField name: String) -> Bool {
+        @usableFromInline
+        internal func hasValue(forField name: String) -> Bool {
             switch name {
             case "subject": return true
             case "handle": return true
             case "displayName": return true
-            case "createdAt": return createdAt != nil
+            case "createdAt": return self.createdAt != nil
             default: return false
             }
         }
@@ -169,11 +352,10 @@ public enum ToolsOzoneVerificationGrantVerifications {
             case displayName
             case createdAt
         }
-    }
-
-    /// Error object for failed verifications.
-    public struct GrantError: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-        public static let typeIdentifier = "tools.ozone.verification.grantVerifications#grantError"
+        }
+        /// Error object for failed verifications.
+        public struct GrantError: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+            public static let typeIdentifier = "tools.ozone.verification.grantVerifications#grantError"
 
         /// Error message describing the reason for failure.
         public let error: String
@@ -182,7 +364,7 @@ public enum ToolsOzoneVerificationGrantVerifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
-        private let wireTypeTag: String?
+        @usableFromInline internal let wireTypeTag: String?
 
         public init(
             error: String,
@@ -193,6 +375,19 @@ public enum ToolsOzoneVerificationGrantVerifications {
             self.subject = subject
             self.extraFields = extraFields
             wireTypeTag = nil
+        }
+
+        @usableFromInline
+        internal init(
+            error: String,
+            subject: DID,
+            extraFields: [String: ATProtocolValueContainer],
+            _wireTypeTag: String?
+        ) {
+            self.error = error
+            self.subject = subject
+            self.extraFields = extraFields
+            wireTypeTag = _wireTypeTag
         }
 
         public init(from decoder: Decoder) throws {
@@ -217,9 +412,9 @@ public enum ToolsOzoneVerificationGrantVerifications {
             strict _: Bool,
             hidingTypeTag: Bool
         ) throws {
-            error = try container.decode(String.self, forKey: "error")
-            subject = try container.decode(DID.self, forKey: "subject")
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            self.error = try container.decode(String.self, forKey: "error")
+            self.subject = try container.decode(DID.self, forKey: "subject")
+            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -229,8 +424,8 @@ public enum ToolsOzoneVerificationGrantVerifications {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(error, forKey: .error)
-            try container.encode(subject, forKey: .subject)
+            try container.encode(self.error, forKey: .error)
+            try container.encode(self.subject, forKey: .subject)
             if !extraFields.isEmpty {
                 try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
             }
@@ -239,9 +434,116 @@ public enum ToolsOzoneVerificationGrantVerifications {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case error
+            case subject
+            case _petrelDollarType
+            case _petrelUnknown(String)
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .error: "error"
+                case .subject: "subject"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "error": .error
+                case "subject": .subject
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown(String(copying: key))
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_error: String?
+                var _nc_subject: DID?
+                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncWireTypeTag: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .error:
+                        _nc_error = try valueDecoder.decode(String.self)
+                    case .subject:
+                        _nc_subject = try valueDecoder.decode(DID.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(tag):
+                                _ncWireTypeTag = tag
+                            case .failure:
+                                _PetrelPureDecodeScope.markImpure()
+                            }
+                        }
+                    case let ._petrelUnknown(key):
+                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
+                guard let _nc_error else {
+                    throw CodingError.keyNotFound(
+                        "error",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_subject else {
+                    throw CodingError.keyNotFound(
+                        "subject",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    error: _nc_error,
+                    subject: _nc_subject,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.error, value: self.error)
+                try d.encode(field: _NewCodableFields.subject, value: self.subject)
+                if !extraFields.isEmpty {
+                    for (key, value) in extraFields {
+                        try d.encode(key: key, value: value)
+                    }
+                }
+                if let tag = typeTag ?? wireTypeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                }
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(error)
-            hasher.combine(subject)
+            hasher.combine(self.error)
+            hasher.combine(self.subject)
             hasher.combine(extraFields)
         }
 
@@ -262,9 +564,9 @@ public enum ToolsOzoneVerificationGrantVerifications {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let errorValue = try error.toCBORValue()
+            let errorValue = try self.error.toCBORValue()
             map.append(key: "error", value: errorValue)
-            let subjectValue = try subject.toCBORValue()
+            let subjectValue = try self.subject.toCBORValue()
             map.append(key: "subject", value: subjectValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
@@ -279,9 +581,10 @@ public enum ToolsOzoneVerificationGrantVerifications {
             case error
             case subject
         }
-    }
+        }
 
-    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
         /// Array of verification requests to process
         public let verifications: [VerificationInput]
 
@@ -313,7 +616,7 @@ public enum ToolsOzoneVerificationGrantVerifications {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            verifications = try container.decode([VerificationInput].self, forKey: "verifications")
+            self.verifications = try container.decode([VerificationInput].self, forKey: "verifications")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -322,12 +625,86 @@ public enum ToolsOzoneVerificationGrantVerifications {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(verifications, forKey: .verifications)
+            try container.encode(self.verifications, forKey: .verifications)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case verifications
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .verifications: "verifications"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "verifications": .verifications
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_verifications: [VerificationInput]?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .verifications:
+                        _nc_verifications = try valueDecoder.decode([VerificationInput].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_verifications else {
+                    throw CodingError.keyNotFound(
+                        "verifications",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    verifications: _nc_verifications
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.verifications, value: self.verifications)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let verificationsValue = try verifications.toCBORValue()
+            let verificationsValue = try self.verifications.toCBORValue()
             map.append(key: "verifications", value: verificationsValue)
             return map
         }
@@ -338,6 +715,7 @@ public enum ToolsOzoneVerificationGrantVerifications {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let verifications: [ToolsOzoneVerificationDefs.VerificationView]
         public let failedVerifications: [GrantError]
 
@@ -371,8 +749,8 @@ public enum ToolsOzoneVerificationGrantVerifications {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            verifications = try container.decode([ToolsOzoneVerificationDefs.VerificationView].self, forKey: "verifications")
-            failedVerifications = try container.decode([GrantError].self, forKey: "failedVerifications")
+            self.verifications = try container.decode([ToolsOzoneVerificationDefs.VerificationView].self, forKey: "verifications")
+            self.failedVerifications = try container.decode([GrantError].self, forKey: "failedVerifications")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -381,15 +759,103 @@ public enum ToolsOzoneVerificationGrantVerifications {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(verifications, forKey: .verifications)
-            try container.encode(failedVerifications, forKey: .failedVerifications)
+            try container.encode(self.verifications, forKey: .verifications)
+            try container.encode(self.failedVerifications, forKey: .failedVerifications)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case verifications
+            case failedVerifications
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .verifications: "verifications"
+                case .failedVerifications: "failedVerifications"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "verifications": .verifications
+                case "failedVerifications": .failedVerifications
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_verifications: [ToolsOzoneVerificationDefs.VerificationView]?
+                var _nc_failedVerifications: [GrantError]?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .verifications:
+                        _nc_verifications = try valueDecoder.decode([ToolsOzoneVerificationDefs.VerificationView].self)
+                    case .failedVerifications:
+                        _nc_failedVerifications = try valueDecoder.decode([GrantError].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_verifications else {
+                    throw CodingError.keyNotFound(
+                        "verifications",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_failedVerifications else {
+                    throw CodingError.keyNotFound(
+                        "failedVerifications",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    verifications: _nc_verifications,
+                    failedVerifications: _nc_failedVerifications
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.verifications, value: self.verifications)
+                try d.encode(field: _NewCodableFields.failedVerifications, value: self.failedVerifications)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let verificationsValue = try verifications.toCBORValue()
+            let verificationsValue = try self.verifications.toCBORValue()
             map.append(key: "verifications", value: verificationsValue)
-            let failedVerificationsValue = try failedVerifications.toCBORValue()
+            let failedVerificationsValue = try self.failedVerifications.toCBORValue()
             map.append(key: "failedVerifications", value: failedVerificationsValue)
             return map
         }
@@ -399,33 +865,55 @@ public enum ToolsOzoneVerificationGrantVerifications {
             case failedVerifications
         }
     }
+
+
+
+
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Verification {
+extension ATProtoClient.Tools.Ozone.Verification {
     // MARK: - grantVerifications
-
     /// Grant verifications to multiple subjects. Allows batch processing of up to 100 verifications at once.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func grantVerifications(
+    public func grantVerifications(
+        
         input: ToolsOzoneVerificationGrantVerifications.Input
-
+        
     ) async throws -> (responseCode: Int, data: ToolsOzoneVerificationGrantVerifications.Output?) {
         let endpoint = "tools.ozone.verification.grantVerifications"
-
+        
         var headers: [String: String] = [:]
-
+        
         headers["Content-Type"] = "application/json"
-
+        
+        
+        
         headers["Accept"] = "application/json"
+        
 
-        let requestData: Data? = try JSONEncoder().encode(input)
-
+        
+        let requestData: Data?
+        
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            requestData = try PetrelJSON.encodeNewCodable(input)
+        } else {
+            requestData = try JSONEncoder().encode(input)
+        }
+        
+        
+        
         let queryItems: [URLQueryItem]? = nil
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -440,10 +928,12 @@ public extension ATProtoClient.Tools.Ozone.Verification {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -451,12 +941,35 @@ public extension ATProtoClient.Tools.Ozone.Verification {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneVerificationGrantVerifications.Output.self, from: responseData)
+            let decodedData: ToolsOzoneVerificationGrantVerifications.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneVerificationGrantVerifications.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneVerificationGrantVerifications.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneVerificationGrantVerifications.Input: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneVerificationGrantVerifications.Output: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneVerificationGrantVerifications.VerificationInput: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneVerificationGrantVerifications.GrantError: _LexiconObjectNewCodable {}

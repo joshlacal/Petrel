@@ -209,7 +209,7 @@ public enum ATProtoErrorParser {
         data: Data,
         statusCode: Int
     ) -> ATProtoXRPCError? {
-        if let errorResponse = try? JSONDecoder().decode(ATProtoErrorResponse.self, from: data) {
+        if let errorResponse = try? PetrelJSON.decode(ATProtoErrorResponse.self, from: data) {
             return ATProtoXRPCError(error: errorResponse.error, message: errorResponse.message, statusCode: statusCode)
         }
         if let text = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {

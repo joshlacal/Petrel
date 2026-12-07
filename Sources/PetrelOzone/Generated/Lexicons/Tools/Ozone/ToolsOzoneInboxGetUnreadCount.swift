@@ -2,13 +2,18 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.inbox.getUnreadCount
 
-public enum ToolsOzoneInboxGetUnreadCount {
+public struct ToolsOzoneInboxGetUnreadCount {
+
     public static let typeIdentifier = "tools.ozone.inbox.getUnreadCount"
 
-    public struct UnreadCounts: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-        public static let typeIdentifier = "tools.ozone.inbox.getUnreadCount#unreadCounts"
+
+
+
+        public struct UnreadCounts: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+            public static let typeIdentifier = "tools.ozone.inbox.getUnreadCount#unreadCounts"
 
         public let total: Int
         public let reports: Int?
@@ -17,7 +22,7 @@ public enum ToolsOzoneInboxGetUnreadCount {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
-        private let wireTypeTag: String?
+        @usableFromInline internal let wireTypeTag: String?
 
         public init(
             total: Int,
@@ -32,6 +37,23 @@ public enum ToolsOzoneInboxGetUnreadCount {
             self.accountStatus = accountStatus
             self.extraFields = extraFields
             wireTypeTag = nil
+        }
+
+        @usableFromInline
+        internal init(
+            total: Int,
+            reports: Int?,
+            subjects: Int?,
+            accountStatus: Int?,
+            extraFields: [String: ATProtocolValueContainer],
+            _wireTypeTag: String?
+        ) {
+            self.total = total
+            self.reports = reports
+            self.subjects = subjects
+            self.accountStatus = accountStatus
+            self.extraFields = extraFields
+            wireTypeTag = _wireTypeTag
         }
 
         public init(from decoder: Decoder) throws {
@@ -57,32 +79,32 @@ public enum ToolsOzoneInboxGetUnreadCount {
             hidingTypeTag: Bool
         ) throws {
             var malformedFields: Swift.Set<String> = []
-            total = try container.decode(Int.self, forKey: "total")
+            self.total = try container.decode(Int.self, forKey: "total")
             do {
-                reports = try container.decodeIfPresent(Int.self, forKey: "reports", rejectingNull: strict)
+                self.reports = try container.decodeIfPresent(Int.self, forKey: "reports", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("reports", error)
-                reports = nil
+                self.reports = nil
                 malformedFields.insert("reports")
             }
             do {
-                subjects = try container.decodeIfPresent(Int.self, forKey: "subjects", rejectingNull: strict)
+                self.subjects = try container.decodeIfPresent(Int.self, forKey: "subjects", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("subjects", error)
-                subjects = nil
+                self.subjects = nil
                 malformedFields.insert("subjects")
             }
             do {
-                accountStatus = try container.decodeIfPresent(Int.self, forKey: "accountStatus", rejectingNull: strict)
+                self.accountStatus = try container.decodeIfPresent(Int.self, forKey: "accountStatus", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("accountStatus", error)
-                accountStatus = nil
+                self.accountStatus = nil
                 malformedFields.insert("accountStatus")
             }
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -92,14 +114,14 @@ public enum ToolsOzoneInboxGetUnreadCount {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(total, forKey: .total)
-            if let value = reports {
+            try container.encode(self.total, forKey: .total)
+            if let value = self.reports {
                 try container.encode(value, forKey: .reports)
             }
-            if let value = subjects {
+            if let value = self.subjects {
                 try container.encode(value, forKey: .subjects)
             }
-            if let value = accountStatus {
+            if let value = self.accountStatus {
                 try container.encode(value, forKey: .accountStatus)
             }
             if !extraFields.isEmpty {
@@ -110,19 +132,225 @@ public enum ToolsOzoneInboxGetUnreadCount {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case total
+            case reports
+            case subjects
+            case accountStatus
+            case _petrelDollarType
+            case _petrelUnknown(String)
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .total: "total"
+                case .reports: "reports"
+                case .subjects: "subjects"
+                case .accountStatus: "accountStatus"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "total": .total
+                case "reports": .reports
+                case "subjects": .subjects
+                case "accountStatus": .accountStatus
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown(String(copying: key))
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_total: Int?
+                var _nc_reports: Int?
+                var _nc_subjects: Int?
+                var _nc_accountStatus: Int?
+                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncWireTypeTag: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .total:
+                        _nc_total = try valueDecoder.decode(Int.self)
+                    case .reports:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'reports' must not be null"
+                                )
+                            }
+                            _nc_reports = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_reports = val
+                                _ncExtraFields.removeValue(forKey: "reports")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("reports", err)
+                                _nc_reports = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["reports"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .subjects:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'subjects' must not be null"
+                                )
+                            }
+                            _nc_subjects = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_subjects = val
+                                _ncExtraFields.removeValue(forKey: "subjects")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("subjects", err)
+                                _nc_subjects = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["subjects"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case .accountStatus:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'accountStatus' must not be null"
+                                )
+                            }
+                            _nc_accountStatus = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(Int.self)
+                            }) {
+                            case let .success(val):
+                                _nc_accountStatus = val
+                                _ncExtraFields.removeValue(forKey: "accountStatus")
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("accountStatus", err)
+                                _nc_accountStatus = nil
+                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                    try ATProtocolValueContainer.decode(from: &d)
+                                }) {
+                                    _ncExtraFields["accountStatus"] = raw
+                                } else {
+                                    _ = try? valueDecoder.decodeJSONPrimitive()
+                                }
+                            }
+                        }
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(tag):
+                                _ncWireTypeTag = tag
+                            case .failure:
+                                _PetrelPureDecodeScope.markImpure()
+                            }
+                        }
+                    case let ._petrelUnknown(key):
+                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
+                guard let _nc_total else {
+                    throw CodingError.keyNotFound(
+                        "total",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    total: _nc_total,
+                    reports: _nc_reports,
+                    subjects: _nc_subjects,
+                    accountStatus: _nc_accountStatus,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.total, value: self.total)
+                if let value = self.reports {
+                    try d.encode(field: _NewCodableFields.reports, value: value)
+                }
+                if let value = self.subjects {
+                    try d.encode(field: _NewCodableFields.subjects, value: value)
+                }
+                if let value = self.accountStatus {
+                    try d.encode(field: _NewCodableFields.accountStatus, value: value)
+                }
+                if !extraFields.isEmpty {
+                    for (key, value) in extraFields {
+                        if hasValue(forField: key) { continue }
+                        try d.encode(key: key, value: value)
+                    }
+                }
+                if let tag = typeTag ?? wireTypeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                }
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(total)
-            if let value = reports {
+            hasher.combine(self.total)
+            if let value = self.reports {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = subjects {
+            if let value = self.subjects {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = accountStatus {
+            if let value = self.accountStatus {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -153,17 +381,17 @@ public enum ToolsOzoneInboxGetUnreadCount {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 4)
-            let totalValue = try total.toCBORValue()
+            let totalValue = try self.total.toCBORValue()
             map.append(key: "total", value: totalValue)
-            if let value = reports {
+            if let value = self.reports {
                 let reportsValue = try value.toCBORValue()
                 map.append(key: "reports", value: reportsValue)
             }
-            if let value = subjects {
+            if let value = self.subjects {
                 let subjectsValue = try value.toCBORValue()
                 map.append(key: "subjects", value: subjectsValue)
             }
-            if let value = accountStatus {
+            if let value = self.accountStatus {
                 let accountStatusValue = try value.toCBORValue()
                 map.append(key: "accountStatus", value: accountStatusValue)
             }
@@ -177,12 +405,13 @@ public enum ToolsOzoneInboxGetUnreadCount {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        private func hasValue(forField name: String) -> Bool {
+        @usableFromInline
+        internal func hasValue(forField name: String) -> Bool {
             switch name {
             case "total": return true
-            case "reports": return reports != nil
-            case "subjects": return subjects != nil
-            case "accountStatus": return accountStatus != nil
+            case "reports": return self.reports != nil
+            case "subjects": return self.subjects != nil
+            case "accountStatus": return self.accountStatus != nil
             default: return false
             }
         }
@@ -194,22 +423,24 @@ public enum ToolsOzoneInboxGetUnreadCount {
             case subjects
             case accountStatus
         }
-    }
-
+        }
     public struct Parameters: Parametrizable {
         public let section: String?
         public let did: DID?
-
+        
         public init(
-            section: String? = nil,
+            section: String? = nil, 
             did: DID? = nil
-        ) {
+            ) {
             self.section = section
             self.did = did
+            
         }
     }
 
+
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let unreadCounts: UnreadCounts
 
         public init(
@@ -240,7 +471,7 @@ public enum ToolsOzoneInboxGetUnreadCount {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            unreadCounts = try container.decode(UnreadCounts.self, forKey: "unreadCounts")
+            self.unreadCounts = try container.decode(UnreadCounts.self, forKey: "unreadCounts")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -249,12 +480,86 @@ public enum ToolsOzoneInboxGetUnreadCount {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(unreadCounts, forKey: .unreadCounts)
+            try container.encode(self.unreadCounts, forKey: .unreadCounts)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case unreadCounts
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .unreadCounts: "unreadCounts"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "unreadCounts": .unreadCounts
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_unreadCounts: UnreadCounts?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .unreadCounts:
+                        _nc_unreadCounts = try valueDecoder.decode(UnreadCounts.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_unreadCounts else {
+                    throw CodingError.keyNotFound(
+                        "unreadCounts",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    unreadCounts: _nc_unreadCounts
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.unreadCounts, value: self.unreadCounts)
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+            }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let unreadCountsValue = try unreadCounts.toCBORValue()
+            let unreadCountsValue = try self.unreadCounts.toCBORValue()
             map.append(key: "unreadCounts", value: unreadCountsValue)
             return map
         }
@@ -263,21 +568,31 @@ public enum ToolsOzoneInboxGetUnreadCount {
             case unreadCounts
         }
     }
+
+
+
+
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Inbox {
-    // MARK: - getUnreadCount
 
+
+extension ATProtoClient.Tools.Ozone.Inbox {
+    // MARK: - getUnreadCount
     /// Calls `tools.ozone.inbox.getUnreadCount`.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func getUnreadCount(input: ToolsOzoneInboxGetUnreadCount.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneInboxGetUnreadCount.Output?) {
+    public func getUnreadCount(input: ToolsOzoneInboxGetUnreadCount.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneInboxGetUnreadCount.Output?) {
         let endpoint = "tools.ozone.inbox.getUnreadCount"
 
+        
         let queryItems = input.asQueryItems()
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -292,10 +607,12 @@ public extension ATProtoClient.Tools.Ozone.Inbox {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -303,12 +620,30 @@ public extension ATProtoClient.Tools.Ozone.Inbox {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneInboxGetUnreadCount.Output.self, from: responseData)
+            let decodedData: ToolsOzoneInboxGetUnreadCount.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneInboxGetUnreadCount.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneInboxGetUnreadCount.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneInboxGetUnreadCount.Output: _LexiconObjectNewCodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneInboxGetUnreadCount.UnreadCounts: _LexiconObjectNewCodable {}

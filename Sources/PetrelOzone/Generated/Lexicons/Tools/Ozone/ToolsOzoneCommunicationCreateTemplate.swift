@@ -2,13 +2,20 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: tools.ozone.communication.createTemplate
 
 /// Administrative action to create a new, re-usable communication (email for now) template.
-public enum ToolsOzoneCommunicationCreateTemplate {
+public struct ToolsOzoneCommunicationCreateTemplate {
+
     public static let typeIdentifier = "tools.ozone.communication.createTemplate"
 
-    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
+
+
+
+public struct Input: ATProtocolCodable, _LexiconObjectCodable {
+
         /// Name of the template.
         public let name: String
         /// Content of the template, markdown supported, can contain variable placeholders.
@@ -56,11 +63,11 @@ public enum ToolsOzoneCommunicationCreateTemplate {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            name = try container.decode(String.self, forKey: "name")
-            contentMarkdown = try container.decode(String.self, forKey: "contentMarkdown")
-            subject = try container.decode(String.self, forKey: "subject")
-            lang = try container.decodeIfPresent(LanguageCodeContainer.self, forKey: "lang", rejectingNull: strict)
-            createdBy = try container.decodeIfPresent(DID.self, forKey: "createdBy", rejectingNull: strict)
+            self.name = try container.decode(String.self, forKey: "name")
+            self.contentMarkdown = try container.decode(String.self, forKey: "contentMarkdown")
+            self.subject = try container.decode(String.self, forKey: "subject")
+            self.lang = try container.decodeIfPresent(LanguageCodeContainer.self, forKey: "lang", rejectingNull: strict)
+            self.createdBy = try container.decodeIfPresent(DID.self, forKey: "createdBy", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -69,30 +76,173 @@ public enum ToolsOzoneCommunicationCreateTemplate {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(name, forKey: .name)
-            try container.encode(contentMarkdown, forKey: .contentMarkdown)
-            try container.encode(subject, forKey: .subject)
-            if let value = lang {
+            try container.encode(self.name, forKey: .name)
+            try container.encode(self.contentMarkdown, forKey: .contentMarkdown)
+            try container.encode(self.subject, forKey: .subject)
+            if let value = self.lang {
                 try container.encode(value, forKey: .lang)
             }
-            if let value = createdBy {
+            if let value = self.createdBy {
                 try container.encode(value, forKey: .createdBy)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case name
+            case contentMarkdown
+            case subject
+            case lang
+            case createdBy
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .name: "name"
+                case .contentMarkdown: "contentMarkdown"
+                case .subject: "subject"
+                case .lang: "lang"
+                case .createdBy: "createdBy"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "name": .name
+                case "contentMarkdown": .contentMarkdown
+                case "subject": .subject
+                case "lang": .lang
+                case "createdBy": .createdBy
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_name: String?
+                var _nc_contentMarkdown: String?
+                var _nc_subject: String?
+                var _nc_lang: LanguageCodeContainer?
+                var _nc_createdBy: DID?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .name:
+                        _nc_name = try valueDecoder.decode(String.self)
+                    case .contentMarkdown:
+                        _nc_contentMarkdown = try valueDecoder.decode(String.self)
+                    case .subject:
+                        _nc_subject = try valueDecoder.decode(String.self)
+                    case .lang:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'lang' must not be null"
+                                )
+                            }
+                            _nc_lang = nil
+                        } else {
+                            _nc_lang = try valueDecoder.decode(LanguageCodeContainer.self)
+                        }
+                    case .createdBy:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'createdBy' must not be null"
+                                )
+                            }
+                            _nc_createdBy = nil
+                        } else {
+                            _nc_createdBy = try valueDecoder.decode(DID.self)
+                        }
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_name else {
+                    throw CodingError.keyNotFound(
+                        "name",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_contentMarkdown else {
+                    throw CodingError.keyNotFound(
+                        "contentMarkdown",
+                        at: structDecoder.codingPath
+                    )
+                }
+                guard let _nc_subject else {
+                    throw CodingError.keyNotFound(
+                        "subject",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    name: _nc_name,
+                    contentMarkdown: _nc_contentMarkdown,
+                    subject: _nc_subject,
+                    lang: _nc_lang,
+                    createdBy: _nc_createdBy
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.name, value: self.name)
+                try d.encode(field: _NewCodableFields.contentMarkdown, value: self.contentMarkdown)
+                try d.encode(field: _NewCodableFields.subject, value: self.subject)
+                if let value = self.lang {
+                    try d.encode(field: _NewCodableFields.lang, value: value)
+                }
+                if let value = self.createdBy {
+                    try d.encode(field: _NewCodableFields.createdBy, value: value)
+                }
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
             }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 5)
-            let nameValue = try name.toCBORValue()
+            let nameValue = try self.name.toCBORValue()
             map.append(key: "name", value: nameValue)
-            let contentMarkdownValue = try contentMarkdown.toCBORValue()
+            let contentMarkdownValue = try self.contentMarkdown.toCBORValue()
             map.append(key: "contentMarkdown", value: contentMarkdownValue)
-            let subjectValue = try subject.toCBORValue()
+            let subjectValue = try self.subject.toCBORValue()
             map.append(key: "subject", value: subjectValue)
-            if let value = lang {
+            if let value = self.lang {
                 let langValue = try value.toCBORValue()
                 map.append(key: "lang", value: langValue)
             }
-            if let value = createdBy {
+            if let value = self.createdBy {
                 let createdByValue = try value.toCBORValue()
                 map.append(key: "createdBy", value: createdByValue)
             }
@@ -110,43 +260,63 @@ public enum ToolsOzoneCommunicationCreateTemplate {
 
     public typealias Output = ToolsOzoneCommunicationDefs.TemplateView
 
-    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-        case duplicateTemplateName = "DuplicateTemplateName"
-        public var description: String {
-            return rawValue
+
+        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+                case duplicateTemplateName = "DuplicateTemplateName"
+            public var description: String {
+                return self.rawValue
+            }
+
+            public var errorName: String {
+                return self.rawValue
+            }
         }
 
-        public var errorName: String {
-            return rawValue
-        }
-    }
+
+
+
+
 }
 
-public extension ATProtoClient.Tools.Ozone.Communication {
+extension ATProtoClient.Tools.Ozone.Communication {
     // MARK: - createTemplate
-
     /// Administrative action to create a new, re-usable communication (email for now) template.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ToolsOzoneCommunicationCreateTemplate.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    func createTemplate(
+    public func createTemplate(
+        
         input: ToolsOzoneCommunicationCreateTemplate.Input
-
+        
     ) async throws -> (responseCode: Int, data: ToolsOzoneCommunicationCreateTemplate.Output?) {
         let endpoint = "tools.ozone.communication.createTemplate"
-
+        
         var headers: [String: String] = [:]
-
+        
         headers["Content-Type"] = "application/json"
-
+        
+        
+        
         headers["Accept"] = "application/json"
+        
 
-        let requestData: Data? = try JSONEncoder().encode(input)
-
+        
+        let requestData: Data?
+        
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            requestData = try PetrelJSON.encodeNewCodable(input)
+        } else {
+            requestData = try JSONEncoder().encode(input)
+        }
+        
+        
+        
         let queryItems: [URLQueryItem]? = nil
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -161,10 +331,12 @@ public extension ATProtoClient.Tools.Ozone.Communication {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200 ... 299).contains(responseCode) else {
+        guard (200...299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneCommunicationCreateTemplate.Error.self)
         }
 
+        
+        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -172,12 +344,26 @@ public extension ATProtoClient.Tools.Ozone.Communication {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
+        
 
         do {
-            let decodedData = try JSONDecoder().decode(ToolsOzoneCommunicationCreateTemplate.Output.self, from: responseData)
+            let decodedData: ToolsOzoneCommunicationCreateTemplate.Output
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try PetrelJSON.decodeNewCodable(ToolsOzoneCommunicationCreateTemplate.Output.self, from: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode(ToolsOzoneCommunicationCreateTemplate.Output.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
+        
     }
 }
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ToolsOzoneCommunicationCreateTemplate.Input: _LexiconObjectNewCodable {}

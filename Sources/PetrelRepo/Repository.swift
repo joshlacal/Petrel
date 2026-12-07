@@ -623,7 +623,7 @@ public struct Repository: Sendable {
     public static func signingKey(fromDIDDocument json: Data, did: String) throws -> ATProtoPublicKey {
         // The identity layer's rule: the first `#atproto` method this DID
         // controls that decodes to a key.
-        guard let document = try? JSONDecoder().decode(DIDDocument.self, from: json),
+        guard let document = try? PetrelJSON.decode(DIDDocument.self, from: json),
               document.id == did,
               let key = try? document.atprotoSigningKey().publicKey()
         else {

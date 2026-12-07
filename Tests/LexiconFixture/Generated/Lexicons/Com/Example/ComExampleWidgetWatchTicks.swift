@@ -2,23 +2,31 @@
 import Foundation
 import Petrel
 
+
 // lexicon: 1, id: com.example.widget.watchTicks
 
 /// A query answered as a text/event-stream: each event's data is one tick.
-public enum ComExampleWidgetWatchTicks {
+public struct ComExampleWidgetWatchTicks {
+
     public static let typeIdentifier = "com.example.widget.watchTicks"
+
+
+
 
     public struct Parameters: Parametrizable {
         public let since: Int?
-
+        
         public init(
             since: Int? = 0
-        ) {
+            ) {
             self.since = since
+            
         }
     }
 
+
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+
         public let seq: Int
         public let note: String?
 
@@ -52,13 +60,13 @@ public enum ComExampleWidgetWatchTicks {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            seq = try container.decode(Int.self, forKey: "seq")
+            self.seq = try container.decode(Int.self, forKey: "seq")
             do {
-                note = try container.decodeIfPresent(String.self, forKey: "note", rejectingNull: strict)
+                self.note = try container.decodeIfPresent(String.self, forKey: "note", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("note", error)
-                note = nil
+                self.note = nil
             }
         }
 
@@ -68,17 +76,121 @@ public enum ComExampleWidgetWatchTicks {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(seq, forKey: .seq)
-            if let value = note {
+            try container.encode(self.seq, forKey: .seq)
+            if let value = self.note {
                 try container.encode(value, forKey: .note)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        internal enum _NewCodableFields: JSONOptimizedCodingField {
+            case seq
+            case note
+            case _petrelDollarType
+            case _petrelUnknown
+
+            @_transparent
+            @usableFromInline
+            var staticString: StaticString {
+                switch self {
+                case .seq: "seq"
+                case .note: "note"
+                case ._petrelDollarType: "$type"
+                case ._petrelUnknown: fatalError()
+                }
+            }
+
+            @inlinable
+            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+                switch UTF8SpanComparator(key) {
+                case "seq": .seq
+                case "note": .note
+                case "$type": ._petrelDollarType
+                default: ._petrelUnknown
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_seq: Int?
+                var _nc_note: String?
+                var _field: _NewCodableFields?
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field! {
+                    case .seq:
+                        _nc_seq = try valueDecoder.decode(Int.self)
+                    case .note:
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(
+                                    at: valueDecoder.codingPath,
+                                    debugDescription: "Property 'note' must not be null"
+                                )
+                            }
+                            _nc_note = nil
+                        } else {
+                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try d.decode(String.self)
+                            }) {
+                            case let .success(val):
+                                _nc_note = val
+                            case let .failure(err):
+                                if strict { throw err }
+                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("note", err)
+                                _nc_note = nil
+                            }
+                        }
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_seq else {
+                    throw CodingError.keyNotFound(
+                        "seq",
+                        at: structDecoder.codingPath
+                    )
+                }
+                return Self(
+                    seq: _nc_seq,
+                    note: _nc_note
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.seq, value: self.seq)
+                if let value = self.note {
+                    try d.encode(field: _NewCodableFields.note, value: value)
+                }
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
             }
         }
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let seqValue = try seq.toCBORValue()
+            let seqValue = try self.seq.toCBORValue()
             map.append(key: "seq", value: seqValue)
-            if let value = note {
+            if let value = self.note {
                 let noteValue = try value.toCBORValue()
                 map.append(key: "note", value: noteValue)
             }
@@ -90,22 +202,32 @@ public enum ComExampleWidgetWatchTicks {
             case note
         }
     }
+
+
+
+
+
+
+
+
 }
 
-public extension ATProtoClient.Com.Example.Widget {
-    // MARK: - watchTicks
 
+
+extension ATProtoClient.Com.Example.Widget {
+    // MARK: - watchTicks
     /// A query answered as a text/event-stream: each event's data is one tick.
-    ///
+    /// 
     /// - Parameter input: The input parameters for the request
-    ///
+    /// 
     /// - Returns: AsyncThrowingStream of events from the Server-Sent Events stream
     /// - Throws: NetworkError if the request fails or the connection cannot be established
-    func watchTicks(input: ComExampleWidgetWatchTicks.Parameters) async throws -> AsyncThrowingStream<ComExampleWidgetWatchTicks.Output, Error> {
+    public func watchTicks(input: ComExampleWidgetWatchTicks.Parameters) async throws -> AsyncThrowingStream<ComExampleWidgetWatchTicks.Output, Error> {
         let endpoint = "com.example.widget.watchTicks"
 
+        
         let queryItems = input.asQueryItems()
-
+        
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -126,3 +248,9 @@ public extension ATProtoClient.Com.Example.Widget {
         )
     }
 }
+
+
+
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ComExampleWidgetWatchTicks.Output: _LexiconObjectNewCodable {}
