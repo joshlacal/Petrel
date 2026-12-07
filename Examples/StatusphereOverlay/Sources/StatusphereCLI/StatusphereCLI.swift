@@ -6,7 +6,7 @@ import PetrelStatusphere
 @main
 enum StatusphereCLI {
     static func main() async {
-        // Teach Petrel's dynamic ATProtocolValueContainer decoder about xyz.statusphere.* $types:
+        // Teach Petrel's dynamic ATProtocolUnknown decoder about xyz.statusphere.* $types:
         PetrelStatusphereLexicons.register()
 
         let args = Array(CommandLine.arguments.dropFirst())
@@ -61,16 +61,16 @@ enum StatusphereCLI {
         print("   DAG-CBOR size: \(cborBytes.count) bytes")
         print("   CIDv1 (SHA-256): \(recordCID.string)\n")
 
-        // 3. Dynamic $type hydration through ATProtocolValueContainer
+        // 3. Dynamic $type hydration through ATProtocolUnknown
         // Because PetrelStatusphereLexicons.register() ran at startup, untyped repo/Jetstream
         // containers automatically decode "$type": "xyz.statusphere.status" into XyzStatusphereStatus.
-        let untypedContainer = try JSONCoders.decode(ATProtocolValueContainer.self, from: wireJSON)
+        let untypedContainer = try JSONCoders.decode(ATProtocolUnknown.self, from: wireJSON)
         guard let hydrated = untypedContainer.decoded(XyzStatusphereStatus.self),
               hydrated == statusRecord
         else {
             throw StatusphereCLIError.roundTripMismatch
         }
-        print("3. Dynamic ATProtocolValueContainer Round-Trip:")
+        print("3. Dynamic ATProtocolUnknown Round-Trip:")
         print("   Decoded status: \(hydrated.status)")
         print("   Decoded mood:   \(hydrated.mood ?? "none")")
         print("   Decoded note:   \(hydrated.note ?? "none")")
@@ -174,7 +174,7 @@ enum StatusphereCLI {
                 repo: .did(accountDID),
                 collection: NSID(nsidString: XyzStatusphereStatus.typeIdentifier),
                 rkey: rkey,
-                record: .knownType(record)
+                record: .record(record)
             )
         )
 

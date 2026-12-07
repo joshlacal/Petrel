@@ -2,31 +2,26 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: io.my-site.4ever.deep.nested.ns.submitThing
 
 /// Seven segments, a hyphenated one and one that starts with a digit. The input is a ref and the output a union.
 public struct IoMySite4everDeepNestedNsSubmitThing {
-
     public static let typeIdentifier = "io.my-site.4ever.deep.nested.ns.submitThing"
 
-
-
-
-        public struct Thing: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-            public static let typeIdentifier = "io.my-site.4ever.deep.nested.ns.submitThing#thing"
+    public struct Thing: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "io.my-site.4ever.deep.nested.ns.submitThing#thing"
 
         public let name: String
         public let count: Int?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
             name: String,
             count: Int? = nil,
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.name = name
             self.count = count
@@ -35,10 +30,10 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
         }
 
         @usableFromInline
-        internal init(
+        init(
             name: String,
             count: Int?,
-            extraFields: [String: ATProtocolValueContainer],
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.name = name
@@ -70,17 +65,17 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
             hidingTypeTag: Bool
         ) throws {
             var malformedFields: Swift.Set<String> = []
-            self.name = try container.decode(String.self, forKey: "name")
+            name = try container.decode(String.self, forKey: "name")
             do {
-                self.count = try container.decodeIfPresent(Int.self, forKey: "count", rejectingNull: strict)
+                count = try container.decodeIfPresent(Int.self, forKey: "count", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("count", error)
-                self.count = nil
+                count = nil
                 malformedFields.insert("count")
             }
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -89,12 +84,12 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.name, forKey: .name)
-            if let value = self.count {
+            try container.encode(name, forKey: .name)
+            if let value = count {
                 try container.encode(value, forKey: .count)
             }
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -103,7 +98,7 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case name
             case count
             case _petrelDollarType
@@ -141,7 +136,7 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_name: String?
                 var _nc_count: Int?
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -167,11 +162,13 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
                                 _nc_count = val
                                 _ncExtraFields.removeValue(forKey: "count")
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("count", err)
                                 _nc_count = nil
                                 if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtocolValueContainer.decode(from: &d)
+                                    try ATProtoData.decode(from: &d)
                                 }) {
                                     _ncExtraFields["count"] = raw
                                 } else {
@@ -191,7 +188,7 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -223,7 +220,9 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) { continue }
+                        if hasValue(forField: key) {
+                            continue
+                        }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -234,8 +233,8 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
         }
 
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(self.name)
-            if let value = self.count {
+            hasher.combine(name)
+            if let value = count {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -260,16 +259,16 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let nameValue = try self.name.toCBORValue()
+            let nameValue = try name.toCBORValue()
             map.append(key: "name", value: nameValue)
-            if let value = self.count {
+            if let value = count {
                 let countValue = try value.toCBORValue()
                 map.append(key: "count", value: countValue)
             }
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "name", "count"]
@@ -277,10 +276,10 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
         @usableFromInline
-        internal func hasValue(forField name: String) -> Bool {
+        func hasValue(forField name: String) -> Bool {
             switch name {
             case "name": return true
-            case "count": return self.count != nil
+            case "count": return count != nil
             default: return false
             }
         }
@@ -290,210 +289,199 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
             case name
             case count
         }
-        }
-
+    }
 
     public typealias Input = Thing
 
-
     public typealias Output = OutputUnion
 
-
-
-
-
-
-
-
-
-public enum OutputUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
-    case ioMySite4everDeepNestedNsSubmitThingThing(IoMySite4everDeepNestedNsSubmitThing.Thing)
-    case comExampleWidgetDefsGadget(ComExampleWidgetDefs.Gadget)
-    /// A value whose `$type` this union does not declare. Open unions accept and
-    /// re-encode such values unchanged.
-    case unexpected(ATProtocolValueContainer)
-    public init(_ value: IoMySite4everDeepNestedNsSubmitThing.Thing) {
-        self = .ioMySite4everDeepNestedNsSubmitThingThing(value)
-    }
-    public init(_ value: ComExampleWidgetDefs.Gadget) {
-        self = .comExampleWidgetDefsGadget(value)
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: LexiconCodingKey.self)
-        let typeValue = try container.decode(String.self, forKey: "$type")
-
-        switch typeValue {
-        case "io.my-site.4ever.deep.nested.ns.submitThing#thing":
-            let value = try _LexiconUnionCoding.decodeMember(IoMySite4everDeepNestedNsSubmitThing.Thing.self, from: container, decoder: decoder)
+    public enum OutputUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
+        case ioMySite4everDeepNestedNsSubmitThingThing(IoMySite4everDeepNestedNsSubmitThing.Thing)
+        case comExampleWidgetDefsGadget(ComExampleWidgetDefs.Gadget)
+        /// A value whose `$type` this union does not declare. Open unions accept and
+        /// re-encode such values unchanged.
+        case unexpected(ATProtocolUnknown)
+        public init(_ value: IoMySite4everDeepNestedNsSubmitThing.Thing) {
             self = .ioMySite4everDeepNestedNsSubmitThingThing(value)
-        case "com.example.widget.defs#gadget":
-            let value = try _LexiconUnionCoding.decodeMember(ComExampleWidgetDefs.Gadget.self, from: container, decoder: decoder)
+        }
+
+        public init(_ value: ComExampleWidgetDefs.Gadget) {
             self = .comExampleWidgetDefsGadget(value)
-        default:
-            let unknownValue = try ATProtocolValueContainer(from: decoder)
-            self = .unexpected(unknownValue)
         }
-    }
 
-    public func encode(to encoder: Encoder) throws {
-        switch self {
-        case .ioMySite4everDeepNestedNsSubmitThingThing(let value):
-            try _LexiconUnionCoding.encodeMember(value, typeTag: "io.my-site.4ever.deep.nested.ns.submitThing#thing", to: encoder)
-        case .comExampleWidgetDefsGadget(let value):
-            try _LexiconUnionCoding.encodeMember(value, typeTag: "com.example.widget.defs#gadget", to: encoder)
-        case .unexpected(let container):
-            try container.encode(to: encoder)
-        }
-    }
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
-    internal enum _NewCodableTypeTag {
-        case ioMySite4everDeepNestedNsSubmitThingThing
-        case comExampleWidgetDefsGadget
-        case _petrelUnknown(String)
-    }
-
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
-    internal struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-        @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-        @inlinable init() {}
-
-        @inlinable
-        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
-            case "io.my-site.4ever.deep.nested.ns.submitThing#thing": .ioMySite4everDeepNestedNsSubmitThingThing
-            case "com.example.widget.defs#gadget": .comExampleWidgetDefsGadget
-            default: ._petrelUnknown(String(copying: buffer))
+            switch typeValue {
+            case "io.my-site.4ever.deep.nested.ns.submitThing#thing":
+                let value = try _LexiconUnionCoding.decodeMember(IoMySite4everDeepNestedNsSubmitThing.Thing.self, from: container, decoder: decoder)
+                self = .ioMySite4everDeepNestedNsSubmitThingThing(value)
+            case "com.example.widget.defs#gadget":
+                let value = try _LexiconUnionCoding.decodeMember(ComExampleWidgetDefs.Gadget.self, from: container, decoder: decoder)
+                self = .comExampleWidgetDefsGadget(value)
+            default:
+                let unknownValue = try ATProtocolUnknown(from: decoder)
+                self = .unexpected(unknownValue)
             }
         }
-    }
 
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputUnion {
-        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                try d.decodeString(_NewCodableTypeTagVisitor())
-            }) else {
-                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "OutputUnion: missing '$type'")
+        public func encode(to encoder: Encoder) throws {
+            switch self {
+            case let .ioMySite4everDeepNestedNsSubmitThingThing(value):
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "io.my-site.4ever.deep.nested.ns.submitThing#thing", to: encoder)
+            case let .comExampleWidgetDefsGadget(value):
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.example.widget.defs#gadget", to: encoder)
+            case let .unexpected(container):
+                try container.encode(to: encoder)
             }
-            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                switch tag {
-                case .ioMySite4everDeepNestedNsSubmitThingThing:
-                    return .ioMySite4everDeepNestedNsSubmitThingThing(
-                        try _LexiconUnionNewCoding.decodeMember(IoMySite4everDeepNestedNsSubmitThing.Thing.self, from: &d)
-                    )
-                case .comExampleWidgetDefsGadget:
-                    return .comExampleWidgetDefsGadget(
-                        try _LexiconUnionNewCoding.decodeMember(ComExampleWidgetDefs.Gadget.self, from: &d)
-                    )
-                case ._petrelUnknown:
-                    return .unexpected(try ATProtocolValueContainer.decode(from: &d))
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        enum _NewCodableTypeTag {
+            case ioMySite4everDeepNestedNsSubmitThingThing
+            case comExampleWidgetDefsGadget
+            case _petrelUnknown(String)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
+            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
+            @inlinable init() {}
+
+            @inlinable
+            func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
+                switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+                case "io.my-site.4ever.deep.nested.ns.submitThing#thing": .ioMySite4everDeepNestedNsSubmitThingThing
+                case "com.example.widget.defs#gadget": .comExampleWidgetDefsGadget
+                default: ._petrelUnknown(String(copying: buffer))
                 }
             }
         }
-    }
 
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
-        switch self {
-        case .ioMySite4everDeepNestedNsSubmitThingThing(let value):
-            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "io.my-site.4ever.deep.nested.ns.submitThing#thing", to: &encoder)
-        case .comExampleWidgetDefsGadget(let value):
-            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "com.example.widget.defs#gadget", to: &encoder)
-        case .unexpected(let container):
-            try container.encode(to: &encoder)
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "OutputUnion: missing '$type'")
+                }
+                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .ioMySite4everDeepNestedNsSubmitThingThing:
+                        return try .ioMySite4everDeepNestedNsSubmitThingThing(
+                            _LexiconUnionNewCoding.decodeMember(IoMySite4everDeepNestedNsSubmitThing.Thing.self, from: &d)
+                        )
+                    case .comExampleWidgetDefsGadget:
+                        return try .comExampleWidgetDefsGadget(
+                            _LexiconUnionNewCoding.decodeMember(ComExampleWidgetDefs.Gadget.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        return try .unexpected(ATProtocolUnknown.decode(from: &d))
+                    }
+                }
+            }
         }
-    }
 
-    public func hash(into hasher: inout Hasher) {
-        switch self {
-        case .ioMySite4everDeepNestedNsSubmitThingThing(let value):
-            hasher.combine("io.my-site.4ever.deep.nested.ns.submitThing#thing")
-            hasher.combine(value)
-        case .comExampleWidgetDefsGadget(let value):
-            hasher.combine("com.example.widget.defs#gadget")
-            hasher.combine(value)
-        case .unexpected(let container):
-            hasher.combine("unexpected")
-            hasher.combine(container)
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+            switch self {
+            case let .ioMySite4everDeepNestedNsSubmitThingThing(value):
+                try _LexiconUnionNewCoding.encodeMember(value, typeTag: "io.my-site.4ever.deep.nested.ns.submitThing#thing", to: &encoder)
+            case let .comExampleWidgetDefsGadget(value):
+                try _LexiconUnionNewCoding.encodeMember(value, typeTag: "com.example.widget.defs#gadget", to: &encoder)
+            case let .unexpected(container):
+                try container.encode(to: &encoder)
+            }
         }
-    }
 
-    public static func == (lhs: OutputUnion, rhs: OutputUnion) -> Bool {
-        switch (lhs, rhs) {
-        case (.ioMySite4everDeepNestedNsSubmitThingThing(let lhsValue),
-              .ioMySite4everDeepNestedNsSubmitThingThing(let rhsValue)):
-            return lhsValue == rhsValue
-        case (.comExampleWidgetDefsGadget(let lhsValue),
-              .comExampleWidgetDefsGadget(let rhsValue)):
-            return lhsValue == rhsValue
-        case (.unexpected(let lhsValue), .unexpected(let rhsValue)):
-            return lhsValue == rhsValue
-        default:
-            return false
+        public func hash(into hasher: inout Hasher) {
+            switch self {
+            case let .ioMySite4everDeepNestedNsSubmitThingThing(value):
+                hasher.combine("io.my-site.4ever.deep.nested.ns.submitThing#thing")
+                hasher.combine(value)
+            case let .comExampleWidgetDefsGadget(value):
+                hasher.combine("com.example.widget.defs#gadget")
+                hasher.combine(value)
+            case let .unexpected(container):
+                hasher.combine("unexpected")
+                hasher.combine(container)
+            }
         }
-    }
-    
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let other = other as? OutputUnion else { return false }
-        return self == other
-    }
-    
-    // DAG-CBOR encoding with field ordering: `$type` first, then the variant's
-    // own entries in order (see OrderedCBORMap.unionVariant).
-    public func toCBORValue() throws -> Any {
-        switch self {
-        case .ioMySite4everDeepNestedNsSubmitThingThing(let value):
-            return try OrderedCBORMap.unionVariant(
-                typeIdentifier: "io.my-site.4ever.deep.nested.ns.submitThing#thing",
-                payload: value.toCBORValue()
-            )
-        case .comExampleWidgetDefsGadget(let value):
-            return try OrderedCBORMap.unionVariant(
-                typeIdentifier: "com.example.widget.defs#gadget",
-                payload: value.toCBORValue()
-            )
-        case .unexpected(let container):
-            return try container.toCBORValue()
+
+        public static func == (lhs: OutputUnion, rhs: OutputUnion) -> Bool {
+            switch (lhs, rhs) {
+            case let (
+                .ioMySite4everDeepNestedNsSubmitThingThing(lhsValue),
+                .ioMySite4everDeepNestedNsSubmitThingThing(rhsValue)
+            ):
+                return lhsValue == rhsValue
+            case let (
+                .comExampleWidgetDefsGadget(lhsValue),
+                .comExampleWidgetDefsGadget(rhsValue)
+            ):
+                return lhsValue == rhsValue
+            case let (.unexpected(lhsValue), .unexpected(rhsValue)):
+                return lhsValue == rhsValue
+            default:
+                return false
+            }
+        }
+
+        public func isEqual(to other: any ATProtocolValue) -> Bool {
+            guard let other = other as? OutputUnion else { return false }
+            return self == other
+        }
+
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
+        public func toCBORValue() throws -> Any {
+            switch self {
+            case let .ioMySite4everDeepNestedNsSubmitThingThing(value):
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "io.my-site.4ever.deep.nested.ns.submitThing#thing",
+                    payload: value.toCBORValue()
+                )
+            case let .comExampleWidgetDefsGadget(value):
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.example.widget.defs#gadget",
+                    payload: value.toCBORValue()
+                )
+            case let .unexpected(container):
+                return try container.toCBORValue()
+            }
         }
     }
 }
 
-
-}
-
-extension ATProtoClient.Io.MySite.N4ever.Deep.Nested.Ns {
+public extension ATProtoClient.Io.MySite.N4ever.Deep.Nested.Ns {
     // MARK: - submitThing
+
     /// Seven segments, a hyphenated one and one that starts with a digit. The input is a ref and the output a union.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func submitThing(
-        
+    func submitThing(
         input: IoMySite4everDeepNestedNsSubmitThing.Input
-        
+
     ) async throws -> (responseCode: Int, data: IoMySite4everDeepNestedNsSubmitThing.Output?) {
         let endpoint = "io.my-site.4ever.deep.nested.ns.submitThing"
-        
-        var headers: [String: String] = [:]
-        
-        headers["Content-Type"] = "application/json"
-        
-        
-        
-        headers["Accept"] = "application/json"
-        
 
-        
+        var headers: [String: String] = [:]
+
+        headers["Content-Type"] = "application/json"
+
+        headers["Accept"] = "application/json"
+
         let requestData: Data?
-        
+
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
@@ -501,11 +489,9 @@ extension ATProtoClient.Io.MySite.N4ever.Deep.Nested.Ns {
         } else {
             requestData = try JSONEncoder().encode(input)
         }
-        
-        
-        
+
         let queryItems: [URLQueryItem]? = nil
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -520,12 +506,10 @@ extension ATProtoClient.Io.MySite.N4ever.Deep.Nested.Ns {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -533,7 +517,6 @@ extension ATProtoClient.Io.MySite.N4ever.Deep.Nested.Ns {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: IoMySite4everDeepNestedNsSubmitThing.Output
@@ -548,11 +531,8 @@ extension ATProtoClient.Io.MySite.N4ever.Deep.Nested.Ns {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension IoMySite4everDeepNestedNsSubmitThing.OutputUnion: PetrelJSONCodable {}

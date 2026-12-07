@@ -56,7 +56,8 @@ shows how the streaming and repository modules fit together.
 
 - ``ATProtoClient``
 - ``AuthMode``
-- ``ATProtocolValueContainer``
+- ``ATProtocolUnknown``
+- ``ATProtoData``
 - ``ATProtoError``
 - ``NetworkError``
 

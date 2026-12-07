@@ -26,7 +26,7 @@ for the next page. A thread call returns a tree.
 `"posts_with_replies"` (the Lexicon default), `"posts_no_replies"`,
 `"posts_with_media"`, `"posts_and_author_threads"` or `"posts_with_video"`.
 
-Each item's `post.record` is the post record as an ``ATProtocolValueContainer``. Decode it
+Each item's `post.record` is the post record as an ``ATProtocolUnknown``. Decode it
 with `decoded(_:)` to read the text. An item whose `reason` is a repost is shown in the
 feed because someone reposted it, and the reposter is in `reason`:
 

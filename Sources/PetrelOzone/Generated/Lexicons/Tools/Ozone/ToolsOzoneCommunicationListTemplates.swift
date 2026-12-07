@@ -2,22 +2,13 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.communication.listTemplates
 
 /// Get list of all communication templates.
 public struct ToolsOzoneCommunicationListTemplates {
-
     public static let typeIdentifier = "tools.ozone.communication.listTemplates"
 
-
-
-
-
-
-
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let communicationTemplates: [ToolsOzoneCommunicationDefs.TemplateView]
 
         public init(
@@ -48,7 +39,7 @@ public struct ToolsOzoneCommunicationListTemplates {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.communicationTemplates = try container.decode([ToolsOzoneCommunicationDefs.TemplateView].self, forKey: "communicationTemplates")
+            communicationTemplates = try container.decode([ToolsOzoneCommunicationDefs.TemplateView].self, forKey: "communicationTemplates")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -57,12 +48,12 @@ public struct ToolsOzoneCommunicationListTemplates {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.communicationTemplates, forKey: .communicationTemplates)
+            try container.encode(communicationTemplates, forKey: .communicationTemplates)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case communicationTemplates
             case _petrelDollarType
             case _petrelUnknown
@@ -136,7 +127,7 @@ public struct ToolsOzoneCommunicationListTemplates {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let communicationTemplatesValue = try self.communicationTemplates.toCBORValue()
+            let communicationTemplatesValue = try communicationTemplates.toCBORValue()
             map.append(key: "communicationTemplates", value: communicationTemplatesValue)
             return map
         }
@@ -145,30 +136,20 @@ public struct ToolsOzoneCommunicationListTemplates {
             case communicationTemplates
         }
     }
-
-
-
-
-
-
-
-
 }
 
-
-
-extension ATProtoClient.Tools.Ozone.Communication {
+public extension ATProtoClient.Tools.Ozone.Communication {
     // MARK: - listTemplates
+
     /// Get list of all communication templates.
     ///
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func listTemplates() async throws -> (responseCode: Int, data: ToolsOzoneCommunicationListTemplates.Output?) {
+    func listTemplates() async throws -> (responseCode: Int, data: ToolsOzoneCommunicationListTemplates.Output?) {
         let endpoint = "tools.ozone.communication.listTemplates"
 
-        
         let queryItems: [URLQueryItem]? = nil
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -183,12 +164,10 @@ extension ATProtoClient.Tools.Ozone.Communication {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -196,7 +175,6 @@ extension ATProtoClient.Tools.Ozone.Communication {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneCommunicationListTemplates.Output
@@ -211,12 +189,8 @@ extension ATProtoClient.Tools.Ozone.Communication {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneCommunicationListTemplates.Output: _LexiconObjectNewCodable {}

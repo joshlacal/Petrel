@@ -246,13 +246,13 @@ public extension PLCVerifiedAuditLog {
 }
 
 /// Conversions between `PetrelPLC` values and the untyped
-/// `ATProtocolValueContainer` the `com.atproto.identity` lexicons use for
+/// ``ATProtocolUnknown`` values the `com.atproto.identity` lexicons use for
 /// PLC operations.
 public enum PLCPDSBridge {
     /// A signed operation as the `operation` value of
     /// `com.atproto.identity.submitPlcOperation`.
-    public static func container(for operation: PLCSignedOperation) throws -> ATProtocolValueContainer {
-        try container(fromJSONObject: JSONSerialization.jsonObject(with: operation.canonicalJSON))
+    public static func container(for operation: PLCSignedOperation) throws -> ATProtocolUnknown {
+        try ATProtocolUnknown(data: dataValue(fromJSONObject: JSONSerialization.jsonObject(with: operation.canonicalJSON)))
     }
 
     /// Decodes the `operation` value of
@@ -260,8 +260,11 @@ public enum PLCPDSBridge {
     ///
     /// - Throws: `PetrelPLCError.malformed` if the value is not a PLC
     ///   operation.
-    public static func operation(from container: ATProtocolValueContainer) throws -> PLCSignedOperation {
-        let object = try jsonObject(from: container)
+    public static func operation(from container: ATProtocolUnknown) throws -> PLCSignedOperation {
+        guard let raw = container.rawData else {
+            throw PetrelPLCError.malformed("PLC operation holds an unsupported typed lexicon value")
+        }
+        let object = try jsonObject(from: raw)
         guard JSONSerialization.isValidJSONObject(object) else {
             throw PetrelPLCError.malformed("PLC operation value is not a JSON object")
         }
@@ -271,28 +274,30 @@ public enum PLCPDSBridge {
     }
 
     /// A `verificationMethods` map as a lexicon value.
-    public static func container(verificationMethods: [String: String]) -> ATProtocolValueContainer {
-        .object(verificationMethods.mapValues { .string($0) })
+    public static func container(verificationMethods: [String: String]) -> ATProtocolUnknown {
+        ATProtocolUnknown(data: .object(verificationMethods.mapValues { .string($0) }))
     }
 
     /// A `services` map as a lexicon value.
-    public static func container(services: [String: PLCService]) -> ATProtocolValueContainer {
-        .object(services.mapValues { service in
+    public static func container(services: [String: PLCService]) -> ATProtocolUnknown {
+        ATProtocolUnknown(data: .object(services.mapValues { service in
             .object(["type": .string(service.type), "endpoint": .string(service.endpoint)])
-        })
+        }))
     }
 
     /// Reads a `verificationMethods` map from a lexicon value.
-    public static func verificationMethods(_ container: ATProtocolValueContainer) throws -> [String: String] {
-        guard let object = try jsonObject(from: container) as? [String: String] else {
+    public static func verificationMethods(_ container: ATProtocolUnknown) throws -> [String: String] {
+        guard let raw = container.rawData,
+              let object = try jsonObject(from: raw) as? [String: String] else {
             throw PetrelPLCError.malformed("PLC verificationMethods value is malformed")
         }
         return object
     }
 
     /// Reads a `services` map from a lexicon value.
-    public static func services(_ container: ATProtocolValueContainer) throws -> [String: PLCService] {
-        guard let object = try jsonObject(from: container) as? [String: [String: String]] else {
+    public static func services(_ container: ATProtocolUnknown) throws -> [String: PLCService] {
+        guard let raw = container.rawData,
+              let object = try jsonObject(from: raw) as? [String: [String: String]] else {
             throw PetrelPLCError.malformed("PLC services value is malformed")
         }
         return try object.mapValues { service in
@@ -303,24 +308,24 @@ public enum PLCPDSBridge {
         }
     }
 
-    private static func container(fromJSONObject value: Any) throws -> ATProtocolValueContainer {
+    private static func dataValue(fromJSONObject value: Any) throws -> ATProtoData {
         switch value {
         case is NSNull:
             return .null
         case let string as String:
             return .string(string)
         case let array as [Any]:
-            return try .array(array.map(container(fromJSONObject:)))
+            return try .array(array.map(dataValue(fromJSONObject:)))
         case let object as [String: Any]:
-            return try .object(object.mapValues(container(fromJSONObject:)))
+            return try .object(object.mapValues(dataValue(fromJSONObject:)))
         default:
             // A PLC operation holds only strings, arrays, maps and null.
             throw PetrelPLCError.malformed("PLC operation holds an unsupported JSON value")
         }
     }
 
-    private static func jsonObject(from container: ATProtocolValueContainer) throws -> Any {
-        switch container {
+    private static func jsonObject(from data: ATProtoData) throws -> Any {
+        switch data {
         case .null:
             return NSNull()
         case let .string(value):
@@ -330,7 +335,7 @@ public enum PLCPDSBridge {
         case let .object(values):
             return try values.mapValues(jsonObject(from:))
         default:
-            // Numbers, booleans, links, bytes and typed records have no
+            // Numbers, booleans, links, bytes and floats have no
             // place in a PLC operation.
             throw PetrelPLCError.malformed("PLC operation holds an unsupported lexicon value")
         }

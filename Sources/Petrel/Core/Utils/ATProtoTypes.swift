@@ -2424,8 +2424,8 @@ extension AppBskyFeedDefs.FeedViewPost: Identifiable {
             return notFoundPost.uri.uriString()
         case let .appBskyFeedDefsBlockedPost(blockedPost):
             return blockedPost.uri.uriString()
-        case let .unexpected(ATProtocolValueContainer):
-            return ATProtocolValueContainer.hashValue.description
+        case let .unexpected(unknown):
+            return unknown.hashValue.description
         }
     }
 
@@ -2437,8 +2437,8 @@ extension AppBskyFeedDefs.FeedViewPost: Identifiable {
             return notFoundPost.uri.uriString()
         case let .appBskyFeedDefsBlockedPost(blockedPost):
             return blockedPost.uri.uriString()
-        case let .unexpected(ATProtocolValueContainer):
-            return ATProtocolValueContainer.hashValue.description
+        case let .unexpected(unknown):
+            return unknown.hashValue.description
         }
     }
 }

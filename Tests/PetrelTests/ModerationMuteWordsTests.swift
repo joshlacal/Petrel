@@ -54,7 +54,7 @@ struct ModerationMuteWordsTests {
             labels: []
         )
         // The engine only reads the record when it decoded as a post.
-        guard case let .knownType(record) = view.record, record is AppBskyFeedPost else {
+        guard view.record.decoded(AppBskyFeedPost.self) != nil else {
             Issue.record("Mock post record did not decode as app.bsky.feed.post")
             return view
         }

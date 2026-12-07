@@ -290,7 +290,7 @@ struct BskyPreferencesEngine: Sendable {
         var extras = object
         extras["guide"] = nil
         extras["$type"] = nil
-        let additional = (try? BskyJSON.object(extras).decoded(as: [String: ATProtocolValueContainer].self)) ?? [:]
+        let additional = (try? BskyJSON.object(extras).decoded(as: [String: ATProtoData].self)) ?? [:]
         return BskyAppProgressGuide(guide: guide, additionalFields: additional)
     }
 }

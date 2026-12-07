@@ -50,7 +50,7 @@ struct FixtureCodecTests {
         #expect(gadget.parts?.first?.quantity == 2)
         // Inline objects keep undeclared fields too.
         #expect(gadget.meta.extraFields["futureMetaField"] == .string("kept"))
-        #expect(gadget.meta.origin?.extraFields["futureOriginField"] == .number(1))
+        #expect(gadget.meta.origin?.extraFields["futureOriginField"] == .integer(1))
         // An object with no declared properties is an open dictionary.
         #expect(gadget.bag?.keys.sorted() == ["anything", "goes"])
     }
@@ -64,9 +64,9 @@ struct FixtureCodecTests {
     @Test("A gadget re-encodes to the DAG-CBOR bytes of the same data read untyped")
     func gadgetRoundTripsThroughDAGCBOR() throws {
         let gadget = try ATProtoDecoding.strictJSONDecoder().decode(ComExampleWidgetDefs.Gadget.self, from: Self.gadgetJSON)
-        let untyped = try JSONDecoder().decode([String: ATProtocolValueContainer].self, from: Self.gadgetJSON)
+        let untyped = try JSONDecoder().decode([String: ATProtoData].self, from: Self.gadgetJSON)
 
-        #expect(try gadget.encodedDAGCBOR() == ATProtocolValueContainer.object(untyped).encodedDAGCBOR())
+        #expect(try gadget.encodedDAGCBOR() == ATProtoData.object(untyped).encodedDAGCBOR())
     }
 
     @Test("cid-link, bytes and string-typed definitions use their wire representations")
@@ -144,11 +144,11 @@ struct FixtureCodecTests {
         // The Lexicon's own `extraFields` property wins the name; undeclared fields move aside.
         #expect(note.extraFields == "declared")
         #expect(note.container == "declared too")
-        #expect(note.undeclaredFields == ["future": .number(1)])
+        #expect(note.undeclaredFields == ["future": .integer(1)])
 
         #expect(try Self.jsonObject(note) == Self.jsonObject(json))
-        let untyped = try JSONDecoder().decode([String: ATProtocolValueContainer].self, from: json)
-        #expect(try note.encodedDAGCBOR() == ATProtocolValueContainer.object(untyped).encodedDAGCBOR())
+        let untyped = try JSONDecoder().decode([String: ATProtoData].self, from: json)
+        #expect(try note.encodedDAGCBOR() == ATProtoData.object(untyped).encodedDAGCBOR())
     }
 
     @Test("Tokens are constants, including one named like a generated member")
@@ -194,7 +194,7 @@ struct FixtureCodecTests {
         let json = Data("""
         {"$type":"com.example.widget.note","text":"hi","created-at":"2026-07-15T12:00:00.000Z","future":1}
         """.utf8)
-        let container = try JSONDecoder().decode(ATProtocolValueContainer.self, from: json)
+        let container = try JSONDecoder().decode(ATProtocolUnknown.self, from: json)
         let note = try #require(container.decoded(ComExampleWidgetNote.self))
         #expect(note.text == "hi")
         #expect(try Self.jsonObject(container) == Self.jsonObject(json))

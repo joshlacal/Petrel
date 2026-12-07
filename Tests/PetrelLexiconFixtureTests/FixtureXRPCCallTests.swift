@@ -159,7 +159,7 @@ final class FixtureXRPCCallTests: XCTestCase {
         let (_, output) = try await ATProtoClient.Io(networkService: service())
             .mySite._4ever.deep.nested.ns.submitThing(input: .init(name: "widget"))
 
-        guard case let .unexpected(container)? = output, case let .unknownType(type, _) = container else {
+        guard case let .unexpected(container)? = output, let type = container.typeIdentifier else {
             return XCTFail("expected an unexpected variant, got \(String(describing: output))")
         }
         XCTAssertEqual(type, "com.example.widget.defs#sprocket")

@@ -2,30 +2,23 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.setting.upsertOption
 
 /// Create or update setting option
 public struct ToolsOzoneSettingUpsertOption {
-
     public static let typeIdentifier = "tools.ozone.setting.upsertOption"
 
-
-
-
-
-public struct Input: ATProtocolCodable, _LexiconObjectCodable {
-
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let key: NSID
         public let scope: String
-        public let value: ATProtocolValueContainer
+        public let value: ATProtocolUnknown
         public let description: String?
         public let managerRole: String?
 
         public init(
             key: NSID,
             scope: String,
-            value: ATProtocolValueContainer,
+            value: ATProtocolUnknown,
             description: String? = nil,
             managerRole: String? = nil
         ) {
@@ -58,11 +51,11 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.key = try container.decode(NSID.self, forKey: "key")
-            self.scope = try container.decode(String.self, forKey: "scope")
-            self.value = try container.decode(ATProtocolValueContainer.self, forKey: "value")
-            self.description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
-            self.managerRole = try container.decodeIfPresent(String.self, forKey: "managerRole", rejectingNull: strict)
+            key = try container.decode(NSID.self, forKey: "key")
+            scope = try container.decode(String.self, forKey: "scope")
+            value = try container.decode(ATProtocolUnknown.self, forKey: "value")
+            description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
+            managerRole = try container.decodeIfPresent(String.self, forKey: "managerRole", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -71,20 +64,20 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.key, forKey: .key)
-            try container.encode(self.scope, forKey: .scope)
-            try container.encode(self.value, forKey: .value)
-            if let value = self.description {
+            try container.encode(key, forKey: .key)
+            try container.encode(scope, forKey: .scope)
+            try container.encode(value, forKey: .value)
+            if let value = description {
                 try container.encode(value, forKey: .description)
             }
-            if let value = self.managerRole {
+            if let value = managerRole {
                 try container.encode(value, forKey: .managerRole)
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case key
             case scope
             case value
@@ -131,7 +124,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_key: NSID?
                 var _nc_scope: String?
-                var _nc_value: ATProtocolValueContainer?
+                var _nc_value: ATProtocolUnknown?
                 var _nc_description: String?
                 var _nc_managerRole: String?
                 var _field: _NewCodableFields?
@@ -144,7 +137,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
                     case .scope:
                         _nc_scope = try valueDecoder.decode(String.self)
                     case .value:
-                        _nc_value = try valueDecoder.decode(ATProtocolValueContainer.self)
+                        _nc_value = try valueDecoder.decode(ATProtocolUnknown.self)
                     case .description:
                         if try valueDecoder.decodeNil() {
                             if strict {
@@ -227,17 +220,17 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 5)
-            let keyValue = try self.key.toCBORValue()
+            let keyValue = try key.toCBORValue()
             map.append(key: "key", value: keyValue)
-            let scopeValue = try self.scope.toCBORValue()
+            let scopeValue = try scope.toCBORValue()
             map.append(key: "scope", value: scopeValue)
-            let valueValue = try self.value.toCBORValue()
+            let valueValue = try value.toCBORValue()
             map.append(key: "value", value: valueValue)
-            if let value = self.description {
+            if let value = description {
                 let descriptionValue = try value.toCBORValue()
                 map.append(key: "description", value: descriptionValue)
             }
-            if let value = self.managerRole {
+            if let value = managerRole {
                 let managerRoleValue = try value.toCBORValue()
                 map.append(key: "managerRole", value: managerRoleValue)
             }
@@ -254,7 +247,6 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let option: ToolsOzoneSettingDefs.Option
 
         public init(
@@ -285,7 +277,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.option = try container.decode(ToolsOzoneSettingDefs.Option.self, forKey: "option")
+            option = try container.decode(ToolsOzoneSettingDefs.Option.self, forKey: "option")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -294,12 +286,12 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.option, forKey: .option)
+            try container.encode(option, forKey: .option)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case option
             case _petrelDollarType
             case _petrelUnknown
@@ -373,7 +365,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let optionValue = try self.option.toCBORValue()
+            let optionValue = try option.toCBORValue()
             map.append(key: "option", value: optionValue)
             return map
         }
@@ -382,43 +374,31 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             case option
         }
     }
-
-
-
-
-
-
-
-
 }
 
-extension ATProtoClient.Tools.Ozone.Setting {
+public extension ATProtoClient.Tools.Ozone.Setting {
     // MARK: - upsertOption
+
     /// Create or update setting option
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func upsertOption(
-        
+    func upsertOption(
         input: ToolsOzoneSettingUpsertOption.Input
-        
+
     ) async throws -> (responseCode: Int, data: ToolsOzoneSettingUpsertOption.Output?) {
         let endpoint = "tools.ozone.setting.upsertOption"
-        
-        var headers: [String: String] = [:]
-        
-        headers["Content-Type"] = "application/json"
-        
-        
-        
-        headers["Accept"] = "application/json"
-        
 
-        
+        var headers: [String: String] = [:]
+
+        headers["Content-Type"] = "application/json"
+
+        headers["Accept"] = "application/json"
+
         let requestData: Data?
-        
+
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
@@ -426,11 +406,9 @@ extension ATProtoClient.Tools.Ozone.Setting {
         } else {
             requestData = try JSONEncoder().encode(input)
         }
-        
-        
-        
+
         let queryItems: [URLQueryItem]? = nil
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -445,12 +423,10 @@ extension ATProtoClient.Tools.Ozone.Setting {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -458,7 +434,6 @@ extension ATProtoClient.Tools.Ozone.Setting {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneSettingUpsertOption.Output
@@ -473,11 +448,8 @@ extension ATProtoClient.Tools.Ozone.Setting {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneSettingUpsertOption.Input: _LexiconObjectNewCodable {}

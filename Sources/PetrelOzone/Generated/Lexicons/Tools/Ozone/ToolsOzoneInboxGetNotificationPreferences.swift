@@ -2,31 +2,23 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.inbox.getNotificationPreferences
 
 /// Get moderation push notification preferences for report outcomes, account actions, and labeling. Returns all three categories, defaulting to enabled for an account without saved preferences.
 public struct ToolsOzoneInboxGetNotificationPreferences {
-
     public static let typeIdentifier = "tools.ozone.inbox.getNotificationPreferences"
-
-
-
 
     public struct Parameters: Parametrizable {
         public let did: DID?
-        
+
         public init(
             did: DID? = nil
-            ) {
+        ) {
             self.did = did
-            
         }
     }
 
-
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let preferences: ToolsOzoneInboxDefs.NotificationPreferences
 
         public init(
@@ -57,7 +49,7 @@ public struct ToolsOzoneInboxGetNotificationPreferences {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.preferences = try container.decode(ToolsOzoneInboxDefs.NotificationPreferences.self, forKey: "preferences")
+            preferences = try container.decode(ToolsOzoneInboxDefs.NotificationPreferences.self, forKey: "preferences")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -66,12 +58,12 @@ public struct ToolsOzoneInboxGetNotificationPreferences {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.preferences, forKey: .preferences)
+            try container.encode(preferences, forKey: .preferences)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case preferences
             case _petrelDollarType
             case _petrelUnknown
@@ -145,7 +137,7 @@ public struct ToolsOzoneInboxGetNotificationPreferences {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let preferencesValue = try self.preferences.toCBORValue()
+            let preferencesValue = try preferences.toCBORValue()
             map.append(key: "preferences", value: preferencesValue)
             return map
         }
@@ -154,31 +146,21 @@ public struct ToolsOzoneInboxGetNotificationPreferences {
             case preferences
         }
     }
-
-
-
-
-
-
-
-
 }
 
-
-
-extension ATProtoClient.Tools.Ozone.Inbox {
+public extension ATProtoClient.Tools.Ozone.Inbox {
     // MARK: - getNotificationPreferences
+
     /// Get moderation push notification preferences for report outcomes, account actions, and labeling. Returns all three categories, defaulting to enabled for an account without saved preferences.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func getNotificationPreferences(input: ToolsOzoneInboxGetNotificationPreferences.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneInboxGetNotificationPreferences.Output?) {
+    func getNotificationPreferences(input: ToolsOzoneInboxGetNotificationPreferences.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneInboxGetNotificationPreferences.Output?) {
         let endpoint = "tools.ozone.inbox.getNotificationPreferences"
 
-        
         let queryItems = input.asQueryItems()
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -193,12 +175,10 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -206,7 +186,6 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneInboxGetNotificationPreferences.Output
@@ -221,12 +200,8 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneInboxGetNotificationPreferences.Output: _LexiconObjectNewCodable {}

@@ -409,12 +409,13 @@ final class GeneratedXRPCCallTests: XCTestCase {
             response.metadata.contentLabelers,
             [XRPCLabeler(did: "did:plc:labeler1", redact: true), XRPCLabeler(did: "did:plc:labeler2")]
         )
-        guard case let .unknownType(type, .object(fields)) = try response.json() else {
+        let json = try response.json()
+        guard case let .object(fields)? = json.rawData else {
             return XCTFail("expected an untyped object with its $type")
         }
-        XCTAssertEqual(type, "com.example.widget.defs#thing")
+        XCTAssertEqual(json.typeIdentifier, "com.example.widget.defs#thing")
         XCTAssertEqual(fields["name"], .string("left"))
-        XCTAssertEqual(fields["count"], .number(2))
+        XCTAssertEqual(fields["count"], .integer(2))
 
         struct Thing: Decodable, Equatable {
             let name: String

@@ -2,19 +2,14 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.verification.grantVerifications
 
 /// Grant verifications to multiple subjects. Allows batch processing of up to 100 verifications at once.
 public struct ToolsOzoneVerificationGrantVerifications {
-
     public static let typeIdentifier = "tools.ozone.verification.grantVerifications"
 
-
-
-
-        public struct VerificationInput: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-            public static let typeIdentifier = "tools.ozone.verification.grantVerifications#verificationInput"
+    public struct VerificationInput: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "tools.ozone.verification.grantVerifications#verificationInput"
 
         /// The did of the subject being verified
         public let subject: DID
@@ -26,15 +21,15 @@ public struct ToolsOzoneVerificationGrantVerifications {
         public let createdAt: ATProtocolDate?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
             subject: DID,
             handle: Handle,
             displayName: String,
             createdAt: ATProtocolDate? = nil,
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.subject = subject
             self.handle = handle
@@ -45,12 +40,12 @@ public struct ToolsOzoneVerificationGrantVerifications {
         }
 
         @usableFromInline
-        internal init(
+        init(
             subject: DID,
             handle: Handle,
             displayName: String,
             createdAt: ATProtocolDate?,
-            extraFields: [String: ATProtocolValueContainer],
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.subject = subject
@@ -84,19 +79,19 @@ public struct ToolsOzoneVerificationGrantVerifications {
             hidingTypeTag: Bool
         ) throws {
             var malformedFields: Swift.Set<String> = []
-            self.subject = try container.decode(DID.self, forKey: "subject")
-            self.handle = try container.decode(Handle.self, forKey: "handle")
-            self.displayName = try container.decode(String.self, forKey: "displayName")
+            subject = try container.decode(DID.self, forKey: "subject")
+            handle = try container.decode(Handle.self, forKey: "handle")
+            displayName = try container.decode(String.self, forKey: "displayName")
             do {
-                self.createdAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "createdAt", rejectingNull: strict)
+                createdAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "createdAt", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("createdAt", error)
-                self.createdAt = nil
+                createdAt = nil
                 malformedFields.insert("createdAt")
             }
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -105,14 +100,14 @@ public struct ToolsOzoneVerificationGrantVerifications {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.subject, forKey: .subject)
-            try container.encode(self.handle, forKey: .handle)
-            try container.encode(self.displayName, forKey: .displayName)
-            if let value = self.createdAt {
+            try container.encode(subject, forKey: .subject)
+            try container.encode(handle, forKey: .handle)
+            try container.encode(displayName, forKey: .displayName)
+            if let value = createdAt {
                 try container.encode(value, forKey: .createdAt)
             }
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -121,7 +116,7 @@ public struct ToolsOzoneVerificationGrantVerifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case subject
             case handle
             case displayName
@@ -167,7 +162,7 @@ public struct ToolsOzoneVerificationGrantVerifications {
                 var _nc_handle: Handle?
                 var _nc_displayName: String?
                 var _nc_createdAt: ATProtocolDate?
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -197,11 +192,13 @@ public struct ToolsOzoneVerificationGrantVerifications {
                                 _nc_createdAt = val
                                 _ncExtraFields.removeValue(forKey: "createdAt")
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("createdAt", err)
                                 _nc_createdAt = nil
                                 if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtocolValueContainer.decode(from: &d)
+                                    try ATProtoData.decode(from: &d)
                                 }) {
                                     _ncExtraFields["createdAt"] = raw
                                 } else {
@@ -221,7 +218,7 @@ public struct ToolsOzoneVerificationGrantVerifications {
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -269,7 +266,9 @@ public struct ToolsOzoneVerificationGrantVerifications {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) { continue }
+                        if hasValue(forField: key) {
+                            continue
+                        }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -280,10 +279,10 @@ public struct ToolsOzoneVerificationGrantVerifications {
         }
 
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(self.subject)
-            hasher.combine(self.handle)
-            hasher.combine(self.displayName)
-            if let value = self.createdAt {
+            hasher.combine(subject)
+            hasher.combine(handle)
+            hasher.combine(displayName)
+            if let value = createdAt {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -314,20 +313,20 @@ public struct ToolsOzoneVerificationGrantVerifications {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 4)
-            let subjectValue = try self.subject.toCBORValue()
+            let subjectValue = try subject.toCBORValue()
             map.append(key: "subject", value: subjectValue)
-            let handleValue = try self.handle.toCBORValue()
+            let handleValue = try handle.toCBORValue()
             map.append(key: "handle", value: handleValue)
-            let displayNameValue = try self.displayName.toCBORValue()
+            let displayNameValue = try displayName.toCBORValue()
             map.append(key: "displayName", value: displayNameValue)
-            if let value = self.createdAt {
+            if let value = createdAt {
                 let createdAtValue = try value.toCBORValue()
                 map.append(key: "createdAt", value: createdAtValue)
             }
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "subject", "handle", "displayName", "createdAt"]
@@ -335,12 +334,12 @@ public struct ToolsOzoneVerificationGrantVerifications {
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
         @usableFromInline
-        internal func hasValue(forField name: String) -> Bool {
+        func hasValue(forField name: String) -> Bool {
             switch name {
             case "subject": return true
             case "handle": return true
             case "displayName": return true
-            case "createdAt": return self.createdAt != nil
+            case "createdAt": return createdAt != nil
             default: return false
             }
         }
@@ -352,10 +351,11 @@ public struct ToolsOzoneVerificationGrantVerifications {
             case displayName
             case createdAt
         }
-        }
-        /// Error object for failed verifications.
-        public struct GrantError: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-            public static let typeIdentifier = "tools.ozone.verification.grantVerifications#grantError"
+    }
+
+    /// Error object for failed verifications.
+    public struct GrantError: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "tools.ozone.verification.grantVerifications#grantError"
 
         /// Error message describing the reason for failure.
         public let error: String
@@ -363,13 +363,13 @@ public struct ToolsOzoneVerificationGrantVerifications {
         public let subject: DID
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
             error: String,
             subject: DID,
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.error = error
             self.subject = subject
@@ -378,10 +378,10 @@ public struct ToolsOzoneVerificationGrantVerifications {
         }
 
         @usableFromInline
-        internal init(
+        init(
             error: String,
             subject: DID,
-            extraFields: [String: ATProtocolValueContainer],
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.error = error
@@ -412,10 +412,10 @@ public struct ToolsOzoneVerificationGrantVerifications {
             strict _: Bool,
             hidingTypeTag: Bool
         ) throws {
-            self.error = try container.decode(String.self, forKey: "error")
-            self.subject = try container.decode(DID.self, forKey: "subject")
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            error = try container.decode(String.self, forKey: "error")
+            subject = try container.decode(DID.self, forKey: "subject")
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -424,10 +424,10 @@ public struct ToolsOzoneVerificationGrantVerifications {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.error, forKey: .error)
-            try container.encode(self.subject, forKey: .subject)
+            try container.encode(error, forKey: .error)
+            try container.encode(subject, forKey: .subject)
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder)
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -436,7 +436,7 @@ public struct ToolsOzoneVerificationGrantVerifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case error
             case subject
             case _petrelDollarType
@@ -473,7 +473,7 @@ public struct ToolsOzoneVerificationGrantVerifications {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_error: String?
                 var _nc_subject: DID?
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -496,7 +496,7 @@ public struct ToolsOzoneVerificationGrantVerifications {
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -542,8 +542,8 @@ public struct ToolsOzoneVerificationGrantVerifications {
         }
 
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(self.error)
-            hasher.combine(self.subject)
+            hasher.combine(error)
+            hasher.combine(subject)
             hasher.combine(extraFields)
         }
 
@@ -564,14 +564,14 @@ public struct ToolsOzoneVerificationGrantVerifications {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let errorValue = try self.error.toCBORValue()
+            let errorValue = try error.toCBORValue()
             map.append(key: "error", value: errorValue)
-            let subjectValue = try self.subject.toCBORValue()
+            let subjectValue = try subject.toCBORValue()
             map.append(key: "subject", value: subjectValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "error", "subject"]
@@ -581,10 +581,9 @@ public struct ToolsOzoneVerificationGrantVerifications {
             case error
             case subject
         }
-        }
+    }
 
-public struct Input: ATProtocolCodable, _LexiconObjectCodable {
-
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Array of verification requests to process
         public let verifications: [VerificationInput]
 
@@ -616,7 +615,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.verifications = try container.decode([VerificationInput].self, forKey: "verifications")
+            verifications = try container.decode([VerificationInput].self, forKey: "verifications")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -625,12 +624,12 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.verifications, forKey: .verifications)
+            try container.encode(verifications, forKey: .verifications)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case verifications
             case _petrelDollarType
             case _petrelUnknown
@@ -704,7 +703,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let verificationsValue = try self.verifications.toCBORValue()
+            let verificationsValue = try verifications.toCBORValue()
             map.append(key: "verifications", value: verificationsValue)
             return map
         }
@@ -715,7 +714,6 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let verifications: [ToolsOzoneVerificationDefs.VerificationView]
         public let failedVerifications: [GrantError]
 
@@ -749,8 +747,8 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.verifications = try container.decode([ToolsOzoneVerificationDefs.VerificationView].self, forKey: "verifications")
-            self.failedVerifications = try container.decode([GrantError].self, forKey: "failedVerifications")
+            verifications = try container.decode([ToolsOzoneVerificationDefs.VerificationView].self, forKey: "verifications")
+            failedVerifications = try container.decode([GrantError].self, forKey: "failedVerifications")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -759,13 +757,13 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.verifications, forKey: .verifications)
-            try container.encode(self.failedVerifications, forKey: .failedVerifications)
+            try container.encode(verifications, forKey: .verifications)
+            try container.encode(failedVerifications, forKey: .failedVerifications)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case verifications
             case failedVerifications
             case _petrelDollarType
@@ -853,9 +851,9 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let verificationsValue = try self.verifications.toCBORValue()
+            let verificationsValue = try verifications.toCBORValue()
             map.append(key: "verifications", value: verificationsValue)
-            let failedVerificationsValue = try self.failedVerifications.toCBORValue()
+            let failedVerificationsValue = try failedVerifications.toCBORValue()
             map.append(key: "failedVerifications", value: failedVerificationsValue)
             return map
         }
@@ -865,43 +863,31 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             case failedVerifications
         }
     }
-
-
-
-
-
-
-
-
 }
 
-extension ATProtoClient.Tools.Ozone.Verification {
+public extension ATProtoClient.Tools.Ozone.Verification {
     // MARK: - grantVerifications
+
     /// Grant verifications to multiple subjects. Allows batch processing of up to 100 verifications at once.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func grantVerifications(
-        
+    func grantVerifications(
         input: ToolsOzoneVerificationGrantVerifications.Input
-        
+
     ) async throws -> (responseCode: Int, data: ToolsOzoneVerificationGrantVerifications.Output?) {
         let endpoint = "tools.ozone.verification.grantVerifications"
-        
-        var headers: [String: String] = [:]
-        
-        headers["Content-Type"] = "application/json"
-        
-        
-        
-        headers["Accept"] = "application/json"
-        
 
-        
+        var headers: [String: String] = [:]
+
+        headers["Content-Type"] = "application/json"
+
+        headers["Accept"] = "application/json"
+
         let requestData: Data?
-        
+
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
@@ -909,11 +895,9 @@ extension ATProtoClient.Tools.Ozone.Verification {
         } else {
             requestData = try JSONEncoder().encode(input)
         }
-        
-        
-        
+
         let queryItems: [URLQueryItem]? = nil
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -928,12 +912,10 @@ extension ATProtoClient.Tools.Ozone.Verification {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -941,7 +923,6 @@ extension ATProtoClient.Tools.Ozone.Verification {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneVerificationGrantVerifications.Output
@@ -956,11 +937,8 @@ extension ATProtoClient.Tools.Ozone.Verification {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneVerificationGrantVerifications.Input: _LexiconObjectNewCodable {}

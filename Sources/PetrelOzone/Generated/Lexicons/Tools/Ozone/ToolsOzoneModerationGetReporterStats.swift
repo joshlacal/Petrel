@@ -2,31 +2,23 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.moderation.getReporterStats
 
 /// Get reporter stats for a list of users.
 public struct ToolsOzoneModerationGetReporterStats {
-
     public static let typeIdentifier = "tools.ozone.moderation.getReporterStats"
-
-
-
 
     public struct Parameters: Parametrizable {
         public let dids: [DID]
-        
+
         public init(
             dids: [DID]
-            ) {
+        ) {
             self.dids = dids
-            
         }
     }
 
-
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let stats: [ToolsOzoneModerationDefs.ReporterStats]
 
         public init(
@@ -57,7 +49,7 @@ public struct ToolsOzoneModerationGetReporterStats {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.stats = try container.decode([ToolsOzoneModerationDefs.ReporterStats].self, forKey: "stats")
+            stats = try container.decode([ToolsOzoneModerationDefs.ReporterStats].self, forKey: "stats")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -66,12 +58,12 @@ public struct ToolsOzoneModerationGetReporterStats {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.stats, forKey: .stats)
+            try container.encode(stats, forKey: .stats)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case stats
             case _petrelDollarType
             case _petrelUnknown
@@ -145,7 +137,7 @@ public struct ToolsOzoneModerationGetReporterStats {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let statsValue = try self.stats.toCBORValue()
+            let statsValue = try stats.toCBORValue()
             map.append(key: "stats", value: statsValue)
             return map
         }
@@ -154,31 +146,21 @@ public struct ToolsOzoneModerationGetReporterStats {
             case stats
         }
     }
-
-
-
-
-
-
-
-
 }
 
-
-
-extension ATProtoClient.Tools.Ozone.Moderation {
+public extension ATProtoClient.Tools.Ozone.Moderation {
     // MARK: - getReporterStats
+
     /// Get reporter stats for a list of users.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func getReporterStats(input: ToolsOzoneModerationGetReporterStats.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneModerationGetReporterStats.Output?) {
+    func getReporterStats(input: ToolsOzoneModerationGetReporterStats.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneModerationGetReporterStats.Output?) {
         let endpoint = "tools.ozone.moderation.getReporterStats"
 
-        
         let queryItems = input.asQueryItems()
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -193,12 +175,10 @@ extension ATProtoClient.Tools.Ozone.Moderation {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -206,7 +186,6 @@ extension ATProtoClient.Tools.Ozone.Moderation {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneModerationGetReporterStats.Output
@@ -221,12 +200,8 @@ extension ATProtoClient.Tools.Ozone.Moderation {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneModerationGetReporterStats.Output: _LexiconObjectNewCodable {}

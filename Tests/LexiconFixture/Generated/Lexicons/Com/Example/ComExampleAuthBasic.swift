@@ -2,21 +2,10 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: com.example.authBasic
 
-public struct ComExampleAuthBasic {
-
+public enum ComExampleAuthBasic {
     public static let typeIdentifier = "com.example.authBasic"
-
-
-
-
-
-
-
-
-
 
     /// The permission set this lexicon declares. Request it as an OAuth scope with
     /// `permissionSet.includeScope(audience:)`.
@@ -29,16 +18,7 @@ public struct ComExampleAuthBasic {
         permissions: [
             LexiconPermission(resource: "repo", parameters: ["collection": ["com.example.widget.note"], "action": ["create", "update"]], inheritAud: false),
             LexiconPermission(resource: "rpc", parameters: ["lxm": ["com.example.widget.uploadThing"]], inheritAud: true),
-            LexiconPermission(resource: "hologram", parameters: ["beam": ["wide"]], inheritAud: false)
+            LexiconPermission(resource: "hologram", parameters: ["beam": ["wide"]], inheritAud: false),
         ]
     )
-
-
-
-
-
 }
-
-
-
-

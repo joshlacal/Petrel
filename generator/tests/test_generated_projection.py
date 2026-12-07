@@ -1332,7 +1332,7 @@ class GeneratorProjectionPublicationTests(unittest.TestCase):
             {
                 "Client/ATProtoClient+Generated.swift",
                 "Compatibility/Petrel020Compatibility.swift",
-                "Core/Types/ATProtocolValueContainer.swift",
+                "Core/Types/ATProtocolUnknownRegistry.swift",
                 "Lexicons/Com/Example/ComExampleCoreDefs.swift",
                 "Lexicons/Com/Example/ComExampleCoreGetItem.swift",
             },
@@ -1364,45 +1364,11 @@ class GeneratorProjectionPublicationTests(unittest.TestCase):
         self.assertIn("func getItem", expected_files[
             "Lexicons/Com/Example/ComExampleCoreGetItem.swift"
         ])
-        value_container = expected_files["Core/Types/ATProtocolValueContainer.swift"]
-        initializer = value_container.split("public init(from decoder: Decoder) throws {", 1)[1].split(
-            "// MARK:", 1
-        )[0]
-        # Foundation's JSON decoder can dispatch a top-level tagged record directly.
-        # Other Decoder implementations keep the unhinted raw-first traversal.
-        self.assertIn("if Self.isFoundationJSONDecoder(decoder)", initializer)
-        self.assertIn("typedFirst: !TypedFirstScope.insideRecord", initializer)
-        self.assertIn("foundationJSON: false, hint: nil, typedFirst: false", initializer)
-        self.assertIn("container.decode(UInt64.self)", value_container)
-        # A fractional number is read as a Double only on the lenient path (.float);
-        # strict decoding refuses it before the Double decode is reached.
-        self.assertEqual(value_container.count("container.decode(Double.self)"), 1)
-        self.assertIn(
-            "guard !decoder.isATProtoStrictDecoding,\n"
-            "              let floatValue = try? container.decode(Double.self),",
-            value_container,
-        )
-        self.assertNotIn("try? decoder.container", value_container)
-        self.assertIn("case \"$link\":", value_container)
-        self.assertIn("case \"$bytes\":", value_container)
-        self.assertIn(
-            "if !isSpecTolerantMatch(typed: typedValue, raw: rawObject)",
-            value_container,
-        )
-        self.assertNotIn(
-            "typedValue.encodedDAGCBOR() == rawObject.encodedDAGCBOR()",
-            value_container,
-        )
-        self.assertIn("try container.decodeNil(forKey: key)", value_container)
-        self.assertIn("try unkeyedContainer.decodeNil()", value_container)
-        object_decode = value_container.split("private static func decodeObjectValue(", 1)[1].split(
-            "private static func decodeTypedFirstRecord(", 1
-        )[0]
-        self.assertLess(
-            object_decode.index("decodeSpecialObject("),
-            object_decode.index('stringValue == "$type"'),
-        )
-        self.assertIn("return try RecordMemo.decode(from: decoder, decodeRawFirst)", object_decode)
+        registry = expected_files["Core/Types/ATProtocolUnknownRegistry.swift"]
+        self.assertIn("extension ATProtocolUnknown.Registry {", registry)
+        self.assertIn("static func coreTypeMetadata(for type: String) -> CoreMetadata?", registry)
+        self.assertIn("static func decodeCoreTyped(", registry)
+        self.assertIn("static func decodeCoreNewCodable<D: JSONDecoderProtocol & ~Escapable>(", registry)
         self.assertFalse(output.exists())
 
     def test_overlay_manifest_publishes_one_complete_projection(self):
@@ -1431,7 +1397,7 @@ class GeneratorProjectionPublicationTests(unittest.TestCase):
                 "Lexicons/Blue/Catbird/BlueCatbirdTestItem.swift",
             },
         )
-        self.assertNotIn("Core/Types/ATProtocolValueContainer.swift", expected_files)
+        self.assertNotIn("Core/Types/ATProtocolUnknownRegistry.swift", expected_files)
         self.assertNotIn("Client/ATProtoClient+Generated.swift", expected_files)
         for payload in expected_files.values():
             self.assertIn("import Petrel", payload)

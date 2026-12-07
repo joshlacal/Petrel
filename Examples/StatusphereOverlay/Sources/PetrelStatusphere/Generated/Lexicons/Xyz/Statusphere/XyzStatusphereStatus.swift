@@ -5,7 +5,7 @@ import Petrel
 // lexicon: 1, id: xyz.statusphere.status
 
 /// A single emoji status broadcast to the ATmosphere.
-public struct XyzStatusphereStatus: ATProtocolCodable, ATProtocolValue {
+public struct XyzStatusphereStatus: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "xyz.statusphere.status"
 
     /// The record key type this collection declares (`key` in the Lexicon).
@@ -20,14 +20,14 @@ public struct XyzStatusphereStatus: ATProtocolCodable, ATProtocolValue {
     public let createdAt: ATProtocolDate
     /// Wire fields this Lexicon revision does not declare. They are kept on decode and
     /// written back on encode, so re-serializing data never drops them.
-    public let extraFields: [String: ATProtocolValueContainer]
+    public let extraFields: [String: ATProtoData]
 
     public init(
         status: String,
         mood: String? = nil,
         note: String? = nil,
         createdAt: ATProtocolDate,
-        extraFields: [String: ATProtocolValueContainer] = [:]
+        extraFields: [String: ATProtoData] = [:]
     ) {
         self.status = status
         self.mood = mood
@@ -37,46 +37,243 @@ public struct XyzStatusphereStatus: ATProtocolCodable, ATProtocolValue {
     }
 
     public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
         let strict = decoder.isATProtoStrictDecoding
+        if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
+            self = try .init(
+                _lexiconContainer: unionDecoder._baseContainer(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: true
+            )
+        } else {
+            self = try .init(
+                _lexiconContainer: decoder.container(keyedBy: LexiconCodingKey.self),
+                strict: strict,
+                hidingTypeTag: false
+            )
+        }
+    }
+
+    public init(
+        _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
+        strict: Bool,
+        hidingTypeTag _: Bool
+    ) throws {
         var malformedFields: Swift.Set<String> = []
-        status = try container.decode(String.self, forKey: .status)
+        status = try container.decode(String.self, forKey: "status")
         do {
-            mood = try container.decodeIfPresent(String.self, forKey: .mood, rejectingNull: strict)
+            mood = try container.decodeIfPresent(String.self, forKey: "mood", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'mood' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("mood", error)
             mood = nil
             malformedFields.insert("mood")
         }
         do {
-            note = try container.decodeIfPresent(String.self, forKey: .note, rejectingNull: strict)
+            note = try container.decodeIfPresent(String.self, forKey: "note", rejectingNull: strict)
         } catch {
-            // Invalid data is invalid as a whole (Lexicon specification); strict decoders
-            // fail here. The default keeps reading what the network actually serves and
-            // reads only the malformed optional field as nil. Its raw value is kept in
-            // the extra fields, so writing this value back does not lose it.
             guard !strict else { throw error }
-            LogManager.logWarning("Decoding error for optional property 'note' — degrading to nil: \(error)")
+            _LexiconDecodeDiagnostics.optionalPropertyDegraded("note", error)
             note = nil
             malformedFields.insert("note")
         }
-        createdAt = try container.decode(ATProtocolDate.self, forKey: .createdAt)
-        extraFields = try ATProtocolValueContainer.decodeExtraFields(from: decoder, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+        createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+        extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
     }
 
     public func encode(to encoder: Encoder) throws {
+        try _encode(to: encoder, withTypeTag: nil)
+    }
+
+    public func _encode(to encoder: Encoder, withTypeTag _: String?) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(Self.typeIdentifier, forKey: .typeIdentifier)
         try container.encode(status, forKey: .status)
-        try container.encodeIfPresent(mood, forKey: .mood)
-        try container.encodeIfPresent(note, forKey: .note)
+        if let value = mood {
+            try container.encode(value, forKey: .mood)
+        }
+        if let value = note {
+            try container.encode(value, forKey: .note)
+        }
         try container.encode(createdAt, forKey: .createdAt)
-        try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+        if !extraFields.isEmpty {
+            try ATProtoData.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    enum _NewCodableFields: JSONOptimizedCodingField {
+        case status
+        case mood
+        case note
+        case createdAt
+        case _petrelDollarType
+        case _petrelUnknown(String)
+
+        @_transparent
+        @usableFromInline
+        var staticString: StaticString {
+            switch self {
+            case .status: "status"
+            case .mood: "mood"
+            case .note: "note"
+            case .createdAt: "createdAt"
+            case ._petrelDollarType: "$type"
+            case ._petrelUnknown: fatalError()
+            }
+        }
+
+        @inlinable
+        static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+            switch UTF8SpanComparator(key) {
+            case "status": .status
+            case "mood": .mood
+            case "note": .note
+            case "createdAt": .createdAt
+            case "$type": ._petrelDollarType
+            default: ._petrelUnknown(String(copying: key))
+            }
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+        from decoder: inout D,
+        hidingTypeTag _: Bool
+    ) throws(CodingError.Decoding) -> Self {
+        let strict = _PetrelNewCodableStrictScope.isStrict
+        return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            var _nc_status: String?
+            var _nc_mood: String?
+            var _nc_note: String?
+            var _nc_createdAt: ATProtocolDate?
+            var _ncExtraFields: [String: ATProtoData] = [:]
+            var _field: _NewCodableFields?
+            try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                _field = try fieldDecoder.decode(_NewCodableFields.self)
+            } andValue: { valueDecoder throws(CodingError.Decoding) in
+                switch _field! {
+                case .status:
+                    _nc_status = try valueDecoder.decode(String.self)
+                case .mood:
+                    if try valueDecoder.decodeNil() {
+                        if strict {
+                            throw CodingError.dataCorrupted(
+                                at: valueDecoder.codingPath,
+                                debugDescription: "Property 'mood' must not be null"
+                            )
+                        }
+                        _nc_mood = nil
+                    } else {
+                        switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                            try d.decode(String.self)
+                        }) {
+                        case let .success(val):
+                            _nc_mood = val
+                            _ncExtraFields.removeValue(forKey: "mood")
+                        case let .failure(err):
+                            if strict {
+                                throw err
+                            }
+                            _LexiconDecodeDiagnostics.optionalPropertyDegraded("mood", err)
+                            _nc_mood = nil
+                            if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try ATProtoData.decode(from: &d)
+                            }) {
+                                _ncExtraFields["mood"] = raw
+                            } else {
+                                _ = try? valueDecoder.decodeJSONPrimitive()
+                            }
+                        }
+                    }
+                case .note:
+                    if try valueDecoder.decodeNil() {
+                        if strict {
+                            throw CodingError.dataCorrupted(
+                                at: valueDecoder.codingPath,
+                                debugDescription: "Property 'note' must not be null"
+                            )
+                        }
+                        _nc_note = nil
+                    } else {
+                        switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                            try d.decode(String.self)
+                        }) {
+                        case let .success(val):
+                            _nc_note = val
+                            _ncExtraFields.removeValue(forKey: "note")
+                        case let .failure(err):
+                            if strict {
+                                throw err
+                            }
+                            _LexiconDecodeDiagnostics.optionalPropertyDegraded("note", err)
+                            _nc_note = nil
+                            if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                                try ATProtoData.decode(from: &d)
+                            }) {
+                                _ncExtraFields["note"] = raw
+                            } else {
+                                _ = try? valueDecoder.decodeJSONPrimitive()
+                            }
+                        }
+                    }
+                case .createdAt:
+                    _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
+                case ._petrelDollarType:
+                    break
+                case let ._petrelUnknown(key):
+                    _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
+                    _PetrelPureDecodeScope.markImpure()
+                }
+            }
+            guard let _nc_status else {
+                throw CodingError.keyNotFound(
+                    "status",
+                    at: structDecoder.codingPath
+                )
+            }
+            guard let _nc_createdAt else {
+                throw CodingError.keyNotFound(
+                    "createdAt",
+                    at: structDecoder.codingPath
+                )
+            }
+            return Self(
+                status: _nc_status,
+                mood: _nc_mood,
+                note: _nc_note,
+                createdAt: _nc_createdAt,
+                extraFields: _ncExtraFields
+            )
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public func _encodeNewCodable(
+        to encoder: inout JSONDirectEncoder,
+        withTypeTag _: String?
+    ) throws(CodingError.Encoding) {
+        try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+            try d.encode(field: _NewCodableFields._petrelDollarType, value: Self.typeIdentifier)
+            try d.encode(field: _NewCodableFields.status, value: self.status)
+            if let value = self.mood {
+                try d.encode(field: _NewCodableFields.mood, value: value)
+            }
+            if let value = self.note {
+                try d.encode(field: _NewCodableFields.note, value: value)
+            }
+            try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
+            if !extraFields.isEmpty {
+                for (key, value) in extraFields {
+                    if hasValue(forField: key) {
+                        continue
+                    }
+                    try d.encode(key: key, value: value)
+                }
+            }
+        }
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -97,48 +294,52 @@ public struct XyzStatusphereStatus: ATProtocolCodable, ATProtocolValue {
 
     public func isEqual(to other: any ATProtocolValue) -> Bool {
         guard let other = other as? Self else { return false }
-        if status != other.status {
-            return false
-        }
-        if mood != other.mood {
-            return false
-        }
-        if note != other.note {
-            return false
-        }
-        if createdAt != other.createdAt {
-            return false
-        }
-        return extraFields == other.extraFields
+        return self == other
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        return lhs.isEqual(to: rhs)
+        if lhs.status != rhs.status {
+            return false
+        }
+        if lhs.mood != rhs.mood {
+            return false
+        }
+        if lhs.note != rhs.note {
+            return false
+        }
+        if lhs.createdAt != rhs.createdAt {
+            return false
+        }
+        return lhs.extraFields == rhs.extraFields
     }
 
     public func toCBORValue() throws -> Any {
-        var map = OrderedCBORMap()
-        map = map.adding(key: "$type", value: Self.typeIdentifier)
+        var map = OrderedCBORMap(minimumCapacity: 5)
+        map.append(key: "$type", value: Self.typeIdentifier)
         let statusValue = try status.toCBORValue()
-        map = map.adding(key: "status", value: statusValue)
+        map.append(key: "status", value: statusValue)
         if let value = mood {
             let moodValue = try value.toCBORValue()
-            map = map.adding(key: "mood", value: moodValue)
+            map.append(key: "mood", value: moodValue)
         }
         if let value = note {
             let noteValue = try value.toCBORValue()
-            map = map.adding(key: "note", value: noteValue)
+            map.append(key: "note", value: noteValue)
         }
         let createdAtValue = try createdAt.toCBORValue()
-        map = map.adding(key: "createdAt", value: createdAtValue)
-        return try ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:))
+        map.append(key: "createdAt", value: createdAtValue)
+        if extraFields.isEmpty {
+            return map
+        }
+        return try ATProtoData.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:))
     }
 
     private static let knownFieldKeys: Swift.Set<String> = ["$type", "status", "mood", "note", "createdAt"]
 
     /// Whether this value writes the wire field `name` itself. An extra field of the
     /// same name (a malformed value kept from decoding) is written only when it is not.
-    private func hasValue(forField name: String) -> Bool {
+    @usableFromInline
+    func hasValue(forField name: String) -> Bool {
         switch name {
         case "$type": return true
         case "status": return true
@@ -157,3 +358,6 @@ public struct XyzStatusphereStatus: ATProtocolCodable, ATProtocolValue {
         case createdAt
     }
 }
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension XyzStatusphereStatus: _LexiconObjectNewCodable {}

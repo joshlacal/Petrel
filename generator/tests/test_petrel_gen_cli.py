@@ -179,7 +179,7 @@ class PetrelGenCLITests(unittest.TestCase):
         self.assertIn("public extension ATProtoClient {", swift_client)
         self.assertIn("var xyz: Xyz", swift_client)
         self.assertIn(
-            'ATProtocolValueContainer.registerDecoder(forType: "xyz.statusphere.status", as: XyzStatusphereStatus.self)',
+            'ATProtocolUnknown.registerDecoder(forType: "xyz.statusphere.status", as: XyzStatusphereStatus.self)',
             swift_reg,
         )
 
@@ -999,7 +999,7 @@ with LOG_PATH.open("a", encoding="utf-8") as handle:
             stdout,
         )
         self.assertIn("public let didDoc: DIDDocument", stdout)
-        self.assertNotIn("public let didDoc: ATProtocolValueContainer", stdout)
+        self.assertNotIn("public let didDoc: ATProtocolUnknown", stdout)
         self.assertFalse((pkg_dir / "Sources" / "PetrelOverrides" / "Generated").exists())
 
         # 2. Unmatched property_type_overrides fail in --stdout just like normal generate / --check.

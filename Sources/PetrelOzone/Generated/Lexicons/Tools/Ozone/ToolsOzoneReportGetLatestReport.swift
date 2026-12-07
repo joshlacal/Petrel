@@ -2,28 +2,17 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.report.getLatestReport
 
 /// Get the most recent report.
 public struct ToolsOzoneReportGetLatestReport {
-
     public static let typeIdentifier = "tools.ozone.report.getLatestReport"
 
-
-
-
     public struct Parameters: Parametrizable {
-        
-        public init(
-            ) {
-            
-        }
+        public init() {}
     }
 
-
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let report: ToolsOzoneReportDefs.ReportView
 
         public init(
@@ -54,7 +43,7 @@ public struct ToolsOzoneReportGetLatestReport {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.report = try container.decode(ToolsOzoneReportDefs.ReportView.self, forKey: "report")
+            report = try container.decode(ToolsOzoneReportDefs.ReportView.self, forKey: "report")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -63,12 +52,12 @@ public struct ToolsOzoneReportGetLatestReport {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.report, forKey: .report)
+            try container.encode(report, forKey: .report)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case report
             case _petrelDollarType
             case _petrelUnknown
@@ -142,7 +131,7 @@ public struct ToolsOzoneReportGetLatestReport {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let reportValue = try self.report.toCBORValue()
+            let reportValue = try report.toCBORValue()
             map.append(key: "report", value: reportValue)
             return map
         }
@@ -152,40 +141,32 @@ public struct ToolsOzoneReportGetLatestReport {
         }
     }
 
-
-        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-                /// No report found.
-                case notFound = "NotFound"
-            public var description: String {
-                return self.rawValue
-            }
-
-            public var errorName: String {
-                return self.rawValue
-            }
+    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+        /// No report found.
+        case notFound = "NotFound"
+        public var description: String {
+            return rawValue
         }
 
-
-
-
-
+        public var errorName: String {
+            return rawValue
+        }
+    }
 }
 
-
-
-extension ATProtoClient.Tools.Ozone.Report {
+public extension ATProtoClient.Tools.Ozone.Report {
     // MARK: - getLatestReport
+
     /// Get the most recent report.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ToolsOzoneReportGetLatestReport.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func getLatestReport(input: ToolsOzoneReportGetLatestReport.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneReportGetLatestReport.Output?) {
+    func getLatestReport(input: ToolsOzoneReportGetLatestReport.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneReportGetLatestReport.Output?) {
         let endpoint = "tools.ozone.report.getLatestReport"
 
-        
         let queryItems = input.asQueryItems()
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -200,12 +181,10 @@ extension ATProtoClient.Tools.Ozone.Report {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneReportGetLatestReport.Error.self)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -213,7 +192,6 @@ extension ATProtoClient.Tools.Ozone.Report {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneReportGetLatestReport.Output
@@ -228,12 +206,8 @@ extension ATProtoClient.Tools.Ozone.Report {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneReportGetLatestReport.Output: _LexiconObjectNewCodable {}

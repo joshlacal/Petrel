@@ -106,11 +106,11 @@ struct DAGCBORJSONBridgeTests {
 
         let decoded = try CARRepository.decodeRecordCBOR(encoded)
 
-        guard case let .object(rootObject) = decoded else {
+        guard case let .object(rootObject)? = decoded.rawData else {
             #expect(Bool(false), "Expected a CAR object root")
             return
         }
-        #expect(rootObject["throughIntMax"] == .number(Int.max))
+        #expect(rootObject["throughIntMax"] == .integer(Int.max))
         #expect(rootObject["aboveIntMax"] == .string(String(aboveIntMax)))
         #expect(rootObject["uintMax"] == .string(String(UInt64.max)))
     }
@@ -134,7 +134,7 @@ struct DAGCBORJSONBridgeTests {
         let encodedRoot = try DAGCBOR.encodeValue(root)
         let decoded = try CARRepository.decodeRecordCBOR(encodedRoot)
 
-        guard case let .object(rootObject) = decoded,
+        guard case let .object(rootObject)? = decoded.rawData,
               case let .object(nestedObject)? = rootObject["nested"],
               case let .array(nestedArray)? = nestedObject["array"]
         else {
@@ -166,7 +166,7 @@ struct DAGCBORJSONBridgeTests {
         let decodedArrayRoot = try CARRepository.decodeRecordCBOR(
             DAGCBOR.encodeValue(arrayRoot)
         )
-        guard case let .array(decodedArray) = decodedArrayRoot else {
+        guard case let .array(decodedArray)? = decodedArrayRoot.rawData else {
             #expect(Bool(false), "Expected a CAR array root")
             return
         }
@@ -174,7 +174,7 @@ struct DAGCBORJSONBridgeTests {
         if decodedArray.count == 7 {
             #expect(Array(decodedArray.prefix(5)) == [
                 .string("primitive"),
-                .number(1),
+                .integer(1),
                 .bool(true),
                 .null,
                 .array([.string("nested"), .null]),
@@ -193,7 +193,7 @@ struct DAGCBORJSONBridgeTests {
 
         let decoded = try CARRepository.decodeRecordCBOR(DAGCBOR.encodeValue(root))
 
-        guard case let .object(rootObject) = decoded else {
+        guard case let .object(rootObject)? = decoded.rawData else {
             #expect(Bool(false), "Expected a CAR object root")
             return
         }
@@ -221,10 +221,10 @@ struct DAGCBORJSONBridgeTests {
             (key: "extra", value: true),
         ])
         let decoded = try CARRepository.decodeRecordCBOR(DAGCBOR.encodeValue(genericObject))
-        #expect(decoded == .object([
+        #expect(decoded == .data(.object([
             "$link": .string("not-a-cid"),
             "extra": .bool(true),
-        ]))
+        ])))
     }
 
     @Test("CAR unknown typed objects recurse through every JSON value shape")
@@ -244,7 +244,9 @@ struct DAGCBORJSONBridgeTests {
 
         let decoded = try CARRepository.decodeRecordCBOR(encoded)
 
-        guard case let .unknownType(decodedType, .object(object)) = decoded,
+        guard !decoded.isTyped,
+              let decodedType = decoded.typeIdentifier,
+              case let .object(object)? = decoded.rawData,
               case let .array(decodedValues)? = object["values"]
         else {
             #expect(Bool(false), "Expected a recursively decoded unknown type")
@@ -257,7 +259,7 @@ struct DAGCBORJSONBridgeTests {
         if decodedValues.count == 7 {
             #expect(Array(decodedValues.prefix(5)) == [
                 .string("scalar"),
-                .number(1),
+                .integer(1),
                 .bool(true),
                 .null,
                 .array([.string("nested"), .null]),
@@ -279,9 +281,7 @@ struct DAGCBORJSONBridgeTests {
 
         let decoded = try CARRepository.decodeRecordCBOR(encoded)
 
-        guard case let .knownType(value) = decoded,
-              let post = value as? AppBskyFeedPost
-        else {
+        guard let post = decoded.decoded(AppBskyFeedPost.self) else {
             #expect(Bool(false), "Expected generated AppBskyFeedPost dispatch")
             return
         }
@@ -302,9 +302,7 @@ struct DAGCBORJSONBridgeTests {
 
         let decoded = try CARRepository.decodeRecordCBOR(encoded)
 
-        guard case let .knownType(value) = decoded,
-              let strongRef = value as? ComAtprotoRepoStrongRef
-        else {
+        guard let strongRef = decoded.decoded(ComAtprotoRepoStrongRef.self) else {
             Issue.record("Expected CAR StrongRef to use generated decoder dispatch")
             return
         }
@@ -363,7 +361,7 @@ struct DAGCBORJSONBridgeTests {
 
     @Test("Dictionary DAG-CBOR conversion emits canonical map order")
     func dictionaryConversionUsesCanonicalMapOrder() throws {
-        let values: [String: ATProtocolValueContainer] = [
+        let values: [String: ATProtoData] = [
             "aa": .string("two"),
             "b": .string("one"),
             "a": .string("zero"),
@@ -456,12 +454,12 @@ struct DAGCBORJSONBridgeTests {
         return tag.rawValue == 42
     }
 
-    private func linkCID(in value: ATProtocolValueContainer?) -> CID? {
+    private func linkCID(in value: ATProtoData?) -> CID? {
         guard case let .link(link)? = value else { return nil }
         return link.cid
     }
 
-    private func bytesData(in value: ATProtocolValueContainer?) -> Data? {
+    private func bytesData(in value: ATProtoData?) -> Data? {
         guard case let .bytes(bytes)? = value else { return nil }
         return bytes.data
     }

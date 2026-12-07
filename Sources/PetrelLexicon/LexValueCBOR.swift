@@ -358,13 +358,17 @@ public extension LexValue {
         try self.init(json: json, options: options)
     }
 
-    /// Converts Petrel's loosely typed `ATProtocolValueContainer`.
-    ///
-    /// The container accepts some data the data model forbids (for example a
-    /// `$type` that is `null`); this conversion is where that data is caught.
+    /// Converts Petrel's ``ATProtocolUnknown`` record slot.
     ///
     /// - Throws: ``LexValueError``.
-    init(_ container: ATProtocolValueContainer, options: ParseOptions = .standard) throws {
-        try self.init(encoding: container, options: options)
+    init(_ unknown: ATProtocolUnknown, options: ParseOptions = .standard) throws {
+        try self.init(encoding: unknown, options: options)
+    }
+
+    /// Converts Petrel's ``ATProtoData`` data-model value.
+    ///
+    /// - Throws: ``LexValueError``.
+    init(_ data: ATProtoData, options: ParseOptions = .standard) throws {
+        try self.init(encoding: data, options: options)
     }
 }

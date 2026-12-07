@@ -30,7 +30,7 @@ struct PetrelTests {
         _ = await client.chat
     }
 
-    @Test("ATProtocolValueContainer basic functionality")
+    @Test("ATProtocolUnknown basic functionality")
     func valueContainer() {
         // Skip this test for now as it requires complex setup
         // This would need a proper Decoder implementation

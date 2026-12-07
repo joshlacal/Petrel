@@ -2,31 +2,23 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: com.example.widget.watchTicks
 
 /// A query answered as a text/event-stream: each event's data is one tick.
 public struct ComExampleWidgetWatchTicks {
-
     public static let typeIdentifier = "com.example.widget.watchTicks"
-
-
-
 
     public struct Parameters: Parametrizable {
         public let since: Int?
-        
+
         public init(
             since: Int? = 0
-            ) {
+        ) {
             self.since = since
-            
         }
     }
 
-
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let seq: Int
         public let note: String?
 
@@ -60,13 +52,13 @@ public struct ComExampleWidgetWatchTicks {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.seq = try container.decode(Int.self, forKey: "seq")
+            seq = try container.decode(Int.self, forKey: "seq")
             do {
-                self.note = try container.decodeIfPresent(String.self, forKey: "note", rejectingNull: strict)
+                note = try container.decodeIfPresent(String.self, forKey: "note", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("note", error)
-                self.note = nil
+                note = nil
             }
         }
 
@@ -76,15 +68,15 @@ public struct ComExampleWidgetWatchTicks {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.seq, forKey: .seq)
-            if let value = self.note {
+            try container.encode(seq, forKey: .seq)
+            if let value = note {
                 try container.encode(value, forKey: .note)
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case seq
             case note
             case _petrelDollarType
@@ -145,7 +137,9 @@ public struct ComExampleWidgetWatchTicks {
                             case let .success(val):
                                 _nc_note = val
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("note", err)
                                 _nc_note = nil
                             }
@@ -188,9 +182,9 @@ public struct ComExampleWidgetWatchTicks {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let seqValue = try self.seq.toCBORValue()
+            let seqValue = try seq.toCBORValue()
             map.append(key: "seq", value: seqValue)
-            if let value = self.note {
+            if let value = note {
                 let noteValue = try value.toCBORValue()
                 map.append(key: "note", value: noteValue)
             }
@@ -202,32 +196,22 @@ public struct ComExampleWidgetWatchTicks {
             case note
         }
     }
-
-
-
-
-
-
-
-
 }
 
-
-
-extension ATProtoClient.Com.Example.Widget {
+public extension ATProtoClient.Com.Example.Widget {
     // MARK: - watchTicks
+
     /// A query answered as a text/event-stream: each event's data is one tick.
-    /// 
+    ///
     /// - Parameter input: The input parameters for the request
-    /// 
+    ///
     /// - Returns: AsyncThrowingStream of events from the Server-Sent Events stream
     /// - Throws: NetworkError if the request fails or the connection cannot be established
-    public func watchTicks(input: ComExampleWidgetWatchTicks.Parameters) async throws -> AsyncThrowingStream<ComExampleWidgetWatchTicks.Output, Error> {
+    func watchTicks(input: ComExampleWidgetWatchTicks.Parameters) async throws -> AsyncThrowingStream<ComExampleWidgetWatchTicks.Output, Error> {
         let endpoint = "com.example.widget.watchTicks"
 
-        
         let queryItems = input.asQueryItems()
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -248,9 +232,6 @@ extension ATProtoClient.Com.Example.Widget {
         )
     }
 }
-
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComExampleWidgetWatchTicks.Output: _LexiconObjectNewCodable {}

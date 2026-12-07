@@ -2,20 +2,13 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.communication.updateTemplate
 
 /// Administrative action to update an existing communication template. Allows passing partial fields to patch specific fields only.
 public struct ToolsOzoneCommunicationUpdateTemplate {
-
     public static let typeIdentifier = "tools.ozone.communication.updateTemplate"
 
-
-
-
-
-public struct Input: ATProtocolCodable, _LexiconObjectCodable {
-
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// ID of the template to be updated.
         public let id: String
         /// Name of the template.
@@ -70,13 +63,13 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.id = try container.decode(String.self, forKey: "id")
-            self.name = try container.decodeIfPresent(String.self, forKey: "name", rejectingNull: strict)
-            self.lang = try container.decodeIfPresent(LanguageCodeContainer.self, forKey: "lang", rejectingNull: strict)
-            self.contentMarkdown = try container.decodeIfPresent(String.self, forKey: "contentMarkdown", rejectingNull: strict)
-            self.subject = try container.decodeIfPresent(String.self, forKey: "subject", rejectingNull: strict)
-            self.updatedBy = try container.decodeIfPresent(DID.self, forKey: "updatedBy", rejectingNull: strict)
-            self.disabled = try container.decodeIfPresent(Bool.self, forKey: "disabled", rejectingNull: strict)
+            id = try container.decode(String.self, forKey: "id")
+            name = try container.decodeIfPresent(String.self, forKey: "name", rejectingNull: strict)
+            lang = try container.decodeIfPresent(LanguageCodeContainer.self, forKey: "lang", rejectingNull: strict)
+            contentMarkdown = try container.decodeIfPresent(String.self, forKey: "contentMarkdown", rejectingNull: strict)
+            subject = try container.decodeIfPresent(String.self, forKey: "subject", rejectingNull: strict)
+            updatedBy = try container.decodeIfPresent(DID.self, forKey: "updatedBy", rejectingNull: strict)
+            disabled = try container.decodeIfPresent(Bool.self, forKey: "disabled", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -85,30 +78,30 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.id, forKey: .id)
-            if let value = self.name {
+            try container.encode(id, forKey: .id)
+            if let value = name {
                 try container.encode(value, forKey: .name)
             }
-            if let value = self.lang {
+            if let value = lang {
                 try container.encode(value, forKey: .lang)
             }
-            if let value = self.contentMarkdown {
+            if let value = contentMarkdown {
                 try container.encode(value, forKey: .contentMarkdown)
             }
-            if let value = self.subject {
+            if let value = subject {
                 try container.encode(value, forKey: .subject)
             }
-            if let value = self.updatedBy {
+            if let value = updatedBy {
                 try container.encode(value, forKey: .updatedBy)
             }
-            if let value = self.disabled {
+            if let value = disabled {
                 try container.encode(value, forKey: .disabled)
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case id
             case name
             case lang
@@ -303,29 +296,29 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 7)
-            let idValue = try self.id.toCBORValue()
+            let idValue = try id.toCBORValue()
             map.append(key: "id", value: idValue)
-            if let value = self.name {
+            if let value = name {
                 let nameValue = try value.toCBORValue()
                 map.append(key: "name", value: nameValue)
             }
-            if let value = self.lang {
+            if let value = lang {
                 let langValue = try value.toCBORValue()
                 map.append(key: "lang", value: langValue)
             }
-            if let value = self.contentMarkdown {
+            if let value = contentMarkdown {
                 let contentMarkdownValue = try value.toCBORValue()
                 map.append(key: "contentMarkdown", value: contentMarkdownValue)
             }
-            if let value = self.subject {
+            if let value = subject {
                 let subjectValue = try value.toCBORValue()
                 map.append(key: "subject", value: subjectValue)
             }
-            if let value = self.updatedBy {
+            if let value = updatedBy {
                 let updatedByValue = try value.toCBORValue()
                 map.append(key: "updatedBy", value: updatedByValue)
             }
-            if let value = self.disabled {
+            if let value = disabled {
                 let disabledValue = try value.toCBORValue()
                 map.append(key: "disabled", value: disabledValue)
             }
@@ -345,51 +338,41 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
     public typealias Output = ToolsOzoneCommunicationDefs.TemplateView
 
-
-        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-                case duplicateTemplateName = "DuplicateTemplateName"
-            public var description: String {
-                return self.rawValue
-            }
-
-            public var errorName: String {
-                return self.rawValue
-            }
+    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+        case duplicateTemplateName = "DuplicateTemplateName"
+        public var description: String {
+            return rawValue
         }
 
-
-
-
-
+        public var errorName: String {
+            return rawValue
+        }
+    }
 }
 
-extension ATProtoClient.Tools.Ozone.Communication {
+public extension ATProtoClient.Tools.Ozone.Communication {
     // MARK: - updateTemplate
+
     /// Administrative action to update an existing communication template. Allows passing partial fields to patch specific fields only.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ToolsOzoneCommunicationUpdateTemplate.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func updateTemplate(
-        
+    func updateTemplate(
         input: ToolsOzoneCommunicationUpdateTemplate.Input
-        
+
     ) async throws -> (responseCode: Int, data: ToolsOzoneCommunicationUpdateTemplate.Output?) {
         let endpoint = "tools.ozone.communication.updateTemplate"
-        
-        var headers: [String: String] = [:]
-        
-        headers["Content-Type"] = "application/json"
-        
-        
-        
-        headers["Accept"] = "application/json"
-        
 
-        
+        var headers: [String: String] = [:]
+
+        headers["Content-Type"] = "application/json"
+
+        headers["Accept"] = "application/json"
+
         let requestData: Data?
-        
+
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
@@ -397,11 +380,9 @@ extension ATProtoClient.Tools.Ozone.Communication {
         } else {
             requestData = try JSONEncoder().encode(input)
         }
-        
-        
-        
+
         let queryItems: [URLQueryItem]? = nil
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -416,12 +397,10 @@ extension ATProtoClient.Tools.Ozone.Communication {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneCommunicationUpdateTemplate.Error.self)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -429,7 +408,6 @@ extension ATProtoClient.Tools.Ozone.Communication {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneCommunicationUpdateTemplate.Output
@@ -444,11 +422,8 @@ extension ATProtoClient.Tools.Ozone.Communication {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneCommunicationUpdateTemplate.Input: _LexiconObjectNewCodable {}

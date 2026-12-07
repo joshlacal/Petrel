@@ -2,37 +2,29 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.signature.searchAccounts
 
 /// Search for accounts that match one or more threat signature values.
 public struct ToolsOzoneSignatureSearchAccounts {
-
     public static let typeIdentifier = "tools.ozone.signature.searchAccounts"
-
-
-
 
     public struct Parameters: Parametrizable {
         public let values: [String]
         public let cursor: String?
         public let limit: Int?
-        
+
         public init(
-            values: [String], 
-            cursor: String? = nil, 
+            values: [String],
+            cursor: String? = nil,
             limit: Int? = 50
-            ) {
+        ) {
             self.values = values
             self.cursor = cursor
             self.limit = limit
-            
         }
     }
 
-
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let cursor: String?
         public let accounts: [ComAtprotoAdminDefs.AccountView]
 
@@ -67,13 +59,13 @@ public struct ToolsOzoneSignatureSearchAccounts {
             hidingTypeTag _: Bool
         ) throws {
             do {
-                self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
-                self.cursor = nil
+                cursor = nil
             }
-            self.accounts = try container.decode([ComAtprotoAdminDefs.AccountView].self, forKey: "accounts")
+            accounts = try container.decode([ComAtprotoAdminDefs.AccountView].self, forKey: "accounts")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -82,15 +74,15 @@ public struct ToolsOzoneSignatureSearchAccounts {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = self.cursor {
+            if let value = cursor {
                 try container.encode(value, forKey: .cursor)
             }
-            try container.encode(self.accounts, forKey: .accounts)
+            try container.encode(accounts, forKey: .accounts)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case cursor
             case accounts
             case _petrelDollarType
@@ -149,7 +141,9 @@ public struct ToolsOzoneSignatureSearchAccounts {
                             case let .success(val):
                                 _nc_cursor = val
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
                                 _nc_cursor = nil
                             }
@@ -194,11 +188,11 @@ public struct ToolsOzoneSignatureSearchAccounts {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            if let value = self.cursor {
+            if let value = cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
-            let accountsValue = try self.accounts.toCBORValue()
+            let accountsValue = try accounts.toCBORValue()
             map.append(key: "accounts", value: accountsValue)
             return map
         }
@@ -208,31 +202,21 @@ public struct ToolsOzoneSignatureSearchAccounts {
             case accounts
         }
     }
-
-
-
-
-
-
-
-
 }
 
-
-
-extension ATProtoClient.Tools.Ozone.Signature {
+public extension ATProtoClient.Tools.Ozone.Signature {
     // MARK: - searchAccounts
+
     /// Search for accounts that match one or more threat signature values.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func searchAccounts(input: ToolsOzoneSignatureSearchAccounts.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneSignatureSearchAccounts.Output?) {
+    func searchAccounts(input: ToolsOzoneSignatureSearchAccounts.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneSignatureSearchAccounts.Output?) {
         let endpoint = "tools.ozone.signature.searchAccounts"
 
-        
         let queryItems = input.asQueryItems()
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -247,12 +231,10 @@ extension ATProtoClient.Tools.Ozone.Signature {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -260,7 +242,6 @@ extension ATProtoClient.Tools.Ozone.Signature {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneSignatureSearchAccounts.Output
@@ -275,11 +256,8 @@ extension ATProtoClient.Tools.Ozone.Signature {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 extension ToolsOzoneSignatureSearchAccounts.Parameters: XRPCCursorPaginatedParameters {
     public func withCursor(_ cursor: String?) -> Self {
@@ -288,8 +266,6 @@ extension ToolsOzoneSignatureSearchAccounts.Parameters: XRPCCursorPaginatedParam
 }
 
 extension ToolsOzoneSignatureSearchAccounts.Output: XRPCCursorPaginatedOutput {}
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneSignatureSearchAccounts.Output: _LexiconObjectNewCodable {}

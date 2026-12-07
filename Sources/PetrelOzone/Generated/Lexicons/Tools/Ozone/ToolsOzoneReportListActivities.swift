@@ -2,37 +2,29 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.report.listActivities
 
 /// List all activities for a report, sorted most-recent-first.
 public struct ToolsOzoneReportListActivities {
-
     public static let typeIdentifier = "tools.ozone.report.listActivities"
-
-
-
 
     public struct Parameters: Parametrizable {
         public let reportId: Int
         public let limit: Int?
         public let cursor: String?
-        
+
         public init(
-            reportId: Int, 
-            limit: Int? = 50, 
+            reportId: Int,
+            limit: Int? = 50,
             cursor: String? = nil
-            ) {
+        ) {
             self.reportId = reportId
             self.limit = limit
             self.cursor = cursor
-            
         }
     }
 
-
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let activities: [ToolsOzoneReportDefs.ReportActivityView]
         public let cursor: String?
 
@@ -66,13 +58,13 @@ public struct ToolsOzoneReportListActivities {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.activities = try container.decode([ToolsOzoneReportDefs.ReportActivityView].self, forKey: "activities")
+            activities = try container.decode([ToolsOzoneReportDefs.ReportActivityView].self, forKey: "activities")
             do {
-                self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
-                self.cursor = nil
+                cursor = nil
             }
         }
 
@@ -82,15 +74,15 @@ public struct ToolsOzoneReportListActivities {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.activities, forKey: .activities)
-            if let value = self.cursor {
+            try container.encode(activities, forKey: .activities)
+            if let value = cursor {
                 try container.encode(value, forKey: .cursor)
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case activities
             case cursor
             case _petrelDollarType
@@ -151,7 +143,9 @@ public struct ToolsOzoneReportListActivities {
                             case let .success(val):
                                 _nc_cursor = val
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
                                 _nc_cursor = nil
                             }
@@ -194,9 +188,9 @@ public struct ToolsOzoneReportListActivities {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let activitiesValue = try self.activities.toCBORValue()
+            let activitiesValue = try activities.toCBORValue()
             map.append(key: "activities", value: activitiesValue)
-            if let value = self.cursor {
+            if let value = cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
@@ -208,31 +202,21 @@ public struct ToolsOzoneReportListActivities {
             case cursor
         }
     }
-
-
-
-
-
-
-
-
 }
 
-
-
-extension ATProtoClient.Tools.Ozone.Report {
+public extension ATProtoClient.Tools.Ozone.Report {
     // MARK: - listActivities
+
     /// List all activities for a report, sorted most-recent-first.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func listActivities(input: ToolsOzoneReportListActivities.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneReportListActivities.Output?) {
+    func listActivities(input: ToolsOzoneReportListActivities.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneReportListActivities.Output?) {
         let endpoint = "tools.ozone.report.listActivities"
 
-        
         let queryItems = input.asQueryItems()
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -247,12 +231,10 @@ extension ATProtoClient.Tools.Ozone.Report {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -260,7 +242,6 @@ extension ATProtoClient.Tools.Ozone.Report {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneReportListActivities.Output
@@ -275,11 +256,8 @@ extension ATProtoClient.Tools.Ozone.Report {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 extension ToolsOzoneReportListActivities.Parameters: XRPCCursorPaginatedParameters {
     public func withCursor(_ cursor: String?) -> Self {
@@ -288,8 +266,6 @@ extension ToolsOzoneReportListActivities.Parameters: XRPCCursorPaginatedParamete
 }
 
 extension ToolsOzoneReportListActivities.Output: XRPCCursorPaginatedOutput {}
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneReportListActivities.Output: _LexiconObjectNewCodable {}

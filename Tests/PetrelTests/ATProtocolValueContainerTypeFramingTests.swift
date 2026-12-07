@@ -9,7 +9,7 @@ import Testing
 /// clients omit `$type` on non-union nested objects (facet `index`, embed
 /// `images[]`, `aspectRatio`, `reply` refs, self-label values, …). The guard
 /// must not treat that framing difference as data loss, or every real-world
-/// post containing those fields demotes to `.unknownType` and renderers
+/// post containing those fields demotes to raw `ATProtoData` and renderers
 /// tombstone it ("Post format error" in Catbird).
 struct ATProtocolValueContainerTypeFramingTests {
     /// Verbatim wire record (facets post) as returned by the AppView for
@@ -92,29 +92,25 @@ struct ATProtocolValueContainerTypeFramingTests {
     )
     func wireRecordDecodesAsKnownType(_ json: String) throws {
         let container = try JSONDecoder().decode(
-            ATProtocolValueContainer.self, from: Data(json.utf8)
+            ATProtocolUnknown.self, from: Data(json.utf8)
         )
-        guard case let .knownType(value) = container else {
-            Issue.record("Expected .knownType(AppBskyFeedPost), got \(container)")
-            return
-        }
-        #expect(value is AppBskyFeedPost)
+        #expect(container.decoded(AppBskyFeedPost.self) != nil)
     }
 
     @Test("Faceted wire record retains its facets through typed dispatch")
     func facetsSurviveTypedDispatch() throws {
         let container = try JSONDecoder().decode(
-            ATProtocolValueContainer.self, from: Data(Self.facetedRecordJSON.utf8)
+            ATProtocolUnknown.self, from: Data(Self.facetedRecordJSON.utf8)
         )
-        guard case let .knownType(value) = container, let post = value as? AppBskyFeedPost else {
-            Issue.record("Expected .knownType(AppBskyFeedPost), got \(container)")
+        guard let post = container.decoded(AppBskyFeedPost.self) else {
+            Issue.record("Expected AppBskyFeedPost, got \(container)")
             return
         }
         #expect(post.facets?.count == 3)
     }
 
-    @Test("Future fields are ignored by typed dispatch")
-    func futureFieldsAreIgnored() throws {
+    @Test("Future fields are preserved in extraFields by typed dispatch")
+    func futureFieldsArePreserved() throws {
         let json = """
         {
           "$type": "app.bsky.feed.post",
@@ -124,12 +120,13 @@ struct ATProtocolValueContainerTypeFramingTests {
         }
         """
         let container = try JSONDecoder().decode(
-            ATProtocolValueContainer.self, from: Data(json.utf8)
+            ATProtocolUnknown.self, from: Data(json.utf8)
         )
-        guard case let .knownType(value) = container, let post = value as? AppBskyFeedPost else {
-            Issue.record("Expected typed dispatch to ignore the unknown future field, got \(container)")
+        guard let post = container.decoded(AppBskyFeedPost.self) else {
+            Issue.record("Expected typed dispatch to preserve the unknown future field, got \(container)")
             return
         }
         #expect(post.text == "future")
+        #expect(post.extraFields["future"] == .object(["enabled": .bool(true)]))
     }
 }

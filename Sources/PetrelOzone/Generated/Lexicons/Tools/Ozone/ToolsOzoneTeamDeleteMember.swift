@@ -2,20 +2,13 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.team.deleteMember
 
 /// Delete a member from ozone team. Requires admin role.
 public struct ToolsOzoneTeamDeleteMember {
-
     public static let typeIdentifier = "tools.ozone.team.deleteMember"
 
-
-
-
-
-public struct Input: ATProtocolCodable, _LexiconObjectCodable {
-
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let did: DID
 
         public init(
@@ -46,7 +39,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.did = try container.decode(DID.self, forKey: "did")
+            did = try container.decode(DID.self, forKey: "did")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -55,12 +48,12 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.did, forKey: .did)
+            try container.encode(did, forKey: .did)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case did
             case _petrelDollarType
             case _petrelUnknown
@@ -134,7 +127,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let didValue = try self.did.toCBORValue()
+            let didValue = try did.toCBORValue()
             map.append(key: "did", value: didValue)
             return map
         }
@@ -144,52 +137,42 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         }
     }
 
-
-        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-                /// The member being deleted does not exist
-                case memberNotFound = "MemberNotFound"
-                /// You can not delete yourself from the team
-                case cannotDeleteSelf = "CannotDeleteSelf"
-            public var description: String {
-                return self.rawValue
-            }
-
-            public var errorName: String {
-                return self.rawValue
-            }
+    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+        /// The member being deleted does not exist
+        case memberNotFound = "MemberNotFound"
+        /// You can not delete yourself from the team
+        case cannotDeleteSelf = "CannotDeleteSelf"
+        public var description: String {
+            return rawValue
         }
 
-
-
-
-
+        public var errorName: String {
+            return rawValue
+        }
+    }
 }
 
-extension ATProtoClient.Tools.Ozone.Team {
+public extension ATProtoClient.Tools.Ozone.Team {
     // MARK: - deleteMember
+
     /// Delete a member from ozone team. Requires admin role.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx).
     /// - Throws: `ATProtoError<ToolsOzoneTeamDeleteMember.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), and `NetworkError` for transport failures.
-    public func deleteMember(
-        
+    func deleteMember(
         input: ToolsOzoneTeamDeleteMember.Input
-        
+
     ) async throws -> Int {
         let endpoint = "tools.ozone.team.deleteMember"
-        
-        var headers: [String: String] = [:]
-        
-        headers["Content-Type"] = "application/json"
-        
-        
-        
 
-        
+        var headers: [String: String] = [:]
+
+        headers["Content-Type"] = "application/json"
+
         let requestData: Data?
-        
+
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
@@ -197,11 +180,9 @@ extension ATProtoClient.Tools.Ozone.Team {
         } else {
             requestData = try JSONEncoder().encode(input)
         }
-        
-        
-        
+
         let queryItems: [URLQueryItem]? = nil
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -216,17 +197,13 @@ extension ATProtoClient.Tools.Ozone.Team {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneTeamDeleteMember.Error.self)
         }
 
-        
         return responseCode
-        
     }
 }
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneTeamDeleteMember.Input: _LexiconObjectNewCodable {}

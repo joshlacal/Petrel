@@ -26,7 +26,7 @@ Examples/StatusphereOverlay/
 
 ## Quick start (no account needed)
 
-Run the self-contained verification demo to construct a typed `XyzStatusphereStatus` record, encode it to canonical JSON and deterministic DAG-CBOR, compute its `CIDv1` hash, and hydrate wire JSON dynamically through `ATProtocolValueContainer` after calling `PetrelStatusphereLexicons.register()`:
+Run the self-contained verification demo to construct a typed `XyzStatusphereStatus` record, encode it to canonical JSON and deterministic DAG-CBOR, compute its `CIDv1` hash, and hydrate wire JSON dynamically through `ATProtocolUnknown` after calling `PetrelStatusphereLexicons.register()`:
 
 ```bash
 cd Examples/StatusphereOverlay

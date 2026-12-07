@@ -2,16 +2,11 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: example.lexicon.query
 
 /// exercises many lexicon features for the query type a query type
 public struct ExampleLexiconQuery {
-
     public static let typeIdentifier = "example.lexicon.query"
-
-
-
 
     public struct Parameters: Parametrizable {
         public let boolean: Bool?
@@ -19,26 +14,23 @@ public struct ExampleLexiconQuery {
         public let stringField: String
         public let handle: Handle?
         public let array: [Int]?
-        
+
         public init(
-            boolean: Bool? = nil, 
-            integer: Int? = nil, 
-            stringField: String, 
-            handle: Handle? = nil, 
+            boolean: Bool? = nil,
+            integer: Int? = nil,
+            stringField: String,
+            handle: Handle? = nil,
             array: [Int]? = nil
-            ) {
+        ) {
             self.boolean = boolean
             self.integer = integer
             self.stringField = stringField
             self.handle = handle
             self.array = array
-            
         }
     }
 
-
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let a: Int?
         public let b: Int?
 
@@ -73,18 +65,18 @@ public struct ExampleLexiconQuery {
             hidingTypeTag _: Bool
         ) throws {
             do {
-                self.a = try container.decodeIfPresent(Int.self, forKey: "a", rejectingNull: strict)
+                a = try container.decodeIfPresent(Int.self, forKey: "a", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("a", error)
-                self.a = nil
+                a = nil
             }
             do {
-                self.b = try container.decodeIfPresent(Int.self, forKey: "b", rejectingNull: strict)
+                b = try container.decodeIfPresent(Int.self, forKey: "b", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("b", error)
-                self.b = nil
+                b = nil
             }
         }
 
@@ -94,17 +86,17 @@ public struct ExampleLexiconQuery {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = self.a {
+            if let value = a {
                 try container.encode(value, forKey: .a)
             }
-            if let value = self.b {
+            if let value = b {
                 try container.encode(value, forKey: .b)
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case a
             case b
             case _petrelDollarType
@@ -163,7 +155,9 @@ public struct ExampleLexiconQuery {
                             case let .success(val):
                                 _nc_a = val
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("a", err)
                                 _nc_a = nil
                             }
@@ -184,7 +178,9 @@ public struct ExampleLexiconQuery {
                             case let .success(val):
                                 _nc_b = val
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("b", err)
                                 _nc_b = nil
                             }
@@ -223,11 +219,11 @@ public struct ExampleLexiconQuery {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            if let value = self.a {
+            if let value = a {
                 let aValue = try value.toCBORValue()
                 map.append(key: "a", value: aValue)
             }
-            if let value = self.b {
+            if let value = b {
                 let bValue = try value.toCBORValue()
                 map.append(key: "b", value: bValue)
             }
@@ -240,42 +236,34 @@ public struct ExampleLexiconQuery {
         }
     }
 
-
-        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-                /// demo error value
-                case demoError = "DemoError"
-                /// another demo error value
-                case anotherDemoError = "AnotherDemoError"
-            public var description: String {
-                return self.rawValue
-            }
-
-            public var errorName: String {
-                return self.rawValue
-            }
+    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+        /// demo error value
+        case demoError = "DemoError"
+        /// another demo error value
+        case anotherDemoError = "AnotherDemoError"
+        public var description: String {
+            return rawValue
         }
 
-
-
-
-
+        public var errorName: String {
+            return rawValue
+        }
+    }
 }
 
-
-
-extension ATProtoClient.Example.Lexicon {
+public extension ATProtoClient.Example.Lexicon {
     // MARK: - query
+
     /// exercises many lexicon features for the query type a query type
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ExampleLexiconQuery.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func query(input: ExampleLexiconQuery.Parameters) async throws -> (responseCode: Int, data: ExampleLexiconQuery.Output?) {
+    func query(input: ExampleLexiconQuery.Parameters) async throws -> (responseCode: Int, data: ExampleLexiconQuery.Output?) {
         let endpoint = "example.lexicon.query"
 
-        
         let queryItems = input.asQueryItems()
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -290,12 +278,10 @@ extension ATProtoClient.Example.Lexicon {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ExampleLexiconQuery.Error.self)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -303,7 +289,6 @@ extension ATProtoClient.Example.Lexicon {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ExampleLexiconQuery.Output
@@ -318,12 +303,8 @@ extension ATProtoClient.Example.Lexicon {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ExampleLexiconQuery.Output: _LexiconObjectNewCodable {}

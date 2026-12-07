@@ -2,31 +2,26 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.signature.findRelatedAccounts
 
 /// Get accounts that share some matching threat signatures with the root account.
 public struct ToolsOzoneSignatureFindRelatedAccounts {
-
     public static let typeIdentifier = "tools.ozone.signature.findRelatedAccounts"
 
-
-
-
-        public struct RelatedAccount: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-            public static let typeIdentifier = "tools.ozone.signature.findRelatedAccounts#relatedAccount"
+    public struct RelatedAccount: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "tools.ozone.signature.findRelatedAccounts#relatedAccount"
 
         public let account: ComAtprotoAdminDefs.AccountView
         public let similarities: [ToolsOzoneSignatureDefs.SigDetail]?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
             account: ComAtprotoAdminDefs.AccountView,
             similarities: [ToolsOzoneSignatureDefs.SigDetail]? = nil,
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.account = account
             self.similarities = similarities
@@ -35,10 +30,10 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
         }
 
         @usableFromInline
-        internal init(
+        init(
             account: ComAtprotoAdminDefs.AccountView,
             similarities: [ToolsOzoneSignatureDefs.SigDetail]?,
-            extraFields: [String: ATProtocolValueContainer],
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.account = account
@@ -70,17 +65,17 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
             hidingTypeTag: Bool
         ) throws {
             var malformedFields: Swift.Set<String> = []
-            self.account = try container.decode(ComAtprotoAdminDefs.AccountView.self, forKey: "account")
+            account = try container.decode(ComAtprotoAdminDefs.AccountView.self, forKey: "account")
             do {
-                self.similarities = try container.decodeIfPresent([ToolsOzoneSignatureDefs.SigDetail].self, forKey: "similarities", rejectingNull: strict)
+                similarities = try container.decodeIfPresent([ToolsOzoneSignatureDefs.SigDetail].self, forKey: "similarities", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("similarities", error)
-                self.similarities = nil
+                similarities = nil
                 malformedFields.insert("similarities")
             }
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -89,12 +84,12 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.account, forKey: .account)
-            if let value = self.similarities {
+            try container.encode(account, forKey: .account)
+            if let value = similarities {
                 try container.encode(value, forKey: .similarities)
             }
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -103,7 +98,7 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case account
             case similarities
             case _petrelDollarType
@@ -141,7 +136,7 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_account: ComAtprotoAdminDefs.AccountView?
                 var _nc_similarities: [ToolsOzoneSignatureDefs.SigDetail]?
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -167,11 +162,13 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
                                 _nc_similarities = val
                                 _ncExtraFields.removeValue(forKey: "similarities")
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("similarities", err)
                                 _nc_similarities = nil
                                 if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtocolValueContainer.decode(from: &d)
+                                    try ATProtoData.decode(from: &d)
                                 }) {
                                     _ncExtraFields["similarities"] = raw
                                 } else {
@@ -191,7 +188,7 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -223,7 +220,9 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) { continue }
+                        if hasValue(forField: key) {
+                            continue
+                        }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -234,8 +233,8 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
         }
 
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(self.account)
-            if let value = self.similarities {
+            hasher.combine(account)
+            if let value = similarities {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -260,16 +259,16 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let accountValue = try self.account.toCBORValue()
+            let accountValue = try account.toCBORValue()
             map.append(key: "account", value: accountValue)
-            if let value = self.similarities {
+            if let value = similarities {
                 let similaritiesValue = try value.toCBORValue()
                 map.append(key: "similarities", value: similaritiesValue)
             }
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "account", "similarities"]
@@ -277,10 +276,10 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
         @usableFromInline
-        internal func hasValue(forField name: String) -> Bool {
+        func hasValue(forField name: String) -> Bool {
             switch name {
             case "account": return true
-            case "similarities": return self.similarities != nil
+            case "similarities": return similarities != nil
             default: return false
             }
         }
@@ -290,27 +289,25 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
             case account
             case similarities
         }
-        }
+    }
+
     public struct Parameters: Parametrizable {
         public let did: DID
         public let cursor: String?
         public let limit: Int?
-        
+
         public init(
-            did: DID, 
-            cursor: String? = nil, 
+            did: DID,
+            cursor: String? = nil,
             limit: Int? = 50
-            ) {
+        ) {
             self.did = did
             self.cursor = cursor
             self.limit = limit
-            
         }
     }
 
-
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let cursor: String?
         public let accounts: [RelatedAccount]
 
@@ -345,13 +342,13 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
             hidingTypeTag _: Bool
         ) throws {
             do {
-                self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
-                self.cursor = nil
+                cursor = nil
             }
-            self.accounts = try container.decode([RelatedAccount].self, forKey: "accounts")
+            accounts = try container.decode([RelatedAccount].self, forKey: "accounts")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -360,15 +357,15 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = self.cursor {
+            if let value = cursor {
                 try container.encode(value, forKey: .cursor)
             }
-            try container.encode(self.accounts, forKey: .accounts)
+            try container.encode(accounts, forKey: .accounts)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case cursor
             case accounts
             case _petrelDollarType
@@ -427,7 +424,9 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
                             case let .success(val):
                                 _nc_cursor = val
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
                                 _nc_cursor = nil
                             }
@@ -472,11 +471,11 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            if let value = self.cursor {
+            if let value = cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
-            let accountsValue = try self.accounts.toCBORValue()
+            let accountsValue = try accounts.toCBORValue()
             map.append(key: "accounts", value: accountsValue)
             return map
         }
@@ -486,31 +485,21 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
             case accounts
         }
     }
-
-
-
-
-
-
-
-
 }
 
-
-
-extension ATProtoClient.Tools.Ozone.Signature {
+public extension ATProtoClient.Tools.Ozone.Signature {
     // MARK: - findRelatedAccounts
+
     /// Get accounts that share some matching threat signatures with the root account.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func findRelatedAccounts(input: ToolsOzoneSignatureFindRelatedAccounts.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneSignatureFindRelatedAccounts.Output?) {
+    func findRelatedAccounts(input: ToolsOzoneSignatureFindRelatedAccounts.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneSignatureFindRelatedAccounts.Output?) {
         let endpoint = "tools.ozone.signature.findRelatedAccounts"
 
-        
         let queryItems = input.asQueryItems()
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -525,12 +514,10 @@ extension ATProtoClient.Tools.Ozone.Signature {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -538,7 +525,6 @@ extension ATProtoClient.Tools.Ozone.Signature {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneSignatureFindRelatedAccounts.Output
@@ -553,11 +539,8 @@ extension ATProtoClient.Tools.Ozone.Signature {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 extension ToolsOzoneSignatureFindRelatedAccounts.Parameters: XRPCCursorPaginatedParameters {
     public func withCursor(_ cursor: String?) -> Self {
@@ -566,8 +549,6 @@ extension ToolsOzoneSignatureFindRelatedAccounts.Parameters: XRPCCursorPaginated
 }
 
 extension ToolsOzoneSignatureFindRelatedAccounts.Output: XRPCCursorPaginatedOutput {}
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneSignatureFindRelatedAccounts.Output: _LexiconObjectNewCodable {}

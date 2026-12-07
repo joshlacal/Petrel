@@ -2,25 +2,25 @@
 import Foundation
 import Petrel
 
-/// Registers all LexiconFixture lexicon types with Petrel's ATProtocolValueContainer
-/// decoder registry so they decode as .knownType when embedded in core responses.
+/// Registers all LexiconFixture lexicon types with Petrel's ATProtocolUnknown
+/// decoder registry so they decode eagerly into typed boxes when embedded in core responses.
 /// Call once at app startup, before decoding any responses containing these types.
 public enum LexiconFixtureLexicons {
     public static func register() {
-        ATProtocolValueContainer.registerDecoder(forType: "example.lexicon.record", as: ExampleLexiconRecord.self)
-        ATProtocolValueContainer.registerDecoder(forType: "example.lexicon.record#stringFormats", as: ExampleLexiconRecord.StringFormats.self)
-        ATProtocolValueContainer.registerDecoder(forType: "example.lexicon.record#demoObject", as: ExampleLexiconRecord.DemoObject.self)
-        ATProtocolValueContainer.registerDecoder(forType: "example.lexicon.record#demoObjectTwo", as: ExampleLexiconRecord.DemoObjectTwo.self)
-        ATProtocolValueContainer.registerDecoder(forType: "example.lexicon.subscription#yo", as: ExampleLexiconSubscription.Yo.self)
-        ATProtocolValueContainer.registerDecoder(forType: "example.lexicon.subscription#info", as: ExampleLexiconSubscription.Info.self)
-        ATProtocolValueContainer.registerDecoder(forType: "io.my-site.4ever.deep.nested.ns.submitThing#thing", as: IoMySite4everDeepNestedNsSubmitThing.Thing.self)
-        ATProtocolValueContainer.registerDecoder(forType: "com.example.widget.subscribeThings#created", as: ComExampleWidgetSubscribeThings.Created.self)
-        ATProtocolValueContainer.registerDecoder(forType: "com.example.widget.subscribeThings#deleted", as: ComExampleWidgetSubscribeThings.Deleted.self)
-        ATProtocolValueContainer.registerDecoder(forType: "com.example.widget.defs#gadget", as: ComExampleWidgetDefs.Gadget.self)
-        ATProtocolValueContainer.registerDecoder(forType: "com.example.widget.defs#gadgetRef", as: ComExampleWidgetDefs.GadgetRef.self)
-        ATProtocolValueContainer.registerDecoder(forType: "com.example.widget.defs#approved", as: ComExampleWidgetDefs.Approved.self)
-        ATProtocolValueContainer.registerDecoder(forType: "com.example.widget.defs#rejected", as: ComExampleWidgetDefs.Rejected.self)
-        ATProtocolValueContainer.registerDecoder(forType: "com.example.widget.kind#detail", as: ComExampleWidgetKind.Detail.self)
-        ATProtocolValueContainer.registerDecoder(forType: "com.example.widget.note", as: ComExampleWidgetNote.self)
+        ATProtocolUnknown.registerDecoder(forType: "example.lexicon.record", as: ExampleLexiconRecord.self)
+        ATProtocolUnknown.registerDecoder(forType: "example.lexicon.record#stringFormats", as: ExampleLexiconRecord.StringFormats.self)
+        ATProtocolUnknown.registerDecoder(forType: "example.lexicon.record#demoObject", as: ExampleLexiconRecord.DemoObject.self)
+        ATProtocolUnknown.registerDecoder(forType: "example.lexicon.record#demoObjectTwo", as: ExampleLexiconRecord.DemoObjectTwo.self)
+        ATProtocolUnknown.registerDecoder(forType: "example.lexicon.subscription#yo", as: ExampleLexiconSubscription.Yo.self)
+        ATProtocolUnknown.registerDecoder(forType: "example.lexicon.subscription#info", as: ExampleLexiconSubscription.Info.self)
+        ATProtocolUnknown.registerDecoder(forType: "io.my-site.4ever.deep.nested.ns.submitThing#thing", as: IoMySite4everDeepNestedNsSubmitThing.Thing.self)
+        ATProtocolUnknown.registerDecoder(forType: "com.example.widget.subscribeThings#created", as: ComExampleWidgetSubscribeThings.Created.self)
+        ATProtocolUnknown.registerDecoder(forType: "com.example.widget.subscribeThings#deleted", as: ComExampleWidgetSubscribeThings.Deleted.self)
+        ATProtocolUnknown.registerDecoder(forType: "com.example.widget.defs#gadget", as: ComExampleWidgetDefs.Gadget.self)
+        ATProtocolUnknown.registerDecoder(forType: "com.example.widget.defs#gadgetRef", as: ComExampleWidgetDefs.GadgetRef.self)
+        ATProtocolUnknown.registerDecoder(forType: "com.example.widget.defs#approved", as: ComExampleWidgetDefs.Approved.self)
+        ATProtocolUnknown.registerDecoder(forType: "com.example.widget.defs#rejected", as: ComExampleWidgetDefs.Rejected.self)
+        ATProtocolUnknown.registerDecoder(forType: "com.example.widget.kind#detail", as: ComExampleWidgetKind.Detail.self)
+        ATProtocolUnknown.registerDecoder(forType: "com.example.widget.note", as: ComExampleWidgetNote.self)
     }
 }

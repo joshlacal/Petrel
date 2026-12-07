@@ -2,74 +2,59 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.inbox.getActionedSubject
 
 /// Get a subject belonging to the authenticated account, including its moderation action history from this moderation service.
-public struct ToolsOzoneInboxGetActionedSubject {
-
+public enum ToolsOzoneInboxGetActionedSubject {
     public static let typeIdentifier = "tools.ozone.inbox.getActionedSubject"
-
-
-
 
     public struct Parameters: Parametrizable {
         public let did: DID?
         public let subject: URI
         public let limit: Int?
         public let cursor: String?
-        
+
         public init(
-            did: DID? = nil, 
-            subject: URI, 
-            limit: Int? = 50, 
+            did: DID? = nil,
+            subject: URI,
+            limit: Int? = 50,
             cursor: String? = nil
-            ) {
+        ) {
             self.did = did
             self.subject = subject
             self.limit = limit
             self.cursor = cursor
-            
         }
     }
 
-
     public typealias Output = ToolsOzoneInboxDefs.SubjectViewDetail
 
-
-        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-                /// No subject was found, or the authenticated account does not own the subject.
-                case notFound = "NotFound"
-            public var description: String {
-                return self.rawValue
-            }
-
-            public var errorName: String {
-                return self.rawValue
-            }
+    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+        /// No subject was found, or the authenticated account does not own the subject.
+        case notFound = "NotFound"
+        public var description: String {
+            return rawValue
         }
 
-
-
-
-
+        public var errorName: String {
+            return rawValue
+        }
+    }
 }
 
-
-
-extension ATProtoClient.Tools.Ozone.Inbox {
+public extension ATProtoClient.Tools.Ozone.Inbox {
     // MARK: - getActionedSubject
+
     /// Get a subject belonging to the authenticated account, including its moderation action history from this moderation service.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ToolsOzoneInboxGetActionedSubject.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func getActionedSubject(input: ToolsOzoneInboxGetActionedSubject.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneInboxGetActionedSubject.Output?) {
+    func getActionedSubject(input: ToolsOzoneInboxGetActionedSubject.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneInboxGetActionedSubject.Output?) {
         let endpoint = "tools.ozone.inbox.getActionedSubject"
 
-        
         let queryItems = input.asQueryItems()
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -84,12 +69,10 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneInboxGetActionedSubject.Error.self)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -97,7 +80,6 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneInboxGetActionedSubject.Output
@@ -112,9 +94,5 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
-

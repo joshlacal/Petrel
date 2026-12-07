@@ -69,7 +69,7 @@ final class BlobAndStrongRefRecordCodecTests: XCTestCase {
 
     private func publicRecord(_ json: String, collection: String) throws -> PublicRecord {
         let container = try JSONDecoder().decode(
-            ATProtocolValueContainer.self, from: Data(json.utf8)
+            ATProtoData.self, from: Data(json.utf8)
         )
         return try PublicRepositoryRecordCodec.publicRecord(from: container, collection: collection)
     }

@@ -36,10 +36,10 @@ public struct JetstreamCommitEvent: Sendable {
         self.recordJSON = recordJSON
     }
 
-    /// Decode `recordJSON` into Petrel's dynamic record container.
-    public func decodedRecord() -> ATProtocolValueContainer? {
+    /// Decode `recordJSON` into Petrel's `ATProtocolUnknown` record slot.
+    public func decodedRecord() -> ATProtocolUnknown? {
         guard let recordJSON else { return nil }
-        return try? JSONCoders.decode(ATProtocolValueContainer.self, from: recordJSON)
+        return try? JSONCoders.decode(ATProtocolUnknown.self, from: recordJSON)
     }
 }
 

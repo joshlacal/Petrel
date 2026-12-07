@@ -67,10 +67,10 @@ struct LanguageCodeContainerFidelityTests {
         }
         """
         let container = try JSONDecoder().decode(
-            ATProtocolValueContainer.self, from: Data(json.utf8)
+            ATProtocolUnknown.self, from: Data(json.utf8)
         )
-        guard case let .knownType(value) = container, let post = value as? AppBskyFeedPost else {
-            Issue.record("Expected .knownType(AppBskyFeedPost), got \(container)")
+        guard let post = container.decoded(AppBskyFeedPost.self) else {
+            Issue.record("Expected AppBskyFeedPost, got \(container)")
             return
         }
         #expect(post.langs?.map(\.languageTag) == ["en-US"])

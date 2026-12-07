@@ -2,22 +2,13 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: com.example.getRoot
 
 /// A three-segment NSID: authority com.example, name getRoot.
 public struct ComExampleGetRoot {
-
     public static let typeIdentifier = "com.example.getRoot"
 
-
-
-
-
-
-
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let ok: Bool
 
         public init(
@@ -48,7 +39,7 @@ public struct ComExampleGetRoot {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.ok = try container.decode(Bool.self, forKey: "ok")
+            ok = try container.decode(Bool.self, forKey: "ok")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -57,12 +48,12 @@ public struct ComExampleGetRoot {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.ok, forKey: .ok)
+            try container.encode(ok, forKey: .ok)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case ok
             case _petrelDollarType
             case _petrelUnknown
@@ -136,7 +127,7 @@ public struct ComExampleGetRoot {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let okValue = try self.ok.toCBORValue()
+            let okValue = try ok.toCBORValue()
             map.append(key: "ok", value: okValue)
             return map
         }
@@ -145,30 +136,20 @@ public struct ComExampleGetRoot {
             case ok
         }
     }
-
-
-
-
-
-
-
-
 }
 
-
-
-extension ATProtoClient.Com.Example {
+public extension ATProtoClient.Com.Example {
     // MARK: - getRoot
+
     /// A three-segment NSID: authority com.example, name getRoot.
     ///
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func getRoot() async throws -> (responseCode: Int, data: ComExampleGetRoot.Output?) {
+    func getRoot() async throws -> (responseCode: Int, data: ComExampleGetRoot.Output?) {
         let endpoint = "com.example.getRoot"
 
-        
         let queryItems: [URLQueryItem]? = nil
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -183,12 +164,10 @@ extension ATProtoClient.Com.Example {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -196,7 +175,6 @@ extension ATProtoClient.Com.Example {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ComExampleGetRoot.Output
@@ -211,12 +189,8 @@ extension ATProtoClient.Com.Example {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComExampleGetRoot.Output: _LexiconObjectNewCodable {}

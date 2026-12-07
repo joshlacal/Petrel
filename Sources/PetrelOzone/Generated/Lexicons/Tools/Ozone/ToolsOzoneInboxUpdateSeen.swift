@@ -2,19 +2,12 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.inbox.updateSeen
 
 public struct ToolsOzoneInboxUpdateSeen {
-
     public static let typeIdentifier = "tools.ozone.inbox.updateSeen"
 
-
-
-
-
-public struct Input: ATProtocolCodable, _LexiconObjectCodable {
-
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let sections: [String]
         /// Mark each requested section read up to this instant. Defaults to server time and is clamped to server time when in the future. Newer existing watermarks are preserved independently for each section.
         public let seenAt: ATProtocolDate?
@@ -49,8 +42,8 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.sections = try container.decode(_LexiconStringArray.self, forKey: "sections").values
-            self.seenAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "seenAt", rejectingNull: strict)
+            sections = try container.decode(_LexiconStringArray.self, forKey: "sections").values
+            seenAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "seenAt", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -59,15 +52,15 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.sections, forKey: .sections)
-            if let value = self.seenAt {
+            try container.encode(sections, forKey: .sections)
+            if let value = seenAt {
                 try container.encode(value, forKey: .seenAt)
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case sections
             case seenAt
             case _petrelDollarType
@@ -162,9 +155,9 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let sectionsValue = try self.sections.toCBORValue()
+            let sectionsValue = try sections.toCBORValue()
             map.append(key: "sections", value: sectionsValue)
-            if let value = self.seenAt {
+            if let value = seenAt {
                 let seenAtValue = try value.toCBORValue()
                 map.append(key: "seenAt", value: seenAtValue)
             }
@@ -178,7 +171,6 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         /// The earliest resulting watermark across the requested sections, in UTC. Every requested section is read through this instant; individual sections may already have newer watermarks.
         public let seenAt: ATProtocolDate
 
@@ -210,7 +202,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.seenAt = try container.decode(ATProtocolDate.self, forKey: "seenAt")
+            seenAt = try container.decode(ATProtocolDate.self, forKey: "seenAt")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -219,12 +211,12 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.seenAt, forKey: .seenAt)
+            try container.encode(seenAt, forKey: .seenAt)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case seenAt
             case _petrelDollarType
             case _petrelUnknown
@@ -298,7 +290,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let seenAtValue = try self.seenAt.toCBORValue()
+            let seenAtValue = try seenAt.toCBORValue()
             map.append(key: "seenAt", value: seenAtValue)
             return map
         }
@@ -307,43 +299,31 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             case seenAt
         }
     }
-
-
-
-
-
-
-
-
 }
 
-extension ATProtoClient.Tools.Ozone.Inbox {
+public extension ATProtoClient.Tools.Ozone.Inbox {
     // MARK: - updateSeen
+
     /// Calls `tools.ozone.inbox.updateSeen`.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func updateSeen(
-        
+    func updateSeen(
         input: ToolsOzoneInboxUpdateSeen.Input
-        
+
     ) async throws -> (responseCode: Int, data: ToolsOzoneInboxUpdateSeen.Output?) {
         let endpoint = "tools.ozone.inbox.updateSeen"
-        
-        var headers: [String: String] = [:]
-        
-        headers["Content-Type"] = "application/json"
-        
-        
-        
-        headers["Accept"] = "application/json"
-        
 
-        
+        var headers: [String: String] = [:]
+
+        headers["Content-Type"] = "application/json"
+
+        headers["Accept"] = "application/json"
+
         let requestData: Data?
-        
+
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
@@ -351,11 +331,9 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         } else {
             requestData = try JSONEncoder().encode(input)
         }
-        
-        
-        
+
         let queryItems: [URLQueryItem]? = nil
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -370,12 +348,10 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -383,7 +359,6 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneInboxUpdateSeen.Output
@@ -398,11 +373,8 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneInboxUpdateSeen.Input: _LexiconObjectNewCodable {}

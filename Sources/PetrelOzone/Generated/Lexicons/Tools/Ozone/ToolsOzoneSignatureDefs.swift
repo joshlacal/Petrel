@@ -2,30 +2,25 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.signature.defs
 
 public struct ToolsOzoneSignatureDefs {
-
     public static let typeIdentifier = "tools.ozone.signature.defs"
 
-
-
-
-        public struct SigDetail: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-            public static let typeIdentifier = "tools.ozone.signature.defs#sigDetail"
+    public struct SigDetail: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "tools.ozone.signature.defs#sigDetail"
 
         public let property: String
         public let value: String
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
             property: String,
             value: String,
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.property = property
             self.value = value
@@ -34,10 +29,10 @@ public struct ToolsOzoneSignatureDefs {
         }
 
         @usableFromInline
-        internal init(
+        init(
             property: String,
             value: String,
-            extraFields: [String: ATProtocolValueContainer],
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.property = property
@@ -68,10 +63,10 @@ public struct ToolsOzoneSignatureDefs {
             strict _: Bool,
             hidingTypeTag: Bool
         ) throws {
-            self.property = try container.decode(String.self, forKey: "property")
-            self.value = try container.decode(String.self, forKey: "value")
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            property = try container.decode(String.self, forKey: "property")
+            value = try container.decode(String.self, forKey: "value")
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -80,10 +75,10 @@ public struct ToolsOzoneSignatureDefs {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.property, forKey: .property)
-            try container.encode(self.value, forKey: .value)
+            try container.encode(property, forKey: .property)
+            try container.encode(value, forKey: .value)
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder)
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -92,7 +87,7 @@ public struct ToolsOzoneSignatureDefs {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case property
             case value
             case _petrelDollarType
@@ -129,7 +124,7 @@ public struct ToolsOzoneSignatureDefs {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_property: String?
                 var _nc_value: String?
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -152,7 +147,7 @@ public struct ToolsOzoneSignatureDefs {
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -198,8 +193,8 @@ public struct ToolsOzoneSignatureDefs {
         }
 
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(self.property)
-            hasher.combine(self.value)
+            hasher.combine(property)
+            hasher.combine(value)
             hasher.combine(extraFields)
         }
 
@@ -220,14 +215,14 @@ public struct ToolsOzoneSignatureDefs {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let propertyValue = try self.property.toCBORValue()
+            let propertyValue = try property.toCBORValue()
             map.append(key: "property", value: propertyValue)
-            let valueValue = try self.value.toCBORValue()
+            let valueValue = try value.toCBORValue()
             map.append(key: "value", value: valueValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "property", "value"]
@@ -237,22 +232,8 @@ public struct ToolsOzoneSignatureDefs {
             case property
             case value
         }
-        }
-
-
-
-
-
-
-
-
-
-
+    }
 }
-
-
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneSignatureDefs.SigDetail: _LexiconObjectNewCodable {}

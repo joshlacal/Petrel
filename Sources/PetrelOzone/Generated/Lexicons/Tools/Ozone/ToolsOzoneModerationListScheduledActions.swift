@@ -2,20 +2,13 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.moderation.listScheduledActions
 
 /// List scheduled moderation actions with optional filtering
 public struct ToolsOzoneModerationListScheduledActions {
-
     public static let typeIdentifier = "tools.ozone.moderation.listScheduledActions"
 
-
-
-
-
-public struct Input: ATProtocolCodable, _LexiconObjectCodable {
-
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Filter actions scheduled to execute after this time
         public let startsAfter: ATProtocolDate?
         /// Filter actions scheduled to execute before this time
@@ -67,12 +60,12 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.startsAfter = try container.decodeIfPresent(ATProtocolDate.self, forKey: "startsAfter", rejectingNull: strict)
-            self.endsBefore = try container.decodeIfPresent(ATProtocolDate.self, forKey: "endsBefore", rejectingNull: strict)
-            self.subjects = try container.decodeIfPresent([DID].self, forKey: "subjects", rejectingNull: strict)
-            self.statuses = try container.decode(_LexiconStringArray.self, forKey: "statuses").values
-            self.limit = try container.decodeIfPresent(Int.self, forKey: "limit", rejectingNull: strict)
-            self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+            startsAfter = try container.decodeIfPresent(ATProtocolDate.self, forKey: "startsAfter", rejectingNull: strict)
+            endsBefore = try container.decodeIfPresent(ATProtocolDate.self, forKey: "endsBefore", rejectingNull: strict)
+            subjects = try container.decodeIfPresent([DID].self, forKey: "subjects", rejectingNull: strict)
+            statuses = try container.decode(_LexiconStringArray.self, forKey: "statuses").values
+            limit = try container.decodeIfPresent(Int.self, forKey: "limit", rejectingNull: strict)
+            cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -81,27 +74,27 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = self.startsAfter {
+            if let value = startsAfter {
                 try container.encode(value, forKey: .startsAfter)
             }
-            if let value = self.endsBefore {
+            if let value = endsBefore {
                 try container.encode(value, forKey: .endsBefore)
             }
-            if let value = self.subjects {
+            if let value = subjects {
                 try container.encode(value, forKey: .subjects)
             }
-            try container.encode(self.statuses, forKey: .statuses)
-            if let value = self.limit {
+            try container.encode(statuses, forKey: .statuses)
+            if let value = limit {
                 try container.encode(value, forKey: .limit)
             }
-            if let value = self.cursor {
+            if let value = cursor {
                 try container.encode(value, forKey: .cursor)
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case startsAfter
             case endsBefore
             case subjects
@@ -276,25 +269,25 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 6)
-            if let value = self.startsAfter {
+            if let value = startsAfter {
                 let startsAfterValue = try value.toCBORValue()
                 map.append(key: "startsAfter", value: startsAfterValue)
             }
-            if let value = self.endsBefore {
+            if let value = endsBefore {
                 let endsBeforeValue = try value.toCBORValue()
                 map.append(key: "endsBefore", value: endsBeforeValue)
             }
-            if let value = self.subjects {
+            if let value = subjects {
                 let subjectsValue = try value.toCBORValue()
                 map.append(key: "subjects", value: subjectsValue)
             }
-            let statusesValue = try self.statuses.toCBORValue()
+            let statusesValue = try statuses.toCBORValue()
             map.append(key: "statuses", value: statusesValue)
-            if let value = self.limit {
+            if let value = limit {
                 let limitValue = try value.toCBORValue()
                 map.append(key: "limit", value: limitValue)
             }
-            if let value = self.cursor {
+            if let value = cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
@@ -312,7 +305,6 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let actions: [ToolsOzoneModerationDefs.ScheduledActionView]
         /// Cursor for next page of results
         public let cursor: String?
@@ -347,13 +339,13 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.actions = try container.decode([ToolsOzoneModerationDefs.ScheduledActionView].self, forKey: "actions")
+            actions = try container.decode([ToolsOzoneModerationDefs.ScheduledActionView].self, forKey: "actions")
             do {
-                self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
-                self.cursor = nil
+                cursor = nil
             }
         }
 
@@ -363,15 +355,15 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.actions, forKey: .actions)
-            if let value = self.cursor {
+            try container.encode(actions, forKey: .actions)
+            if let value = cursor {
                 try container.encode(value, forKey: .cursor)
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case actions
             case cursor
             case _petrelDollarType
@@ -432,7 +424,9 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
                             case let .success(val):
                                 _nc_cursor = val
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
                                 _nc_cursor = nil
                             }
@@ -475,9 +469,9 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let actionsValue = try self.actions.toCBORValue()
+            let actionsValue = try actions.toCBORValue()
             map.append(key: "actions", value: actionsValue)
-            if let value = self.cursor {
+            if let value = cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
@@ -489,43 +483,31 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             case cursor
         }
     }
-
-
-
-
-
-
-
-
 }
 
-extension ATProtoClient.Tools.Ozone.Moderation {
+public extension ATProtoClient.Tools.Ozone.Moderation {
     // MARK: - listScheduledActions
+
     /// List scheduled moderation actions with optional filtering
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func listScheduledActions(
-        
+    func listScheduledActions(
         input: ToolsOzoneModerationListScheduledActions.Input
-        
+
     ) async throws -> (responseCode: Int, data: ToolsOzoneModerationListScheduledActions.Output?) {
         let endpoint = "tools.ozone.moderation.listScheduledActions"
-        
-        var headers: [String: String] = [:]
-        
-        headers["Content-Type"] = "application/json"
-        
-        
-        
-        headers["Accept"] = "application/json"
-        
 
-        
+        var headers: [String: String] = [:]
+
+        headers["Content-Type"] = "application/json"
+
+        headers["Accept"] = "application/json"
+
         let requestData: Data?
-        
+
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
@@ -533,11 +515,9 @@ extension ATProtoClient.Tools.Ozone.Moderation {
         } else {
             requestData = try JSONEncoder().encode(input)
         }
-        
-        
-        
+
         let queryItems: [URLQueryItem]? = nil
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -552,12 +532,10 @@ extension ATProtoClient.Tools.Ozone.Moderation {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -565,7 +543,6 @@ extension ATProtoClient.Tools.Ozone.Moderation {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneModerationListScheduledActions.Output
@@ -580,11 +557,8 @@ extension ATProtoClient.Tools.Ozone.Moderation {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneModerationListScheduledActions.Input: _LexiconObjectNewCodable {}

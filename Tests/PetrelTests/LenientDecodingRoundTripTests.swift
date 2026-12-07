@@ -34,8 +34,8 @@ struct LenientDecodingRoundTripTests {
         #expect(post.extraFields["tags"] == .string("not-an-array"))
         #expect(try Self.jsonObject(post) == Self.jsonObject(Self.malformedPost))
 
-        let untyped = try JSONDecoder().decode([String: ATProtocolValueContainer].self, from: Self.malformedPost)
-        #expect(try post.encodedDAGCBOR() == ATProtocolValueContainer.object(untyped).encodedDAGCBOR())
+        let untyped = try JSONDecoder().decode([String: ATProtoData].self, from: Self.malformedPost)
+        #expect(try post.encodedDAGCBOR() == ATProtoData.object(untyped).encodedDAGCBOR())
     }
 
     @Test("A value set on the property wins over a kept raw value of the same field")
@@ -83,8 +83,8 @@ struct LenientDecodingRoundTripTests {
           "com.example.note": "an undeclared field"
         }
         """.utf8)
-        let untyped = try JSONDecoder().decode([String: ATProtocolValueContainer].self, from: json)
-        let bytes = try ATProtocolValueContainer.object(untyped).encodedDAGCBOR()
+        let untyped = try JSONDecoder().decode([String: ATProtoData].self, from: json)
+        let bytes = try ATProtoData.object(untyped).encodedDAGCBOR()
 
         let container = try CARRepository.decodeRecordCBOR(bytes)
         let post = try #require(container.decoded(AppBskyFeedPost.self))

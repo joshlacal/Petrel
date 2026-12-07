@@ -77,26 +77,19 @@ public enum PublicRepositoryRecordCodec {
     /// `prepare` or decoded through `RepositoryRecordBlockValidator`, and
     /// both cap object nesting at the same `maximumCBORNestingDepth`.
     public static func publicRecord(
-        from value: ATProtocolValueContainer,
+        from value: ATProtocolUnknown,
         collection: String,
         limits: PublicRepositoryLimits = .standard
     ) throws -> PublicRecord {
         let converted: PublicRecordValue
-        switch value {
-        case .knownType:
+        if value.isTyped {
             // Depth 0 is the level *containing* the record object, so the
             // record object itself lands on level 1 like every other entry
             // point here.
             converted = try convertCBOR(value.toCBORValue(), depth: 0, limits: limits)
-        case let .object(fields):
-            converted = try convertObject(fields, depth: 1, limits: limits)
-        case let .unknownType(type, value):
-            converted = try convertUnknownType(
-                type, value: value, depth: 1, limits: limits
-            )
-        case .decodeError:
-            throw PublicRepositoryDomainError.invalidRecordType
-        default:
+        } else if let raw = value.rawData {
+            return try publicRecord(from: raw, collection: collection, limits: limits)
+        } else {
             throw PublicRepositoryDomainError.invalidRecordType
         }
         guard case var .object(fields) = converted else {
@@ -112,8 +105,29 @@ public enum PublicRepositoryRecordCodec {
         return PublicRecord(fields)
     }
 
+    public static func publicRecord(
+        from data: ATProtoData,
+        collection: String,
+        limits: PublicRepositoryLimits = .standard
+    ) throws -> PublicRecord {
+        guard case let .object(rawFields) = data else {
+            throw PublicRepositoryDomainError.invalidRecordType
+        }
+        guard case var .object(fields) = try convertObject(rawFields, depth: 1, limits: limits) else {
+            throw PublicRepositoryDomainError.invalidRecordType
+        }
+        if let existing = fields["$type"] {
+            guard case let .string(type) = existing, type == collection else {
+                throw PublicRepositoryDomainError.invalidRecordType
+            }
+        } else {
+            fields["$type"] = .string(collection)
+        }
+        return PublicRecord(fields)
+    }
+
     private static func convertObject(
-        _ fields: [String: ATProtocolValueContainer],
+        _ fields: [String: ATProtoData],
         depth: Int,
         limits: PublicRepositoryLimits
     ) throws -> PublicRecordValue {
@@ -136,20 +150,17 @@ public enum PublicRepositoryRecordCodec {
     }
 
     private static func convert(
-        _ value: ATProtocolValueContainer,
+        _ value: ATProtoData,
         depth: Int,
         limits: PublicRepositoryLimits
     ) throws -> PublicRecordValue {
         switch value {
-        case .knownType:
-            return try convertCBOR(value.toCBORValue(), depth: depth, limits: limits)
         case let .string(value): return .string(value)
-        case let .number(value):
+        case let .integer(value):
             guard (minimumSafeInteger...maximumSafeInteger).contains(value) else {
                 throw PublicRepositoryDomainError.invalidRecordInteger
             }
             return .integer(value)
-        case .bigNumber: throw PublicRepositoryDomainError.invalidRecordInteger
         // The data model has no floats; a record that holds one has no DAG-CBOR form.
         case .float: throw PublicRepositoryDomainError.invalidRecordInteger
         case let .object(fields):
@@ -163,40 +174,7 @@ public enum PublicRepositoryRecordCodec {
         case .null: return .null
         case let .link(link): return .link(try validatedLink(link.cid))
         case let .bytes(bytes): return .bytes(bytes.data)
-        case let .unknownType(type, value):
-            return try convertUnknownType(
-                type, value: value, depth: depth + 1, limits: limits
-            )
-        case .decodeError:
-            throw PublicRepositoryDomainError.invalidRecordType
         }
-    }
-
-    private static func convertUnknownType(
-        _ type: String,
-        value: ATProtocolValueContainer,
-        depth: Int,
-        limits: PublicRepositoryLimits
-    ) throws -> PublicRecordValue {
-        guard !type.isEmpty, case let .object(fields) = value else {
-            throw PublicRepositoryDomainError.invalidRecordType
-        }
-        guard case var .object(object) = try convertObject(
-            fields, depth: depth, limits: limits
-        ) else {
-            throw PublicRepositoryDomainError.invalidRecordType
-        }
-        if let existing = object["$type"] {
-            guard existing == .string(type) else {
-                throw PublicRepositoryDomainError.invalidRecordType
-            }
-        } else {
-            object["$type"] = .string(type)
-        }
-        if type == "blob" {
-            try validateTypedBlob(object)
-        }
-        return .object(object)
     }
 
     private static func convertCBOR(

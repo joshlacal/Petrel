@@ -2,37 +2,29 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.report.getLiveStats
 
 /// Get live report statistics for the current UTC calendar day. Filter by queue, moderator, or report type. Omit all parameters for aggregate stats.
 public struct ToolsOzoneReportGetLiveStats {
-
     public static let typeIdentifier = "tools.ozone.report.getLiveStats"
-
-
-
 
     public struct Parameters: Parametrizable {
         public let queueId: Int?
         public let moderatorDid: DID?
         public let reportTypes: [String]?
-        
+
         public init(
-            queueId: Int? = nil, 
-            moderatorDid: DID? = nil, 
+            queueId: Int? = nil,
+            moderatorDid: DID? = nil,
             reportTypes: [String]? = nil
-            ) {
+        ) {
             self.queueId = queueId
             self.moderatorDid = moderatorDid
             self.reportTypes = reportTypes
-            
         }
     }
 
-
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         /// Statistics for the requested filter.
         public let stats: ToolsOzoneReportDefs.LiveStats
 
@@ -64,7 +56,7 @@ public struct ToolsOzoneReportGetLiveStats {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.stats = try container.decode(ToolsOzoneReportDefs.LiveStats.self, forKey: "stats")
+            stats = try container.decode(ToolsOzoneReportDefs.LiveStats.self, forKey: "stats")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -73,12 +65,12 @@ public struct ToolsOzoneReportGetLiveStats {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.stats, forKey: .stats)
+            try container.encode(stats, forKey: .stats)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case stats
             case _petrelDollarType
             case _petrelUnknown
@@ -152,7 +144,7 @@ public struct ToolsOzoneReportGetLiveStats {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let statsValue = try self.stats.toCBORValue()
+            let statsValue = try stats.toCBORValue()
             map.append(key: "stats", value: statsValue)
             return map
         }
@@ -161,31 +153,21 @@ public struct ToolsOzoneReportGetLiveStats {
             case stats
         }
     }
-
-
-
-
-
-
-
-
 }
 
-
-
-extension ATProtoClient.Tools.Ozone.Report {
+public extension ATProtoClient.Tools.Ozone.Report {
     // MARK: - getLiveStats
+
     /// Get live report statistics for the current UTC calendar day. Filter by queue, moderator, or report type. Omit all parameters for aggregate stats.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func getLiveStats(input: ToolsOzoneReportGetLiveStats.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneReportGetLiveStats.Output?) {
+    func getLiveStats(input: ToolsOzoneReportGetLiveStats.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneReportGetLiveStats.Output?) {
         let endpoint = "tools.ozone.report.getLiveStats"
 
-        
         let queryItems = input.asQueryItems()
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -200,12 +182,10 @@ extension ATProtoClient.Tools.Ozone.Report {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -213,7 +193,6 @@ extension ATProtoClient.Tools.Ozone.Report {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneReportGetLiveStats.Output
@@ -228,12 +207,8 @@ extension ATProtoClient.Tools.Ozone.Report {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneReportGetLiveStats.Output: _LexiconObjectNewCodable {}

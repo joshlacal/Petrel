@@ -40,7 +40,7 @@ struct JetstreamDocumentationTests {
       guard case let .event(.commit(commit)) = element else { continue }
       #expect(commit.collection == "app.bsky.feed.post")
       #expect(commit.operation == .create)
-      if case let .knownType(value)? = commit.decodedRecord(), let post = value as? AppBskyFeedPost {
+      if let post = commit.decodedRecord()?.decoded(AppBskyFeedPost.self) {
         texts.append(post.text)
       }
       break

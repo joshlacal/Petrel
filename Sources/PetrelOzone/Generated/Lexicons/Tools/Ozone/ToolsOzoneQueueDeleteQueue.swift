@@ -2,20 +2,13 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.queue.deleteQueue
 
 /// Delete a moderation queue. Optionally migrate reports to another queue.
 public struct ToolsOzoneQueueDeleteQueue {
-
     public static let typeIdentifier = "tools.ozone.queue.deleteQueue"
 
-
-
-
-
-public struct Input: ATProtocolCodable, _LexiconObjectCodable {
-
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// ID of the queue to delete
         public let queueId: Int
         /// Optional: migrate all reports to this queue. If not specified, reports will be set to unassigned (-1).
@@ -51,8 +44,8 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.queueId = try container.decode(Int.self, forKey: "queueId")
-            self.migrateToQueueId = try container.decodeIfPresent(Int.self, forKey: "migrateToQueueId", rejectingNull: strict)
+            queueId = try container.decode(Int.self, forKey: "queueId")
+            migrateToQueueId = try container.decodeIfPresent(Int.self, forKey: "migrateToQueueId", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -61,15 +54,15 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.queueId, forKey: .queueId)
-            if let value = self.migrateToQueueId {
+            try container.encode(queueId, forKey: .queueId)
+            if let value = migrateToQueueId {
                 try container.encode(value, forKey: .migrateToQueueId)
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case queueId
             case migrateToQueueId
             case _petrelDollarType
@@ -164,9 +157,9 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let queueIdValue = try self.queueId.toCBORValue()
+            let queueIdValue = try queueId.toCBORValue()
             map.append(key: "queueId", value: queueIdValue)
-            if let value = self.migrateToQueueId {
+            if let value = migrateToQueueId {
                 let migrateToQueueIdValue = try value.toCBORValue()
                 map.append(key: "migrateToQueueId", value: migrateToQueueIdValue)
             }
@@ -180,7 +173,6 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let deleted: Bool
         /// Number of reports that were migrated (if migration occurred)
         public let reportsMigrated: Int?
@@ -215,13 +207,13 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.deleted = try container.decode(Bool.self, forKey: "deleted")
+            deleted = try container.decode(Bool.self, forKey: "deleted")
             do {
-                self.reportsMigrated = try container.decodeIfPresent(Int.self, forKey: "reportsMigrated", rejectingNull: strict)
+                reportsMigrated = try container.decodeIfPresent(Int.self, forKey: "reportsMigrated", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("reportsMigrated", error)
-                self.reportsMigrated = nil
+                reportsMigrated = nil
             }
         }
 
@@ -231,15 +223,15 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.deleted, forKey: .deleted)
-            if let value = self.reportsMigrated {
+            try container.encode(deleted, forKey: .deleted)
+            if let value = reportsMigrated {
                 try container.encode(value, forKey: .reportsMigrated)
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case deleted
             case reportsMigrated
             case _petrelDollarType
@@ -300,7 +292,9 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
                             case let .success(val):
                                 _nc_reportsMigrated = val
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("reportsMigrated", err)
                                 _nc_reportsMigrated = nil
                             }
@@ -343,9 +337,9 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let deletedValue = try self.deleted.toCBORValue()
+            let deletedValue = try deleted.toCBORValue()
             map.append(key: "deleted", value: deletedValue)
-            if let value = self.reportsMigrated {
+            if let value = reportsMigrated {
                 let reportsMigratedValue = try value.toCBORValue()
                 map.append(key: "reportsMigrated", value: reportsMigratedValue)
             }
@@ -357,43 +351,31 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             case reportsMigrated
         }
     }
-
-
-
-
-
-
-
-
 }
 
-extension ATProtoClient.Tools.Ozone.Queue {
+public extension ATProtoClient.Tools.Ozone.Queue {
     // MARK: - deleteQueue
+
     /// Delete a moderation queue. Optionally migrate reports to another queue.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func deleteQueue(
-        
+    func deleteQueue(
         input: ToolsOzoneQueueDeleteQueue.Input
-        
+
     ) async throws -> (responseCode: Int, data: ToolsOzoneQueueDeleteQueue.Output?) {
         let endpoint = "tools.ozone.queue.deleteQueue"
-        
-        var headers: [String: String] = [:]
-        
-        headers["Content-Type"] = "application/json"
-        
-        
-        
-        headers["Accept"] = "application/json"
-        
 
-        
+        var headers: [String: String] = [:]
+
+        headers["Content-Type"] = "application/json"
+
+        headers["Accept"] = "application/json"
+
         let requestData: Data?
-        
+
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
@@ -401,11 +383,9 @@ extension ATProtoClient.Tools.Ozone.Queue {
         } else {
             requestData = try JSONEncoder().encode(input)
         }
-        
-        
-        
+
         let queryItems: [URLQueryItem]? = nil
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -420,12 +400,10 @@ extension ATProtoClient.Tools.Ozone.Queue {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -433,7 +411,6 @@ extension ATProtoClient.Tools.Ozone.Queue {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneQueueDeleteQueue.Output
@@ -448,11 +425,8 @@ extension ATProtoClient.Tools.Ozone.Queue {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneQueueDeleteQueue.Input: _LexiconObjectNewCodable {}

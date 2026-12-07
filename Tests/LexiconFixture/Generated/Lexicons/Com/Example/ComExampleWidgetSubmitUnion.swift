@@ -2,216 +2,199 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: com.example.widget.submitUnion
 
 /// A procedure whose input is a union of refs.
-public struct ComExampleWidgetSubmitUnion {
-
+public enum ComExampleWidgetSubmitUnion {
     public static let typeIdentifier = "com.example.widget.submitUnion"
-
-
-
-
-
 
     public typealias Input = InputUnion
 
-
-
-
-
-
-
-
-
-
-public enum InputUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
-    case comExampleWidgetDefsGadget(ComExampleWidgetDefs.Gadget)
-    case comExampleWidgetNote(ComExampleWidgetNote)
-    /// A value whose `$type` this union does not declare. Open unions accept and
-    /// re-encode such values unchanged.
-    case unexpected(ATProtocolValueContainer)
-    public init(_ value: ComExampleWidgetDefs.Gadget) {
-        self = .comExampleWidgetDefsGadget(value)
-    }
-    public init(_ value: ComExampleWidgetNote) {
-        self = .comExampleWidgetNote(value)
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: LexiconCodingKey.self)
-        let typeValue = try container.decode(String.self, forKey: "$type")
-
-        switch typeValue {
-        case "com.example.widget.defs#gadget":
-            let value = try _LexiconUnionCoding.decodeMember(ComExampleWidgetDefs.Gadget.self, from: container, decoder: decoder)
+    public enum InputUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
+        case comExampleWidgetDefsGadget(ComExampleWidgetDefs.Gadget)
+        case comExampleWidgetNote(ComExampleWidgetNote)
+        /// A value whose `$type` this union does not declare. Open unions accept and
+        /// re-encode such values unchanged.
+        case unexpected(ATProtocolUnknown)
+        public init(_ value: ComExampleWidgetDefs.Gadget) {
             self = .comExampleWidgetDefsGadget(value)
-        case "com.example.widget.note":
-            let value = try _LexiconUnionCoding.decodeMember(ComExampleWidgetNote.self, from: container, decoder: decoder)
+        }
+
+        public init(_ value: ComExampleWidgetNote) {
             self = .comExampleWidgetNote(value)
-        default:
-            let unknownValue = try ATProtocolValueContainer(from: decoder)
-            self = .unexpected(unknownValue)
         }
-    }
 
-    public func encode(to encoder: Encoder) throws {
-        switch self {
-        case .comExampleWidgetDefsGadget(let value):
-            try _LexiconUnionCoding.encodeMember(value, typeTag: "com.example.widget.defs#gadget", to: encoder)
-        case .comExampleWidgetNote(let value):
-            try _LexiconUnionCoding.encodeMember(value, typeTag: "com.example.widget.note", to: encoder)
-        case .unexpected(let container):
-            try container.encode(to: encoder)
-        }
-    }
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
-    internal enum _NewCodableTypeTag {
-        case comExampleWidgetDefsGadget
-        case comExampleWidgetNote
-        case _petrelUnknown(String)
-    }
-
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
-    internal struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-        @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-        @inlinable init() {}
-
-        @inlinable
-        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
-            case "com.example.widget.defs#gadget": .comExampleWidgetDefsGadget
-            case "com.example.widget.note": .comExampleWidgetNote
-            default: ._petrelUnknown(String(copying: buffer))
+            switch typeValue {
+            case "com.example.widget.defs#gadget":
+                let value = try _LexiconUnionCoding.decodeMember(ComExampleWidgetDefs.Gadget.self, from: container, decoder: decoder)
+                self = .comExampleWidgetDefsGadget(value)
+            case "com.example.widget.note":
+                let value = try _LexiconUnionCoding.decodeMember(ComExampleWidgetNote.self, from: container, decoder: decoder)
+                self = .comExampleWidgetNote(value)
+            default:
+                let unknownValue = try ATProtocolUnknown(from: decoder)
+                self = .unexpected(unknownValue)
             }
         }
-    }
 
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> InputUnion {
-        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                try d.decodeString(_NewCodableTypeTagVisitor())
-            }) else {
-                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "InputUnion: missing '$type'")
+        public func encode(to encoder: Encoder) throws {
+            switch self {
+            case let .comExampleWidgetDefsGadget(value):
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.example.widget.defs#gadget", to: encoder)
+            case let .comExampleWidgetNote(value):
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "com.example.widget.note", to: encoder)
+            case let .unexpected(container):
+                try container.encode(to: encoder)
             }
-            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                switch tag {
-                case .comExampleWidgetDefsGadget:
-                    return .comExampleWidgetDefsGadget(
-                        try _LexiconUnionNewCoding.decodeMember(ComExampleWidgetDefs.Gadget.self, from: &d)
-                    )
-                case .comExampleWidgetNote:
-                    return .comExampleWidgetNote(
-                        try _LexiconUnionNewCoding.decodeMember(ComExampleWidgetNote.self, from: &d)
-                    )
-                case ._petrelUnknown:
-                    return .unexpected(try ATProtocolValueContainer.decode(from: &d))
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        enum _NewCodableTypeTag {
+            case comExampleWidgetDefsGadget
+            case comExampleWidgetNote
+            case _petrelUnknown(String)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
+            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
+            @inlinable init() {}
+
+            @inlinable
+            func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
+                switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+                case "com.example.widget.defs#gadget": .comExampleWidgetDefsGadget
+                case "com.example.widget.note": .comExampleWidgetNote
+                default: ._petrelUnknown(String(copying: buffer))
                 }
             }
         }
-    }
 
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
-        switch self {
-        case .comExampleWidgetDefsGadget(let value):
-            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "com.example.widget.defs#gadget", to: &encoder)
-        case .comExampleWidgetNote(let value):
-            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "com.example.widget.note", to: &encoder)
-        case .unexpected(let container):
-            try container.encode(to: &encoder)
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> InputUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "InputUnion: missing '$type'")
+                }
+                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .comExampleWidgetDefsGadget:
+                        return try .comExampleWidgetDefsGadget(
+                            _LexiconUnionNewCoding.decodeMember(ComExampleWidgetDefs.Gadget.self, from: &d)
+                        )
+                    case .comExampleWidgetNote:
+                        return try .comExampleWidgetNote(
+                            _LexiconUnionNewCoding.decodeMember(ComExampleWidgetNote.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        return try .unexpected(ATProtocolUnknown.decode(from: &d))
+                    }
+                }
+            }
         }
-    }
 
-    public func hash(into hasher: inout Hasher) {
-        switch self {
-        case .comExampleWidgetDefsGadget(let value):
-            hasher.combine("com.example.widget.defs#gadget")
-            hasher.combine(value)
-        case .comExampleWidgetNote(let value):
-            hasher.combine("com.example.widget.note")
-            hasher.combine(value)
-        case .unexpected(let container):
-            hasher.combine("unexpected")
-            hasher.combine(container)
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+            switch self {
+            case let .comExampleWidgetDefsGadget(value):
+                try _LexiconUnionNewCoding.encodeMember(value, typeTag: "com.example.widget.defs#gadget", to: &encoder)
+            case let .comExampleWidgetNote(value):
+                try _LexiconUnionNewCoding.encodeMember(value, typeTag: "com.example.widget.note", to: &encoder)
+            case let .unexpected(container):
+                try container.encode(to: &encoder)
+            }
         }
-    }
 
-    public static func == (lhs: InputUnion, rhs: InputUnion) -> Bool {
-        switch (lhs, rhs) {
-        case (.comExampleWidgetDefsGadget(let lhsValue),
-              .comExampleWidgetDefsGadget(let rhsValue)):
-            return lhsValue == rhsValue
-        case (.comExampleWidgetNote(let lhsValue),
-              .comExampleWidgetNote(let rhsValue)):
-            return lhsValue == rhsValue
-        case (.unexpected(let lhsValue), .unexpected(let rhsValue)):
-            return lhsValue == rhsValue
-        default:
-            return false
+        public func hash(into hasher: inout Hasher) {
+            switch self {
+            case let .comExampleWidgetDefsGadget(value):
+                hasher.combine("com.example.widget.defs#gadget")
+                hasher.combine(value)
+            case let .comExampleWidgetNote(value):
+                hasher.combine("com.example.widget.note")
+                hasher.combine(value)
+            case let .unexpected(container):
+                hasher.combine("unexpected")
+                hasher.combine(container)
+            }
         }
-    }
-    
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let other = other as? InputUnion else { return false }
-        return self == other
-    }
-    
-    // DAG-CBOR encoding with field ordering: `$type` first, then the variant's
-    // own entries in order (see OrderedCBORMap.unionVariant).
-    public func toCBORValue() throws -> Any {
-        switch self {
-        case .comExampleWidgetDefsGadget(let value):
-            return try OrderedCBORMap.unionVariant(
-                typeIdentifier: "com.example.widget.defs#gadget",
-                payload: value.toCBORValue()
-            )
-        case .comExampleWidgetNote(let value):
-            return try OrderedCBORMap.unionVariant(
-                typeIdentifier: "com.example.widget.note",
-                payload: value.toCBORValue()
-            )
-        case .unexpected(let container):
-            return try container.toCBORValue()
+
+        public static func == (lhs: InputUnion, rhs: InputUnion) -> Bool {
+            switch (lhs, rhs) {
+            case let (
+                .comExampleWidgetDefsGadget(lhsValue),
+                .comExampleWidgetDefsGadget(rhsValue)
+            ):
+                return lhsValue == rhsValue
+            case let (
+                .comExampleWidgetNote(lhsValue),
+                .comExampleWidgetNote(rhsValue)
+            ):
+                return lhsValue == rhsValue
+            case let (.unexpected(lhsValue), .unexpected(rhsValue)):
+                return lhsValue == rhsValue
+            default:
+                return false
+            }
+        }
+
+        public func isEqual(to other: any ATProtocolValue) -> Bool {
+            guard let other = other as? InputUnion else { return false }
+            return self == other
+        }
+
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
+        public func toCBORValue() throws -> Any {
+            switch self {
+            case let .comExampleWidgetDefsGadget(value):
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.example.widget.defs#gadget",
+                    payload: value.toCBORValue()
+                )
+            case let .comExampleWidgetNote(value):
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "com.example.widget.note",
+                    payload: value.toCBORValue()
+                )
+            case let .unexpected(container):
+                return try container.toCBORValue()
+            }
         }
     }
 }
 
-
-}
-
-extension ATProtoClient.Com.Example.Widget {
+public extension ATProtoClient.Com.Example.Widget {
     // MARK: - submitUnion
+
     /// A procedure whose input is a union of refs.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx).
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), and `NetworkError` for transport failures.
-    public func submitUnion(
-        
+    func submitUnion(
         input: ComExampleWidgetSubmitUnion.Input
-        
+
     ) async throws -> Int {
         let endpoint = "com.example.widget.submitUnion"
-        
-        var headers: [String: String] = [:]
-        
-        headers["Content-Type"] = "application/json"
-        
-        
-        
 
-        
+        var headers: [String: String] = [:]
+
+        headers["Content-Type"] = "application/json"
+
         let requestData: Data?
-        
+
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
@@ -219,11 +202,9 @@ extension ATProtoClient.Com.Example.Widget {
         } else {
             requestData = try JSONEncoder().encode(input)
         }
-        
-        
-        
+
         let queryItems: [URLQueryItem]? = nil
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -238,17 +219,13 @@ extension ATProtoClient.Com.Example.Widget {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
         return responseCode
-        
     }
 }
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComExampleWidgetSubmitUnion.InputUnion: PetrelJSONCodable {}

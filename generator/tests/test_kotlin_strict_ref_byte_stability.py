@@ -165,20 +165,20 @@ class KotlinStrictRefByteStabilityTests(unittest.TestCase):
                 )
 
     def test_ordinary_swift_shapes_remain_byte_identical_to_pre_strict_ref_output(self):
-        # Re-pinned for @available(macOS 26, iOS 26, ...) NewCodable (swift-serialization)
-        # decode & encode methods alongside single-container `_LexiconObjectCodable`.
+        # Re-pinned for Option C (ATProtoData extraFields + ATProtocolUnknown slots)
+        # alongside @available(macOS 26, iOS 26, ...) NewCodable decode & encode methods.
         expected = {
             "blue.catbird.test.ordinaryObject": (
-                "b2f7d538db764d057cae9379ff1e9aaa4d78e1183864c88b1a104577ea984920"
+                "2fa7830c1a20cf5e184088e546a4dc396d8309edea05c5db799f5d7c74fa1a4c"
             ),
             "blue.catbird.test.ordinaryProcedure": (
-                "5d107fa713e174b0562bf0069752dca544d5f5905b3691612384ef80ea09ac44"
+                "5d87c6cabd84e09a7cc63611c0cb84fca34f69b3c7a7053eaedccdf84f97e760"
             ),
             "blue.catbird.test.ordinaryRecord": (
-                "4b9bfa567f1df098e97ffaee87cb2d96d5ca96620f122384f7545ee9612f13f7"
+                "519b6e9ed424fec46d255dab63019818f86e3ebaa33b459ebf46de66fc2cd866"
             ),
             "blue.catbird.test.ordinarySubscription": (
-                "3bfd6f27e662a993897cae89f432d5b0e8f27a5a2a4661269e9f1fdb5e32e46c"
+                "e67e49fa62158c01f2a336af0a0480a43982f09212ad935fe1107f45f63f7f14"
             ),
         }
         for lexicon in ordinary_lexicons():

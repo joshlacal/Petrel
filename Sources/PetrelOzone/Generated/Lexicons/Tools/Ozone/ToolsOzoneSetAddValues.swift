@@ -2,20 +2,13 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.set.addValues
 
 /// Add values to a specific set. Attempting to add values to a set that does not exist will result in an error.
 public struct ToolsOzoneSetAddValues {
-
     public static let typeIdentifier = "tools.ozone.set.addValues"
 
-
-
-
-
-public struct Input: ATProtocolCodable, _LexiconObjectCodable {
-
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Name of the set to add values to
         public let name: String
         /// Array of string values to add to the set
@@ -51,8 +44,8 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.name = try container.decode(String.self, forKey: "name")
-            self.values = try container.decode(_LexiconStringArray.self, forKey: "values").values
+            name = try container.decode(String.self, forKey: "name")
+            values = try container.decode(_LexiconStringArray.self, forKey: "values").values
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -61,13 +54,13 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.name, forKey: .name)
-            try container.encode(self.values, forKey: .values)
+            try container.encode(name, forKey: .name)
+            try container.encode(values, forKey: .values)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case name
             case values
             case _petrelDollarType
@@ -155,9 +148,9 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let nameValue = try self.name.toCBORValue()
+            let nameValue = try name.toCBORValue()
             map.append(key: "name", value: nameValue)
-            let valuesValue = try self.values.toCBORValue()
+            let valuesValue = try values.toCBORValue()
             map.append(key: "values", value: valuesValue)
             return map
         }
@@ -167,41 +160,29 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             case values
         }
     }
-
-
-
-
-
-
-
-
 }
 
-extension ATProtoClient.Tools.Ozone.Set {
+public extension ATProtoClient.Tools.Ozone.Set {
     // MARK: - addValues
+
     /// Add values to a specific set. Attempting to add values to a set that does not exist will result in an error.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx).
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), and `NetworkError` for transport failures.
-    public func addValues(
-        
+    func addValues(
         input: ToolsOzoneSetAddValues.Input
-        
+
     ) async throws -> Int {
         let endpoint = "tools.ozone.set.addValues"
-        
-        var headers: [String: String] = [:]
-        
-        headers["Content-Type"] = "application/json"
-        
-        
-        
 
-        
+        var headers: [String: String] = [:]
+
+        headers["Content-Type"] = "application/json"
+
         let requestData: Data?
-        
+
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
@@ -209,11 +190,9 @@ extension ATProtoClient.Tools.Ozone.Set {
         } else {
             requestData = try JSONEncoder().encode(input)
         }
-        
-        
-        
+
         let queryItems: [URLQueryItem]? = nil
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -228,17 +207,13 @@ extension ATProtoClient.Tools.Ozone.Set {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
         return responseCode
-        
     }
 }
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneSetAddValues.Input: _LexiconObjectNewCodable {}

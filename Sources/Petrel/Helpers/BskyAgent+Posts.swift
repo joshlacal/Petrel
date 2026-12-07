@@ -301,8 +301,7 @@ public extension BskyAgent {
     /// without a network call.
     func replyRef(to parent: AppBskyFeedDefs.PostView) -> AppBskyFeedPost.ReplyRef {
         let parentRef = ComAtprotoRepoStrongRef(parent)
-        if case let .knownType(value) = parent.record,
-           let record = value as? AppBskyFeedPost,
+        if let record = parent.record.decoded(AppBskyFeedPost.self),
            let root = record.reply?.root
         {
             return AppBskyFeedPost.ReplyRef(root: root, parent: parentRef)

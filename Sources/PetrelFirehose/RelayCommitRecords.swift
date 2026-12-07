@@ -14,7 +14,7 @@ public struct RelayRecordOperation: Sendable {
   public let cid: CID?
   /// The record, for creates and updates whose block is in the commit's diff CAR. `nil` for
   /// deletes and for records the producer left out of `blocks`.
-  public let record: ATProtocolValueContainer?
+  public let record: ATProtocolUnknown?
 
   /// `at://<repo>/<collection>/<rkey>` for the repository that emitted the commit.
   public func uri(repo: String) -> String {
@@ -48,12 +48,12 @@ public extension RelayCommitEvent {
     return try ops.map { op in
       let parts = op.path.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false)
       guard parts.count == 2 else { throw RelayVerifierError.invalidRepositoryOperation }
-      var record: ATProtocolValueContainer?
+      var record: ATProtocolUnknown?
       if let cid = op.cid, let reader, let bytes = try? reader.rawBlockData(for: cid) {
         guard CID.fromDAGCBOR(bytes) == cid else {
           throw RelayVerifierError.invalidRepositoryCAR
         }
-        record = try ATProtocolValueContainer.decodedFromDAGCBOR(bytes)
+        record = try ATProtocolUnknown.decodedFromDAGCBOR(bytes)
       }
       return RelayRecordOperation(
         action: op.action,

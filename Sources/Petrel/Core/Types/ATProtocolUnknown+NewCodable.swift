@@ -118,9 +118,15 @@ extension ATProtocolUnknown: PetrelJSONCodable {
                 return ATProtocolUnknown(data: try ATProtoData._finalizeDecodedObject(dict, at: decoder.codingPath))
             }
 
-            // Eager mode: peek `$type` without allocating an intermediate dictionary.
-            let peekedType = try? decoder.peekField(key: "$type") { d throws(CodingError.Decoding) in
-                try d.decode(String.self)
+            // Eager mode: peek `$type` without allocating an intermediate dictionary
+            // (skipped when already nested inside an outer speculative decode to guarantee O(depth)).
+            let peekedType: String?
+            if _PetrelPureDecodeScope.current == nil {
+                peekedType = try? decoder.peekField(key: "$type") { d throws(CodingError.Decoding) in
+                    try d.decode(String.self)
+                }
+            } else {
+                peekedType = nil
             }
 
             var impureTypedCandidate: (typeValue: String, box: _ATProtocolUnknownBox)?

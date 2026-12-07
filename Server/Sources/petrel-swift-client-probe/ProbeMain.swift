@@ -88,7 +88,7 @@ private func runPublicFlow(baseURL: URL) async throws {
     repo: ATIdentifier(string: aliceDID),
     collection: NSID(nsidString: "app.bsky.feed.post"),
     rkey: RecordKey(keyString: "swiftprobe1"),
-    record: try ATProtocolValueContainer.decodeKnownFallback(text: "hello from swift petrel")
+    record: try ATProtocolUnknown.decodeKnownFallback(text: "hello from swift petrel")
   )
   let putOut = try await client.com.atproto.repo.putRecord(input: putInput)
   guard putOut.responseCode == 200,
@@ -139,10 +139,10 @@ private func runCabFlow(baseURL: URL) async throws {
   try await client.logout()
 }
 
-private extension ATProtocolValueContainer {
-  static func decodeKnownFallback(text: String) throws -> ATProtocolValueContainer {
+private extension ATProtocolUnknown {
+  static func decodeKnownFallback(text: String) throws -> ATProtocolUnknown {
     let json = #"{"$type":"app.bsky.feed.post","text":"\#(text)","createdAt":"2026-01-01T00:00:00Z"}"#
-    return try JSONDecoder().decode(ATProtocolValueContainer.self, from: Data(json.utf8))
+    return try JSONDecoder().decode(ATProtocolUnknown.self, from: Data(json.utf8))
   }
 }
 

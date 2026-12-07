@@ -2,31 +2,23 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.moderation.getRecords
 
 /// Get details about some records.
 public struct ToolsOzoneModerationGetRecords {
-
     public static let typeIdentifier = "tools.ozone.moderation.getRecords"
-
-
-
 
     public struct Parameters: Parametrizable {
         public let uris: [ATProtocolURI]
-        
+
         public init(
             uris: [ATProtocolURI]
-            ) {
+        ) {
             self.uris = uris
-            
         }
     }
 
-
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let records: [OutputRecordsUnion]
 
         public init(
@@ -57,7 +49,7 @@ public struct ToolsOzoneModerationGetRecords {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.records = try container.decode([OutputRecordsUnion].self, forKey: "records")
+            records = try container.decode([OutputRecordsUnion].self, forKey: "records")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -66,12 +58,12 @@ public struct ToolsOzoneModerationGetRecords {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.records, forKey: .records)
+            try container.encode(records, forKey: .records)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case records
             case _petrelDollarType
             case _petrelUnknown
@@ -145,7 +137,7 @@ public struct ToolsOzoneModerationGetRecords {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let recordsValue = try self.records.toCBORValue()
+            let recordsValue = try records.toCBORValue()
             map.append(key: "records", value: recordsValue)
             return map
         }
@@ -155,190 +147,183 @@ public struct ToolsOzoneModerationGetRecords {
         }
     }
 
-
-
-
-
-
-
-
-
-public enum OutputRecordsUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
-    case toolsOzoneModerationDefsRecordViewDetail(ToolsOzoneModerationDefs.RecordViewDetail)
-    case toolsOzoneModerationDefsRecordViewNotFound(ToolsOzoneModerationDefs.RecordViewNotFound)
-    /// A value whose `$type` this union does not declare. Open unions accept and
-    /// re-encode such values unchanged.
-    case unexpected(ATProtocolValueContainer)
-    public init(_ value: ToolsOzoneModerationDefs.RecordViewDetail) {
-        self = .toolsOzoneModerationDefsRecordViewDetail(value)
-    }
-    public init(_ value: ToolsOzoneModerationDefs.RecordViewNotFound) {
-        self = .toolsOzoneModerationDefsRecordViewNotFound(value)
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: LexiconCodingKey.self)
-        let typeValue = try container.decode(String.self, forKey: "$type")
-
-        switch typeValue {
-        case "tools.ozone.moderation.defs#recordViewDetail":
-            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.RecordViewDetail.self, from: container, decoder: decoder)
+    public enum OutputRecordsUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
+        case toolsOzoneModerationDefsRecordViewDetail(ToolsOzoneModerationDefs.RecordViewDetail)
+        case toolsOzoneModerationDefsRecordViewNotFound(ToolsOzoneModerationDefs.RecordViewNotFound)
+        /// A value whose `$type` this union does not declare. Open unions accept and
+        /// re-encode such values unchanged.
+        case unexpected(ATProtocolUnknown)
+        public init(_ value: ToolsOzoneModerationDefs.RecordViewDetail) {
             self = .toolsOzoneModerationDefsRecordViewDetail(value)
-        case "tools.ozone.moderation.defs#recordViewNotFound":
-            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.RecordViewNotFound.self, from: container, decoder: decoder)
+        }
+
+        public init(_ value: ToolsOzoneModerationDefs.RecordViewNotFound) {
             self = .toolsOzoneModerationDefsRecordViewNotFound(value)
-        default:
-            let unknownValue = try ATProtocolValueContainer(from: decoder)
-            self = .unexpected(unknownValue)
         }
-    }
 
-    public func encode(to encoder: Encoder) throws {
-        switch self {
-        case .toolsOzoneModerationDefsRecordViewDetail(let value):
-            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#recordViewDetail", to: encoder)
-        case .toolsOzoneModerationDefsRecordViewNotFound(let value):
-            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#recordViewNotFound", to: encoder)
-        case .unexpected(let container):
-            try container.encode(to: encoder)
-        }
-    }
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
-    internal enum _NewCodableTypeTag {
-        case toolsOzoneModerationDefsRecordViewDetail
-        case toolsOzoneModerationDefsRecordViewNotFound
-        case _petrelUnknown(String)
-    }
-
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
-    internal struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-        @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-        @inlinable init() {}
-
-        @inlinable
-        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
-            case "tools.ozone.moderation.defs#recordViewDetail": .toolsOzoneModerationDefsRecordViewDetail
-            case "tools.ozone.moderation.defs#recordViewNotFound": .toolsOzoneModerationDefsRecordViewNotFound
-            default: ._petrelUnknown(String(copying: buffer))
+            switch typeValue {
+            case "tools.ozone.moderation.defs#recordViewDetail":
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.RecordViewDetail.self, from: container, decoder: decoder)
+                self = .toolsOzoneModerationDefsRecordViewDetail(value)
+            case "tools.ozone.moderation.defs#recordViewNotFound":
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneModerationDefs.RecordViewNotFound.self, from: container, decoder: decoder)
+                self = .toolsOzoneModerationDefsRecordViewNotFound(value)
+            default:
+                let unknownValue = try ATProtocolUnknown(from: decoder)
+                self = .unexpected(unknownValue)
             }
         }
-    }
 
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputRecordsUnion {
-        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                try d.decodeString(_NewCodableTypeTagVisitor())
-            }) else {
-                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "OutputRecordsUnion: missing '$type'")
+        public func encode(to encoder: Encoder) throws {
+            switch self {
+            case let .toolsOzoneModerationDefsRecordViewDetail(value):
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#recordViewDetail", to: encoder)
+            case let .toolsOzoneModerationDefsRecordViewNotFound(value):
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#recordViewNotFound", to: encoder)
+            case let .unexpected(container):
+                try container.encode(to: encoder)
             }
-            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                switch tag {
-                case .toolsOzoneModerationDefsRecordViewDetail:
-                    return .toolsOzoneModerationDefsRecordViewDetail(
-                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.RecordViewDetail.self, from: &d)
-                    )
-                case .toolsOzoneModerationDefsRecordViewNotFound:
-                    return .toolsOzoneModerationDefsRecordViewNotFound(
-                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.RecordViewNotFound.self, from: &d)
-                    )
-                case ._petrelUnknown:
-                    return .unexpected(try ATProtocolValueContainer.decode(from: &d))
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        enum _NewCodableTypeTag {
+            case toolsOzoneModerationDefsRecordViewDetail
+            case toolsOzoneModerationDefsRecordViewNotFound
+            case _petrelUnknown(String)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
+            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
+            @inlinable init() {}
+
+            @inlinable
+            func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
+                switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+                case "tools.ozone.moderation.defs#recordViewDetail": .toolsOzoneModerationDefsRecordViewDetail
+                case "tools.ozone.moderation.defs#recordViewNotFound": .toolsOzoneModerationDefsRecordViewNotFound
+                default: ._petrelUnknown(String(copying: buffer))
                 }
             }
         }
-    }
 
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
-        switch self {
-        case .toolsOzoneModerationDefsRecordViewDetail(let value):
-            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#recordViewDetail", to: &encoder)
-        case .toolsOzoneModerationDefsRecordViewNotFound(let value):
-            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#recordViewNotFound", to: &encoder)
-        case .unexpected(let container):
-            try container.encode(to: &encoder)
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputRecordsUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "OutputRecordsUnion: missing '$type'")
+                }
+                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .toolsOzoneModerationDefsRecordViewDetail:
+                        return try .toolsOzoneModerationDefsRecordViewDetail(
+                            _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.RecordViewDetail.self, from: &d)
+                        )
+                    case .toolsOzoneModerationDefsRecordViewNotFound:
+                        return try .toolsOzoneModerationDefsRecordViewNotFound(
+                            _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.RecordViewNotFound.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        return try .unexpected(ATProtocolUnknown.decode(from: &d))
+                    }
+                }
+            }
         }
-    }
 
-    public func hash(into hasher: inout Hasher) {
-        switch self {
-        case .toolsOzoneModerationDefsRecordViewDetail(let value):
-            hasher.combine("tools.ozone.moderation.defs#recordViewDetail")
-            hasher.combine(value)
-        case .toolsOzoneModerationDefsRecordViewNotFound(let value):
-            hasher.combine("tools.ozone.moderation.defs#recordViewNotFound")
-            hasher.combine(value)
-        case .unexpected(let container):
-            hasher.combine("unexpected")
-            hasher.combine(container)
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+            switch self {
+            case let .toolsOzoneModerationDefsRecordViewDetail(value):
+                try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#recordViewDetail", to: &encoder)
+            case let .toolsOzoneModerationDefsRecordViewNotFound(value):
+                try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#recordViewNotFound", to: &encoder)
+            case let .unexpected(container):
+                try container.encode(to: &encoder)
+            }
         }
-    }
 
-    public static func == (lhs: OutputRecordsUnion, rhs: OutputRecordsUnion) -> Bool {
-        switch (lhs, rhs) {
-        case (.toolsOzoneModerationDefsRecordViewDetail(let lhsValue),
-              .toolsOzoneModerationDefsRecordViewDetail(let rhsValue)):
-            return lhsValue == rhsValue
-        case (.toolsOzoneModerationDefsRecordViewNotFound(let lhsValue),
-              .toolsOzoneModerationDefsRecordViewNotFound(let rhsValue)):
-            return lhsValue == rhsValue
-        case (.unexpected(let lhsValue), .unexpected(let rhsValue)):
-            return lhsValue == rhsValue
-        default:
-            return false
+        public func hash(into hasher: inout Hasher) {
+            switch self {
+            case let .toolsOzoneModerationDefsRecordViewDetail(value):
+                hasher.combine("tools.ozone.moderation.defs#recordViewDetail")
+                hasher.combine(value)
+            case let .toolsOzoneModerationDefsRecordViewNotFound(value):
+                hasher.combine("tools.ozone.moderation.defs#recordViewNotFound")
+                hasher.combine(value)
+            case let .unexpected(container):
+                hasher.combine("unexpected")
+                hasher.combine(container)
+            }
         }
-    }
-    
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let other = other as? OutputRecordsUnion else { return false }
-        return self == other
-    }
-    
-    // DAG-CBOR encoding with field ordering: `$type` first, then the variant's
-    // own entries in order (see OrderedCBORMap.unionVariant).
-    public func toCBORValue() throws -> Any {
-        switch self {
-        case .toolsOzoneModerationDefsRecordViewDetail(let value):
-            return try OrderedCBORMap.unionVariant(
-                typeIdentifier: "tools.ozone.moderation.defs#recordViewDetail",
-                payload: value.toCBORValue()
-            )
-        case .toolsOzoneModerationDefsRecordViewNotFound(let value):
-            return try OrderedCBORMap.unionVariant(
-                typeIdentifier: "tools.ozone.moderation.defs#recordViewNotFound",
-                payload: value.toCBORValue()
-            )
-        case .unexpected(let container):
-            return try container.toCBORValue()
+
+        public static func == (lhs: OutputRecordsUnion, rhs: OutputRecordsUnion) -> Bool {
+            switch (lhs, rhs) {
+            case let (
+                .toolsOzoneModerationDefsRecordViewDetail(lhsValue),
+                .toolsOzoneModerationDefsRecordViewDetail(rhsValue)
+            ):
+                return lhsValue == rhsValue
+            case let (
+                .toolsOzoneModerationDefsRecordViewNotFound(lhsValue),
+                .toolsOzoneModerationDefsRecordViewNotFound(rhsValue)
+            ):
+                return lhsValue == rhsValue
+            case let (.unexpected(lhsValue), .unexpected(rhsValue)):
+                return lhsValue == rhsValue
+            default:
+                return false
+            }
+        }
+
+        public func isEqual(to other: any ATProtocolValue) -> Bool {
+            guard let other = other as? OutputRecordsUnion else { return false }
+            return self == other
+        }
+
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
+        public func toCBORValue() throws -> Any {
+            switch self {
+            case let .toolsOzoneModerationDefsRecordViewDetail(value):
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#recordViewDetail",
+                    payload: value.toCBORValue()
+                )
+            case let .toolsOzoneModerationDefsRecordViewNotFound(value):
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.moderation.defs#recordViewNotFound",
+                    payload: value.toCBORValue()
+                )
+            case let .unexpected(container):
+                return try container.toCBORValue()
+            }
         }
     }
 }
 
-
-}
-
-
-
-extension ATProtoClient.Tools.Ozone.Moderation {
+public extension ATProtoClient.Tools.Ozone.Moderation {
     // MARK: - getRecords
+
     /// Get details about some records.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func getRecords(input: ToolsOzoneModerationGetRecords.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneModerationGetRecords.Output?) {
+    func getRecords(input: ToolsOzoneModerationGetRecords.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneModerationGetRecords.Output?) {
         let endpoint = "tools.ozone.moderation.getRecords"
 
-        
         let queryItems = input.asQueryItems()
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -353,12 +338,10 @@ extension ATProtoClient.Tools.Ozone.Moderation {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -366,7 +349,6 @@ extension ATProtoClient.Tools.Ozone.Moderation {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneModerationGetRecords.Output
@@ -381,12 +363,8 @@ extension ATProtoClient.Tools.Ozone.Moderation {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneModerationGetRecords.OutputRecordsUnion: PetrelJSONCodable {}

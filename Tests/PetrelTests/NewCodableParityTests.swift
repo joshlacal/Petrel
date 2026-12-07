@@ -90,9 +90,9 @@ struct NewCodableParityTests {
         #expect(decodedByNC == ncPost)
     }
 
-    @Test("ATProtocolValueContainer pure typed fast path, impure rewind, strict floats, $link, $bytes")
-    func valueContainerParity() throws {
-        // 1. Pure core record (decodes as .knownType without allocating intermediate dictionary).
+    @Test("ATProtocolUnknown pure typed fast path, impure rewind, lazy mode, and ATProtoData parity")
+    func unknownAndDataParity() throws {
+        // 1. Pure core record (decodes as single-alloc typed box without allocating intermediate dictionary).
         let purePost = Data(#"""
         {
           "$type": "app.bsky.feed.post",
@@ -100,18 +100,30 @@ struct NewCodableParityTests {
           "createdAt": "2026-04-01T00:00:00Z"
         }
         """#.utf8)
-        let ncPure = try PetrelJSON.decode(ATProtocolValueContainer.self, from: purePost)
+        let ncPure = try PetrelJSON.decode(ATProtocolUnknown.self, from: purePost)
         let fPure = try _PetrelSerializationBackendControl.withFoundationFallback {
-            try PetrelJSON.decode(ATProtocolValueContainer.self, from: purePost)
+            try PetrelJSON.decode(ATProtocolUnknown.self, from: purePost)
         }
         #expect(ncPure == fPure)
-        if case let .knownType(val) = ncPure {
-            #expect(val is AppBskyFeedPost)
-        } else {
-            Issue.record("Expected .knownType(AppBskyFeedPost), got \(ncPure)")
-        }
+        #expect(ncPure.isTyped)
+        #expect(ncPure.decoded(AppBskyFeedPost.self)?.text == "Pure record")
 
-        // 2. Impure record with extra undeclared field (rewinds and keeps extra field).
+        // 2. Lazy mode skips eager hydration across both NewCodable and Foundation backends.
+        let ncLazy = try ATProtoDecoding.withUnknownDecodingMode(.lazy) {
+            try PetrelJSON.decode(ATProtocolUnknown.self, from: purePost)
+        }
+        let fLazy = try ATProtoDecoding.withUnknownDecodingMode(.lazy) {
+            try _PetrelSerializationBackendControl.withFoundationFallback {
+                try PetrelJSON.decode(ATProtocolUnknown.self, from: purePost)
+            }
+        }
+        #expect(ncLazy == fLazy)
+        #expect(!ncLazy.isTyped)
+        #expect(ncLazy.typeIdentifier == AppBskyFeedPost.typeIdentifier)
+        #expect(ncLazy.decoded(AppBskyFeedPost.self) == nil)
+        #expect(try ncLazy.decode(as: AppBskyFeedPost.self).text == "Pure record")
+
+        // 3. Impure record with extra undeclared field (rewinds and keeps extra field).
         let impurePost = Data(#"""
         {
           "text": "Impure record",
@@ -120,13 +132,14 @@ struct NewCodableParityTests {
           "extraCustom": "preserved"
         }
         """#.utf8)
-        let ncImpure = try PetrelJSON.decode(ATProtocolValueContainer.self, from: impurePost)
+        let ncImpure = try PetrelJSON.decode(ATProtocolUnknown.self, from: impurePost)
         let fImpure = try _PetrelSerializationBackendControl.withFoundationFallback {
-            try PetrelJSON.decode(ATProtocolValueContainer.self, from: impurePost)
+            try PetrelJSON.decode(ATProtocolUnknown.self, from: impurePost)
         }
         #expect(ncImpure == fImpure)
+        #expect(ncImpure.decoded(AppBskyFeedPost.self)?.extraFields["extraCustom"] == .string("preserved"))
 
-        // 3. Single-key $link and $bytes.
+        // 4. Single-key $link and $bytes in pure ATProtoData.
         let special = Data(#"""
         {
           "link": { "$link": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku" },
@@ -137,23 +150,20 @@ struct NewCodableParityTests {
           "empty": null
         }
         """#.utf8)
-        let ncSpecial = try PetrelJSON.decode(ATProtocolValueContainer.self, from: special)
+        let ncSpecial = try PetrelJSON.decode(ATProtoData.self, from: special)
         let fSpecial = try _PetrelSerializationBackendControl.withFoundationFallback {
-            try PetrelJSON.decode(ATProtocolValueContainer.self, from: special)
+            try PetrelJSON.decode(ATProtoData.self, from: special)
         }
         #expect(ncSpecial == fSpecial)
 
         // Strict mode must reject fractional floats in untyped containers.
         #expect(throws: DecodingError.self) {
-            _ = try ATProtoDecoding.decodeStrict(ATProtocolValueContainer.self, from: special)
+            _ = try ATProtoDecoding.decodeStrict(ATProtoData.self, from: special)
         }
     }
 
     @Test("Lenient degradation vs strict decoding parity")
     func lenientVsStrictParity() throws {
-        // Invalid `langs` element (number instead of language tag string) in an optional property:
-        // lenient mode degrades the property and keeps malformed raw value in extraFields;
-        // strict mode throws DecodingError.
         let malformedOptional = Data(#"""
         {
           "$type": "app.bsky.feed.post",
@@ -268,6 +278,10 @@ struct NewCodableParityTests {
         let count: Int
     }
 
+    private struct PostTextProjection: Decodable, Equatable, Sendable {
+        let text: String
+    }
+
     private struct OverlayCustomValue: ATProtocolValue, Codable, Equatable, Sendable {
         static let typeIdentifier = "com.example.overlay.note"
         let text: String
@@ -282,9 +296,9 @@ struct NewCodableParityTests {
         }
     }
 
-    @Test("ATProtocolValueContainer.decode(as:) supports .knownType fast path and .unknownType/.object fallback")
-    func valueContainerTypedDecodeHelper() throws {
-        // 1. O(1) .knownType fast path (zero re-decoding)
+    @Test("ATProtocolUnknown.decode(as:) supports O(1) typed fast path, raw fallback, and custom projections")
+    func unknownTypedDecodeHelper() throws {
+        // 1. O(1) typed fast path (zero re-decoding)
         let purePostJSON = Data(#"""
         {
           "$type": "app.bsky.feed.post",
@@ -292,11 +306,15 @@ struct NewCodableParityTests {
           "createdAt": "2026-04-01T00:00:00Z"
         }
         """#.utf8)
-        let pureContainer = try PetrelJSON.decode(ATProtocolValueContainer.self, from: purePostJSON)
-        let post: AppBskyFeedPost = try pureContainer.decode(as: AppBskyFeedPost.self)
+        let pureSlot = try PetrelJSON.decode(ATProtocolUnknown.self, from: purePostJSON)
+        let post: AppBskyFeedPost = try pureSlot.decode(as: AppBskyFeedPost.self)
         #expect(post.text == "Direct fast path")
 
-        // 2. .unknownType fallback decoding without global registry registration
+        // Custom projection Decodable works even when the slot is already eagerly typed.
+        let projection: PostTextProjection = try pureSlot.decode(as: PostTextProjection.self)
+        #expect(projection == PostTextProjection(text: "Direct fast path"))
+
+        // 2. Unregistered `$type` fallback decoding without global registry registration
         let unregisteredJSON = Data(#"""
         {
           "$type": "com.example.unregistered.record",
@@ -304,81 +322,78 @@ struct NewCodableParityTests {
           "count": 7
         }
         """#.utf8)
-        let unknownContainer = try PetrelJSON.decode(ATProtocolValueContainer.self, from: unregisteredJSON)
-        let decodedUnknown = try unknownContainer.decode(as: UnregisteredRecord.self)
+        let unknownSlot = try PetrelJSON.decode(ATProtocolUnknown.self, from: unregisteredJSON)
+        let decodedUnknown = try unknownSlot.decode(as: UnregisteredRecord.self)
         #expect(decodedUnknown == UnregisteredRecord(title: "Hello", count: 7))
 
-        // 3. Plain .object fallback
+        // 3. Plain object without `$type`
         let plainObjectJSON = Data(#"{"title":"Plain","count":9}"#.utf8)
-        let objectContainer = try PetrelJSON.decode(ATProtocolValueContainer.self, from: plainObjectJSON)
-        let decodedObject: UnregisteredRecord = try objectContainer.decode()
+        let objectSlot = try PetrelJSON.decode(ATProtocolUnknown.self, from: plainObjectJSON)
+        let decodedObject: UnregisteredRecord = try objectSlot.decode()
         #expect(decodedObject == UnregisteredRecord(title: "Plain", count: 9))
 
-        // 4. Mismatched type throws DecodingError
+        // 4. Mismatched record type throws DecodingError
         #expect(throws: DecodingError.self) {
-            _ = try pureContainer.decode(as: AppBskyFeedLike.self)
-        }
-        #expect(throws: DecodingError.self) {
-            _ = try ATProtocolValueContainer.decodeError("boom").decode(as: UnregisteredRecord.self)
+            _ = try pureSlot.decode(as: AppBskyFeedLike.self)
         }
     }
 
-    @Test("TypeDecoderFactory static core dispatch stays lock-free across overlay registrations and supports core overrides")
-    func typeDecoderFactoryStaticDispatchAndOverrides() {
-        let factory = ATProtocolValueContainer.TypeDecoderFactory()
+    @Test("ATProtocolUnknown.Registry static core dispatch stays lock-free across overlay registrations and supports core overrides")
+    func registryStaticDispatchAndOverrides() {
+        let registry = ATProtocolUnknown.Registry()
 
         // Core types resolve directly to .core without any entries in overrides.
-        if case let .core(type, verified, pure) = factory.resolve(for: "app.bsky.feed.post") {
+        if case let .core(type, verified, pure) = registry.resolve(for: "app.bsky.feed.post") {
             #expect(type == "app.bsky.feed.post")
             #expect(verified == true)
             #expect(pure == true)
         } else {
             Issue.record("Expected .core resolution for app.bsky.feed.post")
         }
-        #expect(factory.resolve(for: "com.example.does.not.exist") == nil)
+        #expect(registry.resolve(for: "com.example.does.not.exist") == nil)
 
         // Registering an overlay namespace leaves core types on the lock-free .core path.
-        let overlayDecoders = ATProtocolValueContainer.TypeDecoderFactory.typedDecoders(
+        let overlayDecoders = ATProtocolUnknown.Registry.typedDecoders(
             OverlayCustomValue.self,
             label: OverlayCustomValue.typeIdentifier
         )
-        factory.register(
+        registry.register(
             OverlayCustomValue.typeIdentifier,
             registeredType: ObjectIdentifier(OverlayCustomValue.self),
             typeIdentifierMatches: true,
-            decodeTyped: overlayDecoders.decodeTyped,
+            decodeBox: overlayDecoders.decodeBox,
             newCodableBox: overlayDecoders.newCodableBox,
             overlayDecoders.decode
         )
 
-        if case let .override(entry) = factory.resolve(for: OverlayCustomValue.typeIdentifier) {
+        if case let .override(entry) = registry.resolve(for: OverlayCustomValue.typeIdentifier) {
             #expect(entry.isCoreID == false)
             #expect(entry.typeIdentifierVerified == true)
         } else {
             Issue.record("Expected .override resolution for registered overlay type")
         }
-        if case .core = factory.resolve(for: "app.bsky.feed.post") {
+        if case .core = registry.resolve(for: "app.bsky.feed.post") {
             // Expected: non-core overlay registration must NOT push core lookups onto overrides
         } else {
             Issue.record("Expected app.bsky.feed.post to remain on .core path after overlay registration")
         }
 
         // Explicitly overriding a core ID switches that ID to .override while leaving other core IDs on .core.
-        factory.register(
+        registry.register(
             "app.bsky.feed.post",
             registeredType: ObjectIdentifier(OverlayCustomValue.self),
             typeIdentifierMatches: false,
-            decodeTyped: overlayDecoders.decodeTyped,
+            decodeBox: overlayDecoders.decodeBox,
             newCodableBox: overlayDecoders.newCodableBox,
             overlayDecoders.decode
         )
-        if case let .override(entry) = factory.resolve(for: "app.bsky.feed.post") {
+        if case let .override(entry) = registry.resolve(for: "app.bsky.feed.post") {
             #expect(entry.isCoreID == true)
             #expect(entry.typeIdentifierVerified == false)
         } else {
             Issue.record("Expected .override resolution after overriding core ID")
         }
-        if case .core = factory.resolve(for: "app.bsky.feed.like") {
+        if case .core = registry.resolve(for: "app.bsky.feed.like") {
             // Other core IDs still resolve cleanly to .core
         } else {
             Issue.record("Expected unoverridden core ID app.bsky.feed.like to remain .core")

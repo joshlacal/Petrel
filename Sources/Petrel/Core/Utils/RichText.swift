@@ -63,7 +63,7 @@ import Foundation
                         attributedString[range].richText.tagLink = tagFeature.tag
                     case let .unexpected(unexpected):
                         // A feature this SDK does not know: leave the text plain.
-                        LogManager.logDebug("RichText - Unexpected facet feature: \(unexpected.textRepresentation)")
+                        LogManager.logDebug("RichText - Unexpected facet feature: \(unexpected.typeIdentifier ?? "unknown")")
                     }
                 }
             }

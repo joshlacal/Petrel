@@ -69,7 +69,7 @@ final class OzoneOverlayTests: XCTestCase {
         PetrelOzoneLexicons.register()
 
         let json = Data(#"{"$type":"tools.ozone.set.defs#set","name":"blocked-domains","future":true}"#.utf8)
-        let container = try JSONDecoder().decode(ATProtocolValueContainer.self, from: json)
+        let container = try JSONDecoder().decode(ATProtocolUnknown.self, from: json)
         let set = try XCTUnwrap(container.decoded(ToolsOzoneSetDefs.Set.self))
 
         XCTAssertEqual(set.name, "blocked-domains")

@@ -4,17 +4,19 @@ import PetrelCore
 import Synchronization
 import Testing
 
-@Suite("ATProtocolValueContainer typed-first dispatch & bounded-depth guards")
+@Suite("ATProtocolUnknown & ATProtoData layout, parity & bounded-depth guards")
 struct ATProtocolValueContainerTypedFirstTests {
-    @Test("Enum layout fits inline in 24-byte existential buffer")
+    @Test("ATProtoData and ATProtocolUnknown fit inline in 24-byte existential buffer")
     func containerLayoutFitsInline() {
-        #expect(MemoryLayout<ATProtocolValueContainer>.size <= 24)
-        #expect(MemoryLayout<ATProtocolValueContainer>.stride <= 24)
+        #expect(MemoryLayout<ATProtoData>.size <= 24)
+        #expect(MemoryLayout<ATProtoData>.stride <= 24)
+        #expect(MemoryLayout<ATProtocolUnknown>.size <= 24)
+        #expect(MemoryLayout<ATProtocolUnknown>.stride <= 24)
         #expect(MemoryLayout<LexiconCodingKey>.size <= 16)
     }
 
-    @Test("Typed-first matches legacy dynamic decoding across valid, degraded, and adversarial JSON")
-    func differentialEquivalenceWithLegacyDecoder() {
+    @Test("NewCodable and Foundation decoding match across valid, degraded, and adversarial JSON")
+    func differentialEquivalenceAcrossBackends() {
         let validCID = CID.fromDAGCBOR(Data("typed-first-cid".utf8)).string
         let payloads: [String] = [
             // Clean app.bsky.feed.post with facets, langs, reply, images embed
@@ -76,7 +78,7 @@ struct ATProtocolValueContainerTypedFirstTests {
               "tags": "not-an-array"
             }
             """,
-            // Missing required field (`createdAt`) -> demotes cleanly to `.unknownType`
+            // Missing required field (`createdAt`) -> demotes cleanly to raw ATProtoData
             """
             {
               "$type": "app.bsky.feed.post",
@@ -200,11 +202,11 @@ struct ATProtocolValueContainerTypedFirstTests {
 
         for (index, json) in payloads.enumerated() {
             let data = Data(json.utf8)
-            assertMatchesLegacy(data: data, decoder: JSONDecoder(), label: "lenient[\(index)]")
-            assertMatchesLegacy(data: data, decoder: ATProtoDecoding.strictJSONDecoder(), label: "strict[\(index)]")
+            assertBackendsMatch(data: data, strict: false, label: "lenient[\(index)]")
+            assertBackendsMatch(data: data, strict: true, label: "strict[\(index)]")
         }
 
-        // Non-identity keyDecodingStrategy must also match legacy behavior identically.
+        // Non-identity keyDecodingStrategy works cleanly with Foundation JSONDecoder.
         let snakeJSON = Data(
             """
             {
@@ -217,16 +219,13 @@ struct ATProtocolValueContainerTypedFirstTests {
         )
         let snakeDecoder = JSONDecoder()
         snakeDecoder.keyDecodingStrategy = .convertFromSnakeCase
-        assertMatchesLegacy(data: snakeJSON, decoder: snakeDecoder, label: "convertFromSnakeCase")
+        let snakeDecoded = try? snakeDecoder.decode(ATProtocolUnknown.self, from: snakeJSON)
+        #expect(snakeDecoded?.decoded(AppBskyFeedPost.self)?.text == "Snake case strategy")
+        #expect(snakeDecoded?.decoded(AppBskyFeedPost.self)?.extraFields["extraKey"] == .object(["nestedValue": .integer(7)]))
     }
 
     @Test("Depth-63 degraded open-union chains execute in strictly linear O(depth) bounded passes")
     func depth63DegradedOpenUnionChainsAreLinear() {
-        // Swift Testing runs @Test bodies on cooperative worker threads with a 512 KB stack.
-        // In unoptimized `-Onone` Debug builds, 63 nested `app.bsky.feed.post` + `facets[].features[]`
-        // wrappers (~130 nested Foundation JSONDecoder containers) exceed 512 KB of stack frames
-        // on the legacy raw-first baseline. Run the deep-recursion check on an 8 MB thread
-        // (matching main-thread stack size) so both `-Onone` and `-O` builds verify depth 63 cleanly.
         let failures = runOn8MBStack { () -> [String] in
             var failures: [String] = []
             ChainProbeCounter.registerOnce()
@@ -246,34 +245,36 @@ struct ATProtocolValueContainerTypedFirstTests {
                     let chainData = makeInstrumentedChainJSON(depth: depth, degraded: degraded, bottomJSON: leafJSON)
 
                     for strict in [false, true] {
-                        let makeDecoder: () -> JSONDecoder = {
-                            strict ? ATProtoDecoding.strictJSONDecoder() : JSONDecoder()
-                        }
-
-                        let (legacyOutcome, legacyPasses) = ChainProbeCounter.measure {
-                            ATProtocolValueContainer.withLegacyDynamicDecoding {
-                                Result { try makeDecoder().decode(ATProtocolValueContainer.self, from: chainData) }
+                        let (foundationOutcome, foundationPasses) = ChainProbeCounter.measure {
+                            _PetrelSerializationBackendControl.withFoundationFallback {
+                                Result {
+                                    strict
+                                        ? try ATProtoDecoding.decodeStrict(ATProtocolUnknown.self, from: chainData)
+                                        : try PetrelJSON.decode(ATProtocolUnknown.self, from: chainData)
+                                }
                             }
                         }
 
-                        let (typedFirstOutcome, typedFirstPasses) = ChainProbeCounter.measure {
-                            Result { try makeDecoder().decode(ATProtocolValueContainer.self, from: chainData) }
+                        let (ncOutcome, ncPasses) = ChainProbeCounter.measure {
+                            Result {
+                                strict
+                                    ? try ATProtoDecoding.decodeStrict(ATProtocolUnknown.self, from: chainData)
+                                    : try PetrelJSON.decode(ATProtocolUnknown.self, from: chainData)
+                            }
                         }
 
                         if let mismatch = outcomeMismatchMessage(
-                            typedFirstOutcome,
-                            legacyOutcome,
+                            ncOutcome,
+                            foundationOutcome,
                             label: "instrumented depth=\(depth) degraded=\(degraded) strict=\(strict) bottom=\(name)"
                         ) {
                             failures.append(mismatch)
                         }
 
-                        // Without the TypedFirstScope non-nesting guard, depth 63 would perform 2^63 passes.
-                        // With the guard, typed-first executes at most O(depth) passes (<= 2 * depth + 2).
-                        let limit = max(2 * legacyPasses + 2, 2 * depth + 2)
-                        if typedFirstPasses > limit {
+                        let limit = 2 * depth + 2
+                        if foundationPasses > limit || ncPasses > limit {
                             failures.append(
-                                "Expected linear O(depth) passes at depth \(depth), got typedFirst=\(typedFirstPasses) vs legacy=\(legacyPasses)"
+                                "Expected linear O(depth) passes at depth \(depth), got nc=\(ncPasses) foundation=\(foundationPasses)"
                             )
                         }
                     }
@@ -283,18 +284,10 @@ struct ATProtocolValueContainerTypedFirstTests {
             // 2. Real generated `app.bsky.feed.post` nested to depth 63 rotating across `embed`, `labels`, and `facets` open unions
             for (name, leafJSON) in bottoms {
                 let postChainData = makePostOpenUnionChainJSON(depth: depth, bottomJSON: leafJSON)
-                if let mismatch = legacyMismatchMessage(
-                    data: postChainData,
-                    decoder: JSONDecoder(),
-                    label: "post-chain-lenient-\(name)"
-                ) {
+                if let mismatch = backendMismatchMessage(data: postChainData, strict: false, label: "post-chain-lenient-\(name)") {
                     failures.append(mismatch)
                 }
-                if let mismatch = legacyMismatchMessage(
-                    data: postChainData,
-                    decoder: ATProtoDecoding.strictJSONDecoder(),
-                    label: "post-chain-strict-\(name)"
-                ) {
+                if let mismatch = backendMismatchMessage(data: postChainData, strict: true, label: "post-chain-strict-\(name)") {
                     failures.append(mismatch)
                 }
             }
@@ -356,21 +349,29 @@ struct ATProtocolValueContainerTypedFirstTests {
         return box.value!
     }
 
-    private func legacyMismatchMessage(
+    private func backendMismatchMessage(
         data: Data,
-        decoder: @autoclosure () -> JSONDecoder,
+        strict: Bool,
         label: String
     ) -> String? {
-        let legacy = ATProtocolValueContainer.withLegacyDynamicDecoding {
-            Result { try decoder().decode(ATProtocolValueContainer.self, from: data) }
+        let foundation = _PetrelSerializationBackendControl.withFoundationFallback {
+            Result {
+                strict
+                    ? try ATProtoDecoding.decodeStrict(ATProtocolUnknown.self, from: data)
+                    : try PetrelJSON.decode(ATProtocolUnknown.self, from: data)
+            }
         }
-        let current = Result { try decoder().decode(ATProtocolValueContainer.self, from: data) }
-        return outcomeMismatchMessage(current, legacy, label: label)
+        let current = Result {
+            strict
+                ? try ATProtoDecoding.decodeStrict(ATProtocolUnknown.self, from: data)
+                : try PetrelJSON.decode(ATProtocolUnknown.self, from: data)
+        }
+        return outcomeMismatchMessage(current, foundation, label: label)
     }
 
     private func outcomeMismatchMessage(
-        _ lhs: Result<ATProtocolValueContainer, any Error>,
-        _ rhs: Result<ATProtocolValueContainer, any Error>,
+        _ lhs: Result<ATProtocolUnknown, any Error>,
+        _ rhs: Result<ATProtocolUnknown, any Error>,
         label: String
     ) -> String? {
         switch (lhs, rhs) {
@@ -379,34 +380,15 @@ struct ATProtocolValueContainerTypedFirstTests {
         case (.failure, .failure):
             return nil
         case let (.success(a), .failure(bError)):
-            return "Typed-first succeeded (\(a)) where legacy threw (\(bError)) for \(label)"
+            return "NewCodable succeeded (\(a)) where Foundation threw (\(bError)) for \(label)"
         case let (.failure(aError), .success(b)):
-            return "Typed-first threw (\(aError)) where legacy succeeded (\(b)) for \(label)"
+            return "NewCodable threw (\(aError)) where Foundation succeeded (\(b)) for \(label)"
         }
     }
 
-    private func assertMatchesLegacy(data: Data, decoder: @autoclosure () -> JSONDecoder, label: String) {
-        let legacy = ATProtocolValueContainer.withLegacyDynamicDecoding {
-            Result { try decoder().decode(ATProtocolValueContainer.self, from: data) }
-        }
-        let current = Result { try decoder().decode(ATProtocolValueContainer.self, from: data) }
-        assertSameOutcome(current, legacy, label: label)
-    }
-
-    private func assertSameOutcome(
-        _ lhs: Result<ATProtocolValueContainer, any Error>,
-        _ rhs: Result<ATProtocolValueContainer, any Error>,
-        label: String
-    ) {
-        switch (lhs, rhs) {
-        case let (.success(a), .success(b)):
-            #expect(a == b, "Decoded value mismatch for \(label)")
-        case (.failure, .failure):
-            break
-        case let (.success(a), .failure(bError)):
-            Issue.record("Typed-first succeeded (\(a)) where legacy threw (\(bError)) for \(label)")
-        case let (.failure(aError), .success(b)):
-            Issue.record("Typed-first threw (\(aError)) where legacy succeeded (\(b)) for \(label)")
+    private func assertBackendsMatch(data: Data, strict: Bool, label: String) {
+        if let mismatch = backendMismatchMessage(data: data, strict: strict, label: label) {
+            Issue.record(Comment(rawValue: mismatch))
         }
     }
 
@@ -506,7 +488,7 @@ private enum ChainProbeCounter {
         registered.withLock { done in
             guard !done else { return }
             done = true
-            ATProtocolValueContainer.registerDecoder(
+            ATProtocolUnknown.registerDecoder(
                 forType: InstrumentedChainRecord.typeIdentifier,
                 as: InstrumentedChainRecord.self
             )
@@ -526,10 +508,10 @@ private enum ChainProbeCounter {
 }
 
 private enum InstrumentedOpenUnion: ATProtocolCodable, ATProtocolValue {
-    case unexpected(ATProtocolValueContainer)
+    case unexpected(ATProtocolUnknown)
 
     init(from decoder: Decoder) throws {
-        let value = try ATProtocolValueContainer(from: decoder)
+        let value = try ATProtocolUnknown(from: decoder)
         self = .unexpected(value)
     }
 
@@ -558,7 +540,7 @@ private struct InstrumentedChainRecord: ATProtocolCodable, ATProtocolValue {
 
     let count: Int?
     let child: InstrumentedOpenUnion?
-    let extraFields: [String: ATProtocolValueContainer]
+    let extraFields: [String: ATProtoData]
 
     init(from decoder: Decoder) throws {
         ChainProbeCounter.recordDecode()
@@ -579,7 +561,7 @@ private struct InstrumentedChainRecord: ATProtocolCodable, ATProtocolValue {
             child = nil
             malformed.insert("child")
         }
-        extraFields = try ATProtocolValueContainer._decodeExtraFields(
+        extraFields = try ATProtoData._decodeExtraFields(
             from: container,
             knownKeys: ["$type", "count", "child"],
             keepingMalformed: malformed
@@ -596,7 +578,7 @@ private struct InstrumentedChainRecord: ATProtocolCodable, ATProtocolValue {
             try container.encode(child, forKey: "child")
         }
         if !extraFields.isEmpty {
-            try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder) { key in
+            try ATProtoData.encodeExtraFields(extraFields, to: encoder) { key in
                 switch key {
                 case "$type": return true
                 case "count": return count != nil
@@ -624,7 +606,7 @@ private struct InstrumentedChainRecord: ATProtocolCodable, ATProtocolValue {
         if extraFields.isEmpty {
             return map
         }
-        return try ATProtocolValueContainer.addingExtraFields(extraFields, to: map) { key in
+        return try ATProtoData.addingExtraFields(extraFields, to: map) { key in
             switch key {
             case "$type": return true
             case "count": return count != nil

@@ -2,30 +2,25 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.inbox.ackPushNotifications
 
 public struct ToolsOzoneInboxAckPushNotifications {
-
     public static let typeIdentifier = "tools.ozone.inbox.ackPushNotifications"
 
-
-
-
-        public struct Item: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-            public static let typeIdentifier = "tools.ozone.inbox.ackPushNotifications#item"
+    public struct Item: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "tools.ozone.inbox.ackPushNotifications#item"
 
         public let id: Int
         public let leaseToken: String
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
             id: Int,
             leaseToken: String,
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.id = id
             self.leaseToken = leaseToken
@@ -34,10 +29,10 @@ public struct ToolsOzoneInboxAckPushNotifications {
         }
 
         @usableFromInline
-        internal init(
+        init(
             id: Int,
             leaseToken: String,
-            extraFields: [String: ATProtocolValueContainer],
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.id = id
@@ -68,10 +63,10 @@ public struct ToolsOzoneInboxAckPushNotifications {
             strict _: Bool,
             hidingTypeTag: Bool
         ) throws {
-            self.id = try container.decode(Int.self, forKey: "id")
-            self.leaseToken = try container.decode(String.self, forKey: "leaseToken")
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            id = try container.decode(Int.self, forKey: "id")
+            leaseToken = try container.decode(String.self, forKey: "leaseToken")
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -80,10 +75,10 @@ public struct ToolsOzoneInboxAckPushNotifications {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.id, forKey: .id)
-            try container.encode(self.leaseToken, forKey: .leaseToken)
+            try container.encode(id, forKey: .id)
+            try container.encode(leaseToken, forKey: .leaseToken)
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder)
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -92,7 +87,7 @@ public struct ToolsOzoneInboxAckPushNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case id
             case leaseToken
             case _petrelDollarType
@@ -129,7 +124,7 @@ public struct ToolsOzoneInboxAckPushNotifications {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_id: Int?
                 var _nc_leaseToken: String?
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -152,7 +147,7 @@ public struct ToolsOzoneInboxAckPushNotifications {
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -198,8 +193,8 @@ public struct ToolsOzoneInboxAckPushNotifications {
         }
 
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(self.id)
-            hasher.combine(self.leaseToken)
+            hasher.combine(id)
+            hasher.combine(leaseToken)
             hasher.combine(extraFields)
         }
 
@@ -220,14 +215,14 @@ public struct ToolsOzoneInboxAckPushNotifications {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let idValue = try self.id.toCBORValue()
+            let idValue = try id.toCBORValue()
             map.append(key: "id", value: idValue)
-            let leaseTokenValue = try self.leaseToken.toCBORValue()
+            let leaseTokenValue = try leaseToken.toCBORValue()
             map.append(key: "leaseToken", value: leaseTokenValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "id", "leaseToken"]
@@ -237,10 +232,9 @@ public struct ToolsOzoneInboxAckPushNotifications {
             case id
             case leaseToken
         }
-        }
+    }
 
-public struct Input: ATProtocolCodable, _LexiconObjectCodable {
-
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let items: [Item]
 
         public init(
@@ -271,7 +265,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.items = try container.decode([Item].self, forKey: "items")
+            items = try container.decode([Item].self, forKey: "items")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -280,12 +274,12 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.items, forKey: .items)
+            try container.encode(items, forKey: .items)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case items
             case _petrelDollarType
             case _petrelUnknown
@@ -359,7 +353,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let itemsValue = try self.items.toCBORValue()
+            let itemsValue = try items.toCBORValue()
             map.append(key: "items", value: itemsValue)
             return map
         }
@@ -370,7 +364,6 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let acknowledged: [Int]
 
         public init(
@@ -401,7 +394,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.acknowledged = try container.decode(_LexiconIntArray.self, forKey: "acknowledged").values
+            acknowledged = try container.decode(_LexiconIntArray.self, forKey: "acknowledged").values
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -410,12 +403,12 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.acknowledged, forKey: .acknowledged)
+            try container.encode(acknowledged, forKey: .acknowledged)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case acknowledged
             case _petrelDollarType
             case _petrelUnknown
@@ -489,7 +482,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let acknowledgedValue = try self.acknowledged.toCBORValue()
+            let acknowledgedValue = try acknowledged.toCBORValue()
             map.append(key: "acknowledged", value: acknowledgedValue)
             return map
         }
@@ -498,43 +491,31 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             case acknowledged
         }
     }
-
-
-
-
-
-
-
-
 }
 
-extension ATProtoClient.Tools.Ozone.Inbox {
+public extension ATProtoClient.Tools.Ozone.Inbox {
     // MARK: - ackPushNotifications
+
     /// Calls `tools.ozone.inbox.ackPushNotifications`.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func ackPushNotifications(
-        
+    func ackPushNotifications(
         input: ToolsOzoneInboxAckPushNotifications.Input
-        
+
     ) async throws -> (responseCode: Int, data: ToolsOzoneInboxAckPushNotifications.Output?) {
         let endpoint = "tools.ozone.inbox.ackPushNotifications"
-        
-        var headers: [String: String] = [:]
-        
-        headers["Content-Type"] = "application/json"
-        
-        
-        
-        headers["Accept"] = "application/json"
-        
 
-        
+        var headers: [String: String] = [:]
+
+        headers["Content-Type"] = "application/json"
+
+        headers["Accept"] = "application/json"
+
         let requestData: Data?
-        
+
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
@@ -542,11 +523,9 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         } else {
             requestData = try JSONEncoder().encode(input)
         }
-        
-        
-        
+
         let queryItems: [URLQueryItem]? = nil
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -561,12 +540,10 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -574,7 +551,6 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneInboxAckPushNotifications.Output
@@ -589,11 +565,8 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneInboxAckPushNotifications.Input: _LexiconObjectNewCodable {}

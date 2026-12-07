@@ -2,33 +2,25 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.inbox.getPushPreference
 
 public struct ToolsOzoneInboxGetPushPreference {
-
     public static let typeIdentifier = "tools.ozone.inbox.getPushPreference"
-
-
-
 
     public struct Parameters: Parametrizable {
         public let recipientDid: DID
         public let category: ParametersCategory
-        
+
         public init(
-            recipientDid: DID, 
+            recipientDid: DID,
             category: ParametersCategory
-            ) {
+        ) {
             self.recipientDid = recipientDid
             self.category = category
-            
         }
     }
 
-
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let enabled: Bool
 
         public init(
@@ -59,7 +51,7 @@ public struct ToolsOzoneInboxGetPushPreference {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.enabled = try container.decode(Bool.self, forKey: "enabled")
+            enabled = try container.decode(Bool.self, forKey: "enabled")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -68,12 +60,12 @@ public struct ToolsOzoneInboxGetPushPreference {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.enabled, forKey: .enabled)
+            try container.encode(enabled, forKey: .enabled)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case enabled
             case _petrelDollarType
             case _petrelUnknown
@@ -147,7 +139,7 @@ public struct ToolsOzoneInboxGetPushPreference {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let enabledValue = try self.enabled.toCBORValue()
+            let enabledValue = try enabled.toCBORValue()
             map.append(key: "enabled", value: enabledValue)
             return map
         }
@@ -157,107 +149,97 @@ public struct ToolsOzoneInboxGetPushPreference {
         }
     }
 
+    /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
+    /// before this build knows it: such a value decodes as `.unknown` and is written back
+    /// unchanged, instead of failing the object that holds it.
+    public enum ParametersCategory: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+        case value_reports
+        case value_account
+        case value_labels
+        /// A value this build does not know (a newer peer added it), kept verbatim.
+        case unknown(String)
 
-
-
-
-
-
-/// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
-/// before this build knows it: such a value decodes as `.unknown` and is written back
-/// unchanged, instead of failing the object that holds it.
-public enum ParametersCategory: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
-    case value_reports
-    case value_account
-    case value_labels
-    /// A value this build does not know (a newer peer added it), kept verbatim.
-    case unknown(String)
-
-    /// Never returns `nil`: a value this build does not know is `.unknown`. The
-    /// initializer stays failable to keep the shape of `RawRepresentable`.
-    public init?(rawValue: String) {
-        self = Self.parse(rawValue)
-    }
-
-    public var rawValue: String {
-        switch self {
-        case .value_reports: return "reports"
-        case .value_account: return "account"
-        case .value_labels: return "labels"
-        case let .unknown(value): return value
+        /// Never returns `nil`: a value this build does not know is `.unknown`. The
+        /// initializer stays failable to keep the shape of `RawRepresentable`.
+        public init?(rawValue: String) {
+            self = Self.parse(rawValue)
         }
-    }
 
-    @usableFromInline
-    internal static func parse(_ value: String) -> Self {
-        switch value {
-        case "reports": return .value_reports
-        case "account": return .value_account
-        case "labels": return .value_labels
-        default: return .unknown(value)
+        public var rawValue: String {
+            switch self {
+            case .value_reports: return "reports"
+            case .value_account: return "account"
+            case .value_labels: return "labels"
+            case let .unknown(value): return value
+            }
         }
-    }
 
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        self = try Self.parse(container.decode(String.self))
-    }
+        @usableFromInline
+        static func parse(_ value: String) -> Self {
+            switch value {
+            case "reports": return .value_reports
+            case "account": return .value_account
+            case "labels": return .value_labels
+            default: return .unknown(value)
+            }
+        }
 
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        try container.encode(rawValue)
-    }
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            self = try Self.parse(container.decode(String.self))
+        }
 
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ParametersCategory {
-        Self.parse(try decoder.decode(String.self))
-    }
+        public func encode(to encoder: Encoder) throws {
+            var container = encoder.singleValueContainer()
+            try container.encode(rawValue)
+        }
 
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
-        try encoder.encodeString(rawValue)
-    }
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ParametersCategory {
+            try parse(decoder.decode(String.self))
+        }
 
-    /// Values are equal when their wire strings are, so `.unknown` holding a known
-    /// value equals that value's case.
-    public static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.rawValue == rhs.rawValue
-    }
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+            try encoder.encodeString(rawValue)
+        }
 
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(rawValue)
-    }
+        /// Values are equal when their wire strings are, so `.unknown` holding a known
+        /// value equals that value's case.
+        public static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.rawValue == rhs.rawValue
+        }
 
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let otherValue = other as? ParametersCategory else { return false }
-        return self == otherValue
-    }
+        public func hash(into hasher: inout Hasher) {
+            hasher.combine(rawValue)
+        }
 
-    public func toCBORValue() throws -> Any {
-        return rawValue
+        public func isEqual(to other: any ATProtocolValue) -> Bool {
+            guard let otherValue = other as? ParametersCategory else { return false }
+            return self == otherValue
+        }
+
+        public func toCBORValue() throws -> Any {
+            return rawValue
+        }
     }
 }
 
-
-}
-
-
-
-extension ATProtoClient.Tools.Ozone.Inbox {
+public extension ATProtoClient.Tools.Ozone.Inbox {
     // MARK: - getPushPreference
+
     /// Calls `tools.ozone.inbox.getPushPreference`.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func getPushPreference(input: ToolsOzoneInboxGetPushPreference.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneInboxGetPushPreference.Output?) {
+    func getPushPreference(input: ToolsOzoneInboxGetPushPreference.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneInboxGetPushPreference.Output?) {
         let endpoint = "tools.ozone.inbox.getPushPreference"
 
-        
         let queryItems = input.asQueryItems()
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -272,12 +254,10 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -285,7 +265,6 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneInboxGetPushPreference.Output
@@ -300,12 +279,8 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneInboxGetPushPreference.ParametersCategory: PetrelJSONCodable {}

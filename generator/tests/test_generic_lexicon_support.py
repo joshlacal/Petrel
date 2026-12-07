@@ -238,7 +238,7 @@ class UnionTests(unittest.TestCase):
         closed_union = generated[generated.index("public enum ComExampleThingClosedUnion"):]
         closed_union = closed_union[: closed_union.index("\n}\n")]
 
-        self.assertIn("case unexpected(ATProtocolValueContainer)", open_union)
+        self.assertIn("case unexpected(ATProtocolUnknown)", open_union)
         self.assertIn("self = .unexpected(unknownValue)", open_union)
         self.assertNotIn("unexpected", closed_union)
         self.assertIn("is not a member of this closed union", closed_union)
@@ -311,7 +311,7 @@ class ObjectShapeTests(unittest.TestCase):
         self.assertIn("public struct ViewMetaOrigin: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {", generated)
         self.assertIn("public struct ViewParts: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {", generated)
         # No declared properties: an open dictionary, not an empty struct.
-        self.assertIn("public let bag: [String: ATProtocolValueContainer]?", generated)
+        self.assertIn("public let bag: [String: ATProtoData]?", generated)
         # An inline object has no name, so it has no static `typeIdentifier` constant.
         meta = generated[generated.index("public struct ViewMeta:"):]
         meta = meta[: meta.index("private enum CodingKeys")]
@@ -326,15 +326,15 @@ class ObjectShapeTests(unittest.TestCase):
                 "detail": object_def({"more": {"type": "string"}}),
             },
         )
-        self.assertEqual(generated.count("public let extraFields: [String: ATProtocolValueContainer]"), 2)
+        self.assertEqual(generated.count("public let extraFields: [String: ATProtoData]"), 2)
         # The record has no optional field; `detail` has one, so it also keeps a malformed
         # value of it (r-5) and lets a set property win over an extra field of its name.
-        self.assertEqual(generated.count("ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)"), 1)
-        self.assertEqual(generated.count("ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)"), 1)
-        self.assertEqual(generated.count("ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)"), 1)
-        self.assertEqual(generated.count("ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))"), 1)
-        self.assertEqual(generated.count("ATProtocolValueContainer.addingExtraFields(extraFields, to: map)"), 1)
-        self.assertEqual(generated.count("ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:))"), 1)
+        self.assertEqual(generated.count("ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)"), 1)
+        self.assertEqual(generated.count("ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)"), 1)
+        self.assertEqual(generated.count("ATProtoData.encodeExtraFields(extraFields, to: encoder)"), 1)
+        self.assertEqual(generated.count("ATProtoData.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))"), 1)
+        self.assertEqual(generated.count("ATProtoData.addingExtraFields(extraFields, to: map)"), 1)
+        self.assertEqual(generated.count("ATProtoData.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:))"), 1)
         self.assertIn('private static let knownFieldKeys: Swift.Set<String> = ["$type", "text"]', generated)
         self.assertIn("hasher.combine(extraFields)", generated)
         self.assertIn("return lhs.extraFields == rhs.extraFields", generated)
@@ -353,7 +353,7 @@ class ObjectShapeTests(unittest.TestCase):
     def test_a_declared_property_named_extraFields_wins_the_name(self):
         generated = render("com.example.thing", {"main": object_def({"extraFields": {"type": "string"}})})
         self.assertIn("public let extraFields: String?", generated)
-        self.assertIn("public let undeclaredFields: [String: ATProtocolValueContainer]", generated)
+        self.assertIn("public let undeclaredFields: [String: ATProtoData]", generated)
 
     def test_record_writes_its_type_and_a_named_object_does_not(self):
         """lex-22: data reached through a plain ref should not carry `$type`."""
@@ -419,7 +419,7 @@ class ObjectShapeTests(unittest.TestCase):
 
     def test_unknown_named_didDoc_is_untyped_unless_the_manifest_overrides_it(self):
         defs = {"main": {"type": "query", "output": {"encoding": "application/json", "schema": object_def({"didDoc": {"type": "unknown"}})}}}
-        self.assertIn("public let didDoc: ATProtocolValueContainer?", render("com.example.getSession", defs))
+        self.assertIn("public let didDoc: ATProtocolUnknown?", render("com.example.getSession", defs))
         overridden = render(
             "com.example.getSession", defs, property_type_overrides={"Output.didDoc": "DIDDocument"},
         )

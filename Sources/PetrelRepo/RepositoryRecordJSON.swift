@@ -83,14 +83,12 @@ public extension PublicRecordValue {
         )
     }
 
-    /// Converts the plain data-model cases of Petrel's generic value
-    /// container. Typed (`knownType`) and error cases are not data-model
-    /// values and are refused.
-    internal init(dataModel container: ATProtocolValueContainer) throws {
-        switch container {
+    /// Converts a pure ``ATProtoData`` data-model value (rejecting lenient-only floats).
+    internal init(dataModel data: ATProtoData) throws {
+        switch data {
         case .null: self = .null
         case let .bool(value): self = .bool(value)
-        case let .number(value): self = .integer(value)
+        case let .integer(value): self = .integer(value)
         case let .string(value): self = .string(value)
         case let .bytes(value): self = .bytes(value.data)
         case let .link(value): self = .link(value.cid)
@@ -98,7 +96,7 @@ public extension PublicRecordValue {
             self = .array(try values.map { try PublicRecordValue(dataModel: $0) })
         case let .object(fields):
             self = .object(try fields.mapValues { try PublicRecordValue(dataModel: $0) })
-        default:
+        case .float:
             throw RepositoryMSTValidationError.invalidRecordBlock
         }
     }

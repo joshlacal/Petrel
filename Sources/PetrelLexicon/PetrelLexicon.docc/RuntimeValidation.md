@@ -192,7 +192,7 @@ func canonicalForm() throws {
 ## Validate what Petrel's typed API produces
 
 Any `Encodable` value converts to a ``LexValue``, including Petrel's generated
-record types and `ATProtocolValueContainer`. The conversion goes through the
+record types, `ATProtocolUnknown`, and `ATProtoData`. The conversion goes through the
 strict parser, so a typed value is held to the same rules as wire data.
 
 <!-- compile-example: lexicon-typed-record -->

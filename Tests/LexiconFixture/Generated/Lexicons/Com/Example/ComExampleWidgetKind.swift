@@ -2,30 +2,25 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: com.example.widget.kind
 
 /// A lexicon whose main definition is a string.
 public struct ComExampleWidgetKind {
-
     public static let typeIdentifier = "com.example.widget.kind"
 
-
-
-
-        /// A sibling of a non-object main.
-        public struct Detail: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-            public static let typeIdentifier = "com.example.widget.kind#detail"
+    /// A sibling of a non-object main.
+    public struct Detail: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "com.example.widget.kind#detail"
 
         public let note: String?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
             note: String? = nil,
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.note = note
             self.extraFields = extraFields
@@ -33,9 +28,9 @@ public struct ComExampleWidgetKind {
         }
 
         @usableFromInline
-        internal init(
+        init(
             note: String?,
-            extraFields: [String: ATProtocolValueContainer],
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.note = note
@@ -67,15 +62,15 @@ public struct ComExampleWidgetKind {
         ) throws {
             var malformedFields: Swift.Set<String> = []
             do {
-                self.note = try container.decodeIfPresent(String.self, forKey: "note", rejectingNull: strict)
+                note = try container.decodeIfPresent(String.self, forKey: "note", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("note", error)
-                self.note = nil
+                note = nil
                 malformedFields.insert("note")
             }
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -84,11 +79,11 @@ public struct ComExampleWidgetKind {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = self.note {
+            if let value = note {
                 try container.encode(value, forKey: .note)
             }
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -97,7 +92,7 @@ public struct ComExampleWidgetKind {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case note
             case _petrelDollarType
             case _petrelUnknown(String)
@@ -131,7 +126,7 @@ public struct ComExampleWidgetKind {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_note: String?
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -155,11 +150,13 @@ public struct ComExampleWidgetKind {
                                 _nc_note = val
                                 _ncExtraFields.removeValue(forKey: "note")
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("note", err)
                                 _nc_note = nil
                                 if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtocolValueContainer.decode(from: &d)
+                                    try ATProtoData.decode(from: &d)
                                 }) {
                                     _ncExtraFields["note"] = raw
                                 } else {
@@ -179,7 +176,7 @@ public struct ComExampleWidgetKind {
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -203,7 +200,9 @@ public struct ComExampleWidgetKind {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) { continue }
+                        if hasValue(forField: key) {
+                            continue
+                        }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -214,7 +213,7 @@ public struct ComExampleWidgetKind {
         }
 
         public func hash(into hasher: inout Hasher) {
-            if let value = self.note {
+            if let value = note {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -236,14 +235,14 @@ public struct ComExampleWidgetKind {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            if let value = self.note {
+            if let value = note {
                 let noteValue = try value.toCBORValue()
                 map.append(key: "note", value: noteValue)
             }
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "note"]
@@ -251,9 +250,9 @@ public struct ComExampleWidgetKind {
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
         @usableFromInline
-        internal func hasValue(forField name: String) -> Bool {
+        func hasValue(forField name: String) -> Bool {
             switch name {
-            case "note": return self.note != nil
+            case "note": return note != nil
             default: return false
             }
         }
@@ -262,77 +261,63 @@ public struct ComExampleWidgetKind {
             case typeIdentifier = "$type"
             case note
         }
+    }
+
+    public struct Main: Codable, ATProtocolCodable, ATProtocolValue {
+        public let rawValue: String
+
+        /// Predefined constants
+        ///
+        public static let simple = Main(rawValue: "simple")
+        ///
+        public static let complex = Main(rawValue: "complex")
+
+        public init(rawValue: String) {
+            self.rawValue = rawValue
         }
 
-
-
-
-
-
-
-
-
-public struct Main: Codable, ATProtocolCodable, ATProtocolValue {
-            public let rawValue: String
-            
-            // Predefined constants
-            // 
-            public static let simple = Main(rawValue: "simple")
-            // 
-            public static let complex = Main(rawValue: "complex")
-            
-            public init(rawValue: String) {
-                self.rawValue = rawValue
-            }
-            
-            public init(from decoder: Decoder) throws {
-                let container = try decoder.singleValueContainer()
-                rawValue = try container.decode(String.self)
-            }
-            
-            public func encode(to encoder: Encoder) throws {
-                var container = encoder.singleValueContainer()
-                try container.encode(rawValue)
-            }
-
-            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-            @inlinable
-            public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Main {
-                Main(rawValue: try decoder.decode(String.self))
-            }
-
-            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-            @inlinable
-            public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
-                try encoder.encodeString(rawValue)
-            }
-            
-            public func isEqual(to other: any ATProtocolValue) -> Bool {
-                guard let otherValue = other as? Main else { return false }
-                return self.rawValue == otherValue.rawValue
-            }
-            
-            // DAGCBOR encoding with field ordering
-            public func toCBORValue() throws -> Any {
-                // For string-based enum types, we return the raw string value directly
-                return rawValue
-            }
-            
-            // Provide allCases-like functionality
-            public static var predefinedValues: [Main] {
-                return [
-                    .simple,
-                    .complex,
-                ]
-            }
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            rawValue = try container.decode(String.self)
         }
 
+        public func encode(to encoder: Encoder) throws {
+            var container = encoder.singleValueContainer()
+            try container.encode(rawValue)
+        }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Main {
+            try Main(rawValue: decoder.decode(String.self))
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+            try encoder.encodeString(rawValue)
+        }
+
+        public func isEqual(to other: any ATProtocolValue) -> Bool {
+            guard let otherValue = other as? Main else { return false }
+            return rawValue == otherValue.rawValue
+        }
+
+        /// DAGCBOR encoding with field ordering
+        public func toCBORValue() throws -> Any {
+            // For string-based enum types, we return the raw string value directly
+            return rawValue
+        }
+
+        /// Provide allCases-like functionality
+        public static var predefinedValues: [Main] {
+            return [
+                .simple,
+                .complex,
+            ]
+        }
+    }
 }
-
-
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComExampleWidgetKind.Main: PetrelJSONCodable {}

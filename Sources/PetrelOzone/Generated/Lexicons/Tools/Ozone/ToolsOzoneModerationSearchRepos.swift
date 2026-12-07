@@ -2,40 +2,32 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.moderation.searchRepos
 
 /// Find repositories based on a search term.
 public struct ToolsOzoneModerationSearchRepos {
-
     public static let typeIdentifier = "tools.ozone.moderation.searchRepos"
-
-
-
 
     public struct Parameters: Parametrizable {
         public let term: String?
         public let q: String?
         public let limit: Int?
         public let cursor: String?
-        
+
         public init(
-            term: String? = nil, 
-            q: String? = nil, 
-            limit: Int? = 50, 
+            term: String? = nil,
+            q: String? = nil,
+            limit: Int? = 50,
             cursor: String? = nil
-            ) {
+        ) {
             self.term = term
             self.q = q
             self.limit = limit
             self.cursor = cursor
-            
         }
     }
 
-
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let cursor: String?
         public let repos: [ToolsOzoneModerationDefs.RepoView]
 
@@ -70,13 +62,13 @@ public struct ToolsOzoneModerationSearchRepos {
             hidingTypeTag _: Bool
         ) throws {
             do {
-                self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
-                self.cursor = nil
+                cursor = nil
             }
-            self.repos = try container.decode([ToolsOzoneModerationDefs.RepoView].self, forKey: "repos")
+            repos = try container.decode([ToolsOzoneModerationDefs.RepoView].self, forKey: "repos")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -85,15 +77,15 @@ public struct ToolsOzoneModerationSearchRepos {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = self.cursor {
+            if let value = cursor {
                 try container.encode(value, forKey: .cursor)
             }
-            try container.encode(self.repos, forKey: .repos)
+            try container.encode(repos, forKey: .repos)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case cursor
             case repos
             case _petrelDollarType
@@ -152,7 +144,9 @@ public struct ToolsOzoneModerationSearchRepos {
                             case let .success(val):
                                 _nc_cursor = val
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
                                 _nc_cursor = nil
                             }
@@ -197,11 +191,11 @@ public struct ToolsOzoneModerationSearchRepos {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            if let value = self.cursor {
+            if let value = cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
-            let reposValue = try self.repos.toCBORValue()
+            let reposValue = try repos.toCBORValue()
             map.append(key: "repos", value: reposValue)
             return map
         }
@@ -211,31 +205,21 @@ public struct ToolsOzoneModerationSearchRepos {
             case repos
         }
     }
-
-
-
-
-
-
-
-
 }
 
-
-
-extension ATProtoClient.Tools.Ozone.Moderation {
+public extension ATProtoClient.Tools.Ozone.Moderation {
     // MARK: - searchRepos
+
     /// Find repositories based on a search term.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func searchRepos(input: ToolsOzoneModerationSearchRepos.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneModerationSearchRepos.Output?) {
+    func searchRepos(input: ToolsOzoneModerationSearchRepos.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneModerationSearchRepos.Output?) {
         let endpoint = "tools.ozone.moderation.searchRepos"
 
-        
         let queryItems = input.asQueryItems()
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -250,12 +234,10 @@ extension ATProtoClient.Tools.Ozone.Moderation {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -263,7 +245,6 @@ extension ATProtoClient.Tools.Ozone.Moderation {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneModerationSearchRepos.Output
@@ -278,11 +259,8 @@ extension ATProtoClient.Tools.Ozone.Moderation {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 extension ToolsOzoneModerationSearchRepos.Parameters: XRPCCursorPaginatedParameters {
     public func withCursor(_ cursor: String?) -> Self {
@@ -291,8 +269,6 @@ extension ToolsOzoneModerationSearchRepos.Parameters: XRPCCursorPaginatedParamet
 }
 
 extension ToolsOzoneModerationSearchRepos.Output: XRPCCursorPaginatedOutput {}
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneModerationSearchRepos.Output: _LexiconObjectNewCodable {}

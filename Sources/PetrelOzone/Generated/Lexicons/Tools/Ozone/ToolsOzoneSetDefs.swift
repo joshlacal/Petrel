@@ -2,30 +2,25 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.set.defs
 
 public struct ToolsOzoneSetDefs {
-
     public static let typeIdentifier = "tools.ozone.set.defs"
 
-
-
-
-        public struct Set: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-            public static let typeIdentifier = "tools.ozone.set.defs#set"
+    public struct Set: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "tools.ozone.set.defs#set"
 
         public let name: String
         public let description: String?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
             name: String,
             description: String? = nil,
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.name = name
             self.description = description
@@ -34,10 +29,10 @@ public struct ToolsOzoneSetDefs {
         }
 
         @usableFromInline
-        internal init(
+        init(
             name: String,
             description: String?,
-            extraFields: [String: ATProtocolValueContainer],
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.name = name
@@ -69,17 +64,17 @@ public struct ToolsOzoneSetDefs {
             hidingTypeTag: Bool
         ) throws {
             var malformedFields: Swift.Set<String> = []
-            self.name = try container.decode(String.self, forKey: "name")
+            name = try container.decode(String.self, forKey: "name")
             do {
-                self.description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
+                description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("description", error)
-                self.description = nil
+                description = nil
                 malformedFields.insert("description")
             }
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -88,12 +83,12 @@ public struct ToolsOzoneSetDefs {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.name, forKey: .name)
-            if let value = self.description {
+            try container.encode(name, forKey: .name)
+            if let value = description {
                 try container.encode(value, forKey: .description)
             }
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -102,7 +97,7 @@ public struct ToolsOzoneSetDefs {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case name
             case description
             case _petrelDollarType
@@ -140,7 +135,7 @@ public struct ToolsOzoneSetDefs {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_name: String?
                 var _nc_description: String?
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -166,11 +161,13 @@ public struct ToolsOzoneSetDefs {
                                 _nc_description = val
                                 _ncExtraFields.removeValue(forKey: "description")
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("description", err)
                                 _nc_description = nil
                                 if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtocolValueContainer.decode(from: &d)
+                                    try ATProtoData.decode(from: &d)
                                 }) {
                                     _ncExtraFields["description"] = raw
                                 } else {
@@ -190,7 +187,7 @@ public struct ToolsOzoneSetDefs {
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -222,7 +219,9 @@ public struct ToolsOzoneSetDefs {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) { continue }
+                        if hasValue(forField: key) {
+                            continue
+                        }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -233,8 +232,8 @@ public struct ToolsOzoneSetDefs {
         }
 
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(self.name)
-            if let value = self.description {
+            hasher.combine(name)
+            if let value = description {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -259,16 +258,16 @@ public struct ToolsOzoneSetDefs {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let nameValue = try self.name.toCBORValue()
+            let nameValue = try name.toCBORValue()
             map.append(key: "name", value: nameValue)
-            if let value = self.description {
+            if let value = description {
                 let descriptionValue = try value.toCBORValue()
                 map.append(key: "description", value: descriptionValue)
             }
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "name", "description"]
@@ -276,10 +275,10 @@ public struct ToolsOzoneSetDefs {
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
         @usableFromInline
-        internal func hasValue(forField name: String) -> Bool {
+        func hasValue(forField name: String) -> Bool {
             switch name {
             case "name": return true
-            case "description": return self.description != nil
+            case "description": return description != nil
             default: return false
             }
         }
@@ -289,9 +288,10 @@ public struct ToolsOzoneSetDefs {
             case name
             case description
         }
-        }
-        public struct SetView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-            public static let typeIdentifier = "tools.ozone.set.defs#setView"
+    }
+
+    public struct SetView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "tools.ozone.set.defs#setView"
 
         public let name: String
         public let description: String?
@@ -300,8 +300,8 @@ public struct ToolsOzoneSetDefs {
         public let updatedAt: ATProtocolDate
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
             name: String,
@@ -309,7 +309,7 @@ public struct ToolsOzoneSetDefs {
             setSize: Int,
             createdAt: ATProtocolDate,
             updatedAt: ATProtocolDate,
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.name = name
             self.description = description
@@ -321,13 +321,13 @@ public struct ToolsOzoneSetDefs {
         }
 
         @usableFromInline
-        internal init(
+        init(
             name: String,
             description: String?,
             setSize: Int,
             createdAt: ATProtocolDate,
             updatedAt: ATProtocolDate,
-            extraFields: [String: ATProtocolValueContainer],
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.name = name
@@ -362,20 +362,20 @@ public struct ToolsOzoneSetDefs {
             hidingTypeTag: Bool
         ) throws {
             var malformedFields: Swift.Set<String> = []
-            self.name = try container.decode(String.self, forKey: "name")
+            name = try container.decode(String.self, forKey: "name")
             do {
-                self.description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
+                description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("description", error)
-                self.description = nil
+                description = nil
                 malformedFields.insert("description")
             }
-            self.setSize = try container.decode(Int.self, forKey: "setSize")
-            self.createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
-            self.updatedAt = try container.decode(ATProtocolDate.self, forKey: "updatedAt")
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            setSize = try container.decode(Int.self, forKey: "setSize")
+            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+            updatedAt = try container.decode(ATProtocolDate.self, forKey: "updatedAt")
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -384,15 +384,15 @@ public struct ToolsOzoneSetDefs {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.name, forKey: .name)
-            if let value = self.description {
+            try container.encode(name, forKey: .name)
+            if let value = description {
                 try container.encode(value, forKey: .description)
             }
-            try container.encode(self.setSize, forKey: .setSize)
-            try container.encode(self.createdAt, forKey: .createdAt)
-            try container.encode(self.updatedAt, forKey: .updatedAt)
+            try container.encode(setSize, forKey: .setSize)
+            try container.encode(createdAt, forKey: .createdAt)
+            try container.encode(updatedAt, forKey: .updatedAt)
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -401,7 +401,7 @@ public struct ToolsOzoneSetDefs {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case name
             case description
             case setSize
@@ -451,7 +451,7 @@ public struct ToolsOzoneSetDefs {
                 var _nc_setSize: Int?
                 var _nc_createdAt: ATProtocolDate?
                 var _nc_updatedAt: ATProtocolDate?
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -477,11 +477,13 @@ public struct ToolsOzoneSetDefs {
                                 _nc_description = val
                                 _ncExtraFields.removeValue(forKey: "description")
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("description", err)
                                 _nc_description = nil
                                 if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtocolValueContainer.decode(from: &d)
+                                    try ATProtoData.decode(from: &d)
                                 }) {
                                     _ncExtraFields["description"] = raw
                                 } else {
@@ -507,7 +509,7 @@ public struct ToolsOzoneSetDefs {
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -563,7 +565,9 @@ public struct ToolsOzoneSetDefs {
                 try d.encode(field: _NewCodableFields.updatedAt, value: self.updatedAt)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) { continue }
+                        if hasValue(forField: key) {
+                            continue
+                        }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -574,15 +578,15 @@ public struct ToolsOzoneSetDefs {
         }
 
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(self.name)
-            if let value = self.description {
+            hasher.combine(name)
+            if let value = description {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            hasher.combine(self.setSize)
-            hasher.combine(self.createdAt)
-            hasher.combine(self.updatedAt)
+            hasher.combine(setSize)
+            hasher.combine(createdAt)
+            hasher.combine(updatedAt)
             hasher.combine(extraFields)
         }
 
@@ -612,22 +616,22 @@ public struct ToolsOzoneSetDefs {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 5)
-            let nameValue = try self.name.toCBORValue()
+            let nameValue = try name.toCBORValue()
             map.append(key: "name", value: nameValue)
-            if let value = self.description {
+            if let value = description {
                 let descriptionValue = try value.toCBORValue()
                 map.append(key: "description", value: descriptionValue)
             }
-            let setSizeValue = try self.setSize.toCBORValue()
+            let setSizeValue = try setSize.toCBORValue()
             map.append(key: "setSize", value: setSizeValue)
-            let createdAtValue = try self.createdAt.toCBORValue()
+            let createdAtValue = try createdAt.toCBORValue()
             map.append(key: "createdAt", value: createdAtValue)
-            let updatedAtValue = try self.updatedAt.toCBORValue()
+            let updatedAtValue = try updatedAt.toCBORValue()
             map.append(key: "updatedAt", value: updatedAtValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "name", "description", "setSize", "createdAt", "updatedAt"]
@@ -635,10 +639,10 @@ public struct ToolsOzoneSetDefs {
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
         @usableFromInline
-        internal func hasValue(forField name: String) -> Bool {
+        func hasValue(forField name: String) -> Bool {
             switch name {
             case "name": return true
-            case "description": return self.description != nil
+            case "description": return description != nil
             case "setSize": return true
             case "createdAt": return true
             case "updatedAt": return true
@@ -654,22 +658,8 @@ public struct ToolsOzoneSetDefs {
             case createdAt
             case updatedAt
         }
-        }
-
-
-
-
-
-
-
-
-
-
+    }
 }
-
-
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneSetDefs.Set: _LexiconObjectNewCodable {}

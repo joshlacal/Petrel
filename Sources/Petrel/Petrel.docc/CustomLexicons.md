@@ -160,7 +160,7 @@ Calls behave exactly like Petrel's own; see <doc:XRPCClient>.
 
 ### Register your record types
 
-`register()` calls ``ATProtocolValueContainer/registerDecoder(forType:as:)`` for
+`register()` calls ``ATProtocolUnknown/registerDecoder(forType:as:)`` for
 each generated type. Until a `$type` is registered, a value of that type inside
 untyped data stays untyped: the `value` of `getRecord`, or a record from
 `PetrelJetstream` or `PetrelFirehose`. After registration, `decoded(_:)` returns
@@ -192,7 +192,7 @@ struct DemoCustomStatus: ATProtocolCodable, ATProtocolValue {
 
 func decodeCustomRecordFromWireJSON() throws -> DemoCustomStatus? {
     // Generated overlays call this for every custom record in `<Overlay>Lexicons.register()`:
-    ATProtocolValueContainer.registerDecoder(
+    ATProtocolUnknown.registerDecoder(
         forType: DemoCustomStatus.typeIdentifier,
         as: DemoCustomStatus.self
     )
@@ -205,7 +205,7 @@ func decodeCustomRecordFromWireJSON() throws -> DemoCustomStatus? {
     }
     """.utf8)
 
-    let container = try JSONCoders.decode(ATProtocolValueContainer.self, from: wireJSON)
+    let container = try JSONCoders.decode(ATProtocolUnknown.self, from: wireJSON)
     return container.decoded(DemoCustomStatus.self)
 }
 ```

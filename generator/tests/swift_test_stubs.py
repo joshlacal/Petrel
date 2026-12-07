@@ -18,13 +18,13 @@ _LEXICON_DECODING_SOURCE = (
 
 # Requires the prelude to declare `OrderedCBORMap` with `adding(key:value:)`.
 CONTAINER_STUB = """
-public indirect enum ATProtocolValueContainer: Codable, Hashable {
+public indirect enum ATProtoData: Codable, Hashable {
     case null
     case bool(Bool)
-    case number(Int)
+    case integer(Int)
     case string(String)
-    case array([ATProtocolValueContainer])
-    case object([String: ATProtocolValueContainer])
+    case array([ATProtoData])
+    case object([String: ATProtoData])
 
     private struct Key: CodingKey {
         let stringValue: String
@@ -36,16 +36,16 @@ public indirect enum ATProtocolValueContainer: Codable, Hashable {
 
     public init(from decoder: Decoder) throws {
         if let keyed = try? decoder.container(keyedBy: Key.self) {
-            var fields: [String: ATProtocolValueContainer] = [:]
+            var fields: [String: ATProtoData] = [:]
             for key in keyed.allKeys {
-                fields[key.stringValue] = try keyed.decode(ATProtocolValueContainer.self, forKey: key)
+                fields[key.stringValue] = try keyed.decode(ATProtoData.self, forKey: key)
             }
             self = .object(fields)
             return
         }
         if var unkeyed = try? decoder.unkeyedContainer() {
-            var items: [ATProtocolValueContainer] = []
-            while !unkeyed.isAtEnd { items.append(try unkeyed.decode(ATProtocolValueContainer.self)) }
+            var items: [ATProtoData] = []
+            while !unkeyed.isAtEnd { items.append(try unkeyed.decode(ATProtoData.self)) }
             self = .array(items)
             return
         }
@@ -55,7 +55,7 @@ public indirect enum ATProtocolValueContainer: Codable, Hashable {
         } else if let value = try? single.decode(Bool.self) {
             self = .bool(value)
         } else if let value = try? single.decode(Int.self) {
-            self = .number(value)
+            self = .integer(value)
         } else {
             self = .string(try single.decode(String.self))
         }
@@ -69,7 +69,7 @@ public indirect enum ATProtocolValueContainer: Codable, Hashable {
         case let .bool(value):
             var single = encoder.singleValueContainer()
             try single.encode(value)
-        case let .number(value):
+        case let .integer(value):
             var single = encoder.singleValueContainer()
             try single.encode(value)
         case let .string(value):
@@ -88,17 +88,17 @@ public indirect enum ATProtocolValueContainer: Codable, Hashable {
 
     public static func decodeExtraFields(
         from decoder: Decoder, knownKeys: Set<String>
-    ) throws -> [String: ATProtocolValueContainer] {
+    ) throws -> [String: ATProtoData] {
         let keyed = try decoder.container(keyedBy: Key.self)
-        var fields: [String: ATProtocolValueContainer] = [:]
+        var fields: [String: ATProtoData] = [:]
         for key in keyed.allKeys where !knownKeys.contains(key.stringValue) {
-            fields[key.stringValue] = try keyed.decode(ATProtocolValueContainer.self, forKey: key)
+            fields[key.stringValue] = try keyed.decode(ATProtoData.self, forKey: key)
         }
         return fields
     }
 
     public static func encodeExtraFields(
-        _ fields: [String: ATProtocolValueContainer], to encoder: Encoder
+        _ fields: [String: ATProtoData], to encoder: Encoder
     ) throws {
         guard !fields.isEmpty else { return }
         var keyed = encoder.container(keyedBy: Key.self)
@@ -106,7 +106,7 @@ public indirect enum ATProtocolValueContainer: Codable, Hashable {
     }
 
     public static func addingExtraFields(
-        _ fields: [String: ATProtocolValueContainer], to map: OrderedCBORMap
+        _ fields: [String: ATProtoData], to map: OrderedCBORMap
     ) throws -> OrderedCBORMap {
         var result = map
         for (name, value) in fields { result = result.adding(key: name, value: value) }
@@ -115,25 +115,45 @@ public indirect enum ATProtocolValueContainer: Codable, Hashable {
 
     public static func decodeExtraFields(
         from decoder: Decoder, knownKeys: Set<String>, keepingMalformed malformed: Set<String>
-    ) throws -> [String: ATProtocolValueContainer] {
+    ) throws -> [String: ATProtoData] {
         var fields = try decodeExtraFields(from: decoder, knownKeys: knownKeys)
         let keyed = try decoder.container(keyedBy: Key.self)
         for name in malformed {
-            if let raw = try? keyed.decode(ATProtocolValueContainer.self, forKey: Key(name)) { fields[name] = raw }
+            if let raw = try? keyed.decode(ATProtoData.self, forKey: Key(name)) { fields[name] = raw }
         }
         return fields
     }
 
     public static func encodeExtraFields(
-        _ fields: [String: ATProtocolValueContainer], to encoder: Encoder, unlessSet isSet: (String) -> Bool
+        _ fields: [String: ATProtoData], to encoder: Encoder, unlessSet isSet: (String) -> Bool
     ) throws {
         try encodeExtraFields(fields.filter { !isSet($0.key) }, to: encoder)
     }
 
     public static func addingExtraFields(
-        _ fields: [String: ATProtocolValueContainer], to map: OrderedCBORMap, unlessSet isSet: (String) -> Bool
+        _ fields: [String: ATProtoData], to map: OrderedCBORMap, unlessSet isSet: (String) -> Bool
     ) throws -> OrderedCBORMap {
         try addingExtraFields(fields.filter { !isSet($0.key) }, to: map)
+    }
+}
+
+public struct ATProtocolUnknown: Codable, Hashable {
+    public let rawData: ATProtoData
+
+    public init(data: ATProtoData) {
+        self.rawData = data
+    }
+
+    public init(from decoder: Decoder) throws {
+        self.rawData = try ATProtoData(from: decoder)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        try rawData.encode(to: encoder)
+    }
+
+    public func toCBORValue() throws -> Any {
+        try rawData.toCBORValue()
     }
 }
 
@@ -361,11 +381,21 @@ public enum _LexiconUnionNewCoding {
 
 CONTAINER_STUB += NEW_CODABLE_STUB + """
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ATProtocolValueContainer {
+extension ATProtoData {
     public static func decode(
         from _: inout some JSONDecoderProtocol & ~Escapable
-    ) throws(CodingError.Decoding) -> ATProtocolValueContainer {
+    ) throws(CodingError.Decoding) -> ATProtoData {
         .null
+    }
+    public func encode(to _: inout JSONDirectEncoder) throws(CodingError.Encoding) {}
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ATProtocolUnknown {
+    public static func decode(
+        from _: inout some JSONDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> ATProtocolUnknown {
+        ATProtocolUnknown(data: .null)
     }
     public func encode(to _: inout JSONDirectEncoder) throws(CodingError.Encoding) {}
 }

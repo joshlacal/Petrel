@@ -300,8 +300,10 @@ public enum PetrelJSON: Sendable {
             }
         }
         let decoder = JSONDecoder()
-        decoder.userInfo[CodingUserInfoKey(rawValue: "blue.catbird.petrel.strictDecoding")!] = true
-        return try decoder.decode(type, from: data)
+        decoder.userInfo[CodingUserInfoKey(rawValue: "Petrel.atprotoStrictDecoding")!] = true
+        return try _PetrelNewCodableStrictScope.withStrict {
+            try decoder.decode(type, from: data)
+        }
     }
 
     /// Static fast-path decode for callers already inside `if #available(macOS 26, ...)`.

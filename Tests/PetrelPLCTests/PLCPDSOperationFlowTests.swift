@@ -31,11 +31,11 @@ private actor StubPDS: PLCPDSIdentityAPI {
         return (200, .init(
             rotationKeys: [rotationKey.didKey],
             alsoKnownAs: ["at://alice.example.com"],
-            verificationMethods: .object(["atproto": .string(rotationKey.didKey)]),
-            services: .object(["atproto_pds": .object([
+            verificationMethods: .data(.object(["atproto": .string(rotationKey.didKey)])),
+            services: .data(.object(["atproto_pds": .object([
                 "type": .string("AtprotoPersonalDataServer"),
                 "endpoint": .string("https://new-pds.example.com"),
-            ])])
+            ])]))
         ))
     }
 
@@ -265,7 +265,7 @@ struct PLCPDSOperationFlowTests {
         let (_, genesis, _, _) = try await hostedAccount()
         // prev: null survives.
         let container = try PLCPDSBridge.container(for: genesis)
-        guard case let .object(fields) = container, case .null? = fields["prev"] else {
+        guard case let .object(fields)? = container.rawData, case .null? = fields["prev"] else {
             Issue.record("prev must cross as an explicit null")
             return
         }
@@ -275,7 +275,7 @@ struct PLCPDSOperationFlowTests {
         for did in [PLCVectors.Organisation.support, PLCVectors.TestIdentity.tombstoned, PLCVectors.Organisation.moderation] {
             for entry in try PLCAuditLogVerifier.decode(PLCVectors.auditLogJSON(did: did), did: did) {
                 let wire = try JSONEncoder().encode(PLCPDSBridge.container(for: entry.operation))
-                let decoded = try JSONDecoder().decode(ATProtocolValueContainer.self, from: wire)
+                let decoded = try JSONDecoder().decode(ATProtocolUnknown.self, from: wire)
                 let operation = try PLCPDSBridge.operation(from: decoded)
                 #expect(operation == entry.operation)
                 #expect(try operation.cid.string == entry.cid)
@@ -284,10 +284,10 @@ struct PLCPDSOperationFlowTests {
 
         // A value that is not an operation is refused.
         #expect(throws: PetrelPLCError.self) {
-            try PLCPDSBridge.operation(from: .object(["type": .string("plc_operation"), "prev": .number(1)]))
+            try PLCPDSBridge.operation(from: .data(.object(["type": .string("plc_operation"), "prev": .integer(1)])))
         }
-        #expect(throws: PetrelPLCError.self) { try PLCPDSBridge.operation(from: .string("nope")) }
-        #expect(throws: PetrelPLCError.self) { try PLCPDSBridge.services(.object(["x": .string("y")])) }
+        #expect(throws: PetrelPLCError.self) { try PLCPDSBridge.operation(from: .data(.string("nope"))) }
+        #expect(throws: PetrelPLCError.self) { try PLCPDSBridge.services(.data(.object(["x": .string("y")]))) }
     }
 
     @Test("the generated com.atproto.identity namespace is the flow's API")

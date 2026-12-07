@@ -434,13 +434,13 @@ struct LexValueTests {
         #expect(value["createdAt"]?.stringValue?.hasPrefix("2023-11-14T22:13:20") == true)
     }
 
-    @Test("bridge: ATProtocolValueContainer data the data model forbids is caught")
+    @Test("bridge: ATProtoData data the data model forbids is caught")
     func bridgeFromValueContainer() throws {
-        let good = ATProtocolValueContainer.object(["a": .number(1), "b": .array([.string("x"), .null])])
+        let good = ATProtoData.object(["a": .integer(1), "b": .array([.string("x"), .null])])
         #expect(try LexValue(good) == ["a": 1, "b": ["x", nil]])
 
-        // The container happily holds a $type that is not a string.
-        let bad = ATProtocolValueContainer.object(["$type": .number(1)])
+        // ATProtoData happily holds a $type that is not a string.
+        let bad = ATProtoData.object(["$type": .integer(1)])
         #expect(throws: LexValueError.self) { try LexValue(bad) }
     }
 

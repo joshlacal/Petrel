@@ -76,7 +76,7 @@ struct BytesBase64DecodingTests {
     private func expectDecodedBytes(_ encoded: String, equalTo expected: Data) throws {
         let json = try JSONEncoder().encode(["$bytes": encoded])
         #expect(try JSONDecoder().decode(Bytes.self, from: json).data == expected)
-        let dynamic = try JSONDecoder().decode(ATProtocolValueContainer.self, from: json)
+        let dynamic = try JSONDecoder().decode(ATProtoData.self, from: json)
         guard case let .bytes(bytes) = dynamic else {
             Issue.record("Expected an exact $bytes object for \(encoded)")
             return
@@ -90,7 +90,7 @@ struct BytesBase64DecodingTests {
             try JSONDecoder().decode(Bytes.self, from: json)
         }
         #expect(throws: (any Error).self) {
-            try JSONDecoder().decode(ATProtocolValueContainer.self, from: json)
+            try JSONDecoder().decode(ATProtoData.self, from: json)
         }
     }
 }

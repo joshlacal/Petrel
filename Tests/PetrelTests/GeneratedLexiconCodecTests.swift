@@ -76,8 +76,8 @@ struct GeneratedLexiconCodecTests {
         #expect(ref.cid.description == cid)
         #expect(try Self.jsonObject(ref) == Self.jsonObject(json))
 
-        let untyped = try JSONDecoder().decode([String: ATProtocolValueContainer].self, from: json)
-        #expect(try ref.encodedDAGCBOR() == ATProtocolValueContainer.object(untyped).encodedDAGCBOR())
+        let untyped = try JSONDecoder().decode([String: ATProtoData].self, from: json)
+        #expect(try ref.encodedDAGCBOR() == ATProtoData.object(untyped).encodedDAGCBOR())
     }
 
     @Test("A string without cid syntax is rejected where a cid is expected",
@@ -135,8 +135,8 @@ struct GeneratedLexiconCodecTests {
         #expect(blob.mimeType == "image/jpeg")
 
         #expect(try Self.jsonObject(blob) == Self.jsonObject(json))
-        let untyped = try JSONDecoder().decode([String: ATProtocolValueContainer].self, from: json)
-        #expect(try blob.encodedDAGCBOR() == ATProtocolValueContainer.object(untyped).encodedDAGCBOR())
+        let untyped = try JSONDecoder().decode([String: ATProtoData].self, from: json)
+        #expect(try blob.encodedDAGCBOR() == ATProtoData.object(untyped).encodedDAGCBOR())
 
         // Inside a record too.
         let record = Data("""
@@ -188,7 +188,7 @@ struct GeneratedLexiconCodecTests {
     func undeclaredFieldsRoundTripThroughJSON() throws {
         let post = try JSONDecoder().decode(AppBskyFeedPost.self, from: Self.postWithFutureFields)
 
-        #expect(post.extraFields["futureScalar"] == .number(7))
+        #expect(post.extraFields["futureScalar"] == .integer(7))
         #expect(post.extraFields.keys.sorted() == ["futureObject", "futureScalar"])
         #expect(post.reply?.root.extraFields["futureRefField"] == .string("kept"))
         #expect(post.reply?.parent.extraFields.isEmpty == true)
@@ -199,8 +199,8 @@ struct GeneratedLexiconCodecTests {
     @Test("A record with undeclared fields re-encodes to the same DAG-CBOR bytes, so the same CID")
     func undeclaredFieldsRoundTripThroughDAGCBOR() throws {
         // The reference encoding: the same JSON read as untyped data.
-        let untyped = try JSONDecoder().decode([String: ATProtocolValueContainer].self, from: Self.postWithFutureFields)
-        let expected = try ATProtocolValueContainer.object(untyped).encodedDAGCBOR()
+        let untyped = try JSONDecoder().decode([String: ATProtoData].self, from: Self.postWithFutureFields)
+        let expected = try ATProtoData.object(untyped).encodedDAGCBOR()
 
         let post = try JSONDecoder().decode(AppBskyFeedPost.self, from: Self.postWithFutureFields)
         let encoded = try post.encodedDAGCBOR()
@@ -220,7 +220,7 @@ struct GeneratedLexiconCodecTests {
         let extended = AppBskyFeedPost(
             text: plain.text,
             createdAt: plain.createdAt,
-            extraFields: ["futureScalar": .number(7)]
+            extraFields: ["futureScalar": .integer(7)]
         )
 
         #expect(plain != extended)
@@ -255,7 +255,7 @@ struct GeneratedLexiconCodecTests {
 
         // Read through the untyped container (as getRecord returns it), it is still typed
         // and still complete.
-        let container = try JSONDecoder().decode(ATProtocolValueContainer.self, from: json)
+        let container = try JSONDecoder().decode(ATProtocolUnknown.self, from: json)
         let typed = try #require(container.decoded(ComAtprotoLexiconSchema.self))
         #expect(typed == schema)
         #expect(try Self.jsonObject(container) == Self.jsonObject(json))
@@ -279,15 +279,15 @@ struct GeneratedLexiconCodecTests {
             Issue.record("an unknown $type must decode as .unexpected, got \(String(describing: post.embed))")
             return
         }
-        guard case let .unknownType(type, _) = unknownEmbed else {
+        guard let type = unknownEmbed.typeIdentifier else {
             Issue.record("expected the raw value to be kept, got \(unknownEmbed)")
             return
         }
         #expect(type == "com.example.embed.hologram")
         #expect(try Self.jsonObject(post) == Self.jsonObject(json))
 
-        let untyped = try JSONDecoder().decode([String: ATProtocolValueContainer].self, from: json)
-        #expect(try post.encodedDAGCBOR() == ATProtocolValueContainer.object(untyped).encodedDAGCBOR())
+        let untyped = try JSONDecoder().decode([String: ATProtoData].self, from: json)
+        #expect(try post.encodedDAGCBOR() == ATProtoData.object(untyped).encodedDAGCBOR())
     }
 
     @Test("An open union without $type is invalid")
@@ -350,7 +350,7 @@ struct GeneratedLexiconCodecTests {
                 repo: ATIdentifier(string: "did:plc:ewvi7nxzyoun6zhxrhs64oiz"),
                 collection: NSID(nsidString: "app.bsky.actor.profile"),
                 rkey: RecordKey(keyString: "self"),
-                record: .object(["$type": .string("app.bsky.actor.profile")]),
+                record: .data(.object(["$type": .string("app.bsky.actor.profile")])),
                 swapRecord: swapRecord
             )
         }

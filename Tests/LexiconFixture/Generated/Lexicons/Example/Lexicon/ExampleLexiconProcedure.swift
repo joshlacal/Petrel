@@ -2,35 +2,29 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: example.lexicon.procedure
 
 /// demonstrates lexicon features for the procedure type
 public struct ExampleLexiconProcedure {
-
     public static let typeIdentifier = "example.lexicon.procedure"
-
-
-
 
     public struct Parameters: Parametrizable {
         public let boolean: Bool?
         public let integer: Int?
         public let stringField: String?
-        
+
         public init(
-            boolean: Bool? = nil, 
-            integer: Int? = nil, 
+            boolean: Bool? = nil,
+            integer: Int? = nil,
             stringField: String? = nil
-            ) {
+        ) {
             self.boolean = boolean
             self.integer = integer
             self.stringField = stringField
-            
         }
     }
-public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let preferences: AppBskyActorDefs.Preferences
 
         public init(
@@ -61,7 +55,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.preferences = try container.decode(AppBskyActorDefs.Preferences.self, forKey: "preferences")
+            preferences = try container.decode(AppBskyActorDefs.Preferences.self, forKey: "preferences")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -70,12 +64,12 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.preferences, forKey: .preferences)
+            try container.encode(preferences, forKey: .preferences)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case preferences
             case _petrelDollarType
             case _petrelUnknown
@@ -149,7 +143,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let preferencesValue = try self.preferences.toCBORValue()
+            let preferencesValue = try preferences.toCBORValue()
             map.append(key: "preferences", value: preferencesValue)
             return map
         }
@@ -160,11 +154,10 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         /// field of type blob
         public let blob: Blob?
         /// field of type unknown
-        public let unknown: ATProtocolValueContainer?
+        public let unknown: ATProtocolUnknown?
         /// field of type array
         public let array: [Int]?
         /// field of type null
@@ -172,7 +165,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public init(
             blob: Blob? = nil,
-            unknown: ATProtocolValueContainer? = nil,
+            unknown: ATProtocolUnknown? = nil,
             array: [Int]? = nil,
             object: OutputObject? = nil
         ) {
@@ -205,32 +198,32 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             hidingTypeTag _: Bool
         ) throws {
             do {
-                self.blob = try container.decodeIfPresent(Blob.self, forKey: "blob", rejectingNull: strict)
+                blob = try container.decodeIfPresent(Blob.self, forKey: "blob", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("blob", error)
-                self.blob = nil
+                blob = nil
             }
             do {
-                self.unknown = try container.decodeIfPresent(ATProtocolValueContainer.self, forKey: "unknown", rejectingNull: strict)
+                unknown = try container.decodeIfPresent(ATProtocolUnknown.self, forKey: "unknown", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("unknown", error)
-                self.unknown = nil
+                unknown = nil
             }
             do {
-                self.array = try container.decodeIfPresent(_LexiconIntArray.self, forKey: "array", rejectingNull: strict)?.values
+                array = try container.decodeIfPresent(_LexiconIntArray.self, forKey: "array", rejectingNull: strict)?.values
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("array", error)
-                self.array = nil
+                array = nil
             }
             do {
-                self.object = try container.decodeIfPresent(OutputObject.self, forKey: "object", rejectingNull: strict)
+                object = try container.decodeIfPresent(OutputObject.self, forKey: "object", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("object", error)
-                self.object = nil
+                object = nil
             }
         }
 
@@ -240,23 +233,23 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = self.blob {
+            if let value = blob {
                 try container.encode(value, forKey: .blob)
             }
-            if let value = self.unknown {
+            if let value = unknown {
                 try container.encode(value, forKey: .unknown)
             }
-            if let value = self.array {
+            if let value = array {
                 try container.encode(value, forKey: .array)
             }
-            if let value = self.object {
+            if let value = object {
                 try container.encode(value, forKey: .object)
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case blob
             case unknown
             case array
@@ -299,7 +292,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_blob: Blob?
-                var _nc_unknown: ATProtocolValueContainer?
+                var _nc_unknown: ATProtocolUnknown?
                 var _nc_array: [Int]?
                 var _nc_object: OutputObject?
                 var _field: _NewCodableFields?
@@ -323,7 +316,9 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
                             case let .success(val):
                                 _nc_blob = val
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("blob", err)
                                 _nc_blob = nil
                             }
@@ -339,12 +334,14 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
                             _nc_unknown = nil
                         } else {
                             switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                try d.decode(ATProtocolValueContainer.self)
+                                try d.decode(ATProtocolUnknown.self)
                             }) {
                             case let .success(val):
                                 _nc_unknown = val
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("unknown", err)
                                 _nc_unknown = nil
                             }
@@ -365,7 +362,9 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
                             case let .success(val):
                                 _nc_array = val
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("array", err)
                                 _nc_array = nil
                             }
@@ -386,7 +385,9 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
                             case let .success(val):
                                 _nc_object = val
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("object", err)
                                 _nc_object = nil
                             }
@@ -433,19 +434,19 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 4)
-            if let value = self.blob {
+            if let value = blob {
                 let blobValue = try value.toCBORValue()
                 map.append(key: "blob", value: blobValue)
             }
-            if let value = self.unknown {
+            if let value = unknown {
                 let unknownValue = try value.toCBORValue()
                 map.append(key: "unknown", value: unknownValue)
             }
-            if let value = self.array {
+            if let value = array {
                 let arrayValue = try value.toCBORValue()
                 map.append(key: "array", value: arrayValue)
             }
-            if let value = self.object {
+            if let value = object {
                 let objectValue = try value.toCBORValue()
                 map.append(key: "object", value: objectValue)
             }
@@ -460,26 +461,19 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         }
     }
 
-
-
-
-
-
-
-/// field of type null
-public struct OutputObject: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-
+    /// field of type null
+    public struct OutputObject: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public let a: Int?
         public let b: Int?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
             a: Int? = nil,
             b: Int? = nil,
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.a = a
             self.b = b
@@ -488,10 +482,10 @@ public struct OutputObject: ATProtocolCodable, ATProtocolValue, _LexiconObjectCo
         }
 
         @usableFromInline
-        internal init(
+        init(
             a: Int?,
             b: Int?,
-            extraFields: [String: ATProtocolValueContainer],
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.a = a
@@ -524,23 +518,23 @@ public struct OutputObject: ATProtocolCodable, ATProtocolValue, _LexiconObjectCo
         ) throws {
             var malformedFields: Swift.Set<String> = []
             do {
-                self.a = try container.decodeIfPresent(Int.self, forKey: "a", rejectingNull: strict)
+                a = try container.decodeIfPresent(Int.self, forKey: "a", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("a", error)
-                self.a = nil
+                a = nil
                 malformedFields.insert("a")
             }
             do {
-                self.b = try container.decodeIfPresent(Int.self, forKey: "b", rejectingNull: strict)
+                b = try container.decodeIfPresent(Int.self, forKey: "b", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("b", error)
-                self.b = nil
+                b = nil
                 malformedFields.insert("b")
             }
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -549,14 +543,14 @@ public struct OutputObject: ATProtocolCodable, ATProtocolValue, _LexiconObjectCo
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = self.a {
+            if let value = a {
                 try container.encode(value, forKey: .a)
             }
-            if let value = self.b {
+            if let value = b {
                 try container.encode(value, forKey: .b)
             }
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -565,7 +559,7 @@ public struct OutputObject: ATProtocolCodable, ATProtocolValue, _LexiconObjectCo
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case a
             case b
             case _petrelDollarType
@@ -603,7 +597,7 @@ public struct OutputObject: ATProtocolCodable, ATProtocolValue, _LexiconObjectCo
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_a: Int?
                 var _nc_b: Int?
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -627,11 +621,13 @@ public struct OutputObject: ATProtocolCodable, ATProtocolValue, _LexiconObjectCo
                                 _nc_a = val
                                 _ncExtraFields.removeValue(forKey: "a")
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("a", err)
                                 _nc_a = nil
                                 if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtocolValueContainer.decode(from: &d)
+                                    try ATProtoData.decode(from: &d)
                                 }) {
                                     _ncExtraFields["a"] = raw
                                 } else {
@@ -656,11 +652,13 @@ public struct OutputObject: ATProtocolCodable, ATProtocolValue, _LexiconObjectCo
                                 _nc_b = val
                                 _ncExtraFields.removeValue(forKey: "b")
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("b", err)
                                 _nc_b = nil
                                 if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtocolValueContainer.decode(from: &d)
+                                    try ATProtoData.decode(from: &d)
                                 }) {
                                     _ncExtraFields["b"] = raw
                                 } else {
@@ -680,7 +678,7 @@ public struct OutputObject: ATProtocolCodable, ATProtocolValue, _LexiconObjectCo
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -708,7 +706,9 @@ public struct OutputObject: ATProtocolCodable, ATProtocolValue, _LexiconObjectCo
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) { continue }
+                        if hasValue(forField: key) {
+                            continue
+                        }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -719,12 +719,12 @@ public struct OutputObject: ATProtocolCodable, ATProtocolValue, _LexiconObjectCo
         }
 
         public func hash(into hasher: inout Hasher) {
-            if let value = self.a {
+            if let value = a {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = self.b {
+            if let value = b {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -749,18 +749,18 @@ public struct OutputObject: ATProtocolCodable, ATProtocolValue, _LexiconObjectCo
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            if let value = self.a {
+            if let value = a {
                 let aValue = try value.toCBORValue()
                 map.append(key: "a", value: aValue)
             }
-            if let value = self.b {
+            if let value = b {
                 let bValue = try value.toCBORValue()
                 map.append(key: "b", value: bValue)
             }
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "a", "b"]
@@ -768,10 +768,10 @@ public struct OutputObject: ATProtocolCodable, ATProtocolValue, _LexiconObjectCo
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
         @usableFromInline
-        internal func hasValue(forField name: String) -> Bool {
+        func hasValue(forField name: String) -> Bool {
             switch name {
-            case "a": return self.a != nil
-            case "b": return self.b != nil
+            case "a": return a != nil
+            case "b": return b != nil
             default: return false
             }
         }
@@ -781,13 +781,12 @@ public struct OutputObject: ATProtocolCodable, ATProtocolValue, _LexiconObjectCo
             case a
             case b
         }
+    }
 }
 
-
-}
-
-extension ATProtoClient.Example.Lexicon {
+public extension ATProtoClient.Example.Lexicon {
     // MARK: - procedure
+
     /// demonstrates lexicon features for the procedure type
     ///
     /// - Parameters:
@@ -795,26 +794,21 @@ extension ATProtoClient.Example.Lexicon {
     ///   - params: The query parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func procedure(
-        
+    func procedure(
         input: ExampleLexiconProcedure.Input,
         params: ExampleLexiconProcedure.Parameters
-        
+
     ) async throws -> (responseCode: Int, data: ExampleLexiconProcedure.Output?) {
         let endpoint = "example.lexicon.procedure"
-        
-        var headers: [String: String] = [:]
-        
-        headers["Content-Type"] = "application/json"
-        
-        
-        
-        headers["Accept"] = "application/json"
-        
 
-        
+        var headers: [String: String] = [:]
+
+        headers["Content-Type"] = "application/json"
+
+        headers["Accept"] = "application/json"
+
         let requestData: Data?
-        
+
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
@@ -822,11 +816,9 @@ extension ATProtoClient.Example.Lexicon {
         } else {
             requestData = try JSONEncoder().encode(input)
         }
-        
-        
-        
+
         let queryItems = params.asQueryItems()
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -841,12 +833,10 @@ extension ATProtoClient.Example.Lexicon {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -854,7 +844,6 @@ extension ATProtoClient.Example.Lexicon {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ExampleLexiconProcedure.Output
@@ -869,11 +858,8 @@ extension ATProtoClient.Example.Lexicon {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ExampleLexiconProcedure.Input: _LexiconObjectNewCodable {}

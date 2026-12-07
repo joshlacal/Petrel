@@ -2,18 +2,13 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.team.defs
 
 public struct ToolsOzoneTeamDefs {
-
     public static let typeIdentifier = "tools.ozone.team.defs"
 
-
-
-
-        public struct Member: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-            public static let typeIdentifier = "tools.ozone.team.defs#member"
+    public struct Member: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "tools.ozone.team.defs#member"
 
         public let did: DID
         public let disabled: Bool?
@@ -24,8 +19,8 @@ public struct ToolsOzoneTeamDefs {
         public let role: String
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
             did: DID,
@@ -35,7 +30,7 @@ public struct ToolsOzoneTeamDefs {
             updatedAt: ATProtocolDate? = nil,
             lastUpdatedBy: String? = nil,
             role: String,
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.did = did
             self.disabled = disabled
@@ -49,7 +44,7 @@ public struct ToolsOzoneTeamDefs {
         }
 
         @usableFromInline
-        internal init(
+        init(
             did: DID,
             disabled: Bool?,
             profile: AppBskyActorDefs.ProfileViewDetailed?,
@@ -57,7 +52,7 @@ public struct ToolsOzoneTeamDefs {
             updatedAt: ATProtocolDate?,
             lastUpdatedBy: String?,
             role: String,
-            extraFields: [String: ATProtocolValueContainer],
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.did = did
@@ -94,50 +89,50 @@ public struct ToolsOzoneTeamDefs {
             hidingTypeTag: Bool
         ) throws {
             var malformedFields: Swift.Set<String> = []
-            self.did = try container.decode(DID.self, forKey: "did")
+            did = try container.decode(DID.self, forKey: "did")
             do {
-                self.disabled = try container.decodeIfPresent(Bool.self, forKey: "disabled", rejectingNull: strict)
+                disabled = try container.decodeIfPresent(Bool.self, forKey: "disabled", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("disabled", error)
-                self.disabled = nil
+                disabled = nil
                 malformedFields.insert("disabled")
             }
             do {
-                self.profile = try container.decodeIfPresent(AppBskyActorDefs.ProfileViewDetailed.self, forKey: "profile", rejectingNull: strict)
+                profile = try container.decodeIfPresent(AppBskyActorDefs.ProfileViewDetailed.self, forKey: "profile", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("profile", error)
-                self.profile = nil
+                profile = nil
                 malformedFields.insert("profile")
             }
             do {
-                self.createdAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "createdAt", rejectingNull: strict)
+                createdAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "createdAt", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("createdAt", error)
-                self.createdAt = nil
+                createdAt = nil
                 malformedFields.insert("createdAt")
             }
             do {
-                self.updatedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "updatedAt", rejectingNull: strict)
+                updatedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "updatedAt", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("updatedAt", error)
-                self.updatedAt = nil
+                updatedAt = nil
                 malformedFields.insert("updatedAt")
             }
             do {
-                self.lastUpdatedBy = try container.decodeIfPresent(String.self, forKey: "lastUpdatedBy", rejectingNull: strict)
+                lastUpdatedBy = try container.decodeIfPresent(String.self, forKey: "lastUpdatedBy", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("lastUpdatedBy", error)
-                self.lastUpdatedBy = nil
+                lastUpdatedBy = nil
                 malformedFields.insert("lastUpdatedBy")
             }
-            self.role = try container.decode(String.self, forKey: "role")
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            role = try container.decode(String.self, forKey: "role")
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -146,25 +141,25 @@ public struct ToolsOzoneTeamDefs {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.did, forKey: .did)
-            if let value = self.disabled {
+            try container.encode(did, forKey: .did)
+            if let value = disabled {
                 try container.encode(value, forKey: .disabled)
             }
-            if let value = self.profile {
+            if let value = profile {
                 try container.encode(value, forKey: .profile)
             }
-            if let value = self.createdAt {
+            if let value = createdAt {
                 try container.encode(value, forKey: .createdAt)
             }
-            if let value = self.updatedAt {
+            if let value = updatedAt {
                 try container.encode(value, forKey: .updatedAt)
             }
-            if let value = self.lastUpdatedBy {
+            if let value = lastUpdatedBy {
                 try container.encode(value, forKey: .lastUpdatedBy)
             }
-            try container.encode(self.role, forKey: .role)
+            try container.encode(role, forKey: .role)
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -173,7 +168,7 @@ public struct ToolsOzoneTeamDefs {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case did
             case disabled
             case profile
@@ -231,7 +226,7 @@ public struct ToolsOzoneTeamDefs {
                 var _nc_updatedAt: ATProtocolDate?
                 var _nc_lastUpdatedBy: String?
                 var _nc_role: String?
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -257,11 +252,13 @@ public struct ToolsOzoneTeamDefs {
                                 _nc_disabled = val
                                 _ncExtraFields.removeValue(forKey: "disabled")
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("disabled", err)
                                 _nc_disabled = nil
                                 if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtocolValueContainer.decode(from: &d)
+                                    try ATProtoData.decode(from: &d)
                                 }) {
                                     _ncExtraFields["disabled"] = raw
                                 } else {
@@ -286,11 +283,13 @@ public struct ToolsOzoneTeamDefs {
                                 _nc_profile = val
                                 _ncExtraFields.removeValue(forKey: "profile")
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("profile", err)
                                 _nc_profile = nil
                                 if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtocolValueContainer.decode(from: &d)
+                                    try ATProtoData.decode(from: &d)
                                 }) {
                                     _ncExtraFields["profile"] = raw
                                 } else {
@@ -315,11 +314,13 @@ public struct ToolsOzoneTeamDefs {
                                 _nc_createdAt = val
                                 _ncExtraFields.removeValue(forKey: "createdAt")
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("createdAt", err)
                                 _nc_createdAt = nil
                                 if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtocolValueContainer.decode(from: &d)
+                                    try ATProtoData.decode(from: &d)
                                 }) {
                                     _ncExtraFields["createdAt"] = raw
                                 } else {
@@ -344,11 +345,13 @@ public struct ToolsOzoneTeamDefs {
                                 _nc_updatedAt = val
                                 _ncExtraFields.removeValue(forKey: "updatedAt")
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("updatedAt", err)
                                 _nc_updatedAt = nil
                                 if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtocolValueContainer.decode(from: &d)
+                                    try ATProtoData.decode(from: &d)
                                 }) {
                                     _ncExtraFields["updatedAt"] = raw
                                 } else {
@@ -373,11 +376,13 @@ public struct ToolsOzoneTeamDefs {
                                 _nc_lastUpdatedBy = val
                                 _ncExtraFields.removeValue(forKey: "lastUpdatedBy")
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("lastUpdatedBy", err)
                                 _nc_lastUpdatedBy = nil
                                 if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtocolValueContainer.decode(from: &d)
+                                    try ATProtoData.decode(from: &d)
                                 }) {
                                     _ncExtraFields["lastUpdatedBy"] = raw
                                 } else {
@@ -399,7 +404,7 @@ public struct ToolsOzoneTeamDefs {
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -455,7 +460,9 @@ public struct ToolsOzoneTeamDefs {
                 try d.encode(field: _NewCodableFields.role, value: self.role)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) { continue }
+                        if hasValue(forField: key) {
+                            continue
+                        }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -466,33 +473,33 @@ public struct ToolsOzoneTeamDefs {
         }
 
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(self.did)
-            if let value = self.disabled {
+            hasher.combine(did)
+            if let value = disabled {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = self.profile {
+            if let value = profile {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = self.createdAt {
+            if let value = createdAt {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = self.updatedAt {
+            if let value = updatedAt {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = self.lastUpdatedBy {
+            if let value = lastUpdatedBy {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            hasher.combine(self.role)
+            hasher.combine(role)
             hasher.combine(extraFields)
         }
 
@@ -528,34 +535,34 @@ public struct ToolsOzoneTeamDefs {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 7)
-            let didValue = try self.did.toCBORValue()
+            let didValue = try did.toCBORValue()
             map.append(key: "did", value: didValue)
-            if let value = self.disabled {
+            if let value = disabled {
                 let disabledValue = try value.toCBORValue()
                 map.append(key: "disabled", value: disabledValue)
             }
-            if let value = self.profile {
+            if let value = profile {
                 let profileValue = try value.toCBORValue()
                 map.append(key: "profile", value: profileValue)
             }
-            if let value = self.createdAt {
+            if let value = createdAt {
                 let createdAtValue = try value.toCBORValue()
                 map.append(key: "createdAt", value: createdAtValue)
             }
-            if let value = self.updatedAt {
+            if let value = updatedAt {
                 let updatedAtValue = try value.toCBORValue()
                 map.append(key: "updatedAt", value: updatedAtValue)
             }
-            if let value = self.lastUpdatedBy {
+            if let value = lastUpdatedBy {
                 let lastUpdatedByValue = try value.toCBORValue()
                 map.append(key: "lastUpdatedBy", value: lastUpdatedByValue)
             }
-            let roleValue = try self.role.toCBORValue()
+            let roleValue = try role.toCBORValue()
             map.append(key: "role", value: roleValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "did", "disabled", "profile", "createdAt", "updatedAt", "lastUpdatedBy", "role"]
@@ -563,14 +570,14 @@ public struct ToolsOzoneTeamDefs {
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
         @usableFromInline
-        internal func hasValue(forField name: String) -> Bool {
+        func hasValue(forField name: String) -> Bool {
             switch name {
             case "did": return true
-            case "disabled": return self.disabled != nil
-            case "profile": return self.profile != nil
-            case "createdAt": return self.createdAt != nil
-            case "updatedAt": return self.updatedAt != nil
-            case "lastUpdatedBy": return self.lastUpdatedBy != nil
+            case "disabled": return disabled != nil
+            case "profile": return profile != nil
+            case "createdAt": return createdAt != nil
+            case "updatedAt": return updatedAt != nil
+            case "lastUpdatedBy": return lastUpdatedBy != nil
             case "role": return true
             default: return false
             }
@@ -586,34 +593,20 @@ public struct ToolsOzoneTeamDefs {
             case lastUpdatedBy
             case role
         }
-        }
+    }
 
+    /// Admin role. Highest level of access, can perform all actions.
+    public static let roleAdmin = "tools.ozone.team.defs#roleAdmin"
 
+    /// Moderator role. Can perform most actions.
+    public static let roleModerator = "tools.ozone.team.defs#roleModerator"
 
+    /// Triage role. Mostly intended for monitoring and escalating issues.
+    public static let roleTriage = "tools.ozone.team.defs#roleTriage"
 
-
-
-
-
-
-/// Admin role. Highest level of access, can perform all actions.
-public static let roleAdmin = "tools.ozone.team.defs#roleAdmin"
-
-/// Moderator role. Can perform most actions.
-public static let roleModerator = "tools.ozone.team.defs#roleModerator"
-
-/// Triage role. Mostly intended for monitoring and escalating issues.
-public static let roleTriage = "tools.ozone.team.defs#roleTriage"
-
-/// Verifier role. Only allowed to issue verifications.
-public static let roleVerifier = "tools.ozone.team.defs#roleVerifier"
-
-
+    /// Verifier role. Only allowed to issue verifications.
+    public static let roleVerifier = "tools.ozone.team.defs#roleVerifier"
 }
-
-
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneTeamDefs.Member: _LexiconObjectNewCodable {}

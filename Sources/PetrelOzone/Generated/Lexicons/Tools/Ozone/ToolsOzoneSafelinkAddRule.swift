@@ -2,20 +2,13 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.safelink.addRule
 
 /// Add a new URL safety rule
 public struct ToolsOzoneSafelinkAddRule {
-
     public static let typeIdentifier = "tools.ozone.safelink.addRule"
 
-
-
-
-
-public struct Input: ATProtocolCodable, _LexiconObjectCodable {
-
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The URL or domain to apply the rule to
         public let url: String
         public let pattern: ToolsOzoneSafelinkDefs.PatternType
@@ -68,13 +61,13 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.url = try container.decode(String.self, forKey: "url")
-            self.pattern = try container.decode(ToolsOzoneSafelinkDefs.PatternType.self, forKey: "pattern")
-            self.action = try container.decode(ToolsOzoneSafelinkDefs.ActionType.self, forKey: "action")
-            self.reason = try container.decode(ToolsOzoneSafelinkDefs.ReasonType.self, forKey: "reason")
-            self.source = try container.decodeIfPresent(String.self, forKey: "source", rejectingNull: strict)
-            self.comment = try container.decodeIfPresent(String.self, forKey: "comment", rejectingNull: strict)
-            self.createdBy = try container.decodeIfPresent(DID.self, forKey: "createdBy", rejectingNull: strict)
+            url = try container.decode(String.self, forKey: "url")
+            pattern = try container.decode(ToolsOzoneSafelinkDefs.PatternType.self, forKey: "pattern")
+            action = try container.decode(ToolsOzoneSafelinkDefs.ActionType.self, forKey: "action")
+            reason = try container.decode(ToolsOzoneSafelinkDefs.ReasonType.self, forKey: "reason")
+            source = try container.decodeIfPresent(String.self, forKey: "source", rejectingNull: strict)
+            comment = try container.decodeIfPresent(String.self, forKey: "comment", rejectingNull: strict)
+            createdBy = try container.decodeIfPresent(DID.self, forKey: "createdBy", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -83,24 +76,24 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.url, forKey: .url)
-            try container.encode(self.pattern, forKey: .pattern)
-            try container.encode(self.action, forKey: .action)
-            try container.encode(self.reason, forKey: .reason)
-            if let value = self.source {
+            try container.encode(url, forKey: .url)
+            try container.encode(pattern, forKey: .pattern)
+            try container.encode(action, forKey: .action)
+            try container.encode(reason, forKey: .reason)
+            if let value = source {
                 try container.encode(value, forKey: .source)
             }
-            if let value = self.comment {
+            if let value = comment {
                 try container.encode(value, forKey: .comment)
             }
-            if let value = self.createdBy {
+            if let value = createdBy {
                 try container.encode(value, forKey: .createdBy)
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case url
             case pattern
             case action
@@ -277,23 +270,23 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 7)
-            let urlValue = try self.url.toCBORValue()
+            let urlValue = try url.toCBORValue()
             map.append(key: "url", value: urlValue)
-            let patternValue = try self.pattern.toCBORValue()
+            let patternValue = try pattern.toCBORValue()
             map.append(key: "pattern", value: patternValue)
-            let actionValue = try self.action.toCBORValue()
+            let actionValue = try action.toCBORValue()
             map.append(key: "action", value: actionValue)
-            let reasonValue = try self.reason.toCBORValue()
+            let reasonValue = try reason.toCBORValue()
             map.append(key: "reason", value: reasonValue)
-            if let value = self.source {
+            if let value = source {
                 let sourceValue = try value.toCBORValue()
                 map.append(key: "source", value: sourceValue)
             }
-            if let value = self.comment {
+            if let value = comment {
                 let commentValue = try value.toCBORValue()
                 map.append(key: "comment", value: commentValue)
             }
-            if let value = self.createdBy {
+            if let value = createdBy {
                 let createdByValue = try value.toCBORValue()
                 map.append(key: "createdBy", value: createdByValue)
             }
@@ -313,56 +306,46 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
     public typealias Output = ToolsOzoneSafelinkDefs.Event
 
-
-        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-                /// The provided URL is invalid
-                case invalidUrl = "InvalidUrl"
-                /// A rule for this URL/domain already exists
-                case ruleAlreadyExists = "RuleAlreadyExists"
-                /// A rule for this URL/domain is owned by another source
-                case ruleSourceConflict = "RuleSourceConflict"
-            public var description: String {
-                return self.rawValue
-            }
-
-            public var errorName: String {
-                return self.rawValue
-            }
+    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+        /// The provided URL is invalid
+        case invalidUrl = "InvalidUrl"
+        /// A rule for this URL/domain already exists
+        case ruleAlreadyExists = "RuleAlreadyExists"
+        /// A rule for this URL/domain is owned by another source
+        case ruleSourceConflict = "RuleSourceConflict"
+        public var description: String {
+            return rawValue
         }
 
-
-
-
-
+        public var errorName: String {
+            return rawValue
+        }
+    }
 }
 
-extension ATProtoClient.Tools.Ozone.Safelink {
+public extension ATProtoClient.Tools.Ozone.Safelink {
     // MARK: - addRule
+
     /// Add a new URL safety rule
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ToolsOzoneSafelinkAddRule.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func addRule(
-        
+    func addRule(
         input: ToolsOzoneSafelinkAddRule.Input
-        
+
     ) async throws -> (responseCode: Int, data: ToolsOzoneSafelinkAddRule.Output?) {
         let endpoint = "tools.ozone.safelink.addRule"
-        
-        var headers: [String: String] = [:]
-        
-        headers["Content-Type"] = "application/json"
-        
-        
-        
-        headers["Accept"] = "application/json"
-        
 
-        
+        var headers: [String: String] = [:]
+
+        headers["Content-Type"] = "application/json"
+
+        headers["Accept"] = "application/json"
+
         let requestData: Data?
-        
+
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
@@ -370,11 +353,9 @@ extension ATProtoClient.Tools.Ozone.Safelink {
         } else {
             requestData = try JSONEncoder().encode(input)
         }
-        
-        
-        
+
         let queryItems: [URLQueryItem]? = nil
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -389,12 +370,10 @@ extension ATProtoClient.Tools.Ozone.Safelink {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneSafelinkAddRule.Error.self)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -402,7 +381,6 @@ extension ATProtoClient.Tools.Ozone.Safelink {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneSafelinkAddRule.Output
@@ -417,11 +395,8 @@ extension ATProtoClient.Tools.Ozone.Safelink {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneSafelinkAddRule.Input: _LexiconObjectNewCodable {}

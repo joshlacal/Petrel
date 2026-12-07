@@ -25,12 +25,29 @@ import SwiftCBOR
 public enum CARRepository {
     // MARK: - Types
 
-    public struct Record {
+    public struct Record: Sendable {
         public let collection: String
         public let rkey: String
         public let cid: CID
-        public let value: ATProtocolValueContainer
+        public let value: ATProtocolUnknown
+        public let decodeError: String?
         public let rawCBOR: Data
+
+        public init(
+            collection: String,
+            rkey: String,
+            cid: CID,
+            value: ATProtocolUnknown,
+            decodeError: String? = nil,
+            rawCBOR: Data
+        ) {
+            self.collection = collection
+            self.rkey = rkey
+            self.cid = cid
+            self.value = value
+            self.decodeError = decodeError
+            self.rawCBOR = rawCBOR
+        }
     }
 
     public struct Stats {
@@ -89,11 +106,12 @@ public enum CARRepository {
                     rkey: rkey,
                     cid: recordCID,
                     value: value,
+                    decodeError: nil,
                     rawCBOR: rawData
                 )
 
                 decodedCount += 1
-                if case .unknownType = value {
+                if !value.isTyped {
                     downgradedCount += 1
                 }
                 try onRecord(record)
@@ -105,7 +123,8 @@ public enum CARRepository {
                     collection: collection,
                     rkey: rkey,
                     cid: recordCID,
-                    value: .decodeError("Failed to decode: \(error.localizedDescription)"),
+                    value: ATProtocolUnknown(data: .null),
+                    decodeError: "Failed to decode: \(error.localizedDescription)",
                     rawCBOR: Data()
                 )
                 try onRecord(errorRecord)
@@ -124,9 +143,9 @@ public enum CARRepository {
 
     // MARK: - CBOR Decoding
 
-    /// Decodes raw DAG-CBOR data into an `ATProtocolValueContainer`.
-    /// Flow: CBOR bytes → SwiftCBOR parse → ATProtocolValueContainer.fromCBOR
-    public static func decodeRecordCBOR(_ data: Data) throws -> ATProtocolValueContainer {
+    /// Decodes raw DAG-CBOR data into an ``ATProtocolUnknown``.
+    /// Flow: CBOR bytes → SwiftCBOR parse → `ATProtocolUnknown.fromCBOR`
+    public static func decodeRecordCBOR(_ data: Data) throws -> ATProtocolUnknown {
         try decodeRecordCBOR(data, limits: .repositoryBlock)
     }
 
@@ -138,7 +157,7 @@ public enum CARRepository {
     public static func decodeRecordCBOR(
         _ data: Data,
         limits: DAGCBOR.PreflightLimits
-    ) throws -> ATProtocolValueContainer {
+    ) throws -> ATProtocolUnknown {
         guard !data.isEmpty else {
             throw CARReaderError.decodingFailed("Empty CBOR data")
         }
@@ -150,7 +169,7 @@ public enum CARRepository {
         guard let cborItem = try? CBOR.decode([UInt8](data)) else {
             throw CARReaderError.decodingFailed("Failed to parse CBOR")
         }
-        let container = try ATProtocolValueContainer.fromCBOR(
+        let container = try ATProtocolUnknown.fromCBOR(
             cborItem,
             stringifyUnsignedAboveIntMax: true
         )

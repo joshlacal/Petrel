@@ -121,7 +121,7 @@ public enum RepositoryMSTValidation {
         for path: PublicRepositoryPath,
         limits: PublicRepositoryLimits = .standard,
         policy: RepositoryReadPolicy = .strict
-    ) throws -> ATProtocolValueContainer {
+    ) throws -> ATProtoData {
         guard bytes.count <= limits.maximumRecordBlockBytes else {
             throw RepositoryMSTValidationError.recordBlockTooLarge
         }
@@ -450,7 +450,7 @@ struct RepositoryRecordBlockValidator: ~Copyable, ~Sendable {
         expectedType: String,
         maximumDepth: Int,
         policy: RepositoryReadPolicy
-    ) throws -> ATProtocolValueContainer {
+    ) throws -> ATProtoData {
         try run(
             data.bytes, expectedType: expectedType, maximumDepth: maximumDepth,
             policy: policy, materializes: true
@@ -462,7 +462,7 @@ struct RepositoryRecordBlockValidator: ~Copyable, ~Sendable {
         _ data: Data,
         maximumDepth: Int,
         policy: RepositoryReadPolicy
-    ) throws -> ATProtocolValueContainer {
+    ) throws -> ATProtoData {
         try data.bytes.withUnsafeBytes { rawBuf in
             guard !rawBuf.isEmpty else {
                 throw RepositoryMSTValidationError.invalidRecordBlock
@@ -503,7 +503,7 @@ struct RepositoryRecordBlockValidator: ~Copyable, ~Sendable {
         maximumDepth: Int,
         policy: RepositoryReadPolicy,
         materializes: Bool
-    ) throws -> ATProtocolValueContainer {
+    ) throws -> ATProtoData {
         try rawBytes.withUnsafeBytes { rawBuf in
             guard !rawBuf.isEmpty else {
                 throw RepositoryMSTValidationError.invalidRecordBlock
@@ -582,7 +582,7 @@ struct RepositoryRecordBlockValidator: ~Copyable, ~Sendable {
         in bytes: Span<UInt8>,
         depth: Int,
         maximumDepth: Int
-    ) throws -> ATProtocolValueContainer {
+    ) throws -> ATProtoData {
         guard offset < bytes.count else { throw RepositoryMSTValidationError.invalidRecordBlock }
         switch bytes[offset] >> 5 {
         case 0:
@@ -593,7 +593,7 @@ struct RepositoryRecordBlockValidator: ~Copyable, ~Sendable {
             guard value <= maximum else {
                 throw RepositoryMSTValidationError.invalidRecordBlock
             }
-            return .number(Int(value))
+            return .integer(Int(value))
         case 1:
             let value = try readArgument(in: bytes, major: 1)
             let maximum = policy.requiresSafeIntegers
@@ -602,7 +602,7 @@ struct RepositoryRecordBlockValidator: ~Copyable, ~Sendable {
             guard value <= maximum else {
                 throw RepositoryMSTValidationError.invalidRecordBlock
             }
-            return .number(-1 - Int(value))
+            return .integer(-1 - Int(value))
         case 2:
             return .bytes(Bytes(data: try readData(in: bytes, major: 2)))
         case 3:
@@ -614,7 +614,7 @@ struct RepositoryRecordBlockValidator: ~Copyable, ~Sendable {
                   count <= bytes.count - offset else {
                 throw RepositoryMSTValidationError.invalidRecordBlock
             }
-            var values: [ATProtocolValueContainer] = []
+            var values: [ATProtoData] = []
             values.reserveCapacity(count)
             for _ in 0 ..< count {
                 values.append(try readValue(
@@ -680,7 +680,7 @@ struct RepositoryRecordBlockValidator: ~Copyable, ~Sendable {
         depth: Int,
         maximumDepth: Int,
         captureType: Bool
-    ) throws -> [String: ATProtocolValueContainer] {
+    ) throws -> [String: ATProtoData] {
         let count = try readLength(in: bytes, major: 5)
         guard count <= maximumContainerElementCount,
               count <= (bytes.count - offset) / 2 else {
@@ -689,7 +689,7 @@ struct RepositoryRecordBlockValidator: ~Copyable, ~Sendable {
         var prevKeyStart = -1
         var prevKeyEnd = -1
         var sawType = false
-        var values: [String: ATProtocolValueContainer] = [:]
+        var values: [String: ATProtoData] = [:]
         values.reserveCapacity(count)
         for _ in 0 ..< count {
             let (key, keyStart, keyEnd) = try readTextWithSpan(in: bytes)

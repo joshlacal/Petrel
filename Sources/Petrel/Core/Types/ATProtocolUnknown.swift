@@ -124,7 +124,7 @@ internal final class _TypedRecordBox<Value: ATProtocolValue>: _ATProtocolUnknown
             }
             let primitive: JSONPrimitive
             do {
-                primitive = try NewJSONDecoder().decode(JSONPrimitive.self, from: data)
+                primitive = try NewJSONDecoder().decode(JSONPrimitive.self, from: data.bytes)
             } catch {
                 throw CodingError.invalidEncodedValue(
                     valueDescription: String(describing: error),
@@ -317,6 +317,29 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
     /// - Projection path: if holding a different typed record and the caller requests a custom
     ///   `Decodable` projection (or `ATProtoData`), projects to `ATProtoData` and decodes `T`.
     public func decode<T: Decodable>(
+        as _: T.Type = T.self,
+        strict: Bool = false
+    ) throws -> T {
+        if T.self == ATProtocolUnknown.self {
+            return self as! T
+        }
+        if T.self == ATProtoData.self {
+            return try toData() as! T
+        }
+        switch _storage {
+        case let .typed(box):
+            if let direct = box.erasedValue as? T {
+                return direct
+            }
+            let projected = try toData()
+            return try projected.decode(as: T.self, strict: strict)
+        case let .data(raw):
+            return try raw.decode(as: T.self, strict: strict)
+        }
+    }
+
+    /// Specialized O(1) overload when `T` conforms to `ATProtocolValue`.
+    public func decode<T: ATProtocolValue>(
         as _: T.Type = T.self,
         strict: Bool = false
     ) throws -> T {
@@ -686,7 +709,10 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         }
 
         // Typed-first fast path for pure core objects when Foundation JSONDecoder is active.
-        if let keyed = try? decoder.container(keyedBy: LexiconCodingKey.self),
+        // Skip speculative typed-first if already nested inside an outer speculative decode
+        // so deeply nested open-union chains stay strictly O(depth).
+        if _PetrelPureDecodeScope.current == nil,
+           let keyed = try? decoder.container(keyedBy: LexiconCodingKey.self),
            keyed.contains("$type"),
            let typeValue = try? keyed.decode(String.self, forKey: "$type"),
            let resolved = Self.registry.resolve(for: typeValue)
@@ -793,6 +819,7 @@ public extension Decoder {
     /// Whether this decoder was configured for strict Lexicon decoding.
     @inlinable
     var isATProtoStrictDecoding: Bool {
+        if _PetrelNewCodableStrictScope.isStrict { return true }
         let info = userInfo
         if info.isEmpty { return false }
         return info[.atprotoStrictDecoding] as? Bool ?? false
@@ -892,11 +919,13 @@ public enum ATProtoDecoding {
     }
 
     /// Async overload of ``withUnknownDecodingMode(_:_:)``.
-    public static func withUnknownDecodingMode<R>(
+    public static func withUnknownDecodingMode<R: Sendable>(
         _ mode: ATProtocolUnknownDecodingMode,
-        _ body: () async throws -> R
+        _ body: @Sendable () async throws -> R
     ) async rethrows -> R {
-        try await _PetrelUnknownModeScope.$mode.withValue(mode, operation: body)
+        try await _PetrelUnknownModeScope.$mode.withValue(mode) {
+            try await body()
+        }
     }
 }
 

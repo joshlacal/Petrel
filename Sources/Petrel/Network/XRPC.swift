@@ -154,7 +154,7 @@ public enum XRPCBody: Sendable, Equatable {
     case bytes(Data, contentType: String)
 
     /// A JSON body encoded from any `Encodable` value, for example an
-    /// ``ATProtocolValueContainer``, a generated Lexicon type, or a dictionary.
+    /// ``ATProtocolUnknown``, ``ATProtoData``, a generated Lexicon type, or a dictionary.
     public static func json(encoding value: some Encodable) throws -> XRPCBody {
         try .json(PetrelJSON.encode(value))
     }
@@ -194,9 +194,14 @@ public struct XRPCResponse: Sendable, Equatable {
     public var headers: [String: String] { metadata.headers }
 
     /// The body as untyped atproto data. Objects whose `$type` names a generated (or
-    /// registered) Lexicon type decode as that type.
-    public func json() throws -> ATProtocolValueContainer {
-        try decode(ATProtocolValueContainer.self)
+    /// registered) Lexicon type decode eagerly into typed boxes unless `.lazy` mode is active.
+    public func json() throws -> ATProtocolUnknown {
+        try decode(ATProtocolUnknown.self)
+    }
+
+    /// The body as a pure AT Protocol Data Model tree (`ATProtoData`) without registry lookup.
+    public func data() throws -> ATProtoData {
+        try decode(ATProtoData.self)
     }
 
     /// The body decoded as `type`, using `swift-serialization` on OS 26+ when supported

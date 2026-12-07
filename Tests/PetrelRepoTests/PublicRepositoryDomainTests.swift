@@ -7,12 +7,12 @@ final class PublicRepositoryDomainTests: XCTestCase {
     private let collection = "app.bsky.feed.post"
 
     func testPetrelRecordConversionAddsAndBindsCollectionTypeWithoutJSON() throws {
-        let value: ATProtocolValueContainer = .object([
+        let value: ATProtoData = .object([
             "text": .string("hello"),
-            "count": .number(3),
+            "count": .integer(3),
             "enabled": .bool(true),
             "nested": .object(["value": .null]),
-            "items": .array([.string("a"), .number(2)]),
+            "items": .array([.string("a"), .integer(2)]),
         ])
         let record = try PublicRepositoryRecordCodec.publicRecord(
             from: value,
@@ -26,9 +26,9 @@ final class PublicRepositoryDomainTests: XCTestCase {
 
     func testPetrelRecordConversionRejectsTypedUnknownAndUnsafeValues() {
         for value in [
-            ATProtocolValueContainer.unknownType("app.example.unknown", .object([:])),
-            ATProtocolValueContainer.decodeError("bad"),
-            ATProtocolValueContainer.bigNumber("9007199254740992"),
+            ATProtoData.object(["$type": .string("app.example.unknown")]),
+            ATProtoData.float(1.5),
+            ATProtoData.integer(9_007_199_254_740_992),
         ] {
             XCTAssertThrowsError(try PublicRepositoryRecordCodec.publicRecord(
                 from: value,
@@ -36,11 +36,11 @@ final class PublicRepositoryDomainTests: XCTestCase {
             ))
         }
         XCTAssertThrowsError(try PublicRepositoryRecordCodec.publicRecord(
-            from: .object(["$type": .string("app.other.record")]),
+            from: ATProtoData.object(["$type": .string("app.other.record")]),
             collection: collection
         ))
         XCTAssertThrowsError(try PublicRepositoryRecordCodec.publicRecord(
-            from: .object([
+            from: ATProtoData.object([
                 "$type": .string("blob"),
                 "ref": .object(["$link": .string("bafybeigdyrzt4q5x7wq6q3m3u4n4v6m4y4f5xq4z4q4w4q4w4q4w4q4w4q")]),
             ]),
@@ -51,15 +51,13 @@ final class PublicRepositoryDomainTests: XCTestCase {
     func testPetrelModernTypedBlobIsAcceptedAndRetainsRawReference() throws {
         let cid = CID.fromBlob(Data("typed-blob".utf8))
         let record = try PublicRepositoryRecordCodec.publicRecord(
-            from: .object([
-                "embed": .unknownType(
-                    "blob",
-                    .object([
-                        "ref": .link(ATProtoLink(cid: cid)),
-                        "mimeType": .string("image/png"),
-                        "size": .number(10),
-                    ])
-                ),
+            from: ATProtoData.object([
+                "embed": .object([
+                    "$type": .string("blob"),
+                    "ref": .link(ATProtoLink(cid: cid)),
+                    "mimeType": .string("image/png"),
+                    "size": .integer(10),
+                ]),
             ]),
             collection: collection
         )
@@ -82,14 +80,14 @@ final class PublicRepositoryDomainTests: XCTestCase {
                 "size": 18,
             ],
         ])
-        let value = try JSONDecoder().decode(ATProtocolValueContainer.self, from: json)
+        let value = try JSONDecoder().decode(ATProtoData.self, from: json)
         guard case let .object(fields) = value,
-              case let .unknownType(type, payload)? = fields["embed"] else {
-            return XCTFail("Petrel must preserve an unregistered typed blob as unknownType")
+              case let .object(payloadFields)? = fields["embed"],
+              case let .string(type)? = payloadFields["$type"] else {
+            return XCTFail("Petrel must preserve an unregistered typed blob as a typed ATProtoData object")
         }
         XCTAssertEqual(type, "blob")
-        guard case let .object(payloadFields) = payload,
-              case let .link(link)? = payloadFields["ref"] else {
+        guard case let .link(link)? = payloadFields["ref"] else {
             return XCTFail("Petrel must preserve the blob ref as a CID link")
         }
         XCTAssertEqual(link.cid, cid)
@@ -119,11 +117,9 @@ final class PublicRepositoryDomainTests: XCTestCase {
             """#.utf8
         )
 
-        let container = try JSONDecoder().decode(ATProtocolValueContainer.self, from: json)
-        guard case let .unknownType(decodedType, _) = container else {
-            return XCTFail("Expected unregistered custom record to decode as .unknownType")
-        }
-        XCTAssertEqual(decodedType, deviceCollection)
+        let container = try JSONDecoder().decode(ATProtocolUnknown.self, from: json)
+        XCTAssertFalse(container.isTyped)
+        XCTAssertEqual(container.typeIdentifier, deviceCollection)
 
         let path = try PublicRepositoryPath(collection: deviceCollection, recordKey: "3m7device01")
         let record = try PublicRepositoryRecordCodec.publicRecord(
@@ -173,7 +169,7 @@ final class PublicRepositoryDomainTests: XCTestCase {
             """#.utf8
         )
 
-        let container = try JSONDecoder().decode(ATProtocolValueContainer.self, from: json)
+        let container = try JSONDecoder().decode(ATProtocolUnknown.self, from: json)
         let path = try PublicRepositoryPath(collection: mailboxCollection, recordKey: "self")
         let record = try PublicRepositoryRecordCodec.publicRecord(
             from: container,
@@ -208,23 +204,21 @@ final class PublicRepositoryDomainTests: XCTestCase {
     func testUnknownTypeStillRejectsMismatchedCollectionInvalidTypeAndMalformedNestedBlob() {
         let customCollection = "blue.catbird.chat.declaration"
         for invalid in [
-            ATProtocolValueContainer.unknownType("blue.catbird.chat.device", .object([:])),
-            ATProtocolValueContainer.unknownType("", .object([:])),
-            ATProtocolValueContainer.unknownType(customCollection, .string("not-an-object")),
-            ATProtocolValueContainer.unknownType(
-                customCollection,
-                .object(["nested": .object(["$type": .string("")])])
-            ),
-            ATProtocolValueContainer.unknownType(
-                customCollection,
-                .object(["nested": .object(["$type": .number(7)])])
-            ),
-            ATProtocolValueContainer.unknownType(
-                customCollection,
-                .object([
-                    "badBlob": .unknownType("blob", .object(["mimeType": .string("image/png")])),
-                ])
-            ),
+            ATProtoData.object(["$type": .string("blue.catbird.chat.device")]),
+            ATProtoData.object(["$type": .string("")]),
+            ATProtoData.string("not-an-object"),
+            ATProtoData.object([
+                "$type": .string(customCollection),
+                "nested": .object(["$type": .string("")]),
+            ]),
+            ATProtoData.object([
+                "$type": .string(customCollection),
+                "nested": .object(["$type": .integer(7)]),
+            ]),
+            ATProtoData.object([
+                "$type": .string(customCollection),
+                "badBlob": .object(["$type": .string("blob"), "mimeType": .string("image/png")]),
+            ]),
         ] {
             XCTAssertThrowsError(try PublicRepositoryRecordCodec.publicRecord(
                 from: invalid,
@@ -237,21 +231,21 @@ final class PublicRepositoryDomainTests: XCTestCase {
 
     func testTypedBlobRejectsWrongShapeAndMIME() throws {
         let cid = CID.fromBlob(Data("typed-blob-invalid".utf8))
-        let base: [String: ATProtocolValueContainer] = [
+        let base: [String: ATProtoData] = [
             "$type": .string("blob"),
             "ref": .object(["$link": .string(cid.string)]),
             "mimeType": .string("image/png"),
-            "size": .number(10),
+            "size": .integer(10),
         ]
         for (key, value) in [
-            ("extra", ATProtocolValueContainer.bool(true)),
+            ("extra", ATProtoData.bool(true)),
             ("mimeType", .string("not a mime type")),
-            ("size", .number(-1)),
+            ("size", .integer(-1)),
         ] {
             var fields = base
             fields[key] = value
             XCTAssertThrowsError(try PublicRepositoryRecordCodec.publicRecord(
-                from: .object(fields), collection: collection
+                from: ATProtoData.object(fields), collection: collection
             ))
         }
     }
@@ -727,8 +721,8 @@ final class PublicRepositoryDomainTests: XCTestCase {
 
     /// `levels` counts the record object itself, matching `encodeObject`'s
     /// depth-1 entry point.
-    private static func nestedObjectContainer(levels: Int) -> ATProtocolValueContainer {
-        var value = ATProtocolValueContainer.object([:])
+    private static func nestedObjectContainer(levels: Int) -> ATProtoData {
+        var value = ATProtoData.object([:])
         for _ in 1 ..< levels {
             value = .object(["a": value])
         }

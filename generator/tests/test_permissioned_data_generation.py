@@ -335,11 +335,11 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         ).convert()
 
         self.assertEqual(ordinary, explicit_false)
-        # Re-pinned for @available(macOS 26, iOS 26, ...) NewCodable (swift-serialization)
-        # decode & encode methods alongside single-container `_LexiconObjectCodable`.
+        # Re-pinned for Option C (ATProtoData extraFields + ATProtocolUnknown slots)
+        # alongside @available(macOS 26, iOS 26, ...) NewCodable decode & encode methods.
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "7a85998e1d308eca6886504243a61e016c3ec672bc9e8bb8ef9ef0541527db08",
+            "78640dcefc951fe387e0531590d234a93f63b8c0539b8899b2476f49d81ce72d",
         )
 
     def test_server_contract_flag_false_preserves_direct_input_bytes(self):
@@ -350,11 +350,11 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         ).convert()
 
         self.assertEqual(ordinary, explicit_false)
-        # Re-pinned for @available(macOS 26, iOS 26, ...) NewCodable (swift-serialization)
-        # decode & encode methods alongside single-container `_LexiconObjectCodable`.
+        # Re-pinned for Option C (ATProtoData extraFields + ATProtocolUnknown slots)
+        # alongside @available(macOS 26, iOS 26, ...) NewCodable decode & encode methods.
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "314fae7845b2d5e140066a53fc35d3e2e5a6169cdfcff91ef7ce18422e49f672",
+            "d8a45a09bff445463dd65fa9345c9066080913dda8644509c4e3a484d3a0873f",
         )
 
     def test_server_contract_presence_aware_decoders_compile_and_reject_malformed_values(self):

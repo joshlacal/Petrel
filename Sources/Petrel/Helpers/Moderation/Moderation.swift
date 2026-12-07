@@ -295,12 +295,9 @@ public enum Moderation {
 
     // MARK: Muted words in posts
 
-    /// The post record inside a record container, when it is one.
-    private static func postRecord(_ container: ATProtocolValueContainer) -> AppBskyFeedPost? {
-        if case let .knownType(value) = container {
-            return value as? AppBskyFeedPost
-        }
-        return nil
+    /// The post record inside a record slot, when it is one.
+    private static func postRecord(_ container: ATProtocolUnknown) -> AppBskyFeedPost? {
+        container.decoded(AppBskyFeedPost.self)
     }
 
     private static func languageTags(_ post: AppBskyFeedPost?) -> [String] {

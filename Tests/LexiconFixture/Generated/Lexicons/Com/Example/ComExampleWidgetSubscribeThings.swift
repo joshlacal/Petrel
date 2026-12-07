@@ -2,31 +2,26 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: com.example.widget.subscribeThings
 
 /// An event stream.
 public struct ComExampleWidgetSubscribeThings {
-
     public static let typeIdentifier = "com.example.widget.subscribeThings"
 
-
-
-
-        public struct Created: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-            public static let typeIdentifier = "com.example.widget.subscribeThings#created"
+    public struct Created: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "com.example.widget.subscribeThings#created"
 
         public let seq: Int
         public let gadget: ComExampleWidgetDefs.GadgetRef
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
             seq: Int,
             gadget: ComExampleWidgetDefs.GadgetRef,
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.seq = seq
             self.gadget = gadget
@@ -35,10 +30,10 @@ public struct ComExampleWidgetSubscribeThings {
         }
 
         @usableFromInline
-        internal init(
+        init(
             seq: Int,
             gadget: ComExampleWidgetDefs.GadgetRef,
-            extraFields: [String: ATProtocolValueContainer],
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.seq = seq
@@ -69,10 +64,10 @@ public struct ComExampleWidgetSubscribeThings {
             strict _: Bool,
             hidingTypeTag: Bool
         ) throws {
-            self.seq = try container.decode(Int.self, forKey: "seq")
-            self.gadget = try container.decode(ComExampleWidgetDefs.GadgetRef.self, forKey: "gadget")
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            seq = try container.decode(Int.self, forKey: "seq")
+            gadget = try container.decode(ComExampleWidgetDefs.GadgetRef.self, forKey: "gadget")
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -81,10 +76,10 @@ public struct ComExampleWidgetSubscribeThings {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.seq, forKey: .seq)
-            try container.encode(self.gadget, forKey: .gadget)
+            try container.encode(seq, forKey: .seq)
+            try container.encode(gadget, forKey: .gadget)
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder)
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -93,7 +88,7 @@ public struct ComExampleWidgetSubscribeThings {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case seq
             case gadget
             case _petrelDollarType
@@ -130,7 +125,7 @@ public struct ComExampleWidgetSubscribeThings {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_seq: Int?
                 var _nc_gadget: ComExampleWidgetDefs.GadgetRef?
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -153,7 +148,7 @@ public struct ComExampleWidgetSubscribeThings {
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -199,8 +194,8 @@ public struct ComExampleWidgetSubscribeThings {
         }
 
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(self.seq)
-            hasher.combine(self.gadget)
+            hasher.combine(seq)
+            hasher.combine(gadget)
             hasher.combine(extraFields)
         }
 
@@ -221,14 +216,14 @@ public struct ComExampleWidgetSubscribeThings {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let seqValue = try self.seq.toCBORValue()
+            let seqValue = try seq.toCBORValue()
             map.append(key: "seq", value: seqValue)
-            let gadgetValue = try self.gadget.toCBORValue()
+            let gadgetValue = try gadget.toCBORValue()
             map.append(key: "gadget", value: gadgetValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "seq", "gadget"]
@@ -238,19 +233,20 @@ public struct ComExampleWidgetSubscribeThings {
             case seq
             case gadget
         }
-        }
-        public struct Deleted: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-            public static let typeIdentifier = "com.example.widget.subscribeThings#deleted"
+    }
+
+    public struct Deleted: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "com.example.widget.subscribeThings#deleted"
 
         public let seq: Int
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
             seq: Int,
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.seq = seq
             self.extraFields = extraFields
@@ -258,9 +254,9 @@ public struct ComExampleWidgetSubscribeThings {
         }
 
         @usableFromInline
-        internal init(
+        init(
             seq: Int,
-            extraFields: [String: ATProtocolValueContainer],
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.seq = seq
@@ -290,9 +286,9 @@ public struct ComExampleWidgetSubscribeThings {
             strict _: Bool,
             hidingTypeTag: Bool
         ) throws {
-            self.seq = try container.decode(Int.self, forKey: "seq")
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            seq = try container.decode(Int.self, forKey: "seq")
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -301,9 +297,9 @@ public struct ComExampleWidgetSubscribeThings {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.seq, forKey: .seq)
+            try container.encode(seq, forKey: .seq)
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder)
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -312,7 +308,7 @@ public struct ComExampleWidgetSubscribeThings {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case seq
             case _petrelDollarType
             case _petrelUnknown(String)
@@ -345,7 +341,7 @@ public struct ComExampleWidgetSubscribeThings {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_seq: Int?
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -366,7 +362,7 @@ public struct ComExampleWidgetSubscribeThings {
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -404,7 +400,7 @@ public struct ComExampleWidgetSubscribeThings {
         }
 
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(self.seq)
+            hasher.combine(seq)
             hasher.combine(extraFields)
         }
 
@@ -422,12 +418,12 @@ public struct ComExampleWidgetSubscribeThings {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let seqValue = try self.seq.toCBORValue()
+            let seqValue = try seq.toCBORValue()
             map.append(key: "seq", value: seqValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "seq"]
@@ -436,186 +432,164 @@ public struct ComExampleWidgetSubscribeThings {
             case typeIdentifier = "$type"
             case seq
         }
-        }
+    }
+
     public struct Parameters: Parametrizable {
         public let cursor: Int?
-        
+
         public init(
             cursor: Int? = nil
-            ) {
+        ) {
             self.cursor = cursor
-            
         }
     }
 
+    public enum Message: Codable, Sendable, XRPCSubscriptionMessage {
+        case created(Created)
 
-public enum Message: Codable, Sendable, XRPCSubscriptionMessage {
+        case deleted(Deleted)
 
-    case created(Created)
+        /// The message types this subscription's Lexicon declares. Frames of any other
+        /// type are skipped by the transport, as the event-stream specification asks.
+        public static let knownMessageTypes: Swift.Set<String> = [
+            "com.example.widget.subscribeThings#created",
 
-    case deleted(Deleted)
+            "com.example.widget.subscribeThings#deleted",
+        ]
 
-
-    /// The message types this subscription's Lexicon declares. Frames of any other
-    /// type are skipped by the transport, as the event-stream specification asks.
-    public static let knownMessageTypes: Swift.Set<String> = [
-
-        "com.example.widget.subscribeThings#created",
-
-        "com.example.widget.subscribeThings#deleted",
-
-    ]
-
-    enum CodingKeys: String, CodingKey {
-        case type = "$type"
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        let type = try container.decode(String.self, forKey: .type)
-        
-        switch type {
-
-        case "com.example.widget.subscribeThings#created":
-            let value = try Created(from: decoder)
-            self = .created(value)
-
-        case "com.example.widget.subscribeThings#deleted":
-            let value = try Deleted(from: decoder)
-            self = .deleted(value)
-
-        default:
-            throw DecodingError.dataCorruptedError(
-                forKey: .type,
-                in: container,
-                debugDescription: "Unknown message type: \(type)"
-            )
+        enum CodingKeys: String, CodingKey {
+            case type = "$type"
         }
-    }
 
-    public func encode(to encoder: Encoder) throws {
-        switch self {
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            let type = try container.decode(String.self, forKey: .type)
 
-        case .created(let value):
-            try value.encode(to: encoder)
+            switch type {
+            case "com.example.widget.subscribeThings#created":
+                let value = try Created(from: decoder)
+                self = .created(value)
 
-        case .deleted(let value):
-            try value.encode(to: encoder)
+            case "com.example.widget.subscribeThings#deleted":
+                let value = try Deleted(from: decoder)
+                self = .deleted(value)
 
-        }
-    }
-
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
-    internal enum _NewCodableTypeTag {
-
-        case created
-
-        case deleted
-
-        case _petrelUnknown(String)
-    }
-
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
-    internal struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-        @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-        @inlinable init() {}
-
-        @inlinable
-        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
-
-            case "com.example.widget.subscribeThings#created": .created
-
-            case "com.example.widget.subscribeThings#deleted": .deleted
-
-            default: ._petrelUnknown(String(copying: buffer))
+            default:
+                throw DecodingError.dataCorruptedError(
+                    forKey: .type,
+                    in: container,
+                    debugDescription: "Unknown message type: \(type)"
+                )
             }
         }
-    }
 
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Message {
-        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                try d.decodeString(_NewCodableTypeTagVisitor())
-            }) else {
-                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Message: missing '$type'")
+        public func encode(to encoder: Encoder) throws {
+            switch self {
+            case let .created(value):
+                try value.encode(to: encoder)
+
+            case let .deleted(value):
+                try value.encode(to: encoder)
             }
-            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                switch tag {
+        }
 
-                case .created:
-                    return .created(try Created.decode(from: &d))
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        enum _NewCodableTypeTag {
+            case created
 
-                case .deleted:
-                    return .deleted(try Deleted.decode(from: &d))
+            case deleted
 
-                case let ._petrelUnknown(type):
-                    throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "Unknown message type: \(type)")
+            case _petrelUnknown(String)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
+            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
+            @inlinable init() {}
+
+            @inlinable
+            func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
+                switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+                case "com.example.widget.subscribeThings#created": .created
+
+                case "com.example.widget.subscribeThings#deleted": .deleted
+
+                default: ._petrelUnknown(String(copying: buffer))
                 }
             }
         }
-    }
 
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
-        switch self {
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Message {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Message: missing '$type'")
+                }
+                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .created:
+                        return try .created(Created.decode(from: &d))
 
-        case .created(let value):
-            try value.encode(to: &encoder)
+                    case .deleted:
+                        return try .deleted(Deleted.decode(from: &d))
 
-        case .deleted(let value):
-            try value.encode(to: &encoder)
-
-        }
-    }
-}
-        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-                case futureCursor = "FutureCursor"
-            public var description: String {
-                return self.rawValue
-            }
-
-            public var errorName: String {
-                return self.rawValue
+                    case let ._petrelUnknown(type):
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "Unknown message type: \(type)")
+                    }
+                }
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+            switch self {
+            case let .created(value):
+                try value.encode(to: &encoder)
 
+            case let .deleted(value):
+                try value.encode(to: &encoder)
+            }
+        }
+    }
 
+    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+        case futureCursor = "FutureCursor"
+        public var description: String {
+            return rawValue
+        }
 
-
+        public var errorName: String {
+            return rawValue
+        }
+    }
 }
 
+// An event stream.
 
-
-
-/// An event stream.
-
-extension ATProtoClient.Com.Example.Widget {
-    
-    public func subscribeThings(
+public extension ATProtoClient.Com.Example.Widget {
+    func subscribeThings(
         cursor: Int? = nil
     ) async throws -> AsyncThrowingStream<ComExampleWidgetSubscribeThings.Message, Error> {
         let params = ComExampleWidgetSubscribeThings.Parameters(cursor: cursor)
-        return try await self.networkService.subscribe(
+        return try await networkService.subscribe(
             endpoint: "com.example.widget.subscribeThings",
             parameters: params
         )
     }
 
     /// Alternative signature accepting input struct
-    public func subscribeThings(input: ComExampleWidgetSubscribeThings.Parameters) async throws -> AsyncThrowingStream<ComExampleWidgetSubscribeThings.Message, Error> {
-        return try await self.networkService.subscribe(
+    func subscribeThings(input: ComExampleWidgetSubscribeThings.Parameters) async throws -> AsyncThrowingStream<ComExampleWidgetSubscribeThings.Message, Error> {
+        return try await networkService.subscribe(
             endpoint: "com.example.widget.subscribeThings",
             parameters: input
         )
     }
-    
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)

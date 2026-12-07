@@ -258,7 +258,7 @@ public struct ProfileUpdate: Sendable {
     public var createdAt: ATProtocolDate?
     /// Fields of the stored record that this version of the Lexicon does not declare.
     /// They are written back unchanged, so an update never deletes them.
-    public var extraFields: [String: ATProtocolValueContainer]
+    public var extraFields: [String: ATProtoData]
 
     /// Starts from an existing profile record, or from an empty profile.
     public init(_ existing: AppBskyActorProfile? = nil) {

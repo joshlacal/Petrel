@@ -2,37 +2,29 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.set.getValues
 
 /// Get a specific set and its values
 public struct ToolsOzoneSetGetValues {
-
     public static let typeIdentifier = "tools.ozone.set.getValues"
-
-
-
 
     public struct Parameters: Parametrizable {
         public let name: String
         public let limit: Int?
         public let cursor: String?
-        
+
         public init(
-            name: String, 
-            limit: Int? = 100, 
+            name: String,
+            limit: Int? = 100,
             cursor: String? = nil
-            ) {
+        ) {
             self.name = name
             self.limit = limit
             self.cursor = cursor
-            
         }
     }
 
-
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let set: ToolsOzoneSetDefs.SetView
         public let values: [String]
         public let cursor: String?
@@ -69,14 +61,14 @@ public struct ToolsOzoneSetGetValues {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.set = try container.decode(ToolsOzoneSetDefs.SetView.self, forKey: "set")
-            self.values = try container.decode(_LexiconStringArray.self, forKey: "values").values
+            set = try container.decode(ToolsOzoneSetDefs.SetView.self, forKey: "set")
+            values = try container.decode(_LexiconStringArray.self, forKey: "values").values
             do {
-                self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
-                self.cursor = nil
+                cursor = nil
             }
         }
 
@@ -86,16 +78,16 @@ public struct ToolsOzoneSetGetValues {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.set, forKey: .set)
-            try container.encode(self.values, forKey: .values)
-            if let value = self.cursor {
+            try container.encode(set, forKey: .set)
+            try container.encode(values, forKey: .values)
+            if let value = cursor {
                 try container.encode(value, forKey: .cursor)
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case set
             case values
             case cursor
@@ -162,7 +154,9 @@ public struct ToolsOzoneSetGetValues {
                             case let .success(val):
                                 _nc_cursor = val
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
                                 _nc_cursor = nil
                             }
@@ -213,11 +207,11 @@ public struct ToolsOzoneSetGetValues {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 3)
-            let setValue = try self.set.toCBORValue()
+            let setValue = try set.toCBORValue()
             map.append(key: "set", value: setValue)
-            let valuesValue = try self.values.toCBORValue()
+            let valuesValue = try values.toCBORValue()
             map.append(key: "values", value: valuesValue)
-            if let value = self.cursor {
+            if let value = cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
@@ -231,40 +225,32 @@ public struct ToolsOzoneSetGetValues {
         }
     }
 
-
-        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-                /// set with the given name does not exist
-                case setNotFound = "SetNotFound"
-            public var description: String {
-                return self.rawValue
-            }
-
-            public var errorName: String {
-                return self.rawValue
-            }
+    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+        /// set with the given name does not exist
+        case setNotFound = "SetNotFound"
+        public var description: String {
+            return rawValue
         }
 
-
-
-
-
+        public var errorName: String {
+            return rawValue
+        }
+    }
 }
 
-
-
-extension ATProtoClient.Tools.Ozone.Set {
+public extension ATProtoClient.Tools.Ozone.Set {
     // MARK: - getValues
+
     /// Get a specific set and its values
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ToolsOzoneSetGetValues.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func getValues(input: ToolsOzoneSetGetValues.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneSetGetValues.Output?) {
+    func getValues(input: ToolsOzoneSetGetValues.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneSetGetValues.Output?) {
         let endpoint = "tools.ozone.set.getValues"
 
-        
         let queryItems = input.asQueryItems()
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -279,12 +265,10 @@ extension ATProtoClient.Tools.Ozone.Set {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneSetGetValues.Error.self)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -292,7 +276,6 @@ extension ATProtoClient.Tools.Ozone.Set {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneSetGetValues.Output
@@ -307,11 +290,8 @@ extension ATProtoClient.Tools.Ozone.Set {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 extension ToolsOzoneSetGetValues.Parameters: XRPCCursorPaginatedParameters {
     public func withCursor(_ cursor: String?) -> Self {
@@ -320,8 +300,6 @@ extension ToolsOzoneSetGetValues.Parameters: XRPCCursorPaginatedParameters {
 }
 
 extension ToolsOzoneSetGetValues.Output: XRPCCursorPaginatedOutput {}
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneSetGetValues.Output: _LexiconObjectNewCodable {}

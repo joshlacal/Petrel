@@ -142,7 +142,7 @@ func callUntypedEndpoints(client: ATProtoClient, data: Data) async throws {
             URLQueryItem(name: "tag", value: "b"),
         ]
     )
-    let untyped = try response.json()                  // ATProtocolValueContainer
+    let untyped = try response.json()                  // ATProtocolUnknown
     let typed = try response.decode(Thing.self)        // or any Decodable
     _ = (untyped, typed)
 

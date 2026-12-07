@@ -35,16 +35,16 @@ struct BskyPreferencesAppStateTests {
         let (engine, backend) = PrefsFixture.make()
 
         try await engine.bskyAppSetActiveProgressGuide(
-            BskyAppProgressGuide(guide: "test-guide", additionalFields: ["numThings": .number(0)])
+            BskyAppProgressGuide(guide: "test-guide", additionalFields: ["numThings": .integer(0)])
         )
         #expect(try await engine.getPreferences().bskyAppState.activeProgressGuide?.guide == "test-guide")
 
         try await engine.bskyAppSetActiveProgressGuide(
-            BskyAppProgressGuide(guide: "test-guide", additionalFields: ["numThings": .number(1)])
+            BskyAppProgressGuide(guide: "test-guide", additionalFields: ["numThings": .integer(1)])
         )
         let guide = try #require(try await engine.getPreferences().bskyAppState.activeProgressGuide)
         #expect(guide.guide == "test-guide")
-        #expect(guide.additionalFields == ["numThings": .number(1)])
+        #expect(guide.additionalFields == ["numThings": .integer(1)])
         #expect(try backend.entries(ofType: appState) == PrefsFixture.entries(#"""
         [{"$type": "app.bsky.actor.defs#bskyAppStatePref",
           "activeProgressGuide": {"guide": "test-guide", "numThings": 1}}]
@@ -192,7 +192,7 @@ struct BskyPreferencesAppStateTests {
         // A rule that does not name its $type.
         await #expect(throws: BskyAgentError.self) {
             try await engine.setPostInteractionSettings(AppBskyActorDefs.PostInteractionSettingsPref(
-                threadgateAllowRules: [.unexpected(.object(["key": .string("string")]))],
+                threadgateAllowRules: [.unexpected(.data(.object(["key": .string("string")])))],
                 postgateEmbeddingRules: []
             ))
         }

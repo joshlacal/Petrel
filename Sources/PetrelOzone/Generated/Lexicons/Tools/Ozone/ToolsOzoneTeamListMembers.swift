@@ -2,16 +2,11 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.team.listMembers
 
 /// List all members with access to the ozone service.
 public struct ToolsOzoneTeamListMembers {
-
     public static let typeIdentifier = "tools.ozone.team.listMembers"
-
-
-
 
     public struct Parameters: Parametrizable {
         public let q: String?
@@ -19,26 +14,23 @@ public struct ToolsOzoneTeamListMembers {
         public let roles: [String]?
         public let limit: Int?
         public let cursor: String?
-        
+
         public init(
-            q: String? = nil, 
-            disabled: Bool? = nil, 
-            roles: [String]? = nil, 
-            limit: Int? = 50, 
+            q: String? = nil,
+            disabled: Bool? = nil,
+            roles: [String]? = nil,
+            limit: Int? = 50,
             cursor: String? = nil
-            ) {
+        ) {
             self.q = q
             self.disabled = disabled
             self.roles = roles
             self.limit = limit
             self.cursor = cursor
-            
         }
     }
 
-
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let cursor: String?
         public let members: [ToolsOzoneTeamDefs.Member]
 
@@ -73,13 +65,13 @@ public struct ToolsOzoneTeamListMembers {
             hidingTypeTag _: Bool
         ) throws {
             do {
-                self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
-                self.cursor = nil
+                cursor = nil
             }
-            self.members = try container.decode([ToolsOzoneTeamDefs.Member].self, forKey: "members")
+            members = try container.decode([ToolsOzoneTeamDefs.Member].self, forKey: "members")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -88,15 +80,15 @@ public struct ToolsOzoneTeamListMembers {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = self.cursor {
+            if let value = cursor {
                 try container.encode(value, forKey: .cursor)
             }
-            try container.encode(self.members, forKey: .members)
+            try container.encode(members, forKey: .members)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case cursor
             case members
             case _petrelDollarType
@@ -155,7 +147,9 @@ public struct ToolsOzoneTeamListMembers {
                             case let .success(val):
                                 _nc_cursor = val
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
                                 _nc_cursor = nil
                             }
@@ -200,11 +194,11 @@ public struct ToolsOzoneTeamListMembers {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            if let value = self.cursor {
+            if let value = cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
-            let membersValue = try self.members.toCBORValue()
+            let membersValue = try members.toCBORValue()
             map.append(key: "members", value: membersValue)
             return map
         }
@@ -214,31 +208,21 @@ public struct ToolsOzoneTeamListMembers {
             case members
         }
     }
-
-
-
-
-
-
-
-
 }
 
-
-
-extension ATProtoClient.Tools.Ozone.Team {
+public extension ATProtoClient.Tools.Ozone.Team {
     // MARK: - listMembers
+
     /// List all members with access to the ozone service.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func listMembers(input: ToolsOzoneTeamListMembers.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneTeamListMembers.Output?) {
+    func listMembers(input: ToolsOzoneTeamListMembers.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneTeamListMembers.Output?) {
         let endpoint = "tools.ozone.team.listMembers"
 
-        
         let queryItems = input.asQueryItems()
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -253,12 +237,10 @@ extension ATProtoClient.Tools.Ozone.Team {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -266,7 +248,6 @@ extension ATProtoClient.Tools.Ozone.Team {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneTeamListMembers.Output
@@ -281,11 +262,8 @@ extension ATProtoClient.Tools.Ozone.Team {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 extension ToolsOzoneTeamListMembers.Parameters: XRPCCursorPaginatedParameters {
     public func withCursor(_ cursor: String?) -> Self {
@@ -294,8 +272,6 @@ extension ToolsOzoneTeamListMembers.Parameters: XRPCCursorPaginatedParameters {
 }
 
 extension ToolsOzoneTeamListMembers.Output: XRPCCursorPaginatedOutput {}
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneTeamListMembers.Output: _LexiconObjectNewCodable {}

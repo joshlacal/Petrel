@@ -89,10 +89,10 @@ public struct BskyAppProgressGuide: Sendable, Hashable {
 
     /// Fields stored next to `guide` that the lexicon does not describe. The
     /// official client keeps its progress counters here.
-    public var additionalFields: [String: ATProtocolValueContainer]
+    public var additionalFields: [String: ATProtoData]
 
     /// Creates a progress guide value.
-    public init(guide: String, additionalFields: [String: ATProtocolValueContainer] = [:]) {
+    public init(guide: String, additionalFields: [String: ATProtoData] = [:]) {
         self.guide = guide
         self.additionalFields = additionalFields
     }

@@ -5,61 +5,67 @@ import Petrel
 // Generated namespace extensions for the LexiconFixture overlay package.
 
 public extension ATProtoClient {
-    var example: Example { Example(networkService: networkService) }
+    var example: Example {
+        Example(networkService: networkService)
+    }
 
-    public struct Example: Sendable {
+    struct Example: Sendable {
         public let networkService: NetworkService
         public init(networkService: NetworkService) {
             self.networkService = networkService
         }
 
-        public var lexicon: Lexicon { Lexicon(networkService: networkService) }
+        public var lexicon: Lexicon {
+            Lexicon(networkService: networkService)
+        }
 
         public struct Lexicon: Sendable {
             public let networkService: NetworkService
             public init(networkService: NetworkService) {
                 self.networkService = networkService
             }
-
         }
-
     }
-
 }
 
 public extension ATProtoClient.Com {
-    var example: Example { Example(networkService: networkService) }
+    var example: Example {
+        Example(networkService: networkService)
+    }
 
-    public struct Example: Sendable {
+    struct Example: Sendable {
         public let networkService: NetworkService
         public init(networkService: NetworkService) {
             self.networkService = networkService
         }
 
-        public var widget: Widget { Widget(networkService: networkService) }
+        public var widget: Widget {
+            Widget(networkService: networkService)
+        }
 
         public struct Widget: Sendable {
             public let networkService: NetworkService
             public init(networkService: NetworkService) {
                 self.networkService = networkService
             }
-
         }
-
     }
-
 }
 
 public extension ATProtoClient {
-    var fm: Fm { Fm(networkService: networkService) }
+    var fm: Fm {
+        Fm(networkService: networkService)
+    }
 
-    public struct Fm: Sendable {
+    struct Fm: Sendable {
         public let networkService: NetworkService
         public init(networkService: NetworkService) {
             self.networkService = networkService
         }
 
-        public var example: Example { Example(networkService: networkService) }
+        public var example: Example {
+            Example(networkService: networkService)
+        }
 
         public struct Example: Sendable {
             public let networkService: NetworkService
@@ -67,7 +73,9 @@ public extension ATProtoClient {
                 self.networkService = networkService
             }
 
-            public var alpha: Alpha { Alpha(networkService: networkService) }
+            public var alpha: Alpha {
+                Alpha(networkService: networkService)
+            }
 
             public struct Alpha: Sendable {
                 public let networkService: NetworkService
@@ -75,34 +83,35 @@ public extension ATProtoClient {
                     self.networkService = networkService
                 }
 
-                public var feed: Feed { Feed(networkService: networkService) }
+                public var feed: Feed {
+                    Feed(networkService: networkService)
+                }
 
                 public struct Feed: Sendable {
                     public let networkService: NetworkService
                     public init(networkService: NetworkService) {
                         self.networkService = networkService
                     }
-
                 }
-
             }
-
         }
-
     }
-
 }
 
 public extension ATProtoClient {
-    var io: Io { Io(networkService: networkService) }
+    var io: Io {
+        Io(networkService: networkService)
+    }
 
-    public struct Io: Sendable {
+    struct Io: Sendable {
         public let networkService: NetworkService
         public init(networkService: NetworkService) {
             self.networkService = networkService
         }
 
-        public var mySite: MySite { MySite(networkService: networkService) }
+        public var mySite: MySite {
+            MySite(networkService: networkService)
+        }
 
         public struct MySite: Sendable {
             public let networkService: NetworkService
@@ -110,7 +119,9 @@ public extension ATProtoClient {
                 self.networkService = networkService
             }
 
-            public var _4ever: N4ever { N4ever(networkService: networkService) }
+            public var _4ever: N4ever {
+                N4ever(networkService: networkService)
+            }
 
             public struct N4ever: Sendable {
                 public let networkService: NetworkService
@@ -118,7 +129,9 @@ public extension ATProtoClient {
                     self.networkService = networkService
                 }
 
-                public var deep: Deep { Deep(networkService: networkService) }
+                public var deep: Deep {
+                    Deep(networkService: networkService)
+                }
 
                 public struct Deep: Sendable {
                     public let networkService: NetworkService
@@ -126,7 +139,9 @@ public extension ATProtoClient {
                         self.networkService = networkService
                     }
 
-                    public var nested: Nested { Nested(networkService: networkService) }
+                    public var nested: Nested {
+                        Nested(networkService: networkService)
+                    }
 
                     public struct Nested: Sendable {
                         public let networkService: NetworkService
@@ -134,25 +149,19 @@ public extension ATProtoClient {
                             self.networkService = networkService
                         }
 
-                        public var ns: Ns { Ns(networkService: networkService) }
+                        public var ns: Ns {
+                            Ns(networkService: networkService)
+                        }
 
                         public struct Ns: Sendable {
                             public let networkService: NetworkService
                             public init(networkService: NetworkService) {
                                 self.networkService = networkService
                             }
-
                         }
-
                     }
-
                 }
-
             }
-
         }
-
     }
-
 }
-

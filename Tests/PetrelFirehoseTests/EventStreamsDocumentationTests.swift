@@ -82,7 +82,7 @@ struct EventStreamsDocumentationTests {
             #expect(operation.cid == recordCID)
             #expect(operation.collection == "app.bsky.feed.post")
             #expect(operation.recordKey == "3jzfcijpj2z2a")
-            guard case let .knownType(value)? = operation.record, let post = value as? AppBskyFeedPost else {
+            guard let post = operation.record?.decoded(AppBskyFeedPost.self) else {
               Issue.record("expected a decoded app.bsky.feed.post, got \(String(describing: operation.record))")
               continue
             }

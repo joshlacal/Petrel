@@ -2,20 +2,13 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.report.assignModerator
 
 /// Assign a report to a user. Defaults to the caller. Admins may assign to any moderator.
 public struct ToolsOzoneReportAssignModerator {
-
     public static let typeIdentifier = "tools.ozone.report.assignModerator"
 
-
-
-
-
-public struct Input: ATProtocolCodable, _LexiconObjectCodable {
-
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The ID of the report to assign.
         public let reportId: Int
         /// Optional queue ID to associate the assignment with. If not provided and the report has been assigned on a queue before, it will stay on that queue.
@@ -59,10 +52,10 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.reportId = try container.decode(Int.self, forKey: "reportId")
-            self.queueId = try container.decodeIfPresent(Int.self, forKey: "queueId", rejectingNull: strict)
-            self.did = try container.decodeIfPresent(DID.self, forKey: "did", rejectingNull: strict)
-            self.isPermanent = try container.decodeIfPresent(Bool.self, forKey: "isPermanent", rejectingNull: strict)
+            reportId = try container.decode(Int.self, forKey: "reportId")
+            queueId = try container.decodeIfPresent(Int.self, forKey: "queueId", rejectingNull: strict)
+            did = try container.decodeIfPresent(DID.self, forKey: "did", rejectingNull: strict)
+            isPermanent = try container.decodeIfPresent(Bool.self, forKey: "isPermanent", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -71,21 +64,21 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.reportId, forKey: .reportId)
-            if let value = self.queueId {
+            try container.encode(reportId, forKey: .reportId)
+            if let value = queueId {
                 try container.encode(value, forKey: .queueId)
             }
-            if let value = self.did {
+            if let value = did {
                 try container.encode(value, forKey: .did)
             }
-            if let value = self.isPermanent {
+            if let value = isPermanent {
                 try container.encode(value, forKey: .isPermanent)
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case reportId
             case queueId
             case did
@@ -220,17 +213,17 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 4)
-            let reportIdValue = try self.reportId.toCBORValue()
+            let reportIdValue = try reportId.toCBORValue()
             map.append(key: "reportId", value: reportIdValue)
-            if let value = self.queueId {
+            if let value = queueId {
                 let queueIdValue = try value.toCBORValue()
                 map.append(key: "queueId", value: queueIdValue)
             }
-            if let value = self.did {
+            if let value = did {
                 let didValue = try value.toCBORValue()
                 map.append(key: "did", value: didValue)
             }
-            if let value = self.isPermanent {
+            if let value = isPermanent {
                 let isPermanentValue = try value.toCBORValue()
                 map.append(key: "isPermanent", value: isPermanentValue)
             }
@@ -247,54 +240,44 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
     public typealias Output = ToolsOzoneReportDefs.AssignmentView
 
-
-        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-                /// The report is already assigned to another user.
-                case alreadyAssigned = "AlreadyAssigned"
-                /// The report ID or queue ID is invalid.
-                case invalidAssignment = "InvalidAssignment"
-            public var description: String {
-                return self.rawValue
-            }
-
-            public var errorName: String {
-                return self.rawValue
-            }
+    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+        /// The report is already assigned to another user.
+        case alreadyAssigned = "AlreadyAssigned"
+        /// The report ID or queue ID is invalid.
+        case invalidAssignment = "InvalidAssignment"
+        public var description: String {
+            return rawValue
         }
 
-
-
-
-
+        public var errorName: String {
+            return rawValue
+        }
+    }
 }
 
-extension ATProtoClient.Tools.Ozone.Report {
+public extension ATProtoClient.Tools.Ozone.Report {
     // MARK: - assignModerator
+
     /// Assign a report to a user. Defaults to the caller. Admins may assign to any moderator.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ToolsOzoneReportAssignModerator.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func assignModerator(
-        
+    func assignModerator(
         input: ToolsOzoneReportAssignModerator.Input
-        
+
     ) async throws -> (responseCode: Int, data: ToolsOzoneReportAssignModerator.Output?) {
         let endpoint = "tools.ozone.report.assignModerator"
-        
-        var headers: [String: String] = [:]
-        
-        headers["Content-Type"] = "application/json"
-        
-        
-        
-        headers["Accept"] = "application/json"
-        
 
-        
+        var headers: [String: String] = [:]
+
+        headers["Content-Type"] = "application/json"
+
+        headers["Accept"] = "application/json"
+
         let requestData: Data?
-        
+
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
@@ -302,11 +285,9 @@ extension ATProtoClient.Tools.Ozone.Report {
         } else {
             requestData = try JSONEncoder().encode(input)
         }
-        
-        
-        
+
         let queryItems: [URLQueryItem]? = nil
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -321,12 +302,10 @@ extension ATProtoClient.Tools.Ozone.Report {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneReportAssignModerator.Error.self)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -334,7 +313,6 @@ extension ATProtoClient.Tools.Ozone.Report {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneReportAssignModerator.Output
@@ -349,11 +327,8 @@ extension ATProtoClient.Tools.Ozone.Report {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneReportAssignModerator.Input: _LexiconObjectNewCodable {}

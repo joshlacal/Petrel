@@ -2,12 +2,12 @@
 import Foundation
 import Petrel
 
-/// Registers all PetrelStatusphere lexicon types with Petrel's ATProtocolValueContainer
-/// decoder registry so they decode as .knownType when embedded in core responses.
+/// Registers all PetrelStatusphere lexicon types with Petrel's ATProtocolUnknown
+/// decoder registry so they decode eagerly into typed boxes when embedded in core responses.
 /// Call once at app startup, before decoding any responses containing these types.
 public enum PetrelStatusphereLexicons {
     public static func register() {
-        ATProtocolValueContainer.registerDecoder(forType: "xyz.statusphere.getStatuses#statusView", as: XyzStatusphereGetStatuses.StatusView.self)
-        ATProtocolValueContainer.registerDecoder(forType: "xyz.statusphere.status", as: XyzStatusphereStatus.self)
+        ATProtocolUnknown.registerDecoder(forType: "xyz.statusphere.getStatuses#statusView", as: XyzStatusphereGetStatuses.StatusView.self)
+        ATProtocolUnknown.registerDecoder(forType: "xyz.statusphere.status", as: XyzStatusphereStatus.self)
     }
 }

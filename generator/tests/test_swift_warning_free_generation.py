@@ -93,12 +93,12 @@ class SwiftWarningFreeGenerationTests(unittest.TestCase):
 
         # No declared properties: the only state is the undeclared wire fields and optional wireTypeTag.
         self.assertIn(
-            "self.extraFields = try ATProtocolValueContainer._decodeExtraFields("
+            "self.extraFields = try ATProtoData._decodeExtraFields("
             "from: container, knownKeys: Self.knownFieldKeys)",
             generated,
         )
         self.assertIn(
-            "wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)",
+            "wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)",
             generated,
         )
         self.assertIn("var container = encoder.container(keyedBy: CodingKeys.self)", generated)

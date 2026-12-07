@@ -2,20 +2,13 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.inbox.putNotificationPreferences
 
 /// Update the authenticated account's moderation push notification preferences. Only provided categories are updated; omitted categories retain their values. At least one category must be provided. Returns all three preferences. These preferences do not hide in-app inbox activity.
 public struct ToolsOzoneInboxPutNotificationPreferences {
-
     public static let typeIdentifier = "tools.ozone.inbox.putNotificationPreferences"
 
-
-
-
-
-public struct Input: ATProtocolCodable, _LexiconObjectCodable {
-
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Notify about outcomes of reports filed by the account.
         public let reports: Bool?
         /// Notify about moderation actions against the account or its content, excluding labeling.
@@ -55,9 +48,9 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.reports = try container.decodeIfPresent(Bool.self, forKey: "reports", rejectingNull: strict)
-            self.account = try container.decodeIfPresent(Bool.self, forKey: "account", rejectingNull: strict)
-            self.labels = try container.decodeIfPresent(Bool.self, forKey: "labels", rejectingNull: strict)
+            reports = try container.decodeIfPresent(Bool.self, forKey: "reports", rejectingNull: strict)
+            account = try container.decodeIfPresent(Bool.self, forKey: "account", rejectingNull: strict)
+            labels = try container.decodeIfPresent(Bool.self, forKey: "labels", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -66,20 +59,20 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = self.reports {
+            if let value = reports {
                 try container.encode(value, forKey: .reports)
             }
-            if let value = self.account {
+            if let value = account {
                 try container.encode(value, forKey: .account)
             }
-            if let value = self.labels {
+            if let value = labels {
                 try container.encode(value, forKey: .labels)
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case reports
             case account
             case labels
@@ -200,15 +193,15 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 3)
-            if let value = self.reports {
+            if let value = reports {
                 let reportsValue = try value.toCBORValue()
                 map.append(key: "reports", value: reportsValue)
             }
-            if let value = self.account {
+            if let value = account {
                 let accountValue = try value.toCBORValue()
                 map.append(key: "account", value: accountValue)
             }
-            if let value = self.labels {
+            if let value = labels {
                 let labelsValue = try value.toCBORValue()
                 map.append(key: "labels", value: labelsValue)
             }
@@ -223,7 +216,6 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let preferences: ToolsOzoneInboxDefs.NotificationPreferences
 
         public init(
@@ -254,7 +246,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.preferences = try container.decode(ToolsOzoneInboxDefs.NotificationPreferences.self, forKey: "preferences")
+            preferences = try container.decode(ToolsOzoneInboxDefs.NotificationPreferences.self, forKey: "preferences")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -263,12 +255,12 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.preferences, forKey: .preferences)
+            try container.encode(preferences, forKey: .preferences)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case preferences
             case _petrelDollarType
             case _petrelUnknown
@@ -342,7 +334,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let preferencesValue = try self.preferences.toCBORValue()
+            let preferencesValue = try preferences.toCBORValue()
             map.append(key: "preferences", value: preferencesValue)
             return map
         }
@@ -351,43 +343,31 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             case preferences
         }
     }
-
-
-
-
-
-
-
-
 }
 
-extension ATProtoClient.Tools.Ozone.Inbox {
+public extension ATProtoClient.Tools.Ozone.Inbox {
     // MARK: - putNotificationPreferences
+
     /// Update the authenticated account's moderation push notification preferences. Only provided categories are updated; omitted categories retain their values. At least one category must be provided. Returns all three preferences. These preferences do not hide in-app inbox activity.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func putNotificationPreferences(
-        
+    func putNotificationPreferences(
         input: ToolsOzoneInboxPutNotificationPreferences.Input
-        
+
     ) async throws -> (responseCode: Int, data: ToolsOzoneInboxPutNotificationPreferences.Output?) {
         let endpoint = "tools.ozone.inbox.putNotificationPreferences"
-        
-        var headers: [String: String] = [:]
-        
-        headers["Content-Type"] = "application/json"
-        
-        
-        
-        headers["Accept"] = "application/json"
-        
 
-        
+        var headers: [String: String] = [:]
+
+        headers["Content-Type"] = "application/json"
+
+        headers["Accept"] = "application/json"
+
         let requestData: Data?
-        
+
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
@@ -395,11 +375,9 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         } else {
             requestData = try JSONEncoder().encode(input)
         }
-        
-        
-        
+
         let queryItems: [URLQueryItem]? = nil
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -414,12 +392,10 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -427,7 +403,6 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneInboxPutNotificationPreferences.Output
@@ -442,11 +417,8 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneInboxPutNotificationPreferences.Input: _LexiconObjectNewCodable {}

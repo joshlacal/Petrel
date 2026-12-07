@@ -83,7 +83,7 @@ struct URISerializationTests {
         }
         try expectTypedPost(restoredThread.post)
         let recordBytes = try thread.post.record.encodedDAGCBOR()
-        let record = try ATProtocolValueContainer.decodedFromDAGCBOR(recordBytes)
+        let record = try ATProtocolUnknown.decodedFromDAGCBOR(recordBytes)
         let typed = try #require(record.decoded(AppBskyFeedPost.self))
         #expect(typed.text == thread.post.record.decoded(AppBskyFeedPost.self)?.text)
     }
@@ -111,7 +111,7 @@ struct URISerializationTests {
         try expectSerialized(decodedEmbed.external.uri, equals: raw)
         let restored = try JSONDecoder().decode(AppBskyFeedDefs.PostView.self, from: JSONEncoder().encode(view))
         #expect(restored.record.decoded(AppBskyFeedPost.self)?.text == feedPost.text)
-        let cbor = try ATProtocolValueContainer.decodedFromDAGCBOR(view.record.encodedDAGCBOR())
+        let cbor = try ATProtocolUnknown.decodedFromDAGCBOR(view.record.encodedDAGCBOR())
         #expect(cbor.decoded(AppBskyFeedPost.self)?.text == feedPost.text)
     }
 

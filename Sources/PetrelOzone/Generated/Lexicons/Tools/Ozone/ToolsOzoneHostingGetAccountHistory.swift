@@ -2,33 +2,28 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.hosting.getAccountHistory
 
 /// Get account history, e.g. log of updated email addresses or other identity information.
 public struct ToolsOzoneHostingGetAccountHistory {
-
     public static let typeIdentifier = "tools.ozone.hosting.getAccountHistory"
 
-
-
-
-        public struct Event: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-            public static let typeIdentifier = "tools.ozone.hosting.getAccountHistory#event"
+    public struct Event: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "tools.ozone.hosting.getAccountHistory#event"
 
         public let details: EventDetailsUnion
         public let createdBy: String
         public let createdAt: ATProtocolDate
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
             details: EventDetailsUnion,
             createdBy: String,
             createdAt: ATProtocolDate,
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.details = details
             self.createdBy = createdBy
@@ -38,11 +33,11 @@ public struct ToolsOzoneHostingGetAccountHistory {
         }
 
         @usableFromInline
-        internal init(
+        init(
             details: EventDetailsUnion,
             createdBy: String,
             createdAt: ATProtocolDate,
-            extraFields: [String: ATProtocolValueContainer],
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.details = details
@@ -74,11 +69,11 @@ public struct ToolsOzoneHostingGetAccountHistory {
             strict _: Bool,
             hidingTypeTag: Bool
         ) throws {
-            self.details = try container.decode(EventDetailsUnion.self, forKey: "details")
-            self.createdBy = try container.decode(String.self, forKey: "createdBy")
-            self.createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            details = try container.decode(EventDetailsUnion.self, forKey: "details")
+            createdBy = try container.decode(String.self, forKey: "createdBy")
+            createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -87,11 +82,11 @@ public struct ToolsOzoneHostingGetAccountHistory {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.details, forKey: .details)
-            try container.encode(self.createdBy, forKey: .createdBy)
-            try container.encode(self.createdAt, forKey: .createdAt)
+            try container.encode(details, forKey: .details)
+            try container.encode(createdBy, forKey: .createdBy)
+            try container.encode(createdAt, forKey: .createdAt)
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder)
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -100,7 +95,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case details
             case createdBy
             case createdAt
@@ -141,7 +136,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
                 var _nc_details: EventDetailsUnion?
                 var _nc_createdBy: String?
                 var _nc_createdAt: ATProtocolDate?
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -166,7 +161,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -220,9 +215,9 @@ public struct ToolsOzoneHostingGetAccountHistory {
         }
 
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(self.details)
-            hasher.combine(self.createdBy)
-            hasher.combine(self.createdAt)
+            hasher.combine(details)
+            hasher.combine(createdBy)
+            hasher.combine(createdAt)
             hasher.combine(extraFields)
         }
 
@@ -246,16 +241,16 @@ public struct ToolsOzoneHostingGetAccountHistory {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 3)
-            let detailsValue = try self.details.toCBORValue()
+            let detailsValue = try details.toCBORValue()
             map.append(key: "details", value: detailsValue)
-            let createdByValue = try self.createdBy.toCBORValue()
+            let createdByValue = try createdBy.toCBORValue()
             map.append(key: "createdBy", value: createdByValue)
-            let createdAtValue = try self.createdAt.toCBORValue()
+            let createdAtValue = try createdAt.toCBORValue()
             map.append(key: "createdAt", value: createdAtValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "details", "createdBy", "createdAt"]
@@ -266,21 +261,22 @@ public struct ToolsOzoneHostingGetAccountHistory {
             case createdBy
             case createdAt
         }
-        }
-        public struct AccountCreated: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-            public static let typeIdentifier = "tools.ozone.hosting.getAccountHistory#accountCreated"
+    }
+
+    public struct AccountCreated: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "tools.ozone.hosting.getAccountHistory#accountCreated"
 
         public let email: String?
         public let handle: Handle?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
             email: String? = nil,
             handle: Handle? = nil,
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.email = email
             self.handle = handle
@@ -289,10 +285,10 @@ public struct ToolsOzoneHostingGetAccountHistory {
         }
 
         @usableFromInline
-        internal init(
+        init(
             email: String?,
             handle: Handle?,
-            extraFields: [String: ATProtocolValueContainer],
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.email = email
@@ -325,23 +321,23 @@ public struct ToolsOzoneHostingGetAccountHistory {
         ) throws {
             var malformedFields: Swift.Set<String> = []
             do {
-                self.email = try container.decodeIfPresent(String.self, forKey: "email", rejectingNull: strict)
+                email = try container.decodeIfPresent(String.self, forKey: "email", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("email", error)
-                self.email = nil
+                email = nil
                 malformedFields.insert("email")
             }
             do {
-                self.handle = try container.decodeIfPresent(Handle.self, forKey: "handle", rejectingNull: strict)
+                handle = try container.decodeIfPresent(Handle.self, forKey: "handle", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("handle", error)
-                self.handle = nil
+                handle = nil
                 malformedFields.insert("handle")
             }
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -350,14 +346,14 @@ public struct ToolsOzoneHostingGetAccountHistory {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = self.email {
+            if let value = email {
                 try container.encode(value, forKey: .email)
             }
-            if let value = self.handle {
+            if let value = handle {
                 try container.encode(value, forKey: .handle)
             }
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -366,7 +362,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case email
             case handle
             case _petrelDollarType
@@ -404,7 +400,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_email: String?
                 var _nc_handle: Handle?
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -428,11 +424,13 @@ public struct ToolsOzoneHostingGetAccountHistory {
                                 _nc_email = val
                                 _ncExtraFields.removeValue(forKey: "email")
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("email", err)
                                 _nc_email = nil
                                 if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtocolValueContainer.decode(from: &d)
+                                    try ATProtoData.decode(from: &d)
                                 }) {
                                     _ncExtraFields["email"] = raw
                                 } else {
@@ -457,11 +455,13 @@ public struct ToolsOzoneHostingGetAccountHistory {
                                 _nc_handle = val
                                 _ncExtraFields.removeValue(forKey: "handle")
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("handle", err)
                                 _nc_handle = nil
                                 if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtocolValueContainer.decode(from: &d)
+                                    try ATProtoData.decode(from: &d)
                                 }) {
                                     _ncExtraFields["handle"] = raw
                                 } else {
@@ -481,7 +481,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -509,7 +509,9 @@ public struct ToolsOzoneHostingGetAccountHistory {
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
-                        if hasValue(forField: key) { continue }
+                        if hasValue(forField: key) {
+                            continue
+                        }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -520,12 +522,12 @@ public struct ToolsOzoneHostingGetAccountHistory {
         }
 
         public func hash(into hasher: inout Hasher) {
-            if let value = self.email {
+            if let value = email {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
             }
-            if let value = self.handle {
+            if let value = handle {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -550,18 +552,18 @@ public struct ToolsOzoneHostingGetAccountHistory {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            if let value = self.email {
+            if let value = email {
                 let emailValue = try value.toCBORValue()
                 map.append(key: "email", value: emailValue)
             }
-            if let value = self.handle {
+            if let value = handle {
                 let handleValue = try value.toCBORValue()
                 map.append(key: "handle", value: handleValue)
             }
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "email", "handle"]
@@ -569,10 +571,10 @@ public struct ToolsOzoneHostingGetAccountHistory {
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
         @usableFromInline
-        internal func hasValue(forField name: String) -> Bool {
+        func hasValue(forField name: String) -> Bool {
             switch name {
-            case "email": return self.email != nil
-            case "handle": return self.handle != nil
+            case "email": return email != nil
+            case "handle": return handle != nil
             default: return false
             }
         }
@@ -582,19 +584,20 @@ public struct ToolsOzoneHostingGetAccountHistory {
             case email
             case handle
         }
-        }
-        public struct EmailUpdated: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-            public static let typeIdentifier = "tools.ozone.hosting.getAccountHistory#emailUpdated"
+    }
+
+    public struct EmailUpdated: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "tools.ozone.hosting.getAccountHistory#emailUpdated"
 
         public let email: String
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
             email: String,
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.email = email
             self.extraFields = extraFields
@@ -602,9 +605,9 @@ public struct ToolsOzoneHostingGetAccountHistory {
         }
 
         @usableFromInline
-        internal init(
+        init(
             email: String,
-            extraFields: [String: ATProtocolValueContainer],
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.email = email
@@ -634,9 +637,9 @@ public struct ToolsOzoneHostingGetAccountHistory {
             strict _: Bool,
             hidingTypeTag: Bool
         ) throws {
-            self.email = try container.decode(String.self, forKey: "email")
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            email = try container.decode(String.self, forKey: "email")
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -645,9 +648,9 @@ public struct ToolsOzoneHostingGetAccountHistory {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.email, forKey: .email)
+            try container.encode(email, forKey: .email)
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder)
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -656,7 +659,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case email
             case _petrelDollarType
             case _petrelUnknown(String)
@@ -689,7 +692,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_email: String?
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -710,7 +713,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -748,7 +751,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
         }
 
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(self.email)
+            hasher.combine(email)
             hasher.combine(extraFields)
         }
 
@@ -766,12 +769,12 @@ public struct ToolsOzoneHostingGetAccountHistory {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let emailValue = try self.email.toCBORValue()
+            let emailValue = try email.toCBORValue()
             map.append(key: "email", value: emailValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "email"]
@@ -780,19 +783,20 @@ public struct ToolsOzoneHostingGetAccountHistory {
             case typeIdentifier = "$type"
             case email
         }
-        }
-        public struct EmailConfirmed: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-            public static let typeIdentifier = "tools.ozone.hosting.getAccountHistory#emailConfirmed"
+    }
+
+    public struct EmailConfirmed: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "tools.ozone.hosting.getAccountHistory#emailConfirmed"
 
         public let email: String
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
             email: String,
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.email = email
             self.extraFields = extraFields
@@ -800,9 +804,9 @@ public struct ToolsOzoneHostingGetAccountHistory {
         }
 
         @usableFromInline
-        internal init(
+        init(
             email: String,
-            extraFields: [String: ATProtocolValueContainer],
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.email = email
@@ -832,9 +836,9 @@ public struct ToolsOzoneHostingGetAccountHistory {
             strict _: Bool,
             hidingTypeTag: Bool
         ) throws {
-            self.email = try container.decode(String.self, forKey: "email")
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            email = try container.decode(String.self, forKey: "email")
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -843,9 +847,9 @@ public struct ToolsOzoneHostingGetAccountHistory {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.email, forKey: .email)
+            try container.encode(email, forKey: .email)
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder)
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -854,7 +858,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case email
             case _petrelDollarType
             case _petrelUnknown(String)
@@ -887,7 +891,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_email: String?
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -908,7 +912,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -946,7 +950,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
         }
 
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(self.email)
+            hasher.combine(email)
             hasher.combine(extraFields)
         }
 
@@ -964,12 +968,12 @@ public struct ToolsOzoneHostingGetAccountHistory {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let emailValue = try self.email.toCBORValue()
+            let emailValue = try email.toCBORValue()
             map.append(key: "email", value: emailValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "email"]
@@ -978,25 +982,26 @@ public struct ToolsOzoneHostingGetAccountHistory {
             case typeIdentifier = "$type"
             case email
         }
-        }
-        public struct PasswordUpdated: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-            public static let typeIdentifier = "tools.ozone.hosting.getAccountHistory#passwordUpdated"
+    }
+
+    public struct PasswordUpdated: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "tools.ozone.hosting.getAccountHistory#passwordUpdated"
 
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.extraFields = extraFields
             wireTypeTag = nil
         }
 
         @usableFromInline
-        internal init(
-            extraFields: [String: ATProtocolValueContainer],
+        init(
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.extraFields = extraFields
@@ -1025,8 +1030,8 @@ public struct ToolsOzoneHostingGetAccountHistory {
             strict _: Bool,
             hidingTypeTag: Bool
         ) throws {
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -1036,7 +1041,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder)
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -1045,7 +1050,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case _petrelDollarType
             case _petrelUnknown(String)
 
@@ -1074,7 +1079,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -1093,7 +1098,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -1140,7 +1145,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type"]
@@ -1148,19 +1153,20 @@ public struct ToolsOzoneHostingGetAccountHistory {
         private enum CodingKeys: String, CodingKey {
             case typeIdentifier = "$type"
         }
-        }
-        public struct HandleUpdated: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-            public static let typeIdentifier = "tools.ozone.hosting.getAccountHistory#handleUpdated"
+    }
+
+    public struct HandleUpdated: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "tools.ozone.hosting.getAccountHistory#handleUpdated"
 
         public let handle: Handle
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
             handle: Handle,
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.handle = handle
             self.extraFields = extraFields
@@ -1168,9 +1174,9 @@ public struct ToolsOzoneHostingGetAccountHistory {
         }
 
         @usableFromInline
-        internal init(
+        init(
             handle: Handle,
-            extraFields: [String: ATProtocolValueContainer],
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.handle = handle
@@ -1200,9 +1206,9 @@ public struct ToolsOzoneHostingGetAccountHistory {
             strict _: Bool,
             hidingTypeTag: Bool
         ) throws {
-            self.handle = try container.decode(Handle.self, forKey: "handle")
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            handle = try container.decode(Handle.self, forKey: "handle")
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -1211,9 +1217,9 @@ public struct ToolsOzoneHostingGetAccountHistory {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.handle, forKey: .handle)
+            try container.encode(handle, forKey: .handle)
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder)
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -1222,7 +1228,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case handle
             case _petrelDollarType
             case _petrelUnknown(String)
@@ -1255,7 +1261,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_handle: Handle?
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -1276,7 +1282,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -1314,7 +1320,7 @@ public struct ToolsOzoneHostingGetAccountHistory {
         }
 
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(self.handle)
+            hasher.combine(handle)
             hasher.combine(extraFields)
         }
 
@@ -1332,12 +1338,12 @@ public struct ToolsOzoneHostingGetAccountHistory {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let handleValue = try self.handle.toCBORValue()
+            let handleValue = try handle.toCBORValue()
             map.append(key: "handle", value: handleValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "handle"]
@@ -1346,30 +1352,28 @@ public struct ToolsOzoneHostingGetAccountHistory {
             case typeIdentifier = "$type"
             case handle
         }
-        }
+    }
+
     public struct Parameters: Parametrizable {
         public let did: DID
         public let events: [String]?
         public let cursor: String?
         public let limit: Int?
-        
+
         public init(
-            did: DID, 
-            events: [String]? = nil, 
-            cursor: String? = nil, 
+            did: DID,
+            events: [String]? = nil,
+            cursor: String? = nil,
             limit: Int? = 50
-            ) {
+        ) {
             self.did = did
             self.events = events
             self.cursor = cursor
             self.limit = limit
-            
         }
     }
 
-
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let cursor: String?
         public let events: [Event]
 
@@ -1404,13 +1408,13 @@ public struct ToolsOzoneHostingGetAccountHistory {
             hidingTypeTag _: Bool
         ) throws {
             do {
-                self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
-                self.cursor = nil
+                cursor = nil
             }
-            self.events = try container.decode([Event].self, forKey: "events")
+            events = try container.decode([Event].self, forKey: "events")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -1419,15 +1423,15 @@ public struct ToolsOzoneHostingGetAccountHistory {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = self.cursor {
+            if let value = cursor {
                 try container.encode(value, forKey: .cursor)
             }
-            try container.encode(self.events, forKey: .events)
+            try container.encode(events, forKey: .events)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case cursor
             case events
             case _petrelDollarType
@@ -1486,7 +1490,9 @@ public struct ToolsOzoneHostingGetAccountHistory {
                             case let .success(val):
                                 _nc_cursor = val
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
                                 _nc_cursor = nil
                             }
@@ -1531,11 +1537,11 @@ public struct ToolsOzoneHostingGetAccountHistory {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            if let value = self.cursor {
+            if let value = cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
-            let eventsValue = try self.events.toCBORValue()
+            let eventsValue = try events.toCBORValue()
             map.append(key: "events", value: eventsValue)
             return map
         }
@@ -1546,274 +1552,276 @@ public struct ToolsOzoneHostingGetAccountHistory {
         }
     }
 
-
-
-
-
-
-
-
-
-public enum EventDetailsUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
-    case toolsOzoneHostingGetAccountHistoryAccountCreated(ToolsOzoneHostingGetAccountHistory.AccountCreated)
-    case toolsOzoneHostingGetAccountHistoryEmailUpdated(ToolsOzoneHostingGetAccountHistory.EmailUpdated)
-    case toolsOzoneHostingGetAccountHistoryEmailConfirmed(ToolsOzoneHostingGetAccountHistory.EmailConfirmed)
-    case toolsOzoneHostingGetAccountHistoryPasswordUpdated(ToolsOzoneHostingGetAccountHistory.PasswordUpdated)
-    case toolsOzoneHostingGetAccountHistoryHandleUpdated(ToolsOzoneHostingGetAccountHistory.HandleUpdated)
-    /// A value whose `$type` this union does not declare. Open unions accept and
-    /// re-encode such values unchanged.
-    case unexpected(ATProtocolValueContainer)
-    public init(_ value: ToolsOzoneHostingGetAccountHistory.AccountCreated) {
-        self = .toolsOzoneHostingGetAccountHistoryAccountCreated(value)
-    }
-    public init(_ value: ToolsOzoneHostingGetAccountHistory.EmailUpdated) {
-        self = .toolsOzoneHostingGetAccountHistoryEmailUpdated(value)
-    }
-    public init(_ value: ToolsOzoneHostingGetAccountHistory.EmailConfirmed) {
-        self = .toolsOzoneHostingGetAccountHistoryEmailConfirmed(value)
-    }
-    public init(_ value: ToolsOzoneHostingGetAccountHistory.PasswordUpdated) {
-        self = .toolsOzoneHostingGetAccountHistoryPasswordUpdated(value)
-    }
-    public init(_ value: ToolsOzoneHostingGetAccountHistory.HandleUpdated) {
-        self = .toolsOzoneHostingGetAccountHistoryHandleUpdated(value)
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: LexiconCodingKey.self)
-        let typeValue = try container.decode(String.self, forKey: "$type")
-
-        switch typeValue {
-        case "tools.ozone.hosting.getAccountHistory#accountCreated":
-            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneHostingGetAccountHistory.AccountCreated.self, from: container, decoder: decoder)
+    public enum EventDetailsUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
+        case toolsOzoneHostingGetAccountHistoryAccountCreated(ToolsOzoneHostingGetAccountHistory.AccountCreated)
+        case toolsOzoneHostingGetAccountHistoryEmailUpdated(ToolsOzoneHostingGetAccountHistory.EmailUpdated)
+        case toolsOzoneHostingGetAccountHistoryEmailConfirmed(ToolsOzoneHostingGetAccountHistory.EmailConfirmed)
+        case toolsOzoneHostingGetAccountHistoryPasswordUpdated(ToolsOzoneHostingGetAccountHistory.PasswordUpdated)
+        case toolsOzoneHostingGetAccountHistoryHandleUpdated(ToolsOzoneHostingGetAccountHistory.HandleUpdated)
+        /// A value whose `$type` this union does not declare. Open unions accept and
+        /// re-encode such values unchanged.
+        case unexpected(ATProtocolUnknown)
+        public init(_ value: ToolsOzoneHostingGetAccountHistory.AccountCreated) {
             self = .toolsOzoneHostingGetAccountHistoryAccountCreated(value)
-        case "tools.ozone.hosting.getAccountHistory#emailUpdated":
-            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneHostingGetAccountHistory.EmailUpdated.self, from: container, decoder: decoder)
+        }
+
+        public init(_ value: ToolsOzoneHostingGetAccountHistory.EmailUpdated) {
             self = .toolsOzoneHostingGetAccountHistoryEmailUpdated(value)
-        case "tools.ozone.hosting.getAccountHistory#emailConfirmed":
-            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneHostingGetAccountHistory.EmailConfirmed.self, from: container, decoder: decoder)
+        }
+
+        public init(_ value: ToolsOzoneHostingGetAccountHistory.EmailConfirmed) {
             self = .toolsOzoneHostingGetAccountHistoryEmailConfirmed(value)
-        case "tools.ozone.hosting.getAccountHistory#passwordUpdated":
-            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneHostingGetAccountHistory.PasswordUpdated.self, from: container, decoder: decoder)
+        }
+
+        public init(_ value: ToolsOzoneHostingGetAccountHistory.PasswordUpdated) {
             self = .toolsOzoneHostingGetAccountHistoryPasswordUpdated(value)
-        case "tools.ozone.hosting.getAccountHistory#handleUpdated":
-            let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneHostingGetAccountHistory.HandleUpdated.self, from: container, decoder: decoder)
+        }
+
+        public init(_ value: ToolsOzoneHostingGetAccountHistory.HandleUpdated) {
             self = .toolsOzoneHostingGetAccountHistoryHandleUpdated(value)
-        default:
-            let unknownValue = try ATProtocolValueContainer(from: decoder)
-            self = .unexpected(unknownValue)
         }
-    }
 
-    public func encode(to encoder: Encoder) throws {
-        switch self {
-        case .toolsOzoneHostingGetAccountHistoryAccountCreated(let value):
-            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.hosting.getAccountHistory#accountCreated", to: encoder)
-        case .toolsOzoneHostingGetAccountHistoryEmailUpdated(let value):
-            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.hosting.getAccountHistory#emailUpdated", to: encoder)
-        case .toolsOzoneHostingGetAccountHistoryEmailConfirmed(let value):
-            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.hosting.getAccountHistory#emailConfirmed", to: encoder)
-        case .toolsOzoneHostingGetAccountHistoryPasswordUpdated(let value):
-            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.hosting.getAccountHistory#passwordUpdated", to: encoder)
-        case .toolsOzoneHostingGetAccountHistoryHandleUpdated(let value):
-            try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.hosting.getAccountHistory#handleUpdated", to: encoder)
-        case .unexpected(let container):
-            try container.encode(to: encoder)
-        }
-    }
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: LexiconCodingKey.self)
+            let typeValue = try container.decode(String.self, forKey: "$type")
 
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
-    internal enum _NewCodableTypeTag {
-        case toolsOzoneHostingGetAccountHistoryAccountCreated
-        case toolsOzoneHostingGetAccountHistoryEmailUpdated
-        case toolsOzoneHostingGetAccountHistoryEmailConfirmed
-        case toolsOzoneHostingGetAccountHistoryPasswordUpdated
-        case toolsOzoneHostingGetAccountHistoryHandleUpdated
-        case _petrelUnknown(String)
-    }
-
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
-    internal struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-        @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-        @inlinable init() {}
-
-        @inlinable
-        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
-            case "tools.ozone.hosting.getAccountHistory#accountCreated": .toolsOzoneHostingGetAccountHistoryAccountCreated
-            case "tools.ozone.hosting.getAccountHistory#emailUpdated": .toolsOzoneHostingGetAccountHistoryEmailUpdated
-            case "tools.ozone.hosting.getAccountHistory#emailConfirmed": .toolsOzoneHostingGetAccountHistoryEmailConfirmed
-            case "tools.ozone.hosting.getAccountHistory#passwordUpdated": .toolsOzoneHostingGetAccountHistoryPasswordUpdated
-            case "tools.ozone.hosting.getAccountHistory#handleUpdated": .toolsOzoneHostingGetAccountHistoryHandleUpdated
-            default: ._petrelUnknown(String(copying: buffer))
+            switch typeValue {
+            case "tools.ozone.hosting.getAccountHistory#accountCreated":
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneHostingGetAccountHistory.AccountCreated.self, from: container, decoder: decoder)
+                self = .toolsOzoneHostingGetAccountHistoryAccountCreated(value)
+            case "tools.ozone.hosting.getAccountHistory#emailUpdated":
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneHostingGetAccountHistory.EmailUpdated.self, from: container, decoder: decoder)
+                self = .toolsOzoneHostingGetAccountHistoryEmailUpdated(value)
+            case "tools.ozone.hosting.getAccountHistory#emailConfirmed":
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneHostingGetAccountHistory.EmailConfirmed.self, from: container, decoder: decoder)
+                self = .toolsOzoneHostingGetAccountHistoryEmailConfirmed(value)
+            case "tools.ozone.hosting.getAccountHistory#passwordUpdated":
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneHostingGetAccountHistory.PasswordUpdated.self, from: container, decoder: decoder)
+                self = .toolsOzoneHostingGetAccountHistoryPasswordUpdated(value)
+            case "tools.ozone.hosting.getAccountHistory#handleUpdated":
+                let value = try _LexiconUnionCoding.decodeMember(ToolsOzoneHostingGetAccountHistory.HandleUpdated.self, from: container, decoder: decoder)
+                self = .toolsOzoneHostingGetAccountHistoryHandleUpdated(value)
+            default:
+                let unknownValue = try ATProtocolUnknown(from: decoder)
+                self = .unexpected(unknownValue)
             }
         }
-    }
 
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> EventDetailsUnion {
-        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                try d.decodeString(_NewCodableTypeTagVisitor())
-            }) else {
-                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "EventDetailsUnion: missing '$type'")
+        public func encode(to encoder: Encoder) throws {
+            switch self {
+            case let .toolsOzoneHostingGetAccountHistoryAccountCreated(value):
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.hosting.getAccountHistory#accountCreated", to: encoder)
+            case let .toolsOzoneHostingGetAccountHistoryEmailUpdated(value):
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.hosting.getAccountHistory#emailUpdated", to: encoder)
+            case let .toolsOzoneHostingGetAccountHistoryEmailConfirmed(value):
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.hosting.getAccountHistory#emailConfirmed", to: encoder)
+            case let .toolsOzoneHostingGetAccountHistoryPasswordUpdated(value):
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.hosting.getAccountHistory#passwordUpdated", to: encoder)
+            case let .toolsOzoneHostingGetAccountHistoryHandleUpdated(value):
+                try _LexiconUnionCoding.encodeMember(value, typeTag: "tools.ozone.hosting.getAccountHistory#handleUpdated", to: encoder)
+            case let .unexpected(container):
+                try container.encode(to: encoder)
             }
-            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                switch tag {
-                case .toolsOzoneHostingGetAccountHistoryAccountCreated:
-                    return .toolsOzoneHostingGetAccountHistoryAccountCreated(
-                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneHostingGetAccountHistory.AccountCreated.self, from: &d)
-                    )
-                case .toolsOzoneHostingGetAccountHistoryEmailUpdated:
-                    return .toolsOzoneHostingGetAccountHistoryEmailUpdated(
-                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneHostingGetAccountHistory.EmailUpdated.self, from: &d)
-                    )
-                case .toolsOzoneHostingGetAccountHistoryEmailConfirmed:
-                    return .toolsOzoneHostingGetAccountHistoryEmailConfirmed(
-                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneHostingGetAccountHistory.EmailConfirmed.self, from: &d)
-                    )
-                case .toolsOzoneHostingGetAccountHistoryPasswordUpdated:
-                    return .toolsOzoneHostingGetAccountHistoryPasswordUpdated(
-                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneHostingGetAccountHistory.PasswordUpdated.self, from: &d)
-                    )
-                case .toolsOzoneHostingGetAccountHistoryHandleUpdated:
-                    return .toolsOzoneHostingGetAccountHistoryHandleUpdated(
-                        try _LexiconUnionNewCoding.decodeMember(ToolsOzoneHostingGetAccountHistory.HandleUpdated.self, from: &d)
-                    )
-                case ._petrelUnknown:
-                    return .unexpected(try ATProtocolValueContainer.decode(from: &d))
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        enum _NewCodableTypeTag {
+            case toolsOzoneHostingGetAccountHistoryAccountCreated
+            case toolsOzoneHostingGetAccountHistoryEmailUpdated
+            case toolsOzoneHostingGetAccountHistoryEmailConfirmed
+            case toolsOzoneHostingGetAccountHistoryPasswordUpdated
+            case toolsOzoneHostingGetAccountHistoryHandleUpdated
+            case _petrelUnknown(String)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @usableFromInline
+        struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
+            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
+            @inlinable init() {}
+
+            @inlinable
+            func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
+                switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+                case "tools.ozone.hosting.getAccountHistory#accountCreated": .toolsOzoneHostingGetAccountHistoryAccountCreated
+                case "tools.ozone.hosting.getAccountHistory#emailUpdated": .toolsOzoneHostingGetAccountHistoryEmailUpdated
+                case "tools.ozone.hosting.getAccountHistory#emailConfirmed": .toolsOzoneHostingGetAccountHistoryEmailConfirmed
+                case "tools.ozone.hosting.getAccountHistory#passwordUpdated": .toolsOzoneHostingGetAccountHistoryPasswordUpdated
+                case "tools.ozone.hosting.getAccountHistory#handleUpdated": .toolsOzoneHostingGetAccountHistoryHandleUpdated
+                default: ._petrelUnknown(String(copying: buffer))
                 }
             }
         }
-    }
 
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
-        switch self {
-        case .toolsOzoneHostingGetAccountHistoryAccountCreated(let value):
-            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.hosting.getAccountHistory#accountCreated", to: &encoder)
-        case .toolsOzoneHostingGetAccountHistoryEmailUpdated(let value):
-            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.hosting.getAccountHistory#emailUpdated", to: &encoder)
-        case .toolsOzoneHostingGetAccountHistoryEmailConfirmed(let value):
-            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.hosting.getAccountHistory#emailConfirmed", to: &encoder)
-        case .toolsOzoneHostingGetAccountHistoryPasswordUpdated(let value):
-            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.hosting.getAccountHistory#passwordUpdated", to: &encoder)
-        case .toolsOzoneHostingGetAccountHistoryHandleUpdated(let value):
-            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.hosting.getAccountHistory#handleUpdated", to: &encoder)
-        case .unexpected(let container):
-            try container.encode(to: &encoder)
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> EventDetailsUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "EventDetailsUnion: missing '$type'")
+                }
+                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .toolsOzoneHostingGetAccountHistoryAccountCreated:
+                        return try .toolsOzoneHostingGetAccountHistoryAccountCreated(
+                            _LexiconUnionNewCoding.decodeMember(ToolsOzoneHostingGetAccountHistory.AccountCreated.self, from: &d)
+                        )
+                    case .toolsOzoneHostingGetAccountHistoryEmailUpdated:
+                        return try .toolsOzoneHostingGetAccountHistoryEmailUpdated(
+                            _LexiconUnionNewCoding.decodeMember(ToolsOzoneHostingGetAccountHistory.EmailUpdated.self, from: &d)
+                        )
+                    case .toolsOzoneHostingGetAccountHistoryEmailConfirmed:
+                        return try .toolsOzoneHostingGetAccountHistoryEmailConfirmed(
+                            _LexiconUnionNewCoding.decodeMember(ToolsOzoneHostingGetAccountHistory.EmailConfirmed.self, from: &d)
+                        )
+                    case .toolsOzoneHostingGetAccountHistoryPasswordUpdated:
+                        return try .toolsOzoneHostingGetAccountHistoryPasswordUpdated(
+                            _LexiconUnionNewCoding.decodeMember(ToolsOzoneHostingGetAccountHistory.PasswordUpdated.self, from: &d)
+                        )
+                    case .toolsOzoneHostingGetAccountHistoryHandleUpdated:
+                        return try .toolsOzoneHostingGetAccountHistoryHandleUpdated(
+                            _LexiconUnionNewCoding.decodeMember(ToolsOzoneHostingGetAccountHistory.HandleUpdated.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        return try .unexpected(ATProtocolUnknown.decode(from: &d))
+                    }
+                }
+            }
         }
-    }
 
-    public func hash(into hasher: inout Hasher) {
-        switch self {
-        case .toolsOzoneHostingGetAccountHistoryAccountCreated(let value):
-            hasher.combine("tools.ozone.hosting.getAccountHistory#accountCreated")
-            hasher.combine(value)
-        case .toolsOzoneHostingGetAccountHistoryEmailUpdated(let value):
-            hasher.combine("tools.ozone.hosting.getAccountHistory#emailUpdated")
-            hasher.combine(value)
-        case .toolsOzoneHostingGetAccountHistoryEmailConfirmed(let value):
-            hasher.combine("tools.ozone.hosting.getAccountHistory#emailConfirmed")
-            hasher.combine(value)
-        case .toolsOzoneHostingGetAccountHistoryPasswordUpdated(let value):
-            hasher.combine("tools.ozone.hosting.getAccountHistory#passwordUpdated")
-            hasher.combine(value)
-        case .toolsOzoneHostingGetAccountHistoryHandleUpdated(let value):
-            hasher.combine("tools.ozone.hosting.getAccountHistory#handleUpdated")
-            hasher.combine(value)
-        case .unexpected(let container):
-            hasher.combine("unexpected")
-            hasher.combine(container)
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+            switch self {
+            case let .toolsOzoneHostingGetAccountHistoryAccountCreated(value):
+                try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.hosting.getAccountHistory#accountCreated", to: &encoder)
+            case let .toolsOzoneHostingGetAccountHistoryEmailUpdated(value):
+                try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.hosting.getAccountHistory#emailUpdated", to: &encoder)
+            case let .toolsOzoneHostingGetAccountHistoryEmailConfirmed(value):
+                try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.hosting.getAccountHistory#emailConfirmed", to: &encoder)
+            case let .toolsOzoneHostingGetAccountHistoryPasswordUpdated(value):
+                try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.hosting.getAccountHistory#passwordUpdated", to: &encoder)
+            case let .toolsOzoneHostingGetAccountHistoryHandleUpdated(value):
+                try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.hosting.getAccountHistory#handleUpdated", to: &encoder)
+            case let .unexpected(container):
+                try container.encode(to: &encoder)
+            }
         }
-    }
 
-    public static func == (lhs: EventDetailsUnion, rhs: EventDetailsUnion) -> Bool {
-        switch (lhs, rhs) {
-        case (.toolsOzoneHostingGetAccountHistoryAccountCreated(let lhsValue),
-              .toolsOzoneHostingGetAccountHistoryAccountCreated(let rhsValue)):
-            return lhsValue == rhsValue
-        case (.toolsOzoneHostingGetAccountHistoryEmailUpdated(let lhsValue),
-              .toolsOzoneHostingGetAccountHistoryEmailUpdated(let rhsValue)):
-            return lhsValue == rhsValue
-        case (.toolsOzoneHostingGetAccountHistoryEmailConfirmed(let lhsValue),
-              .toolsOzoneHostingGetAccountHistoryEmailConfirmed(let rhsValue)):
-            return lhsValue == rhsValue
-        case (.toolsOzoneHostingGetAccountHistoryPasswordUpdated(let lhsValue),
-              .toolsOzoneHostingGetAccountHistoryPasswordUpdated(let rhsValue)):
-            return lhsValue == rhsValue
-        case (.toolsOzoneHostingGetAccountHistoryHandleUpdated(let lhsValue),
-              .toolsOzoneHostingGetAccountHistoryHandleUpdated(let rhsValue)):
-            return lhsValue == rhsValue
-        case (.unexpected(let lhsValue), .unexpected(let rhsValue)):
-            return lhsValue == rhsValue
-        default:
-            return false
+        public func hash(into hasher: inout Hasher) {
+            switch self {
+            case let .toolsOzoneHostingGetAccountHistoryAccountCreated(value):
+                hasher.combine("tools.ozone.hosting.getAccountHistory#accountCreated")
+                hasher.combine(value)
+            case let .toolsOzoneHostingGetAccountHistoryEmailUpdated(value):
+                hasher.combine("tools.ozone.hosting.getAccountHistory#emailUpdated")
+                hasher.combine(value)
+            case let .toolsOzoneHostingGetAccountHistoryEmailConfirmed(value):
+                hasher.combine("tools.ozone.hosting.getAccountHistory#emailConfirmed")
+                hasher.combine(value)
+            case let .toolsOzoneHostingGetAccountHistoryPasswordUpdated(value):
+                hasher.combine("tools.ozone.hosting.getAccountHistory#passwordUpdated")
+                hasher.combine(value)
+            case let .toolsOzoneHostingGetAccountHistoryHandleUpdated(value):
+                hasher.combine("tools.ozone.hosting.getAccountHistory#handleUpdated")
+                hasher.combine(value)
+            case let .unexpected(container):
+                hasher.combine("unexpected")
+                hasher.combine(container)
+            }
         }
-    }
-    
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let other = other as? EventDetailsUnion else { return false }
-        return self == other
-    }
-    
-    // DAG-CBOR encoding with field ordering: `$type` first, then the variant's
-    // own entries in order (see OrderedCBORMap.unionVariant).
-    public func toCBORValue() throws -> Any {
-        switch self {
-        case .toolsOzoneHostingGetAccountHistoryAccountCreated(let value):
-            return try OrderedCBORMap.unionVariant(
-                typeIdentifier: "tools.ozone.hosting.getAccountHistory#accountCreated",
-                payload: value.toCBORValue()
-            )
-        case .toolsOzoneHostingGetAccountHistoryEmailUpdated(let value):
-            return try OrderedCBORMap.unionVariant(
-                typeIdentifier: "tools.ozone.hosting.getAccountHistory#emailUpdated",
-                payload: value.toCBORValue()
-            )
-        case .toolsOzoneHostingGetAccountHistoryEmailConfirmed(let value):
-            return try OrderedCBORMap.unionVariant(
-                typeIdentifier: "tools.ozone.hosting.getAccountHistory#emailConfirmed",
-                payload: value.toCBORValue()
-            )
-        case .toolsOzoneHostingGetAccountHistoryPasswordUpdated(let value):
-            return try OrderedCBORMap.unionVariant(
-                typeIdentifier: "tools.ozone.hosting.getAccountHistory#passwordUpdated",
-                payload: value.toCBORValue()
-            )
-        case .toolsOzoneHostingGetAccountHistoryHandleUpdated(let value):
-            return try OrderedCBORMap.unionVariant(
-                typeIdentifier: "tools.ozone.hosting.getAccountHistory#handleUpdated",
-                payload: value.toCBORValue()
-            )
-        case .unexpected(let container):
-            return try container.toCBORValue()
+
+        public static func == (lhs: EventDetailsUnion, rhs: EventDetailsUnion) -> Bool {
+            switch (lhs, rhs) {
+            case let (
+                .toolsOzoneHostingGetAccountHistoryAccountCreated(lhsValue),
+                .toolsOzoneHostingGetAccountHistoryAccountCreated(rhsValue)
+            ):
+                return lhsValue == rhsValue
+            case let (
+                .toolsOzoneHostingGetAccountHistoryEmailUpdated(lhsValue),
+                .toolsOzoneHostingGetAccountHistoryEmailUpdated(rhsValue)
+            ):
+                return lhsValue == rhsValue
+            case let (
+                .toolsOzoneHostingGetAccountHistoryEmailConfirmed(lhsValue),
+                .toolsOzoneHostingGetAccountHistoryEmailConfirmed(rhsValue)
+            ):
+                return lhsValue == rhsValue
+            case let (
+                .toolsOzoneHostingGetAccountHistoryPasswordUpdated(lhsValue),
+                .toolsOzoneHostingGetAccountHistoryPasswordUpdated(rhsValue)
+            ):
+                return lhsValue == rhsValue
+            case let (
+                .toolsOzoneHostingGetAccountHistoryHandleUpdated(lhsValue),
+                .toolsOzoneHostingGetAccountHistoryHandleUpdated(rhsValue)
+            ):
+                return lhsValue == rhsValue
+            case let (.unexpected(lhsValue), .unexpected(rhsValue)):
+                return lhsValue == rhsValue
+            default:
+                return false
+            }
+        }
+
+        public func isEqual(to other: any ATProtocolValue) -> Bool {
+            guard let other = other as? EventDetailsUnion else { return false }
+            return self == other
+        }
+
+        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
+        /// own entries in order (see OrderedCBORMap.unionVariant).
+        public func toCBORValue() throws -> Any {
+            switch self {
+            case let .toolsOzoneHostingGetAccountHistoryAccountCreated(value):
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.hosting.getAccountHistory#accountCreated",
+                    payload: value.toCBORValue()
+                )
+            case let .toolsOzoneHostingGetAccountHistoryEmailUpdated(value):
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.hosting.getAccountHistory#emailUpdated",
+                    payload: value.toCBORValue()
+                )
+            case let .toolsOzoneHostingGetAccountHistoryEmailConfirmed(value):
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.hosting.getAccountHistory#emailConfirmed",
+                    payload: value.toCBORValue()
+                )
+            case let .toolsOzoneHostingGetAccountHistoryPasswordUpdated(value):
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.hosting.getAccountHistory#passwordUpdated",
+                    payload: value.toCBORValue()
+                )
+            case let .toolsOzoneHostingGetAccountHistoryHandleUpdated(value):
+                return try OrderedCBORMap.unionVariant(
+                    typeIdentifier: "tools.ozone.hosting.getAccountHistory#handleUpdated",
+                    payload: value.toCBORValue()
+                )
+            case let .unexpected(container):
+                return try container.toCBORValue()
+            }
         }
     }
 }
 
-
-}
-
-
-
-extension ATProtoClient.Tools.Ozone.Hosting {
+public extension ATProtoClient.Tools.Ozone.Hosting {
     // MARK: - getAccountHistory
+
     /// Get account history, e.g. log of updated email addresses or other identity information.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func getAccountHistory(input: ToolsOzoneHostingGetAccountHistory.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneHostingGetAccountHistory.Output?) {
+    func getAccountHistory(input: ToolsOzoneHostingGetAccountHistory.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneHostingGetAccountHistory.Output?) {
         let endpoint = "tools.ozone.hosting.getAccountHistory"
 
-        
         let queryItems = input.asQueryItems()
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -1828,12 +1836,10 @@ extension ATProtoClient.Tools.Ozone.Hosting {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -1841,7 +1847,6 @@ extension ATProtoClient.Tools.Ozone.Hosting {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneHostingGetAccountHistory.Output
@@ -1856,11 +1861,8 @@ extension ATProtoClient.Tools.Ozone.Hosting {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 extension ToolsOzoneHostingGetAccountHistory.Parameters: XRPCCursorPaginatedParameters {
     public func withCursor(_ cursor: String?) -> Self {
@@ -1869,8 +1871,6 @@ extension ToolsOzoneHostingGetAccountHistory.Parameters: XRPCCursorPaginatedPara
 }
 
 extension ToolsOzoneHostingGetAccountHistory.Output: XRPCCursorPaginatedOutput {}
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneHostingGetAccountHistory.Output: _LexiconObjectNewCodable {}

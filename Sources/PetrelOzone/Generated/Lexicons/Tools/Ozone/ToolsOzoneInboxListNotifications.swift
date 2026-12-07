@@ -2,15 +2,10 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.inbox.listNotifications
 
 public struct ToolsOzoneInboxListNotifications {
-
     public static let typeIdentifier = "tools.ozone.inbox.listNotifications"
-
-
-
 
     public struct Parameters: Parametrizable {
         public let section: String?
@@ -19,28 +14,25 @@ public struct ToolsOzoneInboxListNotifications {
         public let limit: Int?
         public let cursor: String?
         public let did: DID?
-        
+
         public init(
-            section: String? = nil, 
-            reasons: [String]? = nil, 
-            unreadOnly: Bool? = false, 
-            limit: Int? = 50, 
-            cursor: String? = nil, 
+            section: String? = nil,
+            reasons: [String]? = nil,
+            unreadOnly: Bool? = false,
+            limit: Int? = 50,
+            cursor: String? = nil,
             did: DID? = nil
-            ) {
+        ) {
             self.section = section
             self.reasons = reasons
             self.unreadOnly = unreadOnly
             self.limit = limit
             self.cursor = cursor
             self.did = did
-            
         }
     }
 
-
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let cursor: String?
         public let notifications: [ToolsOzoneInboxDefs.Notification]
 
@@ -75,13 +67,13 @@ public struct ToolsOzoneInboxListNotifications {
             hidingTypeTag _: Bool
         ) throws {
             do {
-                self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
-                self.cursor = nil
+                cursor = nil
             }
-            self.notifications = try container.decode([ToolsOzoneInboxDefs.Notification].self, forKey: "notifications")
+            notifications = try container.decode([ToolsOzoneInboxDefs.Notification].self, forKey: "notifications")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -90,15 +82,15 @@ public struct ToolsOzoneInboxListNotifications {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = self.cursor {
+            if let value = cursor {
                 try container.encode(value, forKey: .cursor)
             }
-            try container.encode(self.notifications, forKey: .notifications)
+            try container.encode(notifications, forKey: .notifications)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case cursor
             case notifications
             case _petrelDollarType
@@ -157,7 +149,9 @@ public struct ToolsOzoneInboxListNotifications {
                             case let .success(val):
                                 _nc_cursor = val
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
                                 _nc_cursor = nil
                             }
@@ -202,11 +196,11 @@ public struct ToolsOzoneInboxListNotifications {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            if let value = self.cursor {
+            if let value = cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
-            let notificationsValue = try self.notifications.toCBORValue()
+            let notificationsValue = try notifications.toCBORValue()
             map.append(key: "notifications", value: notificationsValue)
             return map
         }
@@ -216,31 +210,21 @@ public struct ToolsOzoneInboxListNotifications {
             case notifications
         }
     }
-
-
-
-
-
-
-
-
 }
 
-
-
-extension ATProtoClient.Tools.Ozone.Inbox {
+public extension ATProtoClient.Tools.Ozone.Inbox {
     // MARK: - listNotifications
+
     /// Calls `tools.ozone.inbox.listNotifications`.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func listNotifications(input: ToolsOzoneInboxListNotifications.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneInboxListNotifications.Output?) {
+    func listNotifications(input: ToolsOzoneInboxListNotifications.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneInboxListNotifications.Output?) {
         let endpoint = "tools.ozone.inbox.listNotifications"
 
-        
         let queryItems = input.asQueryItems()
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -255,12 +239,10 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -268,7 +250,6 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneInboxListNotifications.Output
@@ -283,11 +264,8 @@ extension ATProtoClient.Tools.Ozone.Inbox {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 extension ToolsOzoneInboxListNotifications.Parameters: XRPCCursorPaginatedParameters {
     public func withCursor(_ cursor: String?) -> Self {
@@ -296,8 +274,6 @@ extension ToolsOzoneInboxListNotifications.Parameters: XRPCCursorPaginatedParame
 }
 
 extension ToolsOzoneInboxListNotifications.Output: XRPCCursorPaginatedOutput {}
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneInboxListNotifications.Output: _LexiconObjectNewCodable {}

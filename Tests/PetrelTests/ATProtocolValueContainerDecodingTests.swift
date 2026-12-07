@@ -3,29 +3,29 @@ import Foundation
 import SwiftCBOR
 import Testing
 
-@Suite("ATProtocolValueContainer decoding")
+@Suite("ATProtoData and ATProtocolUnknown decoding")
 struct ATProtocolValueContainerDecodingTests {
-    @Test("Top-level primitive and null values decode by shape")
+    @Test("Top-level primitive and null values decode by shape into ATProtoData")
     func topLevelPrimitivesDecodeByShape() {
-        #expect(decodeJSON("null") == .null)
-        #expect(decodeJSON("true") == .bool(true))
-        #expect(decodeJSON("1") == .number(1))
-        #expect(decodeJSON(#""value""#) == .string("value"))
+        #expect(decodeDataJSON("null") == .null)
+        #expect(decodeDataJSON("true") == .bool(true))
+        #expect(decodeDataJSON("1") == .integer(1))
+        #expect(decodeDataJSON(#""value""#) == .string("value"))
     }
 
     @Test("Top-level and nested primitive/null arrays preserve every position")
     func primitiveAndNullArraysPreservePositions() {
-        let expectedArray = ATProtocolValueContainer.array([
-            .number(1),
+        let expectedArray = ATProtoData.array([
+            .integer(1),
             .null,
             .bool(true),
             .string("after"),
-            .array([.number(2), .null]),
+            .array([.integer(2), .null]),
         ])
 
-        #expect(decodeJSON(#"[1,null,true,"after",[2,null]]"#) == expectedArray)
+        #expect(decodeDataJSON(#"[1,null,true,"after",[2,null]]"#) == expectedArray)
         #expect(
-            decodeJSON(#"{"nullValue":null,"values":[1,null,true,"after",[2,null]]}"#)
+            decodeDataJSON(#"{"nullValue":null,"values":[1,null,true,"after",[2,null]]}"#)
                 == .object([
                     "nullValue": .null,
                     "values": expectedArray,
@@ -35,23 +35,23 @@ struct ATProtocolValueContainerDecodingTests {
 
     @Test("DAG-CBOR primitive, null, and array roots round-trip byte-identically")
     func dagCBORPrimitiveAndArrayRootsRoundTrip() throws {
-        let originals: [ATProtocolValueContainer] = [
+        let originals: [ATProtoData] = [
             .null,
             .bool(true),
-            .number(1),
+            .integer(1),
             .string("value"),
             .array([
-                .number(1),
+                .integer(1),
                 .null,
                 .bool(true),
                 .string("after"),
-                .array([.number(2), .null]),
+                .array([.integer(2), .null]),
             ]),
         ]
 
         for original in originals {
             let encoded = try original.encodedDAGCBOR()
-            let decoded = try ATProtocolValueContainer.decodedFromDAGCBOR(encoded)
+            let decoded = try ATProtoData.decodedFromDAGCBOR(encoded)
 
             #expect(decoded == original)
             #expect(try decoded.encodedDAGCBOR() == encoded)
@@ -61,8 +61,8 @@ struct ATProtocolValueContainerDecodingTests {
     @Test("Only signed 64-bit integers are accepted as generic numeric values")
     func genericNumericValuesEnforceSignedIntegerRange() throws {
         let intMaxCBOR = try DAGCBOR.encodeValue(UInt64(Int.max))
-        let intMaxValue = try ATProtocolValueContainer.decodedFromDAGCBOR(intMaxCBOR)
-        #expect(intMaxValue == .number(Int.max))
+        let intMaxValue = try ATProtoData.decodedFromDAGCBOR(intMaxCBOR)
+        #expect(intMaxValue == .integer(Int.max))
         #expect(try intMaxValue.encodedDAGCBOR() == intMaxCBOR)
 
         for unsignedValue in [UInt64(Int.max) + 1, UInt64.max] {
@@ -71,25 +71,25 @@ struct ATProtocolValueContainerDecodingTests {
                 + Data((0 ..< 8).reversed().map { UInt8(truncatingIfNeeded: unsignedValue >> ($0 * 8)) })
             #expect(throws: DAGCBORError.self) { try DAGCBOR.encodeValue(unsignedValue) }
             expectOutOfRangeUnsignedIntegerError {
-                try ATProtocolValueContainer.decodedFromDAGCBOR(encoded)
+                try ATProtoData.decodedFromDAGCBOR(encoded)
             }
         }
 
         // Lenient JSON keeps a fractional number as `.float`; it has no DAG-CBOR form,
         // and strict decoding refuses it.
-        let fractional = try JSONDecoder().decode(ATProtocolValueContainer.self, from: Data("1.5".utf8))
+        let fractional = try JSONDecoder().decode(ATProtoData.self, from: Data("1.5".utf8))
         #expect(fractional == .float(1.5))
         #expect(throws: DAGCBORError.floatingPointNotAllowed) { try fractional.encodedDAGCBOR() }
         #expect(throws: (any Error).self) {
             try ATProtoDecoding.strictJSONDecoder().decode(
-                ATProtocolValueContainer.self,
+                ATProtoData.self,
                 from: Data("1.5".utf8)
             )
         }
 
         let fractionalCBOR = Data(CBOR.double(1.5).encode())
         #expect(throws: DAGCBORError.self) {
-            try ATProtocolValueContainer.decodedFromDAGCBOR(fractionalCBOR)
+            try ATProtoData.decodedFromDAGCBOR(fractionalCBOR)
         }
     }
 
@@ -98,13 +98,13 @@ struct ATProtocolValueContainerDecodingTests {
         let cid = CID.fromDAGCBOR(Data("value-container-link".utf8))
         let link = ATProtoLink(cid: cid)
         let bytes = Bytes(data: Data([0x00, 0x7F, 0xFF]))
-        let original = ATProtocolValueContainer.object([
+        let original = ATProtoData.object([
             "link": .link(link),
             "bytes": .bytes(bytes),
         ])
         let encoded = try original.encodedDAGCBOR()
 
-        let decoded = try ATProtocolValueContainer.decodedFromDAGCBOR(encoded)
+        let decoded = try ATProtoData.decodedFromDAGCBOR(encoded)
 
         guard case let .object(object) = decoded else {
             Issue.record("Expected a decoded object root")
@@ -136,7 +136,7 @@ struct ATProtocolValueContainerDecodingTests {
 
         for value in validValues {
             let decoded = try JSONDecoder().decode(
-                ATProtocolValueContainer.self,
+                ATProtoData.self,
                 from: Data(#"{"$bytes":"\#(value.encoded)"}"#.utf8)
             )
             #expect(bytesData(in: decoded) == value.expected)
@@ -161,7 +161,7 @@ struct ATProtocolValueContainerDecodingTests {
         for malformed in malformedValues {
             #expect(throws: (any Error).self) {
                 try JSONDecoder().decode(
-                    ATProtocolValueContainer.self,
+                    ATProtoData.self,
                     from: Data(#"{"$bytes":"\#(malformed)"}"#.utf8)
                 )
             }
@@ -177,7 +177,7 @@ struct ATProtocolValueContainerDecodingTests {
     @Test("Special-object lookalikes with extra keys remain generic objects")
     func specialObjectLookalikesRemainGeneric() throws {
         let decoded = try JSONDecoder().decode(
-            ATProtocolValueContainer.self,
+            ATProtoData.self,
             from: Data(
                 #"{"link":{"$link":"not-a-cid","extra":true},"bytes":{"$bytes":"not-base64!","extra":true}}"#.utf8
             )
@@ -199,13 +199,13 @@ struct ATProtocolValueContainerDecodingTests {
     func malformedExactSpecialObjectsAreRejected() {
         #expect(throws: (any Error).self) {
             try JSONDecoder().decode(
-                ATProtocolValueContainer.self,
+                ATProtoData.self,
                 from: Data(#"{"$link":"not-a-cid"}"#.utf8)
             )
         }
         #expect(throws: (any Error).self) {
             try JSONDecoder().decode(
-                ATProtocolValueContainer.self,
+                ATProtoData.self,
                 from: Data(#"{"$bytes":"not-base64!"}"#.utf8)
             )
         }
@@ -218,7 +218,7 @@ struct ATProtocolValueContainerDecodingTests {
         let cid = CID.fromDAGCBOR(Data("unknown-value-link".utf8))
         let link = ATProtoLink(cid: cid)
         let bytes = Bytes(data: Data([0x01, 0x02, 0x03]))
-        let original = ATProtocolValueContainer.unknownType(type, .object([
+        let original = ATProtocolUnknown.data(.object([
             "$type": .string(type),
             "nullValue": .null,
             "values": .array([
@@ -228,22 +228,23 @@ struct ATProtocolValueContainerDecodingTests {
                 .bytes(bytes),
                 .string("after"),
             ]),
-            "nested": .unknownType(nestedType, .object([
+            "nested": .object([
                 "$type": .string(nestedType),
                 "flag": .bool(true),
-            ])),
+            ]),
         ]))
         let encoded = try original.encodedDAGCBOR()
 
-        let decoded = try ATProtocolValueContainer.decodedFromDAGCBOR(encoded)
+        let decoded = try ATProtocolUnknown.decodedFromDAGCBOR(encoded)
 
-        guard case let .unknownType(decodedType, .object(object)) = decoded,
+        #expect(!decoded.isTyped)
+        #expect(decoded.typeIdentifier == type)
+        guard case let .object(object)? = decoded.rawData,
               case let .array(values)? = object["values"]
         else {
             Issue.record("Expected a recursively decoded unknown type")
             return
         }
-        #expect(decodedType == type)
         #expect(object["$type"] == .string(type))
         #expect(object["nullValue"] == .null)
         #expect(values.count == 5)
@@ -254,11 +255,11 @@ struct ATProtocolValueContainerDecodingTests {
             #expect(bytesData(in: values[3]) == bytes.data)
             #expect(values[4] == .string("after"))
         }
-        guard case let .unknownType(decodedNestedType, .object(nestedObject))? = object["nested"] else {
+        guard case let .object(nestedObject)? = object["nested"] else {
             Issue.record("Expected the nested typed object to retain its discriminator")
             return
         }
-        #expect(decodedNestedType == nestedType)
+        #expect(nestedObject["$type"] == .string(nestedType))
         #expect(nestedObject["flag"] == .bool(true))
         #expect(try decoded.encodedDAGCBOR() == encoded)
     }
@@ -266,15 +267,13 @@ struct ATProtocolValueContainerDecodingTests {
     @Test("Known typed values retain generated decoder dispatch")
     func knownTypedValuesRetainGeneratedDispatch() throws {
         let decoded = try JSONDecoder().decode(
-            ATProtocolValueContainer.self,
+            ATProtocolUnknown.self,
             from: Data(
                 #"{"$type":"app.bsky.feed.post","text":"typed value","createdAt":"2026-07-15T12:00:00.000Z"}"#.utf8
             )
         )
 
-        guard case let .knownType(value) = decoded,
-              let post = value as? AppBskyFeedPost
-        else {
+        guard let post = decoded.decoded(AppBskyFeedPost.self) else {
             Issue.record("Expected generated AppBskyFeedPost dispatch")
             return
         }
@@ -285,18 +284,16 @@ struct ATProtocolValueContainerDecodingTests {
     func registeredTopLevelObjectsPreserveExternalDiscriminator() throws {
         let type = "com.atproto.repo.strongRef"
         let cid = "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku"
-        let original = ATProtocolValueContainer.object([
+        let original = ATProtoData.object([
             "$type": .string(type),
             "uri": .string("at://did:plc:example/app.bsky.feed.post/test"),
             "cid": .string(cid),
         ])
         let encoded = try original.encodedDAGCBOR()
 
-        let decoded = try ATProtocolValueContainer.decodedFromDAGCBOR(encoded)
+        let decoded = try ATProtocolUnknown.decodedFromDAGCBOR(encoded)
 
-        guard case let .knownType(value) = decoded,
-              let strongRef = value as? ComAtprotoRepoStrongRef
-        else {
+        guard let strongRef = decoded.decoded(ComAtprotoRepoStrongRef.self) else {
             Issue.record("Expected generated ComAtprotoRepoStrongRef dispatch")
             return
         }
@@ -312,23 +309,14 @@ struct ATProtocolValueContainerDecodingTests {
         #expect(jsonObject["cid"] as? String == cid)
 
         let jsonRoundTrip = try JSONDecoder().decode(
-            ATProtocolValueContainer.self,
+            ATProtocolUnknown.self,
             from: jsonData
         )
-        guard case let .knownType(jsonValue) = jsonRoundTrip,
-              jsonValue is ComAtprotoRepoStrongRef
-        else {
-            Issue.record("Expected JSON re-encoding to retain StrongRef dispatch")
-            return
-        }
+        #expect(jsonRoundTrip.decoded(ComAtprotoRepoStrongRef.self) != nil)
     }
 
     @Test("Typed dispatch tolerates explicit nulls and unknown extra fields")
     func typedDispatchToleratesNullsAndUnknownFields() throws {
-        // Modeled on a live third-party record (post 3mr3i2my2vt2r) that carries
-        // explicit nulls for absent optional fields, unknown extra fields, and
-        // nanosecond-precision createdAt. A strict byte-equality re-encode check
-        // demoted it to .unknownType, blanking the post in clients.
         let json = #"""
         {
             "$type": "app.bsky.feed.post",
@@ -372,13 +360,11 @@ struct ATProtocolValueContainerDecodingTests {
         """#
 
         let decoded = try JSONDecoder().decode(
-            ATProtocolValueContainer.self,
+            ATProtocolUnknown.self,
             from: Data(json.utf8)
         )
 
-        guard case let .knownType(value) = decoded,
-              let post = value as? AppBskyFeedPost
-        else {
+        guard let post = decoded.decoded(AppBskyFeedPost.self) else {
             Issue.record("Expected AppBskyFeedPost dispatch despite nulls/unknown fields, got \(decoded)")
             return
         }
@@ -393,9 +379,6 @@ struct ATProtocolValueContainerDecodingTests {
 
     @Test("Typed dispatch tolerates meaningful unknown fields like via")
     func typedDispatchToleratesViaField() throws {
-        // Modeled on a live Witchsky record (post 3mr7xawjq3k26): third-party
-        // clients stamp a non-lexicon `via` field on posts. Clients must ignore
-        // unknown fields, not tombstone the whole post.
         let json = #"""
         {
             "$type": "app.bsky.feed.post",
@@ -417,37 +400,35 @@ struct ATProtocolValueContainerDecodingTests {
         """#
 
         let decoded = try JSONDecoder().decode(
-            ATProtocolValueContainer.self,
+            ATProtocolUnknown.self,
             from: Data(json.utf8)
         )
 
-        guard case let .knownType(value) = decoded,
-              let post = value as? AppBskyFeedPost
-        else {
+        guard let post = decoded.decoded(AppBskyFeedPost.self) else {
             Issue.record("Expected AppBskyFeedPost dispatch despite via field, got \(decoded)")
             return
         }
         #expect(post.text == "oh hey so i'm not just bad")
         #expect(post.reply != nil)
+        #expect(post.extraFields["via"] == .string("Witchsky Web App"))
     }
 
-    @Test("Typed dispatch still demotes when a shared field diverges")
+    @Test("Typed dispatch still demotes to raw data when a required field diverges")
     func typedDispatchStillDemotesOnFieldDivergence() throws {
-        // A record whose typed decode fails (text is not a string) must still
-        // demote to .unknownType, retaining the raw object losslessly.
         let json = #"{"$type":"app.bsky.feed.post","text":42,"createdAt":"2026-07-15T12:00:00.000Z"}"#
 
         let decoded = try JSONDecoder().decode(
-            ATProtocolValueContainer.self,
+            ATProtocolUnknown.self,
             from: Data(json.utf8)
         )
 
-        guard case let .unknownType(type, .object(raw)) = decoded else {
-            Issue.record("Expected demotion to unknownType for malformed record")
+        #expect(!decoded.isTyped)
+        #expect(decoded.typeIdentifier == "app.bsky.feed.post")
+        guard case let .object(raw)? = decoded.rawData else {
+            Issue.record("Expected demotion to raw ATProtoData object for malformed record")
             return
         }
-        #expect(type == "app.bsky.feed.post")
-        #expect(raw["text"] == .number(42))
+        #expect(raw["text"] == .integer(42))
     }
 
     @Test("Direct object definitions remain unframed when embedded normally")
@@ -474,7 +455,7 @@ struct ATProtocolValueContainerDecodingTests {
     @Test("Registered top-level object definitions tolerate unknown future fields")
     func registeredTopLevelObjectsTolerateFutureFields() throws {
         let type = "com.atproto.repo.strongRef"
-        let original = ATProtocolValueContainer.object([
+        let original = ATProtoData.object([
             "$type": .string(type),
             "uri": .string("at://did:plc:example/app.bsky.feed.post/test"),
             "cid": .string("bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku"),
@@ -482,12 +463,10 @@ struct ATProtocolValueContainerDecodingTests {
         ])
         let encoded = try original.encodedDAGCBOR()
 
-        let decoded = try ATProtocolValueContainer.decodedFromDAGCBOR(encoded)
+        let decoded = try ATProtocolUnknown.decodedFromDAGCBOR(encoded)
 
-        guard case let .knownType(value) = decoded,
-              let strongRef = value as? ComAtprotoRepoStrongRef
-        else {
-            Issue.record("Expected typed dispatch to ignore the unknown future field")
+        guard let strongRef = decoded.decoded(ComAtprotoRepoStrongRef.self) else {
+            Issue.record("Expected typed dispatch to tolerate the unknown future field")
             return
         }
         #expect(strongRef.uri.description == "at://did:plc:example/app.bsky.feed.post/test")
@@ -495,7 +474,7 @@ struct ATProtocolValueContainerDecodingTests {
 
     @Test("Custom typed dictionary objects receive their external discriminator")
     func customTypedDictionaryObjectsReceiveExternalDiscriminator() throws {
-        let container = ATProtocolValueContainer.knownType(
+        let container = ATProtocolUnknown.record(
             DictionaryBackedTypedValue(value: "fixture")
         )
 
@@ -516,7 +495,7 @@ struct ATProtocolValueContainerDecodingTests {
             DuplicateDiscriminatorTypedValue.typeIdentifier,
             "com.example.mismatched",
         ] {
-            let container = ATProtocolValueContainer.knownType(
+            let container = ATProtocolUnknown.record(
                 DuplicateDiscriminatorTypedValue(trailingType: trailingType)
             )
 
@@ -526,10 +505,10 @@ struct ATProtocolValueContainerDecodingTests {
         }
     }
 
-    @Test("Known typed dispatch keeps future fields and leaves a malformed record raw")
+    @Test("Known typed dispatch keeps future fields and preserves malformed optional fields")
     func knownTypedDispatchKeepsFutureFieldsAndLeavesMalformedRecordsRaw() throws {
         let type = AppBskyFeedPost.typeIdentifier
-        let futurePost = ATProtocolValueContainer.object([
+        let futurePost = ATProtoData.object([
             "$type": .string(type),
             "text": .string("future value"),
             "createdAt": .string("2026-07-15T12:00:00.000Z"),
@@ -537,45 +516,33 @@ struct ATProtocolValueContainerDecodingTests {
         ])
         let futurePostCBOR = try futurePost.encodedDAGCBOR()
 
-        let decodedTopLevel = try ATProtocolValueContainer.decodedFromDAGCBOR(futurePostCBOR)
-        guard case let .knownType(topValue) = decodedTopLevel,
-              let topPost = topValue as? AppBskyFeedPost
-        else {
+        let decodedTopLevel = try ATProtocolUnknown.decodedFromDAGCBOR(futurePostCBOR)
+        guard let topPost = decodedTopLevel.decoded(AppBskyFeedPost.self) else {
             Issue.record("Expected typed dispatch for a record with a top-level future field")
             return
         }
         #expect(topPost.text == "future value")
-        // The field the Lexicon does not declare is kept, and writing the record back
-        // reproduces the original bytes (and therefore the original CID).
         #expect(topPost.extraFields["future"] == .object(["enabled": .bool(true)]))
         #expect(try decodedTopLevel.encodedDAGCBOR() == futurePostCBOR)
 
-        let nestedRoot = ATProtocolValueContainer.object(["post": futurePost])
+        // Nested pure ATProtoData performs ZERO registry lookups and preserves bytes identically.
+        let nestedRoot = ATProtoData.object(["post": futurePost])
         let nestedCBOR = try nestedRoot.encodedDAGCBOR()
-        let decodedNestedRoot = try ATProtocolValueContainer.decodedFromDAGCBOR(nestedCBOR)
-        guard case let .object(nestedObject) = decodedNestedRoot,
-              case let .knownType(nestedValue)? = nestedObject["post"],
-              nestedValue is AppBskyFeedPost
-        else {
-            Issue.record("Expected typed dispatch for a nested record with a future field")
-            return
-        }
+        let decodedNestedRoot = try ATProtoData.decodedFromDAGCBOR(nestedCBOR)
+        #expect(decodedNestedRoot["post"]?.typeIdentifier == type)
         #expect(try decodedNestedRoot.encodedDAGCBOR() == nestedCBOR)
 
-        // `langs` does not match its schema. The default lenient decoding reads it as
-        // nil, and the typed record keeps the raw value in `extraFields` (re-audit r-5),
-        // so writing the record back keeps every field and the original bytes.
-        let malformedPost = ATProtocolValueContainer.object([
+        // `langs` does not match its schema. Lenient decoding reads it as nil and retains the
+        // raw value in `extraFields` so writing the record back reproduces the original bytes.
+        let malformedPost = ATProtoData.object([
             "$type": .string(type),
             "text": .string("malformed optional value"),
             "createdAt": .string("2026-07-15T12:00:00.000Z"),
             "langs": .string("not-an-array"),
         ])
         let malformedCBOR = try malformedPost.encodedDAGCBOR()
-        let decodedMalformed = try ATProtocolValueContainer.decodedFromDAGCBOR(malformedCBOR)
-        guard case let .knownType(malformedValue) = decodedMalformed,
-              let malformedTyped = malformedValue as? AppBskyFeedPost
-        else {
+        let decodedMalformed = try ATProtocolUnknown.decodedFromDAGCBOR(malformedCBOR)
+        guard let malformedTyped = decodedMalformed.decoded(AppBskyFeedPost.self) else {
             Issue.record("Expected a typed record that keeps its malformed field, got \(decodedMalformed)")
             return
         }
@@ -596,10 +563,10 @@ struct ATProtocolValueContainerDecodingTests {
 
     @Test("Link and bytes cases satisfy same-value Equatable and Hashable contracts")
     func linkAndBytesEqualityAndHashing() {
-        let link = ATProtocolValueContainer.link(
+        let link = ATProtoData.link(
             ATProtoLink(cid: CID.fromDAGCBOR(Data("equatable-link".utf8)))
         )
-        let bytes = ATProtocolValueContainer.bytes(
+        let bytes = ATProtoData.bytes(
             Bytes(data: Data([0x00, 0x7F, 0xFF]))
         )
 
@@ -634,10 +601,8 @@ struct ATProtocolValueContainerDecodingTests {
         let validCBOR = try DAGCBOR.encodeValue(validPostMap)
         let decoded = try CARRepository.decodeRecordCBOR(validCBOR)
 
-        guard case let .knownType(value) = decoded,
-              let post = value as? AppBskyFeedPost
-        else {
-            Issue.record("Expected .knownType(AppBskyFeedPost), got \(decoded)")
+        guard let post = decoded.decoded(AppBskyFeedPost.self) else {
+            Issue.record("Expected hydrated AppBskyFeedPost, got \(decoded)")
             return
         }
         #expect(post.text == "hello world")
@@ -654,8 +619,10 @@ struct ATProtocolValueContainerDecodingTests {
         ])
         let untypedCBOR = try DAGCBOR.encodeValue(untypedMap)
         let decodedUntyped = try CARRepository.decodeRecordCBOR(untypedCBOR)
-        guard case let .object(obj) = decodedUntyped else {
-            Issue.record("Expected .object for untyped record, got \(decodedUntyped)")
+        #expect(!decodedUntyped.isTyped)
+        #expect(decodedUntyped.typeIdentifier == nil)
+        guard case let .object(obj)? = decodedUntyped.rawData else {
+            Issue.record("Expected raw .object for untyped record, got \(decodedUntyped)")
             return
         }
         #expect(obj["text"] == .string("no type"))
@@ -666,19 +633,20 @@ struct ATProtocolValueContainerDecodingTests {
         ])
         let unknownCBOR = try DAGCBOR.encodeValue(unknownTypeMap)
         let decodedUnknown = try CARRepository.decodeRecordCBOR(unknownCBOR)
-        guard case let .unknownType(typeName, .object(unknownObj)) = decodedUnknown else {
-            Issue.record("Expected .unknownType for unregistered record, got \(decodedUnknown)")
+        #expect(!decodedUnknown.isTyped)
+        #expect(decodedUnknown.typeIdentifier == "com.example.unregistered#record")
+        guard case let .object(unknownObj)? = decodedUnknown.rawData else {
+            Issue.record("Expected raw .object for unregistered record, got \(decodedUnknown)")
             return
         }
-        #expect(typeName == "com.example.unregistered#record")
         #expect(unknownObj["title"] == .string("custom"))
     }
 
-    @Test("Production lossless-decode guard demotes to unknownType when decoder normalizes field content")
+    @Test("Production lossless-decode guard demotes to raw data when decoder normalizes field content")
     func productionLosslessGuardDemotesOnNormalizedFieldContent() throws {
         let type = ComAtprotoLabelDefs.Label.typeIdentifier
         let spacedURI = " https://example.com/item "
-        let rawObject = ATProtocolValueContainer.object([
+        let rawObject = ATProtoData.object([
             "$type": .string(type),
             "src": .string("did:plc:example1234567890abcdef"),
             "uri": .string(spacedURI),
@@ -688,15 +656,16 @@ struct ATProtocolValueContainerDecodingTests {
         let encoded = try rawObject.encodedDAGCBOR()
 
         // Decoded via production DAG-CBOR path (fromCBOR)
-        let decodedDAG = try ATProtocolValueContainer.decodedFromDAGCBOR(encoded)
-        guard case let .unknownType(typeName, .object(decodedRaw)) = decodedDAG else {
-            Issue.record("Expected production guard to fall back to .unknownType due to whitespace trimming, got \(decodedDAG)")
+        let decodedDAG = try ATProtocolUnknown.decodedFromDAGCBOR(encoded)
+        #expect(!decodedDAG.isTyped)
+        #expect(decodedDAG.typeIdentifier == type)
+        guard case let .object(decodedRaw)? = decodedDAG.rawData else {
+            Issue.record("Expected production guard to fall back to raw data due to whitespace trimming, got \(decodedDAG)")
             return
         }
-        #expect(typeName == type)
         #expect(decodedRaw["uri"] == .string(spacedURI))
 
-        // Decoded via production JSON path (decodeValue / decodeObjectValue)
+        // Decoded via production JSON path
         let jsonData = try JSONSerialization.data(withJSONObject: [
             "$type": type,
             "src": "did:plc:example1234567890abcdef",
@@ -704,12 +673,13 @@ struct ATProtocolValueContainerDecodingTests {
             "val": "test-label",
             "cts": "2026-08-21T12:00:00.000Z",
         ])
-        let decodedJSON = try JSONDecoder().decode(ATProtocolValueContainer.self, from: jsonData)
-        guard case let .unknownType(jsonTypeName, .object(jsonDecodedRaw)) = decodedJSON else {
-            Issue.record("Expected production JSON guard to fall back to .unknownType, got \(decodedJSON)")
+        let decodedJSON = try JSONDecoder().decode(ATProtocolUnknown.self, from: jsonData)
+        #expect(!decodedJSON.isTyped)
+        #expect(decodedJSON.typeIdentifier == type)
+        guard case let .object(jsonDecodedRaw)? = decodedJSON.rawData else {
+            Issue.record("Expected production JSON guard to fall back to raw data, got \(decodedJSON)")
             return
         }
-        #expect(jsonTypeName == type)
         #expect(jsonDecodedRaw["uri"] == .string(spacedURI))
     }
 
@@ -727,62 +697,67 @@ struct ATProtocolValueContainerDecodingTests {
             tags: nil,
             createdAt: try #require(ATProtocolDate(iso8601String: "2026-08-21T12:00:00.000Z"))
         )
-        let typedContainerA = ATProtocolValueContainer.knownType(postA)
+        let typedDataA = try ATProtocolUnknown.record(postA).toData()
 
         // Divergent raw object (text is different)
-        let divergentRaw = ATProtocolValueContainer.object([
+        let divergentRaw = ATProtoData.object([
             "$type": .string(type),
             "text": .string("Different Text"),
             "createdAt": .string("2026-08-21T12:00:00.000Z"),
         ])
-        #expect(!ATProtocolValueContainer.isSpecTolerantMatch(typed: typedContainerA, raw: divergentRaw))
+        #expect(!ATProtoData.isSpecTolerantMatch(typed: typedDataA, raw: divergentRaw))
 
         // A raw object with a field the Lexicon does not declare: a typed value that
         // carries it in `extraFields` is a faithful view, one that lost it is not.
-        let rawWithUnknown = ATProtocolValueContainer.object([
+        let rawWithUnknown = ATProtoData.object([
             "$type": .string(type),
             "text": .string("Hello World"),
             "createdAt": .string("2026-08-21T12:00:00.000Z"),
             "via": .string("ThirdPartyClient"),
         ])
-        #expect(!ATProtocolValueContainer.isSpecTolerantMatch(typed: typedContainerA, raw: rawWithUnknown))
+        #expect(!ATProtoData.isSpecTolerantMatch(typed: typedDataA, raw: rawWithUnknown))
 
         let postKeepingUnknown = AppBskyFeedPost(
             text: "Hello World",
             createdAt: postA.createdAt,
             extraFields: ["via": .string("ThirdPartyClient")]
         )
-        #expect(ATProtocolValueContainer.isSpecTolerantMatch(typed: .knownType(postKeepingUnknown), raw: rawWithUnknown))
+        let typedKeepingUnknown = try ATProtocolUnknown.record(postKeepingUnknown).toData()
+        #expect(ATProtoData.isSpecTolerantMatch(typed: typedKeepingUnknown, raw: rawWithUnknown))
 
         // null and absent are the same thing for an optional field.
-        let rawWithNull = ATProtocolValueContainer.object([
+        let rawWithNull = ATProtoData.object([
             "$type": .string(type),
             "text": .string("Hello World"),
             "createdAt": .string("2026-08-21T12:00:00.000Z"),
             "langs": .null,
         ])
-        #expect(ATProtocolValueContainer.isSpecTolerantMatch(typed: typedContainerA, raw: rawWithNull))
+        #expect(ATProtoData.isSpecTolerantMatch(typed: typedDataA, raw: rawWithNull))
     }
 
-    @Test("Direct spec-tolerant comparison rejects equal objects containing knownType with decode error")
-    func specTolerantComparisonRejectsKnownTypeWithDecodeError() {
-        let nestedError = ATProtocolValueContainer.knownType(ATProtocolValueContainer.decodeError("x"))
-        let typedObj = ATProtocolValueContainer.object(["nested": nestedError])
-        let rawObj = ATProtocolValueContainer.object(["nested": nestedError])
+    @Test("ATProtoData performs zero registry hydration while ATProtocolUnknown respects .lazy mode")
+    func pureDataAndLazyUnknownMode() throws {
+        let postJSON = Data(
+            #"{"$type":"app.bsky.feed.post","text":"Lazy check","createdAt":"2026-08-21T12:00:00.000Z"}"#.utf8
+        )
 
-        // Direct equality is true (container Equatable), but spec-tolerant comparison must reject (false)
-        #expect(typedObj == rawObj)
-        #expect(!ATProtocolValueContainer.isSpecTolerantMatch(typed: typedObj, raw: rawObj))
+        // Pure ATProtoData always remains an .object without consulting the registry.
+        let pure = try PetrelJSON.decode(ATProtoData.self, from: postJSON)
+        #expect(pure.typeIdentifier == AppBskyFeedPost.typeIdentifier)
+        #expect(pure["text"]?.stringValue == "Lazy check")
 
-        // Also test when raw has an extra raw-only field
-        let rawWithExtra = ATProtocolValueContainer.object([
-            "nested": nestedError,
-            "extra": .string("foo"),
-        ])
-        #expect(!ATProtocolValueContainer.isSpecTolerantMatch(typed: typedObj, raw: rawWithExtra))
+        // ATProtocolUnknown in .lazy mode stores raw ATProtoData and decodes on demand.
+        let lazySlot = try ATProtoDecoding.withUnknownDecodingMode(.lazy) {
+            try PetrelJSON.decode(ATProtocolUnknown.self, from: postJSON)
+        }
+        #expect(!lazySlot.isTyped)
+        #expect(lazySlot.typeIdentifier == AppBskyFeedPost.typeIdentifier)
+        #expect(lazySlot.decoded(AppBskyFeedPost.self) == nil)
+        let hydrated = try lazySlot.decode(as: AppBskyFeedPost.self)
+        #expect(hydrated.text == "Lazy check")
     }
 
-    @Test("CAR record decode falls back to unknownType when typed decode is lossy")
+    @Test("CAR record decode falls back to raw data when typed decode is lossy")
     func carRecordDecodeFallsBackOnLossyDecode() throws {
         let lossyMap = OrderedCBORMap(entries: [
             (key: "$type", value: AppBskyFeedPost.typeIdentifier),
@@ -791,12 +766,13 @@ struct ATProtocolValueContainerDecodingTests {
         ])
         let lossyCBOR = try DAGCBOR.encodeValue(lossyMap)
         let decodedLossy = try CARRepository.decodeRecordCBOR(lossyCBOR)
-        guard case let .unknownType(typeName, .object(lossyObj)) = decodedLossy else {
-            Issue.record("Expected .unknownType for lossy record, got \(decodedLossy)")
+        #expect(!decodedLossy.isTyped)
+        #expect(decodedLossy.typeIdentifier == AppBskyFeedPost.typeIdentifier)
+        guard case let .object(lossyObj)? = decodedLossy.rawData else {
+            Issue.record("Expected raw data for lossy record, got \(decodedLossy)")
             return
         }
-        #expect(typeName == AppBskyFeedPost.typeIdentifier)
-        #expect(lossyObj["text"] == .number(12345))
+        #expect(lossyObj["text"] == .integer(12345))
     }
 
     @Test("CAR record decode rejects empty and non-map/array root CBOR")
@@ -834,7 +810,7 @@ struct ATProtocolValueContainerDecodingTests {
         ])
         let invalidLinkCBOR = try DAGCBOR.encodeValue(invalidLinkMap)
         #expect(throws: DAGCBORError.self) {
-            try ATProtocolValueContainer.decodedFromDAGCBOR(invalidLinkCBOR)
+            try ATProtoData.decodedFromDAGCBOR(invalidLinkCBOR)
         }
 
         let invalidBytesMap = OrderedCBORMap(entries: [
@@ -842,30 +818,30 @@ struct ATProtocolValueContainerDecodingTests {
         ])
         let invalidBytesCBOR = try DAGCBOR.encodeValue(invalidBytesMap)
         #expect(throws: DAGCBORError.self) {
-            try ATProtocolValueContainer.decodedFromDAGCBOR(invalidBytesCBOR)
+            try ATProtoData.decodedFromDAGCBOR(invalidBytesCBOR)
         }
     }
 }
 
-private func decodeJSON(_ json: String) -> ATProtocolValueContainer? {
+private func decodeDataJSON(_ json: String) -> ATProtoData? {
     try? JSONDecoder().decode(
-        ATProtocolValueContainer.self,
+        ATProtoData.self,
         from: Data(json.utf8)
     )
 }
 
-private func linkCID(in value: ATProtocolValueContainer?) -> CID? {
+private func linkCID(in value: ATProtoData?) -> CID? {
     guard case let .link(link)? = value else { return nil }
     return link.cid
 }
 
-private func bytesData(in value: ATProtocolValueContainer?) -> Data? {
+private func bytesData(in value: ATProtoData?) -> Data? {
     guard case let .bytes(bytes)? = value else { return nil }
     return bytes.data
 }
 
 private func expectOutOfRangeUnsignedIntegerError(
-    _ operation: () throws -> ATProtocolValueContainer
+    _ operation: () throws -> ATProtoData
 ) {
     do {
         _ = try operation()

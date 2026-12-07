@@ -2,20 +2,13 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.safelink.queryRules
 
 /// Query URL safety rules
 public struct ToolsOzoneSafelinkQueryRules {
-
     public static let typeIdentifier = "tools.ozone.safelink.queryRules"
 
-
-
-
-
-public struct Input: ATProtocolCodable, _LexiconObjectCodable {
-
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Cursor for pagination
         public let cursor: String?
         /// Maximum number of results to return
@@ -79,15 +72,15 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
-            self.limit = try container.decodeIfPresent(Int.self, forKey: "limit", rejectingNull: strict)
-            self.urls = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "urls", rejectingNull: strict)?.values
-            self.patternType = try container.decodeIfPresent(String.self, forKey: "patternType", rejectingNull: strict)
-            self.actions = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "actions", rejectingNull: strict)?.values
-            self.reason = try container.decodeIfPresent(String.self, forKey: "reason", rejectingNull: strict)
-            self.source = try container.decodeIfPresent(String.self, forKey: "source", rejectingNull: strict)
-            self.createdBy = try container.decodeIfPresent(DID.self, forKey: "createdBy", rejectingNull: strict)
-            self.sortDirection = try container.decodeIfPresent(String.self, forKey: "sortDirection", rejectingNull: strict)
+            cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+            limit = try container.decodeIfPresent(Int.self, forKey: "limit", rejectingNull: strict)
+            urls = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "urls", rejectingNull: strict)?.values
+            patternType = try container.decodeIfPresent(String.self, forKey: "patternType", rejectingNull: strict)
+            actions = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "actions", rejectingNull: strict)?.values
+            reason = try container.decodeIfPresent(String.self, forKey: "reason", rejectingNull: strict)
+            source = try container.decodeIfPresent(String.self, forKey: "source", rejectingNull: strict)
+            createdBy = try container.decodeIfPresent(DID.self, forKey: "createdBy", rejectingNull: strict)
+            sortDirection = try container.decodeIfPresent(String.self, forKey: "sortDirection", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -96,38 +89,38 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = self.cursor {
+            if let value = cursor {
                 try container.encode(value, forKey: .cursor)
             }
-            if let value = self.limit {
+            if let value = limit {
                 try container.encode(value, forKey: .limit)
             }
-            if let value = self.urls {
+            if let value = urls {
                 try container.encode(value, forKey: .urls)
             }
-            if let value = self.patternType {
+            if let value = patternType {
                 try container.encode(value, forKey: .patternType)
             }
-            if let value = self.actions {
+            if let value = actions {
                 try container.encode(value, forKey: .actions)
             }
-            if let value = self.reason {
+            if let value = reason {
                 try container.encode(value, forKey: .reason)
             }
-            if let value = self.source {
+            if let value = source {
                 try container.encode(value, forKey: .source)
             }
-            if let value = self.createdBy {
+            if let value = createdBy {
                 try container.encode(value, forKey: .createdBy)
             }
-            if let value = self.sortDirection {
+            if let value = sortDirection {
                 try container.encode(value, forKey: .sortDirection)
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case cursor
             case limit
             case urls
@@ -368,39 +361,39 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 9)
-            if let value = self.cursor {
+            if let value = cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
-            if let value = self.limit {
+            if let value = limit {
                 let limitValue = try value.toCBORValue()
                 map.append(key: "limit", value: limitValue)
             }
-            if let value = self.urls {
+            if let value = urls {
                 let urlsValue = try value.toCBORValue()
                 map.append(key: "urls", value: urlsValue)
             }
-            if let value = self.patternType {
+            if let value = patternType {
                 let patternTypeValue = try value.toCBORValue()
                 map.append(key: "patternType", value: patternTypeValue)
             }
-            if let value = self.actions {
+            if let value = actions {
                 let actionsValue = try value.toCBORValue()
                 map.append(key: "actions", value: actionsValue)
             }
-            if let value = self.reason {
+            if let value = reason {
                 let reasonValue = try value.toCBORValue()
                 map.append(key: "reason", value: reasonValue)
             }
-            if let value = self.source {
+            if let value = source {
                 let sourceValue = try value.toCBORValue()
                 map.append(key: "source", value: sourceValue)
             }
-            if let value = self.createdBy {
+            if let value = createdBy {
                 let createdByValue = try value.toCBORValue()
                 map.append(key: "createdBy", value: createdByValue)
             }
-            if let value = self.sortDirection {
+            if let value = sortDirection {
                 let sortDirectionValue = try value.toCBORValue()
                 map.append(key: "sortDirection", value: sortDirectionValue)
             }
@@ -421,7 +414,6 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         /// Next cursor for pagination. Only present if there are more results.
         public let cursor: String?
         public let rules: [ToolsOzoneSafelinkDefs.UrlRule]
@@ -457,13 +449,13 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             hidingTypeTag _: Bool
         ) throws {
             do {
-                self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
+                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
-                self.cursor = nil
+                cursor = nil
             }
-            self.rules = try container.decode([ToolsOzoneSafelinkDefs.UrlRule].self, forKey: "rules")
+            rules = try container.decode([ToolsOzoneSafelinkDefs.UrlRule].self, forKey: "rules")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -472,15 +464,15 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            if let value = self.cursor {
+            if let value = cursor {
                 try container.encode(value, forKey: .cursor)
             }
-            try container.encode(self.rules, forKey: .rules)
+            try container.encode(rules, forKey: .rules)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case cursor
             case rules
             case _petrelDollarType
@@ -539,7 +531,9 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
                             case let .success(val):
                                 _nc_cursor = val
                             case let .failure(err):
-                                if strict { throw err }
+                                if strict {
+                                    throw err
+                                }
                                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", err)
                                 _nc_cursor = nil
                             }
@@ -584,11 +578,11 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            if let value = self.cursor {
+            if let value = cursor {
                 let cursorValue = try value.toCBORValue()
                 map.append(key: "cursor", value: cursorValue)
             }
-            let rulesValue = try self.rules.toCBORValue()
+            let rulesValue = try rules.toCBORValue()
             map.append(key: "rules", value: rulesValue)
             return map
         }
@@ -598,43 +592,31 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             case rules
         }
     }
-
-
-
-
-
-
-
-
 }
 
-extension ATProtoClient.Tools.Ozone.Safelink {
+public extension ATProtoClient.Tools.Ozone.Safelink {
     // MARK: - queryRules
+
     /// Query URL safety rules
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func queryRules(
-        
+    func queryRules(
         input: ToolsOzoneSafelinkQueryRules.Input
-        
+
     ) async throws -> (responseCode: Int, data: ToolsOzoneSafelinkQueryRules.Output?) {
         let endpoint = "tools.ozone.safelink.queryRules"
-        
-        var headers: [String: String] = [:]
-        
-        headers["Content-Type"] = "application/json"
-        
-        
-        
-        headers["Accept"] = "application/json"
-        
 
-        
+        var headers: [String: String] = [:]
+
+        headers["Content-Type"] = "application/json"
+
+        headers["Accept"] = "application/json"
+
         let requestData: Data?
-        
+
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
@@ -642,11 +624,9 @@ extension ATProtoClient.Tools.Ozone.Safelink {
         } else {
             requestData = try JSONEncoder().encode(input)
         }
-        
-        
-        
+
         let queryItems: [URLQueryItem]? = nil
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -661,12 +641,10 @@ extension ATProtoClient.Tools.Ozone.Safelink {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -674,7 +652,6 @@ extension ATProtoClient.Tools.Ozone.Safelink {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneSafelinkQueryRules.Output
@@ -689,11 +666,8 @@ extension ATProtoClient.Tools.Ozone.Safelink {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneSafelinkQueryRules.Input: _LexiconObjectNewCodable {}

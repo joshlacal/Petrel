@@ -30,10 +30,10 @@ final class RepositoryMSTValidationTests: XCTestCase {
                 ) else {
             return XCTFail("expected direct object")
         }
-        XCTAssertEqual(value["minimum"], .number(
+        XCTAssertEqual(value["minimum"], .integer(
             PublicRepositoryRecordCodec.minimumSafeInteger
         ))
-        XCTAssertEqual(value["maximum"], .number(
+        XCTAssertEqual(value["maximum"], .integer(
             PublicRepositoryRecordCodec.maximumSafeInteger
         ))
         guard case let .bytes(decodedBytes)? = value["bytes"] else {
@@ -48,7 +48,7 @@ final class RepositoryMSTValidationTests: XCTestCase {
               case let .array(array)? = nested["array"] else {
             return XCTFail("expected nested values")
         }
-        XCTAssertEqual(array, [.bool(true), .null, .number(-1)])
+        XCTAssertEqual(array, [.bool(true), .null, .integer(-1)])
 
         var floatRecord = Data([0xa2, 0x65])
         floatRecord.append(Data("$type".utf8))

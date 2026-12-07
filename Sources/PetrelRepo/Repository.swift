@@ -146,9 +146,8 @@ public struct RepositoryRecord: Sendable, Equatable {
         path.recordKey
     }
 
-    /// The record as Petrel's generic data-model container, the same type
-    /// generated XRPC outputs use for unknown values.
-    public func value() throws -> ATProtocolValueContainer {
+    /// The record as a pure AT Protocol Data Model tree (``ATProtoData``).
+    public func value() throws -> ATProtoData {
         try RepositoryMSTValidation.decodeRecordBlock(
             bytes, for: path, limits: limits, policy: policy
         )

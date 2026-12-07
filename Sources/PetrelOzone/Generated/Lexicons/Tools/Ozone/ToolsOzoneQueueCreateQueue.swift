@@ -2,20 +2,13 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.queue.createQueue
 
 /// Create a new moderation queue. A queue with omitted or empty subjectTypes or reportTypes must have reports assigned to it manually via (1) `modTool.meta.queueId` in `tools.ozone.moderation.emitEvent` or (2) `tools.ozone.report.reassignQueue`.
 public struct ToolsOzoneQueueCreateQueue {
-
     public static let typeIdentifier = "tools.ozone.queue.createQueue"
 
-
-
-
-
-public struct Input: ATProtocolCodable, _LexiconObjectCodable {
-
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Display name for the queue (must be unique)
         public let name: String
         /// Subject types this queue accepts
@@ -83,16 +76,16 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.name = try container.decode(String.self, forKey: "name")
-            self.subjectTypes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "subjectTypes", rejectingNull: strict)?.values
-            self.collection = try container.decodeIfPresent(NSID.self, forKey: "collection", rejectingNull: strict)
-            self.reportTypes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "reportTypes", rejectingNull: strict)?.values
-            self.reporterTags = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "reporterTags", rejectingNull: strict)?.values
-            self.accountTags = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "accountTags", rejectingNull: strict)?.values
-            self.description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
-            self.recommendedPolicies = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "recommendedPolicies", rejectingNull: strict)?.values
-            self.recommendedLabels = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "recommendedLabels", rejectingNull: strict)?.values
-            self.strictAccess = try container.decodeIfPresent(Bool.self, forKey: "strictAccess", rejectingNull: strict)
+            name = try container.decode(String.self, forKey: "name")
+            subjectTypes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "subjectTypes", rejectingNull: strict)?.values
+            collection = try container.decodeIfPresent(NSID.self, forKey: "collection", rejectingNull: strict)
+            reportTypes = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "reportTypes", rejectingNull: strict)?.values
+            reporterTags = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "reporterTags", rejectingNull: strict)?.values
+            accountTags = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "accountTags", rejectingNull: strict)?.values
+            description = try container.decodeIfPresent(String.self, forKey: "description", rejectingNull: strict)
+            recommendedPolicies = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "recommendedPolicies", rejectingNull: strict)?.values
+            recommendedLabels = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "recommendedLabels", rejectingNull: strict)?.values
+            strictAccess = try container.decodeIfPresent(Bool.self, forKey: "strictAccess", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -101,39 +94,39 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.name, forKey: .name)
-            if let value = self.subjectTypes {
+            try container.encode(name, forKey: .name)
+            if let value = subjectTypes {
                 try container.encode(value, forKey: .subjectTypes)
             }
-            if let value = self.collection {
+            if let value = collection {
                 try container.encode(value, forKey: .collection)
             }
-            if let value = self.reportTypes {
+            if let value = reportTypes {
                 try container.encode(value, forKey: .reportTypes)
             }
-            if let value = self.reporterTags {
+            if let value = reporterTags {
                 try container.encode(value, forKey: .reporterTags)
             }
-            if let value = self.accountTags {
+            if let value = accountTags {
                 try container.encode(value, forKey: .accountTags)
             }
-            if let value = self.description {
+            if let value = description {
                 try container.encode(value, forKey: .description)
             }
-            if let value = self.recommendedPolicies {
+            if let value = recommendedPolicies {
                 try container.encode(value, forKey: .recommendedPolicies)
             }
-            if let value = self.recommendedLabels {
+            if let value = recommendedLabels {
                 try container.encode(value, forKey: .recommendedLabels)
             }
-            if let value = self.strictAccess {
+            if let value = strictAccess {
                 try container.encode(value, forKey: .strictAccess)
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case name
             case subjectTypes
             case collection
@@ -388,41 +381,41 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 10)
-            let nameValue = try self.name.toCBORValue()
+            let nameValue = try name.toCBORValue()
             map.append(key: "name", value: nameValue)
-            if let value = self.subjectTypes {
+            if let value = subjectTypes {
                 let subjectTypesValue = try value.toCBORValue()
                 map.append(key: "subjectTypes", value: subjectTypesValue)
             }
-            if let value = self.collection {
+            if let value = collection {
                 let collectionValue = try value.toCBORValue()
                 map.append(key: "collection", value: collectionValue)
             }
-            if let value = self.reportTypes {
+            if let value = reportTypes {
                 let reportTypesValue = try value.toCBORValue()
                 map.append(key: "reportTypes", value: reportTypesValue)
             }
-            if let value = self.reporterTags {
+            if let value = reporterTags {
                 let reporterTagsValue = try value.toCBORValue()
                 map.append(key: "reporterTags", value: reporterTagsValue)
             }
-            if let value = self.accountTags {
+            if let value = accountTags {
                 let accountTagsValue = try value.toCBORValue()
                 map.append(key: "accountTags", value: accountTagsValue)
             }
-            if let value = self.description {
+            if let value = description {
                 let descriptionValue = try value.toCBORValue()
                 map.append(key: "description", value: descriptionValue)
             }
-            if let value = self.recommendedPolicies {
+            if let value = recommendedPolicies {
                 let recommendedPoliciesValue = try value.toCBORValue()
                 map.append(key: "recommendedPolicies", value: recommendedPoliciesValue)
             }
-            if let value = self.recommendedLabels {
+            if let value = recommendedLabels {
                 let recommendedLabelsValue = try value.toCBORValue()
                 map.append(key: "recommendedLabels", value: recommendedLabelsValue)
             }
-            if let value = self.strictAccess {
+            if let value = strictAccess {
                 let strictAccessValue = try value.toCBORValue()
                 map.append(key: "strictAccess", value: strictAccessValue)
             }
@@ -444,7 +437,6 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let queue: ToolsOzoneQueueDefs.QueueView
 
         public init(
@@ -475,7 +467,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.queue = try container.decode(ToolsOzoneQueueDefs.QueueView.self, forKey: "queue")
+            queue = try container.decode(ToolsOzoneQueueDefs.QueueView.self, forKey: "queue")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -484,12 +476,12 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.queue, forKey: .queue)
+            try container.encode(queue, forKey: .queue)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case queue
             case _petrelDollarType
             case _petrelUnknown
@@ -563,7 +555,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let queueValue = try self.queue.toCBORValue()
+            let queueValue = try queue.toCBORValue()
             map.append(key: "queue", value: queueValue)
             return map
         }
@@ -573,54 +565,44 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         }
     }
 
-
-        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-                /// One or more recommended policy keys do not exist in the configured policy list
-                case invalidRecommendedPolicies = "InvalidRecommendedPolicies"
-                /// The queue configuration conflicts with an existing queue
-                case conflictingQueue = "ConflictingQueue"
-            public var description: String {
-                return self.rawValue
-            }
-
-            public var errorName: String {
-                return self.rawValue
-            }
+    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+        /// One or more recommended policy keys do not exist in the configured policy list
+        case invalidRecommendedPolicies = "InvalidRecommendedPolicies"
+        /// The queue configuration conflicts with an existing queue
+        case conflictingQueue = "ConflictingQueue"
+        public var description: String {
+            return rawValue
         }
 
-
-
-
-
+        public var errorName: String {
+            return rawValue
+        }
+    }
 }
 
-extension ATProtoClient.Tools.Ozone.Queue {
+public extension ATProtoClient.Tools.Ozone.Queue {
     // MARK: - createQueue
+
     /// Create a new moderation queue. A queue with omitted or empty subjectTypes or reportTypes must have reports assigned to it manually via (1) `modTool.meta.queueId` in `tools.ozone.moderation.emitEvent` or (2) `tools.ozone.report.reassignQueue`.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ToolsOzoneQueueCreateQueue.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func createQueue(
-        
+    func createQueue(
         input: ToolsOzoneQueueCreateQueue.Input
-        
+
     ) async throws -> (responseCode: Int, data: ToolsOzoneQueueCreateQueue.Output?) {
         let endpoint = "tools.ozone.queue.createQueue"
-        
-        var headers: [String: String] = [:]
-        
-        headers["Content-Type"] = "application/json"
-        
-        
-        
-        headers["Accept"] = "application/json"
-        
 
-        
+        var headers: [String: String] = [:]
+
+        headers["Content-Type"] = "application/json"
+
+        headers["Accept"] = "application/json"
+
         let requestData: Data?
-        
+
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
@@ -628,11 +610,9 @@ extension ATProtoClient.Tools.Ozone.Queue {
         } else {
             requestData = try JSONEncoder().encode(input)
         }
-        
-        
-        
+
         let queryItems: [URLQueryItem]? = nil
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -647,12 +627,10 @@ extension ATProtoClient.Tools.Ozone.Queue {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneQueueCreateQueue.Error.self)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -660,7 +638,6 @@ extension ATProtoClient.Tools.Ozone.Queue {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneQueueCreateQueue.Output
@@ -675,11 +652,8 @@ extension ATProtoClient.Tools.Ozone.Queue {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneQueueCreateQueue.Input: _LexiconObjectNewCodable {}

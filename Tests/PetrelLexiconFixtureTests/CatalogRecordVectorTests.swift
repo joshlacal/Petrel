@@ -81,9 +81,9 @@ struct CatalogRecordVectorTests {
             let original = try Self.normalized(JSONSerialization.jsonObject(with: vector.json))
             #expect(reencoded == original, "vector '\(vector.name)' changed in a round trip")
 
-            let untyped = try JSONDecoder().decode([String: ATProtocolValueContainer].self, from: vector.json)
+            let untyped = try JSONDecoder().decode([String: ATProtoData].self, from: vector.json)
             #expect(
-                try record.encodedDAGCBOR() == ATProtocolValueContainer.object(untyped).encodedDAGCBOR(),
+                try record.encodedDAGCBOR() == ATProtoData.object(untyped).encodedDAGCBOR(),
                 "vector '\(vector.name)' changed its DAG-CBOR encoding"
             )
         }

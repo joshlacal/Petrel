@@ -2,19 +2,14 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.report.getStatGroupDetails
 
 /// Get additional details for a stat group. Omit all group selectors for aggregate details.
 public struct ToolsOzoneReportGetStatGroupDetails {
-
     public static let typeIdentifier = "tools.ozone.report.getStatGroupDetails"
 
-
-
-
-        public struct ReportTypeStats: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-            public static let typeIdentifier = "tools.ozone.report.getStatGroupDetails#reportTypeStats"
+    public struct ReportTypeStats: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "tools.ozone.report.getStatGroupDetails#reportTypeStats"
 
         /// Fully qualified report reason.
         public let reportType: String
@@ -22,13 +17,13 @@ public struct ToolsOzoneReportGetStatGroupDetails {
         public let inboundCount: Int
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
             reportType: String,
             inboundCount: Int,
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.reportType = reportType
             self.inboundCount = inboundCount
@@ -37,10 +32,10 @@ public struct ToolsOzoneReportGetStatGroupDetails {
         }
 
         @usableFromInline
-        internal init(
+        init(
             reportType: String,
             inboundCount: Int,
-            extraFields: [String: ATProtocolValueContainer],
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.reportType = reportType
@@ -71,10 +66,10 @@ public struct ToolsOzoneReportGetStatGroupDetails {
             strict _: Bool,
             hidingTypeTag: Bool
         ) throws {
-            self.reportType = try container.decode(String.self, forKey: "reportType")
-            self.inboundCount = try container.decode(Int.self, forKey: "inboundCount")
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            reportType = try container.decode(String.self, forKey: "reportType")
+            inboundCount = try container.decode(Int.self, forKey: "inboundCount")
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -83,10 +78,10 @@ public struct ToolsOzoneReportGetStatGroupDetails {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.reportType, forKey: .reportType)
-            try container.encode(self.inboundCount, forKey: .inboundCount)
+            try container.encode(reportType, forKey: .reportType)
+            try container.encode(inboundCount, forKey: .inboundCount)
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder)
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -95,7 +90,7 @@ public struct ToolsOzoneReportGetStatGroupDetails {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case reportType
             case inboundCount
             case _petrelDollarType
@@ -132,7 +127,7 @@ public struct ToolsOzoneReportGetStatGroupDetails {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_reportType: String?
                 var _nc_inboundCount: Int?
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -155,7 +150,7 @@ public struct ToolsOzoneReportGetStatGroupDetails {
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -201,8 +196,8 @@ public struct ToolsOzoneReportGetStatGroupDetails {
         }
 
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(self.reportType)
-            hasher.combine(self.inboundCount)
+            hasher.combine(reportType)
+            hasher.combine(inboundCount)
             hasher.combine(extraFields)
         }
 
@@ -223,14 +218,14 @@ public struct ToolsOzoneReportGetStatGroupDetails {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let reportTypeValue = try self.reportType.toCBORValue()
+            let reportTypeValue = try reportType.toCBORValue()
             map.append(key: "reportType", value: reportTypeValue)
-            let inboundCountValue = try self.inboundCount.toCBORValue()
+            let inboundCountValue = try inboundCount.toCBORValue()
             map.append(key: "inboundCount", value: inboundCountValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "reportType", "inboundCount"]
@@ -240,23 +235,24 @@ public struct ToolsOzoneReportGetStatGroupDetails {
             case reportType
             case inboundCount
         }
-        }
-        /// Unmuted inbound reports by actual reason, across all statuses, within the selected stat group and UTC date range.
-        public struct ReportTypeBreakdown: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
-            public static let typeIdentifier = "tools.ozone.report.getStatGroupDetails#reportTypeBreakdown"
+    }
+
+    /// Unmuted inbound reports by actual reason, across all statuses, within the selected stat group and UTC date range.
+    public struct ReportTypeBreakdown: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
+        public static let typeIdentifier = "tools.ozone.report.getStatGroupDetails#reportTypeBreakdown"
 
         /// Total unmuted inbound reports in this breakdown.
         public let totalCount: Int
         public let stats: [ReportTypeStats]
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
-        public let extraFields: [String: ATProtocolValueContainer]
-        @usableFromInline internal let wireTypeTag: String?
+        public let extraFields: [String: ATProtoData]
+        @usableFromInline let wireTypeTag: String?
 
         public init(
             totalCount: Int,
             stats: [ReportTypeStats],
-            extraFields: [String: ATProtocolValueContainer] = [:]
+            extraFields: [String: ATProtoData] = [:]
         ) {
             self.totalCount = totalCount
             self.stats = stats
@@ -265,10 +261,10 @@ public struct ToolsOzoneReportGetStatGroupDetails {
         }
 
         @usableFromInline
-        internal init(
+        init(
             totalCount: Int,
             stats: [ReportTypeStats],
-            extraFields: [String: ATProtocolValueContainer],
+            extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.totalCount = totalCount
@@ -299,10 +295,10 @@ public struct ToolsOzoneReportGetStatGroupDetails {
             strict _: Bool,
             hidingTypeTag: Bool
         ) throws {
-            self.totalCount = try container.decode(Int.self, forKey: "totalCount")
-            self.stats = try container.decode([ReportTypeStats].self, forKey: "stats")
-            self.extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
-            wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
+            totalCount = try container.decode(Int.self, forKey: "totalCount")
+            stats = try container.decode([ReportTypeStats].self, forKey: "stats")
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -311,10 +307,10 @@ public struct ToolsOzoneReportGetStatGroupDetails {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.totalCount, forKey: .totalCount)
-            try container.encode(self.stats, forKey: .stats)
+            try container.encode(totalCount, forKey: .totalCount)
+            try container.encode(stats, forKey: .stats)
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder)
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -323,7 +319,7 @@ public struct ToolsOzoneReportGetStatGroupDetails {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case totalCount
             case stats
             case _petrelDollarType
@@ -360,7 +356,7 @@ public struct ToolsOzoneReportGetStatGroupDetails {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_totalCount: Int?
                 var _nc_stats: [ReportTypeStats]?
-                var _ncExtraFields: [String: ATProtocolValueContainer] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _field: _NewCodableFields?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -383,7 +379,7 @@ public struct ToolsOzoneReportGetStatGroupDetails {
                             }
                         }
                     case let ._petrelUnknown(key):
-                        _ncExtraFields[key] = try ATProtocolValueContainer.decode(from: &valueDecoder)
+                        _ncExtraFields[key] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -429,8 +425,8 @@ public struct ToolsOzoneReportGetStatGroupDetails {
         }
 
         public func hash(into hasher: inout Hasher) {
-            hasher.combine(self.totalCount)
-            hasher.combine(self.stats)
+            hasher.combine(totalCount)
+            hasher.combine(stats)
             hasher.combine(extraFields)
         }
 
@@ -451,14 +447,14 @@ public struct ToolsOzoneReportGetStatGroupDetails {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
-            let totalCountValue = try self.totalCount.toCBORValue()
+            let totalCountValue = try totalCount.toCBORValue()
             map.append(key: "totalCount", value: totalCountValue)
-            let statsValue = try self.stats.toCBORValue()
+            let statsValue = try stats.toCBORValue()
             map.append(key: "stats", value: statsValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map))
         }
 
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "totalCount", "stats"]
@@ -468,33 +464,31 @@ public struct ToolsOzoneReportGetStatGroupDetails {
             case totalCount
             case stats
         }
-        }
+    }
+
     public struct Parameters: Parametrizable {
         public let queueId: Int?
         public let moderatorDid: DID?
         public let reportTypes: [String]?
         public let startDate: ATProtocolDate?
         public let endDate: ATProtocolDate?
-        
+
         public init(
-            queueId: Int? = nil, 
-            moderatorDid: DID? = nil, 
-            reportTypes: [String]? = nil, 
-            startDate: ATProtocolDate? = nil, 
+            queueId: Int? = nil,
+            moderatorDid: DID? = nil,
+            reportTypes: [String]? = nil,
+            startDate: ATProtocolDate? = nil,
             endDate: ATProtocolDate? = nil
-            ) {
+        ) {
             self.queueId = queueId
             self.moderatorDid = moderatorDid
             self.reportTypes = reportTypes
             self.startDate = startDate
             self.endDate = endDate
-            
         }
     }
 
-
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         /// When the live query started.
         public let computedAt: ATProtocolDate
         /// First included UTC calendar day, at midnight.
@@ -537,10 +531,10 @@ public struct ToolsOzoneReportGetStatGroupDetails {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.computedAt = try container.decode(ATProtocolDate.self, forKey: "computedAt")
-            self.startDate = try container.decode(ATProtocolDate.self, forKey: "startDate")
-            self.endDate = try container.decode(ATProtocolDate.self, forKey: "endDate")
-            self.reportTypeBreakdown = try container.decode(ReportTypeBreakdown.self, forKey: "reportTypeBreakdown")
+            computedAt = try container.decode(ATProtocolDate.self, forKey: "computedAt")
+            startDate = try container.decode(ATProtocolDate.self, forKey: "startDate")
+            endDate = try container.decode(ATProtocolDate.self, forKey: "endDate")
+            reportTypeBreakdown = try container.decode(ReportTypeBreakdown.self, forKey: "reportTypeBreakdown")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -549,15 +543,15 @@ public struct ToolsOzoneReportGetStatGroupDetails {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.computedAt, forKey: .computedAt)
-            try container.encode(self.startDate, forKey: .startDate)
-            try container.encode(self.endDate, forKey: .endDate)
-            try container.encode(self.reportTypeBreakdown, forKey: .reportTypeBreakdown)
+            try container.encode(computedAt, forKey: .computedAt)
+            try container.encode(startDate, forKey: .startDate)
+            try container.encode(endDate, forKey: .endDate)
+            try container.encode(reportTypeBreakdown, forKey: .reportTypeBreakdown)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case computedAt
             case startDate
             case endDate
@@ -673,13 +667,13 @@ public struct ToolsOzoneReportGetStatGroupDetails {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 4)
-            let computedAtValue = try self.computedAt.toCBORValue()
+            let computedAtValue = try computedAt.toCBORValue()
             map.append(key: "computedAt", value: computedAtValue)
-            let startDateValue = try self.startDate.toCBORValue()
+            let startDateValue = try startDate.toCBORValue()
             map.append(key: "startDate", value: startDateValue)
-            let endDateValue = try self.endDate.toCBORValue()
+            let endDateValue = try endDate.toCBORValue()
             map.append(key: "endDate", value: endDateValue)
-            let reportTypeBreakdownValue = try self.reportTypeBreakdown.toCBORValue()
+            let reportTypeBreakdownValue = try reportTypeBreakdown.toCBORValue()
             map.append(key: "reportTypeBreakdown", value: reportTypeBreakdownValue)
             return map
         }
@@ -692,40 +686,32 @@ public struct ToolsOzoneReportGetStatGroupDetails {
         }
     }
 
-
-        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-                /// Queue does not exist or is not accessible.
-                case queueNotFound = "QueueNotFound"
-            public var description: String {
-                return self.rawValue
-            }
-
-            public var errorName: String {
-                return self.rawValue
-            }
+    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+        /// Queue does not exist or is not accessible.
+        case queueNotFound = "QueueNotFound"
+        public var description: String {
+            return rawValue
         }
 
-
-
-
-
+        public var errorName: String {
+            return rawValue
+        }
+    }
 }
 
-
-
-extension ATProtoClient.Tools.Ozone.Report {
+public extension ATProtoClient.Tools.Ozone.Report {
     // MARK: - getStatGroupDetails
+
     /// Get additional details for a stat group. Omit all group selectors for aggregate details.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ToolsOzoneReportGetStatGroupDetails.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func getStatGroupDetails(input: ToolsOzoneReportGetStatGroupDetails.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneReportGetStatGroupDetails.Output?) {
+    func getStatGroupDetails(input: ToolsOzoneReportGetStatGroupDetails.Parameters) async throws -> (responseCode: Int, data: ToolsOzoneReportGetStatGroupDetails.Output?) {
         let endpoint = "tools.ozone.report.getStatGroupDetails"
 
-        
         let queryItems = input.asQueryItems()
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "GET",
@@ -740,12 +726,10 @@ extension ATProtoClient.Tools.Ozone.Report {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneReportGetStatGroupDetails.Error.self)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -753,7 +737,6 @@ extension ATProtoClient.Tools.Ozone.Report {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneReportGetStatGroupDetails.Output
@@ -768,12 +751,8 @@ extension ATProtoClient.Tools.Ozone.Report {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneReportGetStatGroupDetails.Output: _LexiconObjectNewCodable {}

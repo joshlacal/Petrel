@@ -2,60 +2,40 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.set.upsertSet
 
 /// Create or update set metadata
-public struct ToolsOzoneSetUpsertSet {
-
+public enum ToolsOzoneSetUpsertSet {
     public static let typeIdentifier = "tools.ozone.set.upsertSet"
-
-
-
-
-
 
     public typealias Input = ToolsOzoneSetDefs.Set
 
-
     public typealias Output = ToolsOzoneSetDefs.SetView
-
-
-
-
-
-
-
-
 }
 
-extension ATProtoClient.Tools.Ozone.Set {
+public extension ATProtoClient.Tools.Ozone.Set {
     // MARK: - upsertSet
+
     /// Create or update set metadata
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func upsertSet(
-        
+    func upsertSet(
         input: ToolsOzoneSetUpsertSet.Input
-        
+
     ) async throws -> (responseCode: Int, data: ToolsOzoneSetUpsertSet.Output?) {
         let endpoint = "tools.ozone.set.upsertSet"
-        
-        var headers: [String: String] = [:]
-        
-        headers["Content-Type"] = "application/json"
-        
-        
-        
-        headers["Accept"] = "application/json"
-        
 
-        
+        var headers: [String: String] = [:]
+
+        headers["Content-Type"] = "application/json"
+
+        headers["Accept"] = "application/json"
+
         let requestData: Data?
-        
+
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
@@ -63,11 +43,9 @@ extension ATProtoClient.Tools.Ozone.Set {
         } else {
             requestData = try JSONEncoder().encode(input)
         }
-        
-        
-        
+
         let queryItems: [URLQueryItem]? = nil
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -82,12 +60,10 @@ extension ATProtoClient.Tools.Ozone.Set {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -95,7 +71,6 @@ extension ATProtoClient.Tools.Ozone.Set {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneSetUpsertSet.Output
@@ -110,8 +85,5 @@ extension ATProtoClient.Tools.Ozone.Set {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-

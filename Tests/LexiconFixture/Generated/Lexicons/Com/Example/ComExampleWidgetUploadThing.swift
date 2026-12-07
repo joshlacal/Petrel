@@ -2,29 +2,23 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: com.example.widget.uploadThing
 
 /// A * / * body with query parameters.
 public struct ComExampleWidgetUploadThing {
-
     public static let typeIdentifier = "com.example.widget.uploadThing"
-
-
-
 
     public struct Parameters: Parametrizable {
         public let name: String
-        
+
         public init(
             name: String
-            ) {
+        ) {
             self.name = name
-            
         }
     }
-public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let data: Data
 
         public init(
@@ -55,7 +49,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.data = try container.decode(Data.self, forKey: "data")
+            data = try container.decode(Data.self, forKey: "data")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -64,12 +58,12 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.data, forKey: .data)
+            try container.encode(data, forKey: .data)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case data
             case _petrelDollarType
             case _petrelUnknown
@@ -147,7 +141,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let dataValue = try self.data.toCBORValue()
+            let dataValue = try data.toCBORValue()
             map.append(key: "data", value: dataValue)
             return map
         }
@@ -158,7 +152,6 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let blob: Blob
 
         public init(
@@ -189,7 +182,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.blob = try container.decode(Blob.self, forKey: "blob")
+            blob = try container.decode(Blob.self, forKey: "blob")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -198,12 +191,12 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.blob, forKey: .blob)
+            try container.encode(blob, forKey: .blob)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case blob
             case _petrelDollarType
             case _petrelUnknown
@@ -277,7 +270,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let blobValue = try self.blob.toCBORValue()
+            let blobValue = try blob.toCBORValue()
             map.append(key: "blob", value: blobValue)
             return map
         }
@@ -286,18 +279,11 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             case blob
         }
     }
-
-
-
-
-
-
-
-
 }
 
-extension ATProtoClient.Com.Example.Widget {
+public extension ATProtoClient.Com.Example.Widget {
     // MARK: - uploadThing
+
     /// A * / * body with query parameters.
     ///
     /// Image metadata (EXIF, GPS position, XMP, comments) is removed before the upload
@@ -313,16 +299,15 @@ extension ATProtoClient.Com.Example.Widget {
     ///   - params: The query parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoXRPCError` for a non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func uploadThing(
-        
+    func uploadThing(
         data: Data,
         mimeType: String,
         stripMetadata: Bool = true,
         params: ComExampleWidgetUploadThing.Parameters
-        
+
     ) async throws -> (responseCode: Int, data: ComExampleWidgetUploadThing.Output?) {
         let endpoint = "com.example.widget.uploadThing"
-        
+
         var body = data
         if stripMetadata {
             do {
@@ -334,17 +319,13 @@ extension ATProtoClient.Com.Example.Widget {
         }
         var headers: [String: String] = [
             "Content-Type": mimeType,
-            "Content-Length": "\(body.count)"
+            "Content-Length": "\(body.count)",
         ]
-        
-        
-        headers["Accept"] = "application/json"
-        
 
-        
-        
+        headers["Accept"] = "application/json"
+
         let queryItems = params.asQueryItems()
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -359,12 +340,10 @@ extension ATProtoClient.Com.Example.Widget {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -372,7 +351,6 @@ extension ATProtoClient.Com.Example.Widget {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ComExampleWidgetUploadThing.Output
@@ -387,11 +365,8 @@ extension ATProtoClient.Com.Example.Widget {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComExampleWidgetUploadThing.Input: _LexiconObjectNewCodable {}

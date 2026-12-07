@@ -230,7 +230,10 @@ public enum ATProtoData: ATProtocolCodable, ATProtocolValue, Sendable, Hashable 
                 )
             }
             if doubleVal == doubleVal.rounded(.towardZero) {
-                if let exact = Int(exactly: doubleVal) {
+                // Only integers inside IEEE-754's exact 53-bit integer range can be
+                // trusted after `single.decode(Int.self)` failed; values outside that
+                // range (such as `-9223372036854775809`) round to `Double(Int.min)`.
+                if abs(doubleVal) < 9_007_199_254_740_992, let exact = Int(exactly: doubleVal) {
                     self = .integer(exact)
                     return
                 }

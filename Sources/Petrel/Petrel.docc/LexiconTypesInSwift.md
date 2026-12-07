@@ -15,7 +15,7 @@ Read a Lexicon and predict the Swift type or method Petrel generates for it.
 | `query` with output encoding `text/event-stream` | a method that returns `AsyncThrowingStream<Output, Error>`, one `Output` per server-sent event |
 | `record` | a struct with `typeIdentifier` and `recordKeyType`; encoding writes `$type` |
 | `object` | a struct; an inline object becomes a nested struct |
-| `union` | an enum with one case per ref; an open union adds `.unexpected(ATProtocolValueContainer)` |
+| `union` | an enum with one case per ref; an open union adds `.unexpected(ATProtocolUnknown)` |
 | `ref` | the referenced type |
 | `token` | a string constant holding `nsid#name` |
 | `permission-set` | a `permissionSet` constant (``LexiconPermissionSet``) with `includeScope(audience:)` |
@@ -27,7 +27,7 @@ Read a Lexicon and predict the Swift type or method Petrel generates for it.
 | `bytes` | ``Bytes`` (`{"$bytes": …}` in JSON, a byte string in DAG-CBOR) |
 | `cid-link` | `ATProtoLink` (`{"$link": …}` in JSON, tag 42 in DAG-CBOR) |
 | `blob` | ``Blob`` |
-| `unknown` | ``ATProtocolValueContainer`` |
+| `unknown` | ``ATProtocolUnknown`` |
 | `required`, `nullable` | required is non-optional, anything else is optional; optional and nullable is `ATProtoNullable<T>?` |
 
 Generated types are `Sendable` and encode to both JSON and DAG-CBOR. Value constraints such as `maxLength`, `maxGraphemes` and `minimum` are not part of the Swift types; validate with the `PetrelLexicon` product when you need them checked.
@@ -76,7 +76,7 @@ A parameter's Lexicon `default` is its initializer default, so `limit=50` is sen
 
 ## Records and unknown values
 
-A `record` is a struct whose `typeIdentifier` is its NSID. Endpoints that work with any collection, such as `com.atproto.repo.createRecord` and `getRecord`, declare the record as `unknown`, which is ``ATProtocolValueContainer`` in Swift. Wrap a record in `.knownType(_:)` to write it. To read one back, match the `.knownType` case and cast the value to the type you expect:
+A `record` is a struct whose `typeIdentifier` is its NSID. Endpoints that work with any collection, such as `com.atproto.repo.createRecord` and `getRecord`, declare the record as `unknown`, which is ``ATProtocolUnknown`` in Swift. Wrap a record in `.record(_:)` to write it. To read one back, call `decoded(_:)` (O(1) non-throwing fast path when already hydrated) or `try decode(as:)` (also decodes lazily captured, unregistered, or custom projection types):
 
 <!-- compile-example: rosetta-record-crud -->
 ```swift
@@ -101,13 +101,13 @@ func writeAndReadPostRecord(client: ATProtoClient, repoDID: DID) async throws {
             repo: .did(repoDID),
             collection: try NSID(nsidString: AppBskyFeedPost.typeIdentifier),
             rkey: RecordKey(keyString: await TIDGenerator.next()),
-            record: .knownType(post)
+            record: .record(post)
         )
     )
 
     guard let uri = created?.uri, let rkey = uri.rkey else { return }
 
-    // 2. Fetch the record back and hydrate `ATProtocolValueContainer` -> `AppBskyFeedPost`
+    // 2. Fetch the record back and hydrate `ATProtocolUnknown` -> `AppBskyFeedPost`
     let (_, fetched) = try await client.com.atproto.repo.getRecord(
         input: .init(
             repo: .did(repoDID),
@@ -116,22 +116,17 @@ func writeAndReadPostRecord(client: ATProtoClient, repoDID: DID) async throws {
         )
     )
 
-    switch fetched?.value {
-    case let .knownType(value):
-        if let post = value as? AppBskyFeedPost {
-            print("Round-tripped text: \(post.text)")
-        }
-    case let .unknownType(type, _):
+    if let post = fetched?.value.decoded(AppBskyFeedPost.self) {
+        print("Round-tripped text: \(post.text)")
+    } else if let type = fetched?.value.typeIdentifier {
         print("No decoder registered for \(type)")
-    default:
-        break
     }
 }
 ```
 
-``ATProtocolValueContainer`` is an enum. When the JSON's `$type` names a type Petrel has a decoder for, the value arrives as `.knownType`, holding the decoded struct as `any ATProtocolValue`; cast it with `as?`. A `$type` with no registered decoder arrives as `.unknownType(type, raw)`, with the raw value kept so it can be written back unchanged. Generated types for the bundled Lexicons are registered automatically; register your own with ``ATProtocolValueContainer/registerDecoder(forType:as:)`` (see <doc:CustomLexicons>).
+``ATProtocolUnknown`` is an opaque value type representing a Lexicon `unknown` slot. When the JSON's `$type` names a type Petrel has a decoder for (in the default `.eager` decoding mode), Petrel decodes it once into a single-allocation typed box so `value.decoded(AppBskyFeedPost.self)` is an O(1) non-throwing downcast. A `$type` with no registered decoder — or any payload decoded inside ``ATProtoDecoding/withUnknownDecodingMode(_:_:)`` with `.lazy` — is stored losslessly as ``ATProtoData`` and can still be decoded on demand with `try value.decode(as: AppBskyFeedPost.self)` or written back unchanged. Generated types for the bundled Lexicons are registered automatically; register your own with ``ATProtocolUnknown/registerDecoder(forType:as:)`` (see <doc:CustomLexicons>).
 
-`value.decoded(AppBskyFeedPost.self)` is shorthand for the `.knownType` match and cast, and returns `nil` in every other case. The other articles use it where the record type is already known.
+For freeform key-value maps such as `extraFields`, Petrel uses ``ATProtoData``, a pure ATProto data model enum (`null`, `bool`, `integer`, `float`, `string`, `bytes`, `link`, `array`, `object`) with zero `$type` registry lookups.
 
 To post to Bluesky, use ``BskyAgent`` instead (see <doc:BlueskyPosting>); it builds facets and embeds for you.
 

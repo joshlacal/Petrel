@@ -2,20 +2,13 @@
 import Foundation
 import Petrel
 
-
 // lexicon: 1, id: tools.ozone.report.reassignQueue
 
 /// Manually reassign a report to a different queue (or unassign it). Records a queueActivity entry on the report.
 public struct ToolsOzoneReportReassignQueue {
-
     public static let typeIdentifier = "tools.ozone.report.reassignQueue"
 
-
-
-
-
-public struct Input: ATProtocolCodable, _LexiconObjectCodable {
-
+    public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// ID of the report to reassign
         public let reportId: Int
         /// Target queue ID. Use -1 to unassign from any queue.
@@ -55,9 +48,9 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.reportId = try container.decode(Int.self, forKey: "reportId")
-            self.queueId = try container.decode(Int.self, forKey: "queueId")
-            self.comment = try container.decodeIfPresent(String.self, forKey: "comment", rejectingNull: strict)
+            reportId = try container.decode(Int.self, forKey: "reportId")
+            queueId = try container.decode(Int.self, forKey: "queueId")
+            comment = try container.decodeIfPresent(String.self, forKey: "comment", rejectingNull: strict)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -66,16 +59,16 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.reportId, forKey: .reportId)
-            try container.encode(self.queueId, forKey: .queueId)
-            if let value = self.comment {
+            try container.encode(reportId, forKey: .reportId)
+            try container.encode(queueId, forKey: .queueId)
+            if let value = comment {
                 try container.encode(value, forKey: .comment)
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case reportId
             case queueId
             case comment
@@ -184,11 +177,11 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 3)
-            let reportIdValue = try self.reportId.toCBORValue()
+            let reportIdValue = try reportId.toCBORValue()
             map.append(key: "reportId", value: reportIdValue)
-            let queueIdValue = try self.queueId.toCBORValue()
+            let queueIdValue = try queueId.toCBORValue()
             map.append(key: "queueId", value: queueIdValue)
-            if let value = self.comment {
+            if let value = comment {
                 let commentValue = try value.toCBORValue()
                 map.append(key: "comment", value: commentValue)
             }
@@ -203,7 +196,6 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-
         public let report: ToolsOzoneReportDefs.ReportView
 
         public init(
@@ -234,7 +226,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            self.report = try container.decode(ToolsOzoneReportDefs.ReportView.self, forKey: "report")
+            report = try container.decode(ToolsOzoneReportDefs.ReportView.self, forKey: "report")
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -243,12 +235,12 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.report, forKey: .report)
+            try container.encode(report, forKey: .report)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField {
             case report
             case _petrelDollarType
             case _petrelUnknown
@@ -322,7 +314,7 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
 
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
-            let reportValue = try self.report.toCBORValue()
+            let reportValue = try report.toCBORValue()
             map.append(key: "report", value: reportValue)
             return map
         }
@@ -332,60 +324,50 @@ public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         }
     }
 
-
-        public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
-                /// No report exists with the given reportId
-                case reportNotFound = "ReportNotFound"
-                /// The report is closed and cannot be reassigned
-                case reportClosed = "ReportClosed"
-                /// The report is already assigned to the target queue
-                case alreadyInTargetQueue = "AlreadyInTargetQueue"
-                /// No active queue exists with the given queueId
-                case queueNotFound = "QueueNotFound"
-                /// The target queue is disabled and cannot receive new assignments
-                case queueDisabled = "QueueDisabled"
-            public var description: String {
-                return self.rawValue
-            }
-
-            public var errorName: String {
-                return self.rawValue
-            }
+    public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
+        /// No report exists with the given reportId
+        case reportNotFound = "ReportNotFound"
+        /// The report is closed and cannot be reassigned
+        case reportClosed = "ReportClosed"
+        /// The report is already assigned to the target queue
+        case alreadyInTargetQueue = "AlreadyInTargetQueue"
+        /// No active queue exists with the given queueId
+        case queueNotFound = "QueueNotFound"
+        /// The target queue is disabled and cannot receive new assignments
+        case queueDisabled = "QueueDisabled"
+        public var description: String {
+            return rawValue
         }
 
-
-
-
-
+        public var errorName: String {
+            return rawValue
+        }
+    }
 }
 
-extension ATProtoClient.Tools.Ozone.Report {
+public extension ATProtoClient.Tools.Ozone.Report {
     // MARK: - reassignQueue
+
     /// Manually reassign a report to a different queue (or unassign it). Records a queueActivity entry on the report.
     ///
     /// - Parameters:
     ///   - input: The request body
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.
     /// - Throws: `ATProtoError<ToolsOzoneReportReassignQueue.Error>` when the server answers with an error this Lexicon declares, `ATProtoXRPCError` for any other non-2xx response (its `error` and `message` are the server's `{error, message}` body), `XRPCResponseDecodingError` when a 2xx body does not match the output schema, and `NetworkError` for transport failures.
-    public func reassignQueue(
-        
+    func reassignQueue(
         input: ToolsOzoneReportReassignQueue.Input
-        
+
     ) async throws -> (responseCode: Int, data: ToolsOzoneReportReassignQueue.Output?) {
         let endpoint = "tools.ozone.report.reassignQueue"
-        
-        var headers: [String: String] = [:]
-        
-        headers["Content-Type"] = "application/json"
-        
-        
-        
-        headers["Accept"] = "application/json"
-        
 
-        
+        var headers: [String: String] = [:]
+
+        headers["Content-Type"] = "application/json"
+
+        headers["Accept"] = "application/json"
+
         let requestData: Data?
-        
+
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
@@ -393,11 +375,9 @@ extension ATProtoClient.Tools.Ozone.Report {
         } else {
             requestData = try JSONEncoder().encode(input)
         }
-        
-        
-        
+
         let queryItems: [URLQueryItem]? = nil
-        
+
         let urlRequest = try await networkService.createURLRequest(
             endpoint: endpoint,
             method: "POST",
@@ -412,12 +392,10 @@ extension ATProtoClient.Tools.Ozone.Report {
         let (responseData, response) = try await networkService.performRequestReturningHTTPErrorResponses(urlRequest, skipTokenRefresh: false, additionalHeaders: proxyHeaders)
         let responseCode = response.statusCode
 
-        guard (200...299).contains(responseCode) else {
+        guard (200 ... 299).contains(responseCode) else {
             throw ATProtoErrorParser.xrpcError(data: responseData, response: response, declaredErrors: ToolsOzoneReportReassignQueue.Error.self)
         }
 
-        
-        
         guard let contentType = response.value(forHTTPHeaderField: "Content-Type") else {
             throw NetworkError.invalidContentType(expected: "application/json", actual: "nil")
         }
@@ -425,7 +403,6 @@ extension ATProtoClient.Tools.Ozone.Report {
         if !contentType.lowercased().contains("application/json") {
             throw NetworkError.invalidContentType(expected: "application/json", actual: contentType)
         }
-        
 
         do {
             let decodedData: ToolsOzoneReportReassignQueue.Output
@@ -440,11 +417,8 @@ extension ATProtoClient.Tools.Ozone.Report {
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)
         }
-        
     }
 }
-
-
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ToolsOzoneReportReassignQueue.Input: _LexiconObjectNewCodable {}

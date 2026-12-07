@@ -32,7 +32,7 @@ struct WireCompatibilityTests {
 
     @Test("A TypeScript SDK post with tagged nested objects keeps its DAG-CBOR bytes and CID")
     func tsSDKPostKeepsItsCID() throws {
-        let raw = try JSONDecoder().decode(ATProtocolValueContainer.self, from: Self.tsSDKPost)
+        let raw = try JSONDecoder().decode(ATProtocolUnknown.self, from: Self.tsSDKPost)
         let rawBlock = try raw.encodedDAGCBOR()
         let post = try JSONDecoder().decode(AppBskyFeedPost.self, from: Self.tsSDKPost)
         #expect(post.facets?.count == 2)
@@ -121,23 +121,23 @@ struct WireCompatibilityTests {
     func integralFloatReadsAsInteger() throws {
         let json = Data(#"{"a":1.0,"b":-2e2,"c":30.000}"#.utf8)
         for decoder in [JSONDecoder(), ATProtoDecoding.strictJSONDecoder()] {
-            let value = try decoder.decode([String: ATProtocolValueContainer].self, from: json)
-            #expect(value["a"] == .number(1))
-            #expect(value["b"] == .number(-200))
-            #expect(value["c"] == .number(30))
+            let value = try decoder.decode([String: ATProtoData].self, from: json)
+            #expect(value["a"] == .integer(1))
+            #expect(value["b"] == .integer(-200))
+            #expect(value["c"] == .integer(30))
         }
     }
 
     @Test("A fractional number in an untyped position survives a lenient decode")
     func fractionalFloatSurvivesLenientDecode() throws {
         let json = Data(#"{"error":"X","unknownField":{"list":[1,2.5],"score":0.75}}"#.utf8)
-        let value = try JSONDecoder().decode(ATProtocolValueContainer.self, from: json)
+        let value = try JSONDecoder().decode(ATProtoData.self, from: json)
         guard case let .object(fields) = value, case let .object(inner)? = fields["unknownField"] else {
             Issue.record("expected an object, got \(value)")
             return
         }
         #expect(inner["score"] == .float(0.75))
-        #expect(inner["list"] == .array([.number(1), .float(2.5)]))
+        #expect(inner["list"] == .array([.integer(1), .float(2.5)]))
         #expect(try Self.jsonObject(JSONEncoder().encode(value)) == Self.jsonObject(json))
 
         // An undeclared field of a typed object is an untyped position too.
@@ -150,7 +150,7 @@ struct WireCompatibilityTests {
 
     @Test("A fractional number has no DAG-CBOR form")
     func fractionalFloatHasNoDAGCBORForm() throws {
-        let value = try JSONDecoder().decode(ATProtocolValueContainer.self, from: Data(#"{"score":0.75}"#.utf8))
+        let value = try JSONDecoder().decode(ATProtoData.self, from: Data(#"{"score":0.75}"#.utf8))
         #expect(throws: DAGCBORError.floatingPointNotAllowed) { try value.encodedDAGCBOR() }
 
         let post = try JSONDecoder().decode(
@@ -164,7 +164,7 @@ struct WireCompatibilityTests {
     func strictDecodingRefusesFloat() {
         #expect(throws: DecodingError.self) {
             try ATProtoDecoding.strictJSONDecoder().decode(
-                ATProtocolValueContainer.self,
+                ATProtoData.self,
                 from: Data(#"{"score":0.75}"#.utf8)
             )
         }
@@ -179,9 +179,9 @@ struct WireCompatibilityTests {
             )
         }
         // Through the in-memory container decoder as well.
-        let container = ATProtocolValueContainer.object(["byteStart": .float(1.5), "byteEnd": .number(2)])
+        let container = ATProtoData.object(["byteStart": .float(1.5), "byteEnd": .integer(2)])
         #expect(throws: DecodingError.self) {
-            try AppBskyRichtextFacet.ByteSlice(from: ATProtocolValueContainerDecoder(value: container))
+            try AppBskyRichtextFacet.ByteSlice(from: ATProtoDataDecoder(value: container))
         }
     }
 }
