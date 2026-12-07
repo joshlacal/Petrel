@@ -137,17 +137,31 @@ private enum WorkUnit: Sendable {
     case blockRange(segment: String, first: Int, last: Int)
 }
 
+/// RAII lease over a temporary downloaded `.jss` segment file. Ensures the temp file is
+/// deterministically unlinked on `deinit` even if `withThrowingTaskGroup` cancels or throws
+/// while completed units are still buffered in `downloadedBuffer`.
+private final class TempSegmentFile: Sendable {
+    let url: URL
+
+    init(url: URL) {
+        self.url = url
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: url)
+    }
+}
+
 private enum DownloadedUnit: Sendable {
-    case segmentFile(URL, expectedChecksum: String)
+    case segmentFile(TempSegmentFile, expectedChecksum: String)
     case blockFrames([Data])
 }
 
 private struct CompactedSegmentError: Error {}
 
-/// Mutable backfill progress, confined to `JetstreamClientRunner`. A reference
-/// type so batching state can be shared across the processing call chain
-/// without overlapping `inout` exclusivity.
-private final class BackfillState {
+/// Mutable backfill progress, uniquely owned on the stack inside `runSnapshotBackfill`
+/// and passed `inout` (eliminates heap allocation).
+private struct BackfillState: ~Copyable, ~Sendable {
     var lastProcessed: Int64
     var currentBatch: [JetstreamEvent] = []
 
@@ -352,7 +366,7 @@ private actor JetstreamClientRunner {
     ) async throws -> (sealedTip: Int64, lastProcessed: Int64) {
         var currentAfterSeq = initialAfterSeq
         var pinnedS: Int64?
-        let state = BackfillState(lastProcessed: initialAfterSeq)
+        var state = BackfillState(lastProcessed: initialAfterSeq)
 
         var replanAttempts = 0
         while !Task.isCancelled {
@@ -397,7 +411,7 @@ private actor JetstreamClientRunner {
                     workUnits,
                     initialAfterSeq: initialAfterSeq,
                     effectiveLimit: effectiveLimit,
-                    state: state,
+                    state: &state,
                     continuation: continuation
                 )
             } catch is CompactedSegmentError {
@@ -420,12 +434,12 @@ private actor JetstreamClientRunner {
             }
         }
 
-        await flushBatch(state, continuation: continuation)
+        await flushBatch(&state, continuation: continuation)
         return (pinnedS ?? initialAfterSeq, state.lastProcessed)
     }
 
     private func flushBatch(
-        _ state: BackfillState,
+        _ state: inout BackfillState,
         continuation: JetstreamBatchChannel
     ) async {
         guard !state.currentBatch.isEmpty else { return }
@@ -439,7 +453,7 @@ private actor JetstreamClientRunner {
         _ units: [WorkUnit],
         initialAfterSeq: Int64,
         effectiveLimit: Int64,
-        state: BackfillState,
+        state: inout BackfillState,
         continuation: JetstreamBatchChannel
     ) async throws {
         guard !units.isEmpty else { return }
@@ -483,11 +497,11 @@ private actor JetstreamClientRunner {
                         nextUnit,
                         initialAfterSeq: initialAfterSeq,
                         effectiveLimit: effectiveLimit,
-                        state: state,
+                        state: &state,
                         continuation: continuation
                     )
                     // Flush partial batch at each work unit boundary
-                    await flushBatch(state, continuation: continuation)
+                    await flushBatch(&state, continuation: continuation)
                     nextProcessIndex += 1
                 }
             }
@@ -498,70 +512,68 @@ private actor JetstreamClientRunner {
         _ unit: DownloadedUnit,
         initialAfterSeq: Int64,
         effectiveLimit: Int64,
-        state: BackfillState,
+        state: inout BackfillState,
         continuation: JetstreamBatchChannel
     ) async throws {
         switch unit {
-        case let .segmentFile(fileURL, expectedChecksum):
-            defer {
-                try? FileManager.default.removeItem(at: fileURL)
-            }
-            let reader = try SegmentFileReader(fileURL: fileURL, expectedChecksum: expectedChecksum)
-            defer {
-                reader.close()
-            }
-            while let blockEvents = try reader.nextBlock() {
-                try await processBlockEvents(
-                    blockEvents,
+        case let .segmentFile(tempFile, expectedChecksum):
+            var reader = try SegmentFileReader(fileURL: tempFile.url, expectedChecksum: expectedChecksum)
+            while let blockView = try reader.nextBlockView() {
+                try await processBlockView(
+                    blockView,
                     initialAfterSeq: initialAfterSeq,
                     effectiveLimit: effectiveLimit,
-                    state: state,
+                    state: &state,
                     continuation: continuation
                 )
             }
 
         case let .blockFrames(frames):
+            var zstdContext = try ZstdDecompressionContext()
             for frame in frames {
-                let blockEvents = try SegmentBlockDecoder.decodeFrame(frame)
-                try await processBlockEvents(
-                    blockEvents,
+                let uncompressed = try zstdContext.decompress(
+                    frame,
+                    maxDecompressedSize: JetstreamZstd.maxSegmentBlockDecompressedBytes
+                )
+                let blockView = try SegmentBlockView(uncompressed: uncompressed)
+                try await processBlockView(
+                    blockView,
                     initialAfterSeq: initialAfterSeq,
                     effectiveLimit: effectiveLimit,
-                    state: state,
+                    state: &state,
                     continuation: continuation
                 )
             }
         }
     }
 
-    private func processBlockEvents(
-        _ events: [SegmentEvent],
+    private func processBlockView(
+        _ view: SegmentBlockView,
         initialAfterSeq: Int64,
         effectiveLimit: Int64,
-        state: BackfillState,
+        state: inout BackfillState,
         continuation: JetstreamBatchChannel
     ) async throws {
-        for event in events {
-            let seq = event.seq
-            // Admission condition: within target window, strictly monotonic, and matches filter
+        let filter = configuration.filter
+        let minAllowedSeq = max(initialAfterSeq, state.lastProcessed)
+        let rows = view.filterAndMaterialize { seq, kind, didSpan, collSpan in
+            guard seq > minAllowedSeq, seq <= effectiveLimit else { return false }
+            return filter.matchesColumnarSpan(rawKind: kind, did: didSpan, collection: collSpan)
+        }
+        for (seq, maybeEvent) in rows {
             if seq > initialAfterSeq, seq <= effectiveLimit, seq > state.lastProcessed {
-                guard configuration.filter.matchesColumnar(
-                    rawKind: event.kind,
-                    did: event.did,
-                    collection: event.collection
-                ) else {
-                    // Filtered out before CBOR decoding; advance lastProcessed to maintain monotonic tracking.
+                guard let event = maybeEvent else {
                     state.lastProcessed = seq
                     continue
                 }
                 guard let jetstreamEvent = try event.toJetstreamEventDecoded() else {
                     continue
                 }
-                if configuration.filter.matches(jetstreamEvent) {
+                if filter.matches(jetstreamEvent) {
                     state.currentBatch.append(jetstreamEvent)
                     state.lastProcessed = seq
                     if state.currentBatch.count >= configuration.batchSize {
-                        await flushBatch(state, continuation: continuation)
+                        await flushBatch(&state, continuation: continuation)
                     }
                 } else {
                     state.lastProcessed = seq
@@ -670,7 +682,7 @@ private actor JetstreamClientRunner {
                 switch unit {
                 case let .segment(name, checksum):
                     let tempURL = try await xrpcClient.getSegment(name: name)
-                    return .segmentFile(tempURL, expectedChecksum: checksum)
+                    return .segmentFile(TempSegmentFile(url: tempURL), expectedChecksum: checksum)
 
                 case let .blockRange(segment, first, last):
                     var frames: [Data] = []

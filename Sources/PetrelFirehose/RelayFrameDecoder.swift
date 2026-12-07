@@ -69,6 +69,11 @@ public enum RelayFrameDecoder {
   /// A frame with an unknown `op` throws ``RelayVerifierError/invalidFrameHeader`` and one with
   /// an unknown `t` throws ``RelayVerifierError/unknownEventKind``.
   public static func decode(_ frame: Data, mode: RelayFrameDecodingMode) throws -> RelayEvent {
+    try decode(frame.bytes, mode: mode)
+  }
+
+  /// Zero-copy `RawSpan` overload for decoding one frame into a typed event.
+  public static func decode(_ frame: RawSpan, mode: RelayFrameDecodingMode = .lenient) throws -> RelayEvent {
     switch try decodeFrame(frame, mode: mode) {
     case let .event(event):
       return event
@@ -86,6 +91,14 @@ public enum RelayFrameDecoder {
   /// connection. In ``RelayFrameDecodingMode/strict`` mode unknown `op` and `t` throw as well.
   public static func decodeFrame(
     _ frame: Data,
+    mode: RelayFrameDecodingMode = .lenient
+  ) throws -> RelayFrame {
+    try decodeFrame(frame.bytes, mode: mode)
+  }
+
+  /// Zero-copy `RawSpan` overload for decoding one frame.
+  public static func decodeFrame(
+    _ frame: RawSpan,
     mode: RelayFrameDecodingMode = .lenient
   ) throws -> RelayFrame {
     let parsed = try parse(frame)
@@ -107,19 +120,27 @@ public enum RelayFrameDecoder {
   }
 
   static func parse(_ frame: Data) throws -> ParsedFrame {
-    guard frame.count <= FirehoseFrameLimits.maximumFrameBytes else {
+    try parse(frame.bytes)
+  }
+
+  static func parse(_ frame: RawSpan) throws -> ParsedFrame {
+    guard frame.byteCount <= FirehoseFrameLimits.maximumFrameBytes else {
       throw RelayVerifierError.frameTooLarge
     }
-    var reader = CanonicalRelayCBORReader(frame)
-    let header: RelayCBORValue
-    let body: RelayCBORValue
-    do {
-      header = try reader.read()
-      body = try reader.read()
-    } catch let error as RelayCBORReaderError {
-      throw error.publicError
+    let (header, body) = try frame.withUnsafeBytes { raw -> (RelayCBORValue, RelayCBORValue) in
+      let span = Span<UInt8>(_unsafeElements: raw.bindMemory(to: UInt8.self))
+      var reader = CanonicalRelayCBORReader()
+      let h: RelayCBORValue
+      let b: RelayCBORValue
+      do {
+        h = try reader.read(from: span)
+        b = try reader.read(from: span)
+      } catch let error as RelayCBORReaderError {
+        throw error.publicError
+      }
+      guard reader.offset == span.count else { throw RelayVerifierError.trailingFrameBytes }
+      return (h, b)
     }
-    guard reader.isAtEnd else { throw RelayVerifierError.trailingFrameBytes }
     guard case let .map(headerMap) = header,
           let operation = headerMap.signedInteger("op") else {
       throw RelayVerifierError.invalidFrameHeader
@@ -135,10 +156,35 @@ public enum RelayFrameDecoder {
     )
   }
 
+  private static let errorHeaderKeys: Set<String> = ["op"]
+  private static let messageHeaderKeys: Set<String> = ["op", "t"]
+  private static let identityRequiredKeys: Set<String> = ["seq", "did", "time"]
+  private static let identityOptionalKeys: Set<String> = ["handle"]
+  private static let accountRequiredKeys: Set<String> = ["seq", "did", "time", "active"]
+  private static let accountOptionalKeys: Set<String> = ["status"]
+  private static let allowedAccountStatuses: Set<String> = [
+    "deactivated", "suspended", "takendown", "desynchronized", "throttled", "deleted",
+  ]
+  private static let syncRequiredKeys: Set<String> = ["seq", "did", "blocks", "rev", "time"]
+  private static let commitStrictRequiredKeys: Set<String> = [
+    "seq", "rebase", "tooBig", "repo", "commit", "rev", "since",
+    "blocks", "ops", "blobs", "time",
+  ]
+  private static let commitStrictOptionalKeys: Set<String> = ["prevData"]
+  private static let commitLenientRequiredKeys: Set<String> = [
+    "seq", "repo", "commit", "rev", "blocks", "ops", "time",
+  ]
+  private static let opRequiredKeys: Set<String> = ["action", "path", "cid"]
+  private static let opOptionalKeys: Set<String> = ["prev"]
+  private static let infoRequiredKeys: Set<String> = ["name"]
+  private static let infoOptionalKeys: Set<String> = ["message"]
+  private static let errorRequiredKeys: Set<String> = ["error"]
+  private static let errorOptionalKeys: Set<String> = ["message"]
+
   static func decode(_ parsed: ParsedFrame, mode: RelayFrameDecodingMode) throws -> RelayFrame {
     let strict = mode == .strict
     if parsed.operation == -1 {
-      if strict, parsed.headerKeys != Set(["op"]) {
+      if strict, parsed.headerKeys != Self.errorHeaderKeys {
         throw RelayVerifierError.invalidFrameHeader
       }
       return .event(.error(try decodeError(parsed.body, strict: strict)))
@@ -152,7 +198,7 @@ public enum RelayFrameDecoder {
         reason: .unknownOperation
       ))
     }
-    if strict, parsed.headerKeys != Set(["op", "t"]) {
+    if strict, parsed.headerKeys != Self.messageHeaderKeys {
       throw RelayVerifierError.invalidFrameHeader
     }
     let body = parsed.body
@@ -175,7 +221,7 @@ public enum RelayFrameDecoder {
 
   private static func decodeIdentity(_ body: RelayCBORValue, strict: Bool) throws -> RelayIdentityEvent {
     let value = try map(body)
-    try value.requireKeys(required: ["seq", "did", "time"], optional: ["handle"], exact: strict)
+    try value.requireKeys(required: Self.identityRequiredKeys, optional: Self.identityOptionalKeys, exact: strict)
     return .init(
       seq: try sequence(value["seq"]),
       did: try did(value["did"]),
@@ -187,21 +233,18 @@ public enum RelayFrameDecoder {
   private static func decodeAccount(_ body: RelayCBORValue, strict: Bool) throws -> RelayAccountEvent {
     let value = try map(body)
     try value.requireKeys(
-      required: ["seq", "did", "time", "active"],
-      optional: ["status"],
+      required: Self.accountRequiredKeys,
+      optional: Self.accountOptionalKeys,
       exact: strict
     )
     guard case let .boolean(active)? = value["active"] else {
       throw RelayVerifierError.invalidEventBody
     }
     let status = try optionalText(value["status"])
-    let allowed = Set([
-      "deactivated", "suspended", "takendown", "desynchronized", "throttled", "deleted",
-    ])
     // The lexicon declares `status` with open `knownValues`, and an account can be active
     // while carrying a status such as `throttled`; only the strict mode pins both.
     if strict {
-      guard active == (status == nil), status.map(allowed.contains) ?? true else {
+      guard active == (status == nil), status.map(Self.allowedAccountStatuses.contains) ?? true else {
         throw RelayVerifierError.invalidAccountStatus
       }
     }
@@ -216,7 +259,7 @@ public enum RelayFrameDecoder {
 
   private static func decodeSync(_ body: RelayCBORValue, strict: Bool) throws -> RelaySyncEvent {
     let value = try map(body)
-    try value.requireKeys(required: ["seq", "did", "blocks", "rev", "time"], exact: strict)
+    try value.requireKeys(required: Self.syncRequiredKeys, exact: strict)
     guard case let .bytes(blocks)? = value["blocks"] else {
       throw RelayVerifierError.invalidEventBody
     }
@@ -237,11 +280,8 @@ public enum RelayFrameDecoder {
     let value = try map(body)
     if strict {
       try value.requireKeys(
-        required: [
-          "seq", "rebase", "tooBig", "repo", "commit", "rev", "since",
-          "blocks", "ops", "blobs", "time",
-        ],
-        optional: ["prevData"],
+        required: Self.commitStrictRequiredKeys,
+        optional: Self.commitStrictOptionalKeys,
         exact: true
       )
       guard case .boolean(false)? = value["rebase"],
@@ -255,7 +295,7 @@ public enum RelayFrameDecoder {
     } else {
       // `rebase`, `tooBig` and `blobs` are deprecated; consumers ignore them.
       try value.requireKeys(
-        required: ["seq", "repo", "commit", "rev", "blocks", "ops", "time"],
+        required: Self.commitLenientRequiredKeys,
         exact: false
       )
     }
@@ -300,7 +340,7 @@ public enum RelayFrameDecoder {
       throw RelayVerifierError.invalidRepositoryOperation
     }
     do {
-      try value.requireKeys(required: ["action", "path", "cid"], optional: ["prev"], exact: strict)
+      try value.requireKeys(required: Self.opRequiredKeys, optional: Self.opOptionalKeys, exact: strict)
     } catch {
       throw RelayVerifierError.invalidRepositoryOperation
     }
@@ -343,7 +383,7 @@ public enum RelayFrameDecoder {
 
   private static func decodeInfo(_ body: RelayCBORValue, strict: Bool) throws -> RelayInfoEvent {
     let value = try map(body)
-    try value.requireKeys(required: ["name"], optional: ["message"], exact: strict)
+    try value.requireKeys(required: Self.infoRequiredKeys, optional: Self.infoOptionalKeys, exact: strict)
     return .init(
       name: try requiredText(value["name"]),
       message: try optionalText(value["message"])
@@ -352,7 +392,7 @@ public enum RelayFrameDecoder {
 
   private static func decodeError(_ body: RelayCBORValue, strict: Bool) throws -> RelayErrorEvent {
     let value = try map(body)
-    try value.requireKeys(required: ["error"], optional: ["message"], exact: strict)
+    try value.requireKeys(required: Self.errorRequiredKeys, optional: Self.errorOptionalKeys, exact: strict)
     return .init(
       error: try requiredText(value["error"]),
       message: try optionalText(value["message"])
@@ -495,12 +535,16 @@ struct RelayCBORMap {
   /// `exact` additionally rejects keys outside `required` and `optional`; consumers pass
   /// `false` because unknown payload fields must be ignored.
   func requireKeys(required: Set<String>, optional: Set<String> = [], exact: Bool) throws {
-    guard required.isSubset(of: keys) else {
-      throw RelayVerifierError.invalidEventBody
+    for key in required {
+      guard storage[key] != nil else {
+        throw RelayVerifierError.invalidEventBody
+      }
     }
     if exact {
-      guard keys.isSubset(of: required.union(optional)) else {
-        throw RelayVerifierError.invalidEventBody
+      for key in storage.keys {
+        guard required.contains(key) || optional.contains(key) else {
+          throw RelayVerifierError.invalidEventBody
+        }
       }
     }
   }
@@ -522,22 +566,27 @@ enum RelayCBORReaderError: Error, Equatable {
   }
 }
 
-struct CanonicalRelayCBORReader {
-  private let bytes: [UInt8]
-  private var offset = 0
+struct CanonicalRelayCBORReader: ~Copyable, ~Sendable {
+  private(set) var offset = 0
   private var nodeCount = 0
 
-  init(_ data: Data) {
-    bytes = Array(data)
+  init() {}
+
+  static func read(_ data: Data) throws -> RelayCBORValue {
+    try data.bytes.withUnsafeBytes { raw in
+      let span = Span<UInt8>(_unsafeElements: raw.bindMemory(to: UInt8.self))
+      var reader = CanonicalRelayCBORReader()
+      return try reader.read(from: span)
+    }
   }
 
-  var isAtEnd: Bool { offset == bytes.count }
-
-  mutating func read(depth: Int = 0) throws -> RelayCBORValue {
+  mutating func read(from bytes: Span<UInt8>, depth: Int = 0) throws -> RelayCBORValue {
     guard depth <= FirehoseFrameLimits.maximumDepth else { throw RelayCBORReaderError.invalid }
     nodeCount += 1
     guard nodeCount <= FirehoseFrameLimits.maximumAggregateNodes else { throw RelayCBORReaderError.invalid }
-    guard let initial = readByte() else { throw RelayCBORReaderError.truncated }
+    guard offset < bytes.count else { throw RelayCBORReaderError.truncated }
+    let initial = bytes[offset]
+    offset += 1
     let major = initial >> 5
     if major == 7 {
       switch initial & 0x1f {
@@ -546,23 +595,27 @@ struct CanonicalRelayCBORReader {
       case 22: return .null
       case 27:
         // DRISL permits 64-bit floats only; they can appear in fields this decoder skips.
-        let value = Double(bitPattern: try fixed(8))
+        let value = Double(bitPattern: try fixed(8, from: bytes))
         guard value.isFinite else { throw RelayCBORReaderError.invalid }
         return .float(value)
       default: throw RelayCBORReaderError.invalid
       }
     }
-    let argument = try readArgument(initial)
+    let argument = try readArgument(initial, from: bytes)
     switch major {
     case 0: return .unsigned(argument)
     case 1:
       if argument == UInt64(Int64.max) + 1 { return .signed(Int64.min) }
       guard argument <= UInt64(Int64.max) else { throw RelayCBORReaderError.invalid }
       return .signed(-1 - Int64(argument))
-    case 2: return .bytes(Data(try payload(argument)))
+    case 2:
+      let range = try payloadRange(argument, from: bytes)
+      let data = range.isEmpty ? Data() : bytes.extracting(range).withUnsafeBytes { Data($0) }
+      return .bytes(data)
     case 3:
-      let bytes = Data(try payload(argument))
-      guard let text = String(data: bytes, encoding: .utf8) else {
+      let range = try payloadRange(argument, from: bytes)
+      let slice = bytes.extracting(range)
+      guard let text = slice.withUnsafeBytes({ String(bytes: $0, encoding: .utf8) }) else {
         throw RelayCBORReaderError.invalid
       }
       return .text(text)
@@ -574,7 +627,7 @@ struct CanonicalRelayCBORReader {
       }
       var values: [RelayCBORValue] = []
       values.reserveCapacity(min(Int(argument), 128))
-      for _ in 0 ..< argument { values.append(try read(depth: depth + 1)) }
+      for _ in 0 ..< argument { values.append(try read(from: bytes, depth: depth + 1)) }
       return .array(values)
     case 5:
       guard argument <= 128 else { throw RelayCBORReaderError.invalid }
@@ -585,32 +638,67 @@ struct CanonicalRelayCBORReader {
       }
       var entries: [(String, RelayCBORValue)] = []
       entries.reserveCapacity(Int(argument))
-      var previous: Data?
+      var prevKeyStart = -1
+      var prevKeyEnd = -1
       for _ in 0 ..< argument {
-        guard case let .text(key) = try read(depth: depth + 1) else {
-          throw RelayCBORReaderError.invalid
-        }
-        let keyBytes = Data(key.utf8)
-        if let previous {
-          guard previous.count < keyBytes.count
-                  || (previous.count == keyBytes.count
-                    && previous.lexicographicallyPrecedes(keyBytes)) else {
+        // Read text key directly with zero intermediate Data allocation for canonical ordering check.
+        guard depth + 1 <= FirehoseFrameLimits.maximumDepth else { throw RelayCBORReaderError.invalid }
+        nodeCount += 1
+        guard nodeCount <= FirehoseFrameLimits.maximumAggregateNodes else { throw RelayCBORReaderError.invalid }
+        guard offset < bytes.count else { throw RelayCBORReaderError.truncated }
+        let keyInitial = bytes[offset]
+        offset += 1
+        guard (keyInitial >> 5) == 3 else { throw RelayCBORReaderError.invalid }
+        let keyLenArg = try readArgument(keyInitial, from: bytes)
+        let keyRange = try payloadRange(keyLenArg, from: bytes)
+        if prevKeyStart >= 0 {
+          let prevLen = prevKeyEnd - prevKeyStart
+          let currLen = keyRange.count
+          if prevLen > currLen {
             throw RelayCBORReaderError.nonCanonical
           }
+          if prevLen == currLen {
+            var less = false
+            for i in 0 ..< currLen {
+              let pb = bytes[prevKeyStart + i]
+              let cb = bytes[keyRange.lowerBound + i]
+              if pb != cb {
+                less = pb < cb
+                break
+              }
+            }
+            guard less else { throw RelayCBORReaderError.nonCanonical }
+          }
         }
-        previous = keyBytes
-        entries.append((key, try read(depth: depth + 1)))
+        prevKeyStart = keyRange.lowerBound
+        prevKeyEnd = keyRange.upperBound
+        let keySlice = bytes.extracting(keyRange)
+        guard let key = keySlice.withUnsafeBytes({ String(bytes: $0, encoding: .utf8) }) else {
+          throw RelayCBORReaderError.invalid
+        }
+        entries.append((key, try read(from: bytes, depth: depth + 1)))
       }
       return .map(try .init(entries))
     case 6:
       guard argument == 42 else { throw RelayCBORReaderError.invalid }
-      guard case let .bytes(linkBytes) = try read(depth: depth + 1),
-            linkBytes.count == 37,
-            linkBytes.first == 0 else {
+      guard depth + 1 <= FirehoseFrameLimits.maximumDepth else { throw RelayCBORReaderError.invalid }
+      nodeCount += 1
+      guard nodeCount <= FirehoseFrameLimits.maximumAggregateNodes else { throw RelayCBORReaderError.invalid }
+      guard offset < bytes.count else { throw RelayCBORReaderError.truncated }
+      let linkInitial = bytes[offset]
+      offset += 1
+      guard (linkInitial >> 5) == 2 else { throw RelayCBORReaderError.invalidCID }
+      let linkLenArg = try readArgument(linkInitial, from: bytes)
+      let linkRange = try payloadRange(linkLenArg, from: bytes)
+      guard linkRange.count == 37, bytes[linkRange.lowerBound] == 0 else {
         throw RelayCBORReaderError.invalidCID
       }
+      let cidSlice = bytes.extracting((linkRange.lowerBound + 1) ..< linkRange.upperBound)
       do {
-        return .cidLink(try CID(bytes: Data(linkBytes.dropFirst())))
+        let cid = try cidSlice.withUnsafeBytes { raw in
+          try CID(bytes: RawSpan(_unsafeBytes: raw))
+        }
+        return .cidLink(cid)
       } catch {
         throw RelayCBORReaderError.invalidCID
       }
@@ -618,51 +706,46 @@ struct CanonicalRelayCBORReader {
     }
   }
 
-  private mutating func readArgument(_ initial: UInt8) throws -> UInt64 {
+  private mutating func readArgument(_ initial: UInt8, from bytes: Span<UInt8>) throws -> UInt64 {
     switch initial & 0x1f {
     case 0 ... 23: return UInt64(initial & 0x1f)
     case 24:
-      let value = try fixed(1)
+      let value = try fixed(1, from: bytes)
       guard value >= 24 else { throw RelayCBORReaderError.nonCanonical }
       return value
     case 25:
-      let value = try fixed(2)
+      let value = try fixed(2, from: bytes)
       guard value > UInt8.max else { throw RelayCBORReaderError.nonCanonical }
       return value
     case 26:
-      let value = try fixed(4)
+      let value = try fixed(4, from: bytes)
       guard value > UInt16.max else { throw RelayCBORReaderError.nonCanonical }
       return value
     case 27:
-      let value = try fixed(8)
+      let value = try fixed(8, from: bytes)
       guard value > UInt32.max else { throw RelayCBORReaderError.nonCanonical }
       return value
     default: throw RelayCBORReaderError.invalid
     }
   }
 
-  private mutating func fixed(_ count: Int) throws -> UInt64 {
+  private mutating func fixed(_ count: Int, from bytes: Span<UInt8>) throws -> UInt64 {
     guard count <= bytes.count - offset else { throw RelayCBORReaderError.truncated }
     var result: UInt64 = 0
-    for byte in bytes[offset ..< offset + count] {
-      result = (result << 8) | UInt64(byte)
+    for i in offset ..< (offset + count) {
+      result = (result << 8) | UInt64(bytes[i])
     }
     offset += count
     return result
   }
 
-  private mutating func payload(_ length: UInt64) throws -> [UInt8] {
+  private mutating func payloadRange(_ length: UInt64, from bytes: Span<UInt8>) throws -> Range<Int> {
     guard length <= UInt64(bytes.count - offset) else {
       throw RelayCBORReaderError.truncated
     }
-    let result = Array(bytes[offset ..< offset + Int(length)])
-    offset += Int(length)
-    return result
-  }
-
-  private mutating func readByte() -> UInt8? {
-    guard offset < bytes.count else { return nil }
-    defer { offset += 1 }
-    return bytes[offset]
+    let start = offset
+    let end = start + Int(length)
+    offset = end
+    return start ..< end
   }
 }

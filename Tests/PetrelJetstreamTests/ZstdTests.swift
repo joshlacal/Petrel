@@ -40,10 +40,10 @@ final class ZstdTests: XCTestCase {
     let rawDict = Data("app.bsky.feed.postapp.bsky.graph.followdid:plc:".utf8)
     let payload = Data("{\"$type\":\"message\",\"payload\":{\"collection\":\"app.bsky.feed.post\"}}".utf8)
     let compressed = try JetstreamZstd.compress(payload, dictionary: rawDict)
-    let decoder = try JetstreamZstdDictionaryDecoder(dictionary: rawDict)
+    var decoder = try JetstreamZstdDictionaryDecoder(dictionary: rawDict)
     XCTAssertEqual(try decoder.decompress(compressed), payload)
     // Wrong dictionary must fail, proving the dictionary actually participates.
-    let wrongDecoder = try JetstreamZstdDictionaryDecoder(dictionary: Data("unrelated".utf8))
+    var wrongDecoder = try JetstreamZstdDictionaryDecoder(dictionary: Data("unrelated".utf8))
     XCTAssertThrowsError(try wrongDecoder.decompress(compressed))
   }
 }

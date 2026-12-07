@@ -348,12 +348,58 @@ final class JetstreamRunnerHandle: Sendable {
     }
 }
 
+/// Uniquely-owned lease on an active Jetstream WebSocket connection.
+/// Guarantees `liveOptions.unregister(id:)` and `session.close()` run either via
+/// cancellation-shielded `close()` or automatically on `deinit` if dropped.
+private struct ActiveJetstreamSessionLease: ~Copyable, Sendable {
+    private var session: (any FirehoseWebSocketSession)?
+    private let liveOptions: JetstreamLiveOptions
+    private let id: ObjectIdentifier
+
+    init(session: any FirehoseWebSocketSession, liveOptions: JetstreamLiveOptions, id: ObjectIdentifier) {
+        self.session = session
+        self.liveOptions = liveOptions
+        self.id = id
+    }
+
+    var rawSession: any FirehoseWebSocketSession {
+        session!
+    }
+
+    consuming func close() async {
+        guard let s = session else { return }
+        session = nil
+        let options = liveOptions
+        let sessionID = id
+        if #available(macOS 27, iOS 27, tvOS 27, *) {
+            await withTaskCancellationShield {
+                await options.unregister(id: sessionID)
+                await s.close()
+            }
+        } else {
+            await options.unregister(id: sessionID)
+            await s.close()
+        }
+    }
+
+    deinit {
+        if let s = session {
+            let options = liveOptions
+            let sessionID = id
+            Task {
+                await options.unregister(id: sessionID)
+                await s.close()
+            }
+        }
+    }
+}
+
 actor JetstreamSubscriptionRunner {
     private let configuration: JetstreamSubscriptionConfiguration
     private let liveOptions: JetstreamLiveOptions
     private let apiVersion: JetstreamAPIVersion
 
-    private var activeSession: any FirehoseWebSocketSession?
+    private var activeSessionLease: ActiveJetstreamSessionLease?
     private var dictionaryDecoder: JetstreamZstdDictionaryDecoder?
     private var cachedDictID: UInt32?
 
@@ -387,27 +433,14 @@ actor JetstreamSubscriptionRunner {
         apiVersion = configuration.resolvedAPIVersion
     }
 
-    deinit {
-        // The consumer dropped the stream without cancelling: release the socket.
-        if let activeSession {
-            let liveOptions = liveOptions
-            let id = ObjectIdentifier(self)
-            Task {
-                await liveOptions.unregister(id: id)
-                await activeSession.close()
-            }
-        }
-    }
-
     private var sessionID: ObjectIdentifier {
         ObjectIdentifier(self)
     }
 
     private func closeSession() async {
-        guard let session = activeSession else { return }
-        activeSession = nil
-        await liveOptions.unregister(id: sessionID)
-        await session.close()
+        if let lease = activeSessionLease.take() {
+            await lease.close()
+        }
     }
 
     private func finish() async {
@@ -512,8 +545,8 @@ actor JetstreamSubscriptionRunner {
         }
 
         let session: any FirehoseWebSocketSession
-        if let activeSession {
-            session = activeSession
+        if let active = activeSessionLease?.rawSession {
+            session = active
         } else {
             guard let opened = await connect() else { return }
             session = opened
@@ -537,40 +570,66 @@ actor JetstreamSubscriptionRunner {
 
         guard !rawData.isEmpty else { return }
 
-        let frameData: Data
-        do {
-            // Every zstd frame starts with its magic number; anything else is treated as JSON and
-            // left to the JSON decoder (which accepts leading whitespace).
-            if !rawData.starts(with: Self.zstdMagic) {
-                frameData = rawData
-            } else if !configuration.compression {
-                throw JetstreamZstdError.decompressionFailed("received zstd frame while compression is disabled")
-            } else if let decoder = dictionaryDecoder {
-                frameData = try decoder.decompress(rawData)
-            } else {
-                frameData = try JetstreamZstd.decompress(
-                    rawData,
+        let wireFrame: JetstreamWireFrame
+        let isLegacy = apiVersion == .v1
+        // Every zstd frame starts with its magic number; anything else is treated as JSON and
+        // left to the JSON decoder (which accepts leading whitespace).
+        let isZstd = rawData.starts(with: Self.zstdMagic)
+        if !isZstd {
+            do {
+                wireFrame = try isLegacy
+                    ? JetstreamWire.decodeLegacyFrame(rawData.bytes)
+                    : JetstreamWire.decodeFrame(rawData.bytes)
+            } catch let JetstreamWireError.malformedFrame(detail) {
+                reportIgnored(type: nil, sequence: nil, reason: .malformedFrame(detail))
+                return
+            } catch {
+                reportIgnored(type: nil, sequence: nil, reason: .malformedFrame(String(describing: error)))
+                return
+            }
+        } else if !configuration.compression {
+            reportIgnored(
+                type: nil,
+                sequence: nil,
+                reason: .undecompressable(String(describing: JetstreamZstdError.decompressionFailed("received zstd frame while compression is disabled")))
+            )
+            return
+        } else if dictionaryDecoder != nil {
+            do {
+                wireFrame = try dictionaryDecoder!.withDecompressed(rawData.bytes) { decompressed in
+                    try isLegacy
+                        ? JetstreamWire.decodeLegacyFrame(decompressed)
+                        : JetstreamWire.decodeFrame(decompressed)
+                }
+            } catch let JetstreamWireError.malformedFrame(detail) {
+                reportIgnored(type: nil, sequence: nil, reason: .malformedFrame(detail))
+                return
+            } catch {
+                reportIgnored(type: nil, sequence: nil, reason: .undecompressable(String(describing: error)))
+                return
+            }
+        } else {
+            let decompressed: Data
+            do {
+                decompressed = try JetstreamZstd.decompress(
+                    rawData.bytes,
                     maxDecompressedSize: JetstreamZstd.maxWebSocketFrameDecompressedBytes
                 )
+            } catch {
+                reportIgnored(type: nil, sequence: nil, reason: .undecompressable(String(describing: error)))
+                return
             }
-        } catch {
-            // Reconnecting would resume at the same cursor and receive the same frame again, so
-            // report it and keep reading.
-            reportIgnored(type: nil, sequence: nil, reason: .undecompressable(String(describing: error)))
-            return
-        }
-
-        let wireFrame: JetstreamWireFrame
-        do {
-            wireFrame = try apiVersion == .v1
-                ? JetstreamWire.decodeLegacyFrame(frameData)
-                : JetstreamWire.decodeFrame(frameData)
-        } catch let JetstreamWireError.malformedFrame(detail) {
-            reportIgnored(type: nil, sequence: nil, reason: .malformedFrame(detail))
-            return
-        } catch {
-            reportIgnored(type: nil, sequence: nil, reason: .malformedFrame(String(describing: error)))
-            return
+            do {
+                wireFrame = try isLegacy
+                    ? JetstreamWire.decodeLegacyFrame(decompressed.bytes)
+                    : JetstreamWire.decodeFrame(decompressed.bytes)
+            } catch let JetstreamWireError.malformedFrame(detail) {
+                reportIgnored(type: nil, sequence: nil, reason: .malformedFrame(detail))
+                return
+            } catch {
+                reportIgnored(type: nil, sequence: nil, reason: .malformedFrame(String(describing: error)))
+                return
+            }
         }
 
         switch wireFrame {
@@ -734,11 +793,16 @@ actor JetstreamSubscriptionRunner {
                 url: url,
                 subprotocols: apiVersion == .v2 ? ["xrpc.v1.json"] : []
             )
+            let lease = ActiveJetstreamSessionLease(
+                session: session,
+                liveOptions: liveOptions,
+                id: sessionID
+            )
             if Task.isCancelled {
-                await session.close()
+                await lease.close()
                 return nil
             }
-            activeSession = session
+            activeSessionLease = consume lease
             // `options_update` sent while the connection was being opened found no session to
             // reach, and the URL (or, with `requireHello`, nothing) carries the options from
             // before it: send whatever the connection is still missing.

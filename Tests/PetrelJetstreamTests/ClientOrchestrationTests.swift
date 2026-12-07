@@ -616,7 +616,7 @@ final class ClientOrchestrationTests: XCTestCase {
         let badFooterURL = FileManager.default.temporaryDirectory.appendingPathComponent("bad_footer_\(UUID().uuidString).jss")
         try badFooterData.write(to: badFooterURL)
         defer { try? FileManager.default.removeItem(at: badFooterURL) }
-        XCTAssertThrowsError(try SegmentFileReader(fileURL: badFooterURL)) { error in
+        XCTAssertThrowsError(_ = try SegmentFileReader(fileURL: badFooterURL)) { error in
             guard case .invalidHeader = error as? SegmentBlockError else {
                 return XCTFail("Expected invalidHeader, got \(error)")
             }

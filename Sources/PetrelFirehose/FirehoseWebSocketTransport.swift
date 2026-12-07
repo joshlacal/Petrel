@@ -3,6 +3,7 @@ import Foundation
   import FoundationNetworking
 #endif
 import Petrel
+import Synchronization
 
 /// One open WebSocket connection, as seen by the event-stream consumers.
 ///
@@ -91,23 +92,38 @@ private struct WebSocketTaskBox: @unchecked Sendable {
   let task: URLSessionWebSocketTask
 }
 
-private final class PongTracker: @unchecked Sendable {
-  private let lock = NSLock()
-  private var awaitingPong = false
+private final class PongTracker: Sendable {
+  private let awaitingPong = Mutex<Bool>(false)
 
   /// Marks a ping as sent. Returns false when the previous ping is still unanswered.
   func beginPing() -> Bool {
-    lock.lock()
-    defer { lock.unlock() }
-    if awaitingPong { return false }
-    awaitingPong = true
-    return true
+    awaitingPong.withLock { awaiting in
+      if awaiting { return false }
+      awaiting = true
+      return true
+    }
   }
 
   func pongReceived() {
-    lock.lock()
-    awaitingPong = false
-    lock.unlock()
+    awaitingPong.withLock { $0 = false }
+  }
+}
+
+/// Breaks the `URLSession` <-> delegate retain cycle when the factory created its own ephemeral
+/// session, while leaving caller-supplied sessions untouched.
+private final class OwnedURLSessionBox: @unchecked Sendable {
+  let session: URLSession
+  private let ownsSession: Bool
+
+  init(session: URLSession, ownsSession: Bool) {
+    self.session = session
+    self.ownsSession = ownsSession
+  }
+
+  deinit {
+    if ownsSession {
+      session.finishTasksAndInvalidate()
+    }
   }
 }
 
@@ -239,17 +255,19 @@ public final class URLSessionFirehoseWebSocketSession: FirehoseWebSocketSession,
 
 /// URLSession is internally thread-safe/reference-safe, but Swift FoundationNetworking 6.1 lacks Sendable annotation on Linux.
 public struct URLSessionFirehoseWebSocketFactory: FirehoseWebSocketSessionFactory, @unchecked Sendable {
-  private let session: URLSession
+  private let sessionBox: OwnedURLSessionBox
   private let delegate: HardenedURLSessionDelegate?
   /// Transport settings applied to every connection this factory opens.
   public var options: FirehoseWebSocketOptions
+
+  private var session: URLSession { sessionBox.session }
 
   public init() {
     self.init(options: FirehoseWebSocketOptions())
   }
 
   public init(session: URLSession) {
-    self.session = session
+    self.sessionBox = OwnedURLSessionBox(session: session, ownsSession: false)
     self.delegate = session.delegate as? HardenedURLSessionDelegate
     self.options = FirehoseWebSocketOptions()
   }
@@ -267,7 +285,10 @@ public struct URLSessionFirehoseWebSocketFactory: FirehoseWebSocketSessionFactor
     // timeout after the request interval on some OS releases; current macOS does not do so.)
     config.timeoutIntervalForRequest = Self.idleTimeout
     self.delegate = delegate
-    self.session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
+    self.sessionBox = OwnedURLSessionBox(
+      session: URLSession(configuration: config, delegate: delegate, delegateQueue: nil),
+      ownsSession: true
+    )
     self.options = options
   }
 

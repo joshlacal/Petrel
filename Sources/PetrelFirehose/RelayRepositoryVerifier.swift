@@ -1,6 +1,7 @@
 import Crypto
 import Foundation
 import Petrel
+import PetrelCrypto
 import PetrelRepo
 
 public struct RelayVerifiedFullRepository: Sendable, Equatable {
@@ -449,24 +450,28 @@ public struct RelayRepositoryVerificationState: Sendable {
   }
 
   fileprivate static func mstDigest(_ blocks: [CID: Data]) -> String {
-    var input = Data()
+    var hasher = SHA256()
     for cid in blocks.keys.sorted(by: { $0.string < $1.string }) {
-      input.append(cid.bytes)
-      input.append(blocks[cid]!)
+      hasher.update(data: cid.bytes)
+      hasher.update(data: blocks[cid]!)
     }
-    return "sha256:\(hex(SHA256.hash(data: input)))"
+    return "sha256:\(hex(hasher.finalize()))"
   }
 }
 
 public enum RelayRepositoryDigest {
   public static func projection(_ records: [String: CID]) -> String {
-    var input = Data()
+    var hasher = SHA256()
+    let zeroByte: UInt8 = 0
     for path in records.keys.sorted() {
-      input.append(Data(path.utf8))
-      input.append(0)
-      input.append(records[path]!.bytes)
+      var mutable = path
+      mutable.withUTF8 { buf in
+        hasher.update(bufferPointer: UnsafeRawBufferPointer(buf))
+      }
+      withUnsafeBytes(of: zeroByte) { hasher.update(bufferPointer: $0) }
+      hasher.update(data: records[path]!.bytes)
     }
-    return "sha256:\(hex(SHA256.hash(data: input)))"
+    return "sha256:\(hex(hasher.finalize()))"
   }
 }
 
@@ -483,8 +488,10 @@ private func mapRepositoryError(_ error: Error) throws -> RelayVerifierError {
   return .invalidRepositoryCAR
 }
 
-private func hex<D: Sequence>(_ digest: D) -> String where D.Element == UInt8 {
-  digest.map { String(format: "%02x", $0) }.joined()
+private func hex(_ digest: SHA256Digest) -> String {
+  digest.withUnsafeBytes { raw in
+    Hex.encode(RawSpan(_unsafeBytes: raw))
+  }
 }
 
 private actor RelayCARDataSource: PublicRepositoryCARByteSource {

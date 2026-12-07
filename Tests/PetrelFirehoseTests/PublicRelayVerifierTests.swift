@@ -774,14 +774,12 @@ final class PublicRelayVerifierTests: XCTestCase {
     var depth64Bytes = [UInt8]()
     for _ in 0 ..< 64 { depth64Bytes.append(0x81) }
     depth64Bytes.append(0x00)
-    var depth64Reader = CanonicalRelayCBORReader(Data(depth64Bytes))
-    XCTAssertNoThrow(try depth64Reader.read())
+    XCTAssertNoThrow(try CanonicalRelayCBORReader.read(Data(depth64Bytes)))
 
     var depth65Bytes = [UInt8]()
     for _ in 0 ..< 65 { depth65Bytes.append(0x81) }
     depth65Bytes.append(0x00)
-    var depth65Reader = CanonicalRelayCBORReader(Data(depth65Bytes))
-    XCTAssertThrowsError(try depth65Reader.read()) {
+    XCTAssertThrowsError(try CanonicalRelayCBORReader.read(Data(depth65Bytes))) {
       XCTAssertEqual($0 as? RelayCBORReaderError, .invalid)
     }
     let attackFrameDepth65 = validHeader + Data(depth65Bytes)
@@ -794,15 +792,13 @@ final class PublicRelayVerifierTests: XCTestCase {
     var nodes10000 = [UInt8]()
     nodes10000.append(contentsOf: [0x99, 0x27, 0x0f]) // array(9999) in CBOR
     nodes10000.append(contentsOf: repeatElement(UInt8(0x00), count: 9999))
-    var reader10000 = CanonicalRelayCBORReader(Data(nodes10000))
-    XCTAssertNoThrow(try reader10000.read())
+    XCTAssertNoThrow(try CanonicalRelayCBORReader.read(Data(nodes10000)))
 
     // 1 root array node + 10,000 item nodes = 10,001 nodes (rejection boundary)
     var nodes10001 = [UInt8]()
     nodes10001.append(contentsOf: [0x99, 0x27, 0x10]) // array(10000) in CBOR
     nodes10001.append(contentsOf: repeatElement(UInt8(0x00), count: 10000))
-    var reader10001 = CanonicalRelayCBORReader(Data(nodes10001))
-    XCTAssertThrowsError(try reader10001.read()) {
+    XCTAssertThrowsError(try CanonicalRelayCBORReader.read(Data(nodes10001))) {
       XCTAssertEqual($0 as? RelayCBORReaderError, .invalid)
     }
     let attackFrameNodes10001 = validHeader + Data(nodes10001)

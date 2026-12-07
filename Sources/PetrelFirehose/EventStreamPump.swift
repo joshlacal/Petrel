@@ -102,13 +102,46 @@ final class EventStreamPumpHandle<Output: Sendable>: Sendable {
 /// one element, so a slow consumer slows the socket instead of filling a buffer. The pump owns
 /// reconnection with backoff, cursor resume, duplicate/regression checks, sequence-gap
 /// reporting and error-frame handling; the `decode` closure owns the wire format.
+/// Uniquely-owned lease on an active WebSocket session.
+/// Guarantees the socket is closed either via explicit `close()` (shielded against
+/// parent-task cancellation on OS 27+) or automatically on `deinit` if dropped.
+private struct ActiveWebSocketLease: ~Copyable, Sendable {
+  private var session: (any FirehoseWebSocketSession)?
+
+  init(_ session: any FirehoseWebSocketSession) {
+    self.session = session
+  }
+
+  var rawSession: any FirehoseWebSocketSession {
+    session!
+  }
+
+  consuming func close() async {
+    guard let s = session else { return }
+    session = nil
+    if #available(macOS 27, iOS 27, tvOS 27, *) {
+      await withTaskCancellationShield {
+        await s.close()
+      }
+    } else {
+      await s.close()
+    }
+  }
+
+  deinit {
+    if let s = session {
+      Task { await s.close() }
+    }
+  }
+}
+
 actor EventStreamPump<Output: Sendable> {
   private let configuration: EventStreamPumpConfiguration
   private let coordinator: EventStreamCursorCoordinator
   private let decode: @Sendable (Data) throws -> EventStreamStep<Output>
   private let makeGap: @Sendable (_ expected: Int64, _ received: Int64) -> Output
 
-  private var session: any FirehoseWebSocketSession?
+  private var sessionLease: ActiveWebSocketLease?
   /// Decoded frames not yet handed out. An entry without `output` is a skipped frame that
   /// only moves the cursor.
   private var pending: [(output: Output?, sequence: Int64?)] = []
@@ -134,13 +167,6 @@ actor EventStreamPump<Output: Sendable> {
     self.coordinator = coordinator
     self.decode = decode
     self.makeGap = makeGap
-  }
-
-  deinit {
-    // The consumer dropped the stream without cancelling: release the socket.
-    if let session {
-      Task { await session.close() }
-    }
   }
 
   /// The pull-based stream over this pump. The stream owns a handle whose release, when the
@@ -228,13 +254,13 @@ actor EventStreamPump<Output: Sendable> {
   }
 
   private func closeSession() async {
-    guard let current = session else { return }
-    session = nil
-    await current.close()
+    if let lease = sessionLease.take() {
+      await lease.close()
+    }
   }
 
   private func connectIfNeeded() async throws -> any FirehoseWebSocketSession {
-    if let session { return session }
+    if let session = sessionLease?.rawSession { return session }
     let persisted: Int64?
     do {
       persisted = try await configuration.cursorStorage.loadCursor()
@@ -250,11 +276,12 @@ actor EventStreamPump<Output: Sendable> {
     watermarkFrame = nil
     let url = Self.urlWithCursor(configuration.url, cursor: resume)
     let opened = try await configuration.sessionFactory.makeSession(url: url)
+    let lease = ActiveWebSocketLease(opened)
     if Task.isCancelled {
-      await opened.close()
+      await lease.close()
       throw CancellationError()
     }
-    session = opened
+    sessionLease = consume lease
     return opened
   }
 

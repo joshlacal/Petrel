@@ -462,7 +462,7 @@ final class SegmentBlockTests: XCTestCase {
     fileData.append(Data(repeating: 0xEE, count: 64))
 
     try withTempFile(data: fileData) { url in
-      let reader = try SegmentFileReader(fileURL: url)
+      var reader = try SegmentFileReader(fileURL: url)
       XCTAssertEqual(reader.blockCount, 2)
 
       let b1 = try XCTUnwrap(reader.nextBlock())
@@ -483,7 +483,7 @@ final class SegmentBlockTests: XCTestCase {
   func testSegmentFileReaderBadMagic() throws {
     let header = makeJSSHeader(magic: "bad0", footerOffset: 256)
     try withTempFile(data: header) { url in
-      XCTAssertThrowsError(try SegmentFileReader(fileURL: url)) { error in
+      XCTAssertThrowsError(_ = try SegmentFileReader(fileURL: url)) { error in
         XCTAssertEqual(error as? SegmentBlockError, .badMagic)
       }
     }
@@ -492,7 +492,7 @@ final class SegmentBlockTests: XCTestCase {
   func testSegmentFileReaderZeroChecksumNotSealed() throws {
     let header = makeJSSHeader(checksum: 0, footerOffset: 256)
     try withTempFile(data: header) { url in
-      XCTAssertThrowsError(try SegmentFileReader(fileURL: url)) { error in
+      XCTAssertThrowsError(_ = try SegmentFileReader(fileURL: url)) { error in
         XCTAssertEqual(error as? SegmentBlockError, .notSealed)
       }
     }
@@ -501,7 +501,7 @@ final class SegmentBlockTests: XCTestCase {
   func testSegmentFileReaderUnsupportedVersion() throws {
     let header = makeJSSHeader(version: 2, footerOffset: 256)
     try withTempFile(data: header) { url in
-      XCTAssertThrowsError(try SegmentFileReader(fileURL: url)) { error in
+      XCTAssertThrowsError(_ = try SegmentFileReader(fileURL: url)) { error in
         XCTAssertEqual(error as? SegmentBlockError, .unsupportedVersion(2))
       }
     }
@@ -510,7 +510,7 @@ final class SegmentBlockTests: XCTestCase {
   func testSegmentFileReaderTruncatedHeader() throws {
     let header = Data(repeating: 0x00, count: 128)
     try withTempFile(data: header) { url in
-      XCTAssertThrowsError(try SegmentFileReader(fileURL: url)) { error in
+      XCTAssertThrowsError(_ = try SegmentFileReader(fileURL: url)) { error in
         XCTAssertEqual(error as? SegmentBlockError, .truncated)
       }
     }
@@ -524,7 +524,7 @@ final class SegmentBlockTests: XCTestCase {
     fileData.append(Data(repeating: 0x00, count: 4))
 
     try withTempFile(data: fileData) { url in
-      let reader = try SegmentFileReader(fileURL: url)
+      var reader = try SegmentFileReader(fileURL: url)
       XCTAssertThrowsError(try reader.nextBlock()) { error in
         XCTAssertEqual(error as? SegmentBlockError, .truncated)
       }

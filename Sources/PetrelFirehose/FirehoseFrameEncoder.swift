@@ -42,10 +42,7 @@ public enum FirehoseFrameEncoder {
       entries.append(("prevData", try link(prevDataCID)))
     }
     return try frame(
-      header: OrderedCBORMap(entries: [
-        (key: "op", value: 1),
-        (key: "t", value: "#commit"),
-      ]),
+      headerBytes: Self.commitHeaderBytes,
       body: OrderedCBORMap(entries: entries)
     )
   }
@@ -63,10 +60,7 @@ public enum FirehoseFrameEncoder {
       )
     }
     return try frame(
-      header: OrderedCBORMap(entries: [
-        (key: "op", value: 1),
-        (key: "t", value: "#sync"),
-      ]),
+      headerBytes: Self.syncHeaderBytes,
       body: OrderedCBORMap(entries: [
         ("seq", seq),
         ("did", material.did),
@@ -91,10 +85,7 @@ public enum FirehoseFrameEncoder {
       entries.append(("handle", handle))
     }
     return try frame(
-      header: OrderedCBORMap(entries: [
-        (key: "op", value: 1),
-        (key: "t", value: "#identity"),
-      ]),
+      headerBytes: Self.identityHeaderBytes,
       body: OrderedCBORMap(entries: entries)
     )
   }
@@ -117,10 +108,7 @@ public enum FirehoseFrameEncoder {
       entries.append(("status", status.rawValue))
     }
     return try frame(
-      header: OrderedCBORMap(entries: [
-        (key: "op", value: 1),
-        (key: "t", value: "#account"),
-      ]),
+      headerBytes: Self.accountHeaderBytes,
       body: OrderedCBORMap(entries: entries)
     )
   }
@@ -131,10 +119,7 @@ public enum FirehoseFrameEncoder {
       entries.append(("message", message))
     }
     return try frame(
-      header: OrderedCBORMap(entries: [
-        (key: "op", value: 1),
-        (key: "t", value: "#info"),
-      ]),
+      headerBytes: Self.infoHeaderBytes,
       body: OrderedCBORMap(entries: entries)
     )
   }
@@ -145,9 +130,7 @@ public enum FirehoseFrameEncoder {
       entries.append(("message", message))
     }
     return try frame(
-      header: OrderedCBORMap(entries: [
-        (key: "op", value: -1),
-      ]),
+      headerBytes: Self.errorHeaderBytes,
       body: OrderedCBORMap(entries: entries)
     )
   }
@@ -210,13 +193,41 @@ public enum FirehoseFrameEncoder {
     }
   }
 
-  private static func frame(header: OrderedCBORMap, body: OrderedCBORMap) throws -> Data {
-    let headerBytes = try DAGCBOR.encodeValue(header)
+  // Pre-encoded canonical DAG-CBOR headers (length-sorted keys: "t" before "op").
+  // {"t": "#commit", "op": 1}
+  private static let commitHeaderBytes: [UInt8] = [
+    0xa2, 0x61, 0x74, 0x67, 0x23, 0x63, 0x6f, 0x6d, 0x6d, 0x69, 0x74, 0x62, 0x6f, 0x70, 0x01,
+  ]
+  // {"t": "#sync", "op": 1}
+  private static let syncHeaderBytes: [UInt8] = [
+    0xa2, 0x61, 0x74, 0x65, 0x23, 0x73, 0x79, 0x6e, 0x63, 0x62, 0x6f, 0x70, 0x01,
+  ]
+  // {"t": "#identity", "op": 1}
+  private static let identityHeaderBytes: [UInt8] = [
+    0xa2, 0x61, 0x74, 0x69, 0x23, 0x69, 0x64, 0x65, 0x6e, 0x74, 0x69, 0x74, 0x79, 0x62, 0x6f, 0x70, 0x01,
+  ]
+  // {"t": "#account", "op": 1}
+  private static let accountHeaderBytes: [UInt8] = [
+    0xa2, 0x61, 0x74, 0x68, 0x23, 0x61, 0x63, 0x63, 0x6f, 0x75, 0x6e, 0x74, 0x62, 0x6f, 0x70, 0x01,
+  ]
+  // {"t": "#info", "op": 1}
+  private static let infoHeaderBytes: [UInt8] = [
+    0xa2, 0x61, 0x74, 0x65, 0x23, 0x69, 0x6e, 0x66, 0x6f, 0x62, 0x6f, 0x70, 0x01,
+  ]
+  // {"op": -1}
+  private static let errorHeaderBytes: [UInt8] = [
+    0xa1, 0x62, 0x6f, 0x70, 0x20,
+  ]
+
+  private static func frame(headerBytes: borrowing [UInt8], body: OrderedCBORMap) throws -> Data {
     let bodyBytes = try DAGCBOR.encodeValue(body)
-    let frame = headerBytes + bodyBytes
-    guard frame.count <= FirehoseFrameLimits.maximumFrameBytes else {
-      throw FirehoseFrameEncoderError.frameTooLarge(frame.count)
+    let totalCount = headerBytes.count + bodyBytes.count
+    guard totalCount <= FirehoseFrameLimits.maximumFrameBytes else {
+      throw FirehoseFrameEncoderError.frameTooLarge(totalCount)
     }
-    return frame
+    var out = Data(capacity: totalCount)
+    out.append(contentsOf: headerBytes)
+    out.append(bodyBytes)
+    return out
   }
 }

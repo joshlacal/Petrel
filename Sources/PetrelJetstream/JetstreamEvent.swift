@@ -202,6 +202,74 @@ public struct JetstreamFilter: Sendable, Equatable {
         return true
     }
 
+    /// Zero-allocation filter evaluation directly over columnar `Span<UInt8>` slices
+    /// before materializing Swift `String` or `Data` fields.
+    func matchesColumnarSpan(rawKind: UInt8, did: Span<UInt8>, collection: Span<UInt8>) -> Bool {
+        let kind: JetstreamKind
+        switch rawKind {
+        case 1, 2, 3, 7: kind = .commit
+        case 4: kind = .identity
+        case 5: kind = .account
+        case 6: kind = .sync
+        default: return false
+        }
+        if !kinds.isEmpty, !kinds.contains(kind) {
+            return false
+        }
+        if !dids.isEmpty {
+            var didMatched = false
+            for candidate in dids {
+                if Self.utf8Equals(candidate, did) {
+                    didMatched = true
+                    break
+                }
+            }
+            if !didMatched { return false }
+        }
+        if kind == .commit, !collections.isEmpty {
+            var collMatched = false
+            for pattern in collections {
+                if Self.collectionMatchesSpan(pattern: pattern, collection: collection) {
+                    collMatched = true
+                    break
+                }
+            }
+            if !collMatched { return false }
+        }
+        return true
+    }
+
+    private static func utf8Equals(_ string: String, _ span: Span<UInt8>) -> Bool {
+        let utf8 = string.utf8
+        guard utf8.count == span.count else { return false }
+        var idx = 0
+        for b in utf8 {
+            if b != span[idx] { return false }
+            idx += 1
+        }
+        return true
+    }
+
+    private static func collectionMatchesSpan(pattern: String, collection: Span<UInt8>) -> Bool {
+        let utf8 = pattern.utf8
+        let count = utf8.count
+        if count >= 2 {
+            let lastIdx = utf8.index(before: utf8.endIndex)
+            let prevIdx = utf8.index(before: lastIdx)
+            if utf8[prevIdx] == 0x2e && utf8[lastIdx] == 0x2a { // ".*"
+                let prefixLen = count - 1 // keep trailing "."
+                guard collection.count >= prefixLen else { return false }
+                var idx = 0
+                for b in utf8[..<lastIdx] {
+                    if b != collection[idx] { return false }
+                    idx += 1
+                }
+                return true
+            }
+        }
+        return utf8Equals(pattern, collection)
+    }
+
     static func collectionMatches(pattern: String, collection: String) -> Bool {
         if pattern.hasSuffix(".*") {
             return collection.hasPrefix(pattern.dropLast(1)) // keep the trailing "."

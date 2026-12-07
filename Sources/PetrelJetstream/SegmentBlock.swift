@@ -171,61 +171,55 @@ enum SegmentBlockError: Error, Sendable, Equatable {
     case malformedEventPayload(seq: Int64, String)
 }
 
-/// Decodes columnar Jetstream v2 segment blocks.
-enum SegmentBlockDecoder {
-    private static let maxEventCount = 262_144
+/// Validated zero-copy columnar view over an uncompressed Jetstream v2 segment block.
+/// Enables filtering rows by `(seq, kind, did, collection)` directly on `Span<UInt8>`
+/// before materializing `String`s or copying CBOR `Data` payloads.
+struct SegmentBlockView: Sendable {
+    let data: Data
+    let eventCount: Int
+    private let collectionsBase: Int
+    private let didsBase: Int
+    private let rkeysBase: Int
+    private let revsBase: Int
+    private let payloadsBase: Int
 
-    /// Decompresses a standalone zstd frame and decodes its columnar events.
-    static func decodeFrame(_ frame: Data) throws -> [SegmentEvent] {
-        let uncompressed = try JetstreamZstd.decompress(
-            frame,
-            maxDecompressedSize: JetstreamZstd.maxSegmentBlockDecompressedBytes
-        )
-        return try decodeUncompressed(uncompressed)
-    }
-
-    /// Decodes uncompressed columnar block bytes.
-    static func decodeUncompressed(_ data: Data) throws -> [SegmentEvent] {
+    init(uncompressed data: Data) throws {
         guard data.count >= 4 else {
             throw SegmentBlockError.truncated
         }
-
-        let eventCount = Int(data.withUnsafeBytes { ptr in
+        let n = Int(data.withUnsafeBytes { ptr in
             UInt32(littleEndian: ptr.loadUnaligned(fromByteOffset: 0, as: UInt32.self))
         })
-
-        guard eventCount <= maxEventCount else {
-            throw SegmentBlockError.invalidHeader("event_count \(eventCount) exceeds maximum \(maxEventCount)")
+        guard n <= SegmentBlockDecoder.maxEventCount else {
+            throw SegmentBlockError.invalidHeader("event_count \(n) exceeds maximum \(SegmentBlockDecoder.maxEventCount)")
         }
-
-        if eventCount == 0 {
+        if n == 0 {
             guard data.count == 4 else {
                 throw SegmentBlockError.invalidHeader("trailing bytes after zero-event block")
             }
-            return []
+            self.data = data
+            self.eventCount = 0
+            self.collectionsBase = 4
+            self.didsBase = 4
+            self.rkeysBase = 4
+            self.revsBase = 4
+            self.payloadsBase = 4
+            return
         }
 
-        let fixedColumnsSize = 34 * eventCount
-        let fixedTotal = 4 + fixedColumnsSize
+        let fixedTotal = 4 + 34 * n
         guard data.count >= fixedTotal else {
             throw SegmentBlockError.truncated
         }
 
-        let n = eventCount
-        let base = 4
-
-        return try data.withUnsafeBytes { ptr in
-            let seqOffset = base
-            let witnessedOffset = seqOffset + 8 * n
-            let indexedOffset = witnessedOffset + 8 * n
-            let kindOffset = indexedOffset + 8 * n
-            let collectionLenOffset = kindOffset + 1 * n
-            let didLenOffset = collectionLenOffset + 1 * n
+        let bases: (Int, Int, Int, Int, Int) = try data.withUnsafeBytes { ptr in
+            let kindOffset = 4 + 24 * n
+            let collectionLenOffset = kindOffset + n
+            let didLenOffset = collectionLenOffset + n
             let rkeyLenOffset = didLenOffset + 2 * n
-            let revLenOffset = rkeyLenOffset + 1 * n
-            let eventLenOffset = revLenOffset + 1 * n
+            let revLenOffset = rkeyLenOffset + n
+            let eventLenOffset = revLenOffset + n
 
-            // Validate kinds and compute length sums
             var totalCollectionLen = 0
             var totalDidLen = 0
             var totalRkeyLen = 0
@@ -245,7 +239,6 @@ enum SegmentBlockDecoder {
                 guard (1 ... 7).contains(kind) else {
                     throw SegmentBlockError.invalidHeader("invalid event kind: \(kind)")
                 }
-
                 let collLen = Int(ptr.loadUnaligned(fromByteOffset: collectionLenOffset + i, as: UInt8.self))
                 let didLen = Int(UInt16(littleEndian: ptr.loadUnaligned(fromByteOffset: didLenOffset + 2 * i, as: UInt16.self)))
                 let rkeyLen = Int(ptr.loadUnaligned(fromByteOffset: rkeyLenOffset + i, as: UInt8.self))
@@ -272,109 +265,323 @@ enum SegmentBlockDecoder {
                 throw SegmentBlockError.invalidHeader("trailing bytes after var region: expected \(expectedTotal), got \(data.count)")
             }
 
-            var currentVarOffset = fixedTotal
-            let collectionsBase = currentVarOffset
-            currentVarOffset += totalCollectionLen
-            let didsBase = currentVarOffset
-            currentVarOffset += totalDidLen
-            let rkeysBase = currentVarOffset
-            currentVarOffset += totalRkeyLen
-            let revsBase = currentVarOffset
-            currentVarOffset += totalRevLen
-            let payloadsBase = currentVarOffset
+            let cBase = fixedTotal
+            let dBase = cBase + totalCollectionLen
+            let rBase = dBase + totalDidLen
+            let rvBase = rBase + totalRkeyLen
+            let pBase = rvBase + totalRevLen
+            return (cBase, dBase, rBase, rvBase, pBase)
+        }
 
-            var currentCollectionOffset = collectionsBase
-            var currentDidOffset = didsBase
-            var currentRkeyOffset = rkeysBase
-            var currentRevOffset = revsBase
-            var currentPayloadOffset = payloadsBase
+        self.data = data
+        self.eventCount = n
+        self.collectionsBase = bases.0
+        self.didsBase = bases.1
+        self.rkeysBase = bases.2
+        self.revsBase = bases.3
+        self.payloadsBase = bases.4
+    }
 
-            var events = [SegmentEvent]()
-            events.reserveCapacity(n)
+    /// Walks every columnar row without allocating `String`/`Data` unless `shouldMaterialize`
+    /// returns `true`. Calls `onRow` for each row (with `event == nil` when skipped).
+    func filterAndMaterialize(
+        shouldMaterialize: (_ seq: Int64, _ kind: UInt8, _ did: Span<UInt8>, _ collection: Span<UInt8>) -> Bool
+    ) -> [(seq: Int64, event: SegmentEvent?)] {
+        guard eventCount > 0 else { return [] }
+        let n = eventCount
+        return data.withUnsafeBytes { ptr in
+            let byteSpan = Span<UInt8>(_unsafeElements: ptr.bindMemory(to: UInt8.self))
+            let seqOffset = 4
+            let witnessedOffset = seqOffset + 8 * n
+            let indexedOffset = witnessedOffset + 8 * n
+            let kindOffset = indexedOffset + 8 * n
+            let collectionLenOffset = kindOffset + n
+            let didLenOffset = collectionLenOffset + n
+            let rkeyLenOffset = didLenOffset + 2 * n
+            let revLenOffset = rkeyLenOffset + n
+            let eventLenOffset = revLenOffset + n
+
+            var curColl = collectionsBase
+            var curDid = didsBase
+            var curRkey = rkeysBase
+            var curRev = revsBase
+            var curPayload = payloadsBase
+
+            var results: [(seq: Int64, event: SegmentEvent?)] = []
+            results.reserveCapacity(Swift.min(n, 256))
 
             for i in 0 ..< n {
-                let rawSeq = ptr.loadUnaligned(fromByteOffset: seqOffset + 8 * i, as: UInt64.self)
-                let seq = Int64(bitPattern: UInt64(littleEndian: rawSeq))
-
-                let rawWitnessed = ptr.loadUnaligned(fromByteOffset: witnessedOffset + 8 * i, as: UInt64.self)
-                let witnessedAtUS = Int64(bitPattern: UInt64(littleEndian: rawWitnessed))
-
-                let rawIndexed = ptr.loadUnaligned(fromByteOffset: indexedOffset + 8 * i, as: UInt64.self)
-                let indexedAtUS = Int64(bitPattern: UInt64(littleEndian: rawIndexed))
-
+                let seq = Int64(bitPattern: UInt64(littleEndian: ptr.loadUnaligned(fromByteOffset: seqOffset + 8 * i, as: UInt64.self)))
                 let kind = ptr.loadUnaligned(fromByteOffset: kindOffset + i, as: UInt8.self)
-
-                let collectionLen = Int(ptr.loadUnaligned(fromByteOffset: collectionLenOffset + i, as: UInt8.self))
+                let collLen = Int(ptr.loadUnaligned(fromByteOffset: collectionLenOffset + i, as: UInt8.self))
                 let didLen = Int(UInt16(littleEndian: ptr.loadUnaligned(fromByteOffset: didLenOffset + 2 * i, as: UInt16.self)))
                 let rkeyLen = Int(ptr.loadUnaligned(fromByteOffset: rkeyLenOffset + i, as: UInt8.self))
                 let revLen = Int(ptr.loadUnaligned(fromByteOffset: revLenOffset + i, as: UInt8.self))
-                let eventLen = Int(UInt32(littleEndian: ptr.loadUnaligned(fromByteOffset: eventLenOffset + 4 * i, as: UInt32.self)))
+                let evLen = Int(UInt32(littleEndian: ptr.loadUnaligned(fromByteOffset: eventLenOffset + 4 * i, as: UInt32.self)))
 
-                let collectionBytes = ptr.baseAddress!.advanced(by: currentCollectionOffset)
-                let collection = String(decoding: UnsafeRawBufferPointer(start: collectionBytes, count: collectionLen), as: UTF8.self)
-                currentCollectionOffset += collectionLen
+                let collSpan = byteSpan.extracting(curColl ..< (curColl + collLen))
+                let didSpan = byteSpan.extracting(curDid ..< (curDid + didLen))
 
-                let didBytes = ptr.baseAddress!.advanced(by: currentDidOffset)
-                let did = String(decoding: UnsafeRawBufferPointer(start: didBytes, count: didLen), as: UTF8.self)
-                currentDidOffset += didLen
-
-                let rkeyBytes = ptr.baseAddress!.advanced(by: currentRkeyOffset)
-                let rkey = String(decoding: UnsafeRawBufferPointer(start: rkeyBytes, count: rkeyLen), as: UTF8.self)
-                currentRkeyOffset += rkeyLen
-
-                let revBytes = ptr.baseAddress!.advanced(by: currentRevOffset)
-                let rev = String(decoding: UnsafeRawBufferPointer(start: revBytes, count: revLen), as: UTF8.self)
-                currentRevOffset += revLen
-
-                let payloadData: Data
-                if eventLen > 0 {
-                    let payloadBytes = ptr.baseAddress!.advanced(by: currentPayloadOffset)
-                    payloadData = Data(bytes: payloadBytes, count: eventLen)
-                    currentPayloadOffset += eventLen
+                if shouldMaterialize(seq, kind, didSpan, collSpan) {
+                    let witnessedAtUS = Int64(bitPattern: UInt64(littleEndian: ptr.loadUnaligned(fromByteOffset: witnessedOffset + 8 * i, as: UInt64.self)))
+                    let indexedAtUS = Int64(bitPattern: UInt64(littleEndian: ptr.loadUnaligned(fromByteOffset: indexedOffset + 8 * i, as: UInt64.self)))
+                    let collection = collSpan.withUnsafeBytes { String(decoding: $0, as: UTF8.self) }
+                    let did = didSpan.withUnsafeBytes { String(decoding: $0, as: UTF8.self) }
+                    let rkey = byteSpan.extracting(curRkey ..< (curRkey + rkeyLen)).withUnsafeBytes { String(decoding: $0, as: UTF8.self) }
+                    let rev = byteSpan.extracting(curRev ..< (curRev + revLen)).withUnsafeBytes { String(decoding: $0, as: UTF8.self) }
+                    let payloadData = evLen > 0
+                        ? byteSpan.extracting(curPayload ..< (curPayload + evLen)).withUnsafeBytes { Data($0) }
+                        : Data()
+                    results.append((
+                        seq: seq,
+                        event: SegmentEvent(
+                            seq: seq,
+                            witnessedAtUS: witnessedAtUS,
+                            indexedAtUS: indexedAtUS,
+                            kind: kind,
+                            collection: collection,
+                            did: did,
+                            rkey: rkey,
+                            rev: rev,
+                            payload: payloadData
+                        )
+                    ))
                 } else {
-                    payloadData = Data()
+                    results.append((seq: seq, event: nil))
                 }
 
-                events.append(
-                    SegmentEvent(
-                        seq: seq,
-                        witnessedAtUS: witnessedAtUS,
-                        indexedAtUS: indexedAtUS,
-                        kind: kind,
-                        collection: collection,
-                        did: did,
-                        rkey: rkey,
-                        rev: rev,
-                        payload: payloadData
-                    )
+                curColl += collLen
+                curDid += didLen
+                curRkey += rkeyLen
+                curRev += revLen
+                curPayload += evLen
+            }
+            return results
+        }
+    }
+
+    func materializeAll() -> [SegmentEvent] {
+        guard eventCount > 0 else { return [] }
+        let n = eventCount
+        return data.withUnsafeBytes { ptr in
+            let byteSpan = Span<UInt8>(_unsafeElements: ptr.bindMemory(to: UInt8.self))
+            let seqOffset = 4
+            let witnessedOffset = seqOffset + 8 * n
+            let indexedOffset = witnessedOffset + 8 * n
+            let kindOffset = indexedOffset + 8 * n
+            let collectionLenOffset = kindOffset + n
+            let didLenOffset = collectionLenOffset + n
+            let rkeyLenOffset = didLenOffset + 2 * n
+            let revLenOffset = rkeyLenOffset + n
+            let eventLenOffset = revLenOffset + n
+
+            var curColl = collectionsBase
+            var curDid = didsBase
+            var curRkey = rkeysBase
+            var curRev = revsBase
+            var curPayload = payloadsBase
+
+            var events = [SegmentEvent]()
+            events.reserveCapacity(n)
+            for i in 0 ..< n {
+                let seq = Int64(bitPattern: UInt64(littleEndian: ptr.loadUnaligned(fromByteOffset: seqOffset + 8 * i, as: UInt64.self)))
+                let witnessedAtUS = Int64(bitPattern: UInt64(littleEndian: ptr.loadUnaligned(fromByteOffset: witnessedOffset + 8 * i, as: UInt64.self)))
+                let indexedAtUS = Int64(bitPattern: UInt64(littleEndian: ptr.loadUnaligned(fromByteOffset: indexedOffset + 8 * i, as: UInt64.self)))
+                let kind = ptr.loadUnaligned(fromByteOffset: kindOffset + i, as: UInt8.self)
+                let collLen = Int(ptr.loadUnaligned(fromByteOffset: collectionLenOffset + i, as: UInt8.self))
+                let didLen = Int(UInt16(littleEndian: ptr.loadUnaligned(fromByteOffset: didLenOffset + 2 * i, as: UInt16.self)))
+                let rkeyLen = Int(ptr.loadUnaligned(fromByteOffset: rkeyLenOffset + i, as: UInt8.self))
+                let revLen = Int(ptr.loadUnaligned(fromByteOffset: revLenOffset + i, as: UInt8.self))
+                let evLen = Int(UInt32(littleEndian: ptr.loadUnaligned(fromByteOffset: eventLenOffset + 4 * i, as: UInt32.self)))
+
+                let collection = byteSpan.extracting(curColl ..< (curColl + collLen)).withUnsafeBytes { String(decoding: $0, as: UTF8.self) }
+                let did = byteSpan.extracting(curDid ..< (curDid + didLen)).withUnsafeBytes { String(decoding: $0, as: UTF8.self) }
+                let rkey = byteSpan.extracting(curRkey ..< (curRkey + rkeyLen)).withUnsafeBytes { String(decoding: $0, as: UTF8.self) }
+                let rev = byteSpan.extracting(curRev ..< (curRev + revLen)).withUnsafeBytes { String(decoding: $0, as: UTF8.self) }
+                let payloadData = evLen > 0
+                    ? byteSpan.extracting(curPayload ..< (curPayload + evLen)).withUnsafeBytes { Data($0) }
+                    : Data()
+
+                curColl += collLen
+                curDid += didLen
+                curRkey += rkeyLen
+                curRev += revLen
+                curPayload += evLen
+
+                events.append(SegmentEvent(
+                    seq: seq,
+                    witnessedAtUS: witnessedAtUS,
+                    indexedAtUS: indexedAtUS,
+                    kind: kind,
+                    collection: collection,
+                    did: did,
+                    rkey: rkey,
+                    rev: rev,
+                    payload: payloadData
+                ))
+            }
+            return events
+        }
+    }
+
+    struct RowIterator: IteratorProtocol {
+        private let view: SegmentBlockView
+        private var index = 0
+        private var curColl: Int
+        private var curDid: Int
+        private var curRkey: Int
+        private var curRev: Int
+        private var curPayload: Int
+
+        init(_ view: SegmentBlockView) {
+            self.view = view
+            self.curColl = view.collectionsBase
+            self.curDid = view.didsBase
+            self.curRkey = view.rkeysBase
+            self.curRev = view.revsBase
+            self.curPayload = view.payloadsBase
+        }
+
+        mutating func next() -> SegmentEvent? {
+            guard index < view.eventCount else { return nil }
+            let i = index
+            index += 1
+            let n = view.eventCount
+            return view.data.withUnsafeBytes { ptr in
+                let byteSpan = Span<UInt8>(_unsafeElements: ptr.bindMemory(to: UInt8.self))
+                let seqOffset = 4
+                let witnessedOffset = seqOffset + 8 * n
+                let indexedOffset = witnessedOffset + 8 * n
+                let kindOffset = indexedOffset + 8 * n
+                let collectionLenOffset = kindOffset + n
+                let didLenOffset = collectionLenOffset + n
+                let rkeyLenOffset = didLenOffset + 2 * n
+                let revLenOffset = rkeyLenOffset + n
+                let eventLenOffset = revLenOffset + n
+
+                let seq = Int64(bitPattern: UInt64(littleEndian: ptr.loadUnaligned(fromByteOffset: seqOffset + 8 * i, as: UInt64.self)))
+                let witnessedAtUS = Int64(bitPattern: UInt64(littleEndian: ptr.loadUnaligned(fromByteOffset: witnessedOffset + 8 * i, as: UInt64.self)))
+                let indexedAtUS = Int64(bitPattern: UInt64(littleEndian: ptr.loadUnaligned(fromByteOffset: indexedOffset + 8 * i, as: UInt64.self)))
+                let kind = ptr.loadUnaligned(fromByteOffset: kindOffset + i, as: UInt8.self)
+                let collLen = Int(ptr.loadUnaligned(fromByteOffset: collectionLenOffset + i, as: UInt8.self))
+                let didLen = Int(UInt16(littleEndian: ptr.loadUnaligned(fromByteOffset: didLenOffset + 2 * i, as: UInt16.self)))
+                let rkeyLen = Int(ptr.loadUnaligned(fromByteOffset: rkeyLenOffset + i, as: UInt8.self))
+                let revLen = Int(ptr.loadUnaligned(fromByteOffset: revLenOffset + i, as: UInt8.self))
+                let evLen = Int(UInt32(littleEndian: ptr.loadUnaligned(fromByteOffset: eventLenOffset + 4 * i, as: UInt32.self)))
+
+                let collection = byteSpan.extracting(curColl ..< (curColl + collLen)).withUnsafeBytes { String(decoding: $0, as: UTF8.self) }
+                let did = byteSpan.extracting(curDid ..< (curDid + didLen)).withUnsafeBytes { String(decoding: $0, as: UTF8.self) }
+                let rkey = byteSpan.extracting(curRkey ..< (curRkey + rkeyLen)).withUnsafeBytes { String(decoding: $0, as: UTF8.self) }
+                let rev = byteSpan.extracting(curRev ..< (curRev + revLen)).withUnsafeBytes { String(decoding: $0, as: UTF8.self) }
+                let payloadData = evLen > 0
+                    ? byteSpan.extracting(curPayload ..< (curPayload + evLen)).withUnsafeBytes { Data($0) }
+                    : Data()
+
+                curColl += collLen
+                curDid += didLen
+                curRkey += rkeyLen
+                curRev += revLen
+                curPayload += evLen
+
+                return SegmentEvent(
+                    seq: seq,
+                    witnessedAtUS: witnessedAtUS,
+                    indexedAtUS: indexedAtUS,
+                    kind: kind,
+                    collection: collection,
+                    did: did,
+                    rkey: rkey,
+                    rev: rev,
+                    payload: payloadData
                 )
             }
+        }
+    }
+}
 
-            return events
+@available(macOS 27, iOS 27, tvOS 27, *)
+extension SegmentBlockView: Sequence, Iterable {
+    typealias Element = SegmentEvent
+    typealias Iterator = RowIterator
+    typealias BorrowingIterator = BorrowingIteratorAdapter<RowIterator>
+
+    func makeIterator() -> RowIterator {
+        RowIterator(self)
+    }
+}
+
+/// Decodes columnar Jetstream v2 segment blocks.
+enum SegmentBlockDecoder {
+    fileprivate static let maxEventCount = 262_144
+
+    /// Decompresses a standalone zstd frame and decodes its columnar events.
+    static func decodeFrame(_ frame: Data) throws -> [SegmentEvent] {
+        let uncompressed = try JetstreamZstd.decompress(
+            frame.bytes,
+            maxDecompressedSize: JetstreamZstd.maxSegmentBlockDecompressedBytes
+        )
+        return try decodeUncompressed(uncompressed)
+    }
+
+    static func decodeFrameView(_ frame: RawSpan) throws -> SegmentBlockView {
+        let uncompressed = try JetstreamZstd.decompress(
+            frame,
+            maxDecompressedSize: JetstreamZstd.maxSegmentBlockDecompressedBytes
+        )
+        return try SegmentBlockView(uncompressed: uncompressed)
+    }
+
+    /// Decodes uncompressed columnar block bytes.
+    static func decodeUncompressed(_ data: Data) throws -> [SegmentEvent] {
+        try SegmentBlockView(uncompressed: data).materializeAll()
+    }
+}
+
+/// Uniquely-owned `FileHandle` wrapper closed deterministically on `deinit`.
+private struct OwnedFileHandle: ~Copyable, ~Sendable {
+    let handle: FileHandle
+    private var closed = false
+
+    init(forReadingFrom url: URL) throws {
+        handle = try FileHandle(forReadingFrom: url)
+    }
+
+    mutating func close() {
+        guard !closed else { return }
+        closed = true
+        try? handle.close()
+    }
+
+    deinit {
+        if !closed {
+            try? handle.close()
         }
     }
 }
 
 /// Sequential `.jss` archive segment file reader.
-final class SegmentFileReader: @unchecked Sendable {
+/// Noncopyable RAII type owning its `FileHandle` and a reusable `ZstdDecompressionContext`
+/// across all blocks in the segment (eliminating per-block 128 KB `ZSTD_DCtx` allocation
+/// and manual error-path `close()` calls).
+struct SegmentFileReader: ~Copyable, ~Sendable {
     private static let maxBlocksPerSegment = 1_048_576
 
     let blockCount: Int
-    private let fileHandle: FileHandle
+    private var file: OwnedFileHandle
+    private var zstdContext: ZstdDecompressionContext
     private let footerOffset: UInt64
     private var currentOffset: UInt64 = 256
     private var blocksRead: Int = 0
     private var isClosed: Bool = false
-    private let lock = NSLock()
 
     init(fileURL: URL, expectedChecksum: String? = nil) throws {
-        let handle = try FileHandle(forReadingFrom: fileURL)
+        let ownedFile = try OwnedFileHandle(forReadingFrom: fileURL)
+        let handle = ownedFile.handle
         let fileSize: UInt64
         do {
             fileSize = try handle.seekToEnd()
             try handle.seek(toOffset: 0)
         } catch {
-            try? handle.close()
             throw SegmentBlockError.truncated
         }
 
@@ -382,12 +589,10 @@ final class SegmentFileReader: @unchecked Sendable {
               let header = try handle.read(upToCount: 256),
               header.count == 256
         else {
-            try? handle.close()
             throw SegmentBlockError.truncated
         }
 
         guard header[0] == 0x6A, header[1] == 0x73, header[2] == 0x73, header[3] == 0x30 else {
-            try? handle.close()
             throw SegmentBlockError.badMagic
         }
 
@@ -395,7 +600,6 @@ final class SegmentFileReader: @unchecked Sendable {
             UInt64(littleEndian: ptr.loadUnaligned(fromByteOffset: 4, as: UInt64.self))
         }
         guard checksum != 0 else {
-            try? handle.close()
             throw SegmentBlockError.notSealed
         }
 
@@ -403,7 +607,6 @@ final class SegmentFileReader: @unchecked Sendable {
             UInt16(littleEndian: ptr.loadUnaligned(fromByteOffset: 12, as: UInt16.self))
         }
         guard version == 1 else {
-            try? handle.close()
             throw SegmentBlockError.unsupportedVersion(version)
         }
 
@@ -411,10 +614,9 @@ final class SegmentFileReader: @unchecked Sendable {
             UInt32(littleEndian: ptr.loadUnaligned(fromByteOffset: 14, as: UInt32.self))
         }
         guard Int(blockCountU32) <= Self.maxBlocksPerSegment else {
-            try? handle.close()
             throw SegmentBlockError.invalidHeader("block_count \(blockCountU32) exceeds maximum")
         }
-        blockCount = Int(blockCountU32)
+        let parsedBlockCount = Int(blockCountU32)
 
         let minSeq = header.withUnsafeBytes { ptr in
             UInt64(littleEndian: ptr.loadUnaligned(fromByteOffset: 26, as: UInt64.self))
@@ -423,7 +625,6 @@ final class SegmentFileReader: @unchecked Sendable {
             UInt64(littleEndian: ptr.loadUnaligned(fromByteOffset: 34, as: UInt64.self))
         }
         if blockCountU32 > 0, minSeq > maxSeq {
-            try? handle.close()
             throw SegmentBlockError.invalidHeader("header min_seq \(minSeq) > max_seq \(maxSeq)")
         }
 
@@ -431,26 +632,23 @@ final class SegmentFileReader: @unchecked Sendable {
             UInt64(littleEndian: ptr.loadUnaligned(fromByteOffset: 58, as: UInt64.self))
         }
         guard footerOffset >= 256, footerOffset <= fileSize else {
-            try? handle.close()
             throw SegmentBlockError.invalidHeader("footer_offset \(footerOffset) out of bounds for file size \(fileSize)")
         }
 
         if let expectedChecksum {
-            do {
-                try Self.verifyChecksum(
-                    expectedChecksum,
-                    headerChecksum: checksum,
-                    handle: handle,
-                    fileSize: fileSize
-                )
-                try handle.seek(toOffset: 256)
-            } catch {
-                try? handle.close()
-                throw error
-            }
+            try Self.verifyChecksum(
+                expectedChecksum,
+                headerChecksum: checksum,
+                handle: handle,
+                fileSize: fileSize
+            )
+            try handle.seek(toOffset: 256)
         }
 
-        fileHandle = handle
+        let ctx = try ZstdDecompressionContext()
+        self.blockCount = parsedBlockCount
+        self.zstdContext = ctx
+        self.file = ownedFile
         self.footerOffset = footerOffset
     }
 
@@ -481,6 +679,22 @@ final class SegmentFileReader: @unchecked Sendable {
         return lower
     }
 
+    private static let hexDigits: [UInt8] = Array("0123456789abcdef".utf8)
+
+    private static func hexString(_ bytes: UnsafeRawBufferPointer) -> String {
+        let table = Self.hexDigits
+        return String(unsafeUninitializedCapacity: bytes.count * 2) { buf in
+            var out = MutableSpan<UInt8>(_unsafeElements: buf)
+            var idx = 0
+            for b in bytes {
+                out[idx] = table[Int(b >> 4)]
+                out[idx + 1] = table[Int(b & 0x0f)]
+                idx += 2
+            }
+            return idx
+        }
+    }
+
     private static func verifyChecksum(
         _ rawExpected: String,
         headerChecksum: UInt64,
@@ -492,7 +706,8 @@ final class SegmentFileReader: @unchecked Sendable {
             throw SegmentBlockError.invalidHeader("invalid segment checksum format")
         }
         if expected.count == 16 {
-            let actualHex = String(format: "%016llx", headerChecksum)
+            var bigEndian = headerChecksum.bigEndian
+            let actualHex = withUnsafeBytes(of: &bigEndian) { Self.hexString($0) }
             guard actualHex == expected else {
                 throw SegmentBlockError.checksumMismatch(expected: expected, actual: actualHex)
             }
@@ -509,22 +724,15 @@ final class SegmentFileReader: @unchecked Sendable {
             hasher.update(data: chunk)
             remaining -= UInt64(chunk.count)
         }
-        let actualHex = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        let actualHex = hasher.finalize().withUnsafeBytes { Self.hexString($0) }
         guard actualHex == expected else {
             throw SegmentBlockError.checksumMismatch(expected: expected, actual: actualHex)
         }
     }
 
-    deinit {
-        close()
-    }
-
-    /// Reads and decodes the next zstd-compressed block frame from the file.
-    /// Returns `nil` when the reader reaches `footer_offset`.
-    func nextBlock() throws -> [SegmentEvent]? {
-        lock.lock()
-        defer { lock.unlock() }
-
+    /// Reads and decompresses the next columnar block as a validated zero-copy `SegmentBlockView`,
+    /// reusing this reader's `ZstdDecompressionContext`.
+    mutating func nextBlockView() throws -> SegmentBlockView? {
         if isClosed {
             return nil
         }
@@ -541,8 +749,8 @@ final class SegmentFileReader: @unchecked Sendable {
             throw SegmentBlockError.truncated
         }
 
-        try fileHandle.seek(toOffset: current)
-        guard let prefixData = try fileHandle.read(upToCount: 8), prefixData.count == 8 else {
+        try file.handle.seek(toOffset: current)
+        guard let prefixData = try file.handle.read(upToCount: 8), prefixData.count == 8 else {
             throw SegmentBlockError.truncated
         }
 
@@ -564,7 +772,7 @@ final class SegmentFileReader: @unchecked Sendable {
         if frameByteCount == 0 {
             frameData = Data()
         } else {
-            guard let readBytes = try fileHandle.read(upToCount: frameByteCount),
+            guard let readBytes = try file.handle.read(upToCount: frameByteCount),
                   readBytes.count == frameByteCount
             else {
                 throw SegmentBlockError.truncated
@@ -577,16 +785,23 @@ final class SegmentFileReader: @unchecked Sendable {
         if currentOffset == footerOffset, blocksRead != blockCount {
             throw SegmentBlockError.invalidHeader("reached footer_offset after \(blocksRead) blocks, expected \(blockCount)")
         }
-        return try SegmentBlockDecoder.decodeFrame(frameData)
+        let uncompressed = try zstdContext.decompress(
+            frameData,
+            maxDecompressedSize: JetstreamZstd.maxSegmentBlockDecompressedBytes
+        )
+        return try SegmentBlockView(uncompressed: uncompressed)
     }
 
-    func close() {
-        lock.lock()
-        defer { lock.unlock() }
+    /// Reads and decodes the next zstd-compressed block frame from the file.
+    /// Returns `nil` when the reader reaches `footer_offset`.
+    mutating func nextBlock() throws -> [SegmentEvent]? {
+        try nextBlockView()?.materializeAll()
+    }
 
+    mutating func close() {
         if !isClosed {
             isClosed = true
-            try? fileHandle.close()
+            file.close()
         }
     }
 }

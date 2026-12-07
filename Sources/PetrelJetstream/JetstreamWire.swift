@@ -23,32 +23,17 @@ enum JetstreamWire {
   private static let payloadTypePrefix = "network.bsky.jetstream.subscribeEvents#"
 
   static func decodeFrame(_ data: Data) throws -> JetstreamWireFrame {
-    let root: [String: Any]
-    do {
-      guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-        throw JetstreamWireError.malformedFrame("frame is not a JSON object")
-      }
-      root = obj
-    } catch let error as JetstreamWireError {
-      throw error
-    } catch {
-      throw JetstreamWireError.malformedFrame("invalid JSON: \(error)")
-    }
+    try decodeFrame(data.bytes)
+  }
 
-    switch root["$type"] as? String {
-    case "message":
-      guard let payload = root["payload"] as? [String: Any] else {
-        throw JetstreamWireError.malformedFrame("message frame without payload object")
-      }
-      return decodePayload(payload)
-    case "error":
-      guard let name = root["error"] as? String else {
-        throw JetstreamWireError.malformedFrame("error frame without error name")
-      }
-      return .error(name: name, message: root["message"] as? String)
-    default:
-      // Unknown envelope $type: additive framing change; skip.
-      return .skipped(type: root["$type"] as? String, seq: nil)
+  /// Zero-copy `RawSpan` frame decoder: scans JSON directly over UTF-8 bytes and slices
+  /// nested `"record"` / `"identity"` / `"account"` / `"sync"` JSON payloads verbatim
+  /// without building Objective-C `JSONSerialization` trees or re-serializing records.
+  static func decodeFrame(_ raw: RawSpan) throws -> JetstreamWireFrame {
+    try raw.withUnsafeBytes { buf in
+      let bytes = Span<UInt8>(_unsafeElements: buf.bindMemory(to: UInt8.self))
+      var scanner = JetstreamJSONScanner()
+      return try scanner.decodeV2Frame(from: bytes)
     }
   }
 
@@ -58,129 +43,15 @@ enum JetstreamWire {
   /// That API has no sequence numbers; its cursor is `time_us`. Events are therefore surfaced
   /// with `seq == timeUS`, so cursor handling is the same for both dialects.
   static func decodeLegacyFrame(_ data: Data) throws -> JetstreamWireFrame {
-    let root: [String: Any]
-    do {
-      guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-        throw JetstreamWireError.malformedFrame("frame is not a JSON object")
-      }
-      root = obj
-    } catch let error as JetstreamWireError {
-      throw error
-    } catch {
-      throw JetstreamWireError.malformedFrame("invalid JSON: \(error)")
-    }
-
-    let kind = root["kind"] as? String
-    let timeUS = positiveInteger(root["time_us"])
-    guard let did = root["did"] as? String, let timeUS, let kind else {
-      return .undecodable(type: kind, seq: timeUS, reason: "event without did, time_us or kind")
-    }
-
-    switch kind {
-    case "commit":
-      guard let commit = root["commit"] as? [String: Any] else {
-        return .undecodable(type: kind, seq: timeUS, reason: "commit event without a commit object")
-      }
-      switch decodeCommitBody(commit, seq: timeUS, did: did, timeUS: timeUS) {
-      case let .success(event): return .message(.commit(event))
-      case let .failure(failure): return .undecodable(type: kind, seq: timeUS, reason: failure.reason)
-      }
-    case "identity":
-      return .message(.identity(JetstreamIdentityEvent(
-        seq: timeUS, did: did, timeUS: timeUS,
-        identity: decodeDetail(ComAtprotoSyncSubscribeRepos.Identity.self, root["identity"])
-      )))
-    case "account":
-      return .message(.account(JetstreamAccountEvent(
-        seq: timeUS, did: did, timeUS: timeUS,
-        account: decodeDetail(ComAtprotoSyncSubscribeRepos.Account.self, root["account"])
-      )))
-    default:
-      // Unknown kind: additive change; skip.
-      return .skipped(type: kind, seq: timeUS)
-    }
+    try decodeLegacyFrame(data.bytes)
   }
 
-  private static func decodePayload(_ payload: [String: Any]) -> JetstreamWireFrame {
-    let rawSeq = positiveInteger(payload["seq"])
-    guard let type = payload["$type"] as? String else {
-      return .undecodable(type: nil, seq: rawSeq, reason: "payload without $type")
+  static func decodeLegacyFrame(_ raw: RawSpan) throws -> JetstreamWireFrame {
+    try raw.withUnsafeBytes { buf in
+      let bytes = Span<UInt8>(_unsafeElements: buf.bindMemory(to: UInt8.self))
+      var scanner = JetstreamJSONScanner()
+      return try scanner.decodeLegacyFrame(from: bytes)
     }
-    guard type.hasPrefix(payloadTypePrefix) else {
-      return .skipped(type: type, seq: rawSeq)
-    }
-    let name = String(type.dropFirst(payloadTypePrefix.count))
-    func undecodable(_ reason: String) -> JetstreamWireFrame {
-      .undecodable(type: name, seq: rawSeq, reason: reason)
-    }
-    let envelopeFailure = "payload without a valid seq, did or time"
-    switch name {
-    case "commit":
-      guard let (seq, did, timeUS) = envelope(payload) else { return undecodable(envelopeFailure) }
-      switch decodeCommitBody(payload, seq: seq, did: did, timeUS: timeUS) {
-      case let .success(event): return .message(.commit(event))
-      case let .failure(failure): return undecodable(failure.reason)
-      }
-    case "identity":
-      guard let (seq, did, timeUS) = envelope(payload) else { return undecodable(envelopeFailure) }
-      return .message(.identity(JetstreamIdentityEvent(
-        seq: seq, did: did, timeUS: timeUS,
-        identity: decodeDetail(ComAtprotoSyncSubscribeRepos.Identity.self, payload["identity"])
-      )))
-    case "account":
-      guard let (seq, did, timeUS) = envelope(payload) else { return undecodable(envelopeFailure) }
-      return .message(.account(JetstreamAccountEvent(
-        seq: seq, did: did, timeUS: timeUS,
-        account: decodeDetail(ComAtprotoSyncSubscribeRepos.Account.self, payload["account"])
-      )))
-    case "sync":
-      guard let (seq, did, timeUS) = envelope(payload) else { return undecodable(envelopeFailure) }
-      return .message(.sync(JetstreamSyncEvent(
-        seq: seq, did: did, timeUS: timeUS,
-        sync: decodeDetail(ComAtprotoSyncSubscribeRepos.Sync.self, payload["sync"])
-      )))
-    case "info":
-      guard let infoName = payload["name"] as? String else { return undecodable("info without name") }
-      return .message(.info(JetstreamInfoEvent(name: infoName, message: payload["message"] as? String)))
-    default:
-      return .skipped(type: name, seq: rawSeq)
-    }
-  }
-
-  struct CommitBodyFailure: Error {
-    let reason: String
-  }
-
-  private static func decodeCommitBody(
-    _ payload: [String: Any], seq: Int64, did: String, timeUS: Int64
-  ) -> Result<JetstreamCommitEvent, CommitBodyFailure> {
-    guard let rev = payload["rev"] as? String else { return .failure(.init(reason: "commit without rev")) }
-    guard let operationRaw = payload["operation"] as? String,
-          let operation = RelayRepoAction(rawValue: operationRaw)
-    else { return .failure(.init(reason: "commit without a valid operation")) }
-    guard let collection = payload["collection"] as? String else {
-      return .failure(.init(reason: "commit without collection"))
-    }
-    guard let rkey = payload["rkey"] as? String else { return .failure(.init(reason: "commit without rkey")) }
-
-    var recordJSON: Data?
-    if let record = payload["record"], JSONSerialization.isValidJSONObject(record) {
-      recordJSON = try? JSONSerialization.data(withJSONObject: record)
-    }
-    return .success(JetstreamCommitEvent(
-      seq: seq, did: did, timeUS: timeUS, rev: rev, operation: operation,
-      collection: collection, rkey: rkey, cid: payload["cid"] as? String,
-      recordJSON: recordJSON
-    ))
-  }
-
-  private static func envelope(_ payload: [String: Any]) -> (seq: Int64, did: String, timeUS: Int64)? {
-    guard let seq = positiveInteger(payload["seq"]),
-          let did = payload["did"] as? String,
-          let time = payload["time"] as? String,
-          let timeUS = microseconds(fromRFC3339: time)
-    else { return nil }
-    return (seq, did, timeUS)
   }
 
   /// `value` as a sequence number or timestamp: a JSON integer in `1 ... 2^53 - 1`. Fractions,
@@ -198,38 +69,935 @@ enum JetstreamWire {
     return integer
   }
 
-  private static func decodeDetail<T: Decodable>(_ type: T.Type, _ value: Any?) -> T? {
-    guard let value, JSONSerialization.isValidJSONObject(value),
-          let data = try? JSONSerialization.data(withJSONObject: value)
-    else { return nil }
-    return try? JSONCoders.decode(type, from: data)
+  /// Zero-allocation ASCII RFC 3339 timestamp parser preserving microsecond precision.
+  static func microseconds(fromRFC3339 string: String) -> Int64? {
+    var mutable = string
+    return mutable.withUTF8 { buf in
+      microseconds(fromRFC3339: Span<UInt8>(_unsafeElements: buf))
+    }
   }
 
-  /// NSISO8601DateFormatter is documented thread-safe.
-  private nonisolated(unsafe) static let wholeSecondFormatter: ISO8601DateFormatter = {
-    let formatter = ISO8601DateFormatter()
-    formatter.formatOptions = [.withInternetDateTime]
-    return formatter
-  }()
+  static func microseconds(fromRFC3339 bytes: Span<UInt8>) -> Int64? {
+    // Minimum RFC 3339: YYYY-MM-DDTHH:MM:SSZ (20 bytes)
+    let count = bytes.count
+    guard count >= 20 else { return nil }
 
-  /// Parse an RFC3339 timestamp preserving microsecond precision.
-  /// `ISO8601DateFormatter` truncates to milliseconds, so the fractional
-  /// digits are extracted manually.
-  static func microseconds(fromRFC3339 string: String) -> Int64? {
-    guard let dotIndex = string.firstIndex(of: ".") else {
-      guard let date = wholeSecondFormatter.date(from: string) else { return nil }
-      return Int64((date.timeIntervalSince1970).rounded()) * 1_000_000
+    @inline(__always)
+    func digit(_ index: Int) -> Int? {
+      let b = bytes[index]
+      guard b >= 0x30 && b <= 0x39 else { return nil }
+      return Int(b - 0x30)
     }
-    var fractionEnd = string.index(after: dotIndex)
-    while fractionEnd < string.endIndex, string[fractionEnd].isNumber {
-      fractionEnd = string.index(after: fractionEnd)
+
+    @inline(__always)
+    func twoDigits(_ start: Int) -> Int? {
+      guard let d0 = digit(start), let d1 = digit(start + 1) else { return nil }
+      return d0 * 10 + d1
     }
-    let withoutFraction = String(string[..<dotIndex]) + String(string[fractionEnd...])
-    guard let date = wholeSecondFormatter.date(from: withoutFraction) else { return nil }
-    let digits = string[string.index(after: dotIndex)..<fractionEnd]
-    guard !digits.isEmpty else { return nil }
-    let padded = (digits + "000000").prefix(6)
-    guard let micros = Int64(padded) else { return nil }
-    return Int64((date.timeIntervalSince1970).rounded()) * 1_000_000 + micros
+
+    guard let y0 = digit(0), let y1 = digit(1), let y2 = digit(2), let y3 = digit(3),
+          bytes[4] == 0x2d, // '-'
+          let month = twoDigits(5),
+          bytes[7] == 0x2d, // '-'
+          let day = twoDigits(8),
+          bytes[10] == 0x54 || bytes[10] == 0x74 || bytes[10] == 0x20, // 'T' | 't' | ' '
+          let hour = twoDigits(11),
+          bytes[13] == 0x3a, // ':'
+          let minute = twoDigits(14),
+          bytes[16] == 0x3a, // ':'
+          let second = twoDigits(17)
+    else { return nil }
+
+    let year = y0 * 1000 + y1 * 100 + y2 * 10 + y3
+    guard month >= 1 && month <= 12,
+          hour >= 0 && hour <= 23,
+          minute >= 0 && minute <= 59,
+          second >= 0 && second <= 60
+    else { return nil }
+
+    let isLeap = (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
+    let maxDay: Int
+    switch month {
+    case 1, 3, 5, 7, 8, 10, 12: maxDay = 31
+    case 4, 6, 9, 11: maxDay = 30
+    case 2: maxDay = isLeap ? 29 : 28
+    default: return nil
+    }
+    guard day >= 1 && day <= maxDay else { return nil }
+
+    var idx = 19
+    var micros: Int64 = 0
+    if idx < count && bytes[idx] == 0x2e { // '.'
+      idx += 1
+      let fracStart = idx
+      var scale: Int64 = 100_000
+      while idx < count, let d = digit(idx) {
+        if scale > 0 {
+          micros += Int64(d) * scale
+          scale /= 10
+        }
+        idx += 1
+      }
+      guard idx > fracStart else { return nil }
+    }
+
+    guard idx < count else { return nil }
+    let tzOffsetSeconds: Int64
+    let tzByte = bytes[idx]
+    if tzByte == 0x5a || tzByte == 0x7a { // 'Z' | 'z'
+      guard idx + 1 == count else { return nil }
+      tzOffsetSeconds = 0
+    } else if tzByte == 0x2b || tzByte == 0x2d { // '+' | '-'
+      guard idx + 6 == count,
+            let tzHour = twoDigits(idx + 1),
+            bytes[idx + 3] == 0x3a,
+            let tzMin = twoDigits(idx + 4),
+            tzHour <= 23, tzMin <= 59
+      else { return nil }
+      let absOffset = Int64(tzHour * 3600 + tzMin * 60)
+      tzOffsetSeconds = tzByte == 0x2b ? absOffset : -absOffset
+    } else {
+      return nil
+    }
+
+    // Howard Hinnant's civil-to-days algorithm (days since 1970-01-01).
+    let y = Int64(year) - (month <= 2 ? 1 : 0)
+    let era = (y >= 0 ? y : y - 399) / 400
+    let yoe = y - era * 400
+    let doy = Int64((153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1)
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+    let days = era * 146_097 + doe - 719_468
+
+    let totalSeconds = days * 86_400 + Int64(hour) * 3600 + Int64(minute) * 60 + Int64(second) - tzOffsetSeconds
+    let (baseMicros, mulOverflow) = totalSeconds.multipliedReportingOverflow(by: 1_000_000)
+    guard !mulOverflow else { return nil }
+    let (result, addOverflow) = baseMicros.addingReportingOverflow(micros)
+    guard !addOverflow else { return nil }
+    return result
+  }
+
+  fileprivate static func decodeDetail<T: Decodable>(_ type: T.Type, from slice: Span<UInt8>) -> T? {
+    let data = slice.withUnsafeBytes { Data($0) }
+    return try? JSONCoders.decode(type, from: data)
+  }
+}
+
+// MARK: - Zero-Copy RFC 8259 Jetstream JSON Scanner
+
+private struct JetstreamJSONScanner: ~Copyable, ~Sendable {
+  private static let maxDepth = 128
+  private static let payloadTypePrefixBytes: [UInt8] = Array("network.bsky.jetstream.subscribeEvents#".utf8)
+  private static let maxSafeInteger: Int64 = 9_007_199_254_740_991
+
+  private var offset = 0
+
+  private enum ValueKind {
+    case object
+    case array
+    case string
+    case number
+    case bool
+    case null
+  }
+
+  mutating func decodeV2Frame(from bytes: Span<UInt8>) throws -> JetstreamWireFrame {
+    skipWhitespace(bytes)
+    guard offset < bytes.count else {
+      throw JetstreamWireError.malformedFrame("empty JSON input")
+    }
+    guard bytes[offset] == 0x7b /* '{' */ else {
+      // Validate that it is at least valid JSON or report malformed
+      _ = try scanValue(bytes, depth: 0)
+      skipWhitespace(bytes)
+      guard offset == bytes.count else {
+        throw JetstreamWireError.malformedFrame("trailing tokens after JSON value")
+      }
+      throw JetstreamWireError.malformedFrame("frame is not a JSON object")
+    }
+
+    var envelopeType: String?
+    var errorName: String?
+    var errorMessage: String?
+    var payloadRange: Range<Int>?
+    var payloadWasObject = false
+
+    offset += 1 // '{'
+    skipWhitespace(bytes)
+    if offset < bytes.count && bytes[offset] == 0x7d {
+      offset += 1
+    } else {
+      while true {
+        skipWhitespace(bytes)
+        guard offset < bytes.count && bytes[offset] == 0x22 else {
+          throw JetstreamWireError.malformedFrame("expected object key string")
+        }
+        let keySpan = try scanStringRange(bytes)
+        skipWhitespace(bytes)
+        guard offset < bytes.count && bytes[offset] == 0x3a else {
+          throw JetstreamWireError.malformedFrame("expected ':' after object key")
+        }
+        offset += 1
+        skipWhitespace(bytes)
+
+        if keyEquals(bytes, keySpan, "$type") {
+          let (range, kind) = try scanValue(bytes, depth: 1)
+          envelopeType = kind == .string ? try decodeString(bytes, range: range) : nil
+        } else if keyEquals(bytes, keySpan, "payload") {
+          let (range, kind) = try scanValue(bytes, depth: 1)
+          payloadRange = range
+          payloadWasObject = (kind == .object)
+        } else if keyEquals(bytes, keySpan, "error") {
+          let (range, kind) = try scanValue(bytes, depth: 1)
+          errorName = kind == .string ? try decodeString(bytes, range: range) : nil
+        } else if keyEquals(bytes, keySpan, "message") {
+          let (range, kind) = try scanValue(bytes, depth: 1)
+          errorMessage = kind == .string ? try decodeString(bytes, range: range) : nil
+        } else {
+          _ = try scanValue(bytes, depth: 1)
+        }
+
+        skipWhitespace(bytes)
+        guard offset < bytes.count else {
+          throw JetstreamWireError.malformedFrame("unterminated JSON object")
+        }
+        if bytes[offset] == 0x2c {
+          offset += 1
+          continue
+        } else if bytes[offset] == 0x7d {
+          offset += 1
+          break
+        } else {
+          throw JetstreamWireError.malformedFrame("expected ',' or '}' in JSON object")
+        }
+      }
+    }
+    skipWhitespace(bytes)
+    guard offset == bytes.count else {
+      throw JetstreamWireError.malformedFrame("trailing bytes after JSON object")
+    }
+
+    switch envelopeType {
+    case "message":
+      guard payloadWasObject, let payloadRange else {
+        throw JetstreamWireError.malformedFrame("message frame without payload object")
+      }
+      let payloadSlice = bytes.extracting(payloadRange)
+      var sub = JetstreamJSONScanner()
+      return try sub.decodeV2Payload(from: payloadSlice)
+    case "error":
+      guard let errorName else {
+        throw JetstreamWireError.malformedFrame("error frame without error name")
+      }
+      return .error(name: errorName, message: errorMessage)
+    default:
+      return .skipped(type: envelopeType, seq: nil)
+    }
+  }
+
+  private mutating func decodeV2Payload(from bytes: Span<UInt8>) throws -> JetstreamWireFrame {
+    var payloadType: String?
+    var seq: Int64?
+    var did: String?
+    var timeUS: Int64?
+    var rev: String?
+    var operationRaw: String?
+    var collection: String?
+    var rkey: String?
+    var cid: String?
+    var recordRange: Range<Int>?
+    var identityRange: Range<Int>?
+    var accountRange: Range<Int>?
+    var syncRange: Range<Int>?
+    var infoName: String?
+    var infoMessage: String?
+
+    offset = 1 // skip leading '{'
+    skipWhitespace(bytes)
+    if offset < bytes.count && bytes[offset] == 0x7d {
+      offset += 1
+    } else {
+      while true {
+        skipWhitespace(bytes)
+        let keySpan = try scanStringRange(bytes)
+        skipWhitespace(bytes)
+        offset += 1 // ':'
+        skipWhitespace(bytes)
+
+        if keyEquals(bytes, keySpan, "$type") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          payloadType = k == .string ? try decodeString(bytes, range: r) : nil
+        } else if keyEquals(bytes, keySpan, "seq") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          seq = k == .number ? parsePositiveSafeInt(bytes, range: r) : nil
+        } else if keyEquals(bytes, keySpan, "did") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          did = k == .string ? try decodeString(bytes, range: r) : nil
+        } else if keyEquals(bytes, keySpan, "time") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          if k == .string {
+            let s = try decodeString(bytes, range: r)
+            timeUS = JetstreamWire.microseconds(fromRFC3339: s)
+          } else {
+            timeUS = nil
+          }
+        } else if keyEquals(bytes, keySpan, "rev") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          rev = k == .string ? try decodeString(bytes, range: r) : nil
+        } else if keyEquals(bytes, keySpan, "operation") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          operationRaw = k == .string ? try decodeString(bytes, range: r) : nil
+        } else if keyEquals(bytes, keySpan, "collection") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          collection = k == .string ? try decodeString(bytes, range: r) : nil
+        } else if keyEquals(bytes, keySpan, "rkey") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          rkey = k == .string ? try decodeString(bytes, range: r) : nil
+        } else if keyEquals(bytes, keySpan, "cid") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          cid = k == .string ? try decodeString(bytes, range: r) : nil
+        } else if keyEquals(bytes, keySpan, "record") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          recordRange = (k == .object || k == .array) ? r : nil
+        } else if keyEquals(bytes, keySpan, "identity") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          identityRange = (k == .object || k == .array) ? r : nil
+        } else if keyEquals(bytes, keySpan, "account") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          accountRange = (k == .object || k == .array) ? r : nil
+        } else if keyEquals(bytes, keySpan, "sync") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          syncRange = (k == .object || k == .array) ? r : nil
+        } else if keyEquals(bytes, keySpan, "name") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          infoName = k == .string ? try decodeString(bytes, range: r) : nil
+        } else if keyEquals(bytes, keySpan, "message") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          infoMessage = k == .string ? try decodeString(bytes, range: r) : nil
+        } else {
+          _ = try scanValue(bytes, depth: 1)
+        }
+
+        skipWhitespace(bytes)
+        if bytes[offset] == 0x2c {
+          offset += 1
+        } else {
+          offset += 1 // '}'
+          break
+        }
+      }
+    }
+
+    guard let payloadType else {
+      return .undecodable(type: nil, seq: seq, reason: "payload without $type")
+    }
+    let prefix = "network.bsky.jetstream.subscribeEvents#"
+    guard payloadType.hasPrefix(prefix) else {
+      return .skipped(type: payloadType, seq: seq)
+    }
+    let name = String(payloadType.dropFirst(prefix.count))
+    let envelopeFailure = "payload without a valid seq, did or time"
+
+    switch name {
+    case "commit":
+      guard let seq, let did, let timeUS else {
+        return .undecodable(type: name, seq: seq, reason: envelopeFailure)
+      }
+      guard let rev else {
+        return .undecodable(type: name, seq: seq, reason: "commit without rev")
+      }
+      guard let operationRaw, let operation = RelayRepoAction(rawValue: operationRaw) else {
+        return .undecodable(type: name, seq: seq, reason: "commit without a valid operation")
+      }
+      guard let collection else {
+        return .undecodable(type: name, seq: seq, reason: "commit without collection")
+      }
+      guard let rkey else {
+        return .undecodable(type: name, seq: seq, reason: "commit without rkey")
+      }
+      let recordJSON = recordRange.map { r in bytes.extracting(r).withUnsafeBytes { Data($0) } }
+      return .message(.commit(JetstreamCommitEvent(
+        seq: seq, did: did, timeUS: timeUS, rev: rev, operation: operation,
+        collection: collection, rkey: rkey, cid: cid, recordJSON: recordJSON
+      )))
+    case "identity":
+      guard let seq, let did, let timeUS else {
+        return .undecodable(type: name, seq: seq, reason: envelopeFailure)
+      }
+      let detail = identityRange.flatMap { JetstreamWire.decodeDetail(ComAtprotoSyncSubscribeRepos.Identity.self, from: bytes.extracting($0)) }
+      return .message(.identity(JetstreamIdentityEvent(seq: seq, did: did, timeUS: timeUS, identity: detail)))
+    case "account":
+      guard let seq, let did, let timeUS else {
+        return .undecodable(type: name, seq: seq, reason: envelopeFailure)
+      }
+      let detail = accountRange.flatMap { JetstreamWire.decodeDetail(ComAtprotoSyncSubscribeRepos.Account.self, from: bytes.extracting($0)) }
+      return .message(.account(JetstreamAccountEvent(seq: seq, did: did, timeUS: timeUS, account: detail)))
+    case "sync":
+      guard let seq, let did, let timeUS else {
+        return .undecodable(type: name, seq: seq, reason: envelopeFailure)
+      }
+      let detail = syncRange.flatMap { JetstreamWire.decodeDetail(ComAtprotoSyncSubscribeRepos.Sync.self, from: bytes.extracting($0)) }
+      return .message(.sync(JetstreamSyncEvent(seq: seq, did: did, timeUS: timeUS, sync: detail)))
+    case "info":
+      guard let infoName else {
+        return .undecodable(type: name, seq: seq, reason: "info without name")
+      }
+      return .message(.info(JetstreamInfoEvent(name: infoName, message: infoMessage)))
+    default:
+      return .skipped(type: name, seq: seq)
+    }
+  }
+
+  mutating func decodeLegacyFrame(from bytes: Span<UInt8>) throws -> JetstreamWireFrame {
+    skipWhitespace(bytes)
+    guard offset < bytes.count else {
+      throw JetstreamWireError.malformedFrame("empty JSON input")
+    }
+    guard bytes[offset] == 0x7b /* '{' */ else {
+      _ = try scanValue(bytes, depth: 0)
+      skipWhitespace(bytes)
+      guard offset == bytes.count else {
+        throw JetstreamWireError.malformedFrame("trailing tokens after JSON value")
+      }
+      throw JetstreamWireError.malformedFrame("frame is not a JSON object")
+    }
+
+    var kind: String?
+    var did: String?
+    var timeUS: Int64?
+    var commitRange: Range<Int>?
+    var commitWasObject = false
+    var identityRange: Range<Int>?
+    var accountRange: Range<Int>?
+
+    offset += 1
+    skipWhitespace(bytes)
+    if offset < bytes.count && bytes[offset] == 0x7d {
+      offset += 1
+    } else {
+      while true {
+        skipWhitespace(bytes)
+        guard offset < bytes.count && bytes[offset] == 0x22 else {
+          throw JetstreamWireError.malformedFrame("expected object key string")
+        }
+        let keySpan = try scanStringRange(bytes)
+        skipWhitespace(bytes)
+        guard offset < bytes.count && bytes[offset] == 0x3a else {
+          throw JetstreamWireError.malformedFrame("expected ':' after object key")
+        }
+        offset += 1
+        skipWhitespace(bytes)
+
+        if keyEquals(bytes, keySpan, "kind") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          kind = k == .string ? try decodeString(bytes, range: r) : nil
+        } else if keyEquals(bytes, keySpan, "did") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          did = k == .string ? try decodeString(bytes, range: r) : nil
+        } else if keyEquals(bytes, keySpan, "time_us") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          timeUS = k == .number ? parsePositiveSafeInt(bytes, range: r) : nil
+        } else if keyEquals(bytes, keySpan, "commit") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          commitRange = r
+          commitWasObject = (k == .object)
+        } else if keyEquals(bytes, keySpan, "identity") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          identityRange = (k == .object || k == .array) ? r : nil
+        } else if keyEquals(bytes, keySpan, "account") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          accountRange = (k == .object || k == .array) ? r : nil
+        } else {
+          _ = try scanValue(bytes, depth: 1)
+        }
+
+        skipWhitespace(bytes)
+        guard offset < bytes.count else {
+          throw JetstreamWireError.malformedFrame("unterminated JSON object")
+        }
+        if bytes[offset] == 0x2c {
+          offset += 1
+          continue
+        } else if bytes[offset] == 0x7d {
+          offset += 1
+          break
+        } else {
+          throw JetstreamWireError.malformedFrame("expected ',' or '}' in JSON object")
+        }
+      }
+    }
+    skipWhitespace(bytes)
+    guard offset == bytes.count else {
+      throw JetstreamWireError.malformedFrame("trailing bytes after JSON object")
+    }
+
+    guard let did, let timeUS, let kind else {
+      return .undecodable(type: kind, seq: timeUS, reason: "event without did, time_us or kind")
+    }
+
+    switch kind {
+    case "commit":
+      guard commitWasObject, let commitRange else {
+        return .undecodable(type: kind, seq: timeUS, reason: "commit event without a commit object")
+      }
+      var sub = JetstreamJSONScanner()
+      return try sub.decodeLegacyCommitObject(from: bytes.extracting(commitRange), did: did, timeUS: timeUS)
+    case "identity":
+      let detail = identityRange.flatMap { JetstreamWire.decodeDetail(ComAtprotoSyncSubscribeRepos.Identity.self, from: bytes.extracting($0)) }
+      return .message(.identity(JetstreamIdentityEvent(seq: timeUS, did: did, timeUS: timeUS, identity: detail)))
+    case "account":
+      let detail = accountRange.flatMap { JetstreamWire.decodeDetail(ComAtprotoSyncSubscribeRepos.Account.self, from: bytes.extracting($0)) }
+      return .message(.account(JetstreamAccountEvent(seq: timeUS, did: did, timeUS: timeUS, account: detail)))
+    default:
+      return .skipped(type: kind, seq: timeUS)
+    }
+  }
+
+  private mutating func decodeLegacyCommitObject(
+    from bytes: Span<UInt8>,
+    did: String,
+    timeUS: Int64
+  ) throws -> JetstreamWireFrame {
+    var rev: String?
+    var operationRaw: String?
+    var collection: String?
+    var rkey: String?
+    var cid: String?
+    var recordRange: Range<Int>?
+
+    offset = 1 // skip '{'
+    skipWhitespace(bytes)
+    if offset < bytes.count && bytes[offset] == 0x7d {
+      offset += 1
+    } else {
+      while true {
+        skipWhitespace(bytes)
+        let keySpan = try scanStringRange(bytes)
+        skipWhitespace(bytes)
+        offset += 1 // ':'
+        skipWhitespace(bytes)
+
+        if keyEquals(bytes, keySpan, "rev") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          rev = k == .string ? try decodeString(bytes, range: r) : nil
+        } else if keyEquals(bytes, keySpan, "operation") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          operationRaw = k == .string ? try decodeString(bytes, range: r) : nil
+        } else if keyEquals(bytes, keySpan, "collection") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          collection = k == .string ? try decodeString(bytes, range: r) : nil
+        } else if keyEquals(bytes, keySpan, "rkey") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          rkey = k == .string ? try decodeString(bytes, range: r) : nil
+        } else if keyEquals(bytes, keySpan, "cid") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          cid = k == .string ? try decodeString(bytes, range: r) : nil
+        } else if keyEquals(bytes, keySpan, "record") {
+          let (r, k) = try scanValue(bytes, depth: 1)
+          recordRange = (k == .object || k == .array) ? r : nil
+        } else {
+          _ = try scanValue(bytes, depth: 1)
+        }
+
+        skipWhitespace(bytes)
+        if bytes[offset] == 0x2c {
+          offset += 1
+        } else {
+          offset += 1
+          break
+        }
+      }
+    }
+
+    guard let rev else {
+      return .undecodable(type: "commit", seq: timeUS, reason: "commit without rev")
+    }
+    guard let operationRaw, let operation = RelayRepoAction(rawValue: operationRaw) else {
+      return .undecodable(type: "commit", seq: timeUS, reason: "commit without a valid operation")
+    }
+    guard let collection else {
+      return .undecodable(type: "commit", seq: timeUS, reason: "commit without collection")
+    }
+    guard let rkey else {
+      return .undecodable(type: "commit", seq: timeUS, reason: "commit without rkey")
+    }
+    let recordJSON = recordRange.map { r in bytes.extracting(r).withUnsafeBytes { Data($0) } }
+    return .message(.commit(JetstreamCommitEvent(
+      seq: timeUS, did: did, timeUS: timeUS, rev: rev, operation: operation,
+      collection: collection, rkey: rkey, cid: cid, recordJSON: recordJSON
+    )))
+  }
+
+  // MARK: - Primitives
+
+  @inline(__always)
+  private mutating func skipWhitespace(_ bytes: Span<UInt8>) {
+    while offset < bytes.count {
+      let b = bytes[offset]
+      if b == 0x20 || b == 0x09 || b == 0x0a || b == 0x0d {
+        offset += 1
+      } else {
+        break
+      }
+    }
+  }
+
+  private mutating func scanValue(_ bytes: Span<UInt8>, depth: Int) throws -> (Range<Int>, ValueKind) {
+    guard depth <= Self.maxDepth else {
+      throw JetstreamWireError.malformedFrame("JSON nesting depth exceeded")
+    }
+    guard offset < bytes.count else {
+      throw JetstreamWireError.malformedFrame("unexpected end of JSON")
+    }
+    let start = offset
+    let b = bytes[offset]
+    switch b {
+    case 0x7b: // '{'
+      offset += 1
+      skipWhitespace(bytes)
+      if offset < bytes.count && bytes[offset] == 0x7d {
+        offset += 1
+        return (start ..< offset, .object)
+      }
+      while true {
+        skipWhitespace(bytes)
+        guard offset < bytes.count && bytes[offset] == 0x22 else {
+          throw JetstreamWireError.malformedFrame("expected object key string")
+        }
+        _ = try scanStringRange(bytes)
+        skipWhitespace(bytes)
+        guard offset < bytes.count && bytes[offset] == 0x3a else {
+          throw JetstreamWireError.malformedFrame("expected ':' in JSON object")
+        }
+        offset += 1
+        skipWhitespace(bytes)
+        _ = try scanValue(bytes, depth: depth + 1)
+        skipWhitespace(bytes)
+        guard offset < bytes.count else {
+          throw JetstreamWireError.malformedFrame("unterminated JSON object")
+        }
+        if bytes[offset] == 0x2c {
+          offset += 1
+        } else if bytes[offset] == 0x7d {
+          offset += 1
+          return (start ..< offset, .object)
+        } else {
+          throw JetstreamWireError.malformedFrame("expected ',' or '}' in JSON object")
+        }
+      }
+    case 0x5b: // '['
+      offset += 1
+      skipWhitespace(bytes)
+      if offset < bytes.count && bytes[offset] == 0x5d {
+        offset += 1
+        return (start ..< offset, .array)
+      }
+      while true {
+        skipWhitespace(bytes)
+        _ = try scanValue(bytes, depth: depth + 1)
+        skipWhitespace(bytes)
+        guard offset < bytes.count else {
+          throw JetstreamWireError.malformedFrame("unterminated JSON array")
+        }
+        if bytes[offset] == 0x2c {
+          offset += 1
+        } else if bytes[offset] == 0x5d {
+          offset += 1
+          return (start ..< offset, .array)
+        } else {
+          throw JetstreamWireError.malformedFrame("expected ',' or ']' in JSON array")
+        }
+      }
+    case 0x22: // '"'
+      let r = try scanStringRange(bytes)
+      return (r, .string)
+    case 0x74: // 't' -> true
+      guard offset + 4 <= bytes.count,
+            bytes[offset + 1] == 0x72, bytes[offset + 2] == 0x75, bytes[offset + 3] == 0x65 else {
+        throw JetstreamWireError.malformedFrame("invalid literal")
+      }
+      offset += 4
+      return (start ..< offset, .bool)
+    case 0x66: // 'f' -> false
+      guard offset + 5 <= bytes.count,
+            bytes[offset + 1] == 0x61, bytes[offset + 2] == 0x6c,
+            bytes[offset + 3] == 0x73, bytes[offset + 4] == 0x65 else {
+        throw JetstreamWireError.malformedFrame("invalid literal")
+      }
+      offset += 5
+      return (start ..< offset, .bool)
+    case 0x6e: // 'n' -> null
+      guard offset + 4 <= bytes.count,
+            bytes[offset + 1] == 0x75, bytes[offset + 2] == 0x6c, bytes[offset + 3] == 0x6c else {
+        throw JetstreamWireError.malformedFrame("invalid literal")
+      }
+      offset += 4
+      return (start ..< offset, .null)
+    case 0x2d, 0x30 ... 0x39:
+      try scanNumber(bytes)
+      return (start ..< offset, .number)
+    default:
+      throw JetstreamWireError.malformedFrame("unexpected byte \(b)")
+    }
+  }
+
+  /// Scans a JSON string starting at `"`, validating escapes and UTF-8. Returns range including quotes.
+  private mutating func scanStringRange(_ bytes: Span<UInt8>) throws -> Range<Int> {
+    let start = offset
+    guard offset < bytes.count && bytes[offset] == 0x22 else {
+      throw JetstreamWireError.malformedFrame("expected '\"'")
+    }
+    offset += 1
+    while offset < bytes.count {
+      let b = bytes[offset]
+      if b == 0x22 {
+        offset += 1
+        return start ..< offset
+      }
+      if b == 0x5c { // '\\'
+        offset += 1
+        guard offset < bytes.count else {
+          throw JetstreamWireError.malformedFrame("unterminated escape")
+        }
+        let esc = bytes[offset]
+        offset += 1
+        switch esc {
+        case 0x22, 0x5c, 0x2f, 0x62, 0x66, 0x6e, 0x72, 0x74:
+          continue
+        case 0x75: // 'u'
+          guard offset + 4 <= bytes.count else {
+            throw JetstreamWireError.malformedFrame("truncated unicode escape")
+          }
+          for i in 0 ..< 4 {
+            let h = bytes[offset + i]
+            let isHex = (h >= 0x30 && h <= 0x39) || (h >= 0x41 && h <= 0x46) || (h >= 0x61 && h <= 0x66)
+            guard isHex else {
+              throw JetstreamWireError.malformedFrame("invalid hex digit in unicode escape")
+            }
+          }
+          offset += 4
+        default:
+          throw JetstreamWireError.malformedFrame("invalid JSON escape")
+        }
+      } else if b < 0x20 {
+        throw JetstreamWireError.malformedFrame("unescaped control character in JSON string")
+      } else if b < 0x80 {
+        offset += 1
+      } else {
+        // Validate multi-byte UTF-8 sequence inline.
+        if b >= 0xc2 && b <= 0xdf {
+          guard offset + 1 < bytes.count, (bytes[offset + 1] & 0xc0) == 0x80 else {
+            throw JetstreamWireError.malformedFrame("invalid UTF-8")
+          }
+          offset += 2
+        } else if b >= 0xe0 && b <= 0xef {
+          guard offset + 2 < bytes.count else {
+            throw JetstreamWireError.malformedFrame("invalid UTF-8")
+          }
+          let b1 = bytes[offset + 1]
+          let b2 = bytes[offset + 2]
+          guard (b1 & 0xc0) == 0x80, (b2 & 0xc0) == 0x80,
+                !(b == 0xe0 && b1 < 0xa0), !(b == 0xed && b1 >= 0xa0) else {
+            throw JetstreamWireError.malformedFrame("invalid UTF-8")
+          }
+          offset += 3
+        } else if b >= 0xf0 && b <= 0xf4 {
+          guard offset + 3 < bytes.count else {
+            throw JetstreamWireError.malformedFrame("invalid UTF-8")
+          }
+          let b1 = bytes[offset + 1]
+          let b2 = bytes[offset + 2]
+          let b3 = bytes[offset + 3]
+          guard (b1 & 0xc0) == 0x80, (b2 & 0xc0) == 0x80, (b3 & 0xc0) == 0x80,
+                !(b == 0xf0 && b1 < 0x90), !(b == 0xf4 && b1 >= 0x90) else {
+            throw JetstreamWireError.malformedFrame("invalid UTF-8")
+          }
+          offset += 4
+        } else {
+          throw JetstreamWireError.malformedFrame("invalid UTF-8")
+        }
+      }
+    }
+    throw JetstreamWireError.malformedFrame("unterminated JSON string")
+  }
+
+  private mutating func scanNumber(_ bytes: Span<UInt8>) throws {
+    if offset < bytes.count && bytes[offset] == 0x2d {
+      offset += 1
+    }
+    guard offset < bytes.count else {
+      throw JetstreamWireError.malformedFrame("invalid number")
+    }
+    if bytes[offset] == 0x30 {
+      offset += 1
+    } else if bytes[offset] >= 0x31 && bytes[offset] <= 0x39 {
+      offset += 1
+      while offset < bytes.count && bytes[offset] >= 0x30 && bytes[offset] <= 0x39 {
+        offset += 1
+      }
+    } else {
+      throw JetstreamWireError.malformedFrame("invalid number")
+    }
+    if offset < bytes.count && bytes[offset] == 0x2e {
+      offset += 1
+      let fracStart = offset
+      while offset < bytes.count && bytes[offset] >= 0x30 && bytes[offset] <= 0x39 {
+        offset += 1
+      }
+      guard offset > fracStart else {
+        throw JetstreamWireError.malformedFrame("invalid number fraction")
+      }
+    }
+    if offset < bytes.count && (bytes[offset] == 0x65 || bytes[offset] == 0x45) {
+      offset += 1
+      if offset < bytes.count && (bytes[offset] == 0x2b || bytes[offset] == 0x2d) {
+        offset += 1
+      }
+      let expStart = offset
+      while offset < bytes.count && bytes[offset] >= 0x30 && bytes[offset] <= 0x39 {
+        offset += 1
+      }
+      guard offset > expStart else {
+        throw JetstreamWireError.malformedFrame("invalid number exponent")
+      }
+    }
+  }
+
+  /// Fast unescaped ASCII key comparison with fallback for escaped keys (e.g. `\u0024type`).
+  private func keyEquals(_ bytes: Span<UInt8>, _ quotedRange: Range<Int>, _ literal: StaticString) -> Bool {
+    let innerStart = quotedRange.lowerBound + 1
+    let innerEnd = quotedRange.upperBound - 1
+    let innerLen = innerEnd - innerStart
+    var hasEscape = false
+    for i in innerStart ..< innerEnd {
+      if bytes[i] == 0x5c {
+        hasEscape = true
+        break
+      }
+    }
+    if !hasEscape {
+      guard innerLen == literal.utf8CodeUnitCount else { return false }
+      return literal.withUTF8Buffer { litBuf in
+        for i in 0 ..< innerLen {
+          if bytes[innerStart + i] != litBuf[i] { return false }
+        }
+        return true
+      }
+    }
+    guard let decoded = try? decodeString(bytes, range: quotedRange) else { return false }
+    return literal.withUTF8Buffer { litBuf in
+      decoded.utf8.elementsEqual(litBuf)
+    }
+  }
+
+  private func decodeString(_ bytes: Span<UInt8>, range: Range<Int>) throws -> String {
+    let innerStart = range.lowerBound + 1
+    let innerEnd = range.upperBound - 1
+    var hasEscape = false
+    for i in innerStart ..< innerEnd {
+      if bytes[i] == 0x5c {
+        hasEscape = true
+        break
+      }
+    }
+    if !hasEscape {
+      return bytes.extracting(innerStart ..< innerEnd).withUnsafeBytes {
+        String(decoding: $0, as: UTF8.self)
+      }
+    }
+    // Unescape JSON string with full surrogate-pair support.
+    var out: [UInt8] = []
+    out.reserveCapacity(innerEnd - innerStart)
+    var i = innerStart
+    while i < innerEnd {
+      let b = bytes[i]
+      if b != 0x5c {
+        out.append(b)
+        i += 1
+        continue
+      }
+      i += 1
+      let esc = bytes[i]
+      i += 1
+      switch esc {
+      case 0x22: out.append(0x22)
+      case 0x5c: out.append(0x5c)
+      case 0x2f: out.append(0x2f)
+      case 0x62: out.append(0x08)
+      case 0x66: out.append(0x0c)
+      case 0x6e: out.append(0x0a)
+      case 0x72: out.append(0x0d)
+      case 0x74: out.append(0x09)
+      case 0x75:
+        let codeUnit = parseHex4(bytes, at: i)
+        i += 4
+        if (0xd800 ... 0xdbff).contains(codeUnit) {
+          guard i + 6 <= innerEnd, bytes[i] == 0x5c, bytes[i + 1] == 0x75 else {
+            throw JetstreamWireError.malformedFrame("unpaired high surrogate")
+          }
+          let low = parseHex4(bytes, at: i + 2)
+          guard (0xdc00 ... 0xdfff).contains(low) else {
+            throw JetstreamWireError.malformedFrame("invalid low surrogate")
+          }
+          i += 6
+          let scalarValue = 0x10000 + ((UInt32(codeUnit) - 0xd800) << 10) + (UInt32(low) - 0xdc00)
+          if let scalar = UnicodeScalar(scalarValue) {
+            for u in scalar.utf8 { out.append(u) }
+          }
+        } else if (0xdc00 ... 0xdfff).contains(codeUnit) {
+          throw JetstreamWireError.malformedFrame("unpaired low surrogate")
+        } else if let scalar = UnicodeScalar(UInt32(codeUnit)) {
+          for u in scalar.utf8 { out.append(u) }
+        }
+      default:
+        throw JetstreamWireError.malformedFrame("invalid escape")
+      }
+    }
+    return String(decoding: out, as: UTF8.self)
+  }
+
+  private func parseHex4(_ bytes: Span<UInt8>, at start: Int) -> UInt16 {
+    var acc: UInt16 = 0
+    for k in 0 ..< 4 {
+      let b = bytes[start + k]
+      let v: UInt16
+      if b >= 0x30 && b <= 0x39 { v = UInt16(b - 0x30) }
+      else if b >= 0x41 && b <= 0x46 { v = UInt16(b - 0x41 + 10) }
+      else { v = UInt16(b - 0x61 + 10) }
+      acc = (acc << 4) | v
+    }
+    return acc
+  }
+
+  private func parsePositiveSafeInt(_ bytes: Span<UInt8>, range: Range<Int>) -> Int64? {
+    guard !range.isEmpty else { return nil }
+    if bytes[range.lowerBound] == 0x2d { return nil } // negative
+    var isPlainDigits = true
+    var acc: Int64 = 0
+    for i in range {
+      let b = bytes[i]
+      if b >= 0x30 && b <= 0x39 {
+        let digit = Int64(b - 0x30)
+        if acc > (Self.maxSafeInteger - digit) / 10 {
+          isPlainDigits = false
+          break
+        }
+        acc = acc * 10 + digit
+      } else {
+        isPlainDigits = false
+        break
+      }
+    }
+    if isPlainDigits {
+      return acc >= 1 ? acc : nil
+    }
+    // Fallback for valid JSON integer representations like `1.0` or `1e3`
+    let str = bytes.extracting(range).withUnsafeBytes { String(decoding: $0, as: UTF8.self) }
+    guard let double = Double(str),
+          double.isFinite, double >= 1, double <= 9_007_199_254_740_991,
+          double.rounded(.towardZero) == double
+    else { return nil }
+    let integer = Int64(double)
+    guard Double(integer) == double else { return nil }
+    return integer
   }
 }
