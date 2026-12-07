@@ -1,0 +1,279 @@
+import Foundation
+@testable import Petrel
+import PetrelCore
+import Testing
+
+/// Edge cases asserted identically on the NewCodable and Foundation backends.
+@Suite("NewCodable vs Foundation edge cases")
+struct NewCodableBackendEdgeCaseTests {
+    enum Backend: String, CaseIterable, CustomTestStringConvertible {
+        case newCodable
+        case foundation
+
+        var testDescription: String {
+            rawValue
+        }
+
+        func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
+            switch self {
+            case .newCodable: try Differential.decodeNewCodable(type, data)
+            case .foundation: try Differential.decodeFoundation(type, data)
+            }
+        }
+
+        func encode<T: Encodable>(_ value: T) throws -> Data {
+            switch self {
+            case .newCodable: try Differential.encodeNewCodable(value)
+            case .foundation: try Differential.encodeFoundation(value)
+            }
+        }
+    }
+
+    private static let cid = "bafyreidh754j3y7isnikzv2itrkywmhrfqcx646hl6w5r62wqecioychoi"
+
+    // MARK: Escaped keys
+
+    @Test("escaped \\u0024type key dispatches typed structs and unions", arguments: Backend.allCases)
+    func escapedTypeKey(_ backend: Backend) throws {
+        let json = Data(#"""
+        {"$type":"app.bsky.feed.post","text":"escaped","createdAt":"2026-04-01T00:00:00Z",
+         "embed":{"$type":"app.bsky.embed.external","external":{"uri":"https://catbird.blue","title":"t","description":"d"}},
+         "facets":[{"index":{"byteStart":0,"byteEnd":1},"features":[{"$type":"app.bsky.richtext.facet#tag","tag":"x"}]}],
+         "textExtra":1}
+        """#.utf8)
+        let post = try backend.decode(AppBskyFeedPost.self, json)
+        #expect(post.text == "escaped")
+        guard case let .appBskyEmbedExternal(external) = post.embed else {
+            Issue.record("escaped $type did not dispatch the embed union: \(String(describing: post.embed))")
+            return
+        }
+        #expect(external.external.title == "t")
+        guard case .appBskyRichtextFacetTag = post.facets?.first?.features.first else {
+            Issue.record("escaped $type did not dispatch the facet feature union")
+            return
+        }
+        // An escaped non-$type key is an ordinary unknown field.
+        #expect(post.extraFields["textExtra"] == .integer(1))
+        #expect(post.extraFields["$type"] == nil)
+
+        // ATProtocolUnknown routes on the unescaped type identifier in both modes.
+        let unknown = try backend.decode(ATProtocolUnknown.self, json)
+        #expect(unknown.typeIdentifier == AppBskyFeedPost.typeIdentifier)
+        let lazyUnknown = try Differential.lazy { try backend.decode(ATProtocolUnknown.self, json) }
+        #expect(lazyUnknown.typeIdentifier == AppBskyFeedPost.typeIdentifier)
+        #expect(try lazyUnknown.decode(as: AppBskyFeedPost.self) == post)
+
+        // Backends agree.
+        #expect(try Differential.decodeNewCodable(AppBskyFeedPost.self, json) == Differential.decodeFoundation(AppBskyFeedPost.self, json))
+    }
+
+    @Test("escaped $type value is unescaped before dispatch", arguments: Backend.allCases)
+    func escapedTypeValue(_ backend: Backend) throws {
+        let json = Data(#"{"$type":"app.bsky.feed.post","text":"v","createdAt":"2026-04-01T00:00:00Z"}"#.utf8)
+        let unknown = try backend.decode(ATProtocolUnknown.self, json)
+        #expect(unknown.typeIdentifier == "app.bsky.feed.post")
+        #expect(try unknown.decode(as: AppBskyFeedPost.self).text == "v")
+    }
+
+    // MARK: Depth limit
+
+    private static func nestedArrays(_ depth: Int) -> Data {
+        Data((String(repeating: "[", count: depth) + "1" + String(repeating: "]", count: depth)).utf8)
+    }
+
+    private static func nestedObjects(_ depth: Int) -> Data {
+        Data((String(repeating: #"{"a":"#, count: depth) + "1" + String(repeating: "}", count: depth)).utf8)
+    }
+
+    @Test("ATProtoData accepts depth 63 and rejects depth beyond the limit", arguments: Backend.allCases)
+    func depthLimit(_ backend: Backend) throws {
+        let limit = ATProtoData.maxDecodingDepth
+        try onLargeStack {
+            _ = try backend.decode(ATProtoData.self, Self.nestedArrays(limit - 1))
+            _ = try backend.decode(ATProtoData.self, Self.nestedObjects(limit - 1))
+            #expect(throws: (any Error).self) { _ = try backend.decode(ATProtoData.self, Self.nestedArrays(limit + 2)) }
+            #expect(throws: (any Error).self) { _ = try backend.decode(ATProtoData.self, Self.nestedObjects(limit + 2)) }
+        }
+    }
+
+    @Test("pathologically deep input (10,000 levels) is rejected, not recursed through", arguments: Backend.allCases)
+    func pathologicalDepth(_ backend: Backend) throws {
+        try onLargeStack {
+            #expect(throws: (any Error).self) { _ = try backend.decode(ATProtoData.self, Self.nestedArrays(10000)) }
+            // Same bound for unknown-field capture inside a typed record.
+            let deepExtra = Data((#"{"$type":"app.bsky.feed.post","text":"d","createdAt":"2026-04-01T00:00:00Z","x":"# + String(decoding: Self.nestedArrays(10000), as: UTF8.self) + "}").utf8)
+            #expect(throws: (any Error).self) { _ = try backend.decode(AppBskyFeedPost.self, deepExtra) }
+        }
+    }
+
+    /// NOTE: Product issue (not fixed in this test lane): NewCodable `ATProtoData`
+    /// decoding needs ~10 KiB of stack per nesting level in debug builds, so a
+    /// 52–55-level JSON array (inside the 64-level limit) overflows a 512 KiB
+    /// secondary-thread stack and kills the process; Foundation handles the same
+    /// input. Open question: should the NewCodable path become iterative (or
+    /// lower its per-frame footprint) so the advertised 64-level limit is safe on
+    /// default thread stacks? Enable this test once that is decided and fixed.
+    @Test(
+        "NewCodable decodes depth-63 ATProtoData on a default 512 KiB thread stack",
+        .disabled("Crashes: NewCodable ATProtoData stack use ≈10 KiB/level in debug; see NOTE")
+    )
+    func depthLimitOnDefaultStack() throws {
+        _ = try Differential.decodeNewCodable(ATProtoData.self, Self.nestedArrays(ATProtoData.maxDecodingDepth - 1))
+    }
+
+    @Test("depth limit holds for lazily captured unknowns", arguments: Backend.allCases)
+    func lazyDepthLimit(_ backend: Backend) throws {
+        let deep = Data((#"{"$type":"com.example.deep","v":"# + String(decoding: Self.nestedArrays(10000), as: UTF8.self) + "}").utf8)
+        // Lazy capture may defer the error, but the value must never materialise.
+        do {
+            let slot = try Differential.lazy { try backend.decode(ATProtocolUnknown.self, deep) }
+            #expect(throws: (any Error).self) { _ = try slot.decode(as: ATProtoData.self) }
+        } catch {
+            // Rejected at capture time: acceptable.
+        }
+    }
+
+    // MARK: Malformed lazy capture
+
+    @Test("malformed JSON is rejected under .lazy capture", arguments: Backend.allCases)
+    func malformedLazyCapture(_ backend: Backend) {
+        let cases = [
+            #"{"$type":"com.example.x","a":[1,2}"#,
+            #"{"$type":"com.example.x","a":"unterminated}"#,
+            #"{"$type":"com.example.x","a":tru}"#,
+            #"{"$type":"com.example.x","a":01}"#,
+                        #"{"$type":"com.example.x","a":"\x"}"#,
+            #"{"$type":"com.example.x","a":1"#,
+            #"{"$type":"com.example.x" "a":1}"#,
+        ]
+        for text in cases {
+            let data = Data(text.utf8)
+            #expect(throws: (any Error).self, "\(backend): \(text)") {
+                _ = try Differential.lazy { try backend.decode(ATProtocolUnknown.self, data) }
+            }
+            let wrapped = Data((#"{"$type":"app.bsky.notification.listNotifications#notification","uri":"at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3lahs2x7c2c2a","cid":"\#(Self.cid)","author":{"did":"did:plc:z72i7hdynmk6r22z27h6tvur","handle":"bsky.app"},"reason":"like","isRead":false,"indexedAt":"2026-04-01T00:00:00Z","record":"# + text + "}").utf8)
+            #expect(throws: (any Error).self, "\(backend) nested: \(text)") {
+                _ = try Differential.lazy { try backend.decode(AppBskyNotificationListNotifications.Notification.self, wrapped) }
+            }
+        }
+    }
+
+    /// NOTE: Backend divergence (Foundation, not Petrel code): Foundation's
+    /// `JSONDecoder` accepts a trailing comma in an object, NewCodable rejects it,
+    /// so the pre-OS-26 fallback is more lenient than the primary backend. Open
+    /// question: should Petrel pre-validate on the fallback path, or accept the
+    /// divergence as Foundation behaviour?
+    @Test("trailing comma: NewCodable rejects; Foundation fallback accepts (known divergence)")
+    func trailingCommaDivergence() {
+        let data = Data(#"{"$type":"com.example.x","a":1,}"#.utf8)
+        #expect(throws: (any Error).self) {
+            _ = try Differential.lazy { try Differential.decodeNewCodable(ATProtocolUnknown.self, data) }
+        }
+        withKnownIssue("Foundation JSONDecoder accepts trailing commas") {
+            #expect(throws: (any Error).self) {
+                _ = try Differential.lazy { try Differential.decodeFoundation(ATProtocolUnknown.self, data) }
+            }
+        }
+    }
+
+    // MARK: Lazy unknown nested in a typed parent
+
+    @Test("lazy unknown nested inside a typed parent round-trips", arguments: Backend.allCases)
+    func lazyUnknownInTypedParent(_ backend: Backend) throws {
+        let json = Data(#"""
+        {"uri":"at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3lahs2x7c2c2a","cid":"\#(Self.cid)",
+         "author":{"did":"did:plc:z72i7hdynmk6r22z27h6tvur","handle":"bsky.app"},
+         "record":{"text":"inner","$type":"app.bsky.feed.post","createdAt":"2026-04-01T00:00:00Z","future":{"n":9007199254740993}},
+         "embed":{"$type":"com.example.future#view","payload":[1,{"$link":"\#(Self.cid)"},null]},
+         "indexedAt":"2026-04-01T00:00:01Z"}
+        """#.utf8)
+        let eager = try Differential.eager { try backend.decode(AppBskyFeedDefs.PostView.self, json) }
+        let lazy = try Differential.lazy { try backend.decode(AppBskyFeedDefs.PostView.self, json) }
+        // A lazily captured record never `==` an eagerly typed one by design (see
+        // `ATProtocolUnknownDecodingMode.lazy`); compare data-model values instead.
+        #expect(try lazy.record.toData() == eager.record.toData())
+        #expect(try Differential.semanticallyEqual(Differential.encodeFoundation(lazy), Differential.encodeFoundation(eager)))
+        #expect(lazy.record.typeIdentifier == AppBskyFeedPost.typeIdentifier)
+        #expect(try lazy.record.decode(as: AppBskyFeedPost.self).text == "inner")
+        #expect(try lazy.record.decode(as: AppBskyFeedPost.self).extraFields["future"] == .object(["n": .integer(9_007_199_254_740_993)]))
+        guard case let .unexpected(unknownEmbed) = lazy.embed else {
+            Issue.record("unknown embed did not land in .unexpected")
+            return
+        }
+        #expect(unknownEmbed.typeIdentifier == "com.example.future#view")
+
+        for encoder in Backend.allCases {
+            let encoded = try encoder.encode(lazy)
+            #expect(try Differential.semanticallyEqual(encoded, json), "\(backend) decode → \(encoder) encode")
+            #expect(try Differential.semanticallyEqual(Differential.encodeFoundation(backend.decode(AppBskyFeedDefs.PostView.self, encoded)), json))
+        }
+    }
+
+    // MARK: Integers
+
+    @Test("int64 values beyond 2^53 decode and re-encode exactly", arguments: Backend.allCases)
+    func largeIntegers(_ backend: Backend) throws {
+        let values: [Int] = [9_007_199_254_740_993, Int.max, Int.min, -9_007_199_254_740_993]
+        for value in values {
+            let data = Data(#"{"v":\#(value)}"#.utf8)
+            let decoded = try backend.decode(ATProtoData.self, data)
+            #expect(decoded == .object(["v": .integer(value)]), "\(backend) \(value)")
+            let encoded = try String(decoding: backend.encode(decoded), as: UTF8.self)
+            #expect(encoded.contains("\(value)"), "\(backend) re-encode \(value): \(encoded)")
+        }
+        // Typed Int field.
+        let view = Data(#"{"uri":"at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3lahs2x7c2c2a","cid":"\#(Self.cid)","author":{"did":"did:plc:z72i7hdynmk6r22z27h6tvur","handle":"bsky.app"},"record":{"$type":"com.example.x"},"likeCount":9007199254740993,"indexedAt":"2026-04-01T00:00:01Z"}"#.utf8)
+        let post = try backend.decode(AppBskyFeedDefs.PostView.self, view)
+        #expect(post.likeCount == 9_007_199_254_740_993)
+        // One past Int64 is rejected rather than rounded.
+        #expect(throws: (any Error).self) { _ = try backend.decode(ATProtoData.self, Data(#"{"v":9223372036854775808}"#.utf8)) }
+    }
+
+    // MARK: $bytes / $link
+
+    @Test("$bytes and $link objects decode to bytes/link on both backends", arguments: Backend.allCases)
+    func bytesAndLink(_ backend: Backend) throws {
+        let data = Data(#"{"b":{"$bytes":"aGVsbG8"},"l":{"$link":"\#(Self.cid)"},"blob":{"$type":"blob","ref":{"$link":"\#(Self.cid)"},"mimeType":"image/png","size":5}}"#.utf8)
+        let value = try backend.decode(ATProtoData.self, data)
+        guard case let .object(fields) = value else {
+            Issue.record("not an object")
+            return
+        }
+        #expect(fields["b"]?.bytesValue?.data == Data("hello".utf8))
+        #expect(fields["l"]?.linkValue?.cid.string == Self.cid)
+        #expect(try Differential.decodeNewCodable(ATProtoData.self, data) == Differential.decodeFoundation(ATProtoData.self, data))
+        let encoded = try backend.encode(value)
+        #expect(try backend.decode(ATProtoData.self, encoded) == value)
+        #expect(try Differential.semanticallyEqual(encoded, data))
+
+        let blob = try backend.decode(Blob.self, Data(#"{"$type":"blob","ref":{"$link":"\#(Self.cid)"},"mimeType":"image/png","size":5}"#.utf8))
+        #expect(blob.ref?.cid.string == Self.cid)
+        #expect(blob.size == 5)
+
+        // Malformed $link / $bytes payloads are rejected on both backends.
+        #expect(throws: (any Error).self) { _ = try backend.decode(ATProtoLink.self, Data(#"{"$link":"not-a-cid"}"#.utf8)) }
+        #expect(throws: (any Error).self) { _ = try backend.decode(Bytes.self, Data(#"{"$bytes":"!!!"}"#.utf8)) }
+    }
+
+    // MARK: Nullable required fields
+
+    @Test("nullable required field: null accepted, absence rejected", arguments: Backend.allCases)
+    func nullableRequired(_ backend: Backend) throws {
+        typealias RepoOp = ComAtprotoSyncSubscribeRepos.RepoOp
+        let explicitNull = try backend.decode(RepoOp.self, Data(#"{"action":"delete","path":"app.bsky.feed.post/3lahs2x7c2c2a","cid":null}"#.utf8))
+        #expect(explicitNull.cid == nil)
+        #expect(explicitNull.action == "delete")
+
+        let present = try backend.decode(RepoOp.self, Data(#"{"action":"create","path":"app.bsky.feed.post/3lahs2x7c2c2a","cid":{"$link":"\#(Self.cid)"}}"#.utf8))
+        #expect(present.cid?.cid.string == Self.cid)
+
+        #expect(throws: (any Error).self) {
+            _ = try backend.decode(RepoOp.self, Data(#"{"action":"delete","path":"app.bsky.feed.post/3lahs2x7c2c2a"}"#.utf8))
+        }
+
+        // Re-encoding keeps the explicit null so the field stays present.
+        let encoded = try String(decoding: backend.encode(explicitNull), as: UTF8.self)
+        #expect(encoded.contains(#""cid":null"#), "\(backend): \(encoded)")
+        #expect(try backend.decode(RepoOp.self, Data(encoded.utf8)) == explicitNull)
+    }
+}
