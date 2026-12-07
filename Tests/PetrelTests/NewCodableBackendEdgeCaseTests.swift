@@ -85,14 +85,47 @@ struct NewCodableBackendEdgeCaseTests {
         Data((String(repeating: #"{"a":"#, count: depth) + "1" + String(repeating: "}", count: depth)).utf8)
     }
 
-    @Test("ATProtoData accepts depth 63 and rejects depth beyond the limit", arguments: Backend.allCases)
+    /// Exact boundary: `maxDecodingDepth` (64) nested containers decode and
+    /// `maxDecodingDepth + 1` throw, for arrays and objects, on both backends.
+    /// An off-by-one in either backend's guard fails here.
+    @Test("ATProtoData accepts exactly maxDecodingDepth containers and rejects one more", arguments: Backend.allCases)
     func depthLimit(_ backend: Backend) throws {
         let limit = ATProtoData.maxDecodingDepth
+        #expect(limit == 64)
         try onLargeStack {
-            _ = try backend.decode(ATProtoData.self, Self.nestedArrays(limit - 1))
-            _ = try backend.decode(ATProtoData.self, Self.nestedObjects(limit - 1))
-            #expect(throws: (any Error).self) { _ = try backend.decode(ATProtoData.self, Self.nestedArrays(limit + 2)) }
-            #expect(throws: (any Error).self) { _ = try backend.decode(ATProtoData.self, Self.nestedObjects(limit + 2)) }
+            for depth in [limit - 1, limit] {
+                _ = try backend.decode(ATProtoData.self, Self.nestedArrays(depth))
+                _ = try backend.decode(ATProtoData.self, Self.nestedObjects(depth))
+            }
+            for depth in [limit + 1, limit + 2] {
+                #expect(throws: (any Error).self, "arrays depth \(depth)") {
+                    _ = try backend.decode(ATProtoData.self, Self.nestedArrays(depth))
+                }
+                #expect(throws: (any Error).self, "objects depth \(depth)") {
+                    _ = try backend.decode(ATProtoData.self, Self.nestedObjects(depth))
+                }
+            }
+        }
+    }
+
+    @Test("backends agree on accept/reject at every depth around the limit")
+    func depthLimitDifferential() throws {
+        let limit = ATProtoData.maxDecodingDepth
+        try onLargeStack {
+            for depth in (limit - 2) ... (limit + 2) {
+                for (shape, data) in [("arrays", Self.nestedArrays(depth)), ("objects", Self.nestedObjects(depth))] {
+                    let nc = Result { try Differential.decodeNewCodable(ATProtoData.self, data) }
+                    let fd = Result { try Differential.decodeFoundation(ATProtoData.self, data) }
+                    switch (nc, fd) {
+                    case let (.success(a), .success(b)):
+                        #expect(a == b, "\(shape) depth \(depth): decoded values differ")
+                    case (.failure, .failure):
+                        break
+                    default:
+                        Issue.record("\(shape) depth \(depth): NewCodable \(nc) vs Foundation \(fd)")
+                    }
+                }
+            }
         }
     }
 
@@ -142,7 +175,7 @@ struct NewCodableBackendEdgeCaseTests {
             #"{"$type":"com.example.x","a":"unterminated}"#,
             #"{"$type":"com.example.x","a":tru}"#,
             #"{"$type":"com.example.x","a":01}"#,
-                        #"{"$type":"com.example.x","a":"\x"}"#,
+            #"{"$type":"com.example.x","a":"\x"}"#,
             #"{"$type":"com.example.x","a":1"#,
             #"{"$type":"com.example.x" "a":1}"#,
         ]
