@@ -25,7 +25,7 @@ public extension BskyAgent {
     ///   - options: Proxy, labelers and headers for this call.
     func query<Output: Decodable>(
         _ nsid: String,
-        parameters: (any Parametrizable)? = nil,
+        parameters: any Parametrizable? = nil,
         as output: Output.Type = Output.self,
         options: BskyCallOptions = BskyCallOptions()
     ) async throws -> Output {

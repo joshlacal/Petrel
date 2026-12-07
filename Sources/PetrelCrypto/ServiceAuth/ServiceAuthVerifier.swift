@@ -114,7 +114,7 @@ public struct ServiceAuthVerifier: Sendable {
     /// What this verifier accepts.
     public let configuration: Configuration
     private let keyResolver: any ServiceAuthKeyResolver
-    private let replayStore: (any ServiceAuthReplayStore)?
+    private let replayStore: any ServiceAuthReplayStore?
 
     /// Creates a verifier.
     ///
@@ -126,7 +126,7 @@ public struct ServiceAuthVerifier: Sendable {
     public init(
         configuration: Configuration,
         keyResolver: any ServiceAuthKeyResolver,
-        replayStore: (any ServiceAuthReplayStore)? = nil
+        replayStore: any ServiceAuthReplayStore? = nil
     ) {
         self.configuration = configuration
         self.keyResolver = keyResolver
@@ -137,7 +137,7 @@ public struct ServiceAuthVerifier: Sendable {
     public init(
         audience: ServiceAuthAudience,
         keyResolver: any ServiceAuthKeyResolver,
-        replayStore: (any ServiceAuthReplayStore)? = nil
+        replayStore: any ServiceAuthReplayStore? = nil
     ) {
         self.init(
             configuration: Configuration(audience: audience),

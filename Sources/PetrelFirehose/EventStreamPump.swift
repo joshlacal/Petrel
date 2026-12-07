@@ -108,7 +108,7 @@ actor EventStreamPump<Output: Sendable> {
   private let decode: @Sendable (Data) throws -> EventStreamStep<Output>
   private let makeGap: @Sendable (_ expected: Int64, _ received: Int64) -> Output
 
-  private var session: (any FirehoseWebSocketSession)?
+  private var session: any FirehoseWebSocketSession?
   /// Decoded frames not yet handed out. An entry without `output` is a skipped frame that
   /// only moves the cursor.
   private var pending: [(output: Output?, sequence: Int64?)] = []

@@ -120,7 +120,7 @@ public struct URLSessionOAuthRemoteTransport: OAuthRemoteTransport {
             }
         #endif
 
-        func urlSession(_: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+        func urlSession(_: URLSession, task: URLSessionTask, didCompleteWithError error: any Error?) {
             lock.lock()
             let continuation = self.continuation
             self.continuation = nil

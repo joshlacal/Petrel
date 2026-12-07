@@ -196,9 +196,9 @@ public actor IdentityResolver: DIDResolving {
     ///   - dnsResolver: Performs the DNS TXT lookups. Defaults to ``SystemIdentityDNSResolver``.
     public init(
         options: Options = Options(),
-        cache: (any IdentityCache)? = nil,
-        httpTransport: (any IdentityHTTPTransport)? = nil,
-        dnsResolver: (any IdentityDNSResolver)? = nil
+        cache: any IdentityCache? = nil,
+        httpTransport: any IdentityHTTPTransport? = nil,
+        dnsResolver: any IdentityDNSResolver? = nil
     ) {
         self.init(options: options, cache: cache, httpTransport: httpTransport, dnsResolver: dnsResolver, now: { Date() })
     }
@@ -206,9 +206,9 @@ public actor IdentityResolver: DIDResolving {
     /// Creates a resolver with a replaceable clock, for cache-lifetime tests.
     init(
         options: Options,
-        cache: (any IdentityCache)?,
-        httpTransport: (any IdentityHTTPTransport)?,
-        dnsResolver: (any IdentityDNSResolver)?,
+        cache: any IdentityCache?,
+        httpTransport: any IdentityHTTPTransport?,
+        dnsResolver: any IdentityDNSResolver?,
         now: @escaping @Sendable () -> Date
     ) {
         self.options = options

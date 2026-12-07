@@ -162,7 +162,7 @@ public struct PublicRepositoryReferenceImportVerifier: Sendable {
         _ envelope: PublicRepositoryImportEnvelope,
         committer: any PublicRepositoryImportCommitter,
         fullVerifier: any FullRepositoryImportVerifier,
-        existingBlobResolver: (any PublicRepositoryBlobResolver)? = nil,
+        existingBlobResolver: any PublicRepositoryBlobResolver? = nil,
         verifySignature: @escaping @Sendable (String, CID, Data) throws -> Bool
     ) async throws -> PublicRepositoryImportedState {
         guard committer.isDurableTransactional, fullVerifier.isAssembled else { throw PublicRepositoryReferenceImportError.unassembled }

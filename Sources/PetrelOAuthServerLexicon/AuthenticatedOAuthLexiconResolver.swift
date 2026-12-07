@@ -81,7 +81,7 @@ public struct AuthenticatedOAuthLexiconResolver: OAuthLexiconResolving {
     public init(
         fetcher: OAuthRemoteDocumentFetcher,
         dns: any IdentityDNSResolver = SystemIdentityDNSResolver(),
-        authorities: (any OAuthLexiconAuthorityResolving)? = nil,
+        authorities: any OAuthLexiconAuthorityResolving? = nil,
         clock: any OAuthClock = SystemOAuthClock()
     ) throws {
         try self.init(
@@ -92,7 +92,7 @@ public struct AuthenticatedOAuthLexiconResolver: OAuthLexiconResolving {
     init(
         fetcher: OAuthRemoteDocumentFetcher,
         dns: any IdentityDNSResolver,
-        authorities: (any OAuthLexiconAuthorityResolving)?,
+        authorities: any OAuthLexiconAuthorityResolving?,
         clock: any OAuthClock,
         deadlines: Deadlines
     ) throws {

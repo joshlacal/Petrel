@@ -62,7 +62,7 @@ public struct JetstreamClientConfiguration: Sendable {
     /// (`Authorization: Bearer <key>`); the live websocket needs no key.
     public var apiKey: String?
     /// Persistent cursor storage for saving and resuming progress.
-    public var cursorStorage: (any FirehoseCursorStorage)?
+    public var cursorStorage: any FirehoseCursorStorage?
     /// HTTP transport used for XRPC requests and downloads.
     public var transport: any JetstreamHTTPTransport
     /// Factory for creating WebSocket connections.
@@ -78,7 +78,7 @@ public struct JetstreamClientConfiguration: Sendable {
         downloadConcurrency: Int = 4,
         compression: Bool = false,
         apiKey: String? = nil,
-        cursorStorage: (any FirehoseCursorStorage)? = nil,
+        cursorStorage: any FirehoseCursorStorage? = nil,
         transport: any JetstreamHTTPTransport = URLSessionJetstreamHTTPTransport(),
         sessionFactory: any FirehoseWebSocketSessionFactory = URLSessionFirehoseWebSocketFactory(options: .jetstream),
         backoff: FirehoseBackoffConfiguration = .init()

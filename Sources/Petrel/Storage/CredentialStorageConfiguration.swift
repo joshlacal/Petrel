@@ -3,7 +3,7 @@ import Foundation
 
 /// Selects credential storage for one client without changing any other client.
 public struct CredentialStorageConfiguration: Sendable {
-    let backend: (any SecureStorage)?
+    let backend: any SecureStorage?
     let identifier: String
 
     /// Uses Petrel's existing platform storage selection and accessibility policy.

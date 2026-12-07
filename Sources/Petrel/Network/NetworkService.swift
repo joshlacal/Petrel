@@ -501,7 +501,7 @@ protocol NetworkServiceProtocol: Sendable {
 
     /// Sets the connection policy adapter for controlling connection routing
     /// - Parameter adapter: The connection policy adapter
-    func setConnectionPolicyAdapter(_ adapter: (any ConnectionPolicyAdapter)?) async
+    func setConnectionPolicyAdapter(_ adapter: any ConnectionPolicyAdapter?) async
 
     /// Creates a URLRequest with the specified parameters (compatibility method)
     /// - Parameters:
@@ -540,7 +540,7 @@ protocol NetworkServiceProtocol: Sendable {
     /// - Returns: An async throwing stream of decoded messages
     func subscribe<Message: Codable & Sendable>(
         endpoint: String,
-        parameters: (any Parametrizable)?
+        parameters: any Parametrizable?
     ) async throws -> AsyncThrowingStream<Message, Error>
 }
 
@@ -675,7 +675,7 @@ public actor NetworkService: NetworkServiceProtocol {
     private var serviceDIDMapping: [String: String] = [:]
 
     /// Optional adapter for controlling connection routing (e.g., bypassing proxy for WebSockets)
-    private var connectionPolicyAdapter: (any ConnectionPolicyAdapter)?
+    private var connectionPolicyAdapter: any ConnectionPolicyAdapter?
 
     /// Retrieves authentication continuity without exposing provider secrets.
     func authContinuitySnapshot() async -> AuthContinuitySnapshot? {
@@ -1226,7 +1226,7 @@ public actor NetworkService: NetworkServiceProtocol {
 
     /// Sets the connection policy adapter for controlling connection routing
     /// - Parameter adapter: The connection policy adapter
-    public func setConnectionPolicyAdapter(_ adapter: (any ConnectionPolicyAdapter)?) {
+    public func setConnectionPolicyAdapter(_ adapter: any ConnectionPolicyAdapter?) {
         exactAuthDestinationGeneration = UUID()
         connectionPolicyAdapter = adapter
         LogManager.logInfo("Network Service - Connection policy adapter \(adapter == nil ? "removed" : "set")")
@@ -2834,7 +2834,7 @@ public actor NetworkService: NetworkServiceProtocol {
     /// - Returns: An async throwing stream of decoded messages
     public func subscribe<Message: Codable & Sendable>(
         endpoint: String,
-        parameters: (any Parametrizable)?
+        parameters: any Parametrizable?
     ) async throws -> AsyncThrowingStream<Message, Error> {
         // Options from an enclosing `withCallOptions` scope apply here as they do to HTTP
         // calls: `service` picks the host, `proxy` (or a caller's own atproto-proxy header)

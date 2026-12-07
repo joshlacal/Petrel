@@ -115,7 +115,7 @@ public enum OAuthLexiconScopeResolution {
     ///   error from the resolver (cancellation, storage) propagates unchanged.
     public static func expandIncludes(
         _ scopes: Set<String>,
-        resolver: (any OAuthLexiconResolving)?,
+        resolver: any OAuthLexiconResolving?,
         stage: OAuthScopeResolutionStage,
         budget: OAuthScopeBudget = .expandedGrant
     ) async throws -> OAuthExpandedScopeSet {

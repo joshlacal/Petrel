@@ -29,7 +29,7 @@ actor PublicOAuthStrategy: OAuthCoreBackedStrategy {
         networkService: NetworkService,
         oauthConfig: OAuthConfig,
         didResolver: DIDResolving,
-        clientAssertionSigner: (any OAuthClientAssertionSigner)? = nil
+        clientAssertionSigner: any OAuthClientAssertionSigner? = nil
     ) {
         core = OAuthCore(
             storage: storage,

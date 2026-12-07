@@ -8,16 +8,16 @@ import PetrelFirehose
 /// one, which is the earliest point at which the batch is known to have been processed.
 actor JetstreamBatchChannel {
   private let capacity: Int
-  private let cursorStorage: (any FirehoseCursorStorage)?
+  private let cursorStorage: any FirehoseCursorStorage?
   private var buffer: [JetstreamBatch] = []
   private var finished = false
-  private var failure: (any Error)?
+  private var failure: any Error?
   private var producerWaiters: [CheckedContinuation<Void, Never>] = []
   private var consumerWaiter: CheckedContinuation<Void, Never>?
   private var deliveredCursor: Int64?
   private var savedCursor: Int64 = 0
 
-  init(capacity: Int, cursorStorage: (any FirehoseCursorStorage)?) {
+  init(capacity: Int, cursorStorage: any FirehoseCursorStorage?) {
     self.capacity = max(1, capacity)
     self.cursorStorage = cursorStorage
   }
@@ -33,7 +33,7 @@ actor JetstreamBatchChannel {
   }
 
   /// Producer side: no more batches. Buffered batches are still delivered.
-  func finish(throwing error: (any Error)? = nil) {
+  func finish(throwing error: any Error? = nil) {
     guard !finished else { return }
     finished = true
     failure = error

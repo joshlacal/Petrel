@@ -96,7 +96,7 @@ public actor PublicRepositoryReferenceSurface {
         blobs: [CID] = [],
         repositories: [PublicRepositorySyncRepository]? = nil,
         blobRevisions: [CID: String] = [:],
-        missingBlobStore: (any PublicRepositoryMissingBlobStore)? = nil,
+        missingBlobStore: any PublicRepositoryMissingBlobStore? = nil,
         maximumPageSize: Int = 100
     ) throws {
         guard (1...1_000).contains(maximumPageSize) else { throw PublicRepositoryReferenceSurfaceError.invalidLimit }
@@ -130,7 +130,7 @@ public actor PublicRepositoryReferenceSurface {
 
     private let blobCIDs: Set<CID>
     private let blobRevisions: [CID: String]
-    private let missingBlobStore: (any PublicRepositoryMissingBlobStore)?
+    private let missingBlobStore: any PublicRepositoryMissingBlobStore?
 
     public func listRepos(limit: Int = 100, cursor: String? = nil, reverse: Bool = false) throws -> PublicRepositorySyncRepoPage {
         guard (1...maximumPageSize).contains(limit) else { throw PublicRepositoryReferenceSurfaceError.invalidLimit }

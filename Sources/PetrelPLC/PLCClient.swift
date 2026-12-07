@@ -170,7 +170,7 @@ final class PLCRequestContext: @unchecked Sendable {
             task?.cancel()
         }
     }
-    func didComplete(error: (any Error)?) {
+    func didComplete(error: any Error?) {
         let (continuationToResume, result) = lock.withLock { () -> (CheckedContinuation<PLCHTTPResponse, any Error>?, Result<PLCHTTPResponse, any Error>) in
             guard let continuation = self.continuation else {
                 return (nil, .failure(PetrelPLCError.unavailable("PLC HTTP request failed")))
@@ -341,7 +341,7 @@ final class PLCSessionDelegate: NSObject, URLSessionTaskDelegate, URLSessionData
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,
-        didCompleteWithError error: (any Error)?
+        didCompleteWithError error: any Error?
     ) {
         let ctx = context(for: task)
         unregister(task: task)

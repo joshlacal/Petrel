@@ -86,7 +86,7 @@ public struct OAuthAuthorizationServer: Sendable {
     let store: any OAuthServerStore
     let accounts: any OAuthAccountAuthenticating
     let clients: any OAuthClientResolving
-    let lexiconResolver: (any OAuthLexiconResolving)?
+    let lexiconResolver: any OAuthLexiconResolving?
     let interface: any OAuthInterfaceRendering
     let clock: any OAuthClock
     let random: any OAuthRandomSource
@@ -118,7 +118,7 @@ public struct OAuthAuthorizationServer: Sendable {
         store: any OAuthServerStore,
         accounts: any OAuthAccountAuthenticating,
         clients: any OAuthClientResolving,
-        lexiconResolver: (any OAuthLexiconResolving)? = nil,
+        lexiconResolver: any OAuthLexiconResolving? = nil,
         interface: any OAuthInterfaceRendering = OAuthDefaultInterface(),
         clock: any OAuthClock = SystemOAuthClock(),
         random: any OAuthRandomSource = SystemOAuthRandomSource()

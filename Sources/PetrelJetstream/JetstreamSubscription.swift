@@ -140,7 +140,7 @@ public struct JetstreamSubscriptionConfiguration: Sendable {
     /// Whether to negotiate dictionary-based zstd compression on the WebSocket.
     public var compression: Bool
     /// Persistent cursor storage for saving and restoring the last position.
-    public var cursorStorage: (any FirehoseCursorStorage)?
+    public var cursorStorage: any FirehoseCursorStorage?
     /// Reconnection backoff strategy.
     public var backoff: FirehoseBackoffConfiguration
     /// Factory for creating WebSocket sessions. Jetstream sends JSON as WebSocket text messages
@@ -170,7 +170,7 @@ public struct JetstreamSubscriptionConfiguration: Sendable {
         filter: JetstreamFilter = .init(),
         cursor: Int64? = nil,
         compression: Bool = false,
-        cursorStorage: (any FirehoseCursorStorage)? = nil,
+        cursorStorage: any FirehoseCursorStorage? = nil,
         backoff: FirehoseBackoffConfiguration = .init(),
         sessionFactory: any FirehoseWebSocketSessionFactory = URLSessionFirehoseWebSocketFactory(options: .jetstream),
         httpTransport: any JetstreamHTTPTransport = URLSessionJetstreamHTTPTransport()
@@ -353,7 +353,7 @@ actor JetstreamSubscriptionRunner {
     private let liveOptions: JetstreamLiveOptions
     private let apiVersion: JetstreamAPIVersion
 
-    private var activeSession: (any FirehoseWebSocketSession)?
+    private var activeSession: any FirehoseWebSocketSession?
     private var dictionaryDecoder: JetstreamZstdDictionaryDecoder?
     private var cachedDictID: UInt32?
 
@@ -378,7 +378,7 @@ actor JetstreamSubscriptionRunner {
     private var pending: [(event: JetstreamSubscriptionEvent?, seq: Int64?)] = []
     /// Position of the last element handed out; saved once the consumer asks for more.
     private var unsavedCursor: Int64?
-    private var terminalError: (any Error)?
+    private var terminalError: any Error?
     private var finished = false
 
     init(configuration: JetstreamSubscriptionConfiguration, liveOptions: JetstreamLiveOptions) {
@@ -667,7 +667,7 @@ actor JetstreamSubscriptionRunner {
     }
 
     /// Opens a connection. Returns `nil` after scheduling a retry or recording a terminal error.
-    private func connect() async -> (any FirehoseWebSocketSession)? {
+    private func connect() async -> any FirehoseWebSocketSession? {
         if configuration.compression, dictionaryDecoder == nil {
             do {
                 if apiVersion == .v1 {

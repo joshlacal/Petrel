@@ -169,7 +169,7 @@ extension ATProtocolValueContainer: PetrelJSONCodable {
                let box = entry.newCodableBox as? NewCodableEntryBox
             {
                 let pureBox = _PetrelPureDecodeScope.Box()
-                var candidateValue: (any ATProtocolValue)?
+                var candidateValue: any ATProtocolValue?
                 let fastResult: Result<ATProtocolValueContainer, CodingError.Decoding> =
                     try decoder.withWrappingDecoder { d throws(CodingError.Decoding) in
                         d.tryDecode { inner throws(CodingError.Decoding) in

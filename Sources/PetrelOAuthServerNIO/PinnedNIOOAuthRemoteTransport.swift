@@ -73,7 +73,7 @@
             let hostHeader = (host.contains(":") ? "[\(host)]" : host) + (defaultPort ? "" : ":\(port)")
             let deadline = NIODeadline.now() + .nanoseconds(Int64(timeout * 1_000_000_000))
 
-            var lastError: (any Error)?
+            var lastError: any Error?
             for peer in peers {
                 try Task.checkCancellation()
                 let address: SocketAddress

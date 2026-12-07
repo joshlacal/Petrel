@@ -122,7 +122,7 @@ public extension DefaultLexiconResolver {
     init(
         identity: IdentityResolver,
         dns: any IdentityDNSResolver = SystemIdentityDNSResolver(),
-        httpTransport: (any IdentityHTTPTransport)? = nil,
+        httpTransport: any IdentityHTTPTransport? = nil,
         cache: LexiconResolutionCache? = nil,
         schemaOptions: LexiconSchemaOptions = .strict
     ) {

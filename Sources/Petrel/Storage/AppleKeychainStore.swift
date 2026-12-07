@@ -812,7 +812,7 @@
                 // Both representations are live key material — retrieval reads either — so
                 // attempt both deletions independently and only then report the first
                 // failure; a SecKey failure must not strand the password fallback.
-                var firstFailure: (any Error)?
+                var firstFailure: any Error?
 
                 let keyQuery: [String: Any] = [
                     kSecClass as String: kSecClassKey,

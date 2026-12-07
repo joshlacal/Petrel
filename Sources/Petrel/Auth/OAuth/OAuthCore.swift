@@ -126,7 +126,7 @@ actor OAuthCore {
         networkService: NetworkService,
         oauthConfig: OAuthConfig,
         didResolver: DIDResolving,
-        clientAuthenticator: (any OAuthClientAuthenticating)? = nil
+        clientAuthenticator: any OAuthClientAuthenticating? = nil
     ) {
         self.storage = storage
         self.accountManager = accountManager

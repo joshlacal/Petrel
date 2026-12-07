@@ -32,7 +32,7 @@ public extension Moderation {
         facets: [AppBskyRichtextFacet]? = nil,
         outlineTags: [String]? = nil,
         languages: [String]? = nil,
-        actor: (any ModerationSubjectProfile)? = nil,
+        actor: any ModerationSubjectProfile? = nil,
         now: Date = Date()
     ) -> [MuteWordMatch] {
         let exception = MuteWordMatcher.languageExceptions.contains(languages?.first ?? "")
@@ -118,7 +118,7 @@ public extension Moderation {
         facets: [AppBskyRichtextFacet]? = nil,
         outlineTags: [String]? = nil,
         languages: [String]? = nil,
-        actor: (any ModerationSubjectProfile)? = nil,
+        actor: any ModerationSubjectProfile? = nil,
         now: Date = Date()
     ) -> Bool {
         !matchMuteWords(
