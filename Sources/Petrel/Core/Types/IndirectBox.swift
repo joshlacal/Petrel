@@ -10,10 +10,10 @@ public indirect enum IndirectBox<T: Sendable>: Sendable {
     }
 
     public var value: T {
-        guard case let .value(v) = self else {
-            fatalError("IndirectBox accessed with invalid state")
+        switch self {
+        case let .value(v):
+            return v
         }
-        return v
     }
 }
 

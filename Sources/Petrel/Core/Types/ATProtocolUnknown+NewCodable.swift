@@ -110,7 +110,7 @@ extension ATProtocolUnknown: PetrelJSONCodable {
         }
         let childVisitor = ATProtoData._ATProtoDataVisitor(depth: 1)
         try decoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
-            dict[key] = try valueDecoder.decodeAny(childVisitor)
+            ATProtoData._insertFirstWins(try valueDecoder.decodeAny(childVisitor), forKey: key, into: &dict)
         }
         return ATProtocolUnknown(data: try ATProtoData._finalizeDecodedObject(dict, from: decoder))
     }
@@ -200,7 +200,7 @@ extension ATProtocolUnknown: PetrelJSONCodable {
         }
         let childVisitor = ATProtoData._ATProtoDataVisitor(depth: 1)
         try decoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
-            dict[key] = try valueDecoder.decodeAny(childVisitor)
+            ATProtoData._insertFirstWins(try valueDecoder.decodeAny(childVisitor), forKey: key, into: &dict)
         }
 
         let rawData = try ATProtoData._finalizeDecodedObject(dict, from: decoder)
@@ -445,12 +445,16 @@ extension ATProtocolUnknown: PetrelJSONCodable {
             from decoder: inout D
         ) throws(CodingError.Decoding) -> Self {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                // Duplicate `$type` keys: the FIRST occurrence wins, matching the eager
+                // `peekField` path, `ATProtoData` object decoding, and Foundation's JSONDecoder.
                 var found: String?
+                var sawType = false
                 var isType = false
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    isType = fieldDecoder.matches("$type")
+                    isType = !sawType && fieldDecoder.matches("$type")
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     if isType {
+                        sawType = true
                         switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
                             try d.decode(String.self)
                         }) {
@@ -505,7 +509,9 @@ extension ATProtocolUnknown: PetrelJSONCodable {
         case let .data(raw):
             try raw.encode(to: &encoder)
         case let .rawJSON(bytes):
-            try encoder.encodeRawJSON(bytes.span)
+            // Lazy captures come from `decodeRawJSONBytes()`, which validated the bytes as one
+            // complete JSON value; they are re-emitted verbatim (not canonicalized).
+            try encoder.encodeUncheckedRawJSON(bytes.span)
         }
     }
 }

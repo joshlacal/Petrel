@@ -15,6 +15,7 @@ extension ATProtoLink: PetrelJSONCodable {
         var staticString: StaticString {
             switch self {
             case .dollarLink: "$link"
+            // Invariant: `.unknown` comes only from decode-side key lookup; encoders never write it.
             case .unknown: fatalError()
             }
         }

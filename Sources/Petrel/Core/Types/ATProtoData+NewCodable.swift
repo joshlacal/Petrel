@@ -245,10 +245,31 @@ extension ATProtoData: PetrelJSONCodable {
             }
             let childVisitor = _ATProtoDataVisitor(depth: depth + 1)
             try decoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
-                dict[key] = try valueDecoder.decodeAny(childVisitor)
+                ATProtoData._insertFirstWins(try valueDecoder.decodeAny(childVisitor), forKey: key, into: &dict)
             }
             return try ATProtoData._finalizeDecodedObject(dict, from: decoder)
         }
+    }
+
+    /// Stores `value` under `key` unless the object already had that key.
+    ///
+    /// JSON objects with duplicate keys keep the FIRST occurrence on every decode path:
+    /// NewCodable `peekField`, generated keyed decoders, and Foundation `JSONDecoder` all
+    /// resolve duplicates first-wins, so the raw ``ATProtoData`` (and its `$type`) must too.
+    /// The later value is still fully decoded (and therefore validated) before it is dropped.
+    /// Costs one hash lookup on the common unique-key path.
+    @inlinable
+    @inline(__always)
+    internal static func _insertFirstWins<V>(_ value: V, forKey key: String, into dict: inout [String: V]) {
+        if let previous = dict.updateValue(value, forKey: key) {
+            _restoreFirstValue(previous, forKey: key, into: &dict)
+        }
+    }
+
+    @inline(never)
+    @usableFromInline
+    internal static func _restoreFirstValue<V>(_ previous: V, forKey key: String, into dict: inout [String: V]) {
+        dict[key] = previous
     }
 
     /// Converts single-key `{"$link": ...}` and `{"$bytes": ...}` JSON objects to their

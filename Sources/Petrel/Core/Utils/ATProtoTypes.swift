@@ -173,7 +173,8 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
     /// embed the old form; requests, space refs, credentials and MAC headers take
     /// the current form only.
     ///
-    /// TODO: remove before beta, along with support for the old form.
+    /// NOTE: Open question: when may the spaces-alpha URI form stop being read? Removing it
+    /// drops support for records written during the alpha; decide the cutoff (beta?) upstream.
     @inline(__always)
     private static func isLegacyAuthorityExcluded(_ byte: UInt8) -> Bool {
         switch byte {
@@ -401,7 +402,8 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
         let uriString = try container.decode(String.self)
         // Decoded values may be record values written during the spaces alpha,
         // so the old space URI form is accepted here, and only here.
-        // TODO: remove before beta, with fromLegacySpaceURI(_:).
+        // NOTE: Open question: drop the legacy form here together with fromLegacySpaceURI(_:)
+        // once the spaces-alpha cutoff is decided (see isLegacyAuthorityExcluded).
         try self.init(uriString: uriString, grammar: .restrictedOrSpace, acceptingLegacySpaceForm: true)
     }
 
@@ -1047,7 +1049,8 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
     func asQueryItem(name: String) -> URLQueryItem? {
         // Request parameters take the current space URI form only, so a value
         // decoded from the spaces alpha form is sent as `at:space/…`.
-        // TODO: remove the rewrite before beta, with fromLegacySpaceURI(_:).
+        // NOTE: Open question: drop this rewrite together with fromLegacySpaceURI(_:) once the
+        // spaces-alpha cutoff is decided (see isLegacyAuthorityExcluded).
         return URLQueryItem(name: name, value: ATProtocolURI.fromLegacySpaceURI(uriString()) ?? uriString())
     }
 

@@ -73,20 +73,43 @@ public enum _LexiconUnionNewCoding {
         to encoder: inout JSONDirectEncoder
     ) throws(CodingError.Encoding) {
         // Encode to an intermediate JSONPrimitive so we can ensure `$type` is written.
+        // A union member that does not encode to a JSON object cannot carry its
+        // discriminator, so it is an encoding error rather than an untagged member.
         let bytes = try NewJSONEncoder().encode(value)
-        let primitive: JSONPrimitive?
+        let primitive: JSONPrimitive
         do {
             primitive = try NewJSONDecoder().decode(JSONPrimitive.self, from: bytes.bytes)
         } catch {
-            primitive = nil
+            throw _memberEncodingError(
+                typeTag: typeTag,
+                reason: "its encoded JSON could not be re-read (\(error))",
+                at: encoder.codingPath
+            )
         }
-        if case var .dictionary(pairs) = primitive {
-            pairs.removeAll { $0.key == "$type" }
-            pairs.insert((key: "$type", value: .string(typeTag)), at: 0)
-            try JSONPrimitive.dictionary(pairs).encode(to: &encoder)
-            return
+        guard case var .dictionary(pairs) = primitive else {
+            throw _memberEncodingError(
+                typeTag: typeTag,
+                reason: "it did not encode to a JSON object",
+                at: encoder.codingPath
+            )
         }
-        try value.encode(to: &encoder)
+        pairs.removeAll { $0.key == "$type" }
+        pairs.insert((key: "$type", value: .string(typeTag)), at: 0)
+        try JSONPrimitive.dictionary(pairs).encode(to: &encoder)
+    }
+
+    @usableFromInline
+    @inline(never)
+    internal static func _memberEncodingError(
+        typeTag: String,
+        reason: String,
+        at codingPath: CodingPath
+    ) -> CodingError.Encoding {
+        CodingError.invalidEncodedValue(
+            valueDescription: "union member \(typeTag)",
+            at: codingPath,
+            debugDescription: "Cannot encode union member '\(typeTag)': \(reason)"
+        )
     }
 }
 
@@ -116,7 +139,8 @@ public enum _LexiconStrictRefNewCoding {
                 debugDescription: "Strict reference contains unknown keys: \(unknownKeys.sorted())"
             )
         }
-        if let typeVal = dict.last(where: { $0.key == "$type" })?.value {
+        // Duplicate `$type`: first occurrence wins (same as every other decode path).
+        if let typeVal = dict.first(where: { $0.key == "$type" })?.value {
             guard case let .string(actualType) = typeVal else {
                 throw CodingError.dataCorrupted(
                     at: decoder.codingPath,
@@ -783,6 +807,7 @@ extension Blob: PetrelJSONCodable {
             case .mimeType: "mimeType"
             case .size: "size"
             case .cid: "cid"
+            // Invariant: `.unknown` comes only from decode-side key lookup; encoders never write it.
             case .unknown: fatalError()
             }
         }
@@ -917,6 +942,7 @@ extension Bytes: PetrelJSONCodable {
         var staticString: StaticString {
             switch self {
             case .dollarBytes: "$bytes"
+            // Invariant: `.unknown` comes only from decode-side key lookup; encoders never write it.
             case .unknown: fatalError()
             }
         }
@@ -1033,6 +1059,7 @@ extension Service: PetrelJSONCodable {
             case .id: "id"
             case .type: "type"
             case .serviceEndpoint: "serviceEndpoint"
+            // Invariant: `.unknown` comes only from decode-side key lookup; encoders never write it.
             case .unknown: fatalError()
             }
         }
@@ -1104,6 +1131,7 @@ extension VerificationMethod: PetrelJSONCodable {
             case .type: "type"
             case .controller: "controller"
             case .publicKeyMultibase: "publicKeyMultibase"
+            // Invariant: `.unknown` comes only from decode-side key lookup; encoders never write it.
             case .unknown: fatalError()
             }
         }
@@ -1178,6 +1206,7 @@ extension DIDDocument: PetrelJSONCodable {
             case .alsoKnownAs: "alsoKnownAs"
             case .verificationMethod: "verificationMethod"
             case .service: "service"
+            // Invariant: `.unknown` comes only from decode-side key lookup; encoders never write it.
             case .unknown: fatalError()
             }
         }
@@ -1346,6 +1375,7 @@ extension ATProtoErrorResponse: PetrelJSONCodable {
             switch self {
             case .error: "error"
             case .message: "message"
+            // Invariant: `.unknown` comes only from decode-side key lookup; encoders never write it.
             case .unknown: fatalError()
             }
         }
@@ -1461,7 +1491,7 @@ extension JSONValue: PetrelJSONCodable {
         func visit(decoder: inout some JSONDictionaryDecoder & ~Escapable) throws(CodingError.Decoding) -> Any {
             var dict: [String: Any] = [:]
             try decoder.decodeEachKeyAndValue { key, val throws(CodingError.Decoding) in
-                dict[key] = try val.decodeAny(_Visitor())
+                ATProtoData._insertFirstWins(try val.decodeAny(_Visitor()), forKey: key, into: &dict)
             }
             return dict
         }
@@ -1534,6 +1564,7 @@ extension XRPCErrorBody: PetrelJSONDecodable {
             switch self {
             case .error: "error"
             case .message: "message"
+            // Invariant: `.unknown` comes only from decode-side key lookup; encoders never write it.
             case .unknown: fatalError()
             }
         }
@@ -1586,6 +1617,7 @@ extension OAuthErrorResponse: PetrelJSONDecodable {
             switch self {
             case .error: "error"
             case .errorDescription: "error_description"
+            // Invariant: `.unknown` comes only from decode-side key lookup; encoders never write it.
             case .unknown: fatalError()
             }
         }
@@ -1638,6 +1670,7 @@ extension PARResponse: PetrelJSONDecodable {
             switch self {
             case .requestURI: "request_uri"
             case .expiresIn: "expires_in"
+            // Invariant: `.unknown` comes only from decode-side key lookup; encoders never write it.
             case .unknown: fatalError()
             }
         }
@@ -1700,6 +1733,7 @@ extension TokenResponse: PetrelJSONDecodable {
             case .scope: "scope"
             case .sub: "sub"
             case .dpopJkt: "dpop_jkt"
+            // Invariant: `.unknown` comes only from decode-side key lookup; encoders never write it.
             case .unknown: fatalError()
             }
         }
@@ -1799,6 +1833,7 @@ extension ProtectedResourceMetadata: PetrelJSONCodable {
             case .scopesSupported: "scopes_supported"
             case .bearerMethodsSupported: "bearer_methods_supported"
             case .resourceDocumentation: "resource_documentation"
+            // Invariant: `.unknown` comes only from decode-side key lookup; encoders never write it.
             case .unknown: fatalError()
             }
         }
@@ -1958,6 +1993,7 @@ extension AuthorizationServerMetadata: PetrelJSONCodable {
             case .dpopSigningAlgValuesSupported: "dpop_signing_alg_values_supported"
             case .clientIdMetadataDocumentSupported: "client_id_metadata_document_supported"
             case .protectedResources: "protected_resources"
+            // Invariant: `.unknown` comes only from decode-side key lookup; encoders never write it.
             case .unknown: fatalError()
             }
         }

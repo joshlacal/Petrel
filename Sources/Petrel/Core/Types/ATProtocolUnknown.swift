@@ -18,6 +18,7 @@ internal class _ATProtocolUnknownBox: @unchecked Sendable {
 
     @usableFromInline
     var erasedValue: any ATProtocolValue {
+        // Invariant: this base class is never instantiated; every concrete box (`_TypedRecordBox`) overrides this.
         fatalError("_ATProtocolUnknownBox.erasedValue must be overridden")
     }
 
@@ -30,19 +31,35 @@ internal class _ATProtocolUnknownBox: @unchecked Sendable {
     func hash(into _: inout Hasher) {}
 
     @usableFromInline
-    func encode(to _: Encoder) throws {
-        fatalError("_ATProtocolUnknownBox.encode(to:) must be overridden")
+    func encode(to encoder: Encoder) throws {
+        throw EncodingError.invalidValue(
+            typeIdentifier,
+            EncodingError.Context(
+                codingPath: encoder.codingPath,
+                debugDescription: "_ATProtocolUnknownBox.encode(to:) is abstract"
+            )
+        )
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @usableFromInline
-    func encodeNewCodable(to _: inout JSONDirectEncoder) throws(CodingError.Encoding) {
-        fatalError("_ATProtocolUnknownBox.encodeNewCodable(to:) must be overridden")
+    func encodeNewCodable(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        throw CodingError.invalidEncodedValue(
+            valueDescription: "abstract ATProtocolUnknown box",
+            at: encoder.codingPath,
+            debugDescription: "_ATProtocolUnknownBox.encodeNewCodable(to:) is abstract"
+        )
     }
 
     @usableFromInline
     func toCBORValue() throws -> Any {
-        fatalError("_ATProtocolUnknownBox.toCBORValue() must be overridden")
+        throw EncodingError.invalidValue(
+            typeIdentifier,
+            EncodingError.Context(
+                codingPath: [],
+                debugDescription: "_ATProtocolUnknownBox.toCBORValue() is abstract"
+            )
+        )
     }
 }
 
@@ -264,6 +281,14 @@ public enum ATProtocolUnknownDecodingMode: Sendable, Hashable {
     /// Skip eager `$type` registry dispatch and store raw ``ATProtoData`` directly.
     /// Ideal for high-throughput firehose, sync, and archive pipelines that inspect
     /// ``ATProtocolUnknown/typeIdentifier`` and decode only selected records on demand.
+    ///
+    /// - Important: Under the `swift-serialization` (NewCodable) JSON backend a lazy value keeps
+    ///   the exact JSON bytes it was decoded from (already validated as one well-formed JSON
+    ///   value) and re-encodes them **verbatim**: whitespace, key order, escapes and number
+    ///   spelling are preserved, not canonicalized. Eager values, and lazy values encoded through
+    ///   Foundation `Encoder`s or DAG-CBOR, are canonicalized. Two lazy values therefore compare
+    ///   equal when their bytes match or when both decode to the same ``ATProtoData``; compare
+    ///   against an eagerly typed value with ``ATProtocolUnknown/toData()`` instead of `==`.
     case lazy
 }
 
@@ -495,6 +520,11 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
 
     /// The underlying raw ``ATProtoData`` if this slot was not hydrated into a typed record;
     /// `nil` when ``isTyped`` is `true`. Use ``toData()`` to project any slot to `ATProtoData`.
+    ///
+    /// A lazily captured slot (see ``ATProtocolUnknownDecodingMode/lazy``) is converted on
+    /// access. Its bytes are always well-formed JSON, but they can still fail the AT Protocol
+    /// data model (for example an invalid `$link` CID or an out-of-range integer); such a slot
+    /// also reports `nil` here. Call ``toData()`` to get that error instead of `nil`.
     public var rawData: ATProtoData? {
         switch _storage {
         case .typed:
@@ -502,8 +532,19 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         case let .data(raw):
             return raw
         case let .rawJSON(bytes):
-            return try? Self._decodeRawJSONToData(bytes)
+            switch Self._lazySemanticValue(bytes) {
+            case let .success(data): return data
+            case .failure: return nil
+            }
         }
+    }
+
+    /// Converts lazily captured JSON bytes to ``ATProtoData`` for `==`, `hash(into:)` and
+    /// ``rawData``. A failure is returned, never dropped: `==` then falls back to byte
+    /// equality and `hash(into:)` hashes the bytes, which keeps the two consistent.
+    @usableFromInline
+    internal static func _lazySemanticValue(_ bytes: [UInt8]) -> Result<ATProtoData, any Error> {
+        Result { try _decodeRawJSONToData(bytes) }
     }
 
     /// The erased `ATProtocolValue` if eagerly decoded as a typed record; `nil` otherwise.
@@ -536,18 +577,20 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         case let (.data(a), .data(b)):
             return a == b
         case let (.rawJSON(a), .rawJSON(b)):
+            // Byte-equal, or both convert to the same data model value. Bytes that fail
+            // conversion are equal only to identical bytes (see `hash(into:)`).
             if a == b { return true }
-            guard let da = try? _decodeRawJSONToData(a),
-                  let db = try? _decodeRawJSONToData(b)
+            guard case let .success(da) = _lazySemanticValue(a),
+                  case let .success(db) = _lazySemanticValue(b)
             else { return false }
             return da == db
-        case let (.rawJSON(bytes), .data(data)):
-            guard let decoded = try? _decodeRawJSONToData(bytes) else { return false }
+        case let (.rawJSON(bytes), .data(data)), let (.data(data), .rawJSON(bytes)):
+            guard case let .success(decoded) = _lazySemanticValue(bytes) else { return false }
             return decoded == data
-        case let (.data(data), .rawJSON(bytes)):
-            guard let decoded = try? _decodeRawJSONToData(bytes) else { return false }
-            return data == decoded
         default:
+            // A typed record never equals a raw (`.data` / `.rawJSON`) slot, even when it
+            // projects to the same data: `hash(into:)` hashes typed boxes by value, and
+            // projecting every typed value for hashing would cost a CBOR round-trip.
             return false
         }
     }
@@ -561,10 +604,14 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
             hasher.combine(1 as UInt8)
             hasher.combine(raw)
         case let .rawJSON(bytes):
-            hasher.combine(1 as UInt8)
-            if let raw = try? Self._decodeRawJSONToData(bytes) {
+            // Must match `==`: convertible bytes hash like the equal `.data` value; bytes that
+            // fail conversion are equal only to identical bytes, so they hash the bytes.
+            switch Self._lazySemanticValue(bytes) {
+            case let .success(raw):
+                hasher.combine(1 as UInt8)
                 hasher.combine(raw)
-            } else {
+            case .failure:
+                hasher.combine(2 as UInt8)
                 hasher.combine(bytes)
             }
         }
