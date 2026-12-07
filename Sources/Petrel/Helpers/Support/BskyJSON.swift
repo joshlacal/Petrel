@@ -201,7 +201,8 @@ extension BskyJSON: PetrelJSONCodable {
                 dict.reserveCapacity(hint)
             }
             try decoder.decodeEachKeyAndValue { key, valDecoder throws(CodingError.Decoding) in
-                dict[key] = try valDecoder.decodeAny(self)
+                // First occurrence wins, matching the Foundation `init(from:)` path.
+                ATProtoData._insertFirstWins(try valDecoder.decodeAny(self), forKey: key, into: &dict)
             }
             return .object(dict)
         }

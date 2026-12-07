@@ -75,6 +75,17 @@ struct PetrelRuntimeHardeningTests {
         #expect(ncField == fField)
     }
 
+    @Test("Duplicate keys: BskyJSON keeps the first value on both backends")
+    func duplicateKeysBskyJSON() throws {
+        let data = Data(#"{"$type":"a","$type":"b","n":{"x":1,"x":2}}"#.utf8)
+        let nc = try BskyJSON.parse(data)
+        let foundation = try _PetrelSerializationBackendControl.withFoundationFallback {
+            try BskyJSON.parse(data)
+        }
+        #expect(nc == .object(["$type": .string("a"), "n": .object(["x": .integer(1)])]))
+        #expect(nc == foundation)
+    }
+
     // MARK: - Union member encoding
 
     @Test("encodeMember writes $type first for object members")
