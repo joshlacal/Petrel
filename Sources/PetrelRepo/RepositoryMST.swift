@@ -254,7 +254,7 @@ public struct RepositoryMST: Sendable {
             limits.maximumMSTNodes,
             (limit + 2) * 129
         )
-        let budget = RepositoryMSTPageTraversalBudget(
+        var budget = RepositoryMSTPageTraversalBudget(
             maximumVisitedNodes: maximumVisitedNodes
         )
         var leaves: [RepositoryMSTLeaf] = []
@@ -266,7 +266,7 @@ public struct RepositoryMST: Sendable {
             inheritedLowerBound: nil,
             inheritedUpperBound: nil,
             limit: limit,
-            budget: budget,
+            budget: &budget,
             to: &leaves
         )
         return RepositoryMSTPage(
@@ -288,10 +288,11 @@ public struct RepositoryMST: Sendable {
         )
         var copy = self
         let root = try await copy.collectNewBlocks(into: &collector)
+        let blocks = collector.intoBlocks()
         let map: PublicRepositoryBlockMap
         do {
             map = try PublicRepositoryBlockMap(
-                blocks: collector.blocks,
+                verifiedBlocks: blocks,
                 maximumRelevantBytes: limits.maximumRelevantBlockBytes
             )
         } catch PublicRepositoryDomainError.relevantBlockBudgetExceeded {
@@ -338,9 +339,10 @@ public struct RepositoryMST: Sendable {
         )
         var copy = self
         let root = try await copy.collectNewBlocks(into: &collector)
+        let collectedBlocks = collector.intoBlocks()
         let overlay = RepositoryOverlayBlockSource(
             overlay: Dictionary(
-                collector.blocks.map { ($0.cid, $0.bytes) },
+                collectedBlocks.map { ($0.cid, $0.bytes) },
                 uniquingKeysWith: { first, _ in first }
             ),
             base: blocks
@@ -585,14 +587,9 @@ public struct RepositoryMST: Sendable {
             throw RepositoryMSTMutationError.blockCIDMismatch
         }
         let node: RepositoryMSTNode
-        do {
-            node = try RepositoryMSTCodec.decode(bytes, options: options)
-        } catch {
-            throw RepositoryMSTMutationError.invalidNode
-        }
         let leaves: [RepositoryMSTLeaf]
         do {
-            leaves = try RepositoryMSTCodec.reconstructedLeaves(from: node, options: options)
+            (node, leaves) = try RepositoryMSTCodec.decodeWithLeaves(bytes, options: options)
         } catch {
             throw RepositoryMSTMutationError.invalidNode
         }
@@ -759,7 +756,7 @@ public struct RepositoryMST: Sendable {
         inheritedLowerBound: Data?,
         inheritedUpperBound: Data?,
         limit: Int,
-        budget: RepositoryMSTPageTraversalBudget,
+        budget: inout RepositoryMSTPageTraversalBudget,
         to result: inout [RepositoryMSTLeaf]
     ) async throws {
         guard result.count < limit else { return }
@@ -816,7 +813,7 @@ public struct RepositoryMST: Sendable {
                     inheritedLowerBound: subtreeLower,
                     inheritedUpperBound: subtreeUpper,
                     limit: limit,
-                    budget: budget,
+                    budget: &budget,
                     to: &result
                 )
             }
@@ -932,7 +929,7 @@ final class RepositoryMSTMutationContext: Sendable {
     }
 }
 
-private final class RepositoryMSTPageTraversalBudget: @unchecked Sendable {
+private struct RepositoryMSTPageTraversalBudget: ~Copyable, ~Sendable {
     private let maximumVisitedNodes: Int
     private var visited = Set<CID>()
 
@@ -942,7 +939,7 @@ private final class RepositoryMSTPageTraversalBudget: @unchecked Sendable {
 
     var visitedNodeCount: Int { visited.count }
 
-    func visit(_ cid: CID) throws {
+    mutating func visit(_ cid: CID) throws {
         guard visited.insert(cid).inserted else {
             throw RepositoryMSTMutationError.invalidNode
         }
@@ -952,18 +949,18 @@ private final class RepositoryMSTPageTraversalBudget: @unchecked Sendable {
     }
 }
 
-private struct NewBlockCollector {
+private struct NewBlockCollector: ~Copyable, ~Sendable {
     let maximumNodes: Int
     let maximumBytes: Int
     /// When set, a rebuilt node is collected even if the base tree already
     /// contained an identical one, so the result holds every node this
     /// lineage encoded.
     var collectsEverything = false
-    var blocks: [PublicRepositoryBlock] = []
-    var cids = Set<CID>()
-    var byteCount = 0
+    private var blocks: [PublicRepositoryBlock] = []
+    private var cids = Set<CID>()
+    private var byteCount = 0
 
-    mutating func add(cid: CID, bytes: Data) throws {
+    mutating func add(cid: CID, bytes: consuming Data) throws {
         guard cids.insert(cid).inserted else { return }
         guard blocks.count < maximumNodes else {
             throw RepositoryMSTMutationError.nodeLimitExceeded
@@ -974,5 +971,9 @@ private struct NewBlockCollector {
         }
         blocks.append(.init(cid: cid, bytes: bytes))
         byteCount = next
+    }
+
+    consuming func intoBlocks() -> [PublicRepositoryBlock] {
+        blocks
     }
 }

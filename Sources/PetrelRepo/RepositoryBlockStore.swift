@@ -310,9 +310,25 @@ public actor FileRepositoryBlockStore: RepositoryBlockStore {
         }
     }
 
-    struct ImportCheckpoint: Sendable {
+    /// One-shot import transaction checkpoint for `FileRepositoryBlockStore`.
+    /// Must be explicitly consumed by `commit()` on success or `rollback(on:)` on failure.
+    struct ImportCheckpoint: ~Copyable, Sendable {
         let orderCount: Int
         let committedByteLength: UInt64
+
+        consuming func commit() {}
+
+        consuming func rollback(on store: FileRepositoryBlockStore) async {
+            let targetOrderCount = orderCount
+            let targetByteLength = committedByteLength
+            if #available(macOS 27, iOS 27, tvOS 27, *) {
+                await withTaskCancellationShield {
+                    try? await store.rollback(orderCount: targetOrderCount, committedByteLength: targetByteLength)
+                }
+            } else {
+                try? await store.rollback(orderCount: targetOrderCount, committedByteLength: targetByteLength)
+            }
+        }
     }
 
     func beginImportCheckpoint() throws -> ImportCheckpoint {
@@ -320,22 +336,22 @@ public actor FileRepositoryBlockStore: RepositoryBlockStore {
         return ImportCheckpoint(orderCount: order.count, committedByteLength: flushedLength)
     }
 
-    func rollback(to checkpoint: ImportCheckpoint) throws {
+    func rollback(orderCount: Int, committedByteLength: UInt64) throws {
         pending.removeAll(keepingCapacity: false)
-        if order.count > checkpoint.orderCount {
-            for cid in order[checkpoint.orderCount...] {
+        if order.count > orderCount {
+            for cid in order[orderCount...] {
                 index.removeValue(forKey: cid)
             }
-            order.removeSubrange(checkpoint.orderCount...)
+            order.removeSubrange(orderCount...)
         }
-        if flushedLength > checkpoint.committedByteLength {
+        if flushedLength > committedByteLength {
             do {
-                try handle.truncate(atOffset: checkpoint.committedByteLength)
-                try handle.seek(toOffset: checkpoint.committedByteLength)
+                try handle.truncate(atOffset: committedByteLength)
+                try handle.seek(toOffset: committedByteLength)
             } catch {
                 throw RepositoryBlockStoreError.io("rollback truncate failed")
             }
-            flushedLength = checkpoint.committedByteLength
+            flushedLength = committedByteLength
         }
     }
 
@@ -390,12 +406,6 @@ public actor FileRepositoryBlockStore: RepositoryBlockStore {
             return true
         }
 
-        func take(_ count: Int) -> Data {
-            let start = buffer.startIndex + Int(position - bufferStart)
-            position += UInt64(count)
-            return Data(buffer[start ..< start + count])
-        }
-
         while position < total {
             var frameLength: UInt64 = 0
             var shift: UInt64 = 0
@@ -403,7 +413,8 @@ public actor FileRepositoryBlockStore: RepositoryBlockStore {
                 guard try ensure(1), shift < 63 else {
                     throw RepositoryBlockStoreError.corruptStore
                 }
-                let byte = take(1)[0]
+                let byte = buffer[buffer.startIndex + Int(position - bufferStart)]
+                position += 1
                 frameLength |= UInt64(byte & 0x7F) << shift
                 if byte & 0x80 == 0 {
                     break
@@ -416,17 +427,26 @@ public actor FileRepositoryBlockStore: RepositoryBlockStore {
             else {
                 throw RepositoryBlockStoreError.corruptStore
             }
-            let cidBytes = take(36)
-            let bodyOffset = position
-            let body = take(Int(frameLength) - 36)
-            guard let cid = try? CID(bytes: cidBytes), cid.blessedKind == .dagCBOR else {
+            let cidRelOffset = Int(position - bufferStart)
+            let bodyOffset = position + 36
+            let bodyLen = Int(frameLength) - 36
+            let bodyRelOffset = cidRelOffset + 36
+            position += frameLength
+
+            let cid: CID
+            do {
+                cid = try CID(bytes: buffer.bytes.extracting(cidRelOffset ..< (cidRelOffset + 36)))
+            } catch {
                 throw RepositoryBlockStoreError.corruptStore
             }
-            if verifying, !cid.matchesContent(body) {
+            guard cid.blessedKind == .dagCBOR else {
+                throw RepositoryBlockStoreError.corruptStore
+            }
+            if verifying, !cid.matchesContent(buffer.bytes.extracting(bodyRelOffset ..< (bodyRelOffset + bodyLen))) {
                 throw RepositoryBlockStoreError.corruptStore
             }
             if result.index[cid] == nil {
-                result.index[cid] = Location(offset: bodyOffset, length: body.count)
+                result.index[cid] = Location(offset: bodyOffset, length: bodyLen)
                 result.order.append(cid)
             }
         }

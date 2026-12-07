@@ -356,15 +356,12 @@ public enum PublicRepositoryEngine {
         // Every created or updated record belongs to the commit, whether or
         // not the store already holds identical bytes from earlier history.
         // The sync specification requires a diff to carry all of them.
-        var transactionBlocks: [PublicRepositoryBlock] = preparedRecordBlocks
-        for cid in materialized.newBlocks.cids {
-            guard let bytes = try await materialized.newBlocks.block(for: cid) else {
-                throw PublicRepositoryEngineError.mst(.missingBlock)
-            }
-            transactionBlocks.append(.init(cid: cid, bytes: bytes))
-        }
+        var transactionBlocks: [PublicRepositoryBlock] = []
+        transactionBlocks.reserveCapacity(preparedRecordBlocks.count + materialized.newBlocks.count + 1)
+        transactionBlocks.append(contentsOf: preparedRecordBlocks)
+        materialized.newBlocks.forEachOrderedBlock { transactionBlocks.append($0) }
 
-        let preCommitBlocks = try makeBlockMap(transactionBlocks, limits: limits)
+        let preCommitBlocks = try makeVerifiedBlockMap(transactionBlocks, limits: limits)
         let commitByteCount: Int
         do {
             commitByteCount = try PublicRepositoryCommitCodec.preflightSignedCommitByteCount(
@@ -411,7 +408,8 @@ public enum PublicRepositoryEngine {
             cid: signedCommit.commitCID,
             bytes: signedCommit.signedCommitBytes
         )
-        let newBlocks = try makeBlockMap(transactionBlocks + [commitBlock], limits: limits)
+        transactionBlocks.append(commitBlock)
+        let newBlocks = try makeVerifiedBlockMap(transactionBlocks, limits: limits)
 
         // The covering proof: for each written path, the nodes of the *new*
         // tree on the path to the key and to its neighbour on each side.
@@ -428,8 +426,10 @@ public enum PublicRepositoryEngine {
             // Bounded by the archive ceiling rather than the commit-diff
             // budget: the budget above already bounds what this commit adds,
             // and the firehose frame encoder enforces the event size.
+            var allRelevant = transactionBlocks
+            allRelevant.append(contentsOf: coveringBlocks)
             relevantBlocks = try PublicRepositoryBlockMap(
-                blocks: transactionBlocks + [commitBlock] + coveringBlocks,
+                verifiedBlocks: allRelevant,
                 maximumRelevantBytes: PublicRepositoryLimits.maximumPermittedCARBytes
             )
         } catch let error as PublicRepositoryDomainError {
@@ -477,13 +477,13 @@ public enum PublicRepositoryEngine {
         }
     }
 
-    private static func makeBlockMap(
+    private static func makeVerifiedBlockMap(
         _ blocks: [PublicRepositoryBlock],
         limits: PublicRepositoryLimits
     ) throws -> PublicRepositoryBlockMap {
         do {
             return try PublicRepositoryBlockMap(
-                blocks: blocks,
+                verifiedBlocks: blocks,
                 maximumRelevantBytes: limits.maximumRelevantBlockBytes
             )
         } catch PublicRepositoryDomainError.relevantBlockBudgetExceeded {

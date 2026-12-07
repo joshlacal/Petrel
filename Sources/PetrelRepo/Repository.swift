@@ -426,32 +426,33 @@ public struct Repository: Sendable {
         options: RepositoryOptions = .default
     ) async throws -> Repository {
         if let fileStore = store as? FileRepositoryBlockStore {
-            let checkpoint = try await fileStore.beginImportCheckpoint()
-            do {
-                let parsed: PublicRepositoryCARParseResult
-                do {
-                    parsed = try await PublicRepositoryCAR.parseIncrementally(
-                        from: source,
-                        to: RepositoryStoreFrameSink(store: fileStore),
-                        limits: options.limits,
-                        policy: options.policy
-                    )
-                } catch let error as PublicRepositoryCARError {
-                    throw RepositoryError.car(error)
+            var checkpoint: FileRepositoryBlockStore.ImportCheckpoint? = try await fileStore.beginImportCheckpoint()
+            defer {
+                if let uncommitted = checkpoint.take() {
+                    await uncommitted.rollback(on: fileStore)
                 }
-                let repo = try await open(
-                    commitCID: parsed.rootCID,
-                    store: fileStore,
-                    verification: verification,
-                    expectedDID: expectedDID,
-                    options: options
-                )
-                try await fileStore.flush()
-                return repo
-            } catch {
-                try? await fileStore.rollback(to: checkpoint)
-                throw error
             }
+            let parsed: PublicRepositoryCARParseResult
+            do {
+                parsed = try await PublicRepositoryCAR.parseIncrementally(
+                    from: source,
+                    to: RepositoryStoreFrameSink(store: fileStore),
+                    limits: options.limits,
+                    policy: options.policy
+                )
+            } catch let error as PublicRepositoryCARError {
+                throw RepositoryError.car(error)
+            }
+            let repo = try await open(
+                commitCID: parsed.rootCID,
+                store: fileStore,
+                verification: verification,
+                expectedDID: expectedDID,
+                options: options
+            )
+            try await fileStore.flush()
+            checkpoint.take()?.commit()
+            return repo
         }
 
         let stagingStore = InMemoryRepositoryBlockStore(maximumBytes: options.limits.maximumCARBytes)
@@ -717,11 +718,10 @@ public struct Repository: Sendable {
             let node: RepositoryMSTNode
             let leaves: [RepositoryMSTLeaf]
             do {
-                node = try RepositoryMSTCodec.decode(bytes, options: mstOptions)
+                (node, leaves) = try RepositoryMSTCodec.decodeWithLeaves(bytes, options: mstOptions)
                 guard node.entries.count <= limits.maximumMSTEntriesPerNode else {
                     throw RepositoryMSTValidationError.entryLimitExceeded
                 }
-                leaves = try RepositoryMSTCodec.reconstructedLeaves(from: node, options: mstOptions)
             } catch let error as RepositoryMSTValidationError {
                 throw RepositoryError.tree(error)
             }
@@ -763,30 +763,33 @@ public struct Repository: Sendable {
         let rootLayer = rootFrame.layer
         var stack = [rootFrame]
 
-        while var frame = stack.popLast() {
+        while !stack.isEmpty {
             try Task.checkCancellation()
-            let step = frame.step
-            frame.step += 1
-            let leafCount = frame.leaves.count
-            guard step <= 2 * leafCount else { continue }
-            stack.append(frame)
+            let topIndex = stack.count - 1
+            let step = stack[topIndex].step
+            let leafCount = stack[topIndex].leaves.count
+            guard step <= 2 * leafCount else {
+                stack.removeLast()
+                continue
+            }
+            stack[topIndex].step = step + 1
 
             let childCID: CID?
             let childLower: Data?
             let childUpper: Data?
             if step == 0 {
-                childCID = frame.leftTreeCID
-                childLower = frame.lower
-                childUpper = frame.leaves.first?.path.mstKeyBytes ?? frame.upper
+                childCID = stack[topIndex].leftTreeCID
+                childLower = stack[topIndex].lower
+                childUpper = stack[topIndex].leaves.first?.path.mstKeyBytes ?? stack[topIndex].upper
             } else if step % 2 == 1 {
-                let leaf = frame.leaves[(step - 1) / 2]
+                let leaf = stack[topIndex].leaves[(step - 1) / 2]
                 let key = leaf.path.mstKeyBytes
-                if let lower = frame.lower,
+                if let lower = stack[topIndex].lower,
                    !RepositoryMSTCodec.lexicographicallyPrecedes(lower, key)
                 {
                     throw RepositoryError.tree(.subtreeOutOfRange)
                 }
-                if let upper = frame.upper,
+                if let upper = stack[topIndex].upper,
                    !RepositoryMSTCodec.lexicographicallyPrecedes(key, upper)
                 {
                     throw RepositoryError.tree(.subtreeOutOfRange)
@@ -818,16 +821,17 @@ public struct Repository: Sendable {
                 continue
             } else {
                 let index = step / 2 - 1
-                childCID = frame.leaves[index].rightTreeCID
-                childLower = frame.leaves[index].path.mstKeyBytes
+                childCID = stack[topIndex].leaves[index].rightTreeCID
+                childLower = stack[topIndex].leaves[index].path.mstKeyBytes
                 childUpper = index + 1 < leafCount
-                    ? frame.leaves[index + 1].path.mstKeyBytes
-                    : frame.upper
+                    ? stack[topIndex].leaves[index + 1].path.mstKeyBytes
+                    : stack[topIndex].upper
             }
 
             guard let childCID else { continue }
+            let childExpectedLayer = stack[topIndex].layer - 1
             try stack.append(loadNode(
-                childCID, expectedLayer: frame.layer - 1, isRoot: false,
+                childCID, expectedLayer: childExpectedLayer, isRoot: false,
                 lower: childLower, upper: childUpper
             ))
         }

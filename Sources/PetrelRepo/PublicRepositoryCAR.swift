@@ -118,17 +118,53 @@ public enum PublicRepositoryCAR {
     public static let defaultMaximumChunkBytes = 64 * 1_024
 
     public static func canonicalUnsignedVarint(_ value: UInt64) -> Data {
+        withTemporaryAllocation(of: UInt8.self, capacity: 10) { (out: inout OutputSpan<UInt8>) in
+            encodeCanonicalUnsignedVarint(value, into: &out)
+            let span = out.span
+            return span.withUnsafeBytes { Data($0) }
+        }
+    }
+
+    @inline(__always)
+    internal static func encodeCanonicalUnsignedVarint(_ value: UInt64, into output: inout OutputSpan<UInt8>) {
         var remaining = value
-        var result = Data()
         repeat {
             var byte = UInt8(remaining & 0x7f)
             remaining >>= 7
             if remaining != 0 {
                 byte |= 0x80
             }
-            result.append(byte)
+            output.append(byte)
         } while remaining != 0
-        return result
+    }
+
+    @inline(__always)
+    internal static func canonicalUnsignedVarintByteCount(_ value: UInt64) -> Int {
+        if value == 0 { return 1 }
+        return (64 - value.leadingZeroBitCount + 6) / 7
+    }
+
+    /// Encodes the exact 58-byte canonical CARv1 header for one blessed 36-byte root CID
+    /// without constructing an intermediate `OrderedCBORMap`.
+    internal static func encodeCanonicalSingleRootHeader(_ rootCID: borrowing CID) -> Data {
+        let cidBytes = rootCID.bytes
+        precondition(cidBytes.count == 36)
+        return withTemporaryAllocation(of: UInt8.self, capacity: 58) { (out: inout OutputSpan<UInt8>) in
+            // map(2): "roots": [tag(42) bstr(37) 0x00 || cid(36)], "version": 1
+            out.append(0xa2)
+            out.append(0x65); out.append(0x72); out.append(0x6f); out.append(0x6f); out.append(0x74); out.append(0x73)
+            out.append(0x81); out.append(0xd8); out.append(0x2a); out.append(0x58); out.append(0x25); out.append(0x00)
+            cidBytes.bytes.withUnsafeBytes { raw in
+                let src = Span<UInt8>(_unsafeElements: raw.bindMemory(to: UInt8.self))
+                for i in 0 ..< 36 {
+                    out.append(src[i])
+                }
+            }
+            out.append(0x67); out.append(0x76); out.append(0x65); out.append(0x72); out.append(0x73); out.append(0x69); out.append(0x6f); out.append(0x6e)
+            out.append(0x01)
+            let span = out.span
+            return span.withUnsafeBytes { Data($0) }
+        }
     }
 
     /// Writes a CAR archive with one root, pulling blocks from `blocks`.
@@ -371,13 +407,13 @@ public enum PublicRepositoryCAR {
         limits: PublicRepositoryLimits = .standard,
         policy: RepositoryReadPolicy = .strict
     ) async throws -> PublicRepositoryCARParseResult {
-        let reader = StreamingCARInput(source: source, maximumBytes: limits.maximumCARBytes)
+        var reader = StreamingCARInput(source: source, maximumBytes: limits.maximumCARBytes)
         let headerLength = try await reader.readCanonicalVarint()
         guard headerLength <= UInt64(StreamingCARInput.maximumHeaderBytes) else {
             throw PublicRepositoryCARError.malformedHeader
         }
         let header = try await reader.readExactly(Int(headerLength))
-        let roots = try parseHeader(header, policy: policy)
+        let roots = try parseHeader(header.bytes, policy: policy)
         let root = roots.commit
         try await sink.receiveHeader(
             rootCID: root,
@@ -399,8 +435,10 @@ public enum PublicRepositoryCAR {
                 throw PublicRepositoryCARError.blockBodyLimitExceeded
             }
             let frame = try await reader.readExactly(Int(frameLength))
-            let isRepositoryBlock = frame.count > 36
-                && frame.prefix(4).elementsEqual(blessedDAGCBORCIDPrefix)
+            let isRepositoryBlock = frame.count > 36 && frame.bytes.withUnsafeBytes { raw in
+                let s = Span<UInt8>(_unsafeElements: raw.bindMemory(to: UInt8.self))
+                return s[0] == 0x01 && s[1] == 0x71 && s[2] == 0x12 && s[3] == 0x20
+            }
             guard isRepositoryBlock else {
                 // Anything else is not part of a repository: a blob, or a
                 // block from another system. The specification says to
@@ -410,32 +448,29 @@ public enum PublicRepositoryCAR {
                         ? PublicRepositoryCARError.invalidBlockCID
                         : PublicRepositoryCARError.blockBodyLimitExceeded
                 }
-                guard RepositoryRecordBlockValidator.cidPrefixLength(in: frame) != nil else {
+                guard RepositoryRecordBlockValidator.cidPrefixLength(in: frame.bytes) != nil else {
                     throw PublicRepositoryCARError.invalidBlockCID
                 }
                 ignoredCount += 1
                 continue
             }
-            let cidBytes = Data(frame.prefix(36))
             let cid: CID
             do {
-                cid = try CID(bytes: cidBytes)
+                cid = try CID(bytes: frame.bytes.extracting(0 ..< 36))
                 try PublicRepositoryCID.validate(cid)
             } catch {
                 throw PublicRepositoryCARError.invalidBlockCID
             }
-            guard cid.bytes == cidBytes else {
-                throw PublicRepositoryCARError.invalidBlockCID
-            }
-            let body = Data(frame.dropFirst(36))
-            guard body.count <= limits.maximumRecordBlockBytes else {
+            let bodyCount = frame.count - 36
+            guard bodyCount <= limits.maximumRecordBlockBytes else {
                 throw PublicRepositoryCARError.blockBodyLimitExceeded
             }
             do {
-                try PublicRepositoryCID.validate(cid, blockBytes: body)
+                try PublicRepositoryCID.validate(cid, blockBytes: frame.bytes.extracting(36 ..< frame.count))
             } catch {
                 throw PublicRepositoryCARError.blockCIDMismatch
             }
+            let body = Data(frame.dropFirst(36))
             blockCount += 1
             try await sink.receiveBlock(
                 .init(cid: cid, bytes: body),
@@ -465,7 +500,7 @@ public enum PublicRepositoryCAR {
         let maxBytes = limits.maximumCARBytes
         var offset = 0
 
-        func readByteOrEOF(_ base: UnsafePointer<UInt8>) throws -> UInt8? {
+        func readByteOrEOF(_ bytes: Span<UInt8>) throws -> UInt8? {
             if offset >= maxBytes {
                 if offset < totalCount {
                     throw PublicRepositoryCARError.byteLimitExceeded
@@ -473,13 +508,13 @@ public enum PublicRepositoryCAR {
                 return nil
             }
             guard offset < totalCount else { return nil }
-            let b = base[offset]
+            let b = bytes[offset]
             offset += 1
             return b
         }
 
-        func readCanonicalVarintOrEOF(_ base: UnsafePointer<UInt8>) throws -> UInt64? {
-            guard let first = try readByteOrEOF(base) else { return nil }
+        func readCanonicalVarintOrEOF(_ bytes: Span<UInt8>) throws -> UInt64? {
+            guard let first = try readByteOrEOF(bytes) else { return nil }
             var value = UInt64(first & 0x7f)
             var shift: UInt64 = 7
             var byte = first
@@ -488,7 +523,7 @@ public enum PublicRepositoryCAR {
                 guard bytesRead < 10, shift < 64 else {
                     throw PublicRepositoryCARError.malformedVarint
                 }
-                guard let next = try readByteOrEOF(base) else {
+                guard let next = try readByteOrEOF(bytes) else {
                     throw PublicRepositoryCARError.malformedVarint
                 }
                 byte = next
@@ -522,19 +557,20 @@ public enum PublicRepositoryCAR {
             return span
         }
 
-        return try car.withUnsafeBytes { rawBuf in
-            guard let base = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self) else {
+        return try car.bytes.withUnsafeBytes { rawBuf in
+            guard !rawBuf.isEmpty else {
                 throw PublicRepositoryCARError.malformedVarint
             }
-            guard let headerLength = try readCanonicalVarintOrEOF(base) else {
+            let bytes = Span<UInt8>(_unsafeElements: rawBuf.bindMemory(to: UInt8.self))
+            guard let headerLength = try readCanonicalVarintOrEOF(bytes) else {
                 throw PublicRepositoryCARError.malformedVarint
             }
             guard headerLength <= UInt64(StreamingCARInput.maximumHeaderBytes) else {
                 throw PublicRepositoryCARError.malformedHeader
             }
-            let headerSpan = try consumeSpan(Int(headerLength))
-            let headerData = Data(bytes: base + headerSpan.lowerBound, count: headerSpan.count)
-            let roots = try parseHeader(headerData, policy: policy)
+            let headerRange = try consumeSpan(Int(headerLength))
+            let headerRaw = RawSpan(_unsafeBytes: UnsafeRawBufferPointer(rebasing: rawBuf[headerRange]))
+            let roots = try parseHeader(headerRaw, policy: policy)
             let root = roots.commit
 
             var blocks: [PublicRepositoryBlock] = []
@@ -544,7 +580,7 @@ public enum PublicRepositoryCAR {
             let maximumFrameBytes = UInt64(limits.maximumRecordBlockBytes)
                 + (policy.rejectsForeignCARBlocks ? 36 : 1_100)
 
-            while let frameLength = try readCanonicalVarintOrEOF(base) {
+            while let frameLength = try readCanonicalVarintOrEOF(bytes) {
                 try Task.checkCancellation()
                 guard blockCount + ignoredCount < limits.maximumCARBlocks else {
                     throw PublicRepositoryCARError.blockLimitExceeded
@@ -552,19 +588,20 @@ public enum PublicRepositoryCAR {
                 guard frameLength >= 2, frameLength <= maximumFrameBytes else {
                     throw PublicRepositoryCARError.blockBodyLimitExceeded
                 }
-                let frameSpan = try consumeSpan(Int(frameLength))
-                let fPtr = base + frameSpan.lowerBound
-                let fLen = frameSpan.count
+                let frameRange = try consumeSpan(Int(frameLength))
+                let fStart = frameRange.lowerBound
+                let fLen = frameRange.count
                 let isRepositoryBlock = fLen > 36
-                    && fPtr[0] == 0x01 && fPtr[1] == 0x71 && fPtr[2] == 0x12 && fPtr[3] == 0x20
+                    && bytes[fStart] == 0x01 && bytes[fStart + 1] == 0x71
+                    && bytes[fStart + 2] == 0x12 && bytes[fStart + 3] == 0x20
                 guard isRepositoryBlock else {
                     guard !policy.rejectsForeignCARBlocks else {
                         throw fLen > 36
                             ? PublicRepositoryCARError.invalidBlockCID
                             : PublicRepositoryCARError.blockBodyLimitExceeded
                     }
-                    let frameCopy = Data(bytes: fPtr, count: min(fLen, 1_100))
-                    guard fLen >= (RepositoryRecordBlockValidator.cidPrefixLength(in: frameCopy) ?? Int.max) else {
+                    let frameSpan = bytes.extracting(frameRange)
+                    guard fLen >= (RepositoryRecordBlockValidator.cidPrefixLength(in: frameSpan) ?? Int.max) else {
                         throw PublicRepositoryCARError.invalidBlockCID
                     }
                     ignoredCount += 1
@@ -575,22 +612,26 @@ public enum PublicRepositoryCAR {
                 guard bodyLen <= limits.maximumRecordBlockBytes else {
                     throw PublicRepositoryCARError.blockBodyLimitExceeded
                 }
-                let bodyPtr = fPtr + 36
-                let computedDigest = SHA256.hash(data: UnsafeRawBufferPointer(start: bodyPtr, count: bodyLen))
+                let bodyRange = (fStart + 36) ..< (fStart + fLen)
+                let bodySlice = bytes.extracting(bodyRange)
+                let digestSlice = bytes.extracting((fStart + 4) ..< (fStart + 36))
+                let computedDigest = bodySlice.withUnsafeBytes { SHA256.hash(data: $0) }
                 let matches = computedDigest.withUnsafeBytes { digestBuf in
-                    guard let dPtr = digestBuf.baseAddress else { return false }
-                    return memcmp(dPtr, fPtr + 4, 32) == 0
+                    digestSlice.withUnsafeBytes { expectedBuf in
+                        guard let dPtr = digestBuf.baseAddress, let ePtr = expectedBuf.baseAddress else { return false }
+                        return memcmp(dPtr, ePtr, 32) == 0
+                    }
                 }
                 guard matches else {
                     throw PublicRepositoryCARError.blockCIDMismatch
                 }
 
-                let digestData = Data(bytes: fPtr + 4, count: 32)
+                let digestData = digestSlice.withUnsafeBytes { Data($0) }
                 let cid = CID(
                     codec: .dagCBOR,
                     multihash: Multihash(algorithm: 0x12, length: 0x20, digest: digestData)
                 )
-                let bodyData = bodyLen == 0 ? Data() : Data(bytes: bodyPtr, count: bodyLen)
+                let bodyData = bodyLen == 0 ? Data() : bodySlice.withUnsafeBytes { Data($0) }
                 blockCount += 1
                 blocks.append(PublicRepositoryBlock(cid: cid, bytes: bodyData))
             }
@@ -650,22 +691,20 @@ public enum PublicRepositoryCAR {
         return await sink.data
     }
 
-    /// Bytes every blessed DAG-CBOR CID begins with: CIDv1, `dag-cbor`,
-    /// SHA-256, 32-byte digest. The rule itself is `CID.blessedKind`; this is
-    /// only the fast test for "is this frame a repository block".
-    private static let blessedDAGCBORCIDPrefix: [UInt8] = [0x01, 0x71, 0x12, 0x20]
-
     private static func parseHeader(
-        _ header: Data,
+        _ header: RawSpan,
         policy: RepositoryReadPolicy
     ) throws -> (commit: CID, additional: [CID]) {
         // One blessed root is by far the common case and has a single exact
         // 58-byte encoding.
-        if header.count == 58 {
+        if header.byteCount == 58 {
             return (try parseCanonicalHeader(header), [])
         }
-        var parser = CARHeaderParser(Array(header))
-        let rootPayloads = try parser.parse()
+        let rootPayloads = try header.withUnsafeBytes { raw in
+            let span = Span<UInt8>(_unsafeElements: raw.bindMemory(to: UInt8.self))
+            var parser = CARHeaderParser()
+            return try parser.parse(from: span)
+        }
         guard let first = rootPayloads.first else {
             throw PublicRepositoryCARError.invalidRootCount
         }
@@ -674,64 +713,58 @@ public enum PublicRepositoryCAR {
         }
         let commit: CID
         do {
-            commit = try CID(bytes: first)
+            commit = try CID(bytes: first.bytes)
             try PublicRepositoryCID.validate(commit)
         } catch {
             throw PublicRepositoryCARError.invalidRootCID
         }
         var additional: [CID] = []
         for payload in rootPayloads.dropFirst() {
-            if let cid = try? CID(bytes: payload) {
+            if let cid = try? CID(bytes: payload.bytes) {
                 additional.append(cid)
-            } else if !RepositoryRecordBlockValidator.isStructurallyCID(payload) {
+            } else if !RepositoryRecordBlockValidator.isStructurallyCID(payload.bytes) {
                 throw PublicRepositoryCARError.invalidRootCID
             }
         }
         return (commit, additional)
     }
 
-    private static func parseCanonicalHeader(_ header: Data) throws -> CID {
+    private static func parseCanonicalHeader(_ header: RawSpan) throws -> CID {
         // The blessed CID tuple is fixed-width, making the canonical one-root
         // header a single exact 58-byte schema.
-        guard header.count == 58 else {
+        guard header.byteCount == 58 else {
             throw PublicRepositoryCARError.invalidRootCount
         }
-        guard header[0] == 0xa2,
-              header[1] == 0x65,
-              header[2 ..< 7] == Data("roots".utf8),
-              header[7] == 0x81,
-              header[8] == 0xd8,
-              header[9] == 0x2a,
-              header[10] == 0x58,
-              header[11] == 0x25,
-              header[12] == 0x00,
-              header[49] == 0x67,
-              header[50 ..< 57] == Data("version".utf8) else {
-            throw PublicRepositoryCARError.malformedHeader
+        return try header.withUnsafeBytes { raw in
+            let b = Span<UInt8>(_unsafeElements: raw.bindMemory(to: UInt8.self))
+            guard b[0] == 0xa2,
+                  b[1] == 0x65,
+                  b[2] == 0x72, b[3] == 0x6f, b[4] == 0x6f, b[5] == 0x74, b[6] == 0x73, // "roots"
+                  b[7] == 0x81,
+                  b[8] == 0xd8,
+                  b[9] == 0x2a,
+                  b[10] == 0x58,
+                  b[11] == 0x25,
+                  b[12] == 0x00,
+                  b[49] == 0x67,
+                  b[50] == 0x76, b[51] == 0x65, b[52] == 0x72, b[53] == 0x73,
+                  b[54] == 0x69, b[55] == 0x6f, b[56] == 0x6e // "version"
+            else {
+                throw PublicRepositoryCARError.malformedHeader
+            }
+            guard b[57] == 0x01 else {
+                throw PublicRepositoryCARError.unsupportedVersion
+            }
+            let cidRaw = RawSpan(_unsafeBytes: UnsafeRawBufferPointer(rebasing: raw[13 ..< 49]))
+            let cid: CID
+            do {
+                cid = try CID(bytes: cidRaw)
+                try PublicRepositoryCID.validate(cid)
+            } catch {
+                throw PublicRepositoryCARError.invalidRootCID
+            }
+            return cid
         }
-        guard header[57] == 0x01 else {
-            throw PublicRepositoryCARError.unsupportedVersion
-        }
-        let cid: CID
-        do {
-            cid = try CID(bytes: Data(header[13 ..< 49]))
-            try PublicRepositoryCID.validate(cid)
-        } catch {
-            throw PublicRepositoryCARError.invalidRootCID
-        }
-        let expected: Data
-        do {
-            expected = try DAGCBOR.encodeValue(OrderedCBORMap(entries: [
-                (key: "roots", value: [ATProtoLink(cid: cid)]),
-                (key: "version", value: 1),
-            ]))
-        } catch {
-            throw PublicRepositoryCARError.malformedHeader
-        }
-        guard expected == header else {
-            throw PublicRepositoryCARError.malformedHeader
-        }
-        return cid
     }
 }
 
@@ -767,15 +800,7 @@ final class CARFrameWriter {
         } catch {
             throw PublicRepositoryCARError.invalidRootCID
         }
-        let header: Data
-        do {
-            header = try DAGCBOR.encodeValue(OrderedCBORMap(entries: [
-                (key: "roots", value: [ATProtoLink(cid: rootCID)]),
-                (key: "version", value: 1),
-            ]))
-        } catch {
-            throw PublicRepositoryCARError.malformedHeader
-        }
+        let header = PublicRepositoryCAR.encodeCanonicalSingleRootHeader(rootCID)
         try await writeSegment(PublicRepositoryCAR.canonicalUnsignedVarint(UInt64(header.count)))
         try await writeSegment(header)
     }
@@ -874,20 +899,16 @@ private actor ArrayCARBlockStream: PublicRepositoryCARBlockStream {
 
 /// Strict parser for a CARv1 header with any number of roots:
 /// `{"roots": [link, ...], "version": 1}` in canonical DAG-CBOR.
-private struct CARHeaderParser {
-    private let bytes: [UInt8]
+private struct CARHeaderParser: ~Copyable, ~Sendable {
     private var offset = 0
 
-    init(_ bytes: [UInt8]) {
-        self.bytes = bytes
-    }
-
     /// Returns the binary CID of each root, in order.
-    mutating func parse() throws -> [Data] {
-        guard try readLength(major: 5) == 2, try readText() == "roots" else {
+    mutating func parse(from bytes: Span<UInt8>) throws -> [Data] {
+        guard try readLength(major: 5, from: bytes) == 2 else {
             throw PublicRepositoryCARError.malformedHeader
         }
-        let count = try readLength(major: 4)
+        try expectRootsKey(from: bytes)
+        let count = try readLength(major: 4, from: bytes)
         // Each root occupies at least four bytes, which bounds the count by
         // the header size before anything is allocated.
         guard count <= (bytes.count - offset) / 4 else {
@@ -896,20 +917,19 @@ private struct CARHeaderParser {
         var roots: [Data] = []
         roots.reserveCapacity(count)
         for _ in 0 ..< count {
-            guard try readLength(major: 6) == 42 else {
+            guard try readLength(major: 6, from: bytes) == 42 else {
                 throw PublicRepositoryCARError.malformedHeader
             }
-            let length = try readLength(major: 2)
+            let length = try readLength(major: 2, from: bytes)
             guard length > 1, length <= bytes.count - offset, bytes[offset] == 0 else {
                 throw PublicRepositoryCARError.invalidRootCID
             }
-            roots.append(Data(bytes[(offset + 1) ..< (offset + length)]))
+            let cidData = bytes.extracting((offset + 1) ..< (offset + length)).withUnsafeBytes { Data($0) }
+            roots.append(cidData)
             offset += length
         }
-        guard try readText() == "version" else {
-            throw PublicRepositoryCARError.malformedHeader
-        }
-        guard try readLength(major: 0) == 1 else {
+        try expectVersionKey(from: bytes)
+        guard try readLength(major: 0, from: bytes) == 1 else {
             throw PublicRepositoryCARError.unsupportedVersion
         }
         guard offset == bytes.count else {
@@ -918,19 +938,30 @@ private struct CARHeaderParser {
         return roots
     }
 
-    private mutating func readText() throws -> String {
-        let length = try readLength(major: 3)
-        guard length <= bytes.count - offset,
-              let text = String(bytes: bytes[offset ..< offset + length], encoding: .utf8) else {
+    private mutating func expectRootsKey(from bytes: Span<UInt8>) throws {
+        guard try readLength(major: 3, from: bytes) == 5,
+              offset + 5 <= bytes.count,
+              bytes[offset] == 0x72, bytes[offset + 1] == 0x6f, bytes[offset + 2] == 0x6f,
+              bytes[offset + 3] == 0x74, bytes[offset + 4] == 0x73 else {
             throw PublicRepositoryCARError.malformedHeader
         }
-        offset += length
-        return text
+        offset += 5
+    }
+
+    private mutating func expectVersionKey(from bytes: Span<UInt8>) throws {
+        guard try readLength(major: 3, from: bytes) == 7,
+              offset + 7 <= bytes.count,
+              bytes[offset] == 0x76, bytes[offset + 1] == 0x65, bytes[offset + 2] == 0x72,
+              bytes[offset + 3] == 0x73, bytes[offset + 4] == 0x69, bytes[offset + 5] == 0x6f,
+              bytes[offset + 6] == 0x6e else {
+            throw PublicRepositoryCARError.malformedHeader
+        }
+        offset += 7
     }
 
     /// Reads a canonical (shortest-form) CBOR argument of the given major
     /// type. A header is at most 1,024 bytes, so two-byte arguments suffice.
-    private mutating func readLength(major: UInt8) throws -> Int {
+    private mutating func readLength(major: UInt8, from bytes: Span<UInt8>) throws -> Int {
         guard offset < bytes.count, bytes[offset] >> 5 == major else {
             throw PublicRepositoryCARError.malformedHeader
         }
@@ -943,8 +974,9 @@ private struct CARHeaderParser {
             guard offset < bytes.count, bytes[offset] >= 24 else {
                 throw PublicRepositoryCARError.malformedHeader
             }
-            defer { offset += 1 }
-            return Int(bytes[offset])
+            let val = Int(bytes[offset])
+            offset += 1
+            return val
         case 25:
             guard bytes.count - offset >= 2 else {
                 throw PublicRepositoryCARError.malformedHeader
@@ -995,7 +1027,7 @@ private actor InMemoryImportFrameSink: PublicRepositoryCARFrameSink {
     }
 }
 
-private final class StreamingCARInput {
+private struct StreamingCARInput: ~Copyable, ~Sendable {
     static let maximumHeaderBytes = 1_024
     static let readChunkBytes = 64 * 1_024
 
@@ -1013,28 +1045,28 @@ private final class StreamingCARInput {
 
     var receivedByteCount: Int { receivedBytes }
 
-    func readCanonicalVarint() async throws -> UInt64 {
+    mutating func readCanonicalVarint() async throws -> UInt64 {
         guard let value = try await readCanonicalVarintOrEOF() else {
             throw PublicRepositoryCARError.malformedVarint
         }
         return value
     }
 
-    func readCanonicalVarintOrEOF() async throws -> UInt64? {
+    mutating func readCanonicalVarintOrEOF() async throws -> UInt64? {
         guard let first = try await readByteOrEOF() else { return nil }
-        var encoded = Data([first])
         var value = UInt64(first & 0x7f)
         var shift: UInt64 = 7
         var byte = first
+        var bytesRead = 1
         while byte & 0x80 != 0 {
-            guard encoded.count < 10, shift < 64 else {
+            guard bytesRead < 10, shift < 64 else {
                 throw PublicRepositoryCARError.malformedVarint
             }
             guard let next = try await readByteOrEOF() else {
                 throw PublicRepositoryCARError.malformedVarint
             }
             byte = next
-            encoded.append(byte)
+            bytesRead += 1
             let portion = UInt64(byte & 0x7f)
             guard shift < 63 || portion <= 1 else {
                 throw PublicRepositoryCARError.malformedVarint
@@ -1042,13 +1074,13 @@ private final class StreamingCARInput {
             value |= portion << shift
             shift += 7
         }
-        guard PublicRepositoryCAR.canonicalUnsignedVarint(value) == encoded else {
+        if bytesRead > 1 && byte == 0x00 {
             throw PublicRepositoryCARError.nonCanonicalVarint
         }
         return value
     }
 
-    func readExactly(_ count: Int) async throws -> Data {
+    mutating func readExactly(_ count: Int) async throws -> Data {
         guard count >= 0 else {
             throw PublicRepositoryCARError.malformedFrame
         }
@@ -1066,7 +1098,7 @@ private final class StreamingCARInput {
 
     private var availableBytes: Int { buffer.count - offset }
 
-    private func readByteOrEOF() async throws -> UInt8? {
+    private mutating func readByteOrEOF() async throws -> UInt8? {
         while availableBytes == 0 {
             guard try await fill(maximumBytes: 1) else { return nil }
         }
@@ -1076,7 +1108,7 @@ private final class StreamingCARInput {
         return byte
     }
 
-    private func fill(maximumBytes requested: Int) async throws -> Bool {
+    private mutating func fill(maximumBytes requested: Int) async throws -> Bool {
         guard !reachedEnd else { return false }
         let remaining = maximumBytes - receivedBytes
         if remaining == 0 {
@@ -1111,7 +1143,7 @@ private final class StreamingCARInput {
         return true
     }
 
-    private func compactIfNeeded() {
+    private mutating func compactIfNeeded() {
         if offset == buffer.count {
             buffer.removeAll(keepingCapacity: true)
             offset = 0

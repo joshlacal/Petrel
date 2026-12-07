@@ -97,13 +97,21 @@ public enum RepositoryMSTCodec {
     }
 
     public static func keyDepth(forASCIIKey key: String) -> Int {
-        keyDepth(forASCIIBytes: Data(key.utf8))
+        var mutable = key
+        return mutable.withUTF8 { buf in
+            keyDepth(forASCIIBytes: RawSpan(_unsafeBytes: UnsafeRawBufferPointer(buf)))
+        }
     }
 
     /// The repository MST is a fanout-4 search tree: each complete pair of
     /// leading zero digest bits contributes one layer.
     public static func keyDepth(forASCIIBytes bytes: Data) -> Int {
-        let digest = SHA256.hash(data: bytes)
+        keyDepth(forASCIIBytes: bytes.bytes)
+    }
+
+    /// Zero-copy `RawSpan` overload for computing MST key depth.
+    public static func keyDepth(forASCIIBytes bytes: RawSpan) -> Int {
+        let digest = bytes.withUnsafeBytes { SHA256.hash(data: $0) }
         var depth = 0
         for byte in digest {
             let zeros = byte.leadingZeroBitCount
@@ -150,40 +158,55 @@ public enum RepositoryMSTCodec {
         from node: RepositoryMSTNode,
         options: RepositoryMSTOptions = .strict
     ) throws -> [RepositoryMSTLeaf] {
-        var previous = Data()
+        guard !node.entries.isEmpty else { return [] }
         var leaves: [RepositoryMSTLeaf] = []
-        for (index, entry) in node.entries.enumerated() {
-            guard entry.prefixLength >= 0,
-                  entry.prefixLength <= previous.count,
-                  !entry.keySuffix.isEmpty,
-                  index > 0 || entry.prefixLength == 0 else {
-                throw RepositoryMSTValidationError.invalidPrefixCompression
+        leaves.reserveCapacity(node.entries.count)
+        try withUnsafeTemporaryAllocation(of: UInt8.self, capacity: PublicRepositoryPath.maximumMSTKeyBytes) { keyBuf in
+            var prevLen = 0
+            for (index, entry) in node.entries.enumerated() {
+                let p = entry.prefixLength
+                let suffixCount = entry.keySuffix.count
+                guard p >= 0,
+                      p <= prevLen,
+                      suffixCount > 0,
+                      index > 0 || p == 0 else {
+                    throw RepositoryMSTValidationError.invalidPrefixCompression
+                }
+                if index > 0 && p < prevLen {
+                    let prevByte = keyBuf[p]
+                    let suffixFirst = entry.keySuffix[entry.keySuffix.startIndex]
+                    if prevByte == suffixFirst {
+                        throw RepositoryMSTValidationError.invalidPrefixCompression
+                    }
+                    if prevByte > suffixFirst {
+                        throw RepositoryMSTValidationError.keysNotStrictlyIncreasing
+                    }
+                }
+                let newLen = p + suffixCount
+                guard newLen <= PublicRepositoryPath.maximumMSTKeyBytes else {
+                    throw RepositoryMSTValidationError.invalidPath
+                }
+                entry.keySuffix.withUnsafeBytes { raw in
+                    if let src = raw.baseAddress, let dst = keyBuf.baseAddress {
+                        memcpy(dst.advanced(by: p), src, suffixCount)
+                    }
+                }
+                prevLen = newLen
+                let keySpan = Span<UInt8>(_unsafeElements: UnsafeBufferPointer(start: keyBuf.baseAddress, count: newLen))
+                let path: PublicRepositoryPath
+                do {
+                    path = try PublicRepositoryPath(mstKeySpan: keySpan, syntax: options.keySyntax)
+                } catch {
+                    throw RepositoryMSTValidationError.invalidPath
+                }
+                if !options.allowsNonBlessedLeafLinks {
+                    try PublicRepositoryCID.validate(entry.valueCID)
+                }
+                if let right = entry.rightTreeCID {
+                    try PublicRepositoryCID.validate(right)
+                }
+                leaves.append(.init(path: path, recordCID: entry.valueCID, rightTreeCID: entry.rightTreeCID))
             }
-            let key = Data(previous.prefix(entry.prefixLength)) + entry.keySuffix
-            let expectedPrefix = index == 0 ? 0 : commonPrefixLength(previous, key)
-            guard entry.prefixLength == expectedPrefix else {
-                throw RepositoryMSTValidationError.invalidPrefixCompression
-            }
-            guard index == 0 || lexicographicallyPrecedes(previous, key) else {
-                throw RepositoryMSTValidationError.keysNotStrictlyIncreasing
-            }
-            guard let keyString = String(data: key, encoding: .ascii) else {
-                throw RepositoryMSTValidationError.invalidPath
-            }
-            let path: PublicRepositoryPath
-            do {
-                path = try PublicRepositoryPath(mstKey: keyString, syntax: options.keySyntax)
-            } catch {
-                throw RepositoryMSTValidationError.invalidPath
-            }
-            if !options.allowsNonBlessedLeafLinks {
-                try PublicRepositoryCID.validate(entry.valueCID)
-            }
-            if let right = entry.rightTreeCID {
-                try PublicRepositoryCID.validate(right)
-            }
-            leaves.append(.init(path: path, recordCID: entry.valueCID, rightTreeCID: entry.rightTreeCID))
-            previous = key
         }
         return leaves
     }
@@ -200,20 +223,75 @@ public enum RepositoryMSTCodec {
     }
 
     static func encodeUnchecked(_ node: RepositoryMSTNode) throws -> Data {
-        let entries: [Any] = node.entries.map { entry in
-            OrderedCBORMap(entries: [
-                (key: "p", value: UInt64(entry.prefixLength)),
-                (key: "k", value: entry.keySuffix),
-                // `CIDAsLink` writes tag 42 over the exact CID bytes. A leaf
-                // link is retained verbatim even when it is not blessed.
-                (key: "v", value: CIDAsLink(cid: entry.valueCID, representation: .link)),
-                (key: "t", value: entry.rightTreeCID.map { ATProtoLink(cid: $0) } ?? NSNull()),
-            ])
+        // Canonical DAG-CBOR layout:
+        //   { "e": [ { "k": bstr, "p": uint, "t": link|null, "v": link }, ... ], "l": link|null }
+        var estimatedBytes = 7 + (node.leftTreeCID == nil ? 0 : 41)
+        for entry in node.entries {
+            estimatedBytes += 58 + entry.keySuffix.count + (entry.rightTreeCID == nil ? 1 : 41)
         }
-        return try DAGCBOR.encodeValue(OrderedCBORMap(entries: [
-            (key: "l", value: node.leftTreeCID.map { ATProtoLink(cid: $0) } ?? NSNull()),
-            (key: "e", value: entries),
-        ]))
+        var out: [UInt8] = []
+        out.reserveCapacity(estimatedBytes)
+        out.append(0xa2) // map(2)
+        out.append(0x61); out.append(0x65) // "e"
+        appendCBORHead(major: 4, value: UInt64(node.entries.count), to: &out)
+        for entry in node.entries {
+            out.append(0xa4) // map(4)
+            out.append(0x61); out.append(0x6b) // "k"
+            appendCBORHead(major: 2, value: UInt64(entry.keySuffix.count), to: &out)
+            out.append(contentsOf: entry.keySuffix)
+            out.append(0x61); out.append(0x70) // "p"
+            appendCBORHead(major: 0, value: UInt64(entry.prefixLength), to: &out)
+            out.append(0x61); out.append(0x74) // "t"
+            if let right = entry.rightTreeCID {
+                appendCIDLink(right, to: &out)
+            } else {
+                out.append(0xf6)
+            }
+            out.append(0x61); out.append(0x76) // "v"
+            appendCIDLink(entry.valueCID, to: &out)
+        }
+        out.append(0x61); out.append(0x6c) // "l"
+        if let left = node.leftTreeCID {
+            appendCIDLink(left, to: &out)
+        } else {
+            out.append(0xf6)
+        }
+        return Data(out)
+    }
+
+    @inline(__always)
+    private static func appendCBORHead(major: UInt8, value: UInt64, to out: inout [UInt8]) {
+        let prefix = major << 5
+        if value <= 23 {
+            out.append(prefix | UInt8(value))
+        } else if value <= UInt64(UInt8.max) {
+            out.append(prefix | 24)
+            out.append(UInt8(value))
+        } else if value <= UInt64(UInt16.max) {
+            out.append(prefix | 25)
+            out.append(UInt8((value >> 8) & 0xff))
+            out.append(UInt8(value & 0xff))
+        } else if value <= UInt64(UInt32.max) {
+            out.append(prefix | 26)
+            out.append(UInt8((value >> 24) & 0xff))
+            out.append(UInt8((value >> 16) & 0xff))
+            out.append(UInt8((value >> 8) & 0xff))
+            out.append(UInt8(value & 0xff))
+        } else {
+            out.append(prefix | 27)
+            for shift in stride(from: 56, through: 0, by: -8) {
+                out.append(UInt8((value >> shift) & 0xff))
+            }
+        }
+    }
+
+    @inline(__always)
+    private static func appendCIDLink(_ cid: borrowing CID, to out: inout [UInt8]) {
+        let cidBytes = cid.bytes
+        out.append(0xd8); out.append(0x2a) // tag(42)
+        appendCBORHead(major: 2, value: UInt64(cidBytes.count + 1), to: &out)
+        out.append(0x00)
+        out.append(contentsOf: cidBytes)
     }
 
     /// Decodes only the exact repository MST schema. The parser checks shortest
@@ -222,17 +300,43 @@ public enum RepositoryMSTCodec {
         _ bytes: Data,
         options: RepositoryMSTOptions = .strict
     ) throws -> RepositoryMSTNode {
-        var parser = MSTCBORParser(bytes, allowsNonBlessedLeafLinks: options.allowsNonBlessedLeafLinks)
-        let node = try parser.parseNode()
-        guard parser.isAtEnd else {
-            throw RepositoryMSTValidationError.invalidNodeSchema
+        try decodeWithLeaves(bytes.bytes, options: options).node
+    }
+
+    /// Decodes an MST node and returns its validated, reconstructed leaves in one pass,
+    /// avoiding duplicate prefix reconstruction and SHA-256 `keyDepth` hashing.
+    internal static func decodeWithLeaves(
+        _ bytes: Data,
+        options: RepositoryMSTOptions = .strict
+    ) throws -> (node: RepositoryMSTNode, leaves: [RepositoryMSTLeaf]) {
+        try decodeWithLeaves(bytes.bytes, options: options)
+    }
+
+    /// Zero-copy `RawSpan` single-pass MST node decode and leaf reconstruction.
+    internal static func decodeWithLeaves(
+        _ bytes: RawSpan,
+        options: RepositoryMSTOptions = .strict
+    ) throws -> (node: RepositoryMSTNode, leaves: [RepositoryMSTLeaf]) {
+        let node = try bytes.withUnsafeBytes { raw in
+            let span = Span<UInt8>(_unsafeElements: raw.bindMemory(to: UInt8.self))
+            var parser = MSTCBORParser(allowsNonBlessedLeafLinks: options.allowsNonBlessedLeafLinks)
+            let parsed = try parser.parseNode(from: span)
+            guard parser.offset == span.count else {
+                throw RepositoryMSTValidationError.invalidNodeSchema
+            }
+            return parsed
         }
-        _ = try reconstructedLeaves(from: node, options: options)
-        return node
+        let leaves = try reconstructedLeaves(from: node, options: options)
+        return (node, leaves)
     }
 
     public static func lexicographicallyPrecedes(_ lhs: Data, _ rhs: Data) -> Bool {
-        let minCount = min(lhs.count, rhs.count)
+        lexicographicallyPrecedes(lhs.bytes, rhs.bytes)
+    }
+
+    /// Zero-copy `RawSpan` lexicographic byte comparison.
+    public static func lexicographicallyPrecedes(_ lhs: RawSpan, _ rhs: RawSpan) -> Bool {
+        let minCount = min(lhs.byteCount, rhs.byteCount)
         if minCount > 0 {
             let cmp: Int32 = lhs.withUnsafeBytes { lhsRaw in
                 rhs.withUnsafeBytes { rhsRaw in
@@ -247,11 +351,16 @@ public enum RepositoryMSTCodec {
                 return cmp < 0
             }
         }
-        return lhs.count < rhs.count
+        return lhs.byteCount < rhs.byteCount
     }
 
     public static func commonPrefixLength(_ lhs: Data, _ rhs: Data) -> Int {
-        let minCount = min(lhs.count, rhs.count)
+        commonPrefixLength(lhs.bytes, rhs.bytes)
+    }
+
+    /// Zero-copy `RawSpan` common prefix byte length.
+    public static func commonPrefixLength(_ lhs: RawSpan, _ rhs: RawSpan) -> Int {
+        let minCount = min(lhs.byteCount, rhs.byteCount)
         guard minCount > 0 else { return 0 }
         return lhs.withUnsafeBytes { lhsRaw in
             rhs.withUnsafeBytes { rhsRaw in
@@ -272,57 +381,63 @@ public enum RepositoryMSTCodec {
     }
 }
 
-private struct MSTCBORParser {
-    private let bytes: [UInt8]
+private struct MSTCBORParser: ~Copyable, ~Sendable {
     private let allowsNonBlessedLeafLinks: Bool
     private(set) var offset = 0
 
-    init(_ data: Data, allowsNonBlessedLeafLinks: Bool) {
-        bytes = Array(data)
+    init(allowsNonBlessedLeafLinks: Bool) {
         self.allowsNonBlessedLeafLinks = allowsNonBlessedLeafLinks
     }
 
-    var isAtEnd: Bool { offset == bytes.count }
-
-    mutating func parseNode() throws -> RepositoryMSTNode {
-        guard try readLength(major: 5) == 2 else {
+    mutating func parseNode(from bytes: Span<UInt8>) throws -> RepositoryMSTNode {
+        guard try readLength(major: 5, from: bytes) == 2 else {
             throw RepositoryMSTValidationError.invalidNodeSchema
         }
-        let firstKey = try readText()
-        guard firstKey == "e" else {
-            if firstKey == "l" { throw RepositoryMSTValidationError.nonCanonicalNode }
+        guard let firstByte = try readSingleASCIIKey(from: bytes) else {
             throw RepositoryMSTValidationError.invalidNodeSchema
         }
-        let count = try readLength(major: 4)
+        guard firstByte == 0x65 /* 'e' */ else {
+            if firstByte == 0x6c /* 'l' */ { throw RepositoryMSTValidationError.nonCanonicalNode }
+            throw RepositoryMSTValidationError.invalidNodeSchema
+        }
+        let count = try readLength(major: 4, from: bytes)
         guard count <= PublicRepositoryLimits.maximumPermittedMSTEntriesPerNode else {
             throw RepositoryMSTValidationError.entryLimitExceeded
         }
         var entries: [RepositoryMSTEntry] = []
         entries.reserveCapacity(count)
         for _ in 0 ..< count {
-            entries.append(try parseEntry())
+            entries.append(try parseEntry(from: bytes))
         }
-        guard try readText() == "l" else {
+        guard try readSingleASCIIKey(from: bytes) == 0x6c /* 'l' */ else {
             throw RepositoryMSTValidationError.invalidNodeSchema
         }
-        return RepositoryMSTNode(leftTreeCID: try readOptionalLink(), entries: entries)
+        return RepositoryMSTNode(leftTreeCID: try readOptionalLink(from: bytes), entries: entries)
     }
 
-    private mutating func parseEntry() throws -> RepositoryMSTEntry {
-        guard try readLength(major: 5) == 4 else {
+    private mutating func parseEntry(from bytes: Span<UInt8>) throws -> RepositoryMSTEntry {
+        guard try readLength(major: 5, from: bytes) == 4 else {
             throw RepositoryMSTValidationError.invalidEntrySchema
         }
-        guard try readText() == "k" else { throw RepositoryMSTValidationError.invalidEntrySchema }
-        let suffix = try readBytes()
-        guard try readText() == "p" else { throw RepositoryMSTValidationError.invalidEntrySchema }
-        let prefix = try readUnsigned()
+        guard try readSingleASCIIKey(from: bytes) == 0x6b /* 'k' */ else {
+            throw RepositoryMSTValidationError.invalidEntrySchema
+        }
+        let suffix = try readBytes(from: bytes)
+        guard try readSingleASCIIKey(from: bytes) == 0x70 /* 'p' */ else {
+            throw RepositoryMSTValidationError.invalidEntrySchema
+        }
+        let prefix = try readUnsigned(from: bytes)
         guard prefix <= UInt64(PublicRepositoryPath.maximumMSTKeyBytes) else {
             throw RepositoryMSTValidationError.invalidPrefixCompression
         }
-        guard try readText() == "t" else { throw RepositoryMSTValidationError.invalidEntrySchema }
-        let tree = try readOptionalLink()
-        guard try readText() == "v" else { throw RepositoryMSTValidationError.invalidEntrySchema }
-        let value = try readRequiredLink(blessedOnly: !allowsNonBlessedLeafLinks)
+        guard try readSingleASCIIKey(from: bytes) == 0x74 /* 't' */ else {
+            throw RepositoryMSTValidationError.invalidEntrySchema
+        }
+        let tree = try readOptionalLink(from: bytes)
+        guard try readSingleASCIIKey(from: bytes) == 0x76 /* 'v' */ else {
+            throw RepositoryMSTValidationError.invalidEntrySchema
+        }
+        let value = try readRequiredLink(blessedOnly: !allowsNonBlessedLeafLinks, from: bytes)
         return RepositoryMSTEntry(
             prefixLength: Int(prefix),
             keySuffix: suffix,
@@ -331,71 +446,78 @@ private struct MSTCBORParser {
         )
     }
 
-    private mutating func readOptionalLink() throws -> CID? {
-        if peek() == 0xf6 {
+    private mutating func readSingleASCIIKey(from bytes: Span<UInt8>) throws -> UInt8? {
+        let length = try readLength(major: 3, from: bytes)
+        guard length <= bytes.count - offset else {
+            throw RepositoryMSTValidationError.invalidNodeSchema
+        }
+        let start = offset
+        offset += length
+        if length == 1 && bytes[start] < 0x80 {
+            return bytes[start]
+        }
+        return nil
+    }
+
+    private mutating func readOptionalLink(from bytes: Span<UInt8>) throws -> CID? {
+        if offset < bytes.count && bytes[offset] == 0xf6 {
             offset += 1
             return nil
         }
-        return try readRequiredLink(blessedOnly: true)
+        return try readRequiredLink(blessedOnly: true, from: bytes)
     }
 
-    private mutating func readRequiredLink(blessedOnly: Bool) throws -> CID {
-        guard try readLength(major: 6) == 42 else {
+    private mutating func readRequiredLink(blessedOnly: Bool, from bytes: Span<UInt8>) throws -> CID {
+        guard try readLength(major: 6, from: bytes) == 42 else {
             throw RepositoryMSTValidationError.invalidCIDLink
         }
-        let payload = try readBytes()
-        guard payload.count > 1, payload.first == 0,
-              !blessedOnly || payload.count == 37 else {
+        let length = try readLength(major: 2, from: bytes)
+        guard length <= bytes.count - offset else {
+            throw RepositoryMSTValidationError.invalidNodeSchema
+        }
+        let start = offset
+        offset += length
+        guard length > 1, bytes[start] == 0,
+              !blessedOnly || length == 37 else {
             throw RepositoryMSTValidationError.invalidCIDLink
         }
-        let cid: CID
+        let cidSlice = bytes.extracting((start + 1) ..< (start + length))
         do {
-            cid = try CID(bytes: Data(payload.dropFirst()))
+            let cid = try cidSlice.withUnsafeBytes { raw in
+                try CID(bytes: RawSpan(_unsafeBytes: raw))
+            }
             if blessedOnly {
                 try PublicRepositoryCID.validate(cid)
             }
+            return cid
         } catch {
             throw RepositoryMSTValidationError.invalidCIDLink
         }
-        return cid
     }
 
-    private mutating func readText() throws -> String {
-        let length = try readLength(major: 3)
+    private mutating func readBytes(from bytes: Span<UInt8>) throws -> Data {
+        let length = try readLength(major: 2, from: bytes)
         guard length <= bytes.count - offset else {
             throw RepositoryMSTValidationError.invalidNodeSchema
         }
-        let slice = bytes[offset ..< offset + length]
+        let slice = bytes.extracting(offset ..< (offset + length))
         offset += length
-        guard let value = String(bytes: slice, encoding: .utf8) else {
-            throw RepositoryMSTValidationError.invalidNodeSchema
-        }
-        return value
+        return slice.withUnsafeBytes { Data($0) }
     }
 
-    private mutating func readBytes() throws -> Data {
-        let length = try readLength(major: 2)
-        guard length <= bytes.count - offset else {
-            throw RepositoryMSTValidationError.invalidNodeSchema
-        }
-        let result = Data(bytes[offset ..< offset + length])
-        offset += length
-        return result
+    private mutating func readUnsigned(from bytes: Span<UInt8>) throws -> UInt64 {
+        try readArgument(expectedMajor: 0, from: bytes)
     }
 
-    private mutating func readUnsigned() throws -> UInt64 {
-        try readArgument(expectedMajor: 0)
-    }
-
-    private mutating func readLength(major: UInt8) throws -> Int {
-        let argument = try readArgument(expectedMajor: major)
+    private mutating func readLength(major: UInt8, from bytes: Span<UInt8>) throws -> Int {
+        let argument = try readArgument(expectedMajor: major, from: bytes)
         guard argument <= UInt64(Int.max) else {
             throw RepositoryMSTValidationError.invalidNodeSchema
         }
         return Int(argument)
     }
 
-    private mutating func readArgument(expectedMajor: UInt8) throws -> UInt64 {
+    private mutating func readArgument(expectedMajor: UInt8, from bytes: Span<UInt8>) throws -> UInt64 {
         guard offset < bytes.count else {
             throw RepositoryMSTValidationError.invalidNodeSchema
         }
@@ -409,19 +531,19 @@ private struct MSTCBORParser {
         case 0 ... 23:
             return UInt64(additional)
         case 24:
-            let value = try readFixed(1)
+            let value = try readFixed(1, from: bytes)
             guard value >= 24 else { throw RepositoryMSTValidationError.nonCanonicalNode }
             return value
         case 25:
-            let value = try readFixed(2)
+            let value = try readFixed(2, from: bytes)
             guard value > UInt8.max else { throw RepositoryMSTValidationError.nonCanonicalNode }
             return value
         case 26:
-            let value = try readFixed(4)
+            let value = try readFixed(4, from: bytes)
             guard value > UInt16.max else { throw RepositoryMSTValidationError.nonCanonicalNode }
             return value
         case 27:
-            let value = try readFixed(8)
+            let value = try readFixed(8, from: bytes)
             guard value > UInt32.max else { throw RepositoryMSTValidationError.nonCanonicalNode }
             return value
         default:
@@ -429,19 +551,15 @@ private struct MSTCBORParser {
         }
     }
 
-    private mutating func readFixed(_ count: Int) throws -> UInt64 {
+    private mutating func readFixed(_ count: Int, from bytes: Span<UInt8>) throws -> UInt64 {
         guard count <= bytes.count - offset else {
             throw RepositoryMSTValidationError.invalidNodeSchema
         }
         var result: UInt64 = 0
-        for byte in bytes[offset ..< offset + count] {
-            result = (result << 8) | UInt64(byte)
+        for i in offset ..< (offset + count) {
+            result = (result << 8) | UInt64(bytes[i])
         }
         offset += count
         return result
-    }
-
-    private func peek() -> UInt8? {
-        offset < bytes.count ? bytes[offset] : nil
     }
 }

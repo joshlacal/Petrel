@@ -103,7 +103,7 @@ public enum RepositoryMSTProof {
             throw RepositoryMSTValidationError.unsupportedCID
         }
 
-        let targetKey = Data(path.mstKey.utf8)
+        let targetKey = path.mstKeyBytes
         var nodeCID = rootCID
         var lowerBound: Data?
         var upperBound: Data?
@@ -131,27 +131,22 @@ public enum RepositoryMSTProof {
                 throw RepositoryMSTValidationError.blockCIDMismatch
             }
 
-            let node = try RepositoryMSTCodec.decode(bytes, options: options)
+            let (node, leaves) = try RepositoryMSTCodec.decodeWithLeaves(bytes, options: options)
             guard node.entries.count <= limits.maximumMSTEntriesPerNode else {
                 throw RepositoryMSTValidationError.entryLimitExceeded
             }
-            // Reconstruction re-derives every key from its prefix compression
-            // and enforces strictly increasing order within the node, so the
-            // scan below can rely on both.
-            let leaves = try RepositoryMSTCodec.reconstructedLeaves(from: node, options: options)
-            let leafKeys = leaves.map { Data($0.path.mstKey.utf8) }
-            for leafKey in leafKeys {
-                guard isInside(leafKey, lower: lowerBound, upper: upperBound) else {
+            for leaf in leaves {
+                guard isInside(leaf.path.mstKeyBytes, lower: lowerBound, upper: upperBound) else {
                     throw RepositoryMSTValidationError.subtreeOutOfRange
                 }
             }
 
             var index = 0
-            while index < leafKeys.count,
-                  leafKeys[index].lexicographicallyPrecedes(targetKey) {
+            while index < leaves.count,
+                  RepositoryMSTCodec.lexicographicallyPrecedes(leaves[index].path.mstKeyBytes, targetKey) {
                 index += 1
             }
-            if index < leafKeys.count, leafKeys[index] == targetKey {
+            if index < leaves.count, leaves[index].path.mstKeyBytes == targetKey {
                 return leaves[index].recordCID
             }
 
@@ -163,11 +158,11 @@ public enum RepositoryMSTProof {
             if index == 0 {
                 subtreeCID = node.leftTreeCID
                 nextLowerBound = lowerBound
-                nextUpperBound = leafKeys.first ?? upperBound
+                nextUpperBound = leaves.first?.path.mstKeyBytes ?? upperBound
             } else {
                 subtreeCID = leaves[index - 1].rightTreeCID
-                nextLowerBound = leafKeys[index - 1]
-                nextUpperBound = index < leafKeys.count ? leafKeys[index] : upperBound
+                nextLowerBound = leaves[index - 1].path.mstKeyBytes
+                nextUpperBound = index < leaves.count ? leaves[index].path.mstKeyBytes : upperBound
             }
 
             // Provably absent: the gap the key would occupy has no subtree, in
@@ -201,8 +196,8 @@ public enum RepositoryMSTProof {
     }
 
     private static func isInside(_ key: Data, lower: Data?, upper: Data?) -> Bool {
-        if let lower, !lower.lexicographicallyPrecedes(key) { return false }
-        if let upper, !key.lexicographicallyPrecedes(upper) { return false }
+        if let lower, !RepositoryMSTCodec.lexicographicallyPrecedes(lower, key) { return false }
+        if let upper, !RepositoryMSTCodec.lexicographicallyPrecedes(key, upper) { return false }
         return true
     }
 
@@ -369,13 +364,14 @@ private struct ProofNode {
         guard cid.matchesContent(bytes) else {
             throw RepositoryMSTValidationError.blockCIDMismatch
         }
-        let node = try RepositoryMSTCodec.decode(bytes, options: options)
+        let (node, leaves) = try RepositoryMSTCodec.decodeWithLeaves(bytes, options: options)
         guard node.entries.count <= limits.maximumMSTEntriesPerNode else {
             throw RepositoryMSTValidationError.entryLimitExceeded
         }
         var items: [Item] = []
+        items.reserveCapacity(leaves.count * 2 + 1)
         if let left = node.leftTreeCID { items.append(.tree(left)) }
-        for leaf in try RepositoryMSTCodec.reconstructedLeaves(from: node, options: options) {
+        for leaf in leaves {
             items.append(.leaf(key: leaf.path.mstKeyBytes, recordCID: leaf.recordCID))
             if let right = leaf.rightTreeCID { items.append(.tree(right)) }
         }

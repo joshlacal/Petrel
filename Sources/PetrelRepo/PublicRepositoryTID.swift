@@ -9,16 +9,45 @@ public struct PublicRepositoryTID: Hashable, Sendable, Comparable, CustomStringC
     public let value: String
 
     public init(_ value: String) throws {
-        let bytes = Array(value.utf8)
-        let alphabet = Set("234567abcdefghijklmnopqrstuvwxyz".utf8)
-        let leadingAlphabet = Set("234567abcdefghij".utf8)
-        guard bytes.count == 13,
-              let first = bytes.first,
-              leadingAlphabet.contains(first),
-              bytes.allSatisfy(alphabet.contains) else {
+        var mutable = value
+        let valid = mutable.withUTF8 { buf -> Bool in
+            let span = Span<UInt8>(_unsafeElements: buf)
+            guard span.count == 13, Self.isValidLeadingByte(span[0]) else {
+                return false
+            }
+            for i in 1 ..< 13 {
+                if !Self.isValidByte(span[i]) {
+                    return false
+                }
+            }
+            return true
+        }
+        guard valid else {
             throw PublicRepositoryDomainError.invalidRevision
         }
+        self.value = mutable
+    }
+
+    internal init(uncheckedValue value: consuming String) {
         self.value = value
+    }
+
+    @inline(__always)
+    internal static func isValidLeadingByte(_ byte: UInt8) -> Bool {
+        (byte >= 0x32 && byte <= 0x37) || (byte >= 0x61 && byte <= 0x6a)
+    }
+
+    @inline(__always)
+    internal static func isValidByte(_ byte: UInt8) -> Bool {
+        (byte >= 0x32 && byte <= 0x37) || (byte >= 0x61 && byte <= 0x7a)
+    }
+
+    @inline(__always)
+    private static func alphabetValue(_ byte: UInt8) -> UInt64 {
+        if byte >= 0x61 {
+            return UInt64(byte - 0x61 + 6)
+        }
+        return UInt64(byte - 0x32)
     }
 
     public var description: String { value }
@@ -29,7 +58,7 @@ public struct PublicRepositoryTID: Hashable, Sendable, Comparable, CustomStringC
 }
 
 public extension PublicRepositoryTID {
-    private static let alphabet = Array("234567abcdefghijklmnopqrstuvwxyz".utf8)
+    private static let alphabet: [UInt8] = Array("234567abcdefghijklmnopqrstuvwxyz".utf8)
 
     /// Builds a TID from its two fields.
     ///
@@ -43,18 +72,26 @@ public extension PublicRepositoryTID {
             throw PublicRepositoryDomainError.invalidRevision
         }
         var raw = (microsecondsSinceEpoch << 10) | UInt64(clockID)
-        var characters = [UInt8](repeating: 0, count: 13)
-        for index in stride(from: 12, through: 0, by: -1) {
-            characters[index] = Self.alphabet[Int(raw & 0x1f)]
-            raw >>= 5
+        let encoded = String(unsafeUninitializedCapacity: 13) { buf in
+            let table = Self.alphabet
+            var out = MutableSpan<UInt8>(_unsafeElements: buf)
+            var index = 12
+            while index >= 0 {
+                out[index] = table[Int(raw & 0x1f)]
+                raw >>= 5
+                index -= 1
+            }
+            return 13
         }
-        try self.init(String(decoding: characters, as: UTF8.self))
+        self.init(uncheckedValue: encoded)
     }
 
     private var rawValue: UInt64 {
-        value.utf8.reduce(UInt64(0)) { partial, character in
-            (partial << 5) | UInt64(Self.alphabet.firstIndex(of: character) ?? 0)
+        var acc: UInt64 = 0
+        for byte in value.utf8 {
+            acc = (acc << 5) | Self.alphabetValue(byte)
         }
+        return acc
     }
 
     /// The timestamp field, in microseconds since the Unix epoch.

@@ -120,11 +120,10 @@ public enum RepositoryMSTWalker {
             guard cid.matchesContent(bytes) else {
                 throw RepositoryMSTValidationError.blockCIDMismatch
             }
-            let node = try RepositoryMSTCodec.decode(bytes, options: options)
+            let (node, leaves) = try RepositoryMSTCodec.decodeWithLeaves(bytes, options: options)
             guard node.entries.count <= limits.maximumMSTEntriesPerNode else {
                 throw RepositoryMSTValidationError.entryLimitExceeded
             }
-            let leaves = try RepositoryMSTCodec.reconstructedLeaves(from: node, options: options)
             let layer: Int
             if let first = leaves.first {
                 layer = first.path.keyDepth
@@ -177,29 +176,32 @@ public enum RepositoryMSTWalker {
         let rootLayer = root.layer
         var stack = [root]
 
-        walking: while var frame = stack.popLast() {
+        walking: while !stack.isEmpty {
             try Task.checkCancellation()
-            let step = frame.step
-            frame.step += 1
-            let leafCount = frame.leaves.count
-            guard step <= 2 * leafCount else { continue }
-            stack.append(frame)
+            let topIndex = stack.count - 1
+            let step = stack[topIndex].step
+            let leafCount = stack[topIndex].leaves.count
+            guard step <= 2 * leafCount else {
+                stack.removeLast()
+                continue
+            }
+            stack[topIndex].step = step + 1
 
             let childCID: CID?
             let childLower: Data?
             let childUpper: Data?
             if step == 0 {
-                childCID = frame.leftTreeCID
-                childLower = frame.lower
-                childUpper = frame.leaves.first?.path.mstKeyBytes ?? frame.upper
+                childCID = stack[topIndex].leftTreeCID
+                childLower = stack[topIndex].lower
+                childUpper = stack[topIndex].leaves.first?.path.mstKeyBytes ?? stack[topIndex].upper
             } else if step % 2 == 1 {
-                let leaf = frame.leaves[(step - 1) / 2]
+                let leaf = stack[topIndex].leaves[(step - 1) / 2]
                 let key = leaf.path.mstKeyBytes
-                if let lower = frame.lower,
+                if let lower = stack[topIndex].lower,
                    !RepositoryMSTCodec.lexicographicallyPrecedes(lower, key) {
                     throw RepositoryMSTValidationError.subtreeOutOfRange
                 }
-                if let upper = frame.upper,
+                if let upper = stack[topIndex].upper,
                    !RepositoryMSTCodec.lexicographicallyPrecedes(key, upper) {
                     throw RepositoryMSTValidationError.subtreeOutOfRange
                 }
@@ -225,16 +227,17 @@ public enum RepositoryMSTWalker {
                 continue
             } else {
                 let index = step / 2 - 1
-                childCID = frame.leaves[index].rightTreeCID
-                childLower = frame.leaves[index].path.mstKeyBytes
+                childCID = stack[topIndex].leaves[index].rightTreeCID
+                childLower = stack[topIndex].leaves[index].path.mstKeyBytes
                 childUpper = index + 1 < leafCount
-                    ? frame.leaves[index + 1].path.mstKeyBytes
-                    : frame.upper
+                    ? stack[topIndex].leaves[index + 1].path.mstKeyBytes
+                    : stack[topIndex].upper
             }
 
             guard let childCID, intersects(lower: childLower, upper: childUpper) else { continue }
+            let childExpectedLayer = stack[topIndex].layer - 1
             stack.append(try await load(
-                childCID, expectedLayer: frame.layer - 1, isRoot: false,
+                childCID, expectedLayer: childExpectedLayer, isRoot: false,
                 lower: childLower, upper: childUpper
             ))
         }

@@ -42,18 +42,23 @@ struct RepositoryFootprint: Sendable, Equatable {
     }
 
     /// Bytes one block occupies in a CAR archive: length varint, CID, body.
-    static func framedSize(cid: CID, byteCount: Int) -> Int {
-        let frame = cid.bytes.count + byteCount
-        return PublicRepositoryCAR.canonicalUnsignedVarint(UInt64(frame)).count + frame
+    static func framedSize(cid: borrowing CID, byteCount: Int) -> Int {
+        let cidByteCount = cid.blessedKind != nil ? 36 : cid.bytes.count
+        let frame = cidByteCount + byteCount
+        return PublicRepositoryCAR.canonicalUnsignedVarintByteCount(UInt64(frame)) + frame
     }
 
     /// Bytes of the CAR header naming `rootCID`, length prefix included.
-    static func headerSize(rootCID: CID) throws -> Int {
+    static func headerSize(rootCID: borrowing CID) throws -> Int {
+        if rootCID.blessedKind != nil {
+            // Canonical single-root CARv1 header for a 36-byte blessed CID is always 58 bytes + 1-byte varint = 59.
+            return 59
+        }
         let header = try DAGCBOR.encodeValue(OrderedCBORMap(entries: [
-            (key: "roots", value: [ATProtoLink(cid: rootCID)]),
+            (key: "roots", value: [ATProtoLink(cid: copy rootCID)]),
             (key: "version", value: 1),
         ]))
-        return PublicRepositoryCAR.canonicalUnsignedVarint(UInt64(header.count)).count + header.count
+        return PublicRepositoryCAR.canonicalUnsignedVarintByteCount(UInt64(header.count)) + header.count
     }
 
     /// Size of the streamable export of this tree under `commit`.

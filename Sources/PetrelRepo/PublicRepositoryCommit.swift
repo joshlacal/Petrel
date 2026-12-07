@@ -232,16 +232,12 @@ public enum PublicRepositoryCommitCodec {
         } catch {
             throw PublicRepositoryCommitError.invalidCommitCID
         }
-        var parser = CommitCBORParser(signedCommitBytes)
-        let decoded = try parser.parseSignedCommit()
-        guard parser.isAtEnd else {
-            throw PublicRepositoryCommitError.invalidSchema
-        }
+        let decoded = try Self.parseSignedCommitFields(from: signedCommitBytes)
         let descriptor = try Self.descriptor(fromVersion3: decoded)
         guard decoded.signature.count == 64 else {
             throw PublicRepositoryCommitError.invalidSignature
         }
-        let canonical = try encodeSigned(descriptor, signature: decoded.signature)
+        let canonical = encodeSigned(descriptor, signature: decoded.signature)
         guard canonical == signedCommitBytes else {
             throw PublicRepositoryCommitError.nonCanonicalCBOR
         }
@@ -270,7 +266,16 @@ public enum PublicRepositoryCommitCodec {
             currentRevision: currentRevision
         )
         try validateSupportedSigningAlgorithm(signingAlgorithm)
-        return try encodeSigned(descriptor, signature: Data(repeating: 0, count: 64)).count
+        let didLen = descriptor.did.utf8.count
+        let revLen = descriptor.revision.value.utf8.count
+        // map(6) + "did" + tstr(did) + "rev" + tstr(rev) + "sig" + bstr(64) + "data" + link(36) + "prev" + (null|link(36)) + "version" + uint(3)
+        return 1
+            + 4 + Self.cborHeadSize(UInt64(didLen)) + didLen
+            + 4 + Self.cborHeadSize(UInt64(revLen)) + revLen
+            + 4 + 2 + 64
+            + 5 + 41
+            + 5 + (descriptor.previousCommitCID == nil ? 1 : 41)
+            + 8 + 1
     }
 
     public static func encodeUnsigned(
@@ -285,7 +290,7 @@ public enum PublicRepositoryCommitCodec {
             dataCID: dataCID,
             currentRevision: currentRevision
         )
-        return try encodeUnsigned(descriptor)
+        return encodeUnsigned(descriptor)
     }
 
     /// Builds and signs a version-3 commit with any AT Protocol signer.
@@ -331,10 +336,10 @@ public enum PublicRepositoryCommitCodec {
             currentRevision: currentRevision
         )
         try validateSupportedSigningAlgorithm(signer.signingAlgorithm)
-        let unsigned = try encodeUnsigned(descriptor)
+        let unsigned = encodeUnsigned(descriptor)
         let signature = try await signer.sign(unsignedCommitBytes: unsigned)
         try validateSignature(signature, algorithm: signer.signingAlgorithm)
-        let signed = try encodeSigned(descriptor, signature: signature)
+        let signed = encodeSigned(descriptor, signature: signature)
         let cid = CID.fromDAGCBOR(signed)
         try PublicRepositoryCID.validate(cid, blockBytes: signed)
         return PreparedPublicRepositorySignedCommit(
@@ -478,12 +483,7 @@ public enum PublicRepositoryCommitCodec {
     /// - Throws: ``PublicRepositoryCommitError/invalidSchema`` if the block is
     ///   not a commit-shaped DAG-CBOR map.
     public static func commitVersion(ofSignedCommitBytes bytes: Data) throws -> Int {
-        var parser = CommitCBORParser(bytes)
-        let decoded = try parser.parseSignedCommit()
-        guard parser.isAtEnd else {
-            throw PublicRepositoryCommitError.invalidSchema
-        }
-        return decoded.version
+        try parseSignedCommitFields(from: bytes).version
     }
 
     /// Strictly decodes a version-2 commit without checking its signature.
@@ -524,11 +524,7 @@ public enum PublicRepositoryCommitCodec {
         } catch {
             throw PublicRepositoryCommitError.invalidCommitCID
         }
-        var parser = CommitCBORParser(signedCommitBytes)
-        let decoded = try parser.parseSignedCommit()
-        guard parser.isAtEnd else {
-            throw PublicRepositoryCommitError.invalidSchema
-        }
+        let decoded = try parseSignedCommitFields(from: signedCommitBytes)
         guard decoded.version == 2 else {
             throw PublicRepositoryCommitError.unsupportedVersion
         }
@@ -586,26 +582,31 @@ public enum PublicRepositoryCommitCodec {
         expectedCommitCID: CID
     ) throws -> ParsedVersion3 {
         do {
-            try PublicRepositoryCID.validate(expectedCommitCID)
+            try PublicRepositoryCID.validate(expectedCommitCID, blockBytes: signedCommitBytes)
         } catch {
             throw PublicRepositoryCommitError.invalidCommitCID
         }
-        guard CID.fromDAGCBOR(signedCommitBytes) == expectedCommitCID else {
-            throw PublicRepositoryCommitError.invalidCommitCID
-        }
 
-        var parser = CommitCBORParser(signedCommitBytes)
-        let decoded = try parser.parseSignedCommit()
-        guard parser.isAtEnd else {
-            throw PublicRepositoryCommitError.invalidSchema
-        }
+        let decoded = try parseSignedCommitFields(from: signedCommitBytes)
         let descriptor = try Self.descriptor(fromVersion3: decoded)
-        let unsigned = try encodeUnsigned(descriptor)
-        let canonicalSigned = try encodeSigned(descriptor, signature: decoded.signature)
+        let unsigned = encodeUnsigned(descriptor)
+        let canonicalSigned = encodeSigned(descriptor, signature: decoded.signature)
         guard canonicalSigned == signedCommitBytes else {
             throw PublicRepositoryCommitError.nonCanonicalCBOR
         }
         return ParsedVersion3(descriptor: descriptor, signature: decoded.signature, unsigned: unsigned)
+    }
+
+    private static func parseSignedCommitFields(from data: Data) throws -> DecodedCommitFields {
+        try data.bytes.withUnsafeBytes { raw in
+            let span = Span<UInt8>(_unsafeElements: raw.bindMemory(to: UInt8.self))
+            var parser = CommitCBORParser()
+            let decoded = try parser.parseSignedCommit(from: span)
+            guard parser.offset == span.count else {
+                throw PublicRepositoryCommitError.invalidSchema
+            }
+            return decoded
+        }
     }
 
     private static func descriptor(
@@ -652,32 +653,104 @@ public enum PublicRepositoryCommitCodec {
         return descriptor
     }
 
-    private static func encodeUnsigned(_ descriptor: PublicRepositoryCommitDescriptor) throws -> Data {
-        try DAGCBOR.encodeValue(OrderedCBORMap(entries: [
-            (key: "did", value: descriptor.did),
-            (key: "version", value: 3),
-            (key: "data", value: ATProtoLink(cid: descriptor.dataCID)),
-            (key: "rev", value: descriptor.revision.value),
-            (key: "prev", value: previousLink(descriptor)),
-        ]))
-    }
-
-    private static func previousLink(_ descriptor: PublicRepositoryCommitDescriptor) -> Any {
-        descriptor.previousCommitCID.map { ATProtoLink(cid: $0) as Any } ?? NSNull()
+    private static func encodeUnsigned(_ descriptor: PublicRepositoryCommitDescriptor) -> Data {
+        encodeCommitV3(descriptor, signature: nil)
     }
 
     private static func encodeSigned(
         _ descriptor: PublicRepositoryCommitDescriptor,
         signature: Data
-    ) throws -> Data {
-        try DAGCBOR.encodeValue(OrderedCBORMap(entries: [
-            (key: "did", value: descriptor.did),
-            (key: "version", value: 3),
-            (key: "data", value: ATProtoLink(cid: descriptor.dataCID)),
-            (key: "rev", value: descriptor.revision.value),
-            (key: "prev", value: previousLink(descriptor)),
-            (key: "sig", value: signature),
-        ]))
+    ) -> Data {
+        encodeCommitV3(descriptor, signature: signature)
+    }
+
+    /// Direct canonical DAG-CBOR emission for repository v3 commits in exact key order:
+    /// `did`, `rev`, [`sig`,] `data`, `prev`, `version`.
+    private static func encodeCommitV3(
+        _ descriptor: PublicRepositoryCommitDescriptor,
+        signature: Data?
+    ) -> Data {
+        let didBytes = descriptor.did.utf8
+        let revBytes = descriptor.revision.value.utf8
+        let sigOverhead = signature.map { 4 + cborHeadSize(UInt64($0.count)) + $0.count } ?? 0
+        let prevSize = descriptor.previousCommitCID == nil ? 1 : 41
+        let capacity = 1 + 4 + cborHeadSize(UInt64(didBytes.count)) + didBytes.count
+            + 4 + cborHeadSize(UInt64(revBytes.count)) + revBytes.count
+            + sigOverhead + 5 + 41 + 5 + prevSize + 9
+        var out: [UInt8] = []
+        out.reserveCapacity(capacity)
+        out.append(signature == nil ? 0xa5 : 0xa6)
+        // "did"
+        out.append(contentsOf: [0x63, 0x64, 0x69, 0x64])
+        appendCBORHead(major: 3, value: UInt64(didBytes.count), to: &out)
+        out.append(contentsOf: didBytes)
+        // "rev"
+        out.append(contentsOf: [0x63, 0x72, 0x65, 0x76])
+        appendCBORHead(major: 3, value: UInt64(revBytes.count), to: &out)
+        out.append(contentsOf: revBytes)
+        // "sig" (signed only)
+        if let signature {
+            out.append(contentsOf: [0x63, 0x73, 0x69, 0x67])
+            appendCBORHead(major: 2, value: UInt64(signature.count), to: &out)
+            out.append(contentsOf: signature)
+        }
+        // "data"
+        out.append(contentsOf: [0x64, 0x64, 0x61, 0x74, 0x61])
+        appendBlessedCIDLink(descriptor.dataCID, to: &out)
+        // "prev"
+        out.append(contentsOf: [0x64, 0x70, 0x72, 0x65, 0x76])
+        if let prev = descriptor.previousCommitCID {
+            appendBlessedCIDLink(prev, to: &out)
+        } else {
+            out.append(0xf6)
+        }
+        // "version": 3
+        out.append(contentsOf: [0x67, 0x76, 0x65, 0x72, 0x73, 0x69, 0x6f, 0x6e, 0x03])
+        return Data(out)
+    }
+
+    @inline(__always)
+    private static func cborHeadSize(_ value: UInt64) -> Int {
+        if value <= 23 { return 1 }
+        if value <= UInt64(UInt8.max) { return 2 }
+        if value <= UInt64(UInt16.max) { return 3 }
+        if value <= UInt64(UInt32.max) { return 5 }
+        return 9
+    }
+
+    @inline(__always)
+    private static func appendCBORHead(major: UInt8, value: UInt64, to out: inout [UInt8]) {
+        let prefix = major << 5
+        if value <= 23 {
+            out.append(prefix | UInt8(value))
+        } else if value <= UInt64(UInt8.max) {
+            out.append(prefix | 24)
+            out.append(UInt8(value))
+        } else if value <= UInt64(UInt16.max) {
+            out.append(prefix | 25)
+            out.append(UInt8((value >> 8) & 0xff))
+            out.append(UInt8(value & 0xff))
+        } else if value <= UInt64(UInt32.max) {
+            out.append(prefix | 26)
+            out.append(UInt8((value >> 24) & 0xff))
+            out.append(UInt8((value >> 16) & 0xff))
+            out.append(UInt8((value >> 8) & 0xff))
+            out.append(UInt8(value & 0xff))
+        } else {
+            out.append(prefix | 27)
+            for shift in stride(from: 56, through: 0, by: -8) {
+                out.append(UInt8((value >> shift) & 0xff))
+            }
+        }
+    }
+
+    @inline(__always)
+    private static func appendBlessedCIDLink(_ cid: borrowing CID, to out: inout [UInt8]) {
+        let cidBytes = cid.bytes
+        out.append(contentsOf: [0xd8, 0x2a])
+        appendCBORHead(major: 2, value: UInt64(cidBytes.count + 1), to: &out)
+        out.append(0x00)
+        out.append(contentsOf: cidBytes)
     }
 
     /// Structural signature check: 64 bytes, both scalars in range, low-S.
@@ -714,45 +787,38 @@ private struct DecodedCommitFields {
     let version: Int
 }
 
-private struct CommitCBORParser {
-    private let bytes: [UInt8]
+private struct CommitCBORParser: ~Copyable, ~Sendable {
     private(set) var offset = 0
-
-    init(_ data: Data) {
-        bytes = Array(data)
-    }
-
-    var isAtEnd: Bool { offset == bytes.count }
 
     /// Parses the commit map in canonical key order (shorter keys first, then
     /// bytewise): `did`, `rev`, `sig`, `data`, `prev`, `version`. A version-2
     /// commit may omit `rev`, giving five entries.
-    mutating func parseSignedCommit() throws -> DecodedCommitFields {
-        let entryCount = try readLength(major: 5)
+    mutating func parseSignedCommit(from bytes: Span<UInt8>) throws -> DecodedCommitFields {
+        let entryCount = try readLength(major: 5, from: bytes)
         guard entryCount == 6 || entryCount == 5 else {
             throw PublicRepositoryCommitError.invalidSchema
         }
-        guard try readText() == "did" else { throw schemaOrCanonical() }
-        let did = try readText()
+        try expectKey(0x64, 0x69, 0x64, from: bytes) // "did"
+        let did = try readText(from: bytes)
         var revision: String?
         if entryCount == 6 {
-            guard try readText() == "rev" else { throw schemaOrCanonical() }
-            revision = try readText()
+            try expectKey(0x72, 0x65, 0x76, from: bytes) // "rev"
+            revision = try readText(from: bytes)
         }
-        guard try readText() == "sig" else { throw schemaOrCanonical() }
-        let signature = try readBytes()
-        guard try readText() == "data" else { throw schemaOrCanonical() }
-        let dataCID = try readRequiredLink(failure: .invalidDataCID)
-        guard try readText() == "prev" else { throw schemaOrCanonical() }
+        try expectKey(0x73, 0x69, 0x67, from: bytes) // "sig"
+        let signature = try readBytes(from: bytes)
+        try expectKey(0x64, 0x61, 0x74, 0x61, from: bytes) // "data"
+        let dataCID = try readRequiredLink(failure: .invalidDataCID, from: bytes)
+        try expectKey(0x70, 0x72, 0x65, 0x76, from: bytes) // "prev"
         let previous: CID?
-        if peekByte() == 0xf6 {
+        if offset < bytes.count && bytes[offset] == 0xf6 {
             offset += 1
             previous = nil
         } else {
-            previous = try readRequiredLink(failure: .invalidPreviousCommitCID)
+            previous = try readRequiredLink(failure: .invalidPreviousCommitCID, from: bytes)
         }
-        guard try readText() == "version" else { throw schemaOrCanonical() }
-        let version = try readUnsigned()
+        try expectVersionKey(from: bytes) // "version"
+        let version = try readUnsigned(from: bytes)
         guard version == 3 || version == 2 else {
             throw PublicRepositoryCommitError.unsupportedVersion
         }
@@ -769,22 +835,55 @@ private struct CommitCBORParser {
         )
     }
 
-    private func peekByte() -> UInt8? {
-        offset < bytes.count ? bytes[offset] : nil
+    private mutating func expectKey(_ b0: UInt8, _ b1: UInt8, _ b2: UInt8, from bytes: Span<UInt8>) throws {
+        let length = try readLength(major: 3, from: bytes)
+        guard length == 3, offset + 3 <= bytes.count,
+              bytes[offset] == b0, bytes[offset + 1] == b1, bytes[offset + 2] == b2 else {
+            throw PublicRepositoryCommitError.invalidSchema
+        }
+        offset += 3
+    }
+
+    private mutating func expectKey(_ b0: UInt8, _ b1: UInt8, _ b2: UInt8, _ b3: UInt8, from bytes: Span<UInt8>) throws {
+        let length = try readLength(major: 3, from: bytes)
+        guard length == 4, offset + 4 <= bytes.count,
+              bytes[offset] == b0, bytes[offset + 1] == b1, bytes[offset + 2] == b2, bytes[offset + 3] == b3 else {
+            throw PublicRepositoryCommitError.invalidSchema
+        }
+        offset += 4
+    }
+
+    private mutating func expectVersionKey(from bytes: Span<UInt8>) throws {
+        let length = try readLength(major: 3, from: bytes)
+        guard length == 7, offset + 7 <= bytes.count,
+              bytes[offset] == 0x76, bytes[offset + 1] == 0x65, bytes[offset + 2] == 0x72,
+              bytes[offset + 3] == 0x73, bytes[offset + 4] == 0x69, bytes[offset + 5] == 0x6f,
+              bytes[offset + 6] == 0x6e else {
+            throw PublicRepositoryCommitError.invalidSchema
+        }
+        offset += 7
     }
 
     private mutating func readRequiredLink(
-        failure: PublicRepositoryCommitError
+        failure: PublicRepositoryCommitError,
+        from bytes: Span<UInt8>
     ) throws -> CID {
-        guard try readLength(major: 6) == 42 else {
+        guard try readLength(major: 6, from: bytes) == 42 else {
             throw PublicRepositoryCommitError.invalidSchema
         }
-        let payload = try readBytes()
-        guard payload.count == 37, payload.first == 0 else {
+        let length = try readLength(major: 2, from: bytes)
+        guard length <= bytes.count - offset else {
+            throw PublicRepositoryCommitError.invalidSchema
+        }
+        let start = offset
+        offset += length
+        guard length == 37, bytes[start] == 0 else {
             throw PublicRepositoryCommitError.invalidSchema
         }
         do {
-            let cid = try CID(bytes: Data(payload.dropFirst()))
+            let cid = try bytes.extracting((start + 1) ..< (start + length)).withUnsafeBytes { raw in
+                try CID(bytes: RawSpan(_unsafeBytes: raw))
+            }
             try PublicRepositoryCID.validate(cid)
             return cid
         } catch {
@@ -792,62 +891,67 @@ private struct CommitCBORParser {
         }
     }
 
-    private mutating func readText() throws -> String {
-        let length = try readLength(major: 3)
+    private mutating func readText(from bytes: Span<UInt8>) throws -> String {
+        let length = try readLength(major: 3, from: bytes)
         guard length <= bytes.count - offset else {
             throw PublicRepositoryCommitError.invalidSchema
         }
-        let slice = bytes[offset ..< offset + length]
+        let slice = bytes.extracting(offset ..< (offset + length))
         offset += length
-        guard let value = String(bytes: slice, encoding: .utf8) else {
+        guard let value = slice.withUnsafeBytes({ String(bytes: $0, encoding: .utf8) }) else {
             throw PublicRepositoryCommitError.invalidSchema
         }
         return value
     }
 
-    private mutating func readBytes() throws -> Data {
-        let length = try readLength(major: 2)
+    private mutating func readBytes(from bytes: Span<UInt8>) throws -> Data {
+        let length = try readLength(major: 2, from: bytes)
         guard length <= bytes.count - offset else {
             throw PublicRepositoryCommitError.invalidSchema
         }
-        let result = Data(bytes[offset ..< offset + length])
+        let slice = bytes.extracting(offset ..< (offset + length))
         offset += length
-        return result
+        return slice.withUnsafeBytes { Data($0) }
     }
 
-    private mutating func readUnsigned() throws -> UInt64 {
-        try readArgument(expectedMajor: 0)
+    private mutating func readUnsigned(from bytes: Span<UInt8>) throws -> UInt64 {
+        try readArgument(expectedMajor: 0, from: bytes)
     }
 
-    private mutating func readLength(major: UInt8) throws -> Int {
-        let argument = try readArgument(expectedMajor: major)
+    private mutating func readLength(major: UInt8, from bytes: Span<UInt8>) throws -> Int {
+        let argument = try readArgument(expectedMajor: major, from: bytes)
         guard argument <= UInt64(Int.max) else {
             throw PublicRepositoryCommitError.invalidSchema
         }
         return Int(argument)
     }
 
-    private mutating func readArgument(expectedMajor: UInt8) throws -> UInt64 {
-        guard let initial = readByte(), initial >> 5 == expectedMajor else {
+    private mutating func readArgument(expectedMajor: UInt8, from bytes: Span<UInt8>) throws -> UInt64 {
+        guard offset < bytes.count else {
+            throw PublicRepositoryCommitError.invalidSchema
+        }
+        let initial = bytes[offset]
+        offset += 1
+        guard initial >> 5 == expectedMajor else {
             throw PublicRepositoryCommitError.invalidSchema
         }
         switch initial & 0x1f {
         case 0 ... 23:
             return UInt64(initial & 0x1f)
         case 24:
-            let value = try readFixed(1)
+            let value = try readFixed(1, from: bytes)
             guard value >= 24 else { throw PublicRepositoryCommitError.nonCanonicalCBOR }
             return value
         case 25:
-            let value = try readFixed(2)
+            let value = try readFixed(2, from: bytes)
             guard value > UInt8.max else { throw PublicRepositoryCommitError.nonCanonicalCBOR }
             return value
         case 26:
-            let value = try readFixed(4)
+            let value = try readFixed(4, from: bytes)
             guard value > UInt16.max else { throw PublicRepositoryCommitError.nonCanonicalCBOR }
             return value
         case 27:
-            let value = try readFixed(8)
+            let value = try readFixed(8, from: bytes)
             guard value > UInt32.max else { throw PublicRepositoryCommitError.nonCanonicalCBOR }
             return value
         default:
@@ -855,25 +959,15 @@ private struct CommitCBORParser {
         }
     }
 
-    private mutating func readFixed(_ count: Int) throws -> UInt64 {
+    private mutating func readFixed(_ count: Int, from bytes: Span<UInt8>) throws -> UInt64 {
         guard count <= bytes.count - offset else {
             throw PublicRepositoryCommitError.invalidSchema
         }
         var value: UInt64 = 0
-        for byte in bytes[offset ..< offset + count] {
-            value = (value << 8) | UInt64(byte)
+        for i in offset ..< (offset + count) {
+            value = (value << 8) | UInt64(bytes[i])
         }
         offset += count
         return value
-    }
-
-    private mutating func readByte() -> UInt8? {
-        guard offset < bytes.count else { return nil }
-        defer { offset += 1 }
-        return bytes[offset]
-    }
-
-    private func schemaOrCanonical() -> PublicRepositoryCommitError {
-        .invalidSchema
     }
 }

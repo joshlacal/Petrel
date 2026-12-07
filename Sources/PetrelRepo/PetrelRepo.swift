@@ -245,13 +245,9 @@ public enum PublicRepositoryGenesisCodec {
     /// intentionally broader than Petrel's timestamp-oriented TID validator:
     /// `a` through `j`, including `i`, are valid leading characters here.
     public static func validateRevision(_ revision: String) throws {
-        let bytes = Array(revision.utf8)
-        let alphabet = Set("234567abcdefghijklmnopqrstuvwxyz".utf8)
-        let validLeading = Set("234567abcdefghij".utf8)
-        guard bytes.count == 13,
-              let first = bytes.first,
-              validLeading.contains(first),
-              bytes.allSatisfy(alphabet.contains) else {
+        do {
+            _ = try PublicRepositoryTID(revision)
+        } catch {
             throw PublicRepositoryGenesisError.invalidRevision
         }
     }
@@ -426,23 +422,24 @@ public enum PublicRepositoryGenesisCodec {
     }
 
     private static func readCanonicalVarint(_ data: Data, offset: inout Int) throws -> Int {
-        let start = offset
         var value: UInt64 = 0
         var shift: UInt64 = 0
-        while offset < data.count {
-            let byte = data[offset]
+        var bytesRead = 0
+        let count = data.count
+        let startIdx = data.startIndex
+        while offset < count {
+            let byte = data[startIdx + offset]
             offset += 1
-            guard shift < 64 else { throw PublicRepositoryGenesisError.malformedCAR }
+            bytesRead += 1
+            guard bytesRead <= 10, shift < 64 else { throw PublicRepositoryGenesisError.malformedCAR }
             let portion = UInt64(byte & 0x7f)
             guard shift < 63 || portion <= 1 else { throw PublicRepositoryGenesisError.malformedCAR }
             value |= portion << shift
             if byte & 0x80 == 0 {
-                guard value <= UInt64(Int.max) else { throw PublicRepositoryGenesisError.malformedCAR }
-                var canonical = Data()
-                appendCanonicalVarint(Int(value), to: &canonical)
-                guard canonical == data[start ..< offset] else {
+                if bytesRead > 1 && byte == 0x00 {
                     throw PublicRepositoryGenesisError.malformedCAR
                 }
+                guard value <= UInt64(Int.max) else { throw PublicRepositoryGenesisError.malformedCAR }
                 return Int(value)
             }
             shift += 7
