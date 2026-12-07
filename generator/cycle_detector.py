@@ -204,7 +204,11 @@ class CycleDetector:
         graph: Dict[str, Set[str]] = {}
 
         # Add struct dependencies
-        for type_name, properties in self.type_properties.items():
+        # Every iteration below that can influence which property gets boxed or which
+        # enum becomes `indirect` walks names in sorted order: set iteration order
+        # depends on PYTHONHASHSEED, and DFS visit order decides which edge of a cycle
+        # is reported (and therefore boxed). Sorting keeps the output byte-stable.
+        for type_name, properties in sorted(self.type_properties.items()):
             deps = set()
             for prop_type in properties.values():
                 # Extract base type (remove array brackets)
@@ -214,9 +218,9 @@ class CycleDetector:
             graph[type_name] = deps
 
         # Add enum dependencies
-        for union_name, variants in self.union_variants.items():
+        for union_name, variants in sorted(self.union_variants.items()):
             deps = set()
-            for variant in variants:
+            for variant in sorted(variants):
                 # Variants can be other structs or enums
                 if variant in self.type_properties or variant in self.union_variants:
                     deps.add(variant)
@@ -246,7 +250,7 @@ class CycleDetector:
 
             colors[node] = GRAY
 
-            for neighbor in graph.get(node, set()):
+            for neighbor in sorted(graph.get(node, ())):
                 # Find which property links to this neighbor
                 prop_name = self._find_property_to_type(node, neighbor)
                 if prop_name:
@@ -255,7 +259,7 @@ class CycleDetector:
             colors[node] = BLACK
 
         # Run DFS from each node
-        for node in graph:
+        for node in sorted(graph):
             if colors[node] == WHITE:
                 dfs(node, [])
 
@@ -300,10 +304,10 @@ class CycleDetector:
         changed = True
         while changed:
             changed = False
-            for union_name, variants in self.union_variants.items():
+            for union_name, variants in sorted(self.union_variants.items()):
                 if union_name not in self.indirect_enums:
                     # Check if any variant is indirect or contains indirect properties
-                    for variant in variants:
+                    for variant in sorted(variants):
                         # Direct indirect enum
                         if variant in self.indirect_enums:
                             self.indirect_enums.add(union_name)

@@ -338,11 +338,11 @@ async def generate_swift_from_lexicons_recursive(
 
     if cycle_detector.circular_properties:
         print(f"Detected {len(cycle_detector.circular_properties)} circular properties:")
-        for type_name, prop_name in cycle_detector.circular_properties:
+        for type_name, prop_name in sorted(cycle_detector.circular_properties):
             print(f"  - {type_name}.{prop_name}")
     if cycle_detector.indirect_enums:
         print(f"Detected {len(cycle_detector.indirect_enums)} indirect enums:")
-        for enum_name in cycle_detector.indirect_enums:
+        for enum_name in sorted(cycle_detector.indirect_enums):
             print(f"  - {enum_name}")
     else:
         print("No indirect enums detected")
