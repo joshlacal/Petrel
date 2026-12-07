@@ -175,24 +175,52 @@ enum PrivateKeyEncoding {
 
     /// Returns the curve named by a private multikey's multicodec prefix, or
     /// `nil` for a bare 32-byte scalar, together with the scalar.
-    static func decode(multibase: String) throws -> (curve: ATProtoKeyCurve?, scalar: Data) {
+    static func decode(multibase: borrowing String) throws -> (curve: ATProtoKeyCurve?, scalar: Data) {
         guard multibase.hasPrefix("z"), multibase.utf8.count <= 128 else {
             throw PetrelCryptoError.malformed("private key multibase must be base58btc with a z prefix")
         }
-        let encoded = String(multibase.dropFirst())
-        guard let decoded = try? Base58BTC.decode(encoded), Base58BTC.encode(decoded) == encoded else {
-            throw PetrelCryptoError.malformed("private key multibase is not canonical base58btc")
-        }
-        switch decoded.count {
-        case ECDSAScalar.byteCount:
-            return (nil, decoded)
-        case ECDSAScalar.byteCount + 2:
-            guard let curve = ATProtoKeyCurve.allCases.first(where: {
-                decoded.prefix(2) == $0.privateKeyMulticodecPrefix
-            }) else {
-                throw PetrelCryptoError.unsupportedAlgorithm("private multikey is not a P-256 or K-256 key")
+        func decodeBase58Payload(_ span: Span<UInt8>) throws -> Data {
+            let payload = span.extracting(1 ..< span.count)
+            guard let decoded = try? Base58BTC.decode(payload) else {
+                throw PetrelCryptoError.malformed("private key multibase is not canonical base58btc")
             }
-            return (curve, Data(decoded.dropFirst(2)))
+            let reencoded = Base58BTC.encode(decoded)
+            let matchesCanonical = reencoded.utf8.withContiguousStorageIfAvailable { buf -> Bool in
+                guard buf.count == payload.count else { return false }
+                let reSpan = buf.span
+                for i in 0 ..< payload.count where reSpan[i] != payload[i] { return false }
+                return true
+            } ?? (reencoded.utf8.elementsEqual((0 ..< payload.count).map { payload[$0] }))
+            guard matchesCanonical else {
+                throw PetrelCryptoError.malformed("private key multibase is not canonical base58btc")
+            }
+            return decoded
+        }
+        let decoded: Data
+        if let fast = try multibase.utf8.withContiguousStorageIfAvailable({ try decodeBase58Payload($0.span) }) {
+            decoded = fast
+        } else {
+            let contiguous = Array(multibase.utf8)
+            decoded = try contiguous.withUnsafeBufferPointer { try decodeBase58Payload($0.span) }
+        }
+        let secretBuf = ZeroizingSecretBuffer(copying: decoded)
+        switch secretBuf.count {
+        case ECDSAScalar.byteCount:
+            return (nil, secretBuf.copyToData())
+        case ECDSAScalar.byteCount + 2:
+            let (curve, scalar) = try secretBuf.withBytes { span -> (ATProtoKeyCurve, Data) in
+                let p0 = span[0]
+                let p1 = span[1]
+                guard let curve = ATProtoKeyCurve.allCases.first(where: {
+                    let prefix = $0.privateKeyMulticodecPrefix
+                    return prefix.count == 2 && prefix[prefix.startIndex] == p0 && prefix[prefix.index(after: prefix.startIndex)] == p1
+                }) else {
+                    throw PetrelCryptoError.unsupportedAlgorithm("private multikey is not a P-256 or K-256 key")
+                }
+                let scalarData = span.extracting(2 ..< span.count).withUnsafeBytes { Data($0) }
+                return (curve, scalarData)
+            }
+            return (curve, scalar)
         default:
             throw PetrelCryptoError.malformed("private key multibase has the wrong length")
         }

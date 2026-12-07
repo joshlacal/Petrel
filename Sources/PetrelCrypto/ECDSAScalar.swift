@@ -99,22 +99,27 @@ enum ECDSAScalar {
 
     /// Whether `compact` is a structurally valid 64-byte `r || s` pair for
     /// the curve: both scalars in `1 ..< n`.
-    static func isStructurallyValid(compact: Data, curve: ATProtoKeyCurve) -> Bool {
-        guard compact.count == compactSignatureByteCount else { return false }
+    static func isStructurallyValid(compact: RawSpan, curve: ATProtoKeyCurve) -> Bool {
+        guard compact.byteCount == compactSignatureByteCount else { return false }
         let n = order(of: curve)
         return compact.withUnsafeBytes { rawBuf in
-            guard let ptr = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return false }
-            return isValidPtr(ptr, order: n) && isValidPtr(ptr + byteCount, order: n)
+            let span = Span<UInt8>(_unsafeElements: rawBuf.bindMemory(to: UInt8.self))
+            return isValidSpan(span.extracting(0 ..< byteCount), order: n)
+                && isValidSpan(span.extracting(byteCount ..< compactSignatureByteCount), order: n)
         }
     }
 
+    static func isStructurallyValid(compact: borrowing Data, curve: ATProtoKeyCurve) -> Bool {
+        isStructurallyValid(compact: compact.bytes, curve: curve)
+    }
+
     @inline(__always)
-    static func isLowS(compact: Data, curve: ATProtoKeyCurve) -> Bool {
-        guard compact.count == compactSignatureByteCount else { return false }
+    static func isLowS(compact: RawSpan, curve: ATProtoKeyCurve) -> Bool {
+        guard compact.byteCount == compactSignatureByteCount else { return false }
         let half = halfOrder(of: curve)
         return compact.withUnsafeBytes { rawBuf in
-            guard let ptr = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return false }
-            let s = ptr + byteCount
+            let span = Span<UInt8>(_unsafeElements: rawBuf.bindMemory(to: UInt8.self))
+            let s = span.extracting(byteCount ..< compactSignatureByteCount)
             for i in 0 ..< byteCount {
                 if s[i] < half[i] { return true }
                 if s[i] > half[i] { return false }
@@ -124,7 +129,12 @@ enum ECDSAScalar {
     }
 
     @inline(__always)
-    private static func isValidPtr(_ scalar: UnsafePointer<UInt8>, order: [UInt8]) -> Bool {
+    static func isLowS(compact: borrowing Data, curve: ATProtoKeyCurve) -> Bool {
+        isLowS(compact: compact.bytes, curve: curve)
+    }
+
+    @inline(__always)
+    private static func isValidSpan(_ scalar: Span<UInt8>, order: borrowing [UInt8]) -> Bool {
         var nonZero: UInt8 = 0
         var decidedLess = false
         for i in 0 ..< byteCount {
@@ -141,13 +151,32 @@ enum ECDSAScalar {
         return nonZero != 0 && decidedLess
     }
 
-    /// Folds a structurally valid compact signature to its low-S twin.
+    /// Folds a structurally valid compact signature to its low-S twin in a single 64-byte allocation.
     static func lowSForm(ofStructurallyValid compact: Data, curve: ATProtoKeyCurve) -> Data {
         guard !isLowS(compact: compact, curve: curve) else { return compact }
-        let s = compact.suffix(byteCount)
-        var result = Data(capacity: compactSignatureByteCount)
-        result.append(compact.prefix(byteCount))
-        result.append(contentsOf: negated(s, curve: curve))
+        let minuend = order(of: curve)
+        var result = Data(count: compactSignatureByteCount)
+        compact.withUnsafeBytes { srcRaw in
+            let src = Span<UInt8>(_unsafeElements: srcRaw.bindMemory(to: UInt8.self))
+            result.withUnsafeMutableBytes { dstRaw in
+                var dst = MutableSpan<UInt8>(_unsafeElements: dstRaw.bindMemory(to: UInt8.self))
+                for i in 0 ..< byteCount {
+                    dst[i] = src[i]
+                }
+                var borrow = 0
+                for index in stride(from: byteCount - 1, through: 0, by: -1) {
+                    var value = Int(minuend[index]) - Int(src[byteCount + index]) - borrow
+                    if value < 0 {
+                        value += 256
+                        borrow = 1
+                    } else {
+                        borrow = 0
+                    }
+                    dst[byteCount + index] = UInt8(value)
+                }
+                precondition(borrow == 0)
+            }
+        }
         return result
     }
 }

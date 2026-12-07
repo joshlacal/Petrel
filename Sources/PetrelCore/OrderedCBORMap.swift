@@ -5,6 +5,12 @@ import Synchronization
 public struct OrderedCBORMap: DAGCBOREncodable {
     public private(set) var entries: [(key: String, value: Any)]
 
+    /// Internal borrowed/mutable view over the backing entry storage without CoW copies.
+    internal var entryStorage: [(key: String, value: Any)] {
+        borrow { entries }
+        mutate { &entries }
+    }
+
     public init() {
         entries = []
     }
@@ -14,11 +20,11 @@ public struct OrderedCBORMap: DAGCBOREncodable {
         entries.reserveCapacity(minimumCapacity)
     }
 
-    public init(entries: [(key: String, value: Any)]) {
+    public init(entries: consuming [(key: String, value: Any)]) {
         self.entries = entries
     }
 
-    public mutating func append(key: String, value: Any) {
+    public mutating func append(key: consuming String, value: consuming Any) {
         entries.append((key: key, value: value))
     }
 
@@ -26,10 +32,9 @@ public struct OrderedCBORMap: DAGCBOREncodable {
         entries.reserveCapacity(minimumCapacity)
     }
 
-    public func adding(key: String, value: Any) -> OrderedCBORMap {
-        var copy = self
-        copy.append(key: key, value: value)
-        return copy
+    public consuming func adding(key: consuming String, value: consuming Any) -> OrderedCBORMap {
+        entries.append((key: key, value: value))
+        return self
     }
 
     /// Builds the DAG-CBOR map for one variant of a generated union.
@@ -37,26 +42,27 @@ public struct OrderedCBORMap: DAGCBOREncodable {
     /// The result is `$type` first, followed by the payload's entries in their
     /// original order with any payload `$type` entry dropped. A payload that is
     /// neither an `OrderedCBORMap` nor a `[String: Any]` contributes no entries.
-    public static func unionVariant(typeIdentifier: String, payload: Any) -> OrderedCBORMap {
-        if let orderedMap = payload as? OrderedCBORMap {
+    public static func unionVariant(typeIdentifier: consuming String, payload: consuming Any) -> OrderedCBORMap {
+        switch payload {
+        case let orderedMap as OrderedCBORMap:
             var map = OrderedCBORMap(minimumCapacity: orderedMap.entries.count + 1)
             map.append(key: "$type", value: typeIdentifier)
             for (key, value) in orderedMap.entries where key != "$type" {
                 map.append(key: key, value: value)
             }
             return map
-        }
-        if let dictionary = payload as? [String: Any] {
+        case let dictionary as [String: Any]:
             var map = OrderedCBORMap(minimumCapacity: dictionary.count + 1)
             map.append(key: "$type", value: typeIdentifier)
             for (key, value) in dictionary where key != "$type" {
                 map.append(key: key, value: value)
             }
             return map
+        default:
+            var map = OrderedCBORMap(minimumCapacity: 1)
+            map.append(key: "$type", value: typeIdentifier)
+            return map
         }
-        var map = OrderedCBORMap(minimumCapacity: 1)
-        map.append(key: "$type", value: typeIdentifier)
-        return map
     }
 
     /// Implementation of DAGCBOREncodable protocol
@@ -70,6 +76,17 @@ public struct OrderedCBORMap: DAGCBOREncodable {
     public var description: String {
         let contents = entries.map { "\"\($0.key)\": \($0.value)" }.joined(separator: ", ")
         return "OrderedCBORMap({\(contents)})"
+    }
+}
+
+@available(macOS 27, iOS 27, tvOS 27, *)
+extension OrderedCBORMap: Sequence, Iterable {
+    public typealias Element = (key: String, value: Any)
+    public typealias Iterator = IndexingIterator<[(key: String, value: Any)]>
+    public typealias BorrowingIterator = BorrowingIteratorAdapter<Iterator>
+
+    public func makeIterator() -> Iterator {
+        entries.makeIterator()
     }
 }
 

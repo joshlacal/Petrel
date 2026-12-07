@@ -8,59 +8,64 @@ public struct SpaceSetHash: Sendable {
 
     public init() {}
 
-    public mutating func add(path: String, cid: String) {
+    public mutating func add(path: borrowing String, cid: borrowing String) {
         apply(path: path, cid: cid, subtracting: false)
     }
 
-    public mutating func remove(path: String, cid: String) {
+    public mutating func remove(path: borrowing String, cid: borrowing String) {
         apply(path: path, cid: cid, subtracting: true)
     }
 
-    private mutating func apply(path: String, cid: String, subtracting: Bool) {
+    private mutating func apply(path: borrowing String, cid: borrowing String, subtracting: Bool) {
         var hasher = petrel_blake3_hasher()
         petrel_blake3_hasher_init(&hasher)
 
-        let pathLen = path.utf8.count
-        let cidLen = cid.utf8.count
-        let totalLen = pathLen + 1 + cidLen
-        withUnsafeTemporaryAllocation(of: UInt8.self, capacity: totalLen) { buf in
-            var idx = 0
-            if let copied = path.utf8.withContiguousStorageIfAvailable({ src -> Int in
-                buf.baseAddress!.update(from: src.baseAddress!, count: src.count)
-                return src.count
-            }) {
-                idx = copied
-            } else {
-                for b in path.utf8 { buf[idx] = b; idx += 1 }
+        // Feed BLAKE3 incrementally without allocating a combined `"path/cid"` buffer.
+        if path.utf8.withContiguousStorageIfAvailable({ src -> Bool in
+            if let base = src.baseAddress {
+                petrel_blake3_hasher_update(&hasher, base, src.count)
             }
-            buf[idx] = 0x2F // '/'
-            idx += 1
-            if let copied = cid.utf8.withContiguousStorageIfAvailable({ src -> Int in
-                (buf.baseAddress! + idx).update(from: src.baseAddress!, count: src.count)
-                return src.count
-            }) {
-                idx += copied
-            } else {
-                for b in cid.utf8 { buf[idx] = b; idx += 1 }
+            return true
+        }) == nil {
+            let pathBytes = Array(path.utf8)
+            pathBytes.withUnsafeBytes { raw in
+                if let base = raw.baseAddress {
+                    petrel_blake3_hasher_update(&hasher, base, raw.count)
+                }
             }
-            petrel_blake3_hasher_update(&hasher, buf.baseAddress, idx)
+        }
+        var slash: UInt8 = 0x2F // '/'
+        petrel_blake3_hasher_update(&hasher, &slash, 1)
+        if cid.utf8.withContiguousStorageIfAvailable({ src -> Bool in
+            if let base = src.baseAddress {
+                petrel_blake3_hasher_update(&hasher, base, src.count)
+            }
+            return true
+        }) == nil {
+            let cidBytes = Array(cid.utf8)
+            cidBytes.withUnsafeBytes { raw in
+                if let base = raw.baseAddress {
+                    petrel_blake3_hasher_update(&hasher, base, raw.count)
+                }
+            }
         }
 
         withUnsafeTemporaryAllocation(of: UInt16.self, capacity: 1024) { deltaBuf in
             petrel_blake3_hasher_finalize(&hasher, deltaBuf.baseAddress, 2048)
+            let deltaSpan = deltaBuf.span
             lanes.withUnsafeMutableBufferPointer { stateBuf in
-                guard let s = stateBuf.baseAddress, let d = deltaBuf.baseAddress else { return }
+                var stateSpan = MutableSpan<UInt16>(_unsafeElements: stateBuf)
                 if subtracting {
                     for i in 0 ..< 1024 {
-                        let existing = UInt16(littleEndian: s[i])
-                        let delta = UInt16(littleEndian: d[i])
-                        s[i] = (existing &- delta).littleEndian
+                        let existing = UInt16(littleEndian: stateSpan[i])
+                        let delta = UInt16(littleEndian: deltaSpan[i])
+                        stateSpan[i] = (existing &- delta).littleEndian
                     }
                 } else {
                     for i in 0 ..< 1024 {
-                        let existing = UInt16(littleEndian: s[i])
-                        let delta = UInt16(littleEndian: d[i])
-                        s[i] = (existing &+ delta).littleEndian
+                        let existing = UInt16(littleEndian: stateSpan[i])
+                        let delta = UInt16(littleEndian: deltaSpan[i])
+                        stateSpan[i] = (existing &+ delta).littleEndian
                     }
                 }
             }

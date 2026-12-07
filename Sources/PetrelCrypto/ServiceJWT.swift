@@ -752,27 +752,53 @@ public enum ServiceJWT {
     ///   not 64 bytes (up to 72, the longest ASN.1 DER encoding). Only the
     ///   reference-parity ``ATProtoSignatureVerificationOptions/allowMalleable``
     ///   policy uses this; a JWS signature is `r || s`.
-    static func parse(_ compact: String, allowDERSignature: Bool = false) throws -> Parsed {
+    static func parse(_ compact: borrowing String, allowDERSignature: Bool = false) throws -> Parsed {
         guard !compact.isEmpty, compact.utf8.count <= maximumCompactBytes else {
             throw PetrelCryptoError.malformed("service authentication token is invalid")
         }
-        let pieces = compact.split(separator: ".", omittingEmptySubsequences: false)
-        guard pieces.count == 3,
-              pieces.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 16 * 1024 }),
-              let headerData = try? JWTBase64URL.decode(String(pieces[0]), maxBytes: 4 * 1024),
-              let payload = try? JWTBase64URL.decode(String(pieces[1]), maxBytes: 16 * 1024),
-              let signature = try? JWTBase64URL.decode(String(pieces[2]), maxBytes: allowDERSignature ? 72 : 64),
-              signature.count == 64 || allowDERSignature else {
-            throw PetrelCryptoError.malformed("service authentication token is invalid")
+        func parseSpan(_ span: Span<UInt8>) throws -> Parsed {
+            var dot1 = -1
+            var dot2 = -1
+            for i in 0 ..< span.count {
+                if span[i] == 0x2E { // '.'
+                    if dot1 < 0 {
+                        dot1 = i
+                    } else if dot2 < 0 {
+                        dot2 = i
+                    } else {
+                        throw PetrelCryptoError.malformed("service authentication token is invalid")
+                    }
+                }
+            }
+            guard dot1 > 0, dot2 > dot1 + 1, dot2 + 1 < span.count else {
+                throw PetrelCryptoError.malformed("service authentication token is invalid")
+            }
+            let seg0Len = dot1
+            let seg1Len = dot2 - dot1 - 1
+            let seg2Len = span.count - dot2 - 1
+            guard seg0Len <= 16 * 1024, seg1Len <= 16 * 1024, seg2Len <= 16 * 1024,
+                  let headerData = try? JWTBase64URL.decode(span.extracting(0 ..< dot1), maxBytes: 4 * 1024),
+                  let payload = try? JWTBase64URL.decode(span.extracting((dot1 + 1) ..< dot2), maxBytes: 16 * 1024),
+                  let signature = try? JWTBase64URL.decode(span.extracting((dot2 + 1) ..< span.count), maxBytes: allowDERSignature ? 72 : 64),
+                  signature.count == 64 || allowDERSignature
+            else {
+                throw PetrelCryptoError.malformed("service authentication token is invalid")
+            }
+            let header = try StrictJSON.decode(Header.self, from: headerData)
+            let claims = try StrictJSON.decode(Claims.self, from: payload)
+            let signingInput = span.extracting(0 ..< dot2).withUnsafeBytes { Data($0) }
+            return Parsed(
+                header: header,
+                claims: claims,
+                signingInput: signingInput,
+                signature: signature
+            )
         }
-        let header = try StrictJSON.decode(Header.self, from: headerData)
-        let claims = try StrictJSON.decode(Claims.self, from: payload)
-        return Parsed(
-            header: header,
-            claims: claims,
-            signingInput: Data("\(pieces[0]).\(pieces[1])".utf8),
-            signature: signature
-        )
+        if let parsed = try compact.utf8.withContiguousStorageIfAvailable({ try parseSpan($0.span) }) {
+            return parsed
+        }
+        let contiguous = Array(compact.utf8)
+        return try contiguous.withUnsafeBufferPointer { try parseSpan($0.span) }
     }
 
     /// The token types that are never service tokens: OAuth access tokens,

@@ -22,9 +22,11 @@ public struct ATProtoPublicKey: Sendable, Hashable, CustomStringConvertible {
     private let cachedP256Key: P256.Signing.PublicKey?
     private let cachedK256Key: K256Backend.CachedPublicKey?
 
-    /// Cached canonical multikey (`z...`) and `did:key:z...` strings.
-    private let cachedMultikey: String
-    private let cachedDidKey: String
+    /// The canonical multikey string (`z` + base58btc of multicodec + 33-byte compressed key).
+    public let multikey: String
+
+    /// The `did:key` identifier, as used for PLC rotation keys.
+    public let didKey: String
 
     private static func makeMultikey(curve: ATProtoKeyCurve, compressed: Data) -> String {
         var bytes = Data(capacity: 2 + compressed.count)
@@ -67,8 +69,8 @@ public struct ATProtoPublicKey: Sendable, Hashable, CustomStringConvertible {
                 cachedP256Key = key
                 cachedK256Key = nil
                 let mk = precomputedMultikey ?? Self.makeMultikey(curve: .p256, compressed: compressed)
-                cachedMultikey = mk
-                cachedDidKey = precomputedDidKey ?? (Self.didKeyPrefix + mk)
+                multikey = mk
+                didKey = precomputedDidKey ?? (Self.didKeyPrefix + mk)
             } catch let error as PetrelCryptoError {
                 throw error
             } catch {
@@ -80,8 +82,8 @@ public struct ATProtoPublicKey: Sendable, Hashable, CustomStringConvertible {
             cachedP256Key = nil
             cachedK256Key = parsed.key
             let mk = precomputedMultikey ?? Self.makeMultikey(curve: .k256, compressed: parsed.compressed)
-            cachedMultikey = mk
-            cachedDidKey = precomputedDidKey ?? (Self.didKeyPrefix + mk)
+            multikey = mk
+            didKey = precomputedDidKey ?? (Self.didKeyPrefix + mk)
         }
     }
 
@@ -93,8 +95,8 @@ public struct ATProtoPublicKey: Sendable, Hashable, CustomStringConvertible {
         cachedP256Key = key
         cachedK256Key = nil
         let mk = Self.makeMultikey(curve: .p256, compressed: compressed)
-        cachedMultikey = mk
-        cachedDidKey = Self.didKeyPrefix + mk
+        multikey = mk
+        didKey = Self.didKeyPrefix + mk
     }
 
     public static func == (lhs: ATProtoPublicKey, rhs: ATProtoPublicKey) -> Bool {
@@ -207,11 +209,6 @@ public struct ATProtoPublicKey: Sendable, Hashable, CustomStringConvertible {
 
     /// The multikey string, for a `Multikey` verification method's
     /// `publicKeyMultibase`.
-    public var multikey: String { cachedMultikey }
-
-    /// The `did:key` identifier, as used for PLC rotation keys.
-    public var didKey: String { cachedDidKey }
-
     /// The 65-byte uncompressed SEC1 point (`0x04 || X || Y`).
     public var uncompressedRepresentation: Data {
         get throws {
@@ -231,7 +228,7 @@ public struct ATProtoPublicKey: Sendable, Hashable, CustomStringConvertible {
     }
 
     /// Same as ``didKey``.
-    public var description: String { cachedDidKey }
+    public var description: String { didKey }
 
     // MARK: Verification
 

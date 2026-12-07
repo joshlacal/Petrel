@@ -1,36 +1,36 @@
 import Foundation
+import Synchronization
+
+private struct _UncheckedCoderBox<T>: @unchecked Sendable {
+    let value: T
+}
 
 /// Thread-safe, preconfigured, shared JSON encode and decode operations.
 ///
 /// Under Swift 6, raw `JSONEncoder` and `JSONDecoder` instances are reference types
 /// whose internal state during `encode`/`decode` is not thread-safe.
 /// `JSONCoders` keeps all coder instances private and serializes their invocations
-/// behind dedicated locks, ensuring that callers cannot mutate configurations
-/// and concurrent callers cannot race during encoding or decoding.
+/// behind dedicated `Synchronization.Mutex` locks, ensuring that callers cannot mutate
+/// configurations and concurrent callers cannot race during encoding or decoding.
 public enum JSONCoders: Sendable {
-    // MARK: - Private Coder Instances and Locks
+    // MARK: - Private Coder Mutexes
 
-    private static let defaultEncoderInstance = JSONEncoder()
-    private static let defaultEncoderLock = NSLock()
+    private static let defaultEncoder = Mutex(_UncheckedCoderBox(value: JSONEncoder()))
+    private static let defaultDecoder = Mutex(_UncheckedCoderBox(value: JSONDecoder()))
 
-    private static let defaultDecoderInstance = JSONDecoder()
-    private static let defaultDecoderLock = NSLock()
-
-    private static let iso8601EncoderInstance: JSONEncoder = {
+    private static let iso8601Encoder: Mutex<_UncheckedCoderBox<JSONEncoder>> = {
         let encoder = JSONEncoder()
         encoder.keyEncodingStrategy = .useDefaultKeys
         encoder.dateEncodingStrategy = .iso8601
-        return encoder
+        return Mutex(_UncheckedCoderBox(value: encoder))
     }()
-    private static let iso8601EncoderLock = NSLock()
 
-    private static let iso8601DecoderInstance: JSONDecoder = {
+    private static let iso8601Decoder: Mutex<_UncheckedCoderBox<JSONDecoder>> = {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .useDefaultKeys
         decoder.dateDecodingStrategy = .iso8601
-        return decoder
+        return Mutex(_UncheckedCoderBox(value: decoder))
     }()
-    private static let iso8601DecoderLock = NSLock()
 
     // MARK: - Default Configuration APIs
 
@@ -44,8 +44,8 @@ public enum JSONCoders: Sendable {
         {
             return try PetrelJSON._openAndEncode(ncValue)
         }
-        return try defaultEncoderLock.withLock {
-            try defaultEncoderInstance.encode(value)
+        return try defaultEncoder.withLock { box in
+            try box.value.encode(value)
         }
     }
 
@@ -59,24 +59,24 @@ public enum JSONCoders: Sendable {
         {
             return try PetrelJSON._openAndDecode(ncType, from: data) as! T
         }
-        return try defaultDecoderLock.withLock {
-            try defaultDecoderInstance.decode(type, from: data)
-        }
+        return try defaultDecoder.withLock { box in
+            _UncheckedCoderBox(value: try box.value.decode(type, from: data))
+        }.value
     }
 
     // MARK: - ISO8601 Configuration APIs
 
     /// Encodes an Encodable value using the ISO8601 date encoding strategy.
     public static func encodeISO8601<T: Encodable>(_ value: T) throws -> Data {
-        try iso8601EncoderLock.withLock {
-            try iso8601EncoderInstance.encode(value)
+        try iso8601Encoder.withLock { box in
+            try box.value.encode(value)
         }
     }
 
     /// Decodes a Decodable type from JSON data using the ISO8601 date decoding strategy.
     public static func decodeISO8601<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
-        try iso8601DecoderLock.withLock {
-            try iso8601DecoderInstance.decode(type, from: data)
-        }
+        try iso8601Decoder.withLock { box in
+            _UncheckedCoderBox(value: try box.value.decode(type, from: data))
+        }.value
     }
 }

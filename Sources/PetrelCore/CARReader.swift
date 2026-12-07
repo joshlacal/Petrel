@@ -6,6 +6,7 @@
 
 import Crypto
 import Foundation
+import PetrelCrypto
 import SwiftCBOR
 
 // MARK: - CARReaderError
@@ -49,7 +50,8 @@ public class CARReader {
     private var offset: Int = 0
 
     /// Raw byte-keyed index mapping raw CID bytes → block location in the data
-    public private(set) var rawBlockIndex: [Data: BlockLocation] = [:]
+    public let rawBlockIndex: [Data: BlockLocation]
+
     /// Maps CID hex string → block location in the data (public compatibility view)
     public var blockIndex: [String: BlockLocation] {
         Dictionary(uniqueKeysWithValues: rawBlockIndex.map { (key, value) in
@@ -58,7 +60,7 @@ public class CARReader {
     }
 
     /// CID roots from the CAR header
-    public private(set) var roots: [CID] = []
+    public let roots: [CID]
 
     /// Decode limits applied by `decodeBlock(for:)`. The default is
     /// `DAGCBOR.PreflightLimits.repositoryBlock`, sized so that any block
@@ -69,8 +71,10 @@ public class CARReader {
 
     public init(data: Data) throws {
         self.data = data
-        try parseHeader()
-        try indexBlocks()
+        var cursor = 0
+        self.roots = try Self.parseHeader(from: data, offset: &cursor)
+        self.rawBlockIndex = try Self.indexBlocks(from: data, offset: &cursor)
+        self.offset = cursor
     }
 
     public convenience init(fileURL: URL) throws {
@@ -80,15 +84,13 @@ public class CARReader {
 
     // MARK: - Varint
 
-    /// Reads an unsigned LEB128 varint from the current offset.
-    @discardableResult
-    public func readVarint() throws -> Int {
+    private static func readVarint(from bytes: Span<UInt8>, offset: inout Int) throws -> Int {
         var result: UInt64 = 0
         var shift: UInt64 = 0
         var bytesRead = 0
 
-        while offset < data.count {
-            let byte = data[offset]
+        while offset < bytes.count {
+            let byte = bytes[offset]
             offset += 1
             bytesRead += 1
 
@@ -121,24 +123,38 @@ public class CARReader {
         throw CARReaderError.unexpectedEOF
     }
 
+    /// Reads an unsigned LEB128 varint from the current offset.
+    @discardableResult
+    public func readVarint() throws -> Int {
+        try data.bytes.withUnsafeBytes { raw in
+            let span = Span<UInt8>(_unsafeElements: raw.bindMemory(to: UInt8.self))
+            return try Self.readVarint(from: span, offset: &offset)
+        }
+    }
+
     // MARK: - Header
 
-    private func parseHeader() throws {
-        let headerLength = try readVarint()
+    private static func parseHeader(from data: Data, offset: inout Int) throws -> [CID] {
+        let headerLength = try data.bytes.withUnsafeBytes { raw in
+            let span = Span<UInt8>(_unsafeElements: raw.bindMemory(to: UInt8.self))
+            return try Self.readVarint(from: span, offset: &offset)
+        }
 
         guard data.count - offset >= headerLength else {
             throw CARReaderError.unexpectedEOF
         }
-        let headerData = data[offset ..< (offset + headerLength)]
+        let headerStart = offset
         offset += headerLength
 
+        let headerSpan = data.bytes.extracting(headerStart ..< (headerStart + headerLength))
         do {
-            try DAGCBOR.decodeCBORPreflight(headerData)
+            try DAGCBOR.decodeCBORPreflight(headerSpan)
         } catch {
             throw CARReaderError.invalidHeader("CBOR preflight failed for header: \(error.localizedDescription)")
         }
 
-        guard let cbor = try? CBOR.decode([UInt8](headerData)) else {
+        let headerBytes = headerSpan.withUnsafeBytes { Array($0) }
+        guard let cbor = try? CBOR.decode(headerBytes) else {
             throw CARReaderError.invalidHeader("Failed to decode CBOR header")
         }
 
@@ -171,128 +187,153 @@ public class CARReader {
         guard !rootArray.isEmpty else {
             throw CARReaderError.invalidHeader("Roots array is empty")
         }
+        var parsedRoots: [CID] = []
+        parsedRoots.reserveCapacity(rootArray.count)
         for rootItem in rootArray {
             guard case let .tagged(tag, value) = rootItem, tag.rawValue == 42,
                   case let .byteString(bytes) = value, bytes.count > 1, bytes[0] == 0x00 else {
                 throw CARReaderError.invalidHeader("Root is not a CID link")
             }
             do {
-                roots.append(try CID(bytes: Data(bytes.dropFirst())))
+                let cid = try bytes.withUnsafeBytes { raw in
+                    try CID(bytes: RawSpan(_unsafeBytes: UnsafeRawBufferPointer(rebasing: raw.dropFirst())))
+                }
+                parsedRoots.append(cid)
             } catch {
                 throw CARReaderError.invalidHeader("Root is not a parseable CID")
             }
         }
+        return parsedRoots
     }
 
     // MARK: - Block Indexing
 
-    /// Indexes every block in the CAR body.
-    ///
-    /// The only clean end of the archive is a block that ends exactly on `data.count`;
-    /// the loop condition detects it. Every other framing violation — a truncated length
-    /// prefix, a length that runs past the end, a CID that does not fit inside its own
-    /// block — is corruption and throws, so a truncated archive can never be indexed as a
-    /// smaller but seemingly intact one.
-    private func indexBlocks() throws {
-        while offset < data.count {
-            let totalLength = try readVarint()
+    /// Indexes every block in the CAR body directly over a zero-copy `Span<UInt8>`.
+    private static func indexBlocks(from data: Data, offset: inout Int) throws -> [Data: BlockLocation] {
+        var index: [Data: BlockLocation] = [:]
+        try data.bytes.withUnsafeBytes { raw in
+            let bytes = Span<UInt8>(_unsafeElements: raw.bindMemory(to: UInt8.self))
+            let totalBytes = bytes.count
+            while offset < totalBytes {
+                let totalLength = try Self.readVarint(from: bytes, offset: &offset)
 
-            guard totalLength > 0 else {
-                throw CARReaderError.invalidVarint
-            }
-            guard data.count - offset >= totalLength else {
-                throw CARReaderError.unexpectedEOF
-            }
-
-            let blockDataStart = offset
-            let blockEnd = blockDataStart + totalLength
-
-            guard offset < blockEnd else { throw CARReaderError.unexpectedEOF }
-            let version = data[offset]
-            offset += 1
-
-            let parsedCID: CID
-            if version == 0x12 {
-                // CIDv0 (starts with sha2-256 multihash directly) — rare but handle it
-                // sha2-256: code=0x12, length=0x20, then 32 bytes digest
-                guard offset < blockEnd else { throw CARReaderError.unexpectedEOF }
-                let hashLen = data[offset]
-                offset += 1
-                let digestLen = Int(hashLen)
-                guard digestLen == 32, blockEnd - offset >= digestLen else { throw CARReaderError.unexpectedEOF }
-                let digest = data[offset ..< (offset + digestLen)]
-                offset += digestLen
-
-                parsedCID = CID(codec: .dagPB, multihash: Multihash(algorithm: 0x12, length: 0x20, digest: Data(digest)))
-            } else if version == 0x01 {
-                // CIDv1
-                guard offset < blockEnd else { throw CARReaderError.unexpectedEOF }
-                let codecByte = data[offset]
-                offset += 1
-                guard let codec = CIDCodec(rawValue: codecByte) else {
-                    throw CARReaderError.invalidCID("Unsupported codec \(codecByte)")
+                guard totalLength > 0 else {
+                    throw CARReaderError.invalidVarint
+                }
+                guard totalBytes - offset >= totalLength else {
+                    throw CARReaderError.unexpectedEOF
                 }
 
-                // Multihash: algorithm + length + digest
-                guard offset < blockEnd else { throw CARReaderError.unexpectedEOF }
-                let algoByte = data[offset]
-                offset += 1
+                let blockDataStart = offset
+                let blockEnd = blockDataStart + totalLength
 
                 guard offset < blockEnd else { throw CARReaderError.unexpectedEOF }
-                let hashLen = data[offset]
+                let version = bytes[offset]
                 offset += 1
 
-                let digestLen = Int(hashLen)
-                guard digestLen > 0, digestLen <= 64, blockEnd - offset >= digestLen else { throw CARReaderError.unexpectedEOF }
-                let digest = data[offset ..< (offset + digestLen)]
-                offset += digestLen
+                let codec: CIDCodec
+                let algoByte: UInt8
+                let hashLen: UInt8
+                let digestStart: Int
+                let digestLen: Int
 
-                parsedCID = CID(codec: codec, multihash: Multihash(algorithm: algoByte, length: hashLen, digest: Data(digest)))
-            } else {
-                throw CARReaderError.invalidCID("Unsupported CID version \(version)")
-            }
-
-            let cidData = version == 0x01 ? Data(data[blockDataStart ..< offset]) : parsedCID.bytes
-            let dataOffset = offset
-            let dataLength = totalLength - (offset - blockDataStart)
-            let bodyData = data[dataOffset ..< (dataOffset + dataLength)]
-
-            // Verify multihash of body matches claimed CID (fail closed for all non-sha2-256 algorithms)
-            guard parsedCID.multihash.algorithm == Multihash.sha256Code,
-                  parsedCID.multihash.length == Multihash.sha256Length else {
-                throw CARReaderError.invalidCID(
-                    "Unsupported or unverifiable multihash algorithm 0x\(String(format: "%02X", parsedCID.multihash.algorithm))"
-                )
-            }
-            let computedDigest = SHA256.hash(data: bodyData)
-            let digestMatches = computedDigest.withUnsafeBytes { computedPtr in
-                parsedCID.multihash.digest.withUnsafeBytes { expectedPtr in
-                    guard let a = computedPtr.baseAddress, let b = expectedPtr.baseAddress else {
-                        return false
+                if version == 0x12 {
+                    // CIDv0 (starts with sha2-256 multihash directly)
+                    guard offset < blockEnd else { throw CARReaderError.unexpectedEOF }
+                    hashLen = bytes[offset]
+                    offset += 1
+                    digestLen = Int(hashLen)
+                    guard digestLen == 32, blockEnd - offset >= digestLen else { throw CARReaderError.unexpectedEOF }
+                    codec = .dagPB
+                    algoByte = 0x12
+                    digestStart = offset
+                    offset += digestLen
+                } else if version == 0x01 {
+                    // CIDv1
+                    guard offset < blockEnd else { throw CARReaderError.unexpectedEOF }
+                    let codecByte = bytes[offset]
+                    offset += 1
+                    guard let parsedCodec = CIDCodec(rawValue: codecByte) else {
+                        throw CARReaderError.invalidCID("Unsupported codec \(codecByte)")
                     }
-                    return computedPtr.count == expectedPtr.count && memcmp(a, b, computedPtr.count) == 0
-                }
-            }
-            guard digestMatches else {
-                throw CARReaderError.blockCIDMismatch(
-                    "Claimed CID \(parsedCID.string) does not match body digest"
-                )
-            }
+                    codec = parsedCodec
 
-            // Check for conflicting duplicate CIDs
-            if let existing = rawBlockIndex[cidData] {
-                let existingBody = data[existing.dataOffset ..< (existing.dataOffset + existing.dataLength)]
-                guard existingBody == bodyData else {
-                    throw CARReaderError.duplicateBlockConflict(
-                        "Conflicting duplicate block for CID \(parsedCID.string)"
+                    guard offset < blockEnd else { throw CARReaderError.unexpectedEOF }
+                    algoByte = bytes[offset]
+                    offset += 1
+
+                    guard offset < blockEnd else { throw CARReaderError.unexpectedEOF }
+                    hashLen = bytes[offset]
+                    offset += 1
+
+                    digestLen = Int(hashLen)
+                    guard digestLen > 0, digestLen <= 64, blockEnd - offset >= digestLen else { throw CARReaderError.unexpectedEOF }
+                    digestStart = offset
+                    offset += digestLen
+                } else {
+                    throw CARReaderError.invalidCID("Unsupported CID version \(version)")
+                }
+
+                // Fail closed for all non-sha2-256 algorithms before hashing.
+                guard algoByte == Multihash.sha256Code, hashLen == Multihash.sha256Length else {
+                    throw CARReaderError.invalidCID(
+                        "Unsupported or unverifiable multihash algorithm 0x\(String(format: "%02X", algoByte))"
                     )
                 }
-            } else {
-                rawBlockIndex[cidData] = BlockLocation(dataOffset: dataOffset, dataLength: dataLength)
-            }
 
-            offset = blockEnd
+                let dataOffset = offset
+                let dataLength = totalLength - (offset - blockDataStart)
+                let bodySpan = bytes.extracting(dataOffset ..< (dataOffset + dataLength))
+                let expectedDigestSpan = bytes.extracting(digestStart ..< (digestStart + digestLen))
+
+                let computedDigest = bodySpan.withUnsafeBytes { SHA256.hash(data: $0) }
+                let digestMatches = computedDigest.withUnsafeBytes { computedPtr in
+                    expectedDigestSpan.withUnsafeBytes { expectedPtr in
+                        guard let a = computedPtr.baseAddress, let b = expectedPtr.baseAddress else {
+                            return false
+                        }
+                        return computedPtr.count == expectedPtr.count && memcmp(a, b, computedPtr.count) == 0
+                    }
+                }
+                guard digestMatches else {
+                    let digestData = expectedDigestSpan.withUnsafeBytes { Data($0) }
+                    let cid = CID(codec: codec, multihash: Multihash(algorithm: algoByte, length: hashLen, digest: digestData))
+                    throw CARReaderError.blockCIDMismatch(
+                        "Claimed CID \(cid.string) does not match body digest"
+                    )
+                }
+
+                let cidData: Data
+                if version == 0x01 {
+                    cidData = bytes.extracting(blockDataStart ..< dataOffset).withUnsafeBytes { Data($0) }
+                } else {
+                    let digestData = expectedDigestSpan.withUnsafeBytes { Data($0) }
+                    cidData = CID(codec: codec, multihash: Multihash(algorithm: algoByte, length: hashLen, digest: digestData)).bytes
+                }
+
+                if let existing = index[cidData] {
+                    let existingMatches = existing.dataLength == dataLength &&
+                        bytes.extracting(existing.dataOffset ..< (existing.dataOffset + existing.dataLength)).withUnsafeBytes { a in
+                            bodySpan.withUnsafeBytes { b in
+                                guard let pa = a.baseAddress, let pb = b.baseAddress else { return a.count == 0 && b.count == 0 }
+                                return memcmp(pa, pb, a.count) == 0
+                            }
+                        }
+                    guard existingMatches else {
+                        let digestData = expectedDigestSpan.withUnsafeBytes { Data($0) }
+                        let cid = CID(codec: codec, multihash: Multihash(algorithm: algoByte, length: hashLen, digest: digestData))
+                        throw CARReaderError.duplicateBlockConflict(
+                            "Conflicting duplicate block for CID \(cid.string)"
+                        )
+                    }
+                } else {
+                    index[cidData] = BlockLocation(dataOffset: dataOffset, dataLength: dataLength)
+                }
+
+                offset = blockEnd
+            }
         }
+        return index
     }
 
     // MARK: - Block Access
@@ -312,15 +353,16 @@ public class CARReader {
             throw CARReaderError.blockNotFound(cidBytes.hexEncodedString())
         }
 
-        let blockData = data[location.dataOffset ..< (location.dataOffset + location.dataLength)]
+        let blockSpan = data.bytes.extracting(location.dataOffset ..< (location.dataOffset + location.dataLength))
 
         do {
-            try DAGCBOR.decodeCBORPreflight(blockData, limits: limits)
+            try DAGCBOR.decodeCBORPreflight(blockSpan, limits: limits)
         } catch {
             throw CARReaderError.decodingFailed("CBOR preflight failed for block \(cidBytes.hexEncodedString()): \(error.localizedDescription)")
         }
 
-        guard let cbor = try? CBOR.decode([UInt8](blockData)) else {
+        let blockBytes = blockSpan.withUnsafeBytes { Array($0) }
+        guard let cbor = try? CBOR.decode(blockBytes) else {
             throw CARReaderError.decodingFailed("Failed to decode CBOR for block \(cidBytes.hexEncodedString())")
         }
 
@@ -338,6 +380,19 @@ public class CARReader {
             return try decodeBlock(for: hexData)
         }
         throw CARReaderError.blockNotFound(key)
+    }
+
+    /// Zero-copy borrowed access to the raw bytes of an indexed block.
+    public func withBlockBytes<R>(for cidBytes: Data, _ body: (RawSpan) throws -> R) throws -> R {
+        guard let location = rawBlockIndex[cidBytes] else {
+            throw CARReaderError.blockNotFound(cidBytes.hexEncodedString())
+        }
+        return try body(data.bytes.extracting(location.dataOffset ..< (location.dataOffset + location.dataLength)))
+    }
+
+    /// Zero-copy borrowed access to the raw bytes of an indexed block by CID.
+    public func withBlockBytes<R>(for cid: borrowing CID, _ body: (RawSpan) throws -> R) throws -> R {
+        try withBlockBytes(for: cid.bytes, body)
     }
 
     /// Returns raw block data for a given CID bytes key.
@@ -371,39 +426,11 @@ public class CARReader {
 
 extension Data {
     func hexEncodedString() -> String {
-        let hexDigits: [UInt8] = Array("0123456789abcdef".utf8)
-        var buffer = [UInt8](repeating: 0, count: count * 2)
-        for (i, byte) in enumerated() {
-            buffer[i * 2] = hexDigits[Int(byte >> 4)]
-            buffer[i * 2 + 1] = hexDigits[Int(byte & 0x0F)]
-        }
-        return String(decoding: buffer, as: UTF8.self)
+        Hex.encode(bytes)
     }
 
     init?(hexString: String) {
-        let utf8 = Array(hexString.utf8)
-        guard utf8.count.isMultiple(of: 2) else { return nil }
-        var data = Data(capacity: utf8.count / 2)
-        for i in stride(from: 0, to: utf8.count, by: 2) {
-            guard let hi = Self.hexNibble(utf8[i]),
-                  let lo = Self.hexNibble(utf8[i + 1]) else {
-                return nil
-            }
-            data.append((hi << 4) | lo)
-        }
-        self = data
-    }
-
-    private static func hexNibble(_ byte: UInt8) -> UInt8? {
-        switch byte {
-        case UInt8(ascii: "0")...UInt8(ascii: "9"):
-            return byte - UInt8(ascii: "0")
-        case UInt8(ascii: "a")...UInt8(ascii: "f"):
-            return byte - UInt8(ascii: "a") + 10
-        case UInt8(ascii: "A")...UInt8(ascii: "F"):
-            return byte - UInt8(ascii: "A") + 10
-        default:
-            return nil
-        }
+        guard let decoded = Hex.decode(hexString) else { return nil }
+        self = decoded
     }
 }

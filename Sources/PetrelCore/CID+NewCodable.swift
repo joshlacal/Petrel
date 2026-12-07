@@ -115,9 +115,8 @@ extension CID: PetrelJSONCodable {
 
         @inlinable
         func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> CID {
-            let s = String(copying: buffer)
             do {
-                return try CID.parse(s)
+                return try CID.parse(utf8: buffer.span)
             } catch {
                 throw CodingError.dataCorrupted(debugDescription: "Invalid CID string: \(error)")
             }
