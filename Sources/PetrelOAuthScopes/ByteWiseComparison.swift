@@ -23,7 +23,16 @@ extension String {
     /// compared for authorization: it maps U+212A KELVIN SIGN to `k`.
     var asciiLowercased: String {
         guard utf8.contains(where: { $0 >= 0x41 && $0 <= 0x5A }) else { return self }
-        return String(decoding: utf8.map { $0 >= 0x41 && $0 <= 0x5A ? $0 | 0x20 : $0 }, as: UTF8.self)
+        let count = utf8.count
+        return String(unsafeUninitializedCapacity: count) { raw in
+            var out = MutableSpan(_unsafeElements: raw)
+            var i = 0
+            for byte in utf8 {
+                out[i] = (byte >= 0x41 && byte <= 0x5A) ? (byte | 0x20) : byte
+                i += 1
+            }
+            return count
+        }
     }
 }
 
@@ -87,11 +96,23 @@ extension StringProtocol {
     /// `String.contains(_:)` searches by `Character`, so a combining mark
     /// after the match would hide it.
     func containsByteSequence(_ needle: String) -> Bool {
-        let haystack = Array(utf8), pattern = Array(needle.utf8)
-        guard !pattern.isEmpty else { return true }
-        guard haystack.count >= pattern.count else { return false }
-        return (0 ... haystack.count - pattern.count).contains { start in
-            haystack[start ..< start + pattern.count].elementsEqual(pattern)
+        let needleCount = needle.utf8.count
+        guard needleCount > 0 else { return true }
+        let hayCount = utf8.count
+        guard hayCount >= needleCount else { return false }
+        return withContiguousUTF8Bytes(of: self) { hay in
+            withContiguousUTF8Bytes(of: needle) { pat in
+                let lastStart = hay.count - pat.count
+                for start in 0 ... lastStart {
+                    var matched = true
+                    for offset in 0 ..< pat.count where hay[start + offset] != pat[offset] {
+                        matched = false
+                        break
+                    }
+                    if matched { return true }
+                }
+                return false
+            }
         }
     }
 }
@@ -111,4 +132,19 @@ typealias ScopeBytes = [UInt8]
 extension String {
     /// The UTF-8 bytes of `self`.
     var scopeBytes: ScopeBytes { Array(utf8) }
+}
+
+@inline(__always)
+private func withContiguousUTF8Bytes<S: StringProtocol, R>(
+    of string: S,
+    _ body: (Span<UInt8>) -> R
+) -> R {
+    if let result = string.utf8.withContiguousStorageIfAvailable({ buf in
+        body(Span(_unsafeElements: buf))
+    }) {
+        return result
+    }
+    return Array(string.utf8).withUnsafeBufferPointer { buf in
+        body(Span(_unsafeElements: buf))
+    }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import NewCodable
 import PetrelCore
 import SwiftCBOR
 import Synchronization
@@ -108,19 +109,104 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
             }
         }
 
-        private let entries: Mutex<[String: Entry]>
-
-        init() {
-            var entries: [String: Entry] = [:]
-            entries.reserveCapacity({{ type_cases | length }})
-            {% for chunk in type_cases | batch(25) %}
-            Self.registerChunk{{ loop.index0 }}(into: &entries)
-            {% endfor %}
-            self.entries = Mutex(entries)
+        struct CoreMetadata: Sendable {
+            let typeIdentifierVerified: Bool
+            let isPureEligibleCoreType: Bool
         }
 
+        enum ResolvedEntry: Sendable {
+            case core(type: String, typeIdentifierVerified: Bool, isPureEligibleCoreType: Bool)
+            case override(Entry)
+
+            var typeIdentifierVerified: Bool {
+                switch self {
+                case let .core(_, verified, _): verified
+                case let .override(entry): entry.typeIdentifierVerified
+                }
+            }
+
+            var isPureEligibleCoreType: Bool {
+                switch self {
+                case let .core(_, _, pure): pure
+                case let .override(entry): entry.isPureEligibleCoreType
+                }
+            }
+
+            func knownTypeValue(from decoder: Decoder) -> ATProtocolValueContainer? {
+                switch self {
+                case let .core(type, _, _):
+                    return TypeDecoderFactory.decodeCoreTyped(type, from: decoder).map { .knownType($0) }
+                case let .override(entry):
+                    return entry.knownTypeValue(from: decoder)
+                }
+            }
+        }
+
+        private let overrides = Mutex<[String: Entry]>([:])
+        private let hasAnyOverride = Atomic<Bool>(false)
+        private let hasCoreOverride = Atomic<Bool>(false)
+
+        init() {}
+
+        @inline(__always)
         private static func isGeneratedObject<T>(_ type: T.Type) -> Bool {
             type is any _LexiconObjectCodable.Type
+        }
+
+        @inline(__always)
+        private static func coreDispatchPrefix(_ type: String) -> Substring {
+            let utf8 = type.utf8
+            var dots = 0
+            var i = utf8.startIndex
+            while i < utf8.endIndex {
+                let b = utf8[i]
+                if b >= 0x80 {
+                    return ""
+                }
+                if b == 0x23 { // '#'
+                    return type[..<i]
+                }
+                if b == 0x2E { // '.'
+                    dots += 1
+                    if dots == 3 {
+                        return type[..<i]
+                    }
+                }
+                utf8.formIndex(after: &i)
+            }
+            return type[...]
+        }
+
+        @inline(__always)
+        private static func decodeCoreFoundation<T: ATProtocolValue & Decodable>(
+            _: T.Type,
+            label: String,
+            from decoder: Decoder
+        ) -> (any ATProtocolValue)? {
+            do {
+                return try T(from: decoder)
+            } catch {
+                LogManager.logDebug("Error decoding \(label): \(error)")
+                return nil
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(__always)
+        private static func decodeCoreNC<T: ATProtocolValue & PetrelJSONDecodable, D: JSONDecoderProtocol & ~Escapable>(
+            _: T.Type,
+            from decoder: inout D
+        ) throws(CodingError.Decoding) -> (any ATProtocolValue)? {
+            try T.decode(from: &decoder)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(__always)
+        private static func decodeCoreNC<T: ATProtocolValue & Decodable, D: JSONDecoderProtocol & ~Escapable>(
+            _: T.Type,
+            from _: inout D
+        ) throws(CodingError.Decoding) -> (any ATProtocolValue)? {
+            nil
         }
 
         static func typedDecoders<T: ATProtocolValue & Decodable>(
@@ -155,26 +241,124 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
             return (decode, decodeTyped, newCodableBox)
         }
 
-        {% for chunk in type_cases | batch(25) %}
-        private static func registerChunk{{ loop.index0 }}(into entries: inout [String: Entry]) {
-            {% for type_key, swift_type in chunk %}
-            entries["{{ type_key | escapeStringLiteral }}"] = Entry(
-                decoders: typedDecoders({{ swift_type }}.self, label: "{{ swift_type }}"),
-                typeIdentifierVerified: {{ swift_type }}.typeIdentifier == "{{ type_key | escapeStringLiteral }}",
-                isCoreID: true,
-                isPureEligibleCoreType: ({{ swift_type }}.typeIdentifier == "{{ type_key | escapeStringLiteral }}") && isGeneratedObject({{ swift_type }}.self),
-                registeredType: ObjectIdentifier({{ swift_type }}.self)
-            )
+        private static func coreTypeMetadata(for type: String) -> CoreMetadata? {
+            switch coreDispatchPrefix(type) {
+            {% for prefix, group_items in type_case_groups %}
+            case "{{ prefix | escapeStringLiteral }}":
+                return coreTypeMetadata_group{{ loop.index0 }}(type)
             {% endfor %}
+            default:
+                return nil
+            }
+        }
+
+        {% for prefix, group_items in type_case_groups %}
+        private static func coreTypeMetadata_group{{ loop.index0 }}(_ type: String) -> CoreMetadata? {
+            switch type {
+            {% for type_key, swift_type in group_items %}
+            case "{{ type_key | escapeStringLiteral }}":
+                let matches = {{ swift_type }}.typeIdentifier == "{{ type_key | escapeStringLiteral }}"
+                return CoreMetadata(
+                    typeIdentifierVerified: matches,
+                    isPureEligibleCoreType: matches && isGeneratedObject({{ swift_type }}.self)
+                )
+            {% endfor %}
+            default:
+                return nil
+            }
         }
         {% endfor %}
 
-        func entry(for type: String) -> Entry? {
-            entries.withLock { $0[type] }
+        static func decodeCoreTyped(_ type: String, from decoder: Decoder) -> (any ATProtocolValue)? {
+            switch coreDispatchPrefix(type) {
+            {% for prefix, group_items in type_case_groups %}
+            case "{{ prefix | escapeStringLiteral }}":
+                return decodeCoreTyped_group{{ loop.index0 }}(type, from: decoder)
+            {% endfor %}
+            default:
+                return nil
+            }
         }
 
-        func decoder(for type: String) -> DecoderFunction? {
-            entry(for: type)?.decode
+        {% for prefix, group_items in type_case_groups %}
+        private static func decodeCoreTyped_group{{ loop.index0 }}(
+            _ type: String,
+            from decoder: Decoder
+        ) -> (any ATProtocolValue)? {
+            switch type {
+            {% for type_key, swift_type in group_items %}
+            case "{{ type_key | escapeStringLiteral }}":
+                return decodeCoreFoundation({{ swift_type }}.self, label: "{{ swift_type }}", from: decoder)
+            {% endfor %}
+            default:
+                return nil
+            }
+        }
+        {% endfor %}
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        static func decodeCoreNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            _ type: String,
+            from decoder: inout D
+        ) throws(CodingError.Decoding) -> (any ATProtocolValue)? {
+            switch coreDispatchPrefix(type) {
+            {% for prefix, group_items in type_case_groups %}
+            case "{{ prefix | escapeStringLiteral }}":
+                return try decodeCoreNewCodable_group{{ loop.index0 }}(type, from: &decoder)
+            {% endfor %}
+            default:
+                return nil
+            }
+        }
+
+        {% for prefix, group_items in type_case_groups %}
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        private static func decodeCoreNewCodable_group{{ loop.index0 }}<D: JSONDecoderProtocol & ~Escapable>(
+            _ type: String,
+            from decoder: inout D
+        ) throws(CodingError.Decoding) -> (any ATProtocolValue)? {
+            switch type {
+            {% for type_key, swift_type in group_items %}
+            case "{{ type_key | escapeStringLiteral }}":
+                return try decodeCoreNC({{ swift_type }}.self, from: &decoder)
+            {% endfor %}
+            default:
+                return nil
+            }
+        }
+        {% endfor %}
+
+        /// Resolves a `$type` identifier without touching `overrides` on the common core-type path.
+        /// Even when overlay packages register custom namespaces (e.g. `blue.catbird.*`), core
+        /// lookups remain completely lock-free unless an overlay explicitly overrides a core ID.
+        func resolve(for type: String) -> ResolvedEntry? {
+            if hasCoreOverride.load(ordering: .acquiring) {
+                if let override = overrides.withLock({ $0[type] }) {
+                    return .override(override)
+                }
+                if let meta = Self.coreTypeMetadata(for: type) {
+                    return .core(
+                        type: type,
+                        typeIdentifierVerified: meta.typeIdentifierVerified,
+                        isPureEligibleCoreType: meta.isPureEligibleCoreType
+                    )
+                }
+                return nil
+            }
+
+            if let meta = Self.coreTypeMetadata(for: type) {
+                return .core(
+                    type: type,
+                    typeIdentifierVerified: meta.typeIdentifierVerified,
+                    isPureEligibleCoreType: meta.isPureEligibleCoreType
+                )
+            }
+            if hasAnyOverride.load(ordering: .acquiring) {
+                if let override = overrides.withLock({ $0[type] }) {
+                    return .override(override)
+                }
+            }
+            return nil
         }
 
         func register(
@@ -185,14 +369,15 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
             newCodableBox: (any Sendable)? = nil,
             _ decoderFunction: @escaping DecoderFunction
         ) {
-            entries.withLock { entries in
-                let previous = entries[type]
-                let isCoreID = previous?.isCoreID ?? false
+            let isCore = Self.coreTypeMetadata(for: type) != nil
+            overrides.withLock { overrides in
+                let previous = overrides[type]
+                let isCoreID = isCore || (previous?.isCoreID ?? false)
                 var verified = registeredType != nil && typeIdentifierMatches && !isCoreID
                 if verified, let previous {
                     verified = previous.typeIdentifierVerified && previous.registeredType == registeredType
                 }
-                entries[type] = Entry(
+                overrides[type] = Entry(
                     decode: decoderFunction,
                     decodeTyped: decodeTyped,
                     typeIdentifierVerified: verified,
@@ -200,6 +385,10 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                     registeredType: registeredType,
                     newCodableBox: newCodableBox
                 )
+                hasAnyOverride.store(true, ordering: .releasing)
+                if isCoreID {
+                    hasCoreOverride.store(true, ordering: .releasing)
+                }
             }
         }
     }
@@ -635,7 +824,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
         if foundationJSON, typedFirst, !TypedFirstScope.insideRecord,
            let typeKey = keys.first(where: { $0.stringValue == "$type" }),
            let typeValue = try? container.decode(String.self, forKey: typeKey),
-           let entry = decoderFactory.entry(for: typeValue)
+           let entry = decoderFactory.resolve(for: typeValue)
         {
             return try TypedFirstScope.$insideRecord.withValue(true) {
                 try decodeTypedFirstRecord(
@@ -672,7 +861,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
         container: KeyedDecodingContainer<DynamicCodingKeys>,
         keys: [DynamicCodingKeys],
         typeValue: String,
-        entry: TypeDecoderFactory.Entry,
+        entry: TypeDecoderFactory.ResolvedEntry,
         decoder: Decoder
     ) throws -> ATProtocolValueContainer {
         var rawValues: [String: ATProtocolValueContainer] = [:]
@@ -739,7 +928,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 return isSpecTolerantMatch(typed: typedContainer, raw: rawObject) ? typedValue : rawFallback
             }
         }
-        guard let entry = decoderFactory.entry(for: typeValue),
+        guard let entry = decoderFactory.resolve(for: typeValue),
               let typedValue = entry.knownTypeValue(from: decoder)
         else {
             return rawFallback
@@ -772,7 +961,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
         container: KeyedDecodingContainer<DynamicCodingKeys>,
         keys: [DynamicCodingKeys],
         typeValue: String,
-        entry: TypeDecoderFactory.Entry,
+        entry: TypeDecoderFactory.ResolvedEntry,
         decoder: Decoder,
         rawValues: inout [String: ATProtocolValueContainer]
     ) -> TypedFirstOutcome {
@@ -1051,7 +1240,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
             guard let nestedType = try? container.decode(String.self, forKey: typeKey) else {
                 return .legacySubtree
             }
-            if let entry = decoderFactory.entry(for: nestedType) {
+            if let entry = decoderFactory.resolve(for: nestedType) {
                 guard entry.typeIdentifierVerified, case .string(nestedType)? = expected["$type"] else {
                     return .legacySubtree
                 }
@@ -1404,18 +1593,12 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
             }
 
             let rawFallback = ATProtocolValueContainer.unknownType(typeValue, rawObject)
-            guard let decoderFunction = decoderFactory.decoder(for: typeValue) else {
+            guard let entry = decoderFactory.resolve(for: typeValue) else {
                 return rawFallback
             }
 
-            let typedValue: ATProtocolValueContainer
-            do {
-                let decoder = ATProtocolValueContainerDecoder(value: rawObject)
-                typedValue = try decoderFunction(decoder)
-            } catch {
-                return rawFallback
-            }
-            guard case .knownType = typedValue else {
+            let decoder = ATProtocolValueContainerDecoder(value: rawObject)
+            guard let typedValue = entry.knownTypeValue(from: decoder) else {
                 return rawFallback
             }
             if !isSpecTolerantMatch(typed: typedValue, raw: rawObject) {

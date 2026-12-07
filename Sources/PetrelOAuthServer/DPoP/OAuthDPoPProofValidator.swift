@@ -152,11 +152,12 @@ public struct OAuthDPoPProofValidator: Sendable {
         }
         let replayExpiresAt = Date(timeIntervalSince1970: TimeInterval(issuedAt) + proofLifetime + clockSkew)
         guard replayExpiresAt > now else { throw .invalidProof("DPoP proof is too old") }
+        let thumbprint = jwk.thumbprint()
         let claimed: Bool
         do {
             claimed = try await replayStore.claim(
                 namespace: .dpopProof,
-                digest: digest.digest("\(jwk.thumbprint()).\(jwtID)", purpose: .dpopProof),
+                digest: digest.digest("\(thumbprint).\(jwtID)", purpose: .dpopProof),
                 expiresAt: replayExpiresAt,
                 now: now
             )
@@ -165,7 +166,7 @@ public struct OAuthDPoPProofValidator: Sendable {
         }
         guard claimed else { throw .invalidProof("DPoP proof was replayed") }
         return OAuthValidatedDPoPProof(
-            keyThumbprint: jwk.thumbprint(),
+            keyThumbprint: thumbprint,
             key: jwk,
             jwtID: jwtID,
             issuedAt: Date(timeIntervalSince1970: TimeInterval(issuedAt))
@@ -184,7 +185,7 @@ public struct OAuthDPoPProofValidator: Sendable {
     public static func normalizedTarget(_ text: String) throws -> String {
         guard text.utf8.count <= 2048,
               let components = URLComponents(string: text),
-              let scheme = components.scheme?.lowercased(), ["http", "https"].contains(scheme),
+              let scheme = components.scheme?.lowercased(), scheme == "http" || scheme == "https",
               let host = components.host?.lowercased(), !host.isEmpty,
               components.user == nil, components.password == nil
         else {
@@ -216,21 +217,25 @@ public struct OAuthDPoPProofValidator: Sendable {
             }
         }
         let joined = "/" + output.joined(separator: "/")
-        var normalized = ""
-        normalized.reserveCapacity(joined.count)
-        var remainingHex = 0
-        for character in joined {
-            if character == "%" {
-                remainingHex = 2
-                normalized.append(character)
-            } else if remainingHex > 0 {
-                remainingHex -= 1
-                normalized.append(contentsOf: character.uppercased())
-            } else {
-                normalized.append(character)
+        let count = joined.utf8.count
+        return String(unsafeUninitializedCapacity: count) { raw in
+            var dst = MutableSpan(_unsafeElements: raw)
+            var remainingHex = 0
+            var i = 0
+            for b in joined.utf8 {
+                if b == 0x25 { // '%'
+                    remainingHex = 2
+                    dst[i] = b
+                } else if remainingHex > 0 {
+                    remainingHex -= 1
+                    dst[i] = (b >= 0x61 && b <= 0x66) ? (b &- 32) : b
+                } else {
+                    dst[i] = b
+                }
+                i += 1
             }
+            return count
         }
-        return normalized
     }
 
     private struct Claims: Decodable, Sendable {

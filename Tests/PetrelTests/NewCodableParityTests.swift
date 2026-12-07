@@ -262,4 +262,126 @@ struct NewCodableParityTests {
             Issue.record("Expected DecodingError.keyNotFound(feed), got \(error)")
         }
     }
+
+    private struct UnregisteredRecord: Codable, Equatable, Sendable {
+        let title: String
+        let count: Int
+    }
+
+    private struct OverlayCustomValue: ATProtocolValue, Codable, Equatable, Sendable {
+        static let typeIdentifier = "com.example.overlay.note"
+        let text: String
+
+        func isEqual(to other: any ATProtocolValue) -> Bool {
+            guard let other = other as? Self else { return false }
+            return self == other
+        }
+
+        func toCBORValue() throws -> Any {
+            ["$type": Self.typeIdentifier, "text": text]
+        }
+    }
+
+    @Test("ATProtocolValueContainer.decode(as:) supports .knownType fast path and .unknownType/.object fallback")
+    func valueContainerTypedDecodeHelper() throws {
+        // 1. O(1) .knownType fast path (zero re-decoding)
+        let purePostJSON = Data(#"""
+        {
+          "$type": "app.bsky.feed.post",
+          "text": "Direct fast path",
+          "createdAt": "2026-04-01T00:00:00Z"
+        }
+        """#.utf8)
+        let pureContainer = try PetrelJSON.decode(ATProtocolValueContainer.self, from: purePostJSON)
+        let post: AppBskyFeedPost = try pureContainer.decode(as: AppBskyFeedPost.self)
+        #expect(post.text == "Direct fast path")
+
+        // 2. .unknownType fallback decoding without global registry registration
+        let unregisteredJSON = Data(#"""
+        {
+          "$type": "com.example.unregistered.record",
+          "title": "Hello",
+          "count": 7
+        }
+        """#.utf8)
+        let unknownContainer = try PetrelJSON.decode(ATProtocolValueContainer.self, from: unregisteredJSON)
+        let decodedUnknown = try unknownContainer.decode(as: UnregisteredRecord.self)
+        #expect(decodedUnknown == UnregisteredRecord(title: "Hello", count: 7))
+
+        // 3. Plain .object fallback
+        let plainObjectJSON = Data(#"{"title":"Plain","count":9}"#.utf8)
+        let objectContainer = try PetrelJSON.decode(ATProtocolValueContainer.self, from: plainObjectJSON)
+        let decodedObject: UnregisteredRecord = try objectContainer.decode()
+        #expect(decodedObject == UnregisteredRecord(title: "Plain", count: 9))
+
+        // 4. Mismatched type throws DecodingError
+        #expect(throws: DecodingError.self) {
+            _ = try pureContainer.decode(as: AppBskyFeedLike.self)
+        }
+        #expect(throws: DecodingError.self) {
+            _ = try ATProtocolValueContainer.decodeError("boom").decode(as: UnregisteredRecord.self)
+        }
+    }
+
+    @Test("TypeDecoderFactory static core dispatch stays lock-free across overlay registrations and supports core overrides")
+    func typeDecoderFactoryStaticDispatchAndOverrides() {
+        let factory = ATProtocolValueContainer.TypeDecoderFactory()
+
+        // Core types resolve directly to .core without any entries in overrides.
+        if case let .core(type, verified, pure) = factory.resolve(for: "app.bsky.feed.post") {
+            #expect(type == "app.bsky.feed.post")
+            #expect(verified == true)
+            #expect(pure == true)
+        } else {
+            Issue.record("Expected .core resolution for app.bsky.feed.post")
+        }
+        #expect(factory.resolve(for: "com.example.does.not.exist") == nil)
+
+        // Registering an overlay namespace leaves core types on the lock-free .core path.
+        let overlayDecoders = ATProtocolValueContainer.TypeDecoderFactory.typedDecoders(
+            OverlayCustomValue.self,
+            label: OverlayCustomValue.typeIdentifier
+        )
+        factory.register(
+            OverlayCustomValue.typeIdentifier,
+            registeredType: ObjectIdentifier(OverlayCustomValue.self),
+            typeIdentifierMatches: true,
+            decodeTyped: overlayDecoders.decodeTyped,
+            newCodableBox: overlayDecoders.newCodableBox,
+            overlayDecoders.decode
+        )
+
+        if case let .override(entry) = factory.resolve(for: OverlayCustomValue.typeIdentifier) {
+            #expect(entry.isCoreID == false)
+            #expect(entry.typeIdentifierVerified == true)
+        } else {
+            Issue.record("Expected .override resolution for registered overlay type")
+        }
+        if case .core = factory.resolve(for: "app.bsky.feed.post") {
+            // Expected: non-core overlay registration must NOT push core lookups onto overrides
+        } else {
+            Issue.record("Expected app.bsky.feed.post to remain on .core path after overlay registration")
+        }
+
+        // Explicitly overriding a core ID switches that ID to .override while leaving other core IDs on .core.
+        factory.register(
+            "app.bsky.feed.post",
+            registeredType: ObjectIdentifier(OverlayCustomValue.self),
+            typeIdentifierMatches: false,
+            decodeTyped: overlayDecoders.decodeTyped,
+            newCodableBox: overlayDecoders.newCodableBox,
+            overlayDecoders.decode
+        )
+        if case let .override(entry) = factory.resolve(for: "app.bsky.feed.post") {
+            #expect(entry.isCoreID == true)
+            #expect(entry.typeIdentifierVerified == false)
+        } else {
+            Issue.record("Expected .override resolution after overriding core ID")
+        }
+        if case .core = factory.resolve(for: "app.bsky.feed.like") {
+            // Other core IDs still resolve cleanly to .core
+        } else {
+            Issue.record("Expected unoverridden core ID app.bsky.feed.like to remain .core")
+        }
+    }
 }

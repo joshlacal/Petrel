@@ -126,46 +126,42 @@ private actor AuthContinuityMutationHub {
 }
 
 /// Mutation hub for synchronous DPoP generation bumps and awaited cache invalidation.
-// @unchecked Sendable: all mutable state is read and written only under `lock`.
-public final class DPoPKeyMutationHub: @unchecked Sendable {
-    private let lock = NSLock()
-    private var observers: [UUID: @Sendable (String?) async -> Void] = [:]
-    private var generations: [String: UInt64] = [:]
+public final class DPoPKeyMutationHub: Sendable {
+    private struct State {
+        var observers: [UUID: @Sendable (String?) async -> Void] = [:]
+        var generations: [String: UInt64] = [:]
+    }
+
+    private let state = Mutex(State())
 
     public init() {}
 
     @discardableResult
     public func addObserver(_ observer: @escaping @Sendable (String?) async -> Void) -> UUID {
         let id = UUID()
-        lock.withLock {
-            observers[id] = observer
-        }
+        state.withLock { $0.observers[id] = observer }
         return id
     }
 
     public func removeObserver(_ id: UUID) {
-        lock.withLock {
-            _ = observers.removeValue(forKey: id)
-        }
+        state.withLock { _ = $0.observers.removeValue(forKey: id) }
     }
 
     /// Bumps synchronously, before storage mutation; no suspension is permitted between
     /// this call and the underlying keychain operation.
     public func bumpGeneration(for did: String) {
-        lock.withLock {
-            generations[did, default: 0] += 1
-        }
+        state.withLock { $0.generations[did, default: 0] += 1 }
     }
 
     public func generation(for did: String) -> UInt64 {
-        lock.withLock { generations[did, default: 0] }
+        state.withLock { $0.generations[did, default: 0] }
     }
 
     /// Delivers invalidation after storage has committed so readers cannot retain a
     /// value installed while the mutation was suspended.
     public func notifyKeyMutation(for did: String?) async {
-        let currentObservers: [@Sendable (String?) async -> Void] = lock.withLock {
-            Array(observers.values)
+        let currentObservers: [@Sendable (String?) async -> Void] = state.withLock {
+            Array($0.observers.values)
         }
         for observer in currentObservers {
             await observer(did)
@@ -174,8 +170,7 @@ public final class DPoPKeyMutationHub: @unchecked Sendable {
 }
 
 /// Mutation hub for synchronous Account generation bumps and awaited cache invalidation across AccountManager instances.
-// @unchecked Sendable: all mutable state is read and written only under `lock`.
-public final class AccountMutationHub: @unchecked Sendable {
+public final class AccountMutationHub: Sendable {
     public struct ScopeDID: Hashable, Sendable {
         public let namespace: String
         public let accessGroup: String?
@@ -197,117 +192,141 @@ public final class AccountMutationHub: @unchecked Sendable {
         }
     }
 
-    private let lock = NSLock()
-    private var observers: [UUID: @Sendable (ScopeDID?) async -> Void] = [:]
-    private var generations: [ScopeDID: UInt64] = [:]
-    private var globalEpoch: UInt64 = 0
+    private struct State {
+        var observers: [UUID: @Sendable (ScopeDID?) async -> Void] = [:]
+        var generations: [ScopeDID: UInt64] = [:]
+        var globalEpoch: UInt64 = 0
+    }
+
+    private let state = Mutex(State())
 
     public static let shared = AccountMutationHub()
 
     public init() {}
 
     public func nextEpoch() -> UInt64 {
-        lock.withLock {
-            globalEpoch += 1
-            return globalEpoch
+        state.withLock { s in
+            s.globalEpoch += 1
+            return s.globalEpoch
         }
     }
 
     @discardableResult
     public func bumpGeneration(for scopeDID: ScopeDID) -> UInt64 {
-        lock.withLock {
-            globalEpoch += 1
-            if generations.count >= 500 {
-                generations.removeAll()
+        state.withLock { s in
+            s.globalEpoch += 1
+            if s.generations.count >= 500 {
+                s.generations.removeAll()
             }
-            generations[scopeDID] = globalEpoch
-            return globalEpoch
+            s.generations[scopeDID] = s.globalEpoch
+            return s.globalEpoch
         }
     }
+
     public func generation(for scopeDID: ScopeDID) -> UInt64 {
-        lock.withLock {
-            if let gen = generations[scopeDID] {
+        state.withLock { s in
+            if let gen = s.generations[scopeDID] {
                 return gen
             }
-            globalEpoch += 1
-            if generations.count >= 500 {
-                generations.removeAll()
+            s.globalEpoch += 1
+            if s.generations.count >= 500 {
+                s.generations.removeAll()
             }
-            generations[scopeDID] = globalEpoch
-            return globalEpoch
+            s.generations[scopeDID] = s.globalEpoch
+            return s.globalEpoch
         }
     }
 
     @discardableResult
     public func addObserver(_ observer: @escaping @Sendable (ScopeDID?) async -> Void) -> UUID {
         let id = UUID()
-        lock.withLock {
-            observers[id] = observer
-        }
+        state.withLock { $0.observers[id] = observer }
         return id
     }
 
     public func removeObserver(_ id: UUID) {
-        lock.withLock {
-            _ = observers.removeValue(forKey: id)
-        }
+        state.withLock { _ = $0.observers.removeValue(forKey: id) }
     }
 
     public func notifyMutation(for scopeDID: ScopeDID?) async {
-        let currentObservers: [@Sendable (ScopeDID?) async -> Void] = lock.withLock {
-            Array(observers.values)
+        let currentObservers: [@Sendable (ScopeDID?) async -> Void] = state.withLock {
+            Array($0.observers.values)
         }
         for observer in currentObservers {
             await observer(scopeDID)
         }
     }
 }
-// @unchecked Sendable: all mutable state is read and written only under `lock`.
-private final class AsyncSerialGate: @unchecked Sendable {
-    private let lock = NSLock()
-    private var waiters: [CheckedContinuation<Void, Never>] = []
-    private var isLocked = false
+
+/// Noncopyable RAII lease for `AsyncSerialGate`, guaranteeing release on scope exit.
+private struct SerialGateLease: ~Copyable, Sendable {
+    private let gate: AsyncSerialGate
+
+    init(gate: AsyncSerialGate) {
+        self.gate = gate
+    }
+
+    /// Borrows the lease in a `defer` block so `deinit` runs deterministically at scope exit
+    /// rather than earlier via lexical lifetime shortening.
+    func keepAlive() {}
+
+    deinit {
+        gate.release()
+    }
+}
+
+private final class AsyncSerialGate: Sendable {
+    private struct State {
+        var waiters: [CheckedContinuation<Void, Never>] = []
+        var isLocked = false
+    }
+
+    private let state = Mutex(State())
 
     #if DEBUG
         var waitingCountForTesting: Int {
-            lock.withLock { waiters.count }
+            state.withLock { $0.waiters.count }
         }
     #endif
 
     func acquire() async {
         await withCheckedContinuation { continuation in
-            lock.lock()
-            if !isLocked {
-                isLocked = true
-                lock.unlock()
+            let acquiredImmediately = state.withLock { s -> Bool in
+                if !s.isLocked {
+                    s.isLocked = true
+                    return true
+                }
+                s.waiters.append(continuation)
+                return false
+            }
+            if acquiredImmediately {
                 continuation.resume()
-            } else {
-                waiters.append(continuation)
-                lock.unlock()
             }
         }
     }
 
+    func acquireLease() async -> SerialGateLease {
+        await acquire()
+        return SerialGateLease(gate: self)
+    }
+
     func release() {
-        lock.lock()
-        if !waiters.isEmpty {
-            let next = waiters.removeFirst()
-            lock.unlock()
-            next.resume()
-        } else {
-            isLocked = false
-            lock.unlock()
+        let next = state.withLock { s -> CheckedContinuation<Void, Never>? in
+            if !s.waiters.isEmpty {
+                return s.waiters.removeFirst()
+            }
+            s.isLocked = false
+            return nil
         }
+        next?.resume()
     }
 }
 
-// @unchecked Sendable: all mutable state is read and written only under `lock`.
-private final class GatewaySessionMutationCoordinator: @unchecked Sendable {
-    private let lock = NSLock()
-    private var gates: [String: AsyncSerialGate] = [:]
+private final class GatewaySessionMutationCoordinator: Sendable {
+    private let gates = Mutex<[String: AsyncSerialGate]>([:])
 
     func gate(for scopeKey: String) -> AsyncSerialGate {
-        lock.withLock {
+        gates.withLock { gates in
             if let existing = gates[scopeKey] {
                 return existing
             }
@@ -450,7 +469,14 @@ public actor KeychainStorage {
     }
 
     private func endAuthContinuityMutation(_ ticket: UUID) async {
-        await AuthContinuityMutationHub.shared.endMutation(ticket, for: authContinuityScope)
+        let scope = authContinuityScope
+        if #available(macOS 27, iOS 27, tvOS 27, watchOS 27, visionOS 27, *) {
+            await withTaskCancellationShield {
+                await AuthContinuityMutationHub.shared.endMutation(ticket, for: scope)
+            }
+        } else {
+            await AuthContinuityMutationHub.shared.endMutation(ticket, for: scope)
+        }
     }
 
     #if DEBUG
@@ -754,20 +780,14 @@ public actor KeychainStorage {
     /// Saves the current DID to the keychain.
     /// - Parameter did: The DID to save as current
     public func saveCurrentDID(_ did: String) async throws {
-        let gate = Self.gatewayMutationCoordinator.gate(for: gatewayMutationScopeKey)
-        await gate.acquire()
-        defer { gate.release() }
+        let gateLease = await Self.gatewayMutationCoordinator.gate(for: gatewayMutationScopeKey).acquireLease()
+        defer { gateLease.keepAlive() }
 
         let key = makeKey("currentDID")
         let data = did.data(using: .utf8) ?? Data()
         let continuityTicket = await beginAuthContinuityMutation()
-        do {
-            try await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
-            await endAuthContinuityMutation(continuityTicket)
-        } catch {
-            await endAuthContinuityMutation(continuityTicket)
-            throw error
-        }
+        defer { await endAuthContinuityMutation(continuityTicket) }
+        try await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
     }
 
     /// Retrieves the current DID from the keychain.
@@ -791,17 +811,15 @@ public actor KeychainStorage {
 
     /// Deletes the current DID from the keychain.
     public func deleteCurrentDID() async throws {
-        let gate = Self.gatewayMutationCoordinator.gate(for: gatewayMutationScopeKey)
-        await gate.acquire()
-        defer { gate.release() }
+        let gateLease = await Self.gatewayMutationCoordinator.gate(for: gatewayMutationScopeKey).acquireLease()
+        defer { gateLease.keepAlive() }
 
         let key = makeKey("currentDID")
         let continuityTicket = await beginAuthContinuityMutation()
+        defer { await endAuthContinuityMutation(continuityTicket) }
         do {
             try await credentialBackend.deleteAsync(key: key, namespace: namespace, accessGroup: accessGroup)
-            await endAuthContinuityMutation(continuityTicket)
         } catch {
-            await endAuthContinuityMutation(continuityTicket)
             if KeychainManager.isItemNotFound(error) { return }
             throw error
         }
@@ -811,9 +829,8 @@ public actor KeychainStorage {
     /// Serialized under `gatewayMutationCoordinator` alongside `saveCurrentDID`.
     @discardableResult
     func clearCurrentDID(ifMatches expectedDID: String) async throws -> Bool {
-        let gate = Self.gatewayMutationCoordinator.gate(for: gatewayMutationScopeKey)
-        await gate.acquire()
-        defer { gate.release() }
+        let gateLease = await Self.gatewayMutationCoordinator.gate(for: gatewayMutationScopeKey).acquireLease()
+        defer { gateLease.keepAlive() }
 
         guard try await readExactCurrentDID() == expectedDID else {
             return false
@@ -822,36 +839,27 @@ public actor KeychainStorage {
         let key = makeKey("currentDID")
         let data = Data()
         let continuityTicket = await beginAuthContinuityMutation()
-        do {
-            try await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
-            await endAuthContinuityMutation(continuityTicket)
-            return true
-        } catch {
-            await endAuthContinuityMutation(continuityTicket)
-            throw error
-        }
+        defer { await endAuthContinuityMutation(continuityTicket) }
+        try await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
+        return true
     }
 
     // MARK: - Gateway Session
 
     /// Saves the gateway session for a specific account (per-DID storage for multi-account support)
     func saveGatewaySession(_ session: String, for did: String) async throws {
-        let gate = Self.gatewayMutationCoordinator.gate(for: gatewayMutationScopeKey)
-        await gate.acquire()
-        defer { gate.release() }
+        let gateLease = await Self.gatewayMutationCoordinator.gate(for: gatewayMutationScopeKey).acquireLease()
+        defer { gateLease.keepAlive() }
 
         let gKey = scopeKey(for: did)
         Self.completedMigrationHistory.withLock { _ = $0.remove(gKey) }
         let key = makeKey("gatewaySession", did: did)
         let data = session.data(using: .utf8) ?? Data()
         LogManager.logInfo("KeychainStorage - Saving gateway session with key: \(namespace).\(key) for DID: \(did.prefix(20))...")
-        let continuityTicket = await beginAuthContinuityMutation()
         do {
+            let continuityTicket = await beginAuthContinuityMutation()
+            defer { await endAuthContinuityMutation(continuityTicket) }
             try await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
-            await endAuthContinuityMutation(continuityTicket)
-        } catch {
-            await endAuthContinuityMutation(continuityTicket)
-            throw error
         }
         let scopeDID = accountScopeDID(for: did)
         let newGen = AccountMutationHub.shared.bumpGeneration(for: scopeDID)
@@ -1016,13 +1024,10 @@ public actor KeychainStorage {
 
     private func deleteGatewaySessionInternal(for did: String) async throws {
         let key = makeKey("gatewaySession", did: did)
-        let continuityTicket = await beginAuthContinuityMutation()
         do {
+            let continuityTicket = await beginAuthContinuityMutation()
+            defer { await endAuthContinuityMutation(continuityTicket) }
             try await credentialBackend.deleteAsync(key: key, namespace: namespace, accessGroup: accessGroup)
-            await endAuthContinuityMutation(continuityTicket)
-        } catch {
-            await endAuthContinuityMutation(continuityTicket)
-            throw error
         }
         LogManager.logDebug("KeychainStorage - Deleted gateway session for DID: \(did.prefix(20))...")
         let scopeDID = accountScopeDID(for: did)
@@ -1172,13 +1177,10 @@ public actor KeychainStorage {
         let key = makeKey("gatewaySession", did: did)
         let data = newSession.data(using: .utf8) ?? Data()
         LogManager.logInfo("KeychainStorage - CAS saving gateway session with key: \(namespace).\(key) for DID: \(did.prefix(20))...")
-        let continuityTicket = await beginAuthContinuityMutation()
         do {
+            let continuityTicket = await beginAuthContinuityMutation()
+            defer { await endAuthContinuityMutation(continuityTicket) }
             try await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
-            await endAuthContinuityMutation(continuityTicket)
-        } catch {
-            await endAuthContinuityMutation(continuityTicket)
-            throw error
         }
         let scopeDID = accountScopeDID(for: did)
         let newGen = AccountMutationHub.shared.bumpGeneration(for: scopeDID)
@@ -1262,13 +1264,8 @@ public actor KeychainStorage {
         let key = makeKey("gatewaySession")
         let data = session.data(using: .utf8) ?? Data()
         let continuityTicket = await beginAuthContinuityMutation()
-        do {
-            try await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
-            await endAuthContinuityMutation(continuityTicket)
-        } catch {
-            await endAuthContinuityMutation(continuityTicket)
-            throw error
-        }
+        defer { await endAuthContinuityMutation(continuityTicket) }
+        try await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
     }
 
 
@@ -1338,13 +1335,8 @@ public actor KeychainStorage {
     private func deleteLegacyGatewaySession() async throws {
         let key = makeKey("gatewaySession")
         let continuityTicket = await beginAuthContinuityMutation()
-        do {
-            try await credentialBackend.deleteAsync(key: key, namespace: namespace, accessGroup: accessGroup)
-            await endAuthContinuityMutation(continuityTicket)
-        } catch {
-            await endAuthContinuityMutation(continuityTicket)
-            throw error
-        }
+        defer { await endAuthContinuityMutation(continuityTicket) }
+        try await credentialBackend.deleteAsync(key: key, namespace: namespace, accessGroup: accessGroup)
     }
 
     // MARK: - Session Management

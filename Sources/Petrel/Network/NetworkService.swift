@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Synchronization
 #if canImport(FoundationNetworking)
     import FoundationNetworking
 #endif
@@ -268,20 +269,18 @@ public protocol ConnectionPolicyAdapter: Sendable {
 }
 
 /// An internal lease representing exclusive access to authentication lifecycle state while a request is in flight.
-/// @unchecked Sendable: `isReleased` is guarded by `lock`; `onRelease` is an immutable `@Sendable` closure.
-public final class AuthenticationRequestLease: @unchecked Sendable {
+public final class AuthenticationRequestLease: Sendable {
     private let onRelease: (@Sendable () -> Void)?
-    private let lock = NSLock()
-    private var isReleased = false
+    private let isReleased = Mutex(false)
 
     init(onRelease: @escaping @Sendable () -> Void) {
         self.onRelease = onRelease
     }
 
     public func release() {
-        let shouldNotify: Bool = lock.withLock {
-            if !isReleased {
-                isReleased = true
+        let shouldNotify: Bool = isReleased.withLock { released in
+            if !released {
+                released = true
                 return true
             }
             return false
@@ -3273,51 +3272,53 @@ public actor NetworkService: NetworkServiceProtocol {
     static func resolveHostIPsOffActor(host: String) async throws -> [String] {
         try Task.checkCancellation()
 
-        // @unchecked Sendable: all mutable state is read and written only under `lock`.
-        final class ResolutionState: @unchecked Sendable {
-            private let lock = NSLock()
-            private var continuation: CheckedContinuation<[String], Error>?
-            private weak var operation: Operation?
-            private var isFinished = false
+        final class ResolutionState: Sendable {
+            private struct Inner: @unchecked Sendable {
+                var continuation: CheckedContinuation<[String], Error>?
+                weak var operation: Operation?
+                var isFinished = false
+            }
+
+            private let inner = Mutex(Inner())
 
             func attach(continuation cont: CheckedContinuation<[String], Error>, operation op: Operation) {
-                lock.lock()
-                defer { lock.unlock() }
-                if isFinished {
+                let alreadyFinished = inner.withLock { s -> Bool in
+                    if s.isFinished {
+                        return true
+                    }
+                    s.continuation = cont
+                    s.operation = op
+                    return false
+                }
+                if alreadyFinished {
                     cont.resume(throwing: CancellationError())
                     op.cancel()
-                } else {
-                    continuation = cont
-                    operation = op
                 }
             }
 
             func finish(with ips: [String]) {
-                lock.lock()
-                guard !isFinished else {
-                    lock.unlock()
-                    return
+                let cont = inner.withLock { s -> CheckedContinuation<[String], Error>? in
+                    guard !s.isFinished else { return nil }
+                    s.isFinished = true
+                    let c = s.continuation
+                    s.continuation = nil
+                    s.operation = nil
+                    return c
                 }
-                isFinished = true
-                let cont = continuation
-                continuation = nil
-                operation = nil
-                lock.unlock()
                 cont?.resume(returning: ips)
             }
 
             func cancel() {
-                lock.lock()
-                guard !isFinished else {
-                    lock.unlock()
-                    return
+                let pending = inner.withLock { s -> (CheckedContinuation<[String], Error>?, Operation?)? in
+                    guard !s.isFinished else { return nil }
+                    s.isFinished = true
+                    let c = s.continuation
+                    let op = s.operation
+                    s.continuation = nil
+                    s.operation = nil
+                    return (c, op)
                 }
-                isFinished = true
-                let cont = continuation
-                continuation = nil
-                let op = operation
-                operation = nil
-                lock.unlock()
+                guard let (cont, op) = pending else { return }
                 op?.cancel()
                 cont?.resume(throwing: CancellationError())
             }
@@ -3370,27 +3371,29 @@ public actor NetworkService: NetworkServiceProtocol {
         var res: UnsafeMutablePointer<addrinfo>? = nil
         let status = getaddrinfo(host, nil, &hints, &res)
         if status == 0, let head = res {
-            var ptr: UnsafeMutablePointer<addrinfo>? = head
-            while let ai = ptr?.pointee {
-                if let sa = ai.ai_addr {
-                    var hostBuffer = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-                    if getnameinfo(
-                        sa,
-                        socklen_t(ai.ai_addrlen),
-                        &hostBuffer,
-                        socklen_t(hostBuffer.count),
-                        nil,
-                        0,
-                        NI_NUMERICHOST
-                    ) == 0 {
-                        let bytes = hostBuffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
-                        let ip = String(decoding: bytes, as: UTF8.self)
-                        results.append(ip)
+            defer { freeaddrinfo(head) }
+            let capacity = Int(NI_MAXHOST)
+            withUnsafeTemporaryAllocation(of: CChar.self, capacity: capacity) { hostBuf in
+                guard let base = hostBuf.baseAddress else { return }
+                var ptr: UnsafeMutablePointer<addrinfo>? = head
+                while let ai = ptr?.pointee {
+                    if let sa = ai.ai_addr {
+                        base[0] = 0
+                        if getnameinfo(
+                            sa,
+                            socklen_t(ai.ai_addrlen),
+                            base,
+                            socklen_t(capacity),
+                            nil,
+                            0,
+                            NI_NUMERICHOST
+                        ) == 0 {
+                            results.append(String(cString: base))
+                        }
                     }
+                    ptr = ai.ai_next
                 }
-                ptr = ai.ai_next
             }
-            freeaddrinfo(head)
         }
         return results
     }
@@ -3418,35 +3421,37 @@ extension Result {
 
 /// The result of one data task, handed to the request awaiting it whichever arrives first: the
 /// delegate's completion or the request's continuation.
-/// @unchecked Sendable: all mutable state is read and written only under `lock`.
-final class DataTaskCompletion: @unchecked Sendable {
-    private let lock = NSLock()
-    private var continuation: CheckedContinuation<(Data, URLResponse), Error>?
-    private var result: Result<(Data, URLResponse), Error>?
+final class DataTaskCompletion: Sendable {
+    private struct State {
+        var continuation: CheckedContinuation<(Data, URLResponse), Error>?
+        var result: Result<(Data, URLResponse), Error>?
+    }
+
+    private let state = Mutex(State())
 
     /// Resumes `continuation` with the result: now if it has arrived, otherwise when it does.
     func install(_ continuation: CheckedContinuation<(Data, URLResponse), Error>) {
-        lock.lock()
-        if let result {
-            lock.unlock()
-            continuation.resume(with: result)
-        } else {
-            self.continuation = continuation
-            lock.unlock()
+        let immediate: Result<(Data, URLResponse), Error>? = state.withLock { s in
+            if let result = s.result {
+                return result
+            }
+            s.continuation = continuation
+            return nil
+        }
+        if let immediate {
+            continuation.resume(with: immediate)
         }
     }
 
     /// Records the task's result; a second result is ignored.
     func finish(_ result: Result<(Data, URLResponse), Error>) {
-        lock.lock()
-        guard self.result == nil else {
-            lock.unlock()
-            return
+        let cont: CheckedContinuation<(Data, URLResponse), Error>? = state.withLock { s in
+            guard s.result == nil else { return nil }
+            s.result = result
+            let c = s.continuation
+            s.continuation = nil
+            return c
         }
-        self.result = result
-        let continuation = self.continuation
-        self.continuation = nil
-        lock.unlock()
-        continuation?.resume(with: result)
+        cont?.resume(with: result)
     }
 }

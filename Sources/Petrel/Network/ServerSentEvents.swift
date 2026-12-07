@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 #if canImport(FoundationNetworking)
     import FoundationNetworking
 #endif
@@ -22,7 +23,7 @@ struct ServerSentEvent: Sendable, Equatable {
 /// is decoded as UTF-8 only once it is complete, so a multi-byte character split across
 /// chunks is read whole. A line or an event larger than `maximumEventBytes` fails the
 /// stream instead of growing without bound.
-struct ServerSentEventParser {
+struct ServerSentEventParser: ~Copyable, ~Sendable {
     static let defaultMaximumEventBytes = 8 * 1024 * 1024
 
     private let maximumEventBytes: Int
@@ -39,10 +40,11 @@ struct ServerSentEventParser {
         self.maximumEventBytes = maximumEventBytes
     }
 
-    /// Feeds the next chunk of the body and returns the events it completes.
-    mutating func consume<Bytes: Sequence>(_ bytes: Bytes) throws -> [ServerSentEvent] where Bytes.Element == UInt8 {
+    /// Feeds the next chunk of the body from a zero-copy `Span<UInt8>` and returns the events it completes.
+    mutating func consume(_ bytes: Span<UInt8>) throws -> [ServerSentEvent] {
         var events: [ServerSentEvent] = []
-        for byte in bytes {
+        for idx in bytes.indices {
+            let byte = bytes[idx]
             if afterCarriageReturn {
                 afterCarriageReturn = false
                 if byte == 0x0A { continue } // the LF of a CRLF
@@ -61,39 +63,105 @@ struct ServerSentEventParser {
         return events
     }
 
+    /// Feeds the next chunk of the body from `Data` and returns the events it completes.
+    mutating func consume(_ data: borrowing Data) throws -> [ServerSentEvent] {
+        try data.withUnsafeBytes { raw in
+            let span = Span<UInt8>(_unsafeElements: raw.bindMemory(to: UInt8.self))
+            return try consume(span)
+        }
+    }
+
+    /// Feeds the next chunk of the body and returns the events it completes.
+    mutating func consume<Bytes: Sequence>(_ bytes: Bytes) throws -> [ServerSentEvent] where Bytes.Element == UInt8 {
+        if let result = try bytes.withContiguousStorageIfAvailable({ buf in
+            try consume(Span(_unsafeElements: buf))
+        }) {
+            return result
+        }
+        var events: [ServerSentEvent] = []
+        for byte in bytes {
+            if afterCarriageReturn {
+                afterCarriageReturn = false
+                if byte == 0x0A { continue }
+            }
+            switch byte {
+            case 0x0D:
+                afterCarriageReturn = true
+                if let event = try endLine() { events.append(event) }
+            case 0x0A:
+                if let event = try endLine() { events.append(event) }
+            default:
+                line.append(byte)
+                guard line.count <= maximumEventBytes else { throw Self.tooLarge(maximumEventBytes) }
+            }
+        }
+        return events
+    }
+
+    private enum FieldKind {
+        case event, data, id, other
+    }
+
+    @inline(__always)
+    private static func classifyField(_ slice: ArraySlice<UInt8>) -> FieldKind {
+        let start = slice.startIndex
+        switch slice.count {
+        case 2:
+            if slice[start] == 0x69 && slice[start + 1] == 0x64 { return .id } // "id"
+        case 4:
+            if slice[start] == 0x64 && slice[start + 1] == 0x61 &&
+                slice[start + 2] == 0x74 && slice[start + 3] == 0x61
+            { return .data } // "data"
+        case 5:
+            if slice[start] == 0x65 && slice[start + 1] == 0x76 &&
+                slice[start + 2] == 0x65 && slice[start + 3] == 0x6E &&
+                slice[start + 4] == 0x74
+            { return .event } // "event"
+        default:
+            break
+        }
+        return .other
+    }
+
     private mutating func endLine() throws -> ServerSentEvent? {
+        defer { line.removeAll(keepingCapacity: true) }
         var bytes = line[...]
-        line.removeAll(keepingCapacity: true)
         if atStreamStart {
             atStreamStart = false
-            if bytes.starts(with: [0xEF, 0xBB, 0xBF]) { bytes = bytes.dropFirst(3) }
+            if bytes.count >= 3,
+               bytes[bytes.startIndex] == 0xEF,
+               bytes[bytes.startIndex + 1] == 0xBB,
+               bytes[bytes.startIndex + 2] == 0xBF
+            {
+                bytes = bytes.dropFirst(3)
+            }
         }
         if bytes.isEmpty { return dispatch() }
         if bytes.first == UInt8(ascii: ":") { return nil } // a comment (often a keep-alive)
 
-        let field: String
+        let fieldKind: FieldKind
         var value: ArraySlice<UInt8>
         if let colon = bytes.firstIndex(of: UInt8(ascii: ":")) {
-            field = String(decoding: bytes[..<colon], as: UTF8.self)
+            fieldKind = Self.classifyField(bytes[..<colon])
             value = bytes[bytes.index(after: colon)...]
             if value.first == UInt8(ascii: " ") { value = value.dropFirst() }
         } else {
-            field = String(decoding: bytes, as: UTF8.self)
+            fieldKind = Self.classifyField(bytes)
             value = []
         }
 
-        switch field {
-        case "event":
+        switch fieldKind {
+        case .event:
             eventType = String(decoding: value, as: UTF8.self)
-        case "data":
+        case .data:
             dataBytes += value.count + 1
             guard dataBytes <= maximumEventBytes else { throw Self.tooLarge(maximumEventBytes) }
             data += String(decoding: value, as: UTF8.self)
             data += "\n"
             hasData = true
-        case "id":
+        case .id:
             if !value.contains(0) { lastEventID = String(decoding: value, as: UTF8.self) }
-        default:
+        case .other:
             break // `retry` and unknown fields do not affect what a client receives
         }
         return nil
@@ -157,10 +225,13 @@ enum ServerSentEventTransport {
         }
     }
 
-    private final class Delegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
-        private let lock = NSLock()
-        private var parser = ServerSentEventParser()
-        private var finished = false
+    private final class Delegate: NSObject, URLSessionDataDelegate, Sendable {
+        private struct State: ~Copyable {
+            var parser = ServerSentEventParser()
+            var finished = false
+        }
+
+        private let state = Mutex(State())
         private let continuation: AsyncThrowingStream<ServerSentEvent, Error>.Continuation
         private let onResponse: @Sendable () -> Void
 
@@ -173,11 +244,12 @@ enum ServerSentEventTransport {
         }
 
         private func finish(throwing error: Error?) {
-            lock.lock()
-            let alreadyFinished = finished
-            finished = true
-            lock.unlock()
-            guard !alreadyFinished else { return }
+            let shouldFinish = state.withLock { state -> Bool in
+                guard !state.finished else { return false }
+                state.finished = true
+                return true
+            }
+            guard shouldFinish else { return }
             continuation.finish(throwing: error)
         }
 
@@ -222,24 +294,25 @@ enum ServerSentEventTransport {
         }
 
         func urlSession(_: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-            lock.lock()
-            guard !finished else {
-                lock.unlock()
-                return
+            let result: Result<[ServerSentEvent], Error>? = state.withLock { state in
+                guard !state.finished else { return nil }
+                do {
+                    return .success(try state.parser.consume(data))
+                } catch {
+                    return .failure(error)
+                }
             }
-            let events: [ServerSentEvent]
-            do {
-                events = try parser.consume(data)
-            } catch {
-                lock.unlock()
+            switch result {
+            case .none:
+                return
+            case let .success(events):
+                for event in events {
+                    continuation.yield(event)
+                }
+            case let .failure(error):
                 finish(throwing: error)
                 dataTask.cancel()
-                return
             }
-            for event in events {
-                continuation.yield(event)
-            }
-            lock.unlock()
         }
 
         func urlSession(_ session: URLSession, task _: URLSessionTask, didCompleteWithError error: Error?) {
@@ -297,7 +370,10 @@ public extension NetworkService {
                     continuation.finish(throwing: error)
                 }
             }
-            continuation.onTermination = { _ in consumer.cancel() }
+            continuation.onTermination = { _ in
+                prepared.releaseAuthenticationLease()
+                consumer.cancel()
+            }
         }
     }
 }

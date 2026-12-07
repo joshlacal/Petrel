@@ -69,6 +69,86 @@ actor RefreshCircuitBreaker {
 
     // MARK: - Public Methods
 
+    /// One-shot noncopyable permit representing an admitted token-refresh attempt.
+    ///
+    /// When the breaker admitted a half-open probe, abandoning this permit (e.g., because the
+    /// caller returned early or was cancelled before recording a success/failure) releases
+    /// `halfOpenTestInProgress` so the circuit breaker is never wedged in half-open.
+    struct RefreshAttemptPermit: ~Copyable, Sendable {
+        let did: String
+        let isHalfOpenProbe: Bool
+
+        consuming func markSettled() {
+            // Permit consumed by a completed refresh attempt whose result was recorded.
+        }
+
+        consuming func abandon(on breaker: RefreshCircuitBreaker) async {
+            guard isHalfOpenProbe else { return }
+            let targetDID = did
+            if #available(macOS 27, iOS 27, tvOS 27, watchOS 27, visionOS 27, *) {
+                await withTaskCancellationShield {
+                    await breaker.releaseUnsettledHalfOpen(for: targetDID)
+                }
+            } else {
+                await breaker.releaseUnsettledHalfOpen(for: targetDID)
+            }
+        }
+    }
+
+    /// Attempts to acquire a one-shot permit for a refresh attempt on `did`.
+    func beginRefreshAttempt(for did: String) -> RefreshAttemptPermit? {
+        if cleanupTask == nil {
+            cleanupTask = Task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 600_000_000_000)
+                    cleanupStaleRecords()
+                }
+            }
+        }
+
+        let info = failureTracking[did] ?? FailureInfo()
+
+        LogManager.logDebug(
+            "RefreshCircuitBreaker: Checking refresh for DID \(LogManager.logDID(did)) - " +
+                "state=\(info.state), failures=\(info.consecutiveFailures), " +
+                "lastKind=\(String(describing: info.lastFailureKind))"
+        )
+
+        switch info.state {
+        case .closed:
+            return RefreshAttemptPermit(did: did, isHalfOpenProbe: false)
+
+        case .open:
+            if let lastFailure = info.lastFailureTime {
+                let backoffInterval = calculateBackoffInterval(for: info)
+                if Date().timeIntervalSince(lastFailure) >= backoffInterval {
+                    failureTracking[did, default: FailureInfo()].state = .halfOpen
+                    failureTracking[did, default: FailureInfo()].halfOpenTestInProgress = true
+                    LogManager.logInfo(
+                        "RefreshCircuitBreaker: Circuit transitioning to half-open for DID \(LogManager.logDID(did)) after \(Int(backoffInterval))s backoff"
+                    )
+                    return RefreshAttemptPermit(did: did, isHalfOpenProbe: true)
+                }
+            }
+            return nil
+
+        case .halfOpen:
+            if info.halfOpenTestInProgress {
+                return nil
+            }
+            failureTracking[did, default: FailureInfo()].halfOpenTestInProgress = true
+            return RefreshAttemptPermit(did: did, isHalfOpenProbe: true)
+        }
+    }
+
+    /// Clears `halfOpenTestInProgress` when a half-open probe is cancelled or exits early
+    /// before recording either success or failure.
+    func releaseUnsettledHalfOpen(for did: String) {
+        if failureTracking[did]?.state == .halfOpen {
+            failureTracking[did]?.halfOpenTestInProgress = false
+        }
+    }
+
     /// Checks if refresh attempts should be allowed for the given DID
     /// - Parameter did: The DID to check
     /// - Returns: True if refresh can be attempted, false if circuit is open
@@ -102,11 +182,9 @@ actor RefreshCircuitBreaker {
             if let lastFailure = info.lastFailureTime {
                 let backoffInterval = calculateBackoffInterval(for: info)
                 if Date().timeIntervalSince(lastFailure) >= backoffInterval {
-                    // Transition to half-open state
-                    var updatedInfo = info
-                    updatedInfo.state = .halfOpen
-                    updatedInfo.halfOpenTestInProgress = false
-                    failureTracking[did] = updatedInfo
+                    // Transition to half-open state in place
+                    failureTracking[did, default: FailureInfo()].state = .halfOpen
+                    failureTracking[did, default: FailureInfo()].halfOpenTestInProgress = false
 
                     LogManager.logInfo(
                         "RefreshCircuitBreaker: Circuit transitioning to half-open for DID \(LogManager.logDID(did)) after \(Int(backoffInterval))s backoff"
@@ -122,10 +200,8 @@ actor RefreshCircuitBreaker {
                 return false
             }
 
-            // Mark test as in progress
-            var updatedInfo = info
-            updatedInfo.halfOpenTestInProgress = true
-            failureTracking[did] = updatedInfo
+            // Mark test as in progress in place
+            failureTracking[did, default: FailureInfo()].halfOpenTestInProgress = true
             return true
         }
     }
@@ -133,23 +209,21 @@ actor RefreshCircuitBreaker {
     /// Records a successful refresh operation
     /// - Parameter did: The DID that succeeded
     func recordSuccess(for did: String) {
-        guard var info = failureTracking[did] else { return }
+        guard failureTracking[did] != nil else { return }
 
-        let previousState = info.state
-        info.consecutiveFailures = 0
-        info.lastFailureTime = nil
-        info.state = .closed
-        info.halfOpenTestInProgress = false
-        info.backoffExponent = 0 // Reset backoff on success
-        info.lastFailureKind = nil
+        let previousState = failureTracking[did]!.state
+        failureTracking[did]?.consecutiveFailures = 0
+        failureTracking[did]?.lastFailureTime = nil
+        failureTracking[did]?.state = .closed
+        failureTracking[did]?.halfOpenTestInProgress = false
+        failureTracking[did]?.backoffExponent = 0 // Reset backoff on success
+        failureTracking[did]?.lastFailureKind = nil
 
         if previousState != .closed {
             LogManager.logInfo(
                 "RefreshCircuitBreaker: Circuit closed for DID \(LogManager.logDID(did)) after successful refresh"
             )
         }
-
-        failureTracking[did] = info
     }
 
     /// Records a failed refresh operation with classification.
@@ -241,13 +315,12 @@ actor RefreshCircuitBreaker {
     /// - Parameter did: The DID to transition
     /// - Returns: True if transitioned to half-open, false if already closed or couldn't transition
     func forceHalfOpen(for did: String) -> Bool {
-        guard var info = failureTracking[did], info.state == .open else {
+        guard failureTracking[did]?.state == .open else {
             return false
         }
 
-        info.state = .halfOpen
-        info.halfOpenTestInProgress = false
-        failureTracking[did] = info
+        failureTracking[did]?.state = .halfOpen
+        failureTracking[did]?.halfOpenTestInProgress = false
 
         LogManager.logInfo(
             "RefreshCircuitBreaker: Forced circuit to half-open for DID \(LogManager.logDID(did)) for manual recovery attempt"

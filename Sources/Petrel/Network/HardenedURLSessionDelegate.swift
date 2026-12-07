@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Synchronization
 #if canImport(Security)
     import Security
 #endif
@@ -45,46 +46,45 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
     }
 
     #if DEBUG
-        private static let deinitObservers = NSLock()
-        private nonisolated(unsafe) static var deinitObserverTable: [UUID: @Sendable (ObjectIdentifier) -> Void] = [:]
+        private static let deinitObserverTable = Mutex<[UUID: @Sendable (ObjectIdentifier) -> Void]>([:])
 
         /// Test seam: calls `observer` with the identity of every delegate as it is released.
         /// Tests use it to wait for a release without a wall-clock deadline. Returns a token
         /// for ``removeDeinitObserver(_:)``.
         package static func addDeinitObserver(_ observer: @escaping @Sendable (ObjectIdentifier) -> Void) -> UUID {
             let token = UUID()
-            deinitObservers.withLock { deinitObserverTable[token] = observer }
+            deinitObserverTable.withLock { $0[token] = observer }
             return token
         }
 
         /// Removes an observer added with ``addDeinitObserver(_:)``.
         package static func removeDeinitObserver(_ token: UUID) {
-            _ = deinitObservers.withLock { deinitObserverTable.removeValue(forKey: token) }
+            _ = deinitObserverTable.withLock { $0.removeValue(forKey: token) }
         }
     #endif
 
     deinit {
         #if DEBUG
             let identity = ObjectIdentifier(self)
-            for observer in Self.deinitObservers.withLock({ Array(Self.deinitObserverTable.values) }) {
+            for observer in Self.deinitObserverTable.withLock({ Array($0.values) }) {
                 observer(identity)
             }
         #endif
     }
 
-    /// @unchecked Sendable: all mutable state is read and written only under `lock`.
-    package final class TaskContextManager: @unchecked Sendable {
-        private let lock = NSLock()
-        private var taskContexts = [Int: TaskContext]()
-        // ponytail: bounded FIFO/LRU list for task violation status, 128 max capacity; pruned at task finish or FIFO eviction
-        private var securityViolatedTaskIDs = [Int]()
-        private var limitExceededTaskIDs = [Int]()
+    package final class TaskContextManager: Sendable {
+        private struct State: @unchecked Sendable {
+            var taskContexts = [Int: TaskContext]()
+            // ponytail: bounded FIFO/LRU list for task violation status, 128 max capacity; pruned at task finish or FIFO eviction
+            var securityViolatedTaskIDs = [Int]()
+            var limitExceededTaskIDs = [Int]()
+        }
+
+        private let state = Mutex(State())
         private let maxRetainedViolations = 128
 
         package func getContext(for task: URLSessionTask) -> TaskContext {
-            lock.lock()
-            defer { lock.unlock() }
-            return taskContexts[task.taskIdentifier] ?? TaskContext()
+            state.withLock { $0.taskContexts[task.taskIdentifier] ?? TaskContext() }
         }
 
         /// `limits` replaces the delegate's response limits for this task only.
@@ -99,108 +99,102 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
             maxErrorBytes: Int = 8 * 1024,
             completion: @escaping @Sendable (Result<(Data, URLResponse), Error>) -> Void
         ) {
-            lock.lock()
-            defer { lock.unlock() }
-            taskContexts[task.taskIdentifier] = TaskContext(
-                limits: limits,
-                unsuccessfulBodyIsBestEffort: unsuccessfulBodyIsBestEffort,
-                fileSinkURL: fileSinkURL,
-                maxErrorBytes: maxErrorBytes,
-                completion: completion
-            )
+            state.withLock { s in
+                s.taskContexts[task.taskIdentifier] = TaskContext(
+                    limits: limits,
+                    unsuccessfulBodyIsBestEffort: unsuccessfulBodyIsBestEffort,
+                    fileSinkURL: fileSinkURL,
+                    maxErrorBytes: maxErrorBytes,
+                    completion: completion
+                )
+            }
         }
 
         package func responseLimits(for task: URLSessionTask) -> NetworkResponseLimits? {
-            lock.lock()
-            defer { lock.unlock() }
-            return taskContexts[task.taskIdentifier]?.limits
+            state.withLock { $0.taskContexts[task.taskIdentifier]?.limits }
         }
 
         package func updateContext(for task: URLSessionTask, update: (inout TaskContext) -> Void) {
-            lock.lock()
-            defer { lock.unlock() }
-            var context = taskContexts[task.taskIdentifier] ?? TaskContext()
-            update(&context)
-            taskContexts[task.taskIdentifier] = context
+            state.withLock { s in
+                update(&s.taskContexts[task.taskIdentifier, default: TaskContext()])
+            }
         }
 
         package func addWireBytes(_ count: Int, for task: URLSessionTask, limit: Int) -> Bool {
-            lock.lock()
-            defer { lock.unlock() }
-            var context = taskContexts[task.taskIdentifier] ?? TaskContext()
-            context.wireBytesReceived += count
-            if context.wireBytesReceived > limit {
-                context.limitExceeded = true
-                if !limitExceededTaskIDs.contains(task.taskIdentifier) {
-                    limitExceededTaskIDs.append(task.taskIdentifier)
-                    if limitExceededTaskIDs.count > maxRetainedViolations {
-                        limitExceededTaskIDs.removeFirst()
+            let maxRetained = maxRetainedViolations
+            let taskID = task.taskIdentifier
+            return state.withLock { s in
+                s.taskContexts[taskID, default: TaskContext()].wireBytesReceived += count
+                if s.taskContexts[taskID]!.wireBytesReceived > limit {
+                    s.taskContexts[taskID]!.limitExceeded = true
+                    if !s.limitExceededTaskIDs.contains(taskID) {
+                        s.limitExceededTaskIDs.append(taskID)
+                        if s.limitExceededTaskIDs.count > maxRetained {
+                            s.limitExceededTaskIDs.removeFirst()
+                        }
                     }
+                    return true
                 }
-                taskContexts[task.taskIdentifier] = context
-                return true
+                return false
             }
-            taskContexts[task.taskIdentifier] = context
-            return false
         }
 
         package func recordSecurityViolation(for task: URLSessionTask) {
-            lock.lock()
-            if !securityViolatedTaskIDs.contains(task.taskIdentifier) {
-                securityViolatedTaskIDs.append(task.taskIdentifier)
-                if securityViolatedTaskIDs.count > maxRetainedViolations {
-                    securityViolatedTaskIDs.removeFirst()
+            let maxRetained = maxRetainedViolations
+            let taskID = task.taskIdentifier
+            state.withLock { s in
+                if !s.securityViolatedTaskIDs.contains(taskID) {
+                    s.securityViolatedTaskIDs.append(taskID)
+                    if s.securityViolatedTaskIDs.count > maxRetained {
+                        s.securityViolatedTaskIDs.removeFirst()
+                    }
                 }
+                s.taskContexts[taskID, default: TaskContext()].securityViolation = true
             }
-            var context = taskContexts[task.taskIdentifier] ?? TaskContext()
-            context.securityViolation = true
-            taskContexts[task.taskIdentifier] = context
-            lock.unlock()
         }
 
         package func recordLimitExceeded(for task: URLSessionTask) {
-            lock.lock()
-            if !limitExceededTaskIDs.contains(task.taskIdentifier) {
-                limitExceededTaskIDs.append(task.taskIdentifier)
-                if limitExceededTaskIDs.count > maxRetainedViolations {
-                    limitExceededTaskIDs.removeFirst()
+            let maxRetained = maxRetainedViolations
+            let taskID = task.taskIdentifier
+            state.withLock { s in
+                if !s.limitExceededTaskIDs.contains(taskID) {
+                    s.limitExceededTaskIDs.append(taskID)
+                    if s.limitExceededTaskIDs.count > maxRetained {
+                        s.limitExceededTaskIDs.removeFirst()
+                    }
                 }
+                s.taskContexts[taskID, default: TaskContext()].limitExceeded = true
             }
-            var context = taskContexts[task.taskIdentifier] ?? TaskContext()
-            context.limitExceeded = true
-            taskContexts[task.taskIdentifier] = context
-            lock.unlock()
         }
 
         package func hasAnySecurityViolation() -> Bool {
-            lock.lock()
-            defer { lock.unlock() }
-            return taskContexts.values.contains { $0.securityViolation }
+            state.withLock { $0.taskContexts.values.contains { $0.securityViolation } }
         }
 
         package func hasAnyLimitExceeded() -> Bool {
-            lock.lock()
-            defer { lock.unlock() }
-            return taskContexts.values.contains { $0.limitExceeded }
+            state.withLock { $0.taskContexts.values.contains { $0.limitExceeded } }
         }
 
         package func isSecurityViolation(for task: URLSessionTask) -> Bool {
-            lock.lock()
-            defer { lock.unlock() }
-            return securityViolatedTaskIDs.contains(task.taskIdentifier) || (taskContexts[task.taskIdentifier]?.securityViolation ?? false)
+            let taskID = task.taskIdentifier
+            return state.withLock { s in
+                s.securityViolatedTaskIDs.contains(taskID) || (s.taskContexts[taskID]?.securityViolation ?? false)
+            }
         }
 
         package func isLimitExceeded(for task: URLSessionTask) -> Bool {
-            lock.lock()
-            defer { lock.unlock() }
-            return limitExceededTaskIDs.contains(task.taskIdentifier) || (taskContexts[task.taskIdentifier]?.limitExceeded ?? false)
+            let taskID = task.taskIdentifier
+            return state.withLock { s in
+                s.limitExceededTaskIDs.contains(taskID) || (s.taskContexts[taskID]?.limitExceeded ?? false)
+            }
         }
 
         package func pruneCompletedTask(_ task: URLSessionTask) {
-            lock.lock()
-            securityViolatedTaskIDs.removeAll { $0 == task.taskIdentifier }
-            limitExceededTaskIDs.removeAll { $0 == task.taskIdentifier }
-            lock.unlock()
+            let taskID = task.taskIdentifier
+            state.withLock { s in
+                s.securityViolatedTaskIDs.removeAll { $0 == taskID }
+                s.limitExceededTaskIDs.removeAll { $0 == taskID }
+            }
         }
 
         package func setApprovedAddresses(_ addresses: Set<String>, for task: URLSessionTask) {
@@ -220,43 +214,48 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
             updateContext(for: task) { $0.response = response }
         }
 
+        /// Appends chunk bytes directly in-place inside `taskContexts` (`_modify`) so `Data`
+        /// keeps a unique reference count and avoids O(N^2) copy-on-write reallocations.
         package func append(_ data: Data, for task: URLSessionTask) -> Error? {
-            lock.lock()
-            defer { lock.unlock() }
-            var context = taskContexts[task.taskIdentifier] ?? TaskContext()
-            if let sinkURL = context.fileSinkURL,
-               let http = context.response as? HTTPURLResponse,
-               (200 ..< 300).contains(http.statusCode)
-            {
-                do {
-                    if context.fileSinkHandle == nil {
-                        _ = FileManager.default.createFile(atPath: sinkURL.path, contents: nil)
-                        context.fileSinkHandle = try FileHandle(forWritingTo: sinkURL)
+            let taskID = task.taskIdentifier
+            return state.withLock { s -> Error? in
+                if let sinkURL = s.taskContexts[taskID, default: TaskContext()].fileSinkURL,
+                   let http = s.taskContexts[taskID]!.response as? HTTPURLResponse,
+                   (200 ..< 300).contains(http.statusCode)
+                {
+                    do {
+                        if s.taskContexts[taskID]!.fileSinkHandle == nil {
+                            _ = FileManager.default.createFile(atPath: sinkURL.path, contents: nil)
+                            s.taskContexts[taskID]!.fileSinkHandle = try FileHandle(forWritingTo: sinkURL)
+                        }
+                        try s.taskContexts[taskID]!.fileSinkHandle?.write(contentsOf: data)
+                    } catch {
+                        s.taskContexts[taskID]!.fileSinkError = error
+                        return error
                     }
-                    try context.fileSinkHandle?.write(contentsOf: data)
-                } catch {
-                    context.fileSinkError = error
-                    taskContexts[task.taskIdentifier] = context
-                    return error
+                } else if s.taskContexts[taskID]!.fileSinkURL != nil {
+                    let remaining = max(0, s.taskContexts[taskID]!.maxErrorBytes - s.taskContexts[taskID]!.data.count)
+                    if remaining > 0 {
+                        s.taskContexts[taskID]!.data.append(data.prefix(remaining))
+                    }
+                } else {
+                    s.taskContexts[taskID]!.data.append(data)
                 }
-            } else if context.fileSinkURL != nil {
-                let remaining = max(0, context.maxErrorBytes - context.data.count)
-                if remaining > 0 {
-                    context.data.append(data.prefix(remaining))
-                }
-            } else {
-                context.data.append(data)
+                return nil
             }
-            taskContexts[task.taskIdentifier] = context
-            return nil
         }
 
         package func finish(_ task: URLSessionTask, error: Error?) {
-            lock.lock()
-            let wasViolated = securityViolatedTaskIDs.contains(task.taskIdentifier)
-            let wasLimitExceeded = limitExceededTaskIDs.contains(task.taskIdentifier)
-            guard let context = taskContexts.removeValue(forKey: task.taskIdentifier) else {
-                lock.unlock()
+            let taskID = task.taskIdentifier
+            let extracted: (context: TaskContext, wasViolated: Bool, wasLimitExceeded: Bool)? = state.withLock { s in
+                let wasViolated = s.securityViolatedTaskIDs.contains(taskID)
+                let wasLimitExceeded = s.limitExceededTaskIDs.contains(taskID)
+                guard let context = s.taskContexts.removeValue(forKey: taskID) else {
+                    return nil
+                }
+                return (context, wasViolated, wasLimitExceeded)
+            }
+            guard let (context, wasViolated, wasLimitExceeded) = extracted else {
                 return
             }
             try? context.fileSinkHandle?.close()
@@ -310,7 +309,6 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
                 }
                 result = .failure(NetworkError.invalidResponse(description: "Received no response"))
             }
-            lock.unlock()
             completion?(result)
         }
     }

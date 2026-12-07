@@ -7,6 +7,7 @@
 
 import Foundation
 import Logging
+import Synchronization
 #if canImport(FoundationNetworking)
     import FoundationNetworking
 #endif
@@ -344,25 +345,26 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
 
     /// Coordinates stateful lifecycle operations serially to prevent actor reentrancy races
     /// and grants authenticated request leases while requests are launched.
-    /// @unchecked Sendable: all mutable state is read and written only under `lock`. The test hook is lock-protected too.
-    final class SerialOperationCoordinator: @unchecked Sendable {
+    final class SerialOperationCoordinator: Sendable {
         private struct Waiter {
             let id: UUID
             let continuation: CheckedContinuation<AuthenticationRequestLease, Error>
         }
 
-        private let lock = NSLock()
-        private var isHeld: Bool = false
-        private var queue: [Waiter] = []
-        private var canceledWaiterIDs: Set<UUID> = []
+        private struct State {
+            var isHeld: Bool = false
+            var queue: [Waiter] = []
+            var canceledWaiterIDs: Set<UUID> = []
+            var onBeforeRegistrationHook: (@Sendable (UUID) -> Void)?
+        }
 
-        private var onBeforeRegistrationHook: (@Sendable (UUID) -> Void)?
+        private let state = Mutex(State())
 
         /// Test hook run just before a waiter registers. Lock-protected, because tests set it
         /// while another task may be inside `acquireLease`.
         var _onBeforeRegistration: (@Sendable (UUID) -> Void)? {
-            get { lock.withLock { onBeforeRegistrationHook } }
-            set { lock.withLock { onBeforeRegistrationHook = newValue } }
+            get { state.withLock { $0.onBeforeRegistrationHook } }
+            set { state.withLock { $0.onBeforeRegistrationHook = newValue } }
         }
 
         func acquireLease() async throws -> AuthenticationRequestLease {
@@ -380,17 +382,17 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
                     var shouldResumeCanceled = false
                     var immediateLease: AuthenticationRequestLease?
 
-                    lock.withLock {
-                        if Task.isCancelled || canceledWaiterIDs.remove(waiterID) != nil {
+                    state.withLock { s in
+                        if Task.isCancelled || s.canceledWaiterIDs.remove(waiterID) != nil {
                             shouldResumeCanceled = true
                             return
                         }
 
-                        if !isHeld {
-                            isHeld = true
+                        if !s.isHeld {
+                            s.isHeld = true
                             immediateLease = makeLease()
                         } else {
-                            queue.append(Waiter(id: waiterID, continuation: continuation))
+                            s.queue.append(Waiter(id: waiterID, continuation: continuation))
                         }
                     }
 
@@ -412,8 +414,8 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         }
 
         private func cleanupWaiter(id: UUID) {
-            lock.withLock {
-                _ = canceledWaiterIDs.remove(id)
+            state.withLock { s in
+                _ = s.canceledWaiterIDs.remove(id)
             }
         }
 
@@ -424,14 +426,14 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         }
 
         private func cancelWaiter(id: UUID) {
-            var waiterToResume: Waiter?
-            lock.withLock {
-                if let index = queue.firstIndex(where: { $0.id == id }) {
-                    let waiter = queue.remove(at: index)
-                    canceledWaiterIDs.remove(id)
-                    waiterToResume = waiter
+            let waiterToResume: Waiter? = state.withLock { s in
+                if let index = s.queue.firstIndex(where: { $0.id == id }) {
+                    let waiter = s.queue.remove(at: index)
+                    s.canceledWaiterIDs.remove(id)
+                    return waiter
                 } else {
-                    canceledWaiterIDs.insert(id)
+                    s.canceledWaiterIDs.insert(id)
+                    return nil
                 }
             }
             waiterToResume?.continuation.resume(throwing: CancellationError())
@@ -442,16 +444,16 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
                 var nextWaiter: Waiter?
                 var canceledWaiter: Waiter?
 
-                lock.withLock {
-                    if !queue.isEmpty {
-                        let candidate = queue.removeFirst()
-                        if canceledWaiterIDs.remove(candidate.id) != nil {
+                state.withLock { s in
+                    if !s.queue.isEmpty {
+                        let candidate = s.queue.removeFirst()
+                        if s.canceledWaiterIDs.remove(candidate.id) != nil {
                             canceledWaiter = candidate
                         } else {
                             nextWaiter = candidate
                         }
                     } else {
-                        isHeld = false
+                        s.isHeld = false
                     }
                 }
 
@@ -476,11 +478,11 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         }
 
         deinit {
-            let remaining: [Waiter] = lock.withLock {
-                let waiters = queue
-                queue.removeAll()
-                canceledWaiterIDs.removeAll()
-                isHeld = false
+            let remaining: [Waiter] = state.withLock { s in
+                let waiters = s.queue
+                s.queue.removeAll()
+                s.canceledWaiterIDs.removeAll()
+                s.isHeld = false
                 return waiters
             }
             for waiter in remaining {
@@ -1537,18 +1539,26 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             throw GatewayError.invalidSession
         }
 
-        // 2. CAS Promotion
-        let casSuccess = try await storage.compareAndSwapGatewaySession(
-            expectedOldSession: pendingState.oldSession,
-            newSession: candidateSession,
-            for: expectedDID
-        )
-        guard casSuccess else {
-            throw GatewayError.invalidSession
+        // 2. CAS Promotion & 3. Cleanup — shielded from parent cancellation because
+        // the gateway server has already committed `candidateSession`.
+        let promoteAndCleanup: () async throws -> Void = {
+            let casSuccess = try await self.storage.compareAndSwapGatewaySession(
+                expectedOldSession: pendingState.oldSession,
+                newSession: candidateSession,
+                for: expectedDID
+            )
+            guard casSuccess else {
+                throw GatewayError.invalidSession
+            }
+            try await self.storage.deletePendingGatewayUpgradeData(for: expectedDID)
         }
-
-        // 3. Cleanup
-        try await storage.deletePendingGatewayUpgradeData(for: expectedDID)
+        if #available(macOS 27, iOS 27, tvOS 27, watchOS 27, visionOS 27, *) {
+            try await withTaskCancellationShield {
+                try await promoteAndCleanup()
+            }
+        } else {
+            try await promoteAndCleanup()
+        }
 
         return finalGrants
     }

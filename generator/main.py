@@ -532,15 +532,26 @@ def render_petrel_020_compatibility():
     template = template_manager.env.get_template('Petrel020Compatibility.jinja')
     return template.render()
 
+def _core_dispatch_prefix(type_key: str) -> str:
+    head = type_key.split('#', 1)[0]
+    parts = head.split('.')
+    return '.'.join(parts[:3])
+
 def generate_ATProtocolValueContainer_enum(type_dict):
     from templates import TemplateManager
     template_manager = TemplateManager()
     template = template_manager.env.get_template('ATProtocolValueContainer.jinja')
     type_cases = []
+    grouped = {}
     for type_key, swift_type in type_dict.items():
         type_cases.append((type_key, swift_type))
-    
-    json_value_enum_code = template.render(type_cases=type_cases)
+        grouped.setdefault(_core_dispatch_prefix(type_key), []).append((type_key, swift_type))
+    type_case_groups = list(grouped.items())
+
+    json_value_enum_code = template.render(
+        type_cases=type_cases,
+        type_case_groups=type_case_groups,
+    )
     return json_value_enum_code
 
 def generate_swift_overlay_namespaces(

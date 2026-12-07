@@ -45,6 +45,23 @@ enum SyntaxByte {
     }
 }
 
+/// Runs `body` over the UTF-8 bytes of `string` as a zero-copy `Span<UInt8>`
+/// without copying when the string has contiguous storage (the common case).
+@inline(__always)
+func withSyntaxSpan<Result>(
+    _ string: String,
+    _ body: (Span<UInt8>) throws -> Result
+) rethrows -> Result {
+    if let result = try string.utf8.withContiguousStorageIfAvailable({ buf in
+        try body(Span(_unsafeElements: buf))
+    }) {
+        return result
+    }
+    return try Array(string.utf8).withUnsafeBufferPointer { buf in
+        try body(Span(_unsafeElements: buf))
+    }
+}
+
 /// Runs `body` over the UTF-8 bytes of `string` without copying when the string
 /// has contiguous storage (the common case).
 @inline(__always)
@@ -75,7 +92,7 @@ enum ATProtoSyntax {
     /// https://atproto.com/specs/did — "DID Identifier Syntax".
     /// Validates DID bytes and returns `(methodEnd, secondColon)` offsets on success.
     @inline(__always)
-    static func parseDIDOffsets(_ bytes: UnsafeBufferPointer<UInt8>) -> Result<(methodEnd: Int, secondColon: Int), SyntaxFailure> {
+    static func parseDIDOffsets(_ bytes: Span<UInt8>) -> Result<(methodEnd: Int, secondColon: Int), SyntaxFailure> {
         let count = bytes.count
         guard count <= 2048 else { return .failure("longer than 2048 characters") }
         guard count >= 4, bytes[0] == 0x64, bytes[1] == 0x69, bytes[2] == 0x64,
@@ -120,7 +137,7 @@ enum ATProtoSyntax {
     }
 
     @inline(__always)
-    static func didFailureBytes(_ bytes: UnsafeBufferPointer<UInt8>) -> String? {
+    static func didFailureBytes(_ bytes: Span<UInt8>) -> String? {
         switch parseDIDOffsets(bytes) {
         case .success: return nil
         case let .failure(f): return f.reason
@@ -128,7 +145,7 @@ enum ATProtoSyntax {
     }
 
     static func didFailure(_ did: String) -> String? {
-        withSyntaxBytes(did, didFailureBytes)
+        withSyntaxSpan(did, didFailureBytes)
     }
 
     // MARK: Handle
@@ -136,7 +153,7 @@ enum ATProtoSyntax {
     /// https://atproto.com/specs/handle — "Handle Identifier Syntax".
     /// Returns `hasUppercase` on success.
     @inline(__always)
-    static func validateHandleBytes(_ bytes: UnsafeBufferPointer<UInt8>) -> Result<Bool, SyntaxFailure> {
+    static func validateHandleBytes(_ bytes: Span<UInt8>) -> Result<Bool, SyntaxFailure> {
         let count = bytes.count
         guard count > 0 else { return .failure("is empty") }
         guard count <= 253 else { return .failure("longer than 253 characters") }
@@ -176,7 +193,7 @@ enum ATProtoSyntax {
     }
 
     @inline(__always)
-    static func handleFailureBytes(_ bytes: UnsafeBufferPointer<UInt8>) -> String? {
+    static func handleFailureBytes(_ bytes: Span<UInt8>) -> String? {
         switch validateHandleBytes(bytes) {
         case .success: return nil
         case let .failure(f): return f.reason
@@ -184,7 +201,7 @@ enum ATProtoSyntax {
     }
 
     static func handleFailure(_ handle: String) -> String? {
-        withSyntaxBytes(handle, handleFailureBytes)
+        withSyntaxSpan(handle, handleFailureBytes)
     }
 
     // MARK: NSID
@@ -192,7 +209,7 @@ enum ATProtoSyntax {
     /// https://atproto.com/specs/nsid — "NSID Syntax".
     /// Returns the byte offset of the last `.` separator on success.
     @inline(__always)
-    static func validateNSIDBytes(_ bytes: UnsafeBufferPointer<UInt8>) -> Result<Int, SyntaxFailure> {
+    static func validateNSIDBytes(_ bytes: Span<UInt8>) -> Result<Int, SyntaxFailure> {
         let count = bytes.count
         guard count > 0 else { return .failure("is empty") }
         guard count <= 317 else { return .failure("longer than 317 characters") }
@@ -237,7 +254,7 @@ enum ATProtoSyntax {
     }
 
     @inline(__always)
-    static func nsidFailureBytes(_ bytes: UnsafeBufferPointer<UInt8>) -> String? {
+    static func nsidFailureBytes(_ bytes: Span<UInt8>) -> String? {
         switch validateNSIDBytes(bytes) {
         case .success: return nil
         case let .failure(f): return f.reason
@@ -245,18 +262,19 @@ enum ATProtoSyntax {
     }
 
     static func nsidFailure(_ nsid: String) -> String? {
-        withSyntaxBytes(nsid, nsidFailureBytes)
+        withSyntaxSpan(nsid, nsidFailureBytes)
     }
 
     // MARK: Record key
 
     /// https://atproto.com/specs/record-key — "Record Key Syntax".
     @inline(__always)
-    static func recordKeyFailureBytes(_ bytes: UnsafeBufferPointer<UInt8>) -> String? {
+    static func recordKeyFailureBytes(_ bytes: Span<UInt8>) -> String? {
         let count = bytes.count
         guard count >= 1 else { return "is empty" }
         guard count <= 512 else { return "longer than 512 characters" }
-        for byte in bytes {
+        for idx in bytes.indices {
+            let byte = bytes[idx]
             guard SyntaxByte.isAlphanumeric(byte) || byte == SyntaxByte.dot
                 || byte == SyntaxByte.hyphen || byte == SyntaxByte.underscore
                 || byte == SyntaxByte.colon || byte == SyntaxByte.tilde
@@ -274,7 +292,7 @@ enum ATProtoSyntax {
     }
 
     static func recordKeyFailure(_ key: String) -> String? {
-        withSyntaxBytes(key, recordKeyFailureBytes)
+        withSyntaxSpan(key, recordKeyFailureBytes)
     }
 
     // MARK: TID
@@ -293,11 +311,11 @@ enum ATProtoSyntax {
 
     /// https://atproto.com/specs/tid — "TID Syntax". Returns the decoded 64-bit value.
     static func tidValue(_ tid: String) -> Result<UInt64, SyntaxFailure> {
-        withSyntaxBytes(tid) { bytes -> Result<UInt64, SyntaxFailure> in
+        withSyntaxSpan(tid) { bytes -> Result<UInt64, SyntaxFailure> in
             guard bytes.count == 13 else { return .failure("must be exactly 13 characters") }
             var value: UInt64 = 0
-            for byte in bytes {
-                guard let digit = tidDigit(byte) else {
+            for idx in bytes.indices {
+                guard let digit = tidDigit(bytes[idx]) else {
                     return .failure("contains a character outside 234567abcdefghijklmnopqrstuvwxyz")
                 }
                 value = value << 5 | digit
@@ -310,17 +328,20 @@ enum ATProtoSyntax {
         }
     }
 
-    /// Encodes a 64-bit value as 13 base32-sortable characters.
+    /// Encodes a 64-bit value as 13 base32-sortable characters directly into small-string storage.
     static func tidString(_ value: UInt64) -> String {
-        var bytes = [UInt8](repeating: 0x32, count: 13)
-        var remaining = value
-        var index = 12
-        while index >= 0 {
-            bytes[index] = tidAlphabet[Int(remaining & 0x1F)]
-            remaining >>= 5
-            index -= 1
+        String(unsafeUninitializedCapacity: 13) { raw in
+            var out = MutableSpan(_unsafeElements: raw)
+            var remaining = value
+            var index = 12
+            while index >= 0 {
+                let digit = UInt8(remaining & 0x1F)
+                out[index] = digit < 6 ? (0x32 &+ digit) : (0x61 &+ (digit &- 6))
+                remaining >>= 5
+                index -= 1
+            }
+            return 13
         }
-        return String(decoding: bytes, as: UTF8.self)
     }
 
     // MARK: CID (string form)
@@ -329,11 +350,12 @@ enum ATProtoSyntax {
     /// official `cid_syntax_*` vectors: 8–256 characters from `A-Z a-z 0-9 + =`,
     /// and not a CIDv0 (`Qm…`, 46 base58btc characters).
     static func cidFailure(_ cid: String) -> String? {
-        withSyntaxBytes(cid) { bytes -> String? in
+        withSyntaxSpan(cid) { bytes -> String? in
             let count = bytes.count
             guard count >= 8 else { return "shorter than 8 characters" }
             guard count <= 256 else { return "longer than 256 characters" }
-            for byte in bytes {
+            for idx in bytes.indices {
+                let byte = bytes[idx]
                 guard SyntaxByte.isAlphanumeric(byte) || byte == SyntaxByte.plus || byte == SyntaxByte.equals else {
                     return "contains a character outside A-Z a-z 0-9 + ="
                 }
@@ -352,7 +374,7 @@ enum ATProtoSyntax {
     /// characters, at most 8 KB in total.
     static func uriFailure(_ uri: String) -> String? {
         // Fast byte-level path for pure ASCII URIs; falls back to scalar checks only when non-ASCII bytes appear.
-        let fastResult: (handled: Bool, failure: String?) = withSyntaxBytes(uri) { bytes in
+        let fastResult: (handled: Bool, failure: String?) = withSyntaxSpan(uri) { bytes in
             let count = bytes.count
             guard count <= 8192 else { return (true, "longer than 8192 bytes") }
             guard count > 0, SyntaxByte.isAlpha(bytes[0]) else {

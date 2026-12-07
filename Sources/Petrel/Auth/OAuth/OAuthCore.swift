@@ -1145,32 +1145,42 @@ actor OAuthCore {
             )
             return false
         }
-        do {
-            let (_, response) = try await sendAuthorizationServerRequest(
-                endpoint: endpoint,
-                issuer: metadata.issuer,
-                proofType: .tokenRequest,
-                key: key,
-                // Logout and account removal wait on this; an unreachable
-                // server must not hold them up for long.
-                timeout: 10.0,
-                parameters: ["token": token]
-            )
-            guard response.statusCode == 200 else {
+        // Shield server-side token revocation from parent cancellation so logout/cleanup
+        // does not leave tokens active on the authorization server.
+        let performRevoke: () async -> Bool = {
+            do {
+                let (_, response) = try await self.sendAuthorizationServerRequest(
+                    endpoint: endpoint,
+                    issuer: metadata.issuer,
+                    proofType: .tokenRequest,
+                    key: key,
+                    // Logout and account removal wait on this; an unreachable
+                    // server must not hold them up for long.
+                    timeout: 10.0,
+                    parameters: ["token": token]
+                )
+                guard response.statusCode == 200 else {
+                    LogManager.logError(
+                        "Token revocation at \(metadata.issuer) was refused with HTTP \(response.statusCode); the token may remain valid",
+                        category: .authentication
+                    )
+                    return false
+                }
+                return true
+            } catch {
                 LogManager.logError(
-                    "Token revocation at \(metadata.issuer) was refused with HTTP \(response.statusCode); the token may remain valid",
+                    "Token revocation at \(metadata.issuer) failed (\(error)); the token may remain valid",
                     category: .authentication
                 )
                 return false
             }
-            return true
-        } catch {
-            LogManager.logError(
-                "Token revocation at \(metadata.issuer) failed (\(error)); the token may remain valid",
-                category: .authentication
-            )
-            return false
         }
+        if #available(macOS 27, iOS 27, tvOS 27, watchOS 27, visionOS 27, *) {
+            return await withTaskCancellationShield {
+                await performRevoke()
+            }
+        }
+        return await performRevoke()
     }
 
     // MARK: - AuthenticationProvider Methods
@@ -1306,8 +1316,15 @@ actor OAuthCore {
                 throw AuthError.tokenRefreshFailed
             }
 
-            // Circuit breaker check
-            guard await refreshCircuitBreaker.canAttemptRefresh(for: did) else { throw AuthError.tokenRefreshFailed }
+            // Circuit breaker check with one-shot noncopyable permit so early returns or
+            // task cancellation never wedge a half-open probe.
+            var refreshPermit = await refreshCircuitBreaker.beginRefreshAttempt(for: did)
+            guard refreshPermit != nil else { throw AuthError.tokenRefreshFailed }
+            defer {
+                if let abandoned = refreshPermit.take() {
+                    await abandoned.abandon(on: refreshCircuitBreaker)
+                }
+            }
 
             // Another caller may have started a refresh during the suspensions above.
             if let task = activeRefreshTasks[did] {
@@ -1345,10 +1362,15 @@ actor OAuthCore {
             defer { activeRefreshTasks.removeValue(forKey: did) }
 
             do {
-                return try await task.value
+                let result = try await task.value
+                refreshPermit.take()?.markSettled()
+                return result
             } catch {
                 if !Self.isDefinitiveRefreshRejection(error) {
                     usedRefreshTokens.remove(refreshToken)
+                }
+                if !(error is CancellationError) {
+                    refreshPermit.take()?.markSettled()
                 }
                 throw error
             }
@@ -1384,32 +1406,43 @@ actor OAuthCore {
     /// pending key plus an in-memory copy. Persistence failure is deliberately not an
     /// error — the refresh itself succeeded.
     func persistRefreshedSession(_ session: Session, for account: Account) async {
-        let did = account.did
-        for attempt in 1 ... 3 {
-            do {
-                try await storage.saveAccountAndSession(account, session: session, for: did)
-                unpersistedSessions.removeValue(forKey: did)
-                return
-            } catch {
-                LogManager.logWarning(
-                    "Refreshed-session persist attempt \(attempt)/3 failed for DID: \(LogManager.logDID(did)), error: \(error)"
-                )
-                if attempt < 3 {
-                    try? await Task.sleep(nanoseconds: UInt64(attempt) * 150_000_000)
+        // Shield persistence of a server-rotated refresh token from parent cancellation
+        // so single-use refresh tokens are never dropped mid-save.
+        let runPersist: () async -> Void = {
+            let did = account.did
+            for attempt in 1 ... 3 {
+                do {
+                    try await self.storage.saveAccountAndSession(account, session: session, for: did)
+                    self.unpersistedSessions.removeValue(forKey: did)
+                    return
+                } catch {
+                    LogManager.logWarning(
+                        "Refreshed-session persist attempt \(attempt)/3 failed for DID: \(LogManager.logDID(did)), error: \(error)"
+                    )
+                    if attempt < 3 {
+                        try? await Task.sleep(nanoseconds: UInt64(attempt) * 150_000_000)
+                    }
                 }
             }
-        }
 
-        unpersistedSessions[did] = session
-        do {
-            try await storage.savePendingSession(session, for: did)
-            LogManager.logError(
-                "Refreshed session could not be saved atomically for DID: \(LogManager.logDID(did)); wrote pending key and holding in memory"
-            )
-        } catch {
-            LogManager.logError(
-                "CRITICAL: refreshed session for DID: \(LogManager.logDID(did)) could not be persisted at all; holding in memory only. Error: \(error)"
-            )
+            self.unpersistedSessions[did] = session
+            do {
+                try await self.storage.savePendingSession(session, for: did)
+                LogManager.logError(
+                    "Refreshed session could not be saved atomically for DID: \(LogManager.logDID(did)); wrote pending key and holding in memory"
+                )
+            } catch {
+                LogManager.logError(
+                    "CRITICAL: refreshed session for DID: \(LogManager.logDID(did)) could not be persisted at all; holding in memory only. Error: \(error)"
+                )
+            }
+        }
+        if #available(macOS 27, iOS 27, tvOS 27, watchOS 27, visionOS 27, *) {
+            await withTaskCancellationShield {
+                await runPersist()
+            }
+        } else {
+            await runPersist()
         }
     }
 }

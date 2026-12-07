@@ -2,11 +2,11 @@ import Foundation
 
 /// Lossless metadata removal for JPEG, PNG, WebP and GIF.
 ///
-/// Each function walks the container, copies the parts a decoder needs and
-/// leaves out the parts that describe the photographer, the camera or the
-/// place. Compressed image data is never decoded or re-encoded, so the pixels
-/// of the result are bit-for-bit those of the input. The code is plain Swift
-/// and runs on every platform.
+/// Each function walks the container directly over a borrowed `Span<UInt8>`, copies
+/// only the byte ranges a decoder needs straight into a `Data` buffer, and leaves out
+/// the parts that describe the photographer, the camera or the place. Compressed image
+/// data is never decoded or re-encoded, so the pixels of the result are bit-for-bit
+/// those of the input. The code is plain Swift and runs on every platform.
 ///
 /// The functions are strict about framing: anything they cannot walk to its
 /// end throws ``ImageMetadataStrippingError/malformedImage`` rather than being
@@ -17,24 +17,29 @@ enum ImageContainerSurgery {
         case jpeg, png, webp, gif
     }
 
-    /// Recognises a container from its leading bytes.
-    static func sniff(_ bytes: [UInt8]) -> Container? {
+    /// Recognises a container from its leading bytes without copying `Data`.
+    static func sniff(_ bytes: Span<UInt8>) -> Container? {
         if bytes.count >= 3, bytes[0] == 0xFF, bytes[1] == 0xD8, bytes[2] == 0xFF {
             return .jpeg
         }
-        if bytes.count >= 8, bytes[0 ..< 8].elementsEqual(pngSignature) {
+        if bytes.count >= 8, matchesBytes(bytes, at: 0, pngSignature) {
             return .png
         }
-        if bytes.count >= 12, bytes[0 ..< 4].elementsEqual(ascii("RIFF")), bytes[8 ..< 12].elementsEqual(ascii("WEBP")) {
+        if bytes.count >= 12,
+           readBE32(bytes, at: 0) == 0x5249_4646, // "RIFF"
+           readBE32(bytes, at: 8) == 0x5745_4250  // "WEBP"
+        {
             return .webp
         }
-        if bytes.count >= 6, bytes[0 ..< 6].elementsEqual(ascii("GIF87a")) || bytes[0 ..< 6].elementsEqual(ascii("GIF89a")) {
+        if bytes.count >= 6,
+           matchesLiteral(bytes, at: 0, "GIF87a") || matchesLiteral(bytes, at: 0, "GIF89a")
+        {
             return .gif
         }
         return nil
     }
 
-    static func strip(_ bytes: [UInt8], as container: Container) throws -> [UInt8] {
+    static func strip(_ bytes: Span<UInt8>, as container: Container) throws -> Data {
         switch container {
         case .jpeg: return try stripJPEG(bytes)
         case .png: return try stripPNG(bytes)
@@ -45,12 +50,62 @@ enum ImageContainerSurgery {
 
     private static let malformed = ImageMetadataStrippingError.malformedImage
 
-    private static func ascii(_ string: StaticString) -> [UInt8] {
-        string.withUTF8Buffer { Array($0) }
+    @inline(__always)
+    private static func matchesLiteral(_ bytes: Span<UInt8>, at offset: Int, _ literal: StaticString) -> Bool {
+        let len = literal.utf8CodeUnitCount
+        guard offset >= 0, len <= bytes.count - offset else { return false }
+        let ptr = literal.utf8Start
+        for i in 0 ..< len where bytes[offset + i] != ptr[i] {
+            return false
+        }
+        return true
     }
 
-    private static func hasPrefix(_ bytes: ArraySlice<UInt8>, _ prefix: [UInt8]) -> Bool {
-        bytes.count >= prefix.count && bytes.prefix(prefix.count).elementsEqual(prefix)
+    @inline(__always)
+    private static func matchesBytes(_ bytes: Span<UInt8>, at offset: Int, _ pattern: [UInt8]) -> Bool {
+        guard offset >= 0, pattern.count <= bytes.count - offset else { return false }
+        for i in 0 ..< pattern.count where bytes[offset + i] != pattern[i] {
+            return false
+        }
+        return true
+    }
+
+    @inline(__always)
+    private static func readBE32(_ bytes: Span<UInt8>, at offset: Int) -> UInt32 {
+        (UInt32(bytes[offset]) << 24)
+            | (UInt32(bytes[offset + 1]) << 16)
+            | (UInt32(bytes[offset + 2]) << 8)
+            | UInt32(bytes[offset + 3])
+    }
+
+    @inline(__always)
+    private static func readLE32(_ bytes: Span<UInt8>, at offset: Int) -> Int {
+        Int(bytes[offset])
+            | (Int(bytes[offset + 1]) << 8)
+            | (Int(bytes[offset + 2]) << 16)
+            | (Int(bytes[offset + 3]) << 24)
+    }
+
+    @inline(__always)
+    private static func appendSpan(_ bytes: Span<UInt8>, range: Range<Int>, to out: inout Data) {
+        guard !range.isEmpty else { return }
+        bytes.extracting(range).withUnsafeBufferPointer { buf in
+            if let base = buf.baseAddress {
+                out.append(base, count: buf.count)
+            }
+        }
+    }
+
+    @inline(__always)
+    private static func appendBE32(_ value: UInt32, to out: inout Data) {
+        var b = value.bigEndian
+        withUnsafeBytes(of: &b) { out.append(contentsOf: $0) }
+    }
+
+    @inline(__always)
+    private static func appendLE32(_ value: Int, to out: inout Data) {
+        var b = UInt32(truncatingIfNeeded: value).littleEndian
+        withUnsafeBytes(of: &b) { out.append(contentsOf: $0) }
     }
 
     // MARK: - Orientation
@@ -60,8 +115,7 @@ enum ImageContainerSurgery {
     ///
     /// Orientation is the one piece of EXIF a viewer needs: without it a photo
     /// taken in portrait would be displayed on its side.
-    static func displayOrientation(inTIFF tiff: ArraySlice<UInt8>) -> UInt16? {
-        let bytes = Array(tiff)
+    static func displayOrientation(inTIFF bytes: Span<UInt8>) -> UInt16? {
         guard bytes.count >= 8 else { return nil }
         let littleEndian: Bool
         if bytes[0] == 0x49, bytes[1] == 0x49 {
@@ -71,23 +125,27 @@ enum ImageContainerSurgery {
         } else {
             return nil
         }
+        @inline(__always)
         func u16(_ offset: Int) -> Int? {
             guard offset >= 0, offset + 2 <= bytes.count else { return nil }
             let (first, second) = (Int(bytes[offset]), Int(bytes[offset + 1]))
-            return littleEndian ? first | second << 8 : first << 8 | second
+            return littleEndian ? first | (second << 8) : (first << 8) | second
         }
+        @inline(__always)
         func u32(_ offset: Int) -> Int? {
             guard let low = u16(littleEndian ? offset : offset + 2),
                   let high = u16(littleEndian ? offset + 2 : offset)
             else { return nil }
-            return high << 16 | low
+            return (high << 16) | low
         }
         guard u16(2) == 42, let directory = u32(4), let entryCount = u16(directory) else { return nil }
         for entry in 0 ..< entryCount {
             let offset = directory + 2 + entry * 12
             guard let tag = u16(offset) else { return nil }
             guard tag == 0x0112 else { continue }
-            guard u16(offset + 2) == 3, u32(offset + 4) == 1, let value = u16(offset + 8), (2 ... 8).contains(value) else {
+            guard u16(offset + 2) == 3, u32(offset + 4) == 1,
+                  let value = u16(offset + 8), (2 ... 8).contains(value)
+            else {
                 return nil
             }
             return UInt16(value)
@@ -96,51 +154,31 @@ enum ImageContainerSurgery {
     }
 
     /// A TIFF block holding nothing but an Orientation entry (26 bytes, big-endian).
-    static func orientationOnlyTIFF(_ orientation: UInt16) -> [UInt8] {
+    private static func appendOrientationOnlyTIFF(_ orientation: UInt16, to out: inout Data) {
         let high = UInt8(truncatingIfNeeded: orientation >> 8)
         let low = UInt8(truncatingIfNeeded: orientation)
-        var tiff: [UInt8] = [0x4D, 0x4D, 0x00, 0x2A, 0x00, 0x00, 0x00, 0x08] // "MM", 42, first IFD at 8
-        tiff += [0x00, 0x01] as [UInt8] // one entry
-        tiff += [0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, high, low, 0x00, 0x00] as [UInt8] // Orientation, SHORT, count 1
-        tiff += [0x00, 0x00, 0x00, 0x00] as [UInt8] // no next IFD
-        return tiff
-    }
-
-    /// The four bytes of `value`, most significant first.
-    private static func bigEndian32(_ value: UInt32) -> [UInt8] {
-        var bytes: [UInt8] = []
-        for shift in [24, 16, 8, 0] as [UInt32] {
-            bytes.append(UInt8(truncatingIfNeeded: value >> shift))
-        }
-        return bytes
-    }
-
-    /// The four bytes of `value`, least significant first.
-    private static func littleEndian32(_ value: Int) -> [UInt8] {
-        var bytes: [UInt8] = []
-        for shift in [0, 8, 16, 24] {
-            bytes.append(UInt8(truncatingIfNeeded: value >> shift))
-        }
-        return bytes
+        let tiff: [UInt8] = [
+            0x4D, 0x4D, 0x00, 0x2A, 0x00, 0x00, 0x00, 0x08, // "MM", 42, first IFD at 8
+            0x00, 0x01, // one entry
+            0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, high, low, 0x00, 0x00, // Orientation, SHORT, count 1
+            0x00, 0x00, 0x00, 0x00, // no next IFD
+        ]
+        out.append(contentsOf: tiff)
     }
 
     private static let exifHeader: [UInt8] = [0x45, 0x78, 0x69, 0x66, 0x00, 0x00] // "Exif\0\0"
+    private static let jfifPrefix: [UInt8] = [0x4A, 0x46, 0x49, 0x46, 0x00] // "JFIF\0"
+    private static let iccPrefix: [UInt8] = [0x49, 0x43, 0x43, 0x5F, 0x50, 0x52, 0x4F, 0x46, 0x49, 0x4C, 0x45, 0x00] // "ICC_PROFILE\0"
+    private static let adobePrefix: [UInt8] = [0x41, 0x64, 0x6F, 0x62, 0x65] // "Adobe"
 
     // MARK: - JPEG
 
     /// Removes metadata segments from a JPEG.
-    ///
-    /// Kept: the JFIF header (without its thumbnail), ICC profile segments,
-    /// the Adobe colour-transform marker, and every table, frame and scan.
-    /// Dropped: EXIF, XMP, IPTC/Photoshop, comments, every other application
-    /// segment, and anything after the end-of-image marker (appended previews
-    /// and secondary images carry their own metadata). If the EXIF block
-    /// rotates or mirrors the image, it is replaced by one that holds only
-    /// that orientation.
-    static func stripJPEG(_ bytes: [UInt8]) throws -> [UInt8] {
+    static func stripJPEG(_ bytes: Span<UInt8>) throws -> Data {
         guard bytes.count >= 4, bytes[0] == 0xFF, bytes[1] == 0xD8 else { throw malformed }
-        var output: [UInt8] = [0xFF, 0xD8]
-        output.reserveCapacity(bytes.count)
+        var output = Data(capacity: bytes.count)
+        output.append(0xFF)
+        output.append(0xD8)
         var index = 2
         var sawScan = false
         var keptOrientation = false
@@ -155,31 +193,26 @@ enum ImageContainerSurgery {
             switch marker {
             case 0xD9: // end of image
                 guard sawScan else { throw malformed }
-                output += [0xFF, 0xD9]
+                output.append(0xFF)
+                output.append(0xD9)
                 return output
             case 0x00, 0xD8: // a stuffed byte or a second start marker outside a scan
                 throw malformed
             case 0x01, 0xD0 ... 0xD7: // markers without a payload
-                output += [0xFF, marker]
+                output.append(0xFF)
+                output.append(marker)
                 continue
             default:
                 break
             }
 
             guard index + 2 <= bytes.count else { throw malformed }
-            let length = Int(bytes[index]) << 8 | Int(bytes[index + 1])
+            let length = (Int(bytes[index]) << 8) | Int(bytes[index + 1])
             guard length >= 2, index + length <= bytes.count else { throw malformed }
-            let payload = bytes[(index + 2) ..< (index + length)]
+            let payloadRange = (index + 2) ..< (index + length)
             index += length
 
-            if let kept = keptJPEGSegment(marker, payload, keptOrientation: &keptOrientation) {
-                let segmentLength: Int = kept.count + 2
-                output.append(0xFF)
-                output.append(marker)
-                output.append(UInt8(truncatingIfNeeded: segmentLength >> 8))
-                output.append(UInt8(truncatingIfNeeded: segmentLength))
-                output += kept
-            }
+            writeKeptJPEGSegment(marker, bytes: bytes, payloadRange: payloadRange, keptOrientation: &keptOrientation, to: &output)
 
             guard marker == 0xDA else { continue }
             // Entropy-coded data follows a scan header and runs to the next real marker.
@@ -201,41 +234,71 @@ enum ImageContainerSurgery {
                     break
                 }
             }
-            output += bytes[scanStart ..< index]
+            appendSpan(bytes, range: scanStart ..< index, to: &output)
         }
     }
 
-    /// The payload to write for a JPEG segment, or `nil` to drop the segment.
-    private static func keptJPEGSegment(
+    private static func writeKeptJPEGSegment(
         _ marker: UInt8,
-        _ payload: ArraySlice<UInt8>,
-        keptOrientation: inout Bool
-    ) -> [UInt8]? {
+        bytes: Span<UInt8>,
+        payloadRange: Range<Int>,
+        keptOrientation: inout Bool,
+        to output: inout Data
+    ) {
+        let payloadStart = payloadRange.lowerBound
+        let payloadCount = payloadRange.count
         switch marker {
         case 0xE0:
-            // JFIF: version, density and thumbnail size. Written back without the
-            // thumbnail, which can show a picture as it was before cropping.
-            guard hasPrefix(payload, ascii("JFIF\0")), payload.count >= 14 else { return nil }
-            var header = Array(payload.prefix(12))
-            header.append(0)
-            header.append(0)
-            return header
+            // JFIF: version, density and thumbnail size. Written back without the thumbnail.
+            guard payloadCount >= 14, matchesBytes(bytes, at: payloadStart, jfifPrefix) else { return }
+            let segmentLength = 14 + 2
+            output.append(0xFF)
+            output.append(marker)
+            output.append(UInt8(truncatingIfNeeded: segmentLength >> 8))
+            output.append(UInt8(truncatingIfNeeded: segmentLength))
+            appendSpan(bytes, range: payloadStart ..< (payloadStart + 12), to: &output)
+            output.append(0)
+            output.append(0)
         case 0xE1:
-            guard hasPrefix(payload, exifHeader), !keptOrientation,
-                  let orientation = displayOrientation(inTIFF: payload.dropFirst(exifHeader.count))
-            else { return nil }
+            guard !keptOrientation,
+                  payloadCount >= exifHeader.count,
+                  matchesBytes(bytes, at: payloadStart, exifHeader)
+            else { return }
+            let tiffSpan = bytes.extracting((payloadStart + exifHeader.count) ..< payloadRange.upperBound)
+            guard let orientation = displayOrientation(inTIFF: tiffSpan) else { return }
             keptOrientation = true
-            var exif: [UInt8] = exifHeader
-            exif += orientationOnlyTIFF(orientation)
-            return exif
+            let segmentLength = exifHeader.count + 26 + 2
+            output.append(0xFF)
+            output.append(marker)
+            output.append(UInt8(truncatingIfNeeded: segmentLength >> 8))
+            output.append(UInt8(truncatingIfNeeded: segmentLength))
+            output.append(contentsOf: exifHeader)
+            appendOrientationOnlyTIFF(orientation, to: &output)
         case 0xE2:
-            return hasPrefix(payload, ascii("ICC_PROFILE\0")) ? Array(payload) : nil
+            guard payloadCount >= iccPrefix.count, matchesBytes(bytes, at: payloadStart, iccPrefix) else { return }
+            let segmentLength = payloadCount + 2
+            output.append(0xFF)
+            output.append(marker)
+            output.append(UInt8(truncatingIfNeeded: segmentLength >> 8))
+            output.append(UInt8(truncatingIfNeeded: segmentLength))
+            appendSpan(bytes, range: payloadRange, to: &output)
         case 0xEE:
-            return hasPrefix(payload, ascii("Adobe")) ? Array(payload) : nil
+            guard payloadCount >= adobePrefix.count, matchesBytes(bytes, at: payloadStart, adobePrefix) else { return }
+            let segmentLength = payloadCount + 2
+            output.append(0xFF)
+            output.append(marker)
+            output.append(UInt8(truncatingIfNeeded: segmentLength >> 8))
+            output.append(UInt8(truncatingIfNeeded: segmentLength))
+            appendSpan(bytes, range: payloadRange, to: &output)
         case 0xE3 ... 0xED, 0xEF, 0xFE: // other application segments, comments
-            return nil
+            return
         default: // tables, frame headers, scan headers, restart interval
-            return Array(payload)
+            let segmentLength = payloadCount + 2
+            output.append(0xFF)
+            output.append(marker)
+            output.append(UInt8(truncatingIfNeeded: segmentLength >> 8))
+            output.append(UInt8(truncatingIfNeeded: segmentLength))
+            appendSpan(bytes, range: payloadRange, to: &output)
         }
     }
 
@@ -243,61 +306,82 @@ enum ImageContainerSurgery {
 
     private static let pngSignature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
 
-    /// Ancillary chunks that affect how the image is drawn or animated.
-    private static let pngRenderingChunks: Set<String> = [
-        "tRNS", "gAMA", "cHRM", "sRGB", "iCCP", "sBIT", "bKGD", "pHYs", "sPLT", "hIST",
-        "cICP", "mDCV", "cLLI", "acTL", "fcTL", "fdAT",
-    ]
+    private static let fourCC_IHDR: UInt32 = 0x4948_4452
+    private static let fourCC_IEND: UInt32 = 0x4945_4E44
+    private static let fourCC_eXIf: UInt32 = 0x6558_4966
+
+    /// Ancillary chunks that affect how the image is drawn or animated (big-endian FourCC).
+    @inline(__always)
+    private static func isPNGRenderingChunk(_ fourCC: UInt32) -> Bool {
+        switch fourCC {
+        case 0x7452_4E53, // tRNS
+             0x6741_4D41, // gAMA
+             0x6348_524D, // cHRM
+             0x7352_4742, // sRGB
+             0x6943_4350, // iCCP
+             0x7342_4954, // sBIT
+             0x624B_4744, // bKGD
+             0x7048_5973, // pHYs
+             0x7350_4C54, // sPLT
+             0x6849_5354, // hIST
+             0x6349_4350, // cICP
+             0x6D44_4356, // mDCV
+             0x634C_4C49, // cLLI
+             0x6163_544C, // acTL
+             0x6663_544C, // fcTL
+             0x6664_4154: // fdAT
+            return true
+        default:
+            return false
+        }
+    }
 
     /// Removes metadata chunks from a PNG.
-    ///
-    /// Kept: every critical chunk (`IHDR`, `PLTE`, `IDAT`, `IEND` and any other
-    /// chunk a decoder must understand) and the ancillary chunks that affect
-    /// rendering: transparency, colour management, pixel density and
-    /// animation. Dropped: `eXIf`, `tEXt`, `zTXt`, `iTXt`, `tIME`, every other
-    /// ancillary chunk, and anything after `IEND`. If the `eXIf` chunk rotates
-    /// or mirrors the image, it is replaced by one that holds only that
-    /// orientation. Kept chunks are copied with their original checksums.
-    static func stripPNG(_ bytes: [UInt8]) throws -> [UInt8] {
-        guard bytes.count >= 8, bytes[0 ..< 8].elementsEqual(pngSignature) else { throw malformed }
-        var output = pngSignature
-        output.reserveCapacity(bytes.count)
+    static func stripPNG(_ bytes: Span<UInt8>) throws -> Data {
+        guard bytes.count >= 8, matchesBytes(bytes, at: 0, pngSignature) else { throw malformed }
+        var output = Data(capacity: bytes.count)
+        output.append(contentsOf: pngSignature)
         var index = 8
         var isFirst = true
         var keptOrientation = false
 
         while true {
             guard index + 12 <= bytes.count else { throw malformed }
-            var length = 0
-            for offset in 0 ..< 4 {
-                length = length << 8 | Int(bytes[index + offset])
-            }
+            let length = Int(readBE32(bytes, at: index))
             guard length <= bytes.count - index - 12 else { throw malformed }
-            let typeBytes = bytes[(index + 4) ..< (index + 8)]
-            guard typeBytes.allSatisfy({ (0x41 ... 0x5A).contains($0) || (0x61 ... 0x7A).contains($0) }) else { throw malformed }
-            let type = String(decoding: typeBytes, as: UTF8.self)
+            for offset in 4 ..< 8 {
+                let b = bytes[index + offset]
+                guard (b >= 0x41 && b <= 0x5A) || (b >= 0x61 && b <= 0x7A) else { throw malformed }
+            }
+            let fourCC = readBE32(bytes, at: index + 4)
             let dataRange = (index + 8) ..< (index + 8 + length)
             let chunkRange = index ..< (index + 12 + length)
             index = chunkRange.upperBound
 
             if isFirst {
-                guard type == "IHDR", length == 13 else { throw malformed }
+                guard fourCC == fourCC_IHDR, length == 13 else { throw malformed }
                 isFirst = false
             }
 
-            let isCritical = typeBytes[typeBytes.startIndex] & 0x20 == 0
-            if isCritical || pngRenderingChunks.contains(type) {
-                output += bytes[chunkRange]
-            } else if type == "eXIf", !keptOrientation, let orientation = displayOrientation(inTIFF: bytes[dataRange]) {
+            let isCritical = (bytes[chunkRange.lowerBound + 4] & 0x20) == 0
+            if isCritical || isPNGRenderingChunk(fourCC) {
+                appendSpan(bytes, range: chunkRange, to: &output)
+            } else if fourCC == fourCC_eXIf, !keptOrientation,
+                      let orientation = displayOrientation(inTIFF: bytes.extracting(dataRange))
+            {
                 keptOrientation = true
-                var typeAndData = Array(typeBytes)
-                typeAndData += orientationOnlyTIFF(orientation)
-                output += bigEndian32(UInt32(typeAndData.count - 4))
-                output += typeAndData
-                output += bigEndian32(crc32(typeAndData))
+                var typeAndData = Data(capacity: 30)
+                appendBE32(fourCC_eXIf, to: &typeAndData)
+                appendOrientationOnlyTIFF(orientation, to: &typeAndData)
+                appendBE32(26, to: &output)
+                output.append(typeAndData)
+                let checksum = typeAndData.withUnsafeBytes { raw in
+                    crc32(Span<UInt8>(_unsafeElements: raw.bindMemory(to: UInt8.self)))
+                }
+                appendBE32(checksum, to: &output)
             }
 
-            if type == "IEND" {
+            if fourCC == fourCC_IEND {
                 return output
             }
         }
@@ -312,117 +396,138 @@ enum ImageContainerSurgery {
     }
 
     /// CRC-32 (ISO 3309), as PNG chunks use it.
-    static func crc32(_ bytes: [UInt8]) -> UInt32 {
+    static func crc32(_ bytes: Span<UInt8>) -> UInt32 {
         var crc: UInt32 = 0xFFFF_FFFF
-        for byte in bytes {
-            crc = crcTable[Int((crc ^ UInt32(byte)) & 0xFF)] ^ (crc >> 8)
+        for idx in bytes.indices {
+            crc = crcTable[Int((crc ^ UInt32(bytes[idx])) & 0xFF)] ^ (crc >> 8)
         }
         return crc ^ 0xFFFF_FFFF
     }
 
     // MARK: - WebP
 
-    /// Chunks of a WebP file that carry image data or say how to draw it.
-    private static let webpRenderingChunks: Set<String> = ["VP8X", "VP8 ", "VP8L", "ALPH", "ICCP", "ANIM", "ANMF"]
+    private static let fourCC_VP8X: UInt32 = 0x5650_3858
+    private static let fourCC_VP8_: UInt32 = 0x5650_3820
+    private static let fourCC_VP8L: UInt32 = 0x5650_384C
+    private static let fourCC_ALPH: UInt32 = 0x414C_5048
+    private static let fourCC_ICCP: UInt32 = 0x4943_4350
+    private static let fourCC_ANIM: UInt32 = 0x414E_494D
+    private static let fourCC_ANMF: UInt32 = 0x414E_4D46
+    private static let fourCC_EXIF: UInt32 = 0x4558_4946
 
-    /// Removes metadata chunks from a WebP (RIFF) file.
-    ///
-    /// Kept: the bitstream (`VP8 `, `VP8L`, `ALPH`), the ICC profile, and the
-    /// animation chunks. Dropped: `EXIF`, `XMP ` and any chunk that is not part
-    /// of the format, plus bytes after the RIFF payload. The EXIF and XMP bits
-    /// of the `VP8X` header are cleared and the RIFF size is rewritten. If the
-    /// EXIF chunk rotates or mirrors the image, it is replaced by one that
-    /// holds only that orientation.
-    static func stripWebP(_ bytes: [UInt8]) throws -> [UInt8] {
-        guard bytes.count >= 12, bytes[0 ..< 4].elementsEqual(ascii("RIFF")), bytes[8 ..< 12].elementsEqual(ascii("WEBP")) else {
+    @inline(__always)
+    private static func isWebPRenderingChunk(_ fourCC: UInt32) -> Bool {
+        switch fourCC {
+        case fourCC_VP8X, fourCC_VP8_, fourCC_VP8L, fourCC_ALPH, fourCC_ICCP, fourCC_ANIM, fourCC_ANMF:
+            return true
+        default:
+            return false
+        }
+    }
+
+    private enum WebPChunkPayload {
+        case spanRange(Range<Int>)
+        case orientationTIFF(UInt16)
+    }
+
+    /// Removes metadata chunks from a WebP (RIFF) file without copying chunk payloads twice.
+    static func stripWebP(_ bytes: Span<UInt8>) throws -> Data {
+        guard bytes.count >= 12,
+              readBE32(bytes, at: 0) == 0x5249_4646, // "RIFF"
+              readBE32(bytes, at: 8) == 0x5745_4250  // "WEBP"
+        else {
             throw malformed
         }
-        func le32(_ offset: Int) -> Int {
-            var value = 0
-            for position in (0 ..< 4).reversed() {
-                value = value << 8 | Int(bytes[offset + position])
-            }
-            return value
-        }
-        let riffSize = le32(4)
+        let riffSize = readLE32(bytes, at: 4)
         guard riffSize >= 4, riffSize <= bytes.count - 8 else { throw malformed }
         let end = 8 + riffSize
 
-        var chunks: [(fourCC: [UInt8], payload: [UInt8])] = []
+        var chunks: [(fourCC: UInt32, payload: WebPChunkPayload)] = []
         var hasImage = false
         var hasExtendedHeader = false
         var keptOrientation = false
         var index = 12
+        var bodySize = 4 // "WEBP"
+
         while index < end {
             guard index + 8 <= end else { throw malformed }
-            let fourCC = Array(bytes[index ..< index + 4])
-            let size = le32(index + 4)
-            guard size <= end - index - 8 else { throw malformed }
-            let payload = bytes[(index + 8) ..< (index + 8 + size)]
-            index += 8 + size + size % 2
+            let fourCC = readBE32(bytes, at: index)
+            let size = readLE32(bytes, at: index + 4)
+            guard size >= 0, size <= end - index - 8 else { throw malformed }
+            let payloadRange = (index + 8) ..< (index + 8 + size)
+            index += 8 + size + (size & 1)
 
-            let name = String(decoding: fourCC, as: UTF8.self)
-            if webpRenderingChunks.contains(name) {
-                if name == "VP8X" {
+            if isWebPRenderingChunk(fourCC) {
+                if fourCC == fourCC_VP8X {
                     guard size >= 10, chunks.isEmpty else { throw malformed }
                     hasExtendedHeader = true
-                } else if name == "VP8 " || name == "VP8L" || name == "ANMF" {
+                } else if fourCC == fourCC_VP8_ || fourCC == fourCC_VP8L || fourCC == fourCC_ANMF {
                     hasImage = true
                 }
-                chunks.append((fourCC, Array(payload)))
-            } else if name == "EXIF", hasExtendedHeader, !keptOrientation {
+                chunks.append((fourCC, .spanRange(payloadRange)))
+                bodySize += 8 + size + (size & 1)
+            } else if fourCC == fourCC_EXIF, hasExtendedHeader, !keptOrientation {
                 // Some writers prefix the TIFF block with the JPEG "Exif\0\0" header.
-                let tiff = hasPrefix(payload, exifHeader) ? payload.dropFirst(exifHeader.count) : payload
-                if let orientation = displayOrientation(inTIFF: tiff) {
+                let tiffStart = matchesBytes(bytes, at: payloadRange.lowerBound, exifHeader)
+                    ? payloadRange.lowerBound + exifHeader.count
+                    : payloadRange.lowerBound
+                let tiffSpan = bytes.extracting(tiffStart ..< payloadRange.upperBound)
+                if let orientation = displayOrientation(inTIFF: tiffSpan) {
                     keptOrientation = true
-                    chunks.append((fourCC, orientationOnlyTIFF(orientation)))
+                    chunks.append((fourCC, .orientationTIFF(orientation)))
+                    bodySize += 8 + 26
                 }
             }
         }
         guard hasImage else { throw malformed }
 
-        if hasExtendedHeader {
-            // Bit 0x08 announces an EXIF chunk, 0x04 an XMP chunk.
-            chunks[0].payload[0] &= ~0x04
-            if !keptOrientation {
-                chunks[0].payload[0] &= ~0x08
-            }
-        }
+        var output = Data(capacity: 8 + bodySize)
+        appendBE32(0x5249_4646, to: &output) // "RIFF"
+        appendLE32(bodySize, to: &output)
+        appendBE32(0x5745_4250, to: &output) // "WEBP"
 
-        var body: [UInt8] = ascii("WEBP")
-        body.reserveCapacity(riffSize)
-        for chunk in chunks {
-            let size = chunk.payload.count
-            body += chunk.fourCC
-            body += littleEndian32(size)
-            body += chunk.payload
-            if size % 2 == 1 {
-                body.append(0)
+        for (chunkIndex, chunk) in chunks.enumerated() {
+            appendBE32(chunk.fourCC, to: &output)
+            switch chunk.payload {
+            case let .spanRange(range):
+                let size = range.count
+                appendLE32(size, to: &output)
+                if hasExtendedHeader && chunkIndex == 0 {
+                    // Clear XMP (0x04) and, if no orientation was kept, EXIF (0x08).
+                    var flags = bytes[range.lowerBound] & ~0x04
+                    if !keptOrientation {
+                        flags &= ~0x08
+                    }
+                    output.append(flags)
+                    appendSpan(bytes, range: (range.lowerBound + 1) ..< range.upperBound, to: &output)
+                } else {
+                    appendSpan(bytes, range: range, to: &output)
+                }
+                if (size & 1) == 1 {
+                    output.append(0)
+                }
+            case let .orientationTIFF(orientation):
+                appendLE32(26, to: &output)
+                appendOrientationOnlyTIFF(orientation, to: &output)
             }
         }
-        var output: [UInt8] = ascii("RIFF")
-        output += littleEndian32(body.count)
-        output += body
         return output
     }
 
     // MARK: - GIF
 
-    /// Application extensions that affect playback or colour, by identifier and authentication code.
-    private static let gifRenderingApplications: [[UInt8]] = [
-        ascii("NETSCAPE2.0"), // loop count
-        ascii("ANIMEXTS1.0"), // loop count, alternative form
-        ascii("ICCRGBG1012"), // ICC profile
-    ]
+    /// Application extensions that affect playback or colour (11 bytes each).
+    @inline(__always)
+    private static func isGIFRenderingApplication(_ bytes: Span<UInt8>, at offset: Int) -> Bool {
+        matchesLiteral(bytes, at: offset, "NETSCAPE2.0")
+            || matchesLiteral(bytes, at: offset, "ANIMEXTS1.0")
+            || matchesLiteral(bytes, at: offset, "ICCRGBG1012")
+    }
 
     /// Removes metadata blocks from a GIF.
-    ///
-    /// Kept: the header and colour tables, every frame with its graphic
-    /// control block, plain-text blocks, and the application blocks that set
-    /// the loop count or carry an ICC profile. Dropped: comment blocks, XMP
-    /// and every other application block, and anything after the trailer.
-    static func stripGIF(_ bytes: [UInt8]) throws -> [UInt8] {
+    static func stripGIF(_ bytes: Span<UInt8>) throws -> Data {
         guard bytes.count >= 13, sniff(bytes) == .gif else { throw malformed }
+        @inline(__always)
         func colorTableSize(_ packed: UInt8) -> Int {
             packed & 0x80 == 0 ? 0 : 3 << (Int(packed & 0x07) + 1)
         }
@@ -443,8 +548,8 @@ enum ImageContainerSurgery {
 
         var index = 13 + colorTableSize(bytes[10])
         guard index <= bytes.count else { throw malformed }
-        var output = Array(bytes[..<index])
-        output.reserveCapacity(bytes.count)
+        var output = Data(capacity: bytes.count)
+        appendSpan(bytes, range: 0 ..< index, to: &output)
 
         while true {
             guard index < bytes.count else { throw malformed } // no trailer
@@ -457,7 +562,7 @@ enum ImageContainerSurgery {
                 let dataStart = index + 10 + colorTableSize(bytes[index + 9]) + 1
                 guard dataStart <= bytes.count else { throw malformed }
                 let blockEnd = try endOfSubBlocks(dataStart)
-                output += bytes[index ..< blockEnd]
+                appendSpan(bytes, range: index ..< blockEnd, to: &output)
                 index = blockEnd
             case 0x21: // extension
                 guard index + 2 < bytes.count else { throw malformed }
@@ -468,15 +573,13 @@ enum ImageContainerSurgery {
                 case 0xF9, 0x01: // graphic control, plain text
                     keep = true
                 case 0xFF: // application: an 11-byte identifier in the first sub-block
-                    let identifier = bytes[index + 2] == 11 && index + 14 <= bytes.count
-                        ? Array(bytes[(index + 3) ..< (index + 14)])
-                        : []
-                    keep = gifRenderingApplications.contains(identifier)
+                    keep = bytes[index + 2] == 11 && index + 14 <= bytes.count
+                        && isGIFRenderingApplication(bytes, at: index + 3)
                 default: // comments and anything unknown
                     keep = false
                 }
                 if keep {
-                    output += bytes[index ..< blockEnd]
+                    appendSpan(bytes, range: index ..< blockEnd, to: &output)
                 }
                 index = blockEnd
             default:

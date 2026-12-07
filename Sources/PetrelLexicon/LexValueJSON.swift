@@ -23,13 +23,27 @@ public extension LexValue {
     ///   - options: Parser limits and CID policy.
     /// - Throws: ``LexValueError``.
     init(json: Data, options: ParseOptions = .standard) throws {
-        var parser = LexJSONParser(bytes: [UInt8](json), options: options)
-        self = try parser.parseDocument()
+        self = try json.withUnsafeBytes { raw in
+            try LexValue(json: RawSpan(_unsafeBytes: raw), options: options)
+        }
+    }
+
+    /// Zero-copy `RawSpan` overload of ``init(json:options:)``.
+    init(json bytes: RawSpan, options: ParseOptions = .standard) throws {
+        self = try bytes.withUnsafeBytes { raw in
+            let span = Span<UInt8>(_unsafeElements: raw.bindMemory(to: UInt8.self))
+            var parser = LexJSONParser(options: options)
+            return try parser.parseDocument(in: span)
+        }
     }
 
     /// Parses a JSON string. See ``init(json:options:)``.
     init(jsonString: String, options: ParseOptions = .standard) throws {
-        try self.init(json: Data(jsonString.utf8), options: options)
+        var utf8 = jsonString
+        self = try utf8.withUTF8 { buf in
+            var parser = LexJSONParser(options: options)
+            return try parser.parseDocument(in: Span(_unsafeElements: buf))
+        }
     }
 
     /// Parses JSON that must be an object at the top level, which is what the
@@ -66,18 +80,17 @@ public extension LexValue {
 /// used here: it loses the integer/float distinction the data model depends
 /// on, silently keeps the last of two duplicate keys, and bridges numbers and
 /// booleans differently on Darwin and Linux.
-struct LexJSONParser {
-    let bytes: [UInt8]
+struct LexJSONParser: ~Copyable, ~Sendable {
     let options: LexValue.ParseOptions
     var index = 0
 
-    mutating func parseDocument() throws -> LexValue {
+    mutating func parseDocument(in bytes: Span<UInt8>) throws -> LexValue {
         if bytes.count >= 3, bytes[0] == 0xEF, bytes[1] == 0xBB, bytes[2] == 0xBF {
             index = 3
         }
-        skipWhitespace()
-        let value = try parseValue(path: "", depth: 0)
-        skipWhitespace()
+        skipWhitespace(in: bytes)
+        let value = try parseValue(in: bytes, path: "", depth: 0)
+        skipWhitespace(in: bytes)
         guard index == bytes.count else {
             throw malformed("unexpected trailing content at byte \(index)", path: "")
         }
@@ -88,7 +101,8 @@ struct LexJSONParser {
         LexValueError(.malformedJSON, path: path, message)
     }
 
-    private mutating func skipWhitespace() {
+    @inline(__always)
+    private mutating func skipWhitespace(in bytes: Span<UInt8>) {
         while index < bytes.count {
             switch bytes[index] {
             case 0x20, 0x09, 0x0A, 0x0D:
@@ -99,56 +113,61 @@ struct LexJSONParser {
         }
     }
 
-    private mutating func parseValue(path: String, depth: Int) throws -> LexValue {
+    private mutating func parseValue(in bytes: Span<UInt8>, path: String, depth: Int) throws -> LexValue {
         guard index < bytes.count else {
             throw malformed("unexpected end of input", path: path)
         }
         switch bytes[index] {
         case UInt8(ascii: "{"):
-            return try parseObject(path: path, depth: depth)
+            return try parseObject(in: bytes, path: path, depth: depth)
         case UInt8(ascii: "["):
-            return try parseArray(path: path, depth: depth)
+            return try parseArray(in: bytes, path: path, depth: depth)
         case UInt8(ascii: "\""):
-            return try .string(parseString(path: path))
+            return try .string(parseString(in: bytes, path: path))
         case UInt8(ascii: "t"):
-            try expectLiteral("true", path: path)
+            try expectLiteral("true", in: bytes, path: path)
             return .boolean(true)
         case UInt8(ascii: "f"):
-            try expectLiteral("false", path: path)
+            try expectLiteral("false", in: bytes, path: path)
             return .boolean(false)
         case UInt8(ascii: "n"):
-            try expectLiteral("null", path: path)
+            try expectLiteral("null", in: bytes, path: path)
             return .null
         case UInt8(ascii: "-"), UInt8(ascii: "0") ... UInt8(ascii: "9"):
-            return try parseNumber(path: path)
+            return try parseNumber(in: bytes, path: path)
         default:
             throw malformed("unexpected byte 0x\(String(bytes[index], radix: 16)) at offset \(index)", path: path)
         }
     }
 
-    private mutating func expectLiteral(_ literal: String, path: String) throws {
-        let expected = Array(literal.utf8)
-        guard index + expected.count <= bytes.count, Array(bytes[index ..< index + expected.count]) == expected else {
+    @inline(__always)
+    private mutating func expectLiteral(_ literal: StaticString, in bytes: Span<UInt8>, path: String) throws {
+        let len = literal.utf8CodeUnitCount
+        guard len <= bytes.count - index else {
             throw malformed("invalid literal at offset \(index)", path: path)
         }
-        index += expected.count
+        let ptr = literal.utf8Start
+        for i in 0 ..< len where bytes[index + i] != ptr[i] {
+            throw malformed("invalid literal at offset \(index)", path: path)
+        }
+        index += len
     }
 
-    private mutating func parseArray(path: String, depth: Int) throws -> LexValue {
+    private mutating func parseArray(in bytes: Span<UInt8>, path: String, depth: Int) throws -> LexValue {
         guard depth < options.maximumDepth else {
             throw LexValueError(.depthLimitExceeded, path: path, "value nests deeper than \(options.maximumDepth)")
         }
         index += 1
         var items: [LexValue] = []
-        skipWhitespace()
+        skipWhitespace(in: bytes)
         if index < bytes.count, bytes[index] == UInt8(ascii: "]") {
             index += 1
             return .array(items)
         }
         while true {
-            skipWhitespace()
-            try items.append(parseValue(path: LexPath.appending(path, items.count), depth: depth + 1))
-            skipWhitespace()
+            skipWhitespace(in: bytes)
+            try items.append(parseValue(in: bytes, path: LexPath.appending(path, items.count), depth: depth + 1))
+            skipWhitespace(in: bytes)
             guard index < bytes.count else {
                 throw malformed("unterminated array", path: path)
             }
@@ -164,35 +183,35 @@ struct LexJSONParser {
         }
     }
 
-    private mutating func parseObject(path: String, depth: Int) throws -> LexValue {
+    private mutating func parseObject(in bytes: Span<UInt8>, path: String, depth: Int) throws -> LexValue {
         guard depth < options.maximumDepth else {
             throw LexValueError(.depthLimitExceeded, path: path, "value nests deeper than \(options.maximumDepth)")
         }
         index += 1
         var fields: [String: LexValue] = [:]
-        skipWhitespace()
+        skipWhitespace(in: bytes)
         if index < bytes.count, bytes[index] == UInt8(ascii: "}") {
             index += 1
             return .object(fields)
         }
         while true {
-            skipWhitespace()
+            skipWhitespace(in: bytes)
             guard index < bytes.count, bytes[index] == UInt8(ascii: "\"") else {
                 throw malformed("expected a string key at offset \(index)", path: path)
             }
-            let key = try parseString(path: path)
-            skipWhitespace()
+            let key = try parseString(in: bytes, path: path)
+            skipWhitespace(in: bytes)
             guard index < bytes.count, bytes[index] == UInt8(ascii: ":") else {
                 throw malformed("expected ':' at offset \(index)", path: path)
             }
             index += 1
-            skipWhitespace()
+            skipWhitespace(in: bytes)
             let childPath = LexPath.appending(path, key)
-            let value = try parseValue(path: childPath, depth: depth + 1)
+            let value = try parseValue(in: bytes, path: childPath, depth: depth + 1)
             guard fields.updateValue(value, forKey: key) == nil else {
                 throw LexValueError(.duplicateKey, path: childPath, "object repeats the key \"\(key)\"")
             }
-            skipWhitespace()
+            skipWhitespace(in: bytes)
             guard index < bytes.count else {
                 throw malformed("unterminated object", path: path)
             }
@@ -208,9 +227,38 @@ struct LexJSONParser {
         }
     }
 
-    private mutating func parseString(path: String) throws -> String {
+    private mutating func parseString(in bytes: Span<UInt8>, path: String) throws -> String {
         index += 1
-        var scalars = [UInt8]()
+        let start = index
+        // Fast path: scan unescaped string directly in the borrowed `Span<UInt8>` with zero scratch buffer.
+        while index < bytes.count {
+            let byte = bytes[index]
+            if byte == UInt8(ascii: "\"") {
+                let range = start ..< index
+                index += 1
+                guard let string = String(validatingUTF8Span: bytes.extracting(range)) else {
+                    throw malformed("string is not valid UTF-8", path: path)
+                }
+                return string
+            }
+            if byte == UInt8(ascii: "\\") {
+                break
+            }
+            if byte < 0x20 {
+                throw malformed("unescaped control character in string at offset \(index)", path: path)
+            }
+            index += 1
+        }
+        guard index < bytes.count else {
+            throw malformed("unterminated string", path: path)
+        }
+
+        // Slow path: string contains escapes; copy prefix seen so far into scratch buffer.
+        var scalars: [UInt8] = []
+        scalars.reserveCapacity((index - start) + 16)
+        if start < index {
+            bytes.extracting(start ..< index).withUnsafeBufferPointer { scalars.append(contentsOf: $0) }
+        }
         while true {
             guard index < bytes.count else {
                 throw malformed("unterminated string", path: path)
@@ -225,7 +273,7 @@ struct LexJSONParser {
                 return string
             case UInt8(ascii: "\\"):
                 index += 1
-                try parseEscape(into: &scalars, path: path)
+                try parseEscape(in: bytes, into: &scalars, path: path)
             case 0x00 ..< 0x20:
                 throw malformed("unescaped control character in string at offset \(index)", path: path)
             default:
@@ -235,7 +283,7 @@ struct LexJSONParser {
         }
     }
 
-    private mutating func parseEscape(into output: inout [UInt8], path: String) throws {
+    private mutating func parseEscape(in bytes: Span<UInt8>, into output: inout [UInt8], path: String) throws {
         guard index < bytes.count else {
             throw malformed("unterminated escape", path: path)
         }
@@ -251,14 +299,14 @@ struct LexJSONParser {
         case UInt8(ascii: "r"): output.append(0x0D)
         case UInt8(ascii: "t"): output.append(0x09)
         case UInt8(ascii: "u"):
-            let first = try parseHex4(path: path)
+            let first = try parseHex4(in: bytes, path: path)
             var scalarValue = UInt32(first)
             if (0xD800 ... 0xDBFF).contains(first) {
                 guard index + 1 < bytes.count, bytes[index] == UInt8(ascii: "\\"), bytes[index + 1] == UInt8(ascii: "u") else {
                     throw malformed("lone high surrogate in string", path: path)
                 }
                 index += 2
-                let second = try parseHex4(path: path)
+                let second = try parseHex4(in: bytes, path: path)
                 guard (0xDC00 ... 0xDFFF).contains(second) else {
                     throw malformed("invalid surrogate pair in string", path: path)
                 }
@@ -269,13 +317,15 @@ struct LexJSONParser {
             guard let scalar = Unicode.Scalar(scalarValue) else {
                 throw malformed("invalid unicode escape", path: path)
             }
-            output.append(contentsOf: Array(String(Character(scalar)).utf8))
+            for unit in scalar.utf8 {
+                output.append(unit)
+            }
         default:
             throw malformed("invalid escape sequence", path: path)
         }
     }
 
-    private mutating func parseHex4(path: String) throws -> UInt16 {
+    private mutating func parseHex4(in bytes: Span<UInt8>, path: String) throws -> UInt16 {
         guard index + 4 <= bytes.count else {
             throw malformed("truncated unicode escape", path: path)
         }
@@ -295,7 +345,7 @@ struct LexJSONParser {
         return value
     }
 
-    private mutating func parseNumber(path: String) throws -> LexValue {
+    private mutating func parseNumber(in bytes: Span<UInt8>, path: String) throws -> LexValue {
         let start = index
         let isNegative = bytes[index] == UInt8(ascii: "-")
         if isNegative {
@@ -342,23 +392,56 @@ struct LexJSONParser {
             }
             exponent = (exponentIsNegative, exponentStart ..< index)
         }
-        let literal = String(decoding: bytes[start ..< index], as: UTF8.self)
         if fractionDigits.isEmpty, exponent == nil {
-            guard let value = Int64(literal) else {
-                throw LexValueError(.integerOutOfRange, path: path, "\(literal) does not fit in a signed 64-bit integer")
+            // Fast path: accumulate signed 64-bit integer directly from Span<UInt8> with zero String allocation.
+            var acc: UInt64 = 0
+            var overflow = false
+            for idx in integerDigits {
+                let (mul, mOv) = acc.multipliedReportingOverflow(by: 10)
+                let (add, aOv) = mul.addingReportingOverflow(UInt64(bytes[idx] - 0x30))
+                if mOv || aOv {
+                    overflow = true
+                    break
+                }
+                acc = add
             }
-            return .integer(value)
+            if !overflow {
+                if isNegative {
+                    if acc <= UInt64(Int64.max) {
+                        return .integer(-Int64(acc))
+                    } else if acc == UInt64(Int64.max) &+ 1 {
+                        return .integer(Int64.min)
+                    }
+                } else if acc <= UInt64(Int64.max) {
+                    return .integer(Int64(acc))
+                }
+            }
+            let literal = bytes.extracting(start ..< index).withUnsafeBufferPointer {
+                String(decoding: $0, as: UTF8.self)
+            }
+            throw LexValueError(.integerOutOfRange, path: path, "\(literal) does not fit in a signed 64-bit integer")
+        }
+        let literal = bytes.extracting(start ..< index).withUnsafeBufferPointer {
+            String(decoding: $0, as: UTF8.self)
         }
         // A fraction or exponent is still an integer when it reduces to one
         // ("123.0", "1e3"): the official data-model-valid.json vector
         // "float, but integer-like" requires this. Decided on the decimal
         // digits themselves: a Double intermediate rounds "1.0000000000000001"
         // to 1 and "9007199254740993.0" to ...992.
+        var combinedDigits: [UInt8] = []
+        combinedDigits.reserveCapacity(integerDigits.count + fractionDigits.count)
+        bytes.extracting(integerDigits).withUnsafeBufferPointer { combinedDigits.append(contentsOf: $0) }
+        bytes.extracting(fractionDigits).withUnsafeBufferPointer { combinedDigits.append(contentsOf: $0) }
+        let expParam: (isNegative: Bool, digits: [UInt8])? = exponent.map { exp in
+            let expBytes = bytes.extracting(exp.digits).withUnsafeBufferPointer { Array($0) }
+            return (isNegative: exp.isNegative, digits: expBytes)
+        }
         switch Self.exactInteger(
             isNegative: isNegative,
-            digits: Array(bytes[integerDigits]) + Array(bytes[fractionDigits]),
+            digits: combinedDigits,
             fractionDigitCount: fractionDigits.count,
-            exponent: exponent.map { (isNegative: $0.isNegative, digits: Array(bytes[$0.digits])) }
+            exponent: expParam
         ) {
         case let .integer(value):
             return .integer(value)

@@ -1038,6 +1038,39 @@ extension JSONValue: PetrelJSONCodable {
         func visit(_ int: UInt64) throws(CodingError.Decoding) -> Any { Double(int) }
         func visit(_ double: Double) throws(CodingError.Decoding) -> Any { double }
         func visitArbitraryPrecisionNumber(_ span: UTF8Span) throws(CodingError.Decoding) -> Any {
+            let bytes = span.span
+            if !bytes.isEmpty {
+                var isPlainInt = true
+                var idx = 0
+                let negative = bytes[0] == 0x2D
+                if negative { idx = 1 }
+                if idx < bytes.count {
+                    var acc: UInt64 = 0
+                    while idx < bytes.count {
+                        let b = bytes[idx]
+                        guard b >= 0x30 && b <= 0x39 else {
+                            isPlainInt = false
+                            break
+                        }
+                        let (mul, mOv) = acc.multipliedReportingOverflow(by: 10)
+                        let (add, aOv) = mul.addingReportingOverflow(UInt64(b - 0x30))
+                        if mOv || aOv {
+                            isPlainInt = false
+                            break
+                        }
+                        acc = add
+                        idx += 1
+                    }
+                    if isPlainInt {
+                        if negative {
+                            if acc <= UInt64(Int64.max) { return Int(-Int64(acc)) }
+                            if acc == UInt64(Int64.max) &+ 1 { return Int(Int64.min) }
+                        } else if acc <= UInt64(Int64.max) {
+                            return Int(acc)
+                        }
+                    }
+                }
+            }
             let s = String(copying: span)
             if let i = Int(s) { return i }
             if let d = Double(s) { return d }

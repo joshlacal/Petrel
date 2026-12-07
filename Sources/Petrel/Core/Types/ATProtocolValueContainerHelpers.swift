@@ -77,6 +77,21 @@ public extension ATProtocolValueContainer {
         return nil
     }
 
+    /// Decodes this container as `T`.
+    ///
+    /// Fast path: when `self` already holds `.knownType(value)` of type `T`, returns it
+    /// in O(1) without re-decoding. Otherwise decodes on demand from `.unknownType`,
+    /// `.object`, or primitive payloads via `ATProtocolValueContainerDecoder` so
+    /// unregistered overlay types or records that fell back to `.unknownType` remain
+    /// accessible with typed error diagnostics.
+    func decode<T: Decodable>(as _: T.Type = T.self) throws -> T {
+        if case let .knownType(value) = self, let typed = value as? T {
+            return typed
+        }
+        let decoder = ATProtocolValueContainerDecoder(value: self)
+        return try T(from: decoder)
+    }
+
     var textRepresentation: String {
         switch self {
         case let .knownType(value):

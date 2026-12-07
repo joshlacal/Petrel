@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 #if canImport(FoundationNetworking)
     import FoundationNetworking
 #endif
@@ -126,21 +127,19 @@ public struct XRPCResponseMetadata: Sendable, Equatable {
 
 /// Collects the metadata of the last response seen inside a
 /// ``NetworkService/withResponseMetadata(_:)`` scope.
-// @unchecked Sendable: all mutable state is read and written only under `lock`.
-final class XRPCResponseMetadataCollector: @unchecked Sendable {
-    private let lock = NSLock()
-    private var latest: XRPCResponseMetadata?
+final class XRPCResponseMetadataCollector: Sendable {
+    private let latest = Mutex<XRPCResponseMetadata?>(nil)
 
     func record(_ response: HTTPURLResponse) {
         let metadata = XRPCResponseMetadata(
             statusCode: response.statusCode,
             headers: ATProtoErrorParser.headerFields(of: response)
         )
-        lock.withLock { latest = metadata }
+        latest.withLock { $0 = metadata }
     }
 
     var metadata: XRPCResponseMetadata? {
-        lock.withLock { latest }
+        latest.withLock { $0 }
     }
 }
 

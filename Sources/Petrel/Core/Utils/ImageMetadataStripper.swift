@@ -80,9 +80,12 @@ public class ImageMetadataStripper {
         let type = normalizedMediaType(mimeType)
         guard type.hasPrefix("image/") else { return data }
 
-        let bytes = [UInt8](data)
-        if let container = ImageContainerSurgery.sniff(bytes) {
-            return try Data(ImageContainerSurgery.strip(bytes, as: container))
+        if let stripped = try data.withUnsafeBytes({ raw -> Data? in
+            let span = Span<UInt8>(_unsafeElements: raw.bindMemory(to: UInt8.self))
+            guard let container = ImageContainerSurgery.sniff(span) else { return nil }
+            return try ImageContainerSurgery.strip(span, as: container)
+        }) {
+            return stripped
         }
         guard !containerTypes.contains(type) else {
             // Declared as a format we know how to walk, but the bytes are not that format.
@@ -105,13 +108,19 @@ public class ImageMetadataStripper {
     /// - Returns: The data without metadata, or `nil` when it is not an image
     ///   this platform can strip. `nil` means the metadata is still there.
     public static func stripMetadata(from imageData: Data) -> Data? {
-        let bytes = [UInt8](imageData)
-        if let container = ImageContainerSurgery.sniff(bytes) {
-            guard let stripped = try? ImageContainerSurgery.strip(bytes, as: container) else {
-                LogManager.logError("ImageMetadataStripper - Malformed image; metadata not removed")
-                return nil
+        let containerResult: (matched: Bool, data: Data?) = imageData.withUnsafeBytes { raw in
+            let span = Span<UInt8>(_unsafeElements: raw.bindMemory(to: UInt8.self))
+            guard let container = ImageContainerSurgery.sniff(span) else {
+                return (false, nil)
             }
-            return Data(stripped)
+            guard let stripped = try? ImageContainerSurgery.strip(span, as: container) else {
+                LogManager.logError("ImageMetadataStripper - Malformed image; metadata not removed")
+                return (true, nil)
+            }
+            return (true, stripped)
+        }
+        if containerResult.matched {
+            return containerResult.data
         }
         #if canImport(ImageIO)
             guard let stripped = try? reencodeWithoutMetadata(imageData, mimeType: "image/*") else {

@@ -32,6 +32,81 @@ extension ATProtocolValueContainer: PetrelJSONCodable {
         try _openDecode(box.metatype, from: &decoder)
     }
 
+    /// Parses an arbitrary-precision JSON number directly from a UTF-8 `Span<UInt8>`,
+    /// avoiding any `String` heap allocation on the common signed 64-bit integer path.
+    private static func _decodeNumberSpan(
+        _ bytes: Span<UInt8>,
+        at path: CodingPath
+    ) throws(CodingError.Decoding) -> ATProtocolValueContainer {
+        guard !bytes.isEmpty else {
+            throw CodingError.dataCorrupted(at: path, debugDescription: "Empty JSON number")
+        }
+        var hasFractionOrExponent = false
+        for i in bytes.indices {
+            let b = bytes[i]
+            if b == 0x2E || b == 0x65 || b == 0x45 { // '.', 'e', 'E'
+                hasFractionOrExponent = true
+                break
+            }
+        }
+        if !hasFractionOrExponent {
+            var idx = 0
+            let isNegative = bytes[0] == 0x2D // '-'
+            if isNegative {
+                idx = 1
+            }
+            if idx < bytes.count {
+                var acc: UInt64 = 0
+                var overflow = false
+                var allDigits = true
+                while idx < bytes.count {
+                    let b = bytes[idx]
+                    guard b >= 0x30 && b <= 0x39 else {
+                        allDigits = false
+                        break
+                    }
+                    let (mul, mOv) = acc.multipliedReportingOverflow(by: 10)
+                    let (add, aOv) = mul.addingReportingOverflow(UInt64(b - 0x30))
+                    if mOv || aOv {
+                        overflow = true
+                        break
+                    }
+                    acc = add
+                    idx += 1
+                }
+                if allDigits {
+                    if !overflow {
+                        if isNegative {
+                            if acc <= UInt64(Int64.max) {
+                                return .number(Int(-Int64(acc)))
+                            } else if acc == UInt64(Int64.max) &+ 1 {
+                                return .number(Int(Int64.min))
+                            }
+                        } else if acc <= UInt64(Int64.max) {
+                            return .number(Int(acc))
+                        } else {
+                            throw CodingError.dataCorrupted(
+                                at: path,
+                                debugDescription: "Unsigned integer \(acc) exceeds the signed 64-bit integer range"
+                            )
+                        }
+                    }
+                    let s = bytes.withUnsafeBufferPointer { buf in
+                        String(decoding: buf, as: UTF8.self)
+                    }
+                    throw CodingError.dataCorrupted(
+                        at: path,
+                        debugDescription: "Integer \(s) exceeds the signed 64-bit integer range"
+                    )
+                }
+            }
+        }
+        let s = bytes.withUnsafeBufferPointer { buf in
+            String(decoding: buf, as: UTF8.self)
+        }
+        return try _decodeNumberString(s, at: path)
+    }
+
     private static func _decodeNumberString(
         _ s: String,
         at path: CodingPath
@@ -130,7 +205,7 @@ extension ATProtocolValueContainer: PetrelJSONCodable {
         }
 
         func visitArbitraryPrecisionNumber(_ span: UTF8Span) throws(CodingError.Decoding) -> ATProtocolValueContainer {
-            try ATProtocolValueContainer._decodeNumberString(String(copying: span), at: CodingPath([]))
+            try ATProtocolValueContainer._decodeNumberSpan(span.span, at: CodingPath([]))
         }
 
         func visitArbitraryPrecisionNumber(_ string: String) throws(CodingError.Decoding) -> ATProtocolValueContainer {
@@ -163,41 +238,68 @@ extension ATProtocolValueContainer: PetrelJSONCodable {
             }
 
             var impureTypedCandidate: (typeValue: String, value: ATProtocolValueContainer)?
+            var attemptedNewCodableForPeekedType = false
 
             if let typeValue = peekedType,
-               let entry = ATProtocolValueContainer.decoderFactory.entry(for: typeValue),
-               let box = entry.newCodableBox as? NewCodableEntryBox
+               let resolved = ATProtocolValueContainer.decoderFactory.resolve(for: typeValue)
             {
-                let pureBox = _PetrelPureDecodeScope.Box()
-                var candidateValue: any ATProtocolValue?
-                let fastResult: Result<ATProtocolValueContainer, CodingError.Decoding> =
-                    try decoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        d.tryDecode { inner throws(CodingError.Decoding) in
-                            let decoded: any ATProtocolValue
-                            do {
-                                decoded = try _PetrelPureDecodeScope.$current.withValue(pureBox) { () throws(CodingError.Decoding) in
-                                    try ATProtocolValueContainer._decodeWithBox(box, from: &inner)
-                                }
-                            } catch let decodeErr as CodingError.Decoding {
-                                throw decodeErr
-                            } catch {
-                                throw CodingError.dataCorrupted(at: inner.codingPath, debugDescription: String(describing: error))
-                            }
-                            if entry.isPureEligibleCoreType, pureBox.isPure {
-                                return .knownType(decoded)
-                            }
-                            // Impure or overlay type: keep decoded value, then throw sentinel
-                            // so `tryDecode` rewinds the cursor to decode `rawObject` for
-                            // `isSpecTolerantMatch` verification.
-                            candidateValue = decoded
-                            throw CodingError.dataCorrupted(debugDescription: "__petrel_impure_rewind")
-                        }
-                    }
-                if case let .success(pureResult) = fastResult {
-                    return pureResult
+                let canUseNewCodable: Bool
+                switch resolved {
+                case .core:
+                    canUseNewCodable = true
+                case let .override(entry):
+                    canUseNewCodable = entry.newCodableBox is NewCodableEntryBox
                 }
-                if let candidateValue {
-                    impureTypedCandidate = (typeValue, .knownType(candidateValue))
+
+                if canUseNewCodable {
+                    let pureBox = _PetrelPureDecodeScope.Box()
+                    var candidateValue: any ATProtocolValue?
+                    var coreUnsupported = false
+                    let fastResult: Result<ATProtocolValueContainer, CodingError.Decoding> =
+                        try decoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                            d.tryDecode { inner throws(CodingError.Decoding) in
+                                let decoded: any ATProtocolValue
+                                do {
+                                    decoded = try _PetrelPureDecodeScope.$current.withValue(pureBox) { () throws(CodingError.Decoding) in
+                                        switch resolved {
+                                        case let .core(coreType, _, _):
+                                            guard let value = try ATProtocolValueContainer.TypeDecoderFactory.decodeCoreNewCodable(
+                                                coreType,
+                                                from: &inner
+                                            ) else {
+                                                coreUnsupported = true
+                                                throw CodingError.dataCorrupted(debugDescription: "__petrel_nc_unsupported")
+                                            }
+                                            return value
+                                        case let .override(entry):
+                                            let box = entry.newCodableBox as! NewCodableEntryBox
+                                            return try ATProtocolValueContainer._decodeWithBox(box, from: &inner)
+                                        }
+                                    }
+                                } catch let decodeErr as CodingError.Decoding {
+                                    throw decodeErr
+                                } catch {
+                                    throw CodingError.dataCorrupted(at: inner.codingPath, debugDescription: String(describing: error))
+                                }
+                                if resolved.isPureEligibleCoreType, pureBox.isPure {
+                                    return .knownType(decoded)
+                                }
+                                // Impure or overlay type: keep decoded value, then throw sentinel
+                                // so `tryDecode` rewinds the cursor to decode `rawObject` for
+                                // `isSpecTolerantMatch` verification.
+                                candidateValue = decoded
+                                throw CodingError.dataCorrupted(debugDescription: "__petrel_impure_rewind")
+                            }
+                        }
+                    if !coreUnsupported {
+                        attemptedNewCodableForPeekedType = true
+                    }
+                    if case let .success(pureResult) = fastResult {
+                        return pureResult
+                    }
+                    if let candidateValue {
+                        impureTypedCandidate = (typeValue, .knownType(candidateValue))
+                    }
                 }
             }
 
@@ -259,14 +361,14 @@ extension ATProtocolValueContainer: PetrelJSONCodable {
                     : rawFallback
             }
 
-            guard let entry = ATProtocolValueContainer.decoderFactory.entry(for: typeValue) else {
+            guard let resolved = ATProtocolValueContainer.decoderFactory.resolve(for: typeValue) else {
                 return rawFallback
             }
 
-            // If a typed NewCodable box was present and failed above (when allowTypedFirst was true),
-            // do not retry; otherwise (nested inside another impure record or closure-registered
-            // custom decoder), run the entry via `ATProtocolValueContainerDecoder`.
-            if entry.newCodableBox != nil, allowTypedFirst, peekedType == typeValue {
+            // If a typed NewCodable decode was attempted and failed above (when allowTypedFirst
+            // was true), do not retry; otherwise (nested inside another impure record or
+            // closure-registered custom decoder), run the entry via `ATProtocolValueContainerDecoder`.
+            if attemptedNewCodableForPeekedType, allowTypedFirst, peekedType == typeValue {
                 return rawFallback
             }
 
@@ -276,7 +378,7 @@ extension ATProtocolValueContainer: PetrelJSONCodable {
                     ? [.atprotoStrictDecoding: true]
                     : [:]
             )
-            guard let typedValue = entry.knownTypeValue(from: containerDecoder) else {
+            guard let typedValue = resolved.knownTypeValue(from: containerDecoder) else {
                 return rawFallback
             }
             return ATProtocolValueContainer.isSpecTolerantMatch(typed: typedValue, raw: rawObject)

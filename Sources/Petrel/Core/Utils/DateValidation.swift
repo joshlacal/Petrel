@@ -216,20 +216,17 @@ extension ATProtocolDate: Comparable {
 /// arithmetic, so behaviour does not depend on Foundation's parser or the host
 /// platform.
 enum DatetimeSyntax {
-    private struct Cursor {
-        let bytes: UnsafeBufferPointer<UInt8>
+    private struct Cursor: ~Copyable, ~Sendable {
         var index = 0
 
-        var atEnd: Bool {
+        @inline(__always)
+        func atEnd(in bytes: Span<UInt8>) -> Bool {
             index >= bytes.count
         }
 
-        var peek: UInt8? {
-            index < bytes.count ? bytes[index] : nil
-        }
-
         /// Consumes exactly `count` ASCII digits and returns their value.
-        mutating func digits(_ count: Int) -> Int? {
+        @inline(__always)
+        mutating func digits(_ count: Int, in bytes: Span<UInt8>) -> Int? {
             guard index + count <= bytes.count else { return nil }
             var value = 0
             for offset in 0 ..< count {
@@ -241,20 +238,42 @@ enum DatetimeSyntax {
             return value
         }
 
-        mutating func eat(_ byte: UInt8) -> Bool {
+        @inline(__always)
+        mutating func eat(_ byte: UInt8, in bytes: Span<UInt8>) -> Bool {
             guard index < bytes.count, bytes[index] == byte else { return false }
             index += 1
             return true
         }
 
-        mutating func eat(anyOf candidates: [UInt8]) -> UInt8? {
-            guard index < bytes.count, candidates.contains(bytes[index]) else { return nil }
+        @inline(__always)
+        mutating func eatSign(in bytes: Span<UInt8>) -> UInt8? {
+            guard index < bytes.count else { return nil }
+            let b = bytes[index]
+            guard b == DatetimeSyntax.plus || b == DatetimeSyntax.minus else { return nil }
             index += 1
-            return bytes[index - 1]
+            return b
+        }
+
+        @inline(__always)
+        mutating func eatLenientSeparator(in bytes: Span<UInt8>) -> Bool {
+            guard index < bytes.count else { return false }
+            let b = bytes[index]
+            guard b == DatetimeSyntax.letterT || b == 0x74 || b == 0x20 || b == 0x5F else { return false }
+            index += 1
+            return true
+        }
+
+        @inline(__always)
+        mutating func eatLenientZ(in bytes: Span<UInt8>) -> Bool {
+            guard index < bytes.count else { return false }
+            let b = bytes[index]
+            guard b == DatetimeSyntax.letterZ || b == 0x7A else { return false }
+            index += 1
+            return true
         }
 
         /// Consumes a run of digits (possibly empty) as a decimal fraction.
-        mutating func fraction() -> (value: Double, digitCount: Int) {
+        mutating func fraction(in bytes: Span<UInt8>) -> (value: Double, digitCount: Int) {
             var value = 0.0
             var scale = 0.1
             var count = 0
@@ -283,33 +302,33 @@ enum DatetimeSyntax {
     /// `normalizeDatetime`; validation always uses the strict one.
     static func parse(_ string: String, lenient: Bool = false) -> Result<Date, SyntaxFailure> {
         let input = lenient ? string.trimmingCharacters(in: .whitespacesAndNewlines) : string
-        return withSyntaxBytes(input) { bytes -> Result<Date, SyntaxFailure> in
+        return withSyntaxSpan(input) { bytes -> Result<Date, SyntaxFailure> in
             guard bytes.count <= 64 else { return .failure("longer than 64 characters") }
-            var cursor = Cursor(bytes: bytes)
-            return lenient ? scanLenient(&cursor) : scanStrict(&cursor)
+            var cursor = Cursor()
+            return lenient ? scanLenient(&cursor, in: bytes) : scanStrict(&cursor, in: bytes)
         }
     }
 
-    private static func scanStrict(_ cursor: inout Cursor) -> Result<Date, SyntaxFailure> {
-        guard let year = cursor.digits(4), cursor.eat(minus),
-              let month = cursor.digits(2), cursor.eat(minus),
-              let day = cursor.digits(2)
+    private static func scanStrict(_ cursor: inout Cursor, in bytes: Span<UInt8>) -> Result<Date, SyntaxFailure> {
+        guard let year = cursor.digits(4, in: bytes), cursor.eat(minus, in: bytes),
+              let month = cursor.digits(2, in: bytes), cursor.eat(minus, in: bytes),
+              let day = cursor.digits(2, in: bytes)
         else {
             return .failure("date must be YYYY-MM-DD")
         }
-        guard cursor.eat(letterT) else {
+        guard cursor.eat(letterT, in: bytes) else {
             return .failure("date and time must be separated by an upper-case \"T\"")
         }
-        guard let hour = cursor.digits(2), cursor.eat(colon),
-              let minute = cursor.digits(2), cursor.eat(colon),
-              let second = cursor.digits(2)
+        guard let hour = cursor.digits(2, in: bytes), cursor.eat(colon, in: bytes),
+              let minute = cursor.digits(2, in: bytes), cursor.eat(colon, in: bytes),
+              let second = cursor.digits(2, in: bytes)
         else {
             return .failure("time must be HH:MM:SS with whole seconds")
         }
 
         var fraction = 0.0
-        if cursor.eat(dot) {
-            let parsed = cursor.fraction()
+        if cursor.eat(dot, in: bytes) {
+            let parsed = cursor.fraction(in: bytes)
             guard parsed.digitCount > 0 else {
                 return .failure("fractional seconds need at least one digit")
             }
@@ -317,10 +336,13 @@ enum DatetimeSyntax {
         }
 
         var offsetSeconds = 0
-        if cursor.eat(letterZ) {
+        if cursor.eat(letterZ, in: bytes) {
             offsetSeconds = 0
-        } else if let sign = cursor.eat(anyOf: [plus, minus]) {
-            guard let offsetHour = cursor.digits(2), cursor.eat(colon), let offsetMinute = cursor.digits(2) else {
+        } else if let sign = cursor.eatSign(in: bytes) {
+            guard let offsetHour = cursor.digits(2, in: bytes),
+                  cursor.eat(colon, in: bytes),
+                  let offsetMinute = cursor.digits(2, in: bytes)
+            else {
                 return .failure("timezone offset must be ±HH:MM")
             }
             guard offsetHour <= 23, offsetMinute <= 59 else {
@@ -334,7 +356,7 @@ enum DatetimeSyntax {
             return .failure("timezone is required: upper-case \"Z\" or ±HH:MM")
         }
 
-        guard cursor.atEnd else { return .failure("unexpected characters after the timezone") }
+        guard cursor.atEnd(in: bytes) else { return .failure("unexpected characters after the timezone") }
 
         return instant(
             year: year, month: month, day: day, hour: hour, minute: minute, second: second,
@@ -342,10 +364,10 @@ enum DatetimeSyntax {
         )
     }
 
-    private static func scanLenient(_ cursor: inout Cursor) -> Result<Date, SyntaxFailure> {
-        guard let year = cursor.digits(4), cursor.eat(minus),
-              let month = cursor.digits(2), cursor.eat(minus),
-              let day = cursor.digits(2)
+    private static func scanLenient(_ cursor: inout Cursor, in bytes: Span<UInt8>) -> Result<Date, SyntaxFailure> {
+        guard let year = cursor.digits(4, in: bytes), cursor.eat(minus, in: bytes),
+              let month = cursor.digits(2, in: bytes), cursor.eat(minus, in: bytes),
+              let day = cursor.digits(2, in: bytes)
         else {
             return .failure("date must be YYYY-MM-DD")
         }
@@ -356,36 +378,39 @@ enum DatetimeSyntax {
         var fraction = 0.0
         var offsetSeconds = 0
 
-        if !cursor.atEnd {
+        if !cursor.atEnd(in: bytes) {
             // "T", "t", space or underscore between date and time.
-            guard cursor.eat(anyOf: [letterT, 0x74, 0x20, 0x5F]) != nil else {
+            guard cursor.eatLenientSeparator(in: bytes) else {
                 return .failure("unexpected characters after the date")
             }
-            guard let parsedHour = cursor.digits(2), cursor.eat(colon), let parsedMinute = cursor.digits(2) else {
+            guard let parsedHour = cursor.digits(2, in: bytes),
+                  cursor.eat(colon, in: bytes),
+                  let parsedMinute = cursor.digits(2, in: bytes)
+            else {
                 return .failure("time must be HH:MM or HH:MM:SS")
             }
             hour = parsedHour
             minute = parsedMinute
-            if cursor.eat(colon) {
-                guard let parsedSecond = cursor.digits(2) else {
+            if cursor.eat(colon, in: bytes) {
+                guard let parsedSecond = cursor.digits(2, in: bytes) else {
                     return .failure("seconds must be two digits")
                 }
                 second = parsedSecond
-                if cursor.eat(dot) {
-                    fraction = cursor.fraction().value
+                if cursor.eat(dot, in: bytes) {
+                    fraction = cursor.fraction(in: bytes).value
                 }
             }
 
-            if cursor.eat(anyOf: [letterZ, 0x7A]) != nil {
+            if cursor.eatLenientZ(in: bytes) {
                 offsetSeconds = 0
-            } else if let sign = cursor.eat(anyOf: [plus, minus]) {
-                guard let offsetHour = cursor.digits(2) else {
+            } else if let sign = cursor.eatSign(in: bytes) {
+                guard let offsetHour = cursor.digits(2, in: bytes) else {
                     return .failure("timezone offset must be ±HH:MM, ±HHMM or ±HH")
                 }
                 var offsetMinute = 0
-                if !cursor.atEnd {
-                    _ = cursor.eat(colon)
-                    guard let parsedMinute = cursor.digits(2) else {
+                if !cursor.atEnd(in: bytes) {
+                    _ = cursor.eat(colon, in: bytes)
+                    guard let parsedMinute = cursor.digits(2, in: bytes) else {
                         return .failure("timezone offset must be ±HH:MM, ±HHMM or ±HH")
                     }
                     offsetMinute = parsedMinute
@@ -395,7 +420,7 @@ enum DatetimeSyntax {
                 }
                 offsetSeconds = (offsetHour * 3600 + offsetMinute * 60) * (sign == minus ? -1 : 1)
             }
-            guard cursor.atEnd else { return .failure("unexpected trailing characters") }
+            guard cursor.atEnd(in: bytes) else { return .failure("unexpected trailing characters") }
         }
 
         return instant(
@@ -437,7 +462,7 @@ enum DatetimeSyntax {
                 .invalidDatetime("Date \(date.timeIntervalSince1970) is outside years 0000-9999 and has no atproto datetime form")
             )
         }
-        return .success(render(fields, year: pad(fields.year, 4)))
+        return .success(renderCanonical(fields))
     }
 
     /// As `format`, but falls back to the ISO 8601 expanded-year form
@@ -448,7 +473,7 @@ enum DatetimeSyntax {
             return String(describing: date.timeIntervalSince1970)
         }
         if (0 ... 9999).contains(fields.year) {
-            return render(fields, year: pad(fields.year, 4))
+            return renderCanonical(fields)
         }
         return render(fields, year: (fields.year < 0 ? "-" : "+") + pad(abs(fields.year), 6))
     }
@@ -478,6 +503,39 @@ enum DatetimeSyntax {
             hour: secondOfDay / 3600, minute: secondOfDay % 3600 / 60, second: secondOfDay % 60,
             millisecond: millisecond
         )
+    }
+
+    /// Formats a 4-digit-year UTC timestamp directly into a single 24-byte ASCII buffer.
+    private static func renderCanonical(_ fields: Fields) -> String {
+        String(unsafeUninitializedCapacity: 24) { raw in
+            var out = MutableSpan(_unsafeElements: raw)
+            let y = fields.year
+            out[0] = UInt8(0x30 + (y / 1000) % 10)
+            out[1] = UInt8(0x30 + (y / 100) % 10)
+            out[2] = UInt8(0x30 + (y / 10) % 10)
+            out[3] = UInt8(0x30 + y % 10)
+            out[4] = minus
+            out[5] = UInt8(0x30 + fields.month / 10)
+            out[6] = UInt8(0x30 + fields.month % 10)
+            out[7] = minus
+            out[8] = UInt8(0x30 + fields.day / 10)
+            out[9] = UInt8(0x30 + fields.day % 10)
+            out[10] = letterT
+            out[11] = UInt8(0x30 + fields.hour / 10)
+            out[12] = UInt8(0x30 + fields.hour % 10)
+            out[13] = colon
+            out[14] = UInt8(0x30 + fields.minute / 10)
+            out[15] = UInt8(0x30 + fields.minute % 10)
+            out[16] = colon
+            out[17] = UInt8(0x30 + fields.second / 10)
+            out[18] = UInt8(0x30 + fields.second % 10)
+            out[19] = dot
+            out[20] = UInt8(0x30 + (fields.millisecond / 100) % 10)
+            out[21] = UInt8(0x30 + (fields.millisecond / 10) % 10)
+            out[22] = UInt8(0x30 + fields.millisecond % 10)
+            out[23] = letterZ
+            return 24
+        }
     }
 
     private static func render(_ fields: Fields, year: String) -> String {

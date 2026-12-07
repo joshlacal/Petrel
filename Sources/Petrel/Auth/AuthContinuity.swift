@@ -1,5 +1,6 @@
 import Crypto
 import Foundation
+import Synchronization
 
 /// A non-secret value that binds work to the current authentication principal
 /// and gateway-session continuity.
@@ -33,35 +34,37 @@ public enum AuthContinuityTransactionResult<Value: Sendable>: Sendable {
     case continuityChanged
 }
 
-// @unchecked Sendable: all mutable state is read and written only under `lock`.
-final class ExactAuthGeneratedRequestScopeState: @unchecked Sendable {
-    private let lock = NSLock()
-    private var launchClaimed = false
-    private var responseCompleted = false
-    private var continuityFailed = false
+final class ExactAuthGeneratedRequestScopeState: Sendable {
+    private struct State {
+        var launchClaimed = false
+        var responseCompleted = false
+        var continuityFailed = false
+    }
+
+    private let state = Mutex(State())
 
     func claimLaunch() -> Bool {
-        lock.withLock {
-            guard !launchClaimed, !continuityFailed else { return false }
-            launchClaimed = true
+        state.withLock { s in
+            guard !s.launchClaimed, !s.continuityFailed else { return false }
+            s.launchClaimed = true
             return true
         }
     }
 
     func failContinuity() {
-        lock.withLock { continuityFailed = true }
+        state.withLock { $0.continuityFailed = true }
     }
 
     func completeResponse() -> Bool {
-        lock.withLock {
-            guard launchClaimed, !responseCompleted, !continuityFailed else { return false }
-            responseCompleted = true
+        state.withLock { s in
+            guard s.launchClaimed, !s.responseCompleted, !s.continuityFailed else { return false }
+            s.responseCompleted = true
             return true
         }
     }
 
     var completedExactlyOneResponse: Bool {
-        lock.withLock { launchClaimed && responseCompleted && !continuityFailed }
+        state.withLock { $0.launchClaimed && $0.responseCompleted && !$0.continuityFailed }
     }
 }
 
