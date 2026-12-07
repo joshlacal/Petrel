@@ -151,9 +151,9 @@ public struct PublicRepositoryPath: Hashable, Sendable, CustomStringConvertible 
         keyDepth = RepositoryMSTCodec.keyDepth(forASCIIBytes: mstKeyBytes)
     }
 
-    private static func isMSTKeyByte(_ byte: UInt8) -> Bool {
-        (65...90).contains(byte) || (97...122).contains(byte)
-            || (48...57).contains(byte)
+    internal static func isMSTKeyByte(_ byte: UInt8) -> Bool {
+        (byte &- 65) < 26 || (byte &- 97) < 26
+            || (byte &- 48) < 10
             || byte == 95 || byte == 126 || byte == 46
             || byte == 58 || byte == 45 || byte == 47
     }
@@ -176,7 +176,7 @@ public struct PublicRepositoryPath: Hashable, Sendable, CustomStringConvertible 
         }
     }
 
-    private static func isValidCollection(_ bytes: Span<UInt8>) -> Bool {
+    internal static func isValidCollection(_ bytes: Span<UInt8>) -> Bool {
         let count = bytes.count
         guard count > 0, count <= maximumCollectionCharacters else { return false }
         var segmentCount = 0
@@ -223,7 +223,7 @@ public struct PublicRepositoryPath: Hashable, Sendable, CustomStringConvertible 
         }
     }
 
-    private static func isValidRecordKey(_ bytes: Span<UInt8>) -> Bool {
+    internal static func isValidRecordKey(_ bytes: Span<UInt8>) -> Bool {
         let count = bytes.count
         guard count >= 1, count <= maximumRecordKeyCharacters else { return false }
         if count == 1 && bytes[0] == 46 { return false }

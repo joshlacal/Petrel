@@ -1,5 +1,6 @@
 import Foundation
 import Petrel
+import PetrelCrypto
 
 /// A place repository blocks are read from and written to.
 ///
@@ -77,8 +78,10 @@ public enum RepositoryBlockStoreError: Error, Sendable, Equatable {
 /// let repo = try await Repository.create(did: did, signer: keypair, store: store)
 /// ```
 public actor InMemoryRepositoryBlockStore: RepositoryBlockStore {
-    private var storage: [CID: Data] = [:]
-    private var order: [CID] = []
+    private var carBacking: Data?
+    private var indexedBlocks: [Digest32: CARBlockRange] = [:]
+    private var ownedBlocks: [Digest32: Data] = [:]
+    private var order: [Digest32] = []
     private var byteCount = 0
     private let maximumBytes: Int?
 
@@ -95,81 +98,136 @@ public actor InMemoryRepositoryBlockStore: RepositoryBlockStore {
         byteCount
     }
 
+    @inline(__always)
+    private static func blessedDigest(of cid: CID) -> Digest32? {
+        guard cid.blessedKind == .dagCBOR else { return nil }
+        return Digest32(data: cid.multihash.digest)
+    }
+
+    @inline(__always)
+    private static func dagCBORCID(for digest: Digest32) -> CID {
+        CID(
+            codec: .dagCBOR,
+            multihash: Multihash(
+                algorithm: Multihash.sha256Code,
+                length: Multihash.sha256Length,
+                digest: digest.toData()
+            )
+        )
+    }
+
     public func block(for cid: CID) async throws -> Data? {
-        storage[cid]
+        guard let digest = Self.blessedDigest(of: cid) else { return nil }
+        if let owned = ownedBlocks[digest] {
+            return owned
+        }
+        if let range = indexedBlocks[digest], let backing = carBacking {
+            let base = backing.startIndex
+            return Data(backing[(base + range.offset) ..< (base + range.offset + range.length)])
+        }
+        return nil
     }
 
     public func put(_ block: PublicRepositoryBlock) async throws {
-        if storage[block.cid] != nil {
+        if let digest = Self.blessedDigest(of: block.cid),
+           ownedBlocks[digest] != nil || indexedBlocks[digest] != nil
+        {
             return
         }
         try RepositoryBlockStoreValidation.check(block)
+        guard let digest = Self.blessedDigest(of: block.cid) else {
+            throw RepositoryBlockStoreError.unsupportedCID
+        }
         let (next, overflow) = byteCount.addingReportingOverflow(block.bytes.count)
         guard !overflow, maximumBytes.map({ next <= $0 }) ?? true else {
             throw RepositoryBlockStoreError.capacityExceeded
         }
-        storage[block.cid] = block.bytes
-        order.append(block.cid)
+        ownedBlocks[digest] = block.bytes
+        order.append(digest)
         byteCount = next
     }
 
     public func contains(_ cid: CID) async throws -> Bool {
-        storage[cid] != nil
+        guard let digest = Self.blessedDigest(of: cid) else { return false }
+        return ownedBlocks[digest] != nil || indexedBlocks[digest] != nil
     }
 
     public func blockCount() async throws -> Int {
-        storage.count
+        indexedBlocks.count + ownedBlocks.count
     }
 
     public func storedCIDs() async throws -> [CID] {
-        order
+        order.map { Self.dagCBORCID(for: $0) }
     }
 
-    func isEmptyStore() -> Bool {
-        storage.isEmpty
+    func emptyStateAndCapacity() -> (isEmpty: Bool, maximumBytes: Int?) {
+        (indexedBlocks.isEmpty && ownedBlocks.isEmpty, maximumBytes)
     }
 
-    func buildStagedSnapshot(for blocks: [PublicRepositoryBlock]) throws -> [CID: Data] {
-        var staged = storage
-        var projectedBytes = byteCount
-        if staged.isEmpty {
-            staged.reserveCapacity(blocks.count)
+    func commitIndexedCAR(_ indexed: IndexedInMemoryCAR) throws {
+        if indexedBlocks.isEmpty && ownedBlocks.isEmpty {
+            guard !indexed.totalBodyBytesOverflowed,
+                  maximumBytes.map({ indexed.totalBodyBytes <= $0 }) ?? true else {
+                throw RepositoryBlockStoreError.capacityExceeded
+            }
+            carBacking = indexed.backing
+            indexedBlocks = indexed.index
+            order = indexed.order
+            byteCount = indexed.totalBodyBytes
+            return
         }
-        for block in blocks {
-            if staged[block.cid] != nil {
+        // Fallback if another caller populated this store while the CAR was being verified.
+        let base = indexed.backing.startIndex
+        for digest in indexed.order {
+            if ownedBlocks[digest] != nil || indexedBlocks[digest] != nil {
                 continue
             }
-            let (next, overflow) = projectedBytes.addingReportingOverflow(block.bytes.count)
+            guard let range = indexed.index[digest] else { continue }
+            let (next, overflow) = byteCount.addingReportingOverflow(range.length)
             guard !overflow, maximumBytes.map({ next <= $0 }) ?? true else {
                 throw RepositoryBlockStoreError.capacityExceeded
             }
-            staged[block.cid] = block.bytes
-            projectedBytes = next
+            ownedBlocks[digest] = Data(indexed.backing[(base + range.offset) ..< (base + range.offset + range.length)])
+            order.append(digest)
+            byteCount = next
         }
-        return staged
     }
 
     func putVerified(_ blocks: [PublicRepositoryBlock]) throws {
-        if storage.isEmpty {
-            storage.reserveCapacity(blocks.count)
+        if ownedBlocks.isEmpty && indexedBlocks.isEmpty {
+            ownedBlocks.reserveCapacity(blocks.count)
             order.reserveCapacity(blocks.count)
         }
         for block in blocks {
-            if storage[block.cid] != nil {
+            guard let digest = Self.blessedDigest(of: block.cid) else {
+                throw RepositoryBlockStoreError.unsupportedCID
+            }
+            if ownedBlocks[digest] != nil || indexedBlocks[digest] != nil {
                 continue
             }
             let (next, overflow) = byteCount.addingReportingOverflow(block.bytes.count)
             guard !overflow, maximumBytes.map({ next <= $0 }) ?? true else {
                 throw RepositoryBlockStoreError.capacityExceeded
             }
-            storage[block.cid] = block.bytes
-            order.append(block.cid)
+            ownedBlocks[digest] = block.bytes
+            order.append(digest)
             byteCount = next
         }
     }
 
     func snapshotStorage() -> [CID: Data] {
-        storage
+        var result: [CID: Data] = [:]
+        result.reserveCapacity(indexedBlocks.count + ownedBlocks.count)
+        if let backing = carBacking {
+            let base = backing.startIndex
+            for (digest, range) in indexedBlocks {
+                result[Self.dagCBORCID(for: digest)] = Data(backing[(base + range.offset) ..< (base + range.offset + range.length)])
+            }
+        }
+        for (digest, bytes) in ownedBlocks {
+            result[Self.dagCBORCID(for: digest)] = bytes
+        }
+        return result
     }
 }
 

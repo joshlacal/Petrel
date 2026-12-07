@@ -1,5 +1,6 @@
 import Foundation
 import Petrel
+import PetrelCore
 
 /// Why a JSON document is not a valid AT Protocol data-model value.
 public enum RepositoryRecordJSONError: Error, Sendable, Equatable {
@@ -39,13 +40,17 @@ public extension PublicRecordValue {
     ///   - maximumDepth: Deepest allowed nesting of arrays and objects.
     /// - Throws: ``RepositoryRecordJSONError``.
     init(json: Data, maximumDepth: Int = 64) throws {
-        var parser = DataModelJSONParser(bytes: Array(json), maximumDepth: maximumDepth)
-        self = try parser.parseDocument()
+        self = try json.bytes.withUnsafeBytes { rawBuf in
+            let span = Span<UInt8>(_unsafeElements: rawBuf.bindMemory(to: UInt8.self))
+            var parser = DataModelJSONParser(maximumDepth: maximumDepth)
+            return try parser.parseDocument(span)
+        }
     }
 
     /// The JSON representation of this value, with object keys sorted.
     func jsonData() -> Data {
         var output = [UInt8]()
+        output.reserveCapacity(256)
         DataModelJSONWriter.write(self, to: &output)
         return Data(output)
     }
@@ -130,79 +135,99 @@ public extension PublicRecord {
 
 // MARK: - Parser
 
-/// A strict RFC 8259 parser that produces data-model values directly, so no
-/// intermediate number type can blur the line between `1`, `1.0` and `true`.
-private struct DataModelJSONParser {
-    let bytes: [UInt8]
+/// A strict RFC 8259 parser operating directly over `Span<UInt8>` that produces
+/// data-model values directly, so no intermediate number type can blur the line
+/// between `1`, `1.0` and `true`.
+private struct DataModelJSONParser: ~Copyable, ~Sendable {
     let maximumDepth: Int
     var offset = 0
 
-    mutating func parseDocument() throws -> PublicRecordValue {
-        skipWhitespace()
-        let value = try parseValue(depth: 0)
-        skipWhitespace()
+    init(maximumDepth: Int) {
+        self.maximumDepth = maximumDepth
+    }
+
+    mutating func parseDocument(_ bytes: Span<UInt8>) throws -> PublicRecordValue {
+        skipWhitespace(bytes)
+        let value = try parseValue(bytes, depth: 0)
+        skipWhitespace(bytes)
         guard offset == bytes.count else { throw RepositoryRecordJSONError.malformedJSON }
         return value
     }
 
-    private mutating func skipWhitespace() {
-        while offset < bytes.count,
-              bytes[offset] == 0x20 || bytes[offset] == 0x09
-              || bytes[offset] == 0x0a || bytes[offset] == 0x0d {
-            offset += 1
+    @inline(__always)
+    private mutating func skipWhitespace(_ bytes: Span<UInt8>) {
+        let count = bytes.count
+        while offset < count {
+            let b = bytes[offset]
+            if b == 0x20 || b == 0x09 || b == 0x0A || b == 0x0D {
+                offset &+= 1
+            } else {
+                return
+            }
         }
     }
 
-    private mutating func parseValue(depth: Int) throws -> PublicRecordValue {
+    private mutating func parseValue(_ bytes: Span<UInt8>, depth: Int) throws -> PublicRecordValue {
         guard offset < bytes.count else { throw RepositoryRecordJSONError.malformedJSON }
         switch bytes[offset] {
-        case UInt8(ascii: "{"):
-            return try parseObject(depth: depth)
-        case UInt8(ascii: "["):
-            return try parseArray(depth: depth)
-        case UInt8(ascii: "\""):
-            return .string(try parseString())
-        case UInt8(ascii: "t"):
-            try expect("true")
+        case 0x7B: // '{'
+            return try parseObject(bytes, depth: depth)
+        case 0x5B: // '['
+            return try parseArray(bytes, depth: depth)
+        case 0x22: // '"'
+            return .string(try parseString(bytes))
+        case 0x74: // 't'
+            guard bytes.count - offset >= 4,
+                  bytes[offset &+ 1] == 0x72,
+                  bytes[offset &+ 2] == 0x75,
+                  bytes[offset &+ 3] == 0x65 else {
+                throw RepositoryRecordJSONError.malformedJSON
+            }
+            offset &+= 4
             return .bool(true)
-        case UInt8(ascii: "f"):
-            try expect("false")
+        case 0x66: // 'f'
+            guard bytes.count - offset >= 5,
+                  bytes[offset &+ 1] == 0x61,
+                  bytes[offset &+ 2] == 0x6C,
+                  bytes[offset &+ 3] == 0x73,
+                  bytes[offset &+ 4] == 0x65 else {
+                throw RepositoryRecordJSONError.malformedJSON
+            }
+            offset &+= 5
             return .bool(false)
-        case UInt8(ascii: "n"):
-            try expect("null")
+        case 0x6E: // 'n'
+            guard bytes.count - offset >= 4,
+                  bytes[offset &+ 1] == 0x75,
+                  bytes[offset &+ 2] == 0x6C,
+                  bytes[offset &+ 3] == 0x6C else {
+                throw RepositoryRecordJSONError.malformedJSON
+            }
+            offset &+= 4
             return .null
         default:
-            return .integer(try parseNumber())
+            return .integer(try parseNumber(bytes))
         }
     }
 
-    private mutating func expect(_ literal: String) throws {
-        let expected = Array(literal.utf8)
-        guard bytes.count - offset >= expected.count,
-              Array(bytes[offset ..< offset + expected.count]) == expected else {
-            throw RepositoryRecordJSONError.malformedJSON
-        }
-        offset += expected.count
-    }
-
-    private mutating func parseArray(depth: Int) throws -> PublicRecordValue {
+    private mutating func parseArray(_ bytes: Span<UInt8>, depth: Int) throws -> PublicRecordValue {
         guard depth < maximumDepth else { throw RepositoryRecordJSONError.nestingTooDeep }
-        offset += 1
+        offset &+= 1
         var values: [PublicRecordValue] = []
-        skipWhitespace()
-        if offset < bytes.count, bytes[offset] == UInt8(ascii: "]") {
-            offset += 1
+        skipWhitespace(bytes)
+        if offset < bytes.count, bytes[offset] == 0x5D { // ']'
+            offset &+= 1
             return .array(values)
         }
         while true {
-            skipWhitespace()
-            values.append(try parseValue(depth: depth + 1))
-            skipWhitespace()
+            skipWhitespace(bytes)
+            values.append(try parseValue(bytes, depth: depth + 1))
+            skipWhitespace(bytes)
             guard offset < bytes.count else { throw RepositoryRecordJSONError.malformedJSON }
-            if bytes[offset] == UInt8(ascii: ",") {
-                offset += 1
-            } else if bytes[offset] == UInt8(ascii: "]") {
-                offset += 1
+            let sep = bytes[offset]
+            if sep == 0x2C { // ','
+                offset &+= 1
+            } else if sep == 0x5D { // ']'
+                offset &+= 1
                 return .array(values)
             } else {
                 throw RepositoryRecordJSONError.malformedJSON
@@ -210,42 +235,126 @@ private struct DataModelJSONParser {
         }
     }
 
-    private mutating func parseObject(depth: Int) throws -> PublicRecordValue {
+    private mutating func parseObject(_ bytes: Span<UInt8>, depth: Int) throws -> PublicRecordValue {
         guard depth < maximumDepth else { throw RepositoryRecordJSONError.nestingTooDeep }
-        offset += 1
-        var fields: [String: PublicRecordValue] = [:]
-        skipWhitespace()
-        if offset < bytes.count, bytes[offset] == UInt8(ascii: "}") {
-            offset += 1
-            return .object(fields)
+        offset &+= 1
+        skipWhitespace(bytes)
+        if offset < bytes.count, bytes[offset] == 0x7D { // '}'
+            offset &+= 1
+            return .object([:])
         }
+
+        // Fast zero-allocation path for single-key `{"$link":"..."}` and `{"$bytes":"..."}`.
+        let count = bytes.count
+        if offset < count, bytes[offset] == 0x22 {
+            let saved = offset
+            let remaining = count - offset
+            if remaining >= 7,
+               bytes[offset &+ 1] == 0x24, // '$'
+               bytes[offset &+ 2] == 0x6C, // 'l'
+               bytes[offset &+ 3] == 0x69, // 'i'
+               bytes[offset &+ 4] == 0x6E, // 'n'
+               bytes[offset &+ 5] == 0x6B, // 'k'
+               bytes[offset &+ 6] == 0x22 // '"'
+            {
+                offset &+= 7
+                skipWhitespace(bytes)
+                if offset < count, bytes[offset] == 0x3A {
+                    offset &+= 1
+                    skipWhitespace(bytes)
+                    if let spanRange = scanUnescapedASCIIString(bytes) {
+                        skipWhitespace(bytes)
+                        if offset < count, bytes[offset] == 0x7D {
+                            offset &+= 1
+                            guard let cid = try? CID.parse(utf8: bytes.extracting(spanRange)) else {
+                                throw RepositoryRecordJSONError.invalidLink
+                            }
+                            return .link(cid)
+                        }
+                    }
+                }
+                offset = saved
+            } else if remaining >= 8,
+                      bytes[offset &+ 1] == 0x24, // '$'
+                      bytes[offset &+ 2] == 0x62, // 'b'
+                      bytes[offset &+ 3] == 0x79, // 'y'
+                      bytes[offset &+ 4] == 0x74, // 't'
+                      bytes[offset &+ 5] == 0x65, // 'e'
+                      bytes[offset &+ 6] == 0x73, // 's'
+                      bytes[offset &+ 7] == 0x22 // '"'
+            {
+                offset &+= 8
+                skipWhitespace(bytes)
+                if offset < count, bytes[offset] == 0x3A {
+                    offset &+= 1
+                    skipWhitespace(bytes)
+                    if let spanRange = scanUnescapedASCIIString(bytes) {
+                        skipWhitespace(bytes)
+                        if offset < count, bytes[offset] == 0x7D {
+                            offset &+= 1
+                            guard let decoded = Self.decodeBase64Span(bytes.extracting(spanRange)) else {
+                                throw RepositoryRecordJSONError.invalidBytes
+                            }
+                            return .bytes(decoded)
+                        }
+                    }
+                }
+                offset = saved
+            }
+        }
+
+        var fields: [String: PublicRecordValue] = [:]
+        fields.reserveCapacity(4)
         while true {
-            skipWhitespace()
-            guard offset < bytes.count, bytes[offset] == UInt8(ascii: "\"") else {
+            skipWhitespace(bytes)
+            guard offset < count, bytes[offset] == 0x22 else {
                 throw RepositoryRecordJSONError.malformedJSON
             }
-            let key = try parseString()
-            skipWhitespace()
-            guard offset < bytes.count, bytes[offset] == UInt8(ascii: ":") else {
+            let key = try parseString(bytes)
+            skipWhitespace(bytes)
+            guard offset < count, bytes[offset] == 0x3A else {
                 throw RepositoryRecordJSONError.malformedJSON
             }
-            offset += 1
-            skipWhitespace()
-            let value = try parseValue(depth: depth + 1)
+            offset &+= 1
+            skipWhitespace(bytes)
+            let value = try parseValue(bytes, depth: depth + 1)
             guard fields.updateValue(value, forKey: key) == nil else {
                 throw RepositoryRecordJSONError.duplicateKey(key)
             }
-            skipWhitespace()
-            guard offset < bytes.count else { throw RepositoryRecordJSONError.malformedJSON }
-            if bytes[offset] == UInt8(ascii: ",") {
-                offset += 1
-            } else if bytes[offset] == UInt8(ascii: "}") {
-                offset += 1
+            skipWhitespace(bytes)
+            guard offset < count else { throw RepositoryRecordJSONError.malformedJSON }
+            let sep = bytes[offset]
+            if sep == 0x2C { // ','
+                offset &+= 1
+            } else if sep == 0x7D { // '}'
+                offset &+= 1
                 return try Self.interpret(fields)
             } else {
                 throw RepositoryRecordJSONError.malformedJSON
             }
         }
+    }
+
+    /// Scans a quoted unescaped printable-ASCII string without allocating. Returns `nil`
+    /// (without asserting an error, so the caller can rewind) if not a plain ASCII string.
+    @inline(__always)
+    private mutating func scanUnescapedASCIIString(_ bytes: Span<UInt8>) -> Range<Int>? {
+        let count = bytes.count
+        guard offset < count, bytes[offset] == 0x22 else { return nil }
+        let start = offset &+ 1
+        var i = start
+        while i < count {
+            let b = bytes[i]
+            if b == 0x22 {
+                offset = i &+ 1
+                return start ..< i
+            }
+            if b < 0x20 || b == 0x5C || b >= 0x80 {
+                return nil
+            }
+            i &+= 1
+        }
+        return nil
     }
 
     /// Applies the data model's reserved-key conventions to a JSON object.
@@ -284,61 +393,143 @@ private struct DataModelJSONParser {
 
     /// RFC 4648 §4 base64; padding is optional, as the data model allows.
     private static func decodeBase64(_ text: String) -> Data? {
-        var unpadded = Substring(text)
-        while unpadded.hasSuffix("=") { unpadded.removeLast() }
-        guard !unpadded.contains("="), unpadded.utf8.count % 4 != 1 else { return nil }
-        let padding = String(repeating: "=", count: (4 - unpadded.utf8.count % 4) % 4)
-        return Data(base64Encoded: String(unpadded) + padding)
+        if let decoded = text.utf8.withContiguousStorageIfAvailable({ decodeBase64Span($0.span) }) {
+            return decoded
+        }
+        var owned = text
+        return owned.withUTF8 { decodeBase64Span($0.span) }
     }
 
-    private mutating func parseNumber() throws -> Int {
-        let start = offset
-        let isNegative = offset < bytes.count && bytes[offset] == UInt8(ascii: "-")
-        if isNegative { offset += 1 }
+    @inline(__always)
+    private static func base64Sextet(_ b: UInt8) -> UInt8 {
+        if (b &- 0x41) < 26 { return b &- 0x41 }
+        if (b &- 0x61) < 26 { return b &- 0x61 &+ 26 }
+        if (b &- 0x30) < 10 { return b &- 0x30 &+ 52 }
+        if b == 0x2B { return 62 }
+        if b == 0x2F { return 63 }
+        return 0xFF
+    }
+
+    private static func decodeBase64Span(_ span: Span<UInt8>) -> Data? {
+        var payloadCount = span.count
+        while payloadCount > 0 && span[payloadCount &- 1] == 0x3D { // '='
+            payloadCount &-= 1
+        }
+        let remainder = payloadCount & 3
+        guard remainder != 1 else { return nil }
+        if payloadCount == 0 { return Data() }
+
+        let outCount = (payloadCount * 3) / 4
+        var output = Data(count: outCount)
+        let ok = output.withUnsafeMutableBytes { rawBuf -> Bool in
+            guard let dst = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self) else {
+                return outCount == 0
+            }
+            var inIdx = 0
+            var outIdx = 0
+            let fullEnd = payloadCount - remainder
+            while inIdx < fullEnd {
+                let s0 = base64Sextet(span[inIdx])
+                let s1 = base64Sextet(span[inIdx &+ 1])
+                let s2 = base64Sextet(span[inIdx &+ 2])
+                let s3 = base64Sextet(span[inIdx &+ 3])
+                if (s0 | s1 | s2 | s3) & 0xC0 != 0 { return false }
+                dst[outIdx] = (s0 << 2) | (s1 >> 4)
+                dst[outIdx &+ 1] = (s1 << 4) | (s2 >> 2)
+                dst[outIdx &+ 2] = (s2 << 6) | s3
+                inIdx &+= 4
+                outIdx &+= 3
+            }
+            if remainder == 2 {
+                let s0 = base64Sextet(span[inIdx])
+                let s1 = base64Sextet(span[inIdx &+ 1])
+                if (s0 | s1) & 0xC0 != 0 { return false }
+                dst[outIdx] = (s0 << 2) | (s1 >> 4)
+            } else if remainder == 3 {
+                let s0 = base64Sextet(span[inIdx])
+                let s1 = base64Sextet(span[inIdx &+ 1])
+                let s2 = base64Sextet(span[inIdx &+ 2])
+                if (s0 | s1 | s2) & 0xC0 != 0 { return false }
+                dst[outIdx] = (s0 << 2) | (s1 >> 4)
+                dst[outIdx &+ 1] = (s1 << 4) | (s2 >> 2)
+            }
+            return true
+        }
+        return ok ? output : nil
+    }
+
+    private mutating func parseNumber(_ bytes: Span<UInt8>) throws -> Int {
+        let count = bytes.count
+        let isNegative = offset < count && bytes[offset] == 0x2D // '-'
+        if isNegative { offset &+= 1 }
         let integerStart = offset
-        while offset < bytes.count, (0x30 ... 0x39).contains(bytes[offset]) { offset += 1 }
+        var acc: UInt64 = 0
+        var overflowed = false
+        while offset < count {
+            let d = bytes[offset] &- 0x30
+            if d >= 10 { break }
+            let (mul, o1) = acc.multipliedReportingOverflow(by: 10)
+            let (sum, o2) = mul.addingReportingOverflow(UInt64(d))
+            acc = sum
+            if o1 || o2 { overflowed = true }
+            offset &+= 1
+        }
         let integerEnd = offset
         let integerDigits = integerEnd - integerStart
         guard integerDigits > 0,
-              integerDigits == 1 || bytes[integerStart] != UInt8(ascii: "0") else {
+              integerDigits == 1 || bytes[integerStart] != 0x30 else {
             throw RepositoryRecordJSONError.malformedJSON
         }
+
+        // Fast path: plain integer (no '.' and no 'e'/'E').
+        if offset >= count || (bytes[offset] != 0x2E && bytes[offset] != 0x65 && bytes[offset] != 0x45) {
+            guard !overflowed else { throw RepositoryRecordJSONError.nonIntegerNumber }
+            if isNegative {
+                let minMag = UInt64(Int.max) &+ 1
+                guard acc <= minMag else { throw RepositoryRecordJSONError.nonIntegerNumber }
+                return acc == minMag ? Int.min : -Int(acc)
+            } else {
+                guard acc <= UInt64(Int.max) else { throw RepositoryRecordJSONError.nonIntegerNumber }
+                return Int(acc)
+            }
+        }
+
         var fraction = offset ..< offset
-        if offset < bytes.count, bytes[offset] == UInt8(ascii: ".") {
-            offset += 1
+        if offset < count, bytes[offset] == 0x2E { // '.'
+            offset &+= 1
             let fractionStart = offset
-            while offset < bytes.count, (0x30 ... 0x39).contains(bytes[offset]) { offset += 1 }
+            while offset < count, (bytes[offset] &- 0x30) < 10 { offset &+= 1 }
             guard offset > fractionStart else { throw RepositoryRecordJSONError.malformedJSON }
             fraction = fractionStart ..< offset
         }
         var exponent: (isNegative: Bool, digits: Range<Int>)?
-        if offset < bytes.count, bytes[offset] == UInt8(ascii: "e") || bytes[offset] == UInt8(ascii: "E") {
-            offset += 1
+        if offset < count, bytes[offset] == 0x65 || bytes[offset] == 0x45 { // 'e' / 'E'
+            offset &+= 1
             var exponentIsNegative = false
-            if offset < bytes.count,
-               bytes[offset] == UInt8(ascii: "+") || bytes[offset] == UInt8(ascii: "-") {
-                exponentIsNegative = bytes[offset] == UInt8(ascii: "-")
-                offset += 1
+            if offset < count, bytes[offset] == 0x2B || bytes[offset] == 0x2D {
+                exponentIsNegative = bytes[offset] == 0x2D
+                offset &+= 1
             }
             let exponentStart = offset
-            while offset < bytes.count, (0x30 ... 0x39).contains(bytes[offset]) { offset += 1 }
+            while offset < count, (bytes[offset] &- 0x30) < 10 { offset &+= 1 }
             guard offset > exponentStart else { throw RepositoryRecordJSONError.malformedJSON }
             exponent = (exponentIsNegative, exponentStart ..< offset)
         }
-        if fraction.isEmpty, exponent == nil {
-            let text = String(decoding: bytes[start ..< offset], as: UTF8.self)
-            guard let value = Int(text) else { throw RepositoryRecordJSONError.nonIntegerNumber }
-            return value
+        var digits: [UInt8] = []
+        digits.reserveCapacity(integerDigits + fraction.count)
+        for i in integerStart ..< integerEnd { digits.append(bytes[i]) }
+        for i in fraction { digits.append(bytes[i]) }
+        let expData: (isNegative: Bool, digits: [UInt8])? = exponent.map { exp in
+            var arr: [UInt8] = []
+            arr.reserveCapacity(exp.digits.count)
+            for i in exp.digits { arr.append(bytes[i]) }
+            return (isNegative: exp.isNegative, digits: arr)
         }
-        // Written with a fraction or exponent: accepted only when the decimal
-        // value is exactly a whole number in range. Decided on the digits
-        // themselves; a floating-point intermediate would round
-        // `1.00000000000000001` or `1e-9999` into an integer.
         return try Self.exactInteger(
             isNegative: isNegative,
-            digits: Array(bytes[integerStart ..< integerEnd]) + Array(bytes[fraction]),
+            digits: digits,
             fractionDigits: fraction.count,
-            exponent: exponent.map { (isNegative: $0.isNegative, digits: Array(bytes[$0.digits])) }
+            exponent: expData
         )
     }
 
@@ -350,19 +541,15 @@ private struct DataModelJSONParser {
         fractionDigits: Int,
         exponent: (isNegative: Bool, digits: [UInt8])?
     ) throws -> Int {
-        // Significant digits: no leading zeros, trailing zeros folded into
-        // the scale.
-        var significand = digits.drop { $0 == UInt8(ascii: "0") }
-        if significand.isEmpty { return 0 } // zero in any spelling
+        var significand = digits.drop { $0 == 0x30 }
+        if significand.isEmpty { return 0 }
         var scale = -fractionDigits
-        while significand.last == UInt8(ascii: "0") {
+        while significand.last == 0x30 {
             significand.removeLast()
             scale += 1
         }
-        // Any exponent this large makes a nonzero value either fractional or
-        // far outside Int's 19 digits; parsing it exactly is unnecessary.
         if let exponent {
-            let magnitude = exponent.digits.drop { $0 == UInt8(ascii: "0") }
+            let magnitude = exponent.digits.drop { $0 == 0x30 }
             guard magnitude.count <= 9 else { throw RepositoryRecordJSONError.nonIntegerNumber }
             let value = Int(String(decoding: magnitude, as: UTF8.self)) ?? 0
             scale += exponent.isNegative ? -value : value
@@ -377,84 +564,208 @@ private struct DataModelJSONParser {
         return value
     }
 
-    private mutating func parseString() throws -> String {
-        offset += 1
-        var scalars = String.UnicodeScalarView()
-        var raw: [UInt8] = []
-        func flush() throws {
-            guard !raw.isEmpty else { return }
-            guard let text = String(validating: raw, as: UTF8.self) else {
+    private mutating func parseString(_ bytes: Span<UInt8>) throws -> String {
+        offset &+= 1 // skip opening '"'
+        let start = offset
+        let count = bytes.count
+
+        // Fast single-pass scan over unescaped UTF-8 strings (99%+ of JSON keys & values).
+        let unescapedEnd: Int? = try bytes.withUnsafeBytes { rawBuf in
+            guard let base = rawBuf.baseAddress else {
                 throw RepositoryRecordJSONError.malformedJSON
             }
-            scalars.append(contentsOf: text.unicodeScalars)
-            raw.removeAll(keepingCapacity: true)
+            var i = start
+            while true {
+                // SIMD16 fast-skip for plain printable ASCII (no '"', '\\', ctrl < 0x20, or >= 0x80).
+                let c20 = SIMD16<UInt8>(repeating: 0x20)
+                let cQuote = SIMD16<UInt8>(repeating: 0x22)
+                let cSlash = SIMD16<UInt8>(repeating: 0x5C)
+                let c80 = SIMD16<UInt8>(repeating: 0x80)
+                while i &+ 16 <= count {
+                    let v = base.loadUnaligned(fromByteOffset: i, as: SIMD16<UInt8>.self)
+                    let special = (v .< c20) .| (v .== cQuote) .| (v .== cSlash) .| (v .>= c80)
+                    let m = unsafeBitCast(special, to: SIMD2<UInt64>.self)
+                    if (m[0] | m[1]) == 0 {
+                        i &+= 16
+                        continue
+                    }
+                    break
+                }
+                guard i < count else { throw RepositoryRecordJSONError.malformedJSON }
+                let b0 = bytes[i]
+                if b0 == 0x22 { // '"'
+                    return i
+                } else if b0 == 0x5C { // '\\'
+                    offset = i
+                    return nil
+                } else if b0 < 0x20 {
+                    throw RepositoryRecordJSONError.malformedJSON
+                } else if b0 < 0x80 {
+                    i &+= 1
+                } else {
+                    i = try Self.advanceValidatedUTF8Scalar(bytes, from: i, end: count)
+                }
+            }
         }
+
+        if let end = unescapedEnd {
+            offset = end &+ 1
+            if end == start { return "" }
+            return bytes.extracting(start ..< end).withUnsafeBytes {
+                String(decoding: $0, as: UTF8.self)
+            }
+        }
+
+        // Slow path: string contains at least one escape sequence (`offset` points at first '\\').
+        return try parseEscapedString(bytes, contentStart: start, firstEscape: offset)
+    }
+
+    @inline(__always)
+    private static func advanceValidatedUTF8Scalar(_ bytes: Span<UInt8>, from i: Int, end: Int) throws -> Int {
+        let b0 = bytes[i]
+        if b0 >= 0xC2 && b0 <= 0xDF {
+            guard i + 1 < end, (bytes[i + 1] & 0xC0) == 0x80 else {
+                throw RepositoryRecordJSONError.malformedJSON
+            }
+            return i &+ 2
+        } else if b0 >= 0xE0 && b0 <= 0xEF {
+            guard i + 2 < end else { throw RepositoryRecordJSONError.malformedJSON }
+            let b1 = bytes[i + 1]
+            let b2 = bytes[i + 2]
+            guard (b1 & 0xC0) == 0x80, (b2 & 0xC0) == 0x80 else {
+                throw RepositoryRecordJSONError.malformedJSON
+            }
+            if b0 == 0xE0 && b1 < 0xA0 { throw RepositoryRecordJSONError.malformedJSON }
+            if b0 == 0xED && b1 >= 0xA0 { throw RepositoryRecordJSONError.malformedJSON }
+            return i &+ 3
+        } else if b0 >= 0xF0 && b0 <= 0xF4 {
+            guard i + 3 < end else { throw RepositoryRecordJSONError.malformedJSON }
+            let b1 = bytes[i + 1]
+            let b2 = bytes[i + 2]
+            let b3 = bytes[i + 3]
+            guard (b1 & 0xC0) == 0x80, (b2 & 0xC0) == 0x80, (b3 & 0xC0) == 0x80 else {
+                throw RepositoryRecordJSONError.malformedJSON
+            }
+            if b0 == 0xF0 && b1 < 0x90 { throw RepositoryRecordJSONError.malformedJSON }
+            if b0 == 0xF4 && b1 >= 0x90 { throw RepositoryRecordJSONError.malformedJSON }
+            return i &+ 4
+        } else {
+            throw RepositoryRecordJSONError.malformedJSON
+        }
+    }
+
+    private mutating func parseEscapedString(
+        _ bytes: Span<UInt8>,
+        contentStart: Int,
+        firstEscape: Int
+    ) throws -> String {
+        let count = bytes.count
+        var out: [UInt8] = []
+        out.reserveCapacity((firstEscape - contentStart) + 32)
+        if firstEscape > contentStart {
+            bytes.extracting(contentStart ..< firstEscape).withUnsafeBytes { raw in
+                out.append(contentsOf: raw)
+            }
+        }
+        offset = firstEscape
         while true {
-            guard offset < bytes.count else { throw RepositoryRecordJSONError.malformedJSON }
-            let byte = bytes[offset]
-            offset += 1
-            switch byte {
-            case UInt8(ascii: "\""):
-                try flush()
-                return String(scalars)
-            case UInt8(ascii: "\\"):
-                try flush()
-                guard offset < bytes.count else { throw RepositoryRecordJSONError.malformedJSON }
-                let escape = bytes[offset]
-                offset += 1
-                switch escape {
-                case UInt8(ascii: "\""): scalars.append("\"")
-                case UInt8(ascii: "\\"): scalars.append("\\")
-                case UInt8(ascii: "/"): scalars.append("/")
-                case UInt8(ascii: "b"): scalars.append("\u{08}")
-                case UInt8(ascii: "f"): scalars.append("\u{0C}")
-                case UInt8(ascii: "n"): scalars.append("\n")
-                case UInt8(ascii: "r"): scalars.append("\r")
-                case UInt8(ascii: "t"): scalars.append("\t")
-                case UInt8(ascii: "u"):
-                    var code = try parseHex4()
-                    if (0xD800 ... 0xDBFF).contains(code) {
-                        guard bytes.count - offset >= 2,
-                              bytes[offset] == UInt8(ascii: "\\"),
-                              bytes[offset + 1] == UInt8(ascii: "u") else {
+            guard offset < count else { throw RepositoryRecordJSONError.malformedJSON }
+            let b0 = bytes[offset]
+            if b0 == 0x22 { // '"'
+                offset &+= 1
+                return String(decoding: out, as: UTF8.self)
+            } else if b0 == 0x5C { // '\\'
+                offset &+= 1
+                guard offset < count else { throw RepositoryRecordJSONError.malformedJSON }
+                let esc = bytes[offset]
+                offset &+= 1
+                switch esc {
+                case 0x22: out.append(0x22) // \"
+                case 0x5C: out.append(0x5C) // \\
+                case 0x2F: out.append(0x2F) // \/
+                case 0x62: out.append(0x08) // \b
+                case 0x66: out.append(0x0C) // \f
+                case 0x6E: out.append(0x0A) // \n
+                case 0x72: out.append(0x0D) // \r
+                case 0x74: out.append(0x09) // \t
+                case 0x75: // \uXXXX
+                    var code = try parseHex4(bytes)
+                    if code >= 0xD800 && code <= 0xDBFF {
+                        guard count - offset >= 2,
+                              bytes[offset] == 0x5C,
+                              bytes[offset &+ 1] == 0x75 else {
                             throw RepositoryRecordJSONError.malformedJSON
                         }
-                        offset += 2
-                        let low = try parseHex4()
-                        guard (0xDC00 ... 0xDFFF).contains(low) else {
+                        offset &+= 2
+                        let low = try parseHex4(bytes)
+                        guard low >= 0xDC00 && low <= 0xDFFF else {
                             throw RepositoryRecordJSONError.malformedJSON
                         }
                         code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00)
-                    }
-                    guard let scalar = Unicode.Scalar(code) else {
+                    } else if code >= 0xDC00 && code <= 0xDFFF {
                         throw RepositoryRecordJSONError.malformedJSON
                     }
-                    scalars.append(scalar)
+                    // Encode Unicode scalar directly to UTF-8 bytes.
+                    if code < 0x80 {
+                        out.append(UInt8(code))
+                    } else if code < 0x800 {
+                        out.append(UInt8(0xC0 | (code >> 6)))
+                        out.append(UInt8(0x80 | (code & 0x3F)))
+                    } else if code < 0x10000 {
+                        out.append(UInt8(0xE0 | (code >> 12)))
+                        out.append(UInt8(0x80 | ((code >> 6) & 0x3F)))
+                        out.append(UInt8(0x80 | (code & 0x3F)))
+                    } else {
+                        out.append(UInt8(0xF0 | (code >> 18)))
+                        out.append(UInt8(0x80 | ((code >> 12) & 0x3F)))
+                        out.append(UInt8(0x80 | ((code >> 6) & 0x3F)))
+                        out.append(UInt8(0x80 | (code & 0x3F)))
+                    }
                 default:
                     throw RepositoryRecordJSONError.malformedJSON
                 }
-            case 0x00 ... 0x1f:
+            } else if b0 < 0x20 {
                 throw RepositoryRecordJSONError.malformedJSON
-            default:
-                raw.append(byte)
+            } else if b0 < 0x80 {
+                let runStart = offset
+                offset &+= 1
+                while offset < count {
+                    let b = bytes[offset]
+                    if b < 0x20 || b == 0x22 || b == 0x5C || b >= 0x80 { break }
+                    offset &+= 1
+                }
+                bytes.extracting(runStart ..< offset).withUnsafeBytes { raw in
+                    out.append(contentsOf: raw)
+                }
+            } else {
+                let next = try Self.advanceValidatedUTF8Scalar(bytes, from: offset, end: count)
+                bytes.extracting(offset ..< next).withUnsafeBytes { raw in
+                    out.append(contentsOf: raw)
+                }
+                offset = next
             }
         }
     }
 
-    private mutating func parseHex4() throws -> UInt32 {
+    @inline(__always)
+    private mutating func parseHex4(_ bytes: Span<UInt8>) throws -> UInt32 {
         guard bytes.count - offset >= 4 else { throw RepositoryRecordJSONError.malformedJSON }
         var value: UInt32 = 0
-        for byte in bytes[offset ..< offset + 4] {
+        for i in 0 ..< 4 {
+            let byte = bytes[offset &+ i]
             let digit: UInt32
-            switch byte {
-            case 0x30 ... 0x39: digit = UInt32(byte - 0x30)
-            case 0x41 ... 0x46: digit = UInt32(byte - 0x41 + 10)
-            case 0x61 ... 0x66: digit = UInt32(byte - 0x61 + 10)
-            default: throw RepositoryRecordJSONError.malformedJSON
+            if (byte &- 0x30) < 10 {
+                digit = UInt32(byte &- 0x30)
+            } else if (byte &- 0x41) < 6 {
+                digit = UInt32(byte &- 0x41 &+ 10)
+            } else if (byte &- 0x61) < 6 {
+                digit = UInt32(byte &- 0x61 &+ 10)
+            } else {
+                throw RepositoryRecordJSONError.malformedJSON
             }
-            value = value << 4 | digit
+            value = (value << 4) | digit
         }
-        offset += 4
+        offset &+= 4
         return value
     }
 }
@@ -462,61 +773,169 @@ private struct DataModelJSONParser {
 // MARK: - Writer
 
 private enum DataModelJSONWriter {
+    private static let hexLower: StaticString = "0123456789abcdef"
+    private static let base64Alphabet: StaticString = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
     static func write(_ value: PublicRecordValue, to output: inout [UInt8]) {
         switch value {
         case .null:
-            output.append(contentsOf: "null".utf8)
+            output.append(contentsOf: [0x6E, 0x75, 0x6C, 0x6C])
         case let .bool(flag):
-            output.append(contentsOf: (flag ? "true" : "false").utf8)
+            if flag {
+                output.append(contentsOf: [0x74, 0x72, 0x75, 0x65])
+            } else {
+                output.append(contentsOf: [0x66, 0x61, 0x6C, 0x73, 0x65])
+            }
         case let .integer(number):
-            output.append(contentsOf: String(number).utf8)
+            writeSignedInt(Int64(number), to: &output)
         case let .string(text):
             writeString(text, to: &output)
         case let .bytes(data):
-            output.append(contentsOf: "{\"$bytes\":".utf8)
-            let encoded = data.base64EncodedString().replacingOccurrences(of: "=", with: "")
-            writeString(encoded, to: &output)
-            output.append(UInt8(ascii: "}"))
+            output.append(contentsOf: [0x7B, 0x22, 0x24, 0x62, 0x79, 0x74, 0x65, 0x73, 0x22, 0x3A, 0x22])
+            writeUnpaddedBase64(data, to: &output)
+            output.append(contentsOf: [0x22, 0x7D])
         case let .link(cid):
-            output.append(contentsOf: "{\"$link\":".utf8)
-            writeString(cid.string, to: &output)
-            output.append(UInt8(ascii: "}"))
+            output.append(contentsOf: [0x7B, 0x22, 0x24, 0x6C, 0x69, 0x6E, 0x6B, 0x22, 0x3A, 0x22])
+            cid.appendUTF8String(to: &output)
+            output.append(contentsOf: [0x22, 0x7D])
         case let .array(values):
-            output.append(UInt8(ascii: "["))
-            for (index, element) in values.enumerated() {
-                if index > 0 { output.append(UInt8(ascii: ",")) }
-                write(element, to: &output)
+            output.append(0x5B) // '['
+            for index in 0 ..< values.count {
+                if index > 0 { output.append(0x2C) }
+                write(values[index], to: &output)
             }
-            output.append(UInt8(ascii: "]"))
+            output.append(0x5D) // ']'
         case let .object(fields):
-            output.append(UInt8(ascii: "{"))
-            for (index, key) in fields.keys.sorted().enumerated() {
-                if index > 0 { output.append(UInt8(ascii: ",")) }
-                writeString(key, to: &output)
-                output.append(UInt8(ascii: ":"))
-                if let element = fields[key] {
-                    write(element, to: &output)
+            output.append(0x7B) // '{'
+            let count = fields.count
+            if count == 1, let first = fields.first {
+                writeString(first.key, to: &output)
+                output.append(0x3A)
+                write(first.value, to: &output)
+            } else if count > 1 {
+                var pairs = Array(fields)
+                pairs.sort { $0.key < $1.key }
+                for index in 0 ..< count {
+                    if index > 0 { output.append(0x2C) }
+                    writeString(pairs[index].key, to: &output)
+                    output.append(0x3A)
+                    write(pairs[index].value, to: &output)
                 }
             }
-            output.append(UInt8(ascii: "}"))
+            output.append(0x7D) // '}'
         }
     }
 
-    private static func writeString(_ text: String, to output: inout [UInt8]) {
-        output.append(UInt8(ascii: "\""))
-        for byte in text.utf8 {
-            switch byte {
-            case UInt8(ascii: "\""): output.append(contentsOf: "\\\"".utf8)
-            case UInt8(ascii: "\\"): output.append(contentsOf: "\\\\".utf8)
-            case 0x0a: output.append(contentsOf: "\\n".utf8)
-            case 0x0d: output.append(contentsOf: "\\r".utf8)
-            case 0x09: output.append(contentsOf: "\\t".utf8)
-            case 0x00 ... 0x1f:
-                output.append(contentsOf: String(format: "\\u%04x", byte).utf8)
-            default:
-                output.append(byte)
+    @inline(__always)
+    private static func writeSignedInt(_ value: Int64, to output: inout [UInt8]) {
+        var mag: UInt64
+        if value < 0 {
+            output.append(0x2D)
+            mag = UInt64(bitPattern: 0 &- value)
+        } else {
+            mag = UInt64(bitPattern: value)
+        }
+        if mag < 10 {
+            output.append(UInt8(truncatingIfNeeded: mag) &+ 0x30)
+            return
+        }
+        var digits: (UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8,
+                     UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8) =
+            (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+        var n = 0
+        withUnsafeMutableBytes(of: &digits) { raw in
+            let ptr = raw.baseAddress!.assumingMemoryBound(to: UInt8.self)
+            while mag > 0 {
+                ptr[n] = UInt8(truncatingIfNeeded: mag % 10) &+ 0x30
+                mag /= 10
+                n &+= 1
+            }
+            while n > 0 {
+                n &-= 1
+                output.append(ptr[n])
             }
         }
-        output.append(UInt8(ascii: "\""))
+    }
+
+    private static func writeString(_ text: borrowing String, to output: inout [UInt8]) {
+        output.append(0x22)
+        if text.utf8.withContiguousStorageIfAvailable({ buf -> Bool in
+            writeEscapedUTF8(buf, to: &output)
+            return true
+        }) == nil {
+            var owned = copy text
+            owned.withUTF8 { writeEscapedUTF8($0, to: &output) }
+        }
+        output.append(0x22)
+    }
+
+    private static func writeEscapedUTF8(_ buf: UnsafeBufferPointer<UInt8>, to output: inout [UInt8]) {
+        let count = buf.count
+        guard count > 0, let base = buf.baseAddress else { return }
+        let hex = hexLower.utf8Start
+        var chunkStart = 0
+        var i = 0
+        while i < count {
+            let b = base[i]
+            if b >= 0x20 && b != 0x22 && b != 0x5C {
+                i &+= 1
+                continue
+            }
+            if i > chunkStart {
+                output.append(contentsOf: UnsafeBufferPointer(start: base.advanced(by: chunkStart), count: i - chunkStart))
+            }
+            switch b {
+            case 0x22: output.append(contentsOf: [0x5C, 0x22])
+            case 0x5C: output.append(contentsOf: [0x5C, 0x5C])
+            case 0x0A: output.append(contentsOf: [0x5C, 0x6E])
+            case 0x0D: output.append(contentsOf: [0x5C, 0x72])
+            case 0x09: output.append(contentsOf: [0x5C, 0x74])
+            default:
+                output.append(contentsOf: [0x5C, 0x75, 0x30, 0x30, hex[Int(b >> 4)], hex[Int(b & 0x0F)]])
+            }
+            i &+= 1
+            chunkStart = i
+        }
+        if count > chunkStart {
+            output.append(contentsOf: UnsafeBufferPointer(start: base.advanced(by: chunkStart), count: count - chunkStart))
+        }
+    }
+
+    private static func writeUnpaddedBase64(_ data: borrowing Data, to output: inout [UInt8]) {
+        let n = data.count
+        guard n > 0 else { return }
+        let table = base64Alphabet.utf8Start
+        let outLen = (n * 4 + 2) / 3
+        let oldCount = output.count
+        output.append(contentsOf: repeatElement(0, count: outLen))
+        output.withUnsafeMutableBufferPointer { dstBuf in
+            let dst = dstBuf.baseAddress!.advanced(by: oldCount)
+            data.withUnsafeBytes { raw in
+                let src = raw.baseAddress!.assumingMemoryBound(to: UInt8.self)
+                var i = 0
+                var o = 0
+                let fullEnd = n - (n % 3)
+                while i < fullEnd {
+                    let v = (UInt32(src[i]) << 16) | (UInt32(src[i &+ 1]) << 8) | UInt32(src[i &+ 2])
+                    dst[o] = table[Int((v >> 18) & 0x3F)]
+                    dst[o &+ 1] = table[Int((v >> 12) & 0x3F)]
+                    dst[o &+ 2] = table[Int((v >> 6) & 0x3F)]
+                    dst[o &+ 3] = table[Int(v & 0x3F)]
+                    i &+= 3
+                    o &+= 4
+                }
+                let rem = n - fullEnd
+                if rem == 1 {
+                    let b0 = UInt32(src[i])
+                    dst[o] = table[Int(b0 >> 2)]
+                    dst[o &+ 1] = table[Int((b0 & 0x03) << 4)]
+                } else if rem == 2 {
+                    let v = (UInt32(src[i]) << 8) | UInt32(src[i &+ 1])
+                    dst[o] = table[Int((v >> 10) & 0x3F)]
+                    dst[o &+ 1] = table[Int((v >> 4) & 0x3F)]
+                    dst[o &+ 2] = table[Int((v & 0x0F) << 2)]
+                }
+            }
+        }
     }
 }

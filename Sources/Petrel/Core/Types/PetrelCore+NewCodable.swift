@@ -158,16 +158,49 @@ internal func _petrelLeafEncodeError(
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ATProtocolURI: PetrelJSONCodable {
+    @usableFromInline
+    internal struct _NewCodableVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = ATProtocolURI
+
+        @inlinable init() {}
+
+        @inlinable
+        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> ATProtocolURI {
+            switch ATProtocolURI.parseUTF8Bytes(
+                buffer.span,
+                grammar: .restrictedOrSpace,
+                acceptingLegacySpaceForm: true
+            ) {
+            case let .success(parsed):
+                return ATProtocolURI(
+                    validated: String(copying: buffer),
+                    slash1: parsed.slash1,
+                    slash2: parsed.slash2,
+                    didMethodEnd: parsed.didMethodEnd,
+                    didSecondColon: parsed.didSecondColon,
+                    flags: parsed.flags,
+                    spaceStorage: parsed.spaceStorage
+                )
+            case let .failure(failure):
+                throw CodingError.dataCorrupted(debugDescription: "Invalid AT-URI: \(failure.reason)")
+            }
+        }
+
+        @inlinable
+        func visitString(_ string: String) throws(CodingError.Decoding) -> ATProtocolURI {
+            do {
+                return try ATProtocolURI(uriString: string, grammar: .restrictedOrSpace, acceptingLegacySpaceForm: true)
+            } catch {
+                throw CodingError.dataCorrupted(debugDescription: "Invalid AT-URI: \(error)")
+            }
+        }
+    }
+
     @inlinable
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> ATProtocolURI {
-        let s = try decoder.decode(String.self)
-        do {
-            return try ATProtocolURI(uriString: s, grammar: .restrictedOrSpace, acceptingLegacySpaceForm: true)
-        } catch {
-            throw _petrelLeafDecodeError("AT-URI", error, at: decoder.codingPath)
-        }
+        try decoder.decodeString(_NewCodableVisitor())
     }
 
     @inlinable
@@ -178,16 +211,36 @@ extension ATProtocolURI: PetrelJSONCodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension SpaceRef: PetrelJSONCodable {
+    @usableFromInline
+    internal struct _NewCodableVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = SpaceRef
+
+        @inlinable init() {}
+
+        @inlinable
+        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> SpaceRef {
+            do {
+                return try SpaceRef(utf8Bytes: buffer.span)
+            } catch {
+                throw CodingError.dataCorrupted(debugDescription: "Invalid SpaceRef: \(error)")
+            }
+        }
+
+        @inlinable
+        func visitString(_ string: String) throws(CodingError.Decoding) -> SpaceRef {
+            do {
+                return try SpaceRef(uriString: string)
+            } catch {
+                throw CodingError.dataCorrupted(debugDescription: "Invalid SpaceRef: \(error)")
+            }
+        }
+    }
+
     @inlinable
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> SpaceRef {
-        let s = try decoder.decode(String.self)
-        do {
-            return try SpaceRef(uriString: s)
-        } catch {
-            throw _petrelLeafDecodeError("SpaceRef", error, at: decoder.codingPath)
-        }
+        try decoder.decodeString(_NewCodableVisitor())
     }
 
     @inlinable
@@ -198,16 +251,42 @@ extension SpaceRef: PetrelJSONCodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension URI: PetrelJSONCodable {
+    @usableFromInline
+    internal struct _NewCodableVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = URI
+
+        @inlinable init() {}
+
+        @inlinable
+        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> URI {
+            switch ATProtoSyntax.uriFailureBytes(buffer.span) {
+            case .valid:
+                return URI(unchecked: String(copying: buffer), hasValidSyntax: true)
+            case let .invalid(reason):
+                throw CodingError.dataCorrupted(debugDescription: "Invalid URI: \(reason)")
+            case .needsScalarFallback:
+                let s = String(copying: buffer)
+                if let reason = ATProtoSyntax.uriFailureScalarFallback(s) {
+                    throw CodingError.dataCorrupted(debugDescription: "Invalid URI \(syntaxExcerpt(s)): \(reason)")
+                }
+                return URI(unchecked: s, hasValidSyntax: true)
+            }
+        }
+
+        @inlinable
+        func visitString(_ string: String) throws(CodingError.Decoding) -> URI {
+            if let reason = ATProtoSyntax.uriFailure(string) {
+                throw CodingError.dataCorrupted(debugDescription: "Invalid URI \(syntaxExcerpt(string)): \(reason)")
+            }
+            return URI(unchecked: string, hasValidSyntax: true)
+        }
+    }
+
     @inlinable
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> URI {
-        let s = try decoder.decode(String.self)
-        do {
-            return try URI(validating: s)
-        } catch {
-            throw _petrelLeafDecodeError("URI", error, at: decoder.codingPath)
-        }
+        try decoder.decodeString(_NewCodableVisitor())
     }
 
     @inlinable
@@ -224,16 +303,34 @@ extension URI: PetrelJSONCodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension CIDString: PetrelJSONCodable {
+    @usableFromInline
+    internal struct _NewCodableVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = CIDString
+
+        @inlinable init() {}
+
+        @inlinable
+        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> CIDString {
+            if let reason = ATProtoSyntax.cidFailureBytes(buffer.span) {
+                throw CodingError.dataCorrupted(debugDescription: "Invalid CID: \(reason)")
+            }
+            return CIDString(validated: String(copying: buffer))
+        }
+
+        @inlinable
+        func visitString(_ string: String) throws(CodingError.Decoding) -> CIDString {
+            if let reason = ATProtoSyntax.cidFailure(string) {
+                throw CodingError.dataCorrupted(debugDescription: "Invalid CID \(syntaxExcerpt(string)): \(reason)")
+            }
+            return CIDString(validated: string)
+        }
+    }
+
     @inlinable
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> CIDString {
-        let s = try decoder.decode(String.self)
-        do {
-            return try CIDString(cidString: s)
-        } catch {
-            throw _petrelLeafDecodeError("CID", error, at: decoder.codingPath)
-        }
+        try decoder.decodeString(_NewCodableVisitor())
     }
 
     @inlinable
@@ -244,42 +341,140 @@ extension CIDString: PetrelJSONCodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ATProtocolDate: PetrelJSONCodable {
-    @inlinable
-    public static func decode(
-        from decoder: inout some JSONDecoderProtocol & ~Escapable
-    ) throws(CodingError.Decoding) -> ATProtocolDate {
-        let s = try decoder.decode(String.self)
-        do {
-            return try ATProtocolDate(datetimeString: s)
-        } catch {
-            throw _petrelLeafDecodeError("datetime", error, at: decoder.codingPath)
+    @usableFromInline
+    internal struct _NewCodableVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = ATProtocolDate
+
+        @inlinable init() {}
+
+        @inlinable
+        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> ATProtocolDate {
+            switch DatetimeSyntax.parseStrictBytes(buffer.span) {
+            case let .success(parsed):
+                switch parsed.kind {
+                case .canonicalMillisZ:
+                    return ATProtocolDate(date: parsed.date, rawStorage: .canonicalMillisZ)
+                case .canonicalSecondsZ:
+                    return ATProtocolDate(date: parsed.date, rawStorage: .canonicalSecondsZ)
+                case .other:
+                    return ATProtocolDate(date: parsed.date, rawStorage: .verbatim(String(copying: buffer)))
+                }
+            case let .failure(failure):
+                throw CodingError.dataCorrupted(debugDescription: "Invalid datetime: \(failure.reason)")
+            }
+        }
+
+        @inlinable
+        func visitString(_ string: String) throws(CodingError.Decoding) -> ATProtocolDate {
+            switch DatetimeSyntax.parseClassified(string) {
+            case let .success(parsed):
+                switch parsed.kind {
+                case .canonicalMillisZ:
+                    return ATProtocolDate(date: parsed.date, rawStorage: .canonicalMillisZ)
+                case .canonicalSecondsZ:
+                    return ATProtocolDate(date: parsed.date, rawStorage: .canonicalSecondsZ)
+                case .other:
+                    return ATProtocolDate(date: parsed.date, rawStorage: .verbatim(string))
+                }
+            case let .failure(failure):
+                throw CodingError.dataCorrupted(debugDescription: "Invalid datetime \(syntaxExcerpt(string)): \(failure.reason)")
+            }
         }
     }
 
     @inlinable
+    public static func decode(
+        from decoder: inout some JSONDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> ATProtocolDate {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
     public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
-        let checked: String
-        do {
-            checked = try checkedString()
-        } catch {
-            throw _petrelLeafEncodeError(error, at: encoder.codingPath)
+        switch rawStorage {
+        case let .verbatim(rawString):
+            try encoder.encodeString(rawString)
+        case .canonicalMillisZ, .none:
+            var storage: (UInt64, UInt64, UInt64) = (0, 0, 0)
+            let count = withUnsafeMutableBytes(of: &storage) { rawBuf -> Int in
+                DatetimeSyntax.writeCanonicalUTF8(
+                    date,
+                    includeMillis: true,
+                    to: rawBuf.baseAddress!.assumingMemoryBound(to: UInt8.self)
+                )
+            }
+            guard count == 24 else {
+                throw CodingError.invalidEncodedValue(
+                    valueDescription: "Date \(date.timeIntervalSince1970) is outside years 0000-9999 and has no atproto datetime form",
+                    at: encoder.codingPath
+                )
+            }
+            try withUnsafeBytes(of: &storage) { rawBuf throws(CodingError.Encoding) in
+                let ptr = rawBuf.baseAddress!.assumingMemoryBound(to: UInt8.self)
+                let utf8 = UTF8Span(unchecked: Span<UInt8>(_unsafeStart: ptr, count: 24), isKnownASCII: true)
+                try encoder.encodeString(utf8)
+            }
+        case .canonicalSecondsZ:
+            var storage: (UInt64, UInt64, UInt64) = (0, 0, 0)
+            let count = withUnsafeMutableBytes(of: &storage) { rawBuf -> Int in
+                DatetimeSyntax.writeCanonicalUTF8(
+                    date,
+                    includeMillis: false,
+                    to: rawBuf.baseAddress!.assumingMemoryBound(to: UInt8.self)
+                )
+            }
+            guard count == 20 else {
+                throw CodingError.invalidEncodedValue(
+                    valueDescription: "Date \(date.timeIntervalSince1970) is outside years 0000-9999 and has no atproto datetime form",
+                    at: encoder.codingPath
+                )
+            }
+            try withUnsafeBytes(of: &storage) { rawBuf throws(CodingError.Encoding) in
+                let ptr = rawBuf.baseAddress!.assumingMemoryBound(to: UInt8.self)
+                let utf8 = UTF8Span(unchecked: Span<UInt8>(_unsafeStart: ptr, count: 20), isKnownASCII: true)
+                try encoder.encodeString(utf8)
+            }
         }
-        try encoder.encodeString(checked)
     }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension DID: PetrelJSONCodable {
+    @usableFromInline
+    internal struct _NewCodableVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = DID
+
+        @inlinable init() {}
+
+        @inlinable
+        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> DID {
+            switch ATProtoSyntax.parseDIDOffsets(buffer.span) {
+            case let .success(offsets):
+                return DID(
+                    validated: String(copying: buffer),
+                    methodEnd: UInt16(offsets.methodEnd),
+                    secondColon: Int16(offsets.secondColon)
+                )
+            case let .failure(failure):
+                throw CodingError.dataCorrupted(debugDescription: "Invalid DID: \(failure.reason)")
+            }
+        }
+
+        @inlinable
+        func visitString(_ string: String) throws(CodingError.Decoding) -> DID {
+            do {
+                return try DID(didString: string)
+            } catch {
+                throw CodingError.dataCorrupted(debugDescription: "Invalid DID: \(error)")
+            }
+        }
+    }
+
     @inlinable
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> DID {
-        let s = try decoder.decode(String.self)
-        do {
-            return try DID(didString: s)
-        } catch {
-            throw _petrelLeafDecodeError("DID", error, at: decoder.codingPath)
-        }
+        try decoder.decodeString(_NewCodableVisitor())
     }
 
     @inlinable
@@ -290,16 +485,42 @@ extension DID: PetrelJSONCodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension Handle: PetrelJSONCodable {
+    @usableFromInline
+    internal struct _NewCodableVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = Handle
+
+        @inlinable init() {}
+
+        @inlinable
+        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> Handle {
+            let span = buffer.span
+            switch ATProtoSyntax.validateHandleBytes(span) {
+            case let .success(hasUpper):
+                let wire = String(copying: buffer)
+                if !hasUpper {
+                    return Handle(validated: wire, hasUppercase: false)
+                }
+                return Handle(validatedLowercased: wire, utf8Bytes: span)
+            case let .failure(failure):
+                throw CodingError.dataCorrupted(debugDescription: "Invalid handle: \(failure.reason)")
+            }
+        }
+
+        @inlinable
+        func visitString(_ string: String) throws(CodingError.Decoding) -> Handle {
+            do {
+                return try Handle(handleString: string)
+            } catch {
+                throw CodingError.dataCorrupted(debugDescription: "Invalid handle: \(error)")
+            }
+        }
+    }
+
     @inlinable
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> Handle {
-        let s = try decoder.decode(String.self)
-        do {
-            return try Handle(handleString: s)
-        } catch {
-            throw _petrelLeafDecodeError("handle", error, at: decoder.codingPath)
-        }
+        try decoder.decodeString(_NewCodableVisitor())
     }
 
     @inlinable
@@ -310,16 +531,57 @@ extension Handle: PetrelJSONCodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ATIdentifier: PetrelJSONCodable {
+    @usableFromInline
+    internal struct _NewCodableVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = ATIdentifier
+
+        @inlinable init() {}
+
+        @inlinable
+        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> ATIdentifier {
+            let bytes = buffer.span
+            if bytes.count >= 4,
+               bytes[0] == 0x64, bytes[1] == 0x69, bytes[2] == 0x64, bytes[3] == SyntaxByte.colon
+            {
+                switch ATProtoSyntax.parseDIDOffsets(bytes) {
+                case let .success(offsets):
+                    return .did(DID(
+                        validated: String(copying: buffer),
+                        methodEnd: UInt16(offsets.methodEnd),
+                        secondColon: Int16(offsets.secondColon)
+                    ))
+                case let .failure(failure):
+                    throw CodingError.dataCorrupted(debugDescription: "Invalid DID: \(failure.reason)")
+                }
+            } else {
+                switch ATProtoSyntax.validateHandleBytes(bytes) {
+                case let .success(hasUpper):
+                    let wire = String(copying: buffer)
+                    if !hasUpper {
+                        return .handle(Handle(validated: wire, hasUppercase: false))
+                    }
+                    return .handle(Handle(validatedLowercased: wire, utf8Bytes: bytes))
+                case let .failure(failure):
+                    throw CodingError.dataCorrupted(debugDescription: "Invalid handle: \(failure.reason)")
+                }
+            }
+        }
+
+        @inlinable
+        func visitString(_ string: String) throws(CodingError.Decoding) -> ATIdentifier {
+            do {
+                return try ATIdentifier(string: string)
+            } catch {
+                throw CodingError.dataCorrupted(debugDescription: "Invalid ATIdentifier: \(error)")
+            }
+        }
+    }
+
     @inlinable
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> ATIdentifier {
-        let s = try decoder.decode(String.self)
-        do {
-            return try ATIdentifier(string: s)
-        } catch {
-            throw _petrelLeafDecodeError("ATIdentifier", error, at: decoder.codingPath)
-        }
+        try decoder.decodeString(_NewCodableVisitor())
     }
 
     @inlinable
@@ -330,16 +592,44 @@ extension ATIdentifier: PetrelJSONCodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension NSID: PetrelJSONCodable {
+    @usableFromInline
+    internal struct _NewCodableVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = NSID
+
+        @inlinable init() {}
+
+        @inlinable
+        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> NSID {
+            let bytes = buffer.span
+            switch ATProtoSyntax.validateNSIDBytes(bytes) {
+            case let .success(lastDot):
+                let auth = bytes.extracting(0 ..< lastDot).withUnsafeBufferPointer {
+                    String(decoding: $0, as: UTF8.self)
+                }
+                let nm = bytes.extracting((lastDot + 1) ..< bytes.count).withUnsafeBufferPointer {
+                    String(decoding: $0, as: UTF8.self)
+                }
+                return NSID(validated: String(copying: buffer), authority: auth, name: nm)
+            case let .failure(failure):
+                throw CodingError.dataCorrupted(debugDescription: "Invalid NSID: \(failure.reason)")
+            }
+        }
+
+        @inlinable
+        func visitString(_ string: String) throws(CodingError.Decoding) -> NSID {
+            do {
+                return try NSID(nsidString: string)
+            } catch {
+                throw CodingError.dataCorrupted(debugDescription: "Invalid NSID: \(error)")
+            }
+        }
+    }
+
     @inlinable
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> NSID {
-        let s = try decoder.decode(String.self)
-        do {
-            return try NSID(nsidString: s)
-        } catch {
-            throw _petrelLeafDecodeError("NSID", error, at: decoder.codingPath)
-        }
+        try decoder.decodeString(_NewCodableVisitor())
     }
 
     @inlinable
@@ -350,16 +640,34 @@ extension NSID: PetrelJSONCodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension RecordKey: PetrelJSONCodable {
+    @usableFromInline
+    internal struct _NewCodableVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = RecordKey
+
+        @inlinable init() {}
+
+        @inlinable
+        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> RecordKey {
+            if let reason = ATProtoSyntax.recordKeyFailureBytes(buffer.span) {
+                throw CodingError.dataCorrupted(debugDescription: "Invalid RecordKey: \(reason)")
+            }
+            return RecordKey(validatedKey: String(copying: buffer))
+        }
+
+        @inlinable
+        func visitString(_ string: String) throws(CodingError.Decoding) -> RecordKey {
+            if let reason = ATProtoSyntax.recordKeyFailure(string) {
+                throw CodingError.dataCorrupted(debugDescription: "Invalid RecordKey \(syntaxExcerpt(string)): \(reason)")
+            }
+            return RecordKey(validatedKey: string)
+        }
+    }
+
     @inlinable
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> RecordKey {
-        let s = try decoder.decode(String.self)
-        do {
-            return try RecordKey(keyString: s)
-        } catch {
-            throw _petrelLeafDecodeError("RecordKey", error, at: decoder.codingPath)
-        }
+        try decoder.decodeString(_NewCodableVisitor())
     }
 
     @inlinable
@@ -370,16 +678,37 @@ extension RecordKey: PetrelJSONCodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension TID: PetrelJSONCodable {
+    @usableFromInline
+    internal struct _NewCodableVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = TID
+
+        @inlinable init() {}
+
+        @inlinable
+        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> TID {
+            switch ATProtoSyntax.tidValueBytes(buffer.span) {
+            case let .success(val):
+                return TID(validatedValue: val, originalString: String(copying: buffer))
+            case let .failure(failure):
+                throw CodingError.dataCorrupted(debugDescription: "Invalid TID: \(failure.reason)")
+            }
+        }
+
+        @inlinable
+        func visitString(_ string: String) throws(CodingError.Decoding) -> TID {
+            do {
+                return try TID(tidString: string)
+            } catch {
+                throw CodingError.dataCorrupted(debugDescription: "Invalid TID: \(error)")
+            }
+        }
+    }
+
     @inlinable
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> TID {
-        let s = try decoder.decode(String.self)
-        do {
-            return try TID(tidString: s)
-        } catch {
-            throw _petrelLeafDecodeError("TID", error, at: decoder.codingPath)
-        }
+        try decoder.decodeString(_NewCodableVisitor())
     }
 
     @inlinable
@@ -390,16 +719,34 @@ extension TID: PetrelJSONCodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension LanguageCodeContainer: PetrelJSONCodable {
+    @usableFromInline
+    internal struct _NewCodableVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = LanguageCodeContainer
+
+        @inlinable init() {}
+
+        @inlinable
+        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> LanguageCodeContainer {
+            guard LanguageTag.isWellFormedBytes(buffer.span) else {
+                throw CodingError.dataCorrupted(debugDescription: "Not a well-formed BCP 47 language tag")
+            }
+            return LanguageCodeContainer(uncheckedWellFormed: String(copying: buffer))
+        }
+
+        @inlinable
+        func visitString(_ string: String) throws(CodingError.Decoding) -> LanguageCodeContainer {
+            guard LanguageTag.isWellFormed(string) else {
+                throw CodingError.dataCorrupted(debugDescription: "Not a well-formed BCP 47 language tag: \(syntaxExcerpt(string))")
+            }
+            return LanguageCodeContainer(uncheckedWellFormed: string)
+        }
+    }
+
     @inlinable
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> LanguageCodeContainer {
-        let s = try decoder.decode(String.self)
-        do {
-            return try LanguageCodeContainer(validating: s)
-        } catch {
-            throw _petrelLeafDecodeError("language tag", error, at: decoder.codingPath)
-        }
+        try decoder.decodeString(_NewCodableVisitor())
     }
 
     @inlinable
@@ -583,31 +930,51 @@ extension Bytes: PetrelJSONCodable {
         }
     }
 
+    @usableFromInline
+    internal struct _BytesVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = Data
+
+        @inlinable init() {}
+
+        @inlinable
+        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> Data {
+            guard let decoded = Bytes.decodeRFC4648Base64(buffer.span) else {
+                throw CodingError.dataCorrupted(debugDescription: "String is not RFC 4648 base64")
+            }
+            return decoded
+        }
+
+        @inlinable
+        func visitString(_ string: String) throws(CodingError.Decoding) -> Data {
+            guard let decoded = Bytes.decodeRFC4648Base64(string) else {
+                throw CodingError.dataCorrupted(debugDescription: "String is not RFC 4648 base64")
+            }
+            return decoded
+        }
+    }
+
     @inlinable
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> Bytes {
         _PetrelPureDecodeScope.markImpure()
         return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var base64String: String?
+            var decodedData: Data?
             var _field: _NewCodableFields?
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_NewCodableFields.self)
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field! {
                 case .dollarBytes:
-                    base64String = try valueDecoder.decode(String.self)
+                    decodedData = try valueDecoder.decodeString(_BytesVisitor())
                 case .unknown:
                     break
                 }
             }
-            guard let base64String else {
+            guard let decodedData else {
                 throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Bytes missing '$bytes'")
             }
-            guard let decoded = Bytes.decodeRFC4648Base64(base64String) else {
-                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "String is not RFC 4648 base64")
-            }
-            return Bytes(data: decoded)
+            return Bytes(data: decodedData)
         }
     }
 

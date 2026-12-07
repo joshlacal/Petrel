@@ -31,6 +31,11 @@ public struct CIDString: ATProtocolValue, CustomStringConvertible, QueryParamete
         string = cidString
     }
 
+    @usableFromInline
+    internal init(validated cidString: String) {
+        string = cidString
+    }
+
     /// The text form of a parsed CID.
     public init(_ cid: CID) {
         string = cid.string

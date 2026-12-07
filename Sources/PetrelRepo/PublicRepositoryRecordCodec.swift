@@ -414,10 +414,51 @@ public enum PublicRepositoryRecordCodec {
             buffer.append(0xa0)
             return
         }
-        var pairs = Array(object)
-        if count > 1 {
-            pairs.sort { DAGCBOR.canonicalKeyPrecedes($0.key, $1.key) }
+        if count == 1, let first = object.first {
+            buffer.append(0xa1)
+            DAGCBOR.appendUTF8Text(first.key, to: &buffer)
+            try appendValue(first.value, depth: depth, maximumDepth: maximumDepth, to: &buffer)
+            return
         }
+        if count == 2 {
+            var it = object.makeIterator()
+            let a = it.next()!
+            let b = it.next()!
+            buffer.append(0xa2)
+            if DAGCBOR.canonicalKeyPrecedes(a.key, b.key) {
+                DAGCBOR.appendUTF8Text(a.key, to: &buffer)
+                try appendValue(a.value, depth: depth, maximumDepth: maximumDepth, to: &buffer)
+                DAGCBOR.appendUTF8Text(b.key, to: &buffer)
+                try appendValue(b.value, depth: depth, maximumDepth: maximumDepth, to: &buffer)
+            } else {
+                DAGCBOR.appendUTF8Text(b.key, to: &buffer)
+                try appendValue(b.value, depth: depth, maximumDepth: maximumDepth, to: &buffer)
+                DAGCBOR.appendUTF8Text(a.key, to: &buffer)
+                try appendValue(a.value, depth: depth, maximumDepth: maximumDepth, to: &buffer)
+            }
+            return
+        }
+        if count == 3 {
+            var it = object.makeIterator()
+            var a = it.next()!
+            var b = it.next()!
+            var c = it.next()!
+            if !DAGCBOR.canonicalKeyPrecedes(a.key, b.key) { swap(&a, &b) }
+            if !DAGCBOR.canonicalKeyPrecedes(b.key, c.key) {
+                swap(&b, &c)
+                if !DAGCBOR.canonicalKeyPrecedes(a.key, b.key) { swap(&a, &b) }
+            }
+            buffer.append(0xa3)
+            DAGCBOR.appendUTF8Text(a.key, to: &buffer)
+            try appendValue(a.value, depth: depth, maximumDepth: maximumDepth, to: &buffer)
+            DAGCBOR.appendUTF8Text(b.key, to: &buffer)
+            try appendValue(b.value, depth: depth, maximumDepth: maximumDepth, to: &buffer)
+            DAGCBOR.appendUTF8Text(c.key, to: &buffer)
+            try appendValue(c.value, depth: depth, maximumDepth: maximumDepth, to: &buffer)
+            return
+        }
+        var pairs = Array(object)
+        pairs.sort { DAGCBOR.canonicalKeyPrecedes($0.key, $1.key) }
         DAGCBOR.appendMajorHeader(major: 5, argument: UInt64(count), to: &buffer)
         for (key, val) in pairs {
             DAGCBOR.appendUTF8Text(key, to: &buffer)

@@ -341,40 +341,51 @@ public struct Repository: Sendable {
         store: any RepositoryBlockStore = InMemoryRepositoryBlockStore(),
         options: RepositoryOptions = .default
     ) async throws -> Repository {
-        if let memStore = store as? InMemoryRepositoryBlockStore, await memStore.isEmptyStore() {
-            let parsed: (rootCID: CID, blocks: [PublicRepositoryBlock])
-            do {
-                parsed = try PublicRepositoryCAR.parseInMemory(
-                    car,
-                    limits: options.limits,
-                    policy: options.policy
+        if let memStore = store as? InMemoryRepositoryBlockStore {
+            let (isEmpty, maximumStoreBytes) = await memStore.emptyStateAndCapacity()
+            if isEmpty {
+                let indexed: IndexedInMemoryCAR
+                do {
+                    indexed = try PublicRepositoryCAR.parseInMemoryIndexed(
+                        car,
+                        limits: options.limits,
+                        policy: options.policy
+                    )
+                } catch let error as PublicRepositoryCARError {
+                    throw RepositoryError.car(error)
+                }
+                if indexed.totalBodyBytesOverflowed
+                    || (maximumStoreBytes.map({ indexed.totalBodyBytes > $0 }) ?? false)
+                {
+                    throw RepositoryBlockStoreError.capacityExceeded
+                }
+                guard let commitRange = indexed.index[indexed.rootDigest] else {
+                    throw RepositoryError.missingCommit
+                }
+                let base = indexed.backing.startIndex
+                let commitBytes = Data(
+                    indexed.backing[(base + commitRange.offset) ..< (base + commitRange.offset + commitRange.length)]
                 )
-            } catch let error as PublicRepositoryCARError {
-                throw RepositoryError.car(error)
+                let commit = try await verifiedCommit(
+                    bytes: commitBytes,
+                    cid: indexed.rootCID,
+                    verification: verification,
+                    expectedDID: expectedDID
+                )
+                let measured = try measurePreverifiedIndexedCAR(
+                    commit: commit,
+                    indexed: indexed,
+                    options: options
+                )
+                try await memStore.commitIndexedCAR(indexed)
+                return Repository(
+                    commit: commit,
+                    store: store,
+                    options: options,
+                    statistics: measured.statistics,
+                    footprint: measured.footprint
+                )
             }
-            let snapshot = try await memStore.buildStagedSnapshot(for: parsed.blocks)
-            guard let commitBytes = snapshot[parsed.rootCID] else {
-                throw RepositoryError.missingCommit
-            }
-            let commit = try await verifiedCommit(
-                bytes: commitBytes,
-                cid: parsed.rootCID,
-                verification: verification,
-                expectedDID: expectedDID
-            )
-            let measured = try measurePreverifiedInMemory(
-                commit: commit,
-                storage: snapshot,
-                options: options
-            )
-            try await memStore.putVerified(parsed.blocks)
-            return Repository(
-                commit: commit,
-                store: store,
-                options: options,
-                statistics: measured.statistics,
-                footprint: measured.footprint
-            )
         }
         return try await open(
             from: DataCARByteSource(car),
@@ -671,183 +682,642 @@ public struct Repository: Sendable {
         return (statistics, footprint)
     }
 
-    /// Synchronous whole-tree + record verification over an in-memory dictionary whose
-    /// block CIDs and SHA-256 digests were just verified by `parseInMemory`.
-    private static func measurePreverifiedInMemory(
+    /// Synchronous zero-allocation whole-tree + record verification directly over an
+    /// indexed in-memory CAR whose block CIDs and SHA-256 digests were just verified by
+    /// `parseInMemoryIndexed`.
+    private static func measurePreverifiedIndexedCAR(
         commit: RepositoryCommit,
-        storage: [CID: Data],
+        indexed: IndexedInMemoryCAR,
         options: RepositoryOptions
     ) throws -> (statistics: RepositoryStatistics, footprint: RepositoryFootprint) {
         let rootCID = commit.dataCID
-        guard rootCID.blessedKind == .dagCBOR else {
+        guard rootCID.blessedKind == .dagCBOR,
+              let rootDigest = Digest32(data: rootCID.multihash.digest) else {
             throw RepositoryError.tree(.unsupportedCID)
         }
         let limits = options.limits
         let policy = options.policy
         let mstOptions = policy.mstOptions
+        let allowsNonBlessedLeafLinks = mstOptions.allowsNonBlessedLeafLinks
+        let keySyntax = mstOptions.keySyntax
+        let blockIndex = indexed.index
 
-        struct Frame {
-            let leaves: [RepositoryMSTLeaf]
-            let leftTreeCID: CID?
-            let layer: Int
-            let lower: Data?
-            let upper: Data?
-            var step = 0
+        struct KeySpan {
+            let start: Int
+            let length: Int
         }
 
-        var nodeCount = 0
-        var recordCount = 0
-        var exported = 0
-        var framedBytes = 0
-        var previousKey: Data?
+        enum RecordLink {
+            case blessedDagCBOR(Digest32)
+            case nonBlessed
+        }
 
-        func loadNode(
-            _ cid: CID, expectedLayer: Int?, isRoot: Bool, lower: Data?, upper: Data?
-        ) throws -> Frame {
-            nodeCount += 1
-            guard nodeCount <= limits.maximumMSTNodes else {
-                throw RepositoryError.tree(.nodeLimitExceeded)
-            }
-            guard cid.blessedKind == .dagCBOR else {
-                throw RepositoryError.tree(.unsupportedCID)
-            }
-            guard let bytes = storage[cid] else {
-                throw RepositoryError.tree(.missingBlock)
-            }
-            let node: RepositoryMSTNode
-            let leaves: [RepositoryMSTLeaf]
-            do {
-                (node, leaves) = try RepositoryMSTCodec.decodeWithLeaves(bytes, options: mstOptions)
-                guard node.entries.count <= limits.maximumMSTEntriesPerNode else {
+        struct FlatEntry {
+            let keyStart: Int
+            let keyLength: Int
+            let slashOffset: Int
+            let depth: Int
+            let recordLink: RecordLink
+            let rightTree: Digest32?
+        }
+
+        struct RawEntry {
+            let prefixLen: Int
+            let suffixStart: Int
+            let suffixLen: Int
+            let recordLink: RecordLink
+            let rightTree: Digest32?
+        }
+
+        struct FlatFrame {
+            let entryStart: Int
+            let entryCount: Int
+            let keyArenaStart: Int
+            let leftTree: Digest32?
+            let layer: Int
+            let lower: KeySpan?
+            let upper: KeySpan?
+            var step: Int
+        }
+
+        // Fast zero-allocation MST CBOR parser directly over a node's raw bytes.
+        struct FastMSTNodeParser: ~Copyable, ~Sendable {
+            let allowsNonBlessedLeafLinks: Bool
+            var offset = 0
+
+            mutating func parse(
+                bytes: Span<UInt8>,
+                rawBase: UnsafeRawPointer,
+                into rawEntries: inout [RawEntry]
+            ) throws -> Digest32? {
+                guard try readLength(major: 5, from: bytes) == 2 else {
+                    throw RepositoryMSTValidationError.invalidNodeSchema
+                }
+                guard let firstByte = try readSingleASCIIKey(from: bytes) else {
+                    throw RepositoryMSTValidationError.invalidNodeSchema
+                }
+                guard firstByte == 0x65 /* 'e' */ else {
+                    if firstByte == 0x6C /* 'l' */ { throw RepositoryMSTValidationError.nonCanonicalNode }
+                    throw RepositoryMSTValidationError.invalidNodeSchema
+                }
+                let count = try readLength(major: 4, from: bytes)
+                guard count <= PublicRepositoryLimits.maximumPermittedMSTEntriesPerNode else {
                     throw RepositoryMSTValidationError.entryLimitExceeded
                 }
-            } catch let error as RepositoryMSTValidationError {
-                throw RepositoryError.tree(error)
+                rawEntries.removeAll(keepingCapacity: true)
+                for _ in 0 ..< count {
+                    guard try readLength(major: 5, from: bytes) == 4 else {
+                        throw RepositoryMSTValidationError.invalidEntrySchema
+                    }
+                    guard try readSingleASCIIKey(from: bytes) == 0x6B /* 'k' */ else {
+                        throw RepositoryMSTValidationError.invalidEntrySchema
+                    }
+                    let suffixLen = try readLength(major: 2, from: bytes)
+                    guard suffixLen <= bytes.count - offset else {
+                        throw RepositoryMSTValidationError.invalidNodeSchema
+                    }
+                    let suffixStart = offset
+                    offset &+= suffixLen
+
+                    guard try readSingleASCIIKey(from: bytes) == 0x70 /* 'p' */ else {
+                        throw RepositoryMSTValidationError.invalidEntrySchema
+                    }
+                    let prefix = try readArgument(expectedMajor: 0, from: bytes)
+                    guard prefix <= UInt64(PublicRepositoryPath.maximumMSTKeyBytes) else {
+                        throw RepositoryMSTValidationError.invalidPrefixCompression
+                    }
+
+                    guard try readSingleASCIIKey(from: bytes) == 0x74 /* 't' */ else {
+                        throw RepositoryMSTValidationError.invalidEntrySchema
+                    }
+                    let rightTree = try readOptionalBlessedLink(from: bytes, rawBase: rawBase)
+
+                    guard try readSingleASCIIKey(from: bytes) == 0x76 /* 'v' */ else {
+                        throw RepositoryMSTValidationError.invalidEntrySchema
+                    }
+                    let valueLink = try readRequiredLeafLink(from: bytes, rawBase: rawBase)
+                    rawEntries.append(RawEntry(
+                        prefixLen: Int(prefix),
+                        suffixStart: suffixStart,
+                        suffixLen: suffixLen,
+                        recordLink: valueLink,
+                        rightTree: rightTree
+                    ))
+                }
+                guard try readSingleASCIIKey(from: bytes) == 0x6C /* 'l' */ else {
+                    throw RepositoryMSTValidationError.invalidNodeSchema
+                }
+                let leftTree = try readOptionalBlessedLink(from: bytes, rawBase: rawBase)
+                guard offset == bytes.count else {
+                    throw RepositoryMSTValidationError.invalidNodeSchema
+                }
+                return leftTree
             }
-            let layer: Int
-            if let first = leaves.first {
-                layer = first.path.keyDepth
-                guard (0 ... 128).contains(layer),
-                      expectedLayer == nil || expectedLayer == layer
-                else {
-                    throw RepositoryError.tree(.invalidLayer)
+
+            @inline(__always)
+            private mutating func readSingleASCIIKey(from bytes: Span<UInt8>) throws -> UInt8? {
+                let length = try readLength(major: 3, from: bytes)
+                guard length <= bytes.count - offset else {
+                    throw RepositoryMSTValidationError.invalidNodeSchema
                 }
-                guard leaves.allSatisfy({ $0.path.keyDepth == layer }) else {
-                    throw RepositoryError.tree(.leafLayerMismatch)
+                let start = offset
+                offset &+= length
+                if length == 1 && bytes[start] < 0x80 {
+                    return bytes[start]
                 }
-                guard layer > 0 || (node.leftTreeCID == nil
-                    && leaves.allSatisfy { $0.rightTreeCID == nil })
-                else {
-                    throw RepositoryError.tree(.invalidLayer)
-                }
-            } else if isRoot {
-                guard node.leftTreeCID == nil else {
-                    throw RepositoryError.tree(.invalidEmptyTopology)
-                }
-                layer = 0
-            } else {
-                guard let expectedLayer, expectedLayer > 0, node.leftTreeCID != nil else {
-                    throw RepositoryError.tree(.invalidEmptyTopology)
-                }
-                layer = expectedLayer
+                return nil
             }
-            framedBytes += RepositoryFootprint.framedSize(cid: cid, byteCount: bytes.count)
-            return Frame(
-                leaves: leaves, leftTreeCID: node.leftTreeCID, layer: layer,
-                lower: lower, upper: upper
-            )
+
+            @inline(__always)
+            private mutating func readOptionalBlessedLink(
+                from bytes: Span<UInt8>,
+                rawBase: UnsafeRawPointer
+            ) throws -> Digest32? {
+                if offset < bytes.count && bytes[offset] == 0xF6 {
+                    offset &+= 1
+                    return nil
+                }
+                guard try readLength(major: 6, from: bytes) == 42 else {
+                    throw RepositoryMSTValidationError.invalidCIDLink
+                }
+                let length = try readLength(major: 2, from: bytes)
+                guard length <= bytes.count - offset else {
+                    throw RepositoryMSTValidationError.invalidNodeSchema
+                }
+                let start = offset
+                offset &+= length
+                guard length == 37,
+                      bytes[start] == 0x00,
+                      bytes[start &+ 1] == 0x01,
+                      bytes[start &+ 2] == 0x71,
+                      bytes[start &+ 3] == 0x12,
+                      bytes[start &+ 4] == 0x20 else {
+                    throw RepositoryMSTValidationError.invalidCIDLink
+                }
+                return Digest32(unsafeBytes: rawBase.advanced(by: start &+ 5))
+            }
+
+            @inline(__always)
+            private mutating func readRequiredLeafLink(
+                from bytes: Span<UInt8>,
+                rawBase: UnsafeRawPointer
+            ) throws -> RecordLink {
+                guard try readLength(major: 6, from: bytes) == 42 else {
+                    throw RepositoryMSTValidationError.invalidCIDLink
+                }
+                let length = try readLength(major: 2, from: bytes)
+                guard length <= bytes.count - offset else {
+                    throw RepositoryMSTValidationError.invalidNodeSchema
+                }
+                let start = offset
+                offset &+= length
+                if length == 37,
+                   bytes[start] == 0x00,
+                   bytes[start &+ 1] == 0x01,
+                   bytes[start &+ 2] == 0x71,
+                   bytes[start &+ 3] == 0x12,
+                   bytes[start &+ 4] == 0x20
+                {
+                    return .blessedDagCBOR(Digest32(unsafeBytes: rawBase.advanced(by: start &+ 5)))
+                }
+                guard allowsNonBlessedLeafLinks, length > 1, bytes[start] == 0x00 else {
+                    throw RepositoryMSTValidationError.invalidCIDLink
+                }
+                let cidRaw = RawSpan(_unsafeBytes: UnsafeRawBufferPointer(start: rawBase.advanced(by: start &+ 1), count: length &- 1))
+                do {
+                    _ = try CID(bytes: cidRaw)
+                    return .nonBlessed
+                } catch {
+                    throw RepositoryMSTValidationError.invalidCIDLink
+                }
+            }
+
+            @inline(__always)
+            private mutating func readLength(major: UInt8, from bytes: Span<UInt8>) throws -> Int {
+                let arg = try readArgument(expectedMajor: major, from: bytes)
+                guard arg <= UInt64(Int.max) else {
+                    throw RepositoryMSTValidationError.invalidNodeSchema
+                }
+                return Int(arg)
+            }
+
+            @inline(__always)
+            private mutating func readArgument(expectedMajor: UInt8, from bytes: Span<UInt8>) throws -> UInt64 {
+                guard offset < bytes.count else {
+                    throw RepositoryMSTValidationError.invalidNodeSchema
+                }
+                let initial = bytes[offset]
+                offset &+= 1
+                guard (initial >> 5) == expectedMajor else {
+                    throw RepositoryMSTValidationError.invalidNodeSchema
+                }
+                let additional = initial & 0x1F
+                if additional <= 23 {
+                    return UInt64(additional)
+                }
+                switch additional {
+                case 24:
+                    let value = try readFixed(1, from: bytes)
+                    guard value >= 24 else { throw RepositoryMSTValidationError.nonCanonicalNode }
+                    return value
+                case 25:
+                    let value = try readFixed(2, from: bytes)
+                    guard value > UInt8.max else { throw RepositoryMSTValidationError.nonCanonicalNode }
+                    return value
+                case 26:
+                    let value = try readFixed(4, from: bytes)
+                    guard value > UInt16.max else { throw RepositoryMSTValidationError.nonCanonicalNode }
+                    return value
+                case 27:
+                    let value = try readFixed(8, from: bytes)
+                    guard value > UInt32.max else { throw RepositoryMSTValidationError.nonCanonicalNode }
+                    return value
+                default:
+                    throw RepositoryMSTValidationError.invalidNodeSchema
+                }
+            }
+
+            @inline(__always)
+            private mutating func readFixed(_ count: Int, from bytes: Span<UInt8>) throws -> UInt64 {
+                guard count <= bytes.count - offset else {
+                    throw RepositoryMSTValidationError.invalidNodeSchema
+                }
+                var result: UInt64 = 0
+                for i in 0 ..< count {
+                    result = (result << 8) | UInt64(bytes[offset &+ i])
+                }
+                offset &+= count
+                return result
+            }
         }
 
-        let rootFrame = try loadNode(rootCID, expectedLayer: nil, isRoot: true, lower: nil, upper: nil)
-        let rootLayer = rootFrame.layer
-        var stack = [rootFrame]
-
-        while !stack.isEmpty {
-            try Task.checkCancellation()
-            let topIndex = stack.count - 1
-            let step = stack[topIndex].step
-            let leafCount = stack[topIndex].leaves.count
-            guard step <= 2 * leafCount else {
-                stack.removeLast()
-                continue
+        return try indexed.backing.bytes.withUnsafeBytes { rawBuf in
+            guard let carBase = rawBuf.baseAddress else {
+                throw RepositoryError.tree(.missingBlock)
             }
-            stack[topIndex].step = step + 1
+            let carBytes = Span<UInt8>(_unsafeElements: rawBuf.bindMemory(to: UInt8.self))
 
-            let childCID: CID?
-            let childLower: Data?
-            let childUpper: Data?
-            if step == 0 {
-                childCID = stack[topIndex].leftTreeCID
-                childLower = stack[topIndex].lower
-                childUpper = stack[topIndex].leaves.first?.path.mstKeyBytes ?? stack[topIndex].upper
-            } else if step % 2 == 1 {
-                let leaf = stack[topIndex].leaves[(step - 1) / 2]
-                let key = leaf.path.mstKeyBytes
-                if let lower = stack[topIndex].lower,
-                   !RepositoryMSTCodec.lexicographicallyPrecedes(lower, key)
-                {
-                    throw RepositoryError.tree(.subtreeOutOfRange)
-                }
-                if let upper = stack[topIndex].upper,
-                   !RepositoryMSTCodec.lexicographicallyPrecedes(key, upper)
-                {
-                    throw RepositoryError.tree(.subtreeOutOfRange)
-                }
-                if let previousKey,
-                   !RepositoryMSTCodec.lexicographicallyPrecedes(previousKey, key)
-                {
-                    throw RepositoryError.tree(.keysNotStrictlyIncreasing)
-                }
-                previousKey = key
-                recordCount += 1
-                guard recordCount <= limits.maximumRepositoryRecords else {
-                    throw RepositoryError.tree(.recordLimitExceeded)
-                }
-                if leaf.recordCID.blessedKind == .dagCBOR {
-                    guard let recBytes = storage[leaf.recordCID] else {
-                        throw RepositoryError.missingRecordBlock(path: leaf.path.mstKey)
+            var keyArena: [UInt8] = []
+            keyArena.reserveCapacity(4096)
+            var entryArena: [FlatEntry] = []
+            entryArena.reserveCapacity(128)
+            var rawEntriesScratch: [RawEntry] = []
+            rawEntriesScratch.reserveCapacity(16)
+            var previousKey: [UInt8] = []
+            previousKey.reserveCapacity(128)
+            var hasPreviousKey = false
+
+            var nodeCount = 0
+            var recordCount = 0
+            var exported = 0
+            var framedBytes = 0
+
+            @inline(__always)
+            func arenaPrecedes(_ lhs: KeySpan, _ rhs: KeySpan) -> Bool {
+                let minLen = min(lhs.length, rhs.length)
+                if minLen > 0 {
+                    let cmp: Int32 = keyArena.withUnsafeBufferPointer { buf in
+                        let base = buf.baseAddress!
+                        return memcmp(base.advanced(by: lhs.start), base.advanced(by: rhs.start), minLen)
                     }
-                    do {
-                        try RepositoryMSTValidation.validateRecordBlock(
-                            recBytes, for: leaf.path, limits: limits, policy: policy
+                    if cmp != 0 { return cmp < 0 }
+                }
+                return lhs.length < rhs.length
+            }
+
+            @inline(__always)
+            func prevPrecedes(_ rhs: KeySpan) -> Bool {
+                let prevLen = previousKey.count
+                let minLen = min(prevLen, rhs.length)
+                if minLen > 0 {
+                    let cmp: Int32 = previousKey.withUnsafeBufferPointer { prevBuf in
+                        keyArena.withUnsafeBufferPointer { arenaBuf in
+                            memcmp(prevBuf.baseAddress!, arenaBuf.baseAddress!.advanced(by: rhs.start), minLen)
+                        }
+                    }
+                    if cmp != 0 { return cmp < 0 }
+                }
+                return prevLen < rhs.length
+            }
+
+            @inline(never)
+            func materializePath(start: Int, length: Int) -> String {
+                keyArena.withUnsafeBufferPointer { buf in
+                    String(decoding: UnsafeBufferPointer(start: buf.baseAddress!.advanced(by: start), count: length), as: UTF8.self)
+                }
+            }
+
+            func loadFrame(
+                _ digest: Digest32,
+                expectedLayer: Int?,
+                isRoot: Bool,
+                lower: KeySpan?,
+                upper: KeySpan?
+            ) throws -> FlatFrame {
+                nodeCount &+= 1
+                guard nodeCount <= limits.maximumMSTNodes else {
+                    throw RepositoryError.tree(.nodeLimitExceeded)
+                }
+                guard let range = blockIndex[digest] else {
+                    throw RepositoryError.tree(.missingBlock)
+                }
+                let nodeSpan = carBytes.extracting(range.offset ..< (range.offset + range.length))
+                let nodeBase = carBase.advanced(by: range.offset)
+
+                let leftTree: Digest32?
+                do {
+                    var parser = FastMSTNodeParser(allowsNonBlessedLeafLinks: allowsNonBlessedLeafLinks)
+                    leftTree = try parser.parse(bytes: nodeSpan, rawBase: nodeBase, into: &rawEntriesScratch)
+                } catch let error as RepositoryMSTValidationError {
+                    throw RepositoryError.tree(error)
+                }
+
+                let entryCount = rawEntriesScratch.count
+                let keyArenaStart = keyArena.count
+                let entryArenaStart = entryArena.count
+
+                var prevKeyStart = 0
+                var prevKeyLen = 0
+                var firstLayer = -1
+
+                for idx in 0 ..< entryCount {
+                    let raw = rawEntriesScratch[idx]
+                    let p = raw.prefixLen
+                    let suffixLen = raw.suffixLen
+                    guard p >= 0, p <= prevKeyLen, suffixLen > 0, idx > 0 || p == 0 else {
+                        throw RepositoryError.tree(.invalidPrefixCompression)
+                    }
+                    if idx > 0 && p < prevKeyLen {
+                        let prevByte = keyArena[prevKeyStart &+ p]
+                        let suffixFirst = nodeSpan[raw.suffixStart]
+                        if prevByte == suffixFirst {
+                            throw RepositoryError.tree(.invalidPrefixCompression)
+                        }
+                        if prevByte > suffixFirst {
+                            throw RepositoryError.tree(.keysNotStrictlyIncreasing)
+                        }
+                    }
+                    let newLen = p &+ suffixLen
+                    guard newLen <= PublicRepositoryPath.maximumMSTKeyBytes else {
+                        throw RepositoryError.tree(.invalidPath)
+                    }
+
+                    let newKeyStart = keyArena.count
+                    keyArena.append(contentsOf: repeatElement(0, count: newLen))
+                    keyArena.withUnsafeMutableBufferPointer { arenaBuf in
+                        let dst = arenaBuf.baseAddress!.advanced(by: newKeyStart)
+                        if p > 0 {
+                            memcpy(dst, arenaBuf.baseAddress!.advanced(by: prevKeyStart), p)
+                        }
+                        memcpy(dst.advanced(by: p), nodeBase.advanced(by: raw.suffixStart), suffixLen)
+                    }
+
+                    // Validate key syntax directly on the reconstructed arena slice and compute SHA-256 depth.
+                    let (slashIdx, depth): (Int, Int) = try keyArena.withUnsafeBufferPointer { arenaBuf in
+                        let keyPtr = arenaBuf.baseAddress!.advanced(by: newKeyStart)
+                        let keySlice = Span<UInt8>(_unsafeElements: UnsafeBufferPointer(start: keyPtr, count: newLen))
+                        var slash = -1
+                        for i in 0 ..< newLen {
+                            let b = keySlice[i]
+                            if b >= 0x80 {
+                                throw RepositoryError.tree(.invalidPath)
+                            }
+                            if b == 0x2F {
+                                if slash >= 0 {
+                                    throw RepositoryError.tree(.invalidPath)
+                                }
+                                slash = i
+                            }
+                        }
+                        guard slash >= 0 else {
+                            throw RepositoryError.tree(.invalidPath)
+                        }
+                        let collSlice = keySlice.extracting(0 ..< slash)
+                        let rkeySlice = keySlice.extracting((slash &+ 1) ..< newLen)
+                        switch keySyntax {
+                        case .repositoryPath:
+                            guard PublicRepositoryPath.isValidCollection(collSlice),
+                                  PublicRepositoryPath.isValidRecordKey(rkeySlice) else {
+                                throw RepositoryError.tree(.invalidPath)
+                            }
+                        case .mstKey:
+                            guard !collSlice.isEmpty, !rkeySlice.isEmpty else {
+                                throw RepositoryError.tree(.invalidPath)
+                            }
+                            for i in 0 ..< newLen where !PublicRepositoryPath.isMSTKeyByte(keySlice[i]) {
+                                throw RepositoryError.tree(.invalidPath)
+                            }
+                        }
+                        let keyDepth = _PetrelFastSHA256.leadingZero2BitPairs(
+                            UnsafeRawBufferPointer(start: keyPtr, count: newLen)
                         )
-                    } catch {
-                        throw RepositoryError.invalidRecord(path: leaf.path.mstKey)
+                        return (slash, keyDepth)
                     }
-                    exported += 1
-                    framedBytes += RepositoryFootprint.framedSize(cid: leaf.recordCID, byteCount: recBytes.count)
+
+                    if idx == 0 {
+                        firstLayer = depth
+                    }
+                    entryArena.append(FlatEntry(
+                        keyStart: newKeyStart,
+                        keyLength: newLen,
+                        slashOffset: slashIdx,
+                        depth: depth,
+                        recordLink: raw.recordLink,
+                        rightTree: raw.rightTree
+                    ))
+                    prevKeyStart = newKeyStart
+                    prevKeyLen = newLen
                 }
-                continue
-            } else {
-                let index = step / 2 - 1
-                childCID = stack[topIndex].leaves[index].rightTreeCID
-                childLower = stack[topIndex].leaves[index].path.mstKeyBytes
-                childUpper = index + 1 < leafCount
-                    ? stack[topIndex].leaves[index + 1].path.mstKeyBytes
-                    : stack[topIndex].upper
+
+                guard entryCount <= limits.maximumMSTEntriesPerNode else {
+                    throw RepositoryError.tree(.entryLimitExceeded)
+                }
+
+                let layer: Int
+                if entryCount > 0 {
+                    layer = firstLayer
+                    guard (0 ... 128).contains(layer),
+                          expectedLayer == nil || expectedLayer == layer else {
+                        throw RepositoryError.tree(.invalidLayer)
+                    }
+                    for i in entryArenaStart ..< (entryArenaStart &+ entryCount) {
+                        guard entryArena[i].depth == layer else {
+                            throw RepositoryError.tree(.leafLayerMismatch)
+                        }
+                    }
+                    if layer == 0 {
+                        guard leftTree == nil else {
+                            throw RepositoryError.tree(.invalidLayer)
+                        }
+                        for i in entryArenaStart ..< (entryArenaStart &+ entryCount) {
+                            guard entryArena[i].rightTree == nil else {
+                                throw RepositoryError.tree(.invalidLayer)
+                            }
+                        }
+                    }
+                } else if isRoot {
+                    guard leftTree == nil else {
+                        throw RepositoryError.tree(.invalidEmptyTopology)
+                    }
+                    layer = 0
+                } else {
+                    guard let expectedLayer, expectedLayer > 0, leftTree != nil else {
+                        throw RepositoryError.tree(.invalidEmptyTopology)
+                    }
+                    layer = expectedLayer
+                }
+
+                framedBytes += RepositoryFootprint.framedSize(blessedByteCount: range.length)
+                return FlatFrame(
+                    entryStart: entryArenaStart,
+                    entryCount: entryCount,
+                    keyArenaStart: keyArenaStart,
+                    leftTree: leftTree,
+                    layer: layer,
+                    lower: lower,
+                    upper: upper,
+                    step: 0
+                )
             }
 
-            guard let childCID else { continue }
-            let childExpectedLayer = stack[topIndex].layer - 1
-            try stack.append(loadNode(
-                childCID, expectedLayer: childExpectedLayer, isRoot: false,
-                lower: childLower, upper: childUpper
-            ))
-        }
+            let rootFrame = try loadFrame(rootDigest, expectedLayer: nil, isRoot: true, lower: nil, upper: nil)
+            let rootLayer = rootFrame.layer
+            var stack: [FlatFrame] = []
+            stack.reserveCapacity(16)
+            stack.append(rootFrame)
 
-        let statistics = RepositoryStatistics(
-            recordCount: recordCount,
-            mstNodeCount: nodeCount,
-            rootLayer: rootLayer,
-            unverifiableRecordCount: recordCount - exported
-        )
-        let footprint = RepositoryFootprint(
-            records: recordCount,
-            mstNodes: nodeCount,
-            exportedRecords: exported,
-            framedBlockBytes: framedBytes
-        )
-        return (statistics, footprint)
+            var stepCounter = 0
+            while !stack.isEmpty {
+                stepCounter &+= 1
+                if (stepCounter & 0xFF) == 0 {
+                    try Task.checkCancellation()
+                }
+                let topIndex = stack.count &- 1
+                let step = stack[topIndex].step
+                let entryCount = stack[topIndex].entryCount
+                if step > entryCount &* 2 {
+                    let popped = stack.removeLast()
+                    keyArena.removeSubrange(popped.keyArenaStart...)
+                    entryArena.removeSubrange(popped.entryStart...)
+                    continue
+                }
+                stack[topIndex].step = step &+ 1
+
+                let childDigest: Digest32?
+                let childLower: KeySpan?
+                let childUpper: KeySpan?
+                if step == 0 {
+                    childDigest = stack[topIndex].leftTree
+                    childLower = stack[topIndex].lower
+                    if entryCount > 0 {
+                        let firstEntry = entryArena[stack[topIndex].entryStart]
+                        childUpper = KeySpan(start: firstEntry.keyStart, length: firstEntry.keyLength)
+                    } else {
+                        childUpper = stack[topIndex].upper
+                    }
+                } else if (step & 1) == 1 {
+                    let entryIdx = stack[topIndex].entryStart &+ ((step &- 1) >> 1)
+                    let entry = entryArena[entryIdx]
+                    let key = KeySpan(start: entry.keyStart, length: entry.keyLength)
+                    if let lower = stack[topIndex].lower, !arenaPrecedes(lower, key) {
+                        throw RepositoryError.tree(.subtreeOutOfRange)
+                    }
+                    if let upper = stack[topIndex].upper, !arenaPrecedes(key, upper) {
+                        throw RepositoryError.tree(.subtreeOutOfRange)
+                    }
+                    if hasPreviousKey, !prevPrecedes(key) {
+                        throw RepositoryError.tree(.keysNotStrictlyIncreasing)
+                    }
+                    previousKey.removeAll(keepingCapacity: true)
+                    previousKey.append(contentsOf: repeatElement(0, count: key.length))
+                    previousKey.withUnsafeMutableBufferPointer { prevBuf in
+                        keyArena.withUnsafeBufferPointer { arenaBuf in
+                            _ = memcpy(prevBuf.baseAddress!, arenaBuf.baseAddress!.advanced(by: key.start), key.length)
+                        }
+                    }
+                    hasPreviousKey = true
+
+                    recordCount &+= 1
+                    guard recordCount <= limits.maximumRepositoryRecords else {
+                        throw RepositoryError.tree(.recordLimitExceeded)
+                    }
+
+                    if case let .blessedDagCBOR(recDigest) = entry.recordLink {
+                        guard let recRange = blockIndex[recDigest] else {
+                            throw RepositoryError.missingRecordBlock(
+                                path: materializePath(start: entry.keyStart, length: entry.keyLength)
+                            )
+                        }
+                        guard recRange.length <= limits.maximumRecordBlockBytes else {
+                            throw RepositoryError.invalidRecord(
+                                path: materializePath(start: entry.keyStart, length: entry.keyLength)
+                            )
+                        }
+                        let recRaw = RawSpan(_unsafeBytes: UnsafeRawBufferPointer(
+                            start: carBase.advanced(by: recRange.offset),
+                            count: recRange.length
+                        ))
+                        do {
+                            try keyArena.withUnsafeBufferPointer { arenaBuf in
+                                let collSpan = Span<UInt8>(_unsafeElements: UnsafeBufferPointer(
+                                    start: arenaBuf.baseAddress!.advanced(by: entry.keyStart),
+                                    count: entry.slashOffset
+                                ))
+                                try RepositoryRecordBlockValidator.validate(
+                                    recRaw,
+                                    expectedTypeBytes: collSpan,
+                                    maximumDepth: limits.maximumCBORNestingDepth,
+                                    policy: policy
+                                )
+                            }
+                        } catch {
+                            throw RepositoryError.invalidRecord(
+                                path: materializePath(start: entry.keyStart, length: entry.keyLength)
+                            )
+                        }
+                        exported &+= 1
+                        framedBytes += RepositoryFootprint.framedSize(blessedByteCount: recRange.length)
+                    }
+                    continue
+                } else {
+                    let index = (step >> 1) &- 1
+                    let entryIdx = stack[topIndex].entryStart &+ index
+                    let entry = entryArena[entryIdx]
+                    childDigest = entry.rightTree
+                    childLower = KeySpan(start: entry.keyStart, length: entry.keyLength)
+                    if index &+ 1 < entryCount {
+                        let nextEntry = entryArena[entryIdx &+ 1]
+                        childUpper = KeySpan(start: nextEntry.keyStart, length: nextEntry.keyLength)
+                    } else {
+                        childUpper = stack[topIndex].upper
+                    }
+                }
+
+                guard let childDigest else { continue }
+                let childExpectedLayer = stack[topIndex].layer &- 1
+                try stack.append(loadFrame(
+                    childDigest,
+                    expectedLayer: childExpectedLayer,
+                    isRoot: false,
+                    lower: childLower,
+                    upper: childUpper
+                ))
+            }
+
+            let statistics = RepositoryStatistics(
+                recordCount: recordCount,
+                mstNodeCount: nodeCount,
+                rootLayer: rootLayer,
+                unverifiableRecordCount: recordCount - exported
+            )
+            let footprint = RepositoryFootprint(
+                records: recordCount,
+                mstNodes: nodeCount,
+                exportedRecords: exported,
+                framedBlockBytes: framedBytes
+            )
+            return (statistics, footprint)
+        }
     }
 
     /// Refuses a mutation that would write a block this repository's own

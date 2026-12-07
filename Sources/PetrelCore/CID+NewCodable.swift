@@ -28,12 +28,41 @@ extension ATProtoLink: PetrelJSONCodable {
         }
     }
 
+    @usableFromInline
+    internal struct _LinkStringVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = CID
+
+        @inlinable init() {}
+
+        @inlinable
+        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> CID {
+            do {
+                let cid = try CID.parse(utf8: buffer.span)
+                try ATProtoLink.validate(cid)
+                return cid
+            } catch {
+                throw CodingError.dataCorrupted(debugDescription: "Invalid ATProtoLink CID: \(error)")
+            }
+        }
+
+        @inlinable
+        func visitString(_ string: String) throws(CodingError.Decoding) -> CID {
+            do {
+                let cid = try CID.parse(string)
+                try ATProtoLink.validate(cid)
+                return cid
+            } catch {
+                throw CodingError.dataCorrupted(debugDescription: "Invalid ATProtoLink CID: \(error)")
+            }
+        }
+    }
+
     @inlinable
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> ATProtoLink {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var cidString: String?
+            var parsedCID: CID?
             var fieldCount = 0
             var _field: _NewCodableFields?
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -42,23 +71,18 @@ extension ATProtoLink: PetrelJSONCodable {
                 fieldCount += 1
                 switch _field! {
                 case .dollarLink:
-                    cidString = try valueDecoder.decode(String.self)
+                    parsedCID = try valueDecoder.decodeString(_LinkStringVisitor())
                 case .unknown:
                     break
                 }
             }
-            guard let cidString else {
+            guard let parsedCID else {
                 throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "ATProtoLink: missing required field '$link'")
             }
-            do {
-                let link = try ATProtoLink(cidString: cidString)
-                if fieldCount != 1 {
-                    _PetrelPureDecodeScope.markImpure()
-                }
-                return link
-            } catch {
-                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Invalid ATProtoLink CID: \(error)")
+            if fieldCount != 1 {
+                _PetrelPureDecodeScope.markImpure()
             }
+            return ATProtoLink(cid: parsedCID)
         }
     }
 
@@ -70,7 +94,7 @@ extension ATProtoLink: PetrelJSONCodable {
             throw CodingError.invalidEncodedValue(valueDescription: String(describing: error), at: encoder.codingPath)
         }
         try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-            try d.encode(field: _NewCodableFields.dollarLink, value: cid.string)
+            try d.encode(field: _NewCodableFields.dollarLink, value: cid)
         }
     }
 }
@@ -79,6 +103,31 @@ extension ATProtoLink: PetrelJSONCodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension CID: PetrelJSONCodable {
+    @usableFromInline
+    internal struct _CIDStringVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = CID
+
+        @inlinable init() {}
+
+        @inlinable
+        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> CID {
+            do {
+                return try CID.parse(utf8: buffer.span)
+            } catch {
+                throw CodingError.dataCorrupted(debugDescription: "Invalid CID: \(error)")
+            }
+        }
+
+        @inlinable
+        func visitString(_ string: String) throws(CodingError.Decoding) -> CID {
+            do {
+                return try CID.parse(string)
+            } catch {
+                throw CodingError.dataCorrupted(debugDescription: "Invalid CID: \(error)")
+            }
+        }
+    }
+
     @usableFromInline
     internal struct _CIDVisitor: JSONDecodingVisitor {
         @usableFromInline typealias DecodedValue = CID
@@ -123,27 +172,32 @@ extension CID: PetrelJSONCodable {
         }
 
         @inlinable
+        func visitString(_ string: String) throws(CodingError.Decoding) -> CID {
+            do {
+                return try CID.parse(string)
+            } catch {
+                throw CodingError.dataCorrupted(debugDescription: "Invalid CID string: \(error)")
+            }
+        }
+
+        @inlinable
         func visit(decoder: inout some JSONDictionaryDecoder & ~Escapable) throws(CodingError.Decoding) -> CID {
-            var cidString: String?
+            var parsedCID: CID?
             var _field: ATProtoLink._NewCodableFields?
             try decoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(ATProtoLink._NewCodableFields.self)
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field! {
                 case .dollarLink:
-                    cidString = try valueDecoder.decode(String.self)
+                    parsedCID = try valueDecoder.decodeString(_CIDStringVisitor())
                 case .unknown:
                     break
                 }
             }
-            guard let cidString else {
+            guard let parsedCID else {
                 throw CodingError.dataCorrupted(at: decoder.codingPath, debugDescription: "CID object missing '$link'")
             }
-            do {
-                return try CID.parse(cidString)
-            } catch {
-                throw CodingError.dataCorrupted(at: decoder.codingPath, debugDescription: "Invalid CID: \(error)")
-            }
+            return parsedCID
         }
     }
 
@@ -156,6 +210,15 @@ extension CID: PetrelJSONCodable {
 
     @inlinable
     public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        if multihash.digest.count <= 64 {
+            var buf = InlineArray<112, UInt8>(repeating: 0)
+            let written = writeUTF8Base32(into: &buf)
+            try buf.span.extracting(0 ..< written).withUnsafeBufferPointer { raw throws(CodingError.Encoding) in
+                let utf8 = UTF8Span(unchecked: Span<UInt8>(_unsafeStart: raw.baseAddress!, count: written), isKnownASCII: true)
+                try encoder.encodeString(utf8)
+            }
+            return
+        }
         try encoder.encodeString(string)
     }
 }

@@ -4,9 +4,24 @@
 // MIT OR Apache-2.0 notice policy recorded in THIRD_PARTY_NOTICES.md.
 // Strict canonical parsing and hostile-input limits are additions.
 
-import Crypto
 import Foundation
 import Petrel
+import PetrelCrypto
+
+internal struct CARBlockRange: Sendable {
+    let offset: Int
+    let length: Int
+}
+
+internal struct IndexedInMemoryCAR: Sendable {
+    let rootCID: CID
+    let rootDigest: Digest32
+    let backing: Data
+    let index: [Digest32: CARBlockRange]
+    let order: [Digest32]
+    let totalBodyBytes: Int
+    let totalBodyBytesOverflowed: Bool
+}
 
 public protocol PublicRepositoryCARByteSink: Sendable {
     func write(_ bytes: Data) async throws
@@ -488,18 +503,21 @@ public enum PublicRepositoryCAR {
         )
     }
 
-    /// Synchronous in-memory CARv1 parser with identical framing, byte-budget, and
-    /// SHA-256 verification semantics to ``parseIncrementally``, avoiding per-byte
-    /// and per-block async actor hops when the archive is already in memory.
-    static func parseInMemory(
+    /// Synchronous zero-copy in-memory CARv1 parser and indexer.
+    ///
+    /// Verifies identical framing, byte-budget, and SHA-256 integrity semantics to
+    /// ``parseIncrementally``, indexing every blessed DAG-CBOR block directly into a single
+    /// `[Digest32: CARBlockRange]` referencing `car` without per-block `Data` or `CID` copies.
+    static func parseInMemoryIndexed(
         _ car: Data,
         limits: PublicRepositoryLimits,
         policy: RepositoryReadPolicy
-    ) throws -> (rootCID: CID, blocks: [PublicRepositoryBlock]) {
+    ) throws -> IndexedInMemoryCAR {
         let totalCount = car.count
         let maxBytes = limits.maximumCARBytes
         var offset = 0
 
+        @inline(__always)
         func readByteOrEOF(_ bytes: Span<UInt8>) throws -> UInt8? {
             if offset >= maxBytes {
                 if offset < totalCount {
@@ -509,12 +527,16 @@ public enum PublicRepositoryCAR {
             }
             guard offset < totalCount else { return nil }
             let b = bytes[offset]
-            offset += 1
+            offset &+= 1
             return b
         }
 
+        @inline(__always)
         func readCanonicalVarintOrEOF(_ bytes: Span<UInt8>) throws -> UInt64? {
             guard let first = try readByteOrEOF(bytes) else { return nil }
+            if first & 0x80 == 0 {
+                return UInt64(first)
+            }
             var value = UInt64(first & 0x7f)
             var shift: UInt64 = 7
             var byte = first
@@ -527,13 +549,13 @@ public enum PublicRepositoryCAR {
                     throw PublicRepositoryCARError.malformedVarint
                 }
                 byte = next
-                bytesRead += 1
+                bytesRead &+= 1
                 let portion = UInt64(byte & 0x7f)
                 guard shift < 63 || portion <= 1 else {
                     throw PublicRepositoryCARError.malformedVarint
                 }
                 value |= portion << shift
-                shift += 7
+                shift &+= 7
             }
             if bytesRead > 1 && byte == 0x00 {
                 throw PublicRepositoryCARError.nonCanonicalVarint
@@ -541,6 +563,7 @@ public enum PublicRepositoryCAR {
             return value
         }
 
+        @inline(__always)
         func consumeSpan(_ count: Int) throws -> Range<Int> {
             guard count >= 0 else {
                 throw PublicRepositoryCARError.malformedFrame
@@ -558,7 +581,7 @@ public enum PublicRepositoryCAR {
         }
 
         return try car.bytes.withUnsafeBytes { rawBuf in
-            guard !rawBuf.isEmpty else {
+            guard !rawBuf.isEmpty, let basePtr = rawBuf.baseAddress else {
                 throw PublicRepositoryCARError.malformedVarint
             }
             let bytes = Span<UInt8>(_unsafeElements: rawBuf.bindMemory(to: UInt8.self))
@@ -572,16 +595,26 @@ public enum PublicRepositoryCAR {
             let headerRaw = RawSpan(_unsafeBytes: UnsafeRawBufferPointer(rebasing: rawBuf[headerRange]))
             let roots = try parseHeader(headerRaw, policy: policy)
             let root = roots.commit
+            guard let rootDigest = Digest32(data: root.multihash.digest) else {
+                throw PublicRepositoryCARError.invalidRootCID
+            }
 
-            var blocks: [PublicRepositoryBlock] = []
-            blocks.reserveCapacity(min(limits.maximumCARBlocks, max(16, totalCount / 360)))
+            let estCount = min(limits.maximumCARBlocks, max(16, totalCount / 360))
+            var index: [Digest32: CARBlockRange] = [:]
+            index.reserveCapacity(estCount)
+            var order: [Digest32] = []
+            order.reserveCapacity(estCount)
+            var totalBodyBytes = 0
+            var totalBodyBytesOverflowed = false
             var blockCount = 0
             var ignoredCount = 0
             let maximumFrameBytes = UInt64(limits.maximumRecordBlockBytes)
                 + (policy.rejectsForeignCARBlocks ? 36 : 1_100)
 
             while let frameLength = try readCanonicalVarintOrEOF(bytes) {
-                try Task.checkCancellation()
+                if (blockCount & 0x3F) == 0 {
+                    try Task.checkCancellation()
+                }
                 guard blockCount + ignoredCount < limits.maximumCARBlocks else {
                     throw PublicRepositoryCARError.blockLimitExceeded
                 }
@@ -592,8 +625,8 @@ public enum PublicRepositoryCAR {
                 let fStart = frameRange.lowerBound
                 let fLen = frameRange.count
                 let isRepositoryBlock = fLen > 36
-                    && bytes[fStart] == 0x01 && bytes[fStart + 1] == 0x71
-                    && bytes[fStart + 2] == 0x12 && bytes[fStart + 3] == 0x20
+                    && bytes[fStart] == 0x01 && bytes[fStart &+ 1] == 0x71
+                    && bytes[fStart &+ 2] == 0x12 && bytes[fStart &+ 3] == 0x20
                 guard isRepositoryBlock else {
                     guard !policy.rejectsForeignCARBlocks else {
                         throw fLen > 36
@@ -604,39 +637,44 @@ public enum PublicRepositoryCAR {
                     guard fLen >= (RepositoryRecordBlockValidator.cidPrefixLength(in: frameSpan) ?? Int.max) else {
                         throw PublicRepositoryCARError.invalidBlockCID
                     }
-                    ignoredCount += 1
+                    ignoredCount &+= 1
                     continue
                 }
 
-                let bodyLen = fLen - 36
+                let bodyOffset = fStart &+ 36
+                let bodyLen = fLen &- 36
                 guard bodyLen <= limits.maximumRecordBlockBytes else {
                     throw PublicRepositoryCARError.blockBodyLimitExceeded
                 }
-                let bodyRange = (fStart + 36) ..< (fStart + fLen)
-                let bodySlice = bytes.extracting(bodyRange)
-                let digestSlice = bytes.extracting((fStart + 4) ..< (fStart + 36))
-                let computedDigest = bodySlice.withUnsafeBytes { SHA256.hash(data: $0) }
-                let matches = computedDigest.withUnsafeBytes { digestBuf in
-                    digestSlice.withUnsafeBytes { expectedBuf in
-                        guard let dPtr = digestBuf.baseAddress, let ePtr = expectedBuf.baseAddress else { return false }
-                        return memcmp(dPtr, ePtr, 32) == 0
-                    }
-                }
-                guard matches else {
+                let bodyRaw = UnsafeRawBufferPointer(start: basePtr.advanced(by: bodyOffset), count: bodyLen)
+                let expectedDigest = Digest32(unsafeBytes: basePtr.advanced(by: fStart &+ 4))
+                let computedDigest = _PetrelFastSHA256.digest32(bodyRaw)
+                guard expectedDigest == computedDigest else {
                     throw PublicRepositoryCARError.blockCIDMismatch
                 }
 
-                let digestData = digestSlice.withUnsafeBytes { Data($0) }
-                let cid = CID(
-                    codec: .dagCBOR,
-                    multihash: Multihash(algorithm: 0x12, length: 0x20, digest: digestData)
-                )
-                let bodyData = bodyLen == 0 ? Data() : bodySlice.withUnsafeBytes { Data($0) }
-                blockCount += 1
-                blocks.append(PublicRepositoryBlock(cid: cid, bytes: bodyData))
+                blockCount &+= 1
+                if index[expectedDigest] == nil {
+                    index[expectedDigest] = CARBlockRange(offset: bodyOffset, length: bodyLen)
+                    order.append(expectedDigest)
+                    let (next, overflow) = totalBodyBytes.addingReportingOverflow(bodyLen)
+                    if overflow {
+                        totalBodyBytesOverflowed = true
+                    } else {
+                        totalBodyBytes = next
+                    }
+                }
             }
 
-            return (root, blocks)
+            return IndexedInMemoryCAR(
+                rootCID: root,
+                rootDigest: rootDigest,
+                backing: car,
+                index: index,
+                order: order,
+                totalBodyBytes: totalBodyBytes,
+                totalBodyBytesOverflowed: totalBodyBytesOverflowed
+            )
         }
     }
 
