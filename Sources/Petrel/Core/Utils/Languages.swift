@@ -438,8 +438,9 @@ public struct LanguageCodeContainer: Codable, ATProtocolCodable, Hashable, Senda
     }
 
     /// The tag to write, refusing to emit a string that is not a language tag.
+    @usableFromInline
     @inline(__always)
-    private func checkedLanguageTag() throws -> String {
+    internal func checkedLanguageTag() throws -> String {
         if wireValidated, let wireTag {
             return wireTag
         }

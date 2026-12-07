@@ -34,18 +34,32 @@ public enum JSONCoders: Sendable {
 
     // MARK: - Default Configuration APIs
 
-    /// Encodes an Encodable value using the default Foundation JSON configuration
-    /// (keyEncodingStrategy: .useDefaultKeys, dateEncodingStrategy: .deferredToDate).
+    /// Encodes an Encodable value using `swift-serialization` (`NewJSONEncoder`) on OS 26+
+    /// when `T` conforms to `PetrelJSONEncodable`, falling back to Foundation `JSONEncoder`
+    /// on earlier OS versions or for types without `NewCodable` conformances.
     public static func encode<T: Encodable>(_ value: T) throws -> Data {
-        try defaultEncoderLock.withLock {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable,
+           let ncValue = value as? any PetrelJSONEncodable
+        {
+            return try PetrelJSON._openAndEncode(ncValue)
+        }
+        return try defaultEncoderLock.withLock {
             try defaultEncoderInstance.encode(value)
         }
     }
 
-    /// Decodes a Decodable type from JSON data using the default Foundation JSON configuration
-    /// (keyDecodingStrategy: .useDefaultKeys, dateDecodingStrategy: .deferredToDate).
+    /// Decodes a Decodable type from JSON data using `swift-serialization` (`NewJSONDecoder`)
+    /// on OS 26+ when `T` conforms to `PetrelJSONDecodable`, falling back to Foundation
+    /// `JSONDecoder` on earlier OS versions or for types without `NewCodable` conformances.
     public static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
-        try defaultDecoderLock.withLock {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable,
+           let ncType = T.self as? any PetrelJSONDecodable.Type
+        {
+            return try PetrelJSON._openAndDecode(ncType, from: data) as! T
+        }
+        return try defaultDecoderLock.withLock {
             try defaultDecoderInstance.decode(type, from: data)
         }
     }

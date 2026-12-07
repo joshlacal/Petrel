@@ -97,7 +97,8 @@ public struct ATProtocolDate: Codable, Hashable, Equatable, Sendable, ATProtocol
 
     /// The string to write: the wire string when there is one, otherwise the
     /// formatted date — refusing a date that has no valid datetime form.
-    private func checkedString() throws -> String {
+    @usableFromInline
+    internal func checkedString() throws -> String {
         if let rawString {
             return rawString
         }

@@ -26,3 +26,7 @@ import Foundation
 {{ procedure }}
 {{ query }}
 {{ subscription }}
+{% for type_name, proto in new_codable_conformances %}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension {{ type_name }}: {{ proto }} {}
+{% endfor %}

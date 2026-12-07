@@ -223,7 +223,8 @@ public struct ATProtoLink: Codable, DAGCBORCodable, Hashable, Equatable, Sendabl
         return CIDAsLink(cid: cid, representation: .link)
     }
 
-    private static func validate(_ cid: CID) throws {
+    @usableFromInline
+    internal static func validate(_ cid: CID) throws {
         // The blessed-format rule lives in `CID.blessedKind`; this only maps
         // its verdict onto the encoder's error vocabulary.
         guard cid.codec == .raw || cid.codec == .dagCBOR else {

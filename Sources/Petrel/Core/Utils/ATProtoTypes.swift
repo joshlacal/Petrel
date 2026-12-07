@@ -412,7 +412,8 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
         try self.init(uriString: uriString, grammar: grammar, acceptingLegacySpaceForm: false)
     }
 
-    private init(uriString: String, grammar: Grammar, acceptingLegacySpaceForm: Bool) throws {
+    @usableFromInline
+    internal init(uriString: String, grammar: Grammar, acceptingLegacySpaceForm: Bool) throws {
         switch ATProtocolURI.parse(
             uriString,
             grammar: grammar,
@@ -1214,7 +1215,8 @@ public struct URI: ATProtocolValue, CustomStringConvertible, QueryParameterConve
     }
 
     /// The string to write, refusing to emit something that is not a URI.
-    private func checkedString() throws -> String {
+    @usableFromInline
+    internal func checkedString() throws -> String {
         let string = uriString()
         guard hasValidSyntax else {
             let reason = ATProtoSyntax.uriFailure(string) ?? "not a URI"

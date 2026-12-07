@@ -77,6 +77,8 @@ class SwiftCodeGenerator(BaseCodeGenerator):
         self.closed_enums_by_identity = {}
         self.closed_enum_identity_by_name = {}
         self.input_properties = []
+        self.new_codable_conformances = []
+        self._new_codable_seen = set()
 
         self.template_manager = TemplateManager()
         self.enum_generator = EnumGenerator(self)
@@ -91,6 +93,11 @@ class SwiftCodeGenerator(BaseCodeGenerator):
 
     def get_file_extension(self) -> str:
         return '.swift'
+
+    def register_new_codable(self, type_name: str, protocol: str) -> None:
+        if type_name not in self._new_codable_seen:
+            self._new_codable_seen.add(type_name)
+            self.new_codable_conformances.append((type_name, protocol))
     def handle_main_def(self):
         main_def = self.defs.get('main', {})
         main_def_type = main_def.get('type')
@@ -344,6 +351,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 properties, encodes_type=False, value_semantics=True, lenient=True, extra_fields=True,
             ),
         ) + "\n\n"
+        self.register_new_codable(f"{self.struct_name}.{struct_name}", "_LexiconObjectNewCodable")
         return struct_name
 
     # Types every lexicon container may declare besides its named definitions.
@@ -514,6 +522,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
             )
             self.input_properties = properties
 
+        self.register_new_codable(f"{self.struct_name}.Input", "_LexiconObjectNewCodable")
         return self.template_manager.input_struct_template.render(
             properties=properties,
             ctx=self.object_context(
@@ -577,6 +586,10 @@ class SwiftCodeGenerator(BaseCodeGenerator):
         context['ctx'] = self.object_context(
             context['properties'], encodes_type=False, value_semantics=False, lenient=True, extra_fields=False,
         )
+
+        if not context['is_type_alias']:
+            proto = "PetrelJSONCodable" if context['is_binary'] else "_LexiconObjectNewCodable"
+            self.register_new_codable(f"{self.struct_name}.Output", proto)
 
         return self.template_manager.output_struct_template.render(**context)
 
@@ -642,6 +655,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 'type_id': type_id
             })
         
+        self.register_new_codable(f"{self.struct_name}.Message", "PetrelJSONCodable")
         return self.template_manager.message_union_template.render(variants=variants)
 
     def is_union_array(self, def_schema):
@@ -688,6 +702,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                         server_input=server_input,
                     ),
                 }
+                self.register_new_codable(f"{self.struct_name}.{current_struct_name}", "_LexiconObjectNewCodable")
             elif def_type == "token":
                 self.generate_token_constant(name, def_schema)
             elif def_type == "string" and 'enum' in def_schema:
@@ -857,9 +872,11 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 ),
             )
             conformance = ": ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable"
+            self.register_new_codable(self.struct_name, "_LexiconObjectNewCodable")
         elif main_def_type == 'record':
             record_struct = self.generate_record_struct()
             conformance = ": ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable"
+            self.register_new_codable(self.struct_name, "_LexiconObjectNewCodable")
         elif main_def_type == 'space':
             space_declaration = self.generate_space_declaration(self.main_def)
         elif main_def_type == 'permission-set':
@@ -915,7 +932,8 @@ class SwiftCodeGenerator(BaseCodeGenerator):
             space_declaration=space_declaration,
             permission_set=permission_set,
             server_contracts=server_contracts,
-            conformance=conformance
+            conformance=conformance,
+            new_codable_conformances=self.new_codable_conformances,
         )
 
         return self.post_process_swift_code(swift_code)

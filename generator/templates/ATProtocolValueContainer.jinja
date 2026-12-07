@@ -57,6 +57,9 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
             let isPureEligibleCoreType: Bool
             /// The Swift type registered through a typed overload; nil for closure registrations.
             let registeredType: ObjectIdentifier?
+            /// Type-erased `NewCodable` typed decoder box (populated on OS 26+ when the registered
+            /// type conforms to `PetrelJSONDecodable`).
+            let newCodableBox: (any Sendable)?
 
             init(
                 decode: @escaping DecoderFunction,
@@ -64,7 +67,8 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 typeIdentifierVerified: Bool,
                 isCoreID: Bool,
                 isPureEligibleCoreType: Bool = false,
-                registeredType: ObjectIdentifier?
+                registeredType: ObjectIdentifier?,
+                newCodableBox: (any Sendable)? = nil
             ) {
                 self.decode = decode
                 self.decodeTyped = decodeTyped
@@ -72,10 +76,11 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                 self.isCoreID = isCoreID
                 self.isPureEligibleCoreType = isPureEligibleCoreType
                 self.registeredType = registeredType
+                self.newCodableBox = newCodableBox
             }
 
             init(
-                decoders: (decode: DecoderFunction, decodeTyped: TypedDecoderFunction),
+                decoders: (decode: DecoderFunction, decodeTyped: TypedDecoderFunction, newCodableBox: (any Sendable)?),
                 typeIdentifierVerified: Bool,
                 isCoreID: Bool,
                 isPureEligibleCoreType: Bool = false,
@@ -87,7 +92,8 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                     typeIdentifierVerified: typeIdentifierVerified,
                     isCoreID: isCoreID,
                     isPureEligibleCoreType: isPureEligibleCoreType,
-                    registeredType: registeredType
+                    registeredType: registeredType,
+                    newCodableBox: decoders.newCodableBox
                 )
             }
 
@@ -120,7 +126,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
         static func typedDecoders<T: ATProtocolValue & Decodable>(
             _: T.Type,
             label: String
-        ) -> (decode: DecoderFunction, decodeTyped: TypedDecoderFunction) {
+        ) -> (decode: DecoderFunction, decodeTyped: TypedDecoderFunction, newCodableBox: (any Sendable)?) {
             let decode: DecoderFunction = { decoder in
                 do {
                     let decodedObject = try T(from: decoder)
@@ -138,7 +144,15 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                     throw error
                 }
             }
-            return (decode, decodeTyped)
+            let newCodableBox: (any Sendable)?
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               let ncType = T.self as? any (ATProtocolValue & PetrelJSONDecodable).Type
+            {
+                newCodableBox = ATProtocolValueContainer._makeNewCodableEntryBox(ncType)
+            } else {
+                newCodableBox = nil
+            }
+            return (decode, decodeTyped, newCodableBox)
         }
 
         {% for chunk in type_cases | batch(25) %}
@@ -168,6 +182,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
             registeredType: ObjectIdentifier?,
             typeIdentifierMatches: Bool,
             decodeTyped: TypedDecoderFunction?,
+            newCodableBox: (any Sendable)? = nil,
             _ decoderFunction: @escaping DecoderFunction
         ) {
             entries.withLock { entries in
@@ -182,7 +197,8 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
                     decodeTyped: decodeTyped,
                     typeIdentifierVerified: verified,
                     isCoreID: isCoreID,
-                    registeredType: registeredType
+                    registeredType: registeredType,
+                    newCodableBox: newCodableBox
                 )
             }
         }
@@ -205,6 +221,7 @@ public enum ATProtocolValueContainer: ATProtocolCodable, ATProtocolValue {
             registeredType: ObjectIdentifier(valueType),
             typeIdentifierMatches: T.typeIdentifier == type,
             decodeTyped: decoders.decodeTyped,
+            newCodableBox: decoders.newCodableBox,
             decoders.decode
         )
     }

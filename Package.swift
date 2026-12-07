@@ -121,6 +121,12 @@ let package = Package(
         // 0.x: every minor may change API, so the range stops at the next
         // minor. Only Sources/PetrelCrypto/K256Backend.swift uses the module.
         .package(url: "https://github.com/21-DOT-DEV/swift-secp256k1.git", .upToNextMinor(from: "0.25.0")),
+        // swift-serialization (NewCodable) with @available(macOS 26, iOS 26, ...) annotations
+        // and zero-alloc peekField + tryDecode cursor recovery, keeping Petrel's iOS 18 / macOS 15 floor.
+        .package(
+            url: "https://github.com/joshlacal/swift-serialization.git",
+            revision: "52034238c1069db870d49274d25a6391b34ee7a2"
+        ),
         // Pinned to 1.5.7: release tag ships Package.swift with the `libzstd` product.
         .package(url: "https://github.com/facebook/zstd.git", .upToNextMinor(from: "1.5.7")),
         // Used only with the OAuthServerNIO and OAuthServerHummingbird traits
@@ -175,6 +181,7 @@ let package = Package(
                 "PetrelCrypto",
                 "SwiftCBOR",
                 .product(name: "Crypto", package: "swift-crypto"),
+                .product(name: "NewCodable", package: "swift-serialization"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
@@ -190,6 +197,7 @@ let package = Package(
                 .product(name: "AsyncDNSResolver", package: "swift-async-dns-resolver"),
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "Logging", package: "swift-log"),
+                .product(name: "NewCodable", package: "swift-serialization"),
                 .target(name: "CLibSecretShim", condition: .when(platforms: [.linux])),
             ],
             swiftSettings: [
@@ -314,7 +322,10 @@ let package = Package(
         // (generator/manifests/petrel-ozone.json).
         .target(
             name: "PetrelOzone",
-            dependencies: ["Petrel"],
+            dependencies: [
+                "Petrel",
+                .product(name: "NewCodable", package: "swift-serialization"),
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
             ]
@@ -386,7 +397,12 @@ let package = Package(
         ),
         .testTarget(
             name: "PetrelTests",
-            dependencies: ["Petrel", "PetrelCrypto", .product(name: "Logging", package: "swift-log")],
+            dependencies: [
+                "Petrel",
+                "PetrelCrypto",
+                .product(name: "Logging", package: "swift-log"),
+                .product(name: "NewCodable", package: "swift-serialization"),
+            ],
             resources: [.copy("Vectors")]
         ),
         .testTarget(
@@ -477,7 +493,10 @@ let package = Package(
         // Its test target also covers PetrelOzone, the overlay module that is a product.
         .target(
             name: "PetrelLexiconFixture",
-            dependencies: ["Petrel"],
+            dependencies: [
+                "Petrel",
+                .product(name: "NewCodable", package: "swift-serialization"),
+            ],
             path: "Tests/LexiconFixture/Generated",
             swiftSettings: [
                 .swiftLanguageMode(.v6),

@@ -56,12 +56,30 @@ public struct DIDDocument: ATProtocolCodable, ATProtocolValue {
         verificationMethod: [VerificationMethod] = [],
         service: [Service] = []
     ) {
+        self.init(
+            context: context,
+            id: id,
+            alsoKnownAs: alsoKnownAs,
+            verificationMethod: verificationMethod,
+            service: service,
+            unreadableServices: []
+        )
+    }
+
+    internal init(
+        context: [String],
+        id: String,
+        alsoKnownAs: [String],
+        verificationMethod: [VerificationMethod],
+        service: [Service],
+        unreadableServices: [UnreadableService]
+    ) {
         self.context = context
         self.id = id
         self.alsoKnownAs = alsoKnownAs
         self.verificationMethod = verificationMethod
         self.service = service
-        unreadableServices = []
+        self.unreadableServices = unreadableServices
     }
 
     public init(from decoder: Decoder) throws {

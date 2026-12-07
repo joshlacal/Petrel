@@ -80,7 +80,18 @@ extension ATProtoClient.{{ template_namespace_name }} {
         {% endif %}
 
         {% if not is_blob_upload and not is_binary_data %}
-        let requestData: Data? = {% if input_struct_name %}try JSONEncoder().encode(input){% else %}nil{% endif %}
+        let requestData: Data?
+        {% if input_struct_name %}
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            requestData = try NewJSONEncoder().encodeToData(input)
+        } else {
+            requestData = try JSONEncoder().encode(input)
+        }
+        {% else %}
+        requestData = nil
+        {% endif %}
         {% endif %}
         {% if parameters_struct_name %}
         let queryItems = params.asQueryItems()
@@ -119,7 +130,14 @@ extension ATProtoClient.{{ template_namespace_name }} {
         {% endif %}
 
         {% if output_encoding == "application/json" %}do {
-            let decodedData = try JSONDecoder().decode({{ output_type }}.self, from: responseData)
+            let decodedData: {{ output_type }}
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+               _PetrelSerializationBackendControl.shouldUseNewCodable
+            {
+                decodedData = try NewJSONDecoder().decode({{ output_type }}.self, fromData: responseData)
+            } else {
+                decodedData = try JSONDecoder().decode({{ output_type }}.self, from: responseData)
+            }
             return (responseCode, decodedData)
         } catch {
             throw XRPCResponseDecodingError(endpoint: endpoint, statusCode: responseCode, underlying: error)

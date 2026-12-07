@@ -59,6 +59,10 @@ class EnumGenerator:
             closed=bool(closed),
         )
         self.swift_code_generator.enums += enum_code + "\n\n"
+        self.swift_code_generator.register_new_codable(
+            f"{self.swift_code_generator.struct_name}.{unique_union_name}",
+            "PetrelJSONCodable",
+        )
 
     def is_enum_recursive(self, enum_name, variants):
         def check_recursive(name, seen):
@@ -110,6 +114,10 @@ class EnumGenerator:
             closed=bool(closed),
         )
         self.swift_code_generator.enums += enum_code + "\n\n"
+        self.swift_code_generator.register_new_codable(
+            f"{self.swift_code_generator.struct_name}.{unique_union_name}",
+            "PetrelJSONCodable",
+        )
 
     def generate_enum_for_union_array(self, context_struct_name, name, refs, closed=False):
         unique_union_name = convert_to_camel_case(name)
@@ -129,6 +137,15 @@ class EnumGenerator:
         union_array_template = self.swift_code_generator.template_manager.env.get_template('unionArray.jinja')
         swift_code = union_array_template.render(array_name=name, union_name=unique_union_name, refs=refs_info, lexicon_id=self.swift_code_generator.lexicon_id, closed=bool(closed))
         self.swift_code_generator.enums += swift_code + "\n\n"
+        swift_union_name = self.swift_code_generator.template_manager.env.filters['convertRefToSwift'](unique_union_name)
+        self.swift_code_generator.register_new_codable(
+            f"{self.swift_code_generator.struct_name}.{swift_union_name}",
+            "PetrelJSONCodable",
+        )
+        self.swift_code_generator.register_new_codable(
+            f"{self.swift_code_generator.struct_name}.{swift_union_name}ForUnionArray",
+            "PetrelJSONCodable",
+        )
 
     def generate_enum_from_known_values(self, enum_name, known_values, descriptions):
         if enum_name in self.swift_code_generator.generated_tokens:
@@ -139,6 +156,10 @@ class EnumGenerator:
         enum_code = template.render(enum_name=enum_name, values=values_with_descriptions)
         self.swift_code_generator.enums += enum_code + "\n\n"
         self.swift_code_generator.generated_tokens.add(enum_name)
+        self.swift_code_generator.register_new_codable(
+            f"{self.swift_code_generator.struct_name}.{enum_name}",
+            "PetrelJSONCodable",
+        )
 
     @staticmethod
     def _case_identifier(value):
@@ -200,4 +221,8 @@ class EnumGenerator:
         self.swift_code_generator.enums += enum_code + "\n\n"
         self.swift_code_generator.closed_enums_by_identity[identity] = (enum_name, vocabulary)
         self.swift_code_generator.closed_enum_identity_by_name[enum_name] = identity
+        self.swift_code_generator.register_new_codable(
+            f"{self.swift_code_generator.struct_name}.{enum_name}",
+            "PetrelJSONCodable",
+        )
         return enum_name

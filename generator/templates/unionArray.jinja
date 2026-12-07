@@ -28,6 +28,18 @@ public struct {{ union_name | convertRefToSwift }}: Codable, ATProtocolCodable, 
         }
     }
 
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ union_name | convertRefToSwift }} {
+        try {{ union_name | convertRefToSwift }}(items: decoder.decode([{{ union_name | convertRefToSwift }}ForUnionArray].self))
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encode(items)
+    }
+
     public static func == (lhs: {{ union_name | convertRefToSwift }}, rhs: {{ union_name | convertRefToSwift }}) -> Bool {
         lhs.items == rhs.items
     }
@@ -101,6 +113,83 @@ public enum {{ union_name | convertRefToSwift }}ForUnionArray: Codable, ATProtoc
         {%- if not closed %}
         case .unexpected(let unknownValue):
             try unknownValue.encode(to: encoder)
+        {%- endif %}
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    internal enum _NewCodableTypeTag {
+        {%- for ref in refs %}
+        case {{ ref.camel_case_label | lowerCamelCase }}
+        {%- endfor %}
+        case _petrelUnknown(String)
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    internal struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = _NewCodableTypeTag
+        @inlinable init() {}
+
+        @inlinable
+        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
+            {%- if refs %}
+            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+            {%- for ref in refs %}
+            case "{{ ref.ref | escapeStringLiteral }}": .{{ ref.camel_case_label | lowerCamelCase }}
+            {%- endfor %}
+            default: ._petrelUnknown(String(copying: buffer))
+            }
+            {%- else %}
+            ._petrelUnknown(String(copying: buffer))
+            {%- endif %}
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ union_name | convertRefToSwift }}ForUnionArray {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_NewCodableTypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "{{ union_name | convertRefToSwift }}ForUnionArray: missing '$type'")
+            }
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+                {%- for ref in refs %}
+                case .{{ ref.camel_case_label | lowerCamelCase }}:
+                    return .{{ ref.camel_case_label | lowerCamelCase }}(
+                        try _LexiconUnionNewCoding.decodeMember({{ ref.swift_ref }}.self, from: &d)
+                    )
+                {%- endfor %}
+                {%- if closed %}
+                case let ._petrelUnknown(typeValue):
+                    throw CodingError.dataCorrupted(
+                        at: d.codingPath,
+                        debugDescription: "'\(typeValue)' is not a member of this closed union"
+                    )
+                {%- else %}
+                case ._petrelUnknown:
+                    return .unexpected(try ATProtocolValueContainer.decode(from: &d))
+                {%- endif %}
+                }
+            }
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        switch self {
+        {%- for ref in refs %}
+        case .{{ ref.camel_case_label | lowerCamelCase }}(let value):
+            try _LexiconUnionNewCoding.encodeMember(value, typeTag: "{{ ref.ref | escapeStringLiteral }}", to: &encoder)
+        {%- endfor %}
+        {%- if not closed %}
+        case .unexpected(let unknownValue):
+            try unknownValue.encode(to: &encoder)
         {%- endif %}
         }
     }

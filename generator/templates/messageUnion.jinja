@@ -42,4 +42,67 @@ public enum Message: Codable, Sendable, XRPCSubscriptionMessage {
 {% endfor %}
         }
     }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    internal enum _NewCodableTypeTag {
+{% for variant in variants %}
+        case {{ variant.case_name }}
+{% endfor %}
+        case _petrelUnknown(String)
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    internal struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
+        @usableFromInline typealias DecodedValue = _NewCodableTypeTag
+        @inlinable init() {}
+
+        @inlinable
+        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
+            {%- if variants %}
+            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+{% for variant in variants %}
+            case "{{ variant.type_id | escapeStringLiteral }}": .{{ variant.case_name }}
+{% endfor %}
+            default: ._petrelUnknown(String(copying: buffer))
+            }
+            {%- else %}
+            ._petrelUnknown(String(copying: buffer))
+            {%- endif %}
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Message {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_NewCodableTypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Message: missing '$type'")
+            }
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+{% for variant in variants %}
+                case .{{ variant.case_name }}:
+                    return .{{ variant.case_name }}(try {{ variant.type }}.decode(from: &d))
+{% endfor %}
+                case let ._petrelUnknown(type):
+                    throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "Unknown message type: \(type)")
+                }
+            }
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        switch self {
+{% for variant in variants %}
+        case .{{ variant.case_name }}(let value):
+            try value.encode(to: &encoder)
+{% endfor %}
+        }
+    }
 }
