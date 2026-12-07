@@ -141,7 +141,9 @@ public struct AppBskyGraphStarterpack: ATProtocolCodable, ATProtocolValue, _Lexi
             case .feeds: "feeds"
             case .createdAt: "createdAt"
             case ._petrelDollarType: "$type"
-            case ._petrelUnknown: fatalError()
+            // Decode-only classification: decode reads raw keys, and generated encoders never
+            // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+            case ._petrelUnknown: "$petrelUnknownField"
             }
         }
 
@@ -221,7 +223,10 @@ public struct AppBskyGraphStarterpack: ATProtocolCodable, ATProtocolValue, _Lexi
                 case ._petrelDollarType:
                     break
                 case ._petrelUnknown:
-                    _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
+                    guard let _ncKey = _ncUnknownKey else {
+                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                    }
+                    _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
                     _PetrelPureDecodeScope.markImpure()
                 }
             }
@@ -473,7 +478,9 @@ public struct AppBskyGraphStarterpack: ATProtocolCodable, ATProtocolValue, _Lexi
                 switch self {
                 case .uri: "uri"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 
@@ -513,7 +520,10 @@ public struct AppBskyGraphStarterpack: ATProtocolCodable, ATProtocolValue, _Lexi
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
-                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }

@@ -121,7 +121,9 @@ public struct ComAtprotoSyncGetHostStatus {
                 case .accountCount: "accountCount"
                 case .status: "status"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 

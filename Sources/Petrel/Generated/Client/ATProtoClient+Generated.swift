@@ -198,6 +198,10 @@ public actor ATProtoClient {
         accessGroup: String? = nil,
         credentialStorage: CredentialStorageConfiguration
     ) async throws {
+        // `.none` has no credentials to manage: reject it before touching storage.
+        if case .none = authMode {
+            throw APIError.unauthenticatedClient("Use the unauthenticated init for .none mode")
+        }
         // Initialize storage first — use locals then assign to optional properties
         let theStorage = try KeychainStorage(namespace: namespace, accessGroup: accessGroup, credentialStorage: credentialStorage)
         storage = theStorage
@@ -251,7 +255,7 @@ public actor ATProtoClient {
         let managerMode: AuthManager.Mode
         switch authMode {
         case .none:
-            fatalError("Use the unauthenticated init for .none mode")
+            throw APIError.unauthenticatedClient("Use the unauthenticated init for .none mode")
         case .legacy:
             managerMode = .legacy
         case .publicOAuth:

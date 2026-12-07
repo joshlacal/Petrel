@@ -337,10 +337,10 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         self.assertEqual(ordinary, explicit_false)
         # Re-pinned for SIMD NewCodable codegen hillclimb (`_PetrelFastJSONCodable`,
         # payload-free 1-byte `_NewCodableFields`, length-bucketed key dispatch, and
-        # `_LexiconNewCodableHelpers`).
+        # `_LexiconNewCodableHelpers`); re-pinned for trap-free `_petrelUnknown` handling.
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "f15495fca826c2b10c92dd3b2ae46628eac1f3e902dad314e67ea4d63d2d7856",
+            "b627a01e66a979e334da877b2ed1f07cd9a3cf7cf6b398998ed60cf59ae64729",
         )
 
     def test_server_contract_flag_false_preserves_direct_input_bytes(self):
@@ -353,10 +353,10 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         self.assertEqual(ordinary, explicit_false)
         # Re-pinned for SIMD NewCodable codegen hillclimb (`_PetrelFastJSONCodable`,
         # payload-free 1-byte `_NewCodableFields`, length-bucketed key dispatch, and
-        # `_LexiconNewCodableHelpers`).
+        # `_LexiconNewCodableHelpers`); re-pinned for trap-free `_petrelUnknown` handling.
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "442f7194018373f0d4cf401f175f9a470b155d58dec675a27ab77d36a347a26d",
+            "17b352ad51d9dea28e01d0553d197c0a7eb655d82e7ce79c6068e1ee6af210d5",
         )
 
     def test_server_contract_presence_aware_decoders_compile_and_reject_malformed_values(self):

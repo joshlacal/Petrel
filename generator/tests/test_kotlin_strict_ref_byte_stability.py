@@ -167,19 +167,20 @@ class KotlinStrictRefByteStabilityTests(unittest.TestCase):
     def test_ordinary_swift_shapes_remain_byte_identical_to_pre_strict_ref_output(self):
         # Re-pinned for SIMD NewCodable codegen hillclimb (`_PetrelFastJSONCodable`,
         # payload-free 1-byte `_NewCodableFields`, length-bucketed key dispatch, and
-        # `_LexiconNewCodableHelpers`).
+        # `_LexiconNewCodableHelpers`). Re-pinned again for trap-free generated code:
+        # `_petrelUnknown` sentinel static string and the guarded unknown-key read.
         expected = {
             "blue.catbird.test.ordinaryObject": (
-                "6dd5b3a907209bacf7f66432d4022b29a793f1be1c4f56611e62cf9ef49f516d"
+                "e9bf38e6df27a6a9abd1834154bac7ae0e619df004646fdfc80fd87e41c0309d"
             ),
             "blue.catbird.test.ordinaryProcedure": (
-                "42c96081ff91a746e11f683b1b05980788e0fc706c789d067a4dbb2bbfb6053b"
+                "449de8b2b118e342813a23b233f69e4787be8b0458fd6fc15614ef2642e84471"
             ),
             "blue.catbird.test.ordinaryRecord": (
-                "c73b3b0194214c0e9120101fe289449fbd293c38d24f32ee4becb48ee50228a3"
+                "6975001910184fb5fa6abbd3260bfd05da086106600f991765c7a3e75dcfd993"
             ),
             "blue.catbird.test.ordinarySubscription": (
-                "60ffabad7f95886c79ec2460343cb6dc38170ec2b3d90fe87cf9a3d41d4c17ff"
+                "0f4fdada4e8db3ea1fdcea8f4fd5095564076af55bba4484097e1d6f47347e0b"
             ),
         }
         for lexicon in ordinary_lexicons():

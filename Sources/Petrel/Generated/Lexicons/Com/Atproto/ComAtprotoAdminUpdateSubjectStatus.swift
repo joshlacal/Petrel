@@ -82,7 +82,9 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
                 case .takedown: "takedown"
                 case .deactivated: "deactivated"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 
@@ -254,7 +256,9 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
                 case .subject: "subject"
                 case .takedown: "takedown"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 

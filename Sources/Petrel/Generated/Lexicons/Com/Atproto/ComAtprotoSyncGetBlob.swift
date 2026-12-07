@@ -48,7 +48,8 @@ public enum ComAtprotoSyncGetBlob {
             var staticString: StaticString {
                 switch self {
                 case .data: "data"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: generated encoders never encode `._petrelUnknown`.
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 
@@ -66,11 +67,11 @@ public enum ComAtprotoSyncGetBlob {
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Output {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var decodedData: Data?
-                var _field: _NewCodableFields?
+                var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .data:
                         let b64 = try valueDecoder.decode(String.self)
                         guard let raw = Data(base64Encoded: b64) else {
