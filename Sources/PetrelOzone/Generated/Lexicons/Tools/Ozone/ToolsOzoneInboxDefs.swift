@@ -492,6 +492,10 @@ public enum ToolsOzoneInboxDefs {
         public let resolvedAt: ATProtocolDate?
         /// Decision on a resolved appeal.
         public let outcome: String?
+        /// The action linked when the appeal was filed, when known.
+        public let appealedAction: String?
+        /// The corrective action linked to an approved appeal, when known.
+        public let resolutionAction: String?
         public let appealableUntil: ATProtocolDate?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
@@ -503,6 +507,8 @@ public enum ToolsOzoneInboxDefs {
             appealedAt: ATProtocolDate? = nil,
             resolvedAt: ATProtocolDate? = nil,
             outcome: String? = nil,
+            appealedAction: String? = nil,
+            resolutionAction: String? = nil,
             appealableUntil: ATProtocolDate? = nil,
             extraFields: [String: ATProtocolValueContainer] = [:]
         ) {
@@ -510,6 +516,8 @@ public enum ToolsOzoneInboxDefs {
             self.appealedAt = appealedAt
             self.resolvedAt = resolvedAt
             self.outcome = outcome
+            self.appealedAction = appealedAction
+            self.resolutionAction = resolutionAction
             self.appealableUntil = appealableUntil
             self.extraFields = extraFields
             wireTypeTag = nil
@@ -564,6 +572,22 @@ public enum ToolsOzoneInboxDefs {
                 malformedFields.insert("outcome")
             }
             do {
+                appealedAction = try container.decodeIfPresent(String.self, forKey: "appealedAction", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("appealedAction", error)
+                appealedAction = nil
+                malformedFields.insert("appealedAction")
+            }
+            do {
+                resolutionAction = try container.decodeIfPresent(String.self, forKey: "resolutionAction", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("resolutionAction", error)
+                resolutionAction = nil
+                malformedFields.insert("resolutionAction")
+            }
+            do {
                 appealableUntil = try container.decodeIfPresent(ATProtocolDate.self, forKey: "appealableUntil", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
@@ -591,6 +615,12 @@ public enum ToolsOzoneInboxDefs {
             if let value = outcome {
                 try container.encode(value, forKey: .outcome)
             }
+            if let value = appealedAction {
+                try container.encode(value, forKey: .appealedAction)
+            }
+            if let value = resolutionAction {
+                try container.encode(value, forKey: .resolutionAction)
+            }
             if let value = appealableUntil {
                 try container.encode(value, forKey: .appealableUntil)
             }
@@ -615,6 +645,16 @@ public enum ToolsOzoneInboxDefs {
                 hasher.combine(nil as Int?)
             }
             if let value = outcome {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            if let value = appealedAction {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            if let value = resolutionAction {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -645,6 +685,12 @@ public enum ToolsOzoneInboxDefs {
             if lhs.outcome != rhs.outcome {
                 return false
             }
+            if lhs.appealedAction != rhs.appealedAction {
+                return false
+            }
+            if lhs.resolutionAction != rhs.resolutionAction {
+                return false
+            }
             if lhs.appealableUntil != rhs.appealableUntil {
                 return false
             }
@@ -652,7 +698,7 @@ public enum ToolsOzoneInboxDefs {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 5)
+            var map = OrderedCBORMap(minimumCapacity: 7)
             let stateValue = try state.toCBORValue()
             map.append(key: "state", value: stateValue)
             if let value = appealedAt {
@@ -667,6 +713,14 @@ public enum ToolsOzoneInboxDefs {
                 let outcomeValue = try value.toCBORValue()
                 map.append(key: "outcome", value: outcomeValue)
             }
+            if let value = appealedAction {
+                let appealedActionValue = try value.toCBORValue()
+                map.append(key: "appealedAction", value: appealedActionValue)
+            }
+            if let value = resolutionAction {
+                let resolutionActionValue = try value.toCBORValue()
+                map.append(key: "resolutionAction", value: resolutionActionValue)
+            }
             if let value = appealableUntil {
                 let appealableUntilValue = try value.toCBORValue()
                 map.append(key: "appealableUntil", value: appealableUntilValue)
@@ -677,7 +731,7 @@ public enum ToolsOzoneInboxDefs {
             return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "state", "appealedAt", "resolvedAt", "outcome", "appealableUntil"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "state", "appealedAt", "resolvedAt", "outcome", "appealedAction", "resolutionAction", "appealableUntil"]
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
@@ -687,6 +741,8 @@ public enum ToolsOzoneInboxDefs {
             case "appealedAt": return appealedAt != nil
             case "resolvedAt": return resolvedAt != nil
             case "outcome": return outcome != nil
+            case "appealedAction": return appealedAction != nil
+            case "resolutionAction": return resolutionAction != nil
             case "appealableUntil": return appealableUntil != nil
             default: return false
             }
@@ -698,6 +754,8 @@ public enum ToolsOzoneInboxDefs {
             case appealedAt
             case resolvedAt
             case outcome
+            case appealedAction
+            case resolutionAction
             case appealableUntil
         }
     }

@@ -19,7 +19,8 @@ object AppBskyUnspeccedGetAtmosphereActivityRecommendationsDefs {
     @Serializable
     data class AppBskyUnspeccedGetAtmosphereActivityRecommendationsItem(
         @SerialName("uri")
-        val uri: ATProtocolURI    ) {
+        val uri: ATProtocolURI,        @SerialName("feedContext")
+        val feedContext: String? = null    ) {
         companion object {
             const val TYPE_IDENTIFIER = "app.bsky.unspecced.getAtmosphereActivityRecommendations#item"
         }

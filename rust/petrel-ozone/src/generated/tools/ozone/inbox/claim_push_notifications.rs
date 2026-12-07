@@ -368,13 +368,15 @@ pub struct Item {
     pub reason: String,
     pub category: String,
     pub target: ItemTarget,
+    /// Original duration of an account suspension, when available.
+    pub suspension_duration_hours: Option<i64>,
     pub created_at: petrel_core::Datetime,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
 impl Item {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.inbox.claimPushNotifications#item";
-    pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "leaseToken", "recipientDid", "reason", "category", "target", "createdAt"];
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "leaseToken", "recipientDid", "reason", "category", "target", "suspensionDurationHours", "createdAt"];
 
     pub fn new(id: i64, lease_token: String, recipient_did: petrel_core::Did, reason: String, category: String, target: ItemTarget, created_at: petrel_core::Datetime) -> Self {
         Self {
@@ -384,6 +386,7 @@ impl Item {
             reason,
             category,
             target,
+            suspension_duration_hours: None,
             created_at,
             extra_data: None,
         }
@@ -398,6 +401,13 @@ impl Item {
         );
     }
 
+    /// Clears `suspension_duration_hours` and removes any degraded raw `"suspensionDurationHours"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_suspension_duration_hours(&mut self) {
+        self.suspension_duration_hours = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "suspensionDurationHours");
+    }
+
     /// Encodes this value while omitting any degraded declared fields from
     /// `extra_data` (only genuinely unknown wire fields are written back).
     pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
@@ -408,6 +418,7 @@ impl Item {
         writer.field("reason", &self.reason)?;
         writer.field("category", &self.category)?;
         writer.field("target", &self.target)?;
+        writer.optional("suspensionDurationHours", &self.suspension_duration_hours)?;
         writer.field("createdAt", &self.created_at)?;
         writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
@@ -423,6 +434,7 @@ impl petrel_core::ToValue for Item {
         writer.field("reason", &self.reason)?;
         writer.field("category", &self.category)?;
         writer.field("target", &self.target)?;
+        writer.optional("suspensionDurationHours", &self.suspension_duration_hours)?;
         writer.field("createdAt", &self.created_at)?;
         writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
@@ -435,7 +447,7 @@ impl petrel_core::ToValue for Item {
                 serializer,
             );
         }
-        let len = 7usize;
+        let len = 7usize + usize::from(self.suspension_duration_hours.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, None)?;
         serde::ser::SerializeMap::end(map)
@@ -456,7 +468,7 @@ impl petrel_core::ToValue for Item {
                 serializer,
             );
         }
-        let len = 8;
+        let len = 8 + usize::from(self.suspension_duration_hours.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, Some(type_id))?;
         serde::ser::SerializeMap::end(map)
@@ -478,6 +490,7 @@ impl Item {
         petrel_core::serde_bridge::ser_field(map, "leaseToken", &self.lease_token)?;
         petrel_core::serde_bridge::ser_field(map, "reason", &self.reason)?;
         petrel_core::serde_bridge::ser_field(map, "recipientDid", &self.recipient_did)?;
+        petrel_core::serde_bridge::ser_optional(map, "suspensionDurationHours", &self.suspension_duration_hours)?;
         petrel_core::serde_bridge::ser_field(map, "target", &self.target)?;
         Ok(())
     }
@@ -492,6 +505,7 @@ impl Item {
             reason: reader.required("reason")?,
             category: reader.required("category")?,
             target: reader.required("target")?,
+            suspension_duration_hours: reader.optional("suspensionDurationHours")?,
             created_at: reader.required("createdAt")?,
             extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
@@ -515,6 +529,7 @@ impl petrel_core::serde_bridge::StreamLenientMap for Item {
         let mut f_4 = None;
         let mut f_5 = None;
         let mut f_6 = None;
+        let mut f_7 = None;
         while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
             state.note_key();
             match &*key {
@@ -561,12 +576,19 @@ impl petrel_core::serde_bridge::StreamLenientMap for Item {
                     seen_mask |= 1_u64 << 5;
                     f_5 = petrel_core::serde_bridge::de_required_field(&mut access, "target", &mut state)?;
                 }
-                "createdAt" => {
+                "suspensionDurationHours" => {
                     if (seen_mask & (1_u64 << 6)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 6;
-                    f_6 = petrel_core::serde_bridge::de_required_field(&mut access, "createdAt", &mut state)?;
+                    f_6 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "suspensionDurationHours", 6, &mut state)?;
+                }
+                "createdAt" => {
+                    if (seen_mask & (1_u64 << 7)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 7;
+                    f_7 = petrel_core::serde_bridge::de_required_field(&mut access, "createdAt", &mut state)?;
                 }
                 _ => state.read_unknown(&mut access, key)?,
             }
@@ -575,7 +597,7 @@ impl petrel_core::serde_bridge::StreamLenientMap for Item {
             return Ok(Err(wrapper));
         }
         if state.is_recovering()
-            && ((seen_mask & 127_u64) != 127_u64
+            && ((seen_mask & 191_u64) != 191_u64
                 || state.has_failed_required())
         {
             let mut map = state.into_degraded_map(Self::DECLARED_FIELDS);
@@ -585,7 +607,8 @@ impl petrel_core::serde_bridge::StreamLenientMap for Item {
             petrel_core::serde_bridge::recover_field(&mut map, "reason", f_3.as_ref());
             petrel_core::serde_bridge::recover_field(&mut map, "category", f_4.as_ref());
             petrel_core::serde_bridge::recover_field(&mut map, "target", f_5.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "createdAt", f_6.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "suspensionDurationHours", f_6.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "createdAt", f_7.as_ref());
             return Ok(Err(petrel_core::Value::Object(map)));
         }
         Ok(Ok(Self {
@@ -595,7 +618,8 @@ impl petrel_core::serde_bridge::StreamLenientMap for Item {
             reason: f_3.ok_or_else(|| serde::de::Error::missing_field("reason"))?,
             category: f_4.ok_or_else(|| serde::de::Error::missing_field("category"))?,
             target: f_5.ok_or_else(|| serde::de::Error::missing_field("target"))?,
-            created_at: f_6.ok_or_else(|| serde::de::Error::missing_field("createdAt"))?,
+            suspension_duration_hours: f_6,
+            created_at: f_7.ok_or_else(|| serde::de::Error::missing_field("createdAt"))?,
             extra_data: state.finish_extra(),
         }))
     }

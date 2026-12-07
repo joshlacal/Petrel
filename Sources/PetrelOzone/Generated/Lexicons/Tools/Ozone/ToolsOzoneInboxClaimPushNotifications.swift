@@ -16,6 +16,8 @@ public enum ToolsOzoneInboxClaimPushNotifications {
         public let reason: String
         public let category: String
         public let target: ItemTargetUnion
+        /// Original duration of an account suspension, when available.
+        public let suspensionDurationHours: Int?
         public let createdAt: ATProtocolDate
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
@@ -29,6 +31,7 @@ public enum ToolsOzoneInboxClaimPushNotifications {
             reason: String,
             category: String,
             target: ItemTargetUnion,
+            suspensionDurationHours: Int? = nil,
             createdAt: ATProtocolDate,
             extraFields: [String: ATProtocolValueContainer] = [:]
         ) {
@@ -38,6 +41,7 @@ public enum ToolsOzoneInboxClaimPushNotifications {
             self.reason = reason
             self.category = category
             self.target = target
+            self.suspensionDurationHours = suspensionDurationHours
             self.createdAt = createdAt
             self.extraFields = extraFields
             wireTypeTag = nil
@@ -62,17 +66,26 @@ public enum ToolsOzoneInboxClaimPushNotifications {
 
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
-            strict _: Bool,
+            strict: Bool,
             hidingTypeTag: Bool
         ) throws {
+            var malformedFields: Swift.Set<String> = []
             id = try container.decode(Int.self, forKey: "id")
             leaseToken = try container.decode(String.self, forKey: "leaseToken")
             recipientDid = try container.decode(DID.self, forKey: "recipientDid")
             reason = try container.decode(String.self, forKey: "reason")
             category = try container.decode(String.self, forKey: "category")
             target = try container.decode(ItemTargetUnion.self, forKey: "target")
+            do {
+                suspensionDurationHours = try container.decodeIfPresent(Int.self, forKey: "suspensionDurationHours", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("suspensionDurationHours", error)
+                suspensionDurationHours = nil
+                malformedFields.insert("suspensionDurationHours")
+            }
             createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -88,9 +101,12 @@ public enum ToolsOzoneInboxClaimPushNotifications {
             try container.encode(reason, forKey: .reason)
             try container.encode(category, forKey: .category)
             try container.encode(target, forKey: .target)
+            if let value = suspensionDurationHours {
+                try container.encode(value, forKey: .suspensionDurationHours)
+            }
             try container.encode(createdAt, forKey: .createdAt)
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -104,6 +120,11 @@ public enum ToolsOzoneInboxClaimPushNotifications {
             hasher.combine(reason)
             hasher.combine(category)
             hasher.combine(target)
+            if let value = suspensionDurationHours {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
             hasher.combine(createdAt)
             hasher.combine(extraFields)
         }
@@ -132,6 +153,9 @@ public enum ToolsOzoneInboxClaimPushNotifications {
             if lhs.target != rhs.target {
                 return false
             }
+            if lhs.suspensionDurationHours != rhs.suspensionDurationHours {
+                return false
+            }
             if lhs.createdAt != rhs.createdAt {
                 return false
             }
@@ -139,7 +163,7 @@ public enum ToolsOzoneInboxClaimPushNotifications {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 7)
+            var map = OrderedCBORMap(minimumCapacity: 8)
             let idValue = try id.toCBORValue()
             map.append(key: "id", value: idValue)
             let leaseTokenValue = try leaseToken.toCBORValue()
@@ -152,15 +176,35 @@ public enum ToolsOzoneInboxClaimPushNotifications {
             map.append(key: "category", value: categoryValue)
             let targetValue = try target.toCBORValue()
             map.append(key: "target", value: targetValue)
+            if let value = suspensionDurationHours {
+                let suspensionDurationHoursValue = try value.toCBORValue()
+                map.append(key: "suspensionDurationHours", value: suspensionDurationHoursValue)
+            }
             let createdAtValue = try createdAt.toCBORValue()
             map.append(key: "createdAt", value: createdAtValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
+            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "id", "leaseToken", "recipientDid", "reason", "category", "target", "createdAt"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "id", "leaseToken", "recipientDid", "reason", "category", "target", "suspensionDurationHours", "createdAt"]
+
+        /// Whether this value writes the wire field `name` itself. An extra field of the
+        /// same name (a malformed value kept from decoding) is written only when it is not.
+        private func hasValue(forField name: String) -> Bool {
+            switch name {
+            case "id": return true
+            case "leaseToken": return true
+            case "recipientDid": return true
+            case "reason": return true
+            case "category": return true
+            case "target": return true
+            case "suspensionDurationHours": return suspensionDurationHours != nil
+            case "createdAt": return true
+            default: return false
+            }
+        }
 
         private enum CodingKeys: String, CodingKey {
             case typeIdentifier = "$type"
@@ -170,6 +214,7 @@ public enum ToolsOzoneInboxClaimPushNotifications {
             case reason
             case category
             case target
+            case suspensionDurationHours
             case createdAt
         }
     }

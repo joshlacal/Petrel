@@ -11,6 +11,7 @@ public enum AppBskyUnspeccedGetAtmosphereRecommendedActivity {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereRecommendedActivity#item"
 
         public let view: ItemViewUnion
+        public let feedContext: String?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtocolValueContainer]
@@ -18,9 +19,11 @@ public enum AppBskyUnspeccedGetAtmosphereRecommendedActivity {
 
         public init(
             view: ItemViewUnion,
+            feedContext: String? = nil,
             extraFields: [String: ATProtocolValueContainer] = [:]
         ) {
             self.view = view
+            self.feedContext = feedContext
             self.extraFields = extraFields
             wireTypeTag = nil
         }
@@ -44,11 +47,20 @@ public enum AppBskyUnspeccedGetAtmosphereRecommendedActivity {
 
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
-            strict _: Bool,
+            strict: Bool,
             hidingTypeTag: Bool
         ) throws {
+            var malformedFields: Swift.Set<String> = []
             view = try container.decode(ItemViewUnion.self, forKey: "view")
-            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            do {
+                feedContext = try container.decodeIfPresent(String.self, forKey: "feedContext", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("feedContext", error)
+                feedContext = nil
+                malformedFields.insert("feedContext")
+            }
+            extraFields = try ATProtocolValueContainer._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtocolValueContainer._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -59,8 +71,11 @@ public enum AppBskyUnspeccedGetAtmosphereRecommendedActivity {
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(view, forKey: .view)
+            if let value = feedContext {
+                try container.encode(value, forKey: .feedContext)
+            }
             if !extraFields.isEmpty {
-                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder)
+                try ATProtocolValueContainer.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -69,6 +84,11 @@ public enum AppBskyUnspeccedGetAtmosphereRecommendedActivity {
 
         public func hash(into hasher: inout Hasher) {
             hasher.combine(view)
+            if let value = feedContext {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
             hasher.combine(extraFields)
         }
 
@@ -81,24 +101,42 @@ public enum AppBskyUnspeccedGetAtmosphereRecommendedActivity {
             if lhs.view != rhs.view {
                 return false
             }
+            if lhs.feedContext != rhs.feedContext {
+                return false
+            }
             return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 1)
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let viewValue = try view.toCBORValue()
             map.append(key: "view", value: viewValue)
+            if let value = feedContext {
+                let feedContextValue = try value.toCBORValue()
+                map.append(key: "feedContext", value: feedContextValue)
+            }
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map))
+            return try ATProtocolValueContainer.addingTypeTag(wireTypeTag, to: ATProtocolValueContainer.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "view"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "view", "feedContext"]
+
+        /// Whether this value writes the wire field `name` itself. An extra field of the
+        /// same name (a malformed value kept from decoding) is written only when it is not.
+        private func hasValue(forField name: String) -> Bool {
+            switch name {
+            case "view": return true
+            case "feedContext": return feedContext != nil
+            default: return false
+            }
+        }
 
         private enum CodingKeys: String, CodingKey {
             case typeIdentifier = "$type"
             case view
+            case feedContext
         }
     }
 

@@ -261,16 +261,18 @@ impl petrel_core::XrpcRequest for GetAtmosphereRecommendedActivity {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Item {
     pub view: ItemView,
+    pub feed_context: Option<String>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
 impl Item {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.unspecced.getAtmosphereRecommendedActivity#item";
-    pub const DECLARED_FIELDS: &'static [&'static str] = &["view"];
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["view", "feedContext"];
 
     pub fn new(view: ItemView) -> Self {
         Self {
             view,
+            feed_context: None,
             extra_data: None,
         }
     }
@@ -284,11 +286,19 @@ impl Item {
         );
     }
 
+    /// Clears `feed_context` and removes any degraded raw `"feedContext"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_feed_context(&mut self) {
+        self.feed_context = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "feedContext");
+    }
+
     /// Encodes this value while omitting any degraded declared fields from
     /// `extra_data` (only genuinely unknown wire fields are written back).
     pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("view", &self.view)?;
+        writer.optional("feedContext", &self.feed_context)?;
         writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
@@ -298,6 +308,7 @@ impl petrel_core::ToValue for Item {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("view", &self.view)?;
+        writer.optional("feedContext", &self.feed_context)?;
         writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
     }
@@ -309,7 +320,7 @@ impl petrel_core::ToValue for Item {
                 serializer,
             );
         }
-        let len = 1usize;
+        let len = 1usize + usize::from(self.feed_context.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, None)?;
         serde::ser::SerializeMap::end(map)
@@ -330,7 +341,7 @@ impl petrel_core::ToValue for Item {
                 serializer,
             );
         }
-        let len = 2;
+        let len = 2 + usize::from(self.feed_context.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, Some(type_id))?;
         serde::ser::SerializeMap::end(map)
@@ -346,6 +357,7 @@ impl Item {
         if let Some(tag) = type_tag {
             map.serialize_entry("$type", tag)?;
         }
+        petrel_core::serde_bridge::ser_optional(map, "feedContext", &self.feed_context)?;
         petrel_core::serde_bridge::ser_field(map, "view", &self.view)?;
         Ok(())
     }
@@ -355,6 +367,7 @@ impl Item {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             view: reader.required("view")?,
+            feed_context: reader.optional("feedContext")?,
             extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
     }
@@ -371,6 +384,7 @@ impl petrel_core::serde_bridge::StreamLenientMap for Item {
         let _depth = petrel_core::serde_bridge::enter_stream_depth::<A::Error>()?;
         let mut seen_mask: u64 = 0;
         let mut f_0 = None;
+        let mut f_1 = None;
         while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
             state.note_key();
             match &*key {
@@ -381,6 +395,13 @@ impl petrel_core::serde_bridge::StreamLenientMap for Item {
                     }
                     seen_mask |= 1_u64 << 0;
                     f_0 = petrel_core::serde_bridge::de_required_field(&mut access, "view", &mut state)?;
+                }
+                "feedContext" => {
+                    if (seen_mask & (1_u64 << 1)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 1;
+                    f_1 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "feedContext", 1, &mut state)?;
                 }
                 _ => state.read_unknown(&mut access, key)?,
             }
@@ -394,10 +415,12 @@ impl petrel_core::serde_bridge::StreamLenientMap for Item {
         {
             let mut map = state.into_degraded_map(Self::DECLARED_FIELDS);
             petrel_core::serde_bridge::recover_field(&mut map, "view", f_0.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "feedContext", f_1.as_ref());
             return Ok(Err(petrel_core::Value::Object(map)));
         }
         Ok(Ok(Self {
             view: f_0.ok_or_else(|| serde::de::Error::missing_field("view"))?,
+            feed_context: f_1,
             extra_data: state.finish_extra(),
         }))
     }
