@@ -100,22 +100,6 @@ extension ATProtocolUnknown: PetrelJSONCodable {
     }
 
     @inline(never)
-    @usableFromInline
-    internal static func _decodeLazyObject<D: JSONDictionaryDecoder & ~Escapable>(
-        from decoder: inout D
-    ) throws(CodingError.Decoding) -> ATProtocolUnknown {
-        var dict: [String: ATProtoData] = [:]
-        if let hint = decoder.sizeHint {
-            dict.reserveCapacity(hint)
-        }
-        let childVisitor = ATProtoData._ATProtoDataVisitor(depth: 1)
-        try decoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
-            ATProtoData._insertFirstWins(try valueDecoder.decodeAny(childVisitor), forKey: key, into: &dict)
-        }
-        return ATProtocolUnknown(data: try ATProtoData._finalizeDecodedObject(dict, from: decoder))
-    }
-
-    @inline(never)
     private static func _tryDecodeOverlayCandidate<D: JSONDictionaryDecoder & ~Escapable>(
         from decoder: inout D,
         typeValue: String
@@ -184,13 +168,12 @@ extension ATProtocolUnknown: PetrelJSONCodable {
     @inline(never)
     private static func _hydrateFallbackObject(
         rawData: ATProtoData,
-        dict: [String: ATProtoData],
         peekedCoreID: ATProtocolUnknown.Registry.CoreTypeID?,
         peekedOtherType: String?,
         impureTypedCandidate: (typeValue: String?, coreID: ATProtocolUnknown.Registry.CoreTypeID?, box: _ATProtocolUnknownBox)?,
         attemptedNC: Bool
     ) -> ATProtocolUnknown {
-        guard case .object = rawData,
+        guard case let .object(dict) = rawData,
               case let .string(typeValue)? = dict["$type"]
         else {
             return ATProtocolUnknown(data: rawData)
@@ -271,20 +254,14 @@ extension ATProtocolUnknown: PetrelJSONCodable {
             }
         }
 
-        // Decode pure ATProtoData in a single pass.
-        var dict: [String: ATProtoData] = [:]
-        if let hint = decoder.sizeHint {
-            dict.reserveCapacity(hint)
+        // Decode pure ATProtoData via the uniform strict iterative path so fallback objects
+        // enforce the exact same strict trailing-comma policy and O(1) stack / O(n) time
+        // bounds at every nesting depth 0..64.
+        let rawData: ATProtoData = try decoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+            try ATProtoData._decodeIteratively(from: &d, initialDepth: 0)
         }
-        let childVisitor = ATProtoData._ATProtoDataVisitor(depth: 1)
-        try decoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
-            ATProtoData._insertFirstWins(try valueDecoder.decodeAny(childVisitor), forKey: key, into: &dict)
-        }
-
-        let rawData = try ATProtoData._finalizeDecodedObject(dict, from: decoder)
         return _hydrateFallbackObject(
             rawData: rawData,
-            dict: dict,
             peekedCoreID: peekedCoreID,
             peekedOtherType: peekedOtherType,
             impureTypedCandidate: impureTypedCandidate,
@@ -292,179 +269,89 @@ extension ATProtocolUnknown: PetrelJSONCodable {
         )
     }
 
-    @usableFromInline
-    internal struct _UnknownVisitor: JSONDecodingVisitor {
-        @usableFromInline typealias DecodedValue = ATProtocolUnknown
-
-        @inlinable
-        init() {}
-
-        @inlinable var prefersArbitraryPrecisionNumbers: Bool { true }
-
-        @inlinable
-        func visitNone() throws(CodingError.Decoding) -> ATProtocolUnknown {
-            ATProtocolUnknown(data: .null)
-        }
-
-        @inlinable
-        func visit(_ bool: Bool) throws(CodingError.Decoding) -> ATProtocolUnknown {
-            ATProtocolUnknown(data: .bool(bool))
-        }
-
-        @inlinable
-        func visit(_ integer: Int) throws(CodingError.Decoding) -> ATProtocolUnknown {
-            ATProtocolUnknown(data: .integer(integer))
-        }
-
-        @inlinable
-        func visit(_ integer: Int64) throws(CodingError.Decoding) -> ATProtocolUnknown {
-            ATProtocolUnknown(data: .integer(Int(integer)))
-        }
-
-        @inlinable
-        func visit(_ integer: UInt64) throws(CodingError.Decoding) -> ATProtocolUnknown {
-            if let exact = Int(exactly: integer) {
-                return ATProtocolUnknown(data: .integer(exact))
+    @inlinable
+    internal static func _decodeEagerObject<D: JSONDictionaryDecoder & ~Escapable>(
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> ATProtocolUnknown {
+        // Eager mode: peek `$type` via zero-alloc `UTF8Span` visitor when not nested inside
+        // an outer speculative decode (guarantees O(depth) on deeply nested open unions).
+        if _PetrelPureDecodeScope.current == nil {
+            let allowCore = !ATProtocolUnknown.registry.hasCoreOverrideFast
+            let peekedTag = try? decoder.peekField(key: "$type") { d throws(CodingError.Decoding) in
+                try d.decodeString(_PeekedTypeTagVisitor(allowCoreFastPath: allowCore))
             }
-            throw CodingError.dataCorrupted(
-                debugDescription: "Unsigned integer \(integer) exceeds the signed 64-bit integer range"
-            )
-        }
+            switch peekedTag {
+            case let .core(coreID):
+                let pureBox = _PetrelPureBoxTLS.borrowReset()
+                var candidateBox: _ATProtocolUnknownBox?
+                var coreUnsupported = false
+                let isPureEligible = ATProtocolUnknown.Registry.isPureEligibleCoreType(coreID)
+                let fastResult: Result<ATProtocolUnknown, CodingError.Decoding> =
+                    try decoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        d.tryDecode { inner throws(CodingError.Decoding) in
+                            let decodedBox: _ATProtocolUnknownBox
+                            do {
+                                decodedBox = try _PetrelPureDecodeScope.$current.withValue(pureBox) { () throws(CodingError.Decoding) in
+                                    guard let value = try ATProtocolUnknown.Registry.decodeCoreNewCodable(
+                                        coreID,
+                                        from: &inner
+                                    ) else {
+                                        coreUnsupported = true
+                                        throw CodingError.dataCorrupted(debugDescription: "__petrel_nc_unsupported")
+                                    }
+                                    return value
+                                }
+                            } catch let decodeErr as CodingError.Decoding {
+                                throw decodeErr
+                            } catch {
+                                throw CodingError.dataCorrupted(at: inner.codingPath, debugDescription: String(describing: error))
+                            }
 
-        @inlinable
-        func visit(_ double: Double) throws(CodingError.Decoding) -> ATProtocolUnknown {
-            guard double.isFinite else {
-                throw CodingError.dataCorrupted(debugDescription: "Non-finite JSON number")
-            }
-            if double == double.rounded(.towardZero) {
-                if let exact = Int(exactly: double) {
-                    return ATProtocolUnknown(data: .integer(exact))
+                            if isPureEligible, pureBox.isPure {
+                                return ATProtocolUnknown(_storage: .typed(decodedBox))
+                            }
+                            candidateBox = decodedBox
+                            throw CodingError.dataCorrupted(debugDescription: "__petrel_impure_rewind")
+                        }
+                    }
+                if case let .success(pureResult) = fastResult {
+                    return pureResult
                 }
-                throw CodingError.dataCorrupted(debugDescription: "Integer exceeds the signed 64-bit integer range")
-            }
-            if _PetrelNewCodableStrictScope.isStrict {
-                throw CodingError.dataCorrupted(
-                    debugDescription: "Floating-point number is not allowed in strict AT Protocol decoding"
+                return try ATProtocolUnknown._decodeFallbackObject(
+                    from: &decoder,
+                    peekedCoreID: coreID,
+                    peekedOtherType: nil,
+                    impureCandidateBox: candidateBox,
+                    attemptedCoreNC: !coreUnsupported
+                )
+
+            case let .other(typeValue):
+                return try ATProtocolUnknown._decodeFallbackObject(
+                    from: &decoder,
+                    peekedCoreID: nil,
+                    peekedOtherType: typeValue,
+                    impureCandidateBox: nil,
+                    attemptedCoreNC: false
+                )
+
+            case nil:
+                return try ATProtocolUnknown._decodeFallbackObject(
+                    from: &decoder,
+                    peekedCoreID: nil,
+                    peekedOtherType: nil,
+                    impureCandidateBox: nil,
+                    attemptedCoreNC: false
                 )
             }
-            return ATProtocolUnknown(data: .float(double))
         }
 
-        @inlinable
-        func visitArbitraryPrecisionNumber(_ span: UTF8Span) throws(CodingError.Decoding) -> ATProtocolUnknown {
-            ATProtocolUnknown(data: try ATProtoData._decodeNumberSpan(span.span, at: CodingPath([])))
-        }
-
-        @inlinable
-        func visitArbitraryPrecisionNumber(_ string: String) throws(CodingError.Decoding) -> ATProtocolUnknown {
-            ATProtocolUnknown(data: try ATProtoData._decodeNumberString(string, at: CodingPath([])))
-        }
-
-        @inlinable
-        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> ATProtocolUnknown {
-            ATProtocolUnknown(data: .string(String(copying: buffer)))
-        }
-
-        @inlinable
-        func visit(decoder: inout some JSONArrayDecoder & ~Escapable) throws(CodingError.Decoding) -> ATProtocolUnknown {
-            var array: [ATProtoData] = []
-            if let hint = decoder.sizeHint {
-                array.reserveCapacity(hint)
-            }
-            let childVisitor = ATProtoData._ATProtoDataVisitor(depth: 1)
-            try decoder.decodeEachElement { elemDecoder throws(CodingError.Decoding) in
-                array.append(try elemDecoder.decodeAny(childVisitor))
-            }
-            return ATProtocolUnknown(data: .array(array))
-        }
-
-        @inlinable
-        func visit(decoder: inout some JSONDictionaryDecoder & ~Escapable) throws(CodingError.Decoding) -> ATProtocolUnknown {
-            // Lazy mode: skip `$type` peek & registry lookup completely.
-            if _PetrelUnknownModeScope.isLazy {
-                return try ATProtocolUnknown._decodeLazyObject(from: &decoder)
-            }
-
-            // Eager mode: peek `$type` via zero-alloc `UTF8Span` visitor when not nested inside
-            // an outer speculative decode (guarantees O(depth) on deeply nested open unions).
-            if _PetrelPureDecodeScope.current == nil {
-                let allowCore = !ATProtocolUnknown.registry.hasCoreOverrideFast
-                let peekedTag = try? decoder.peekField(key: "$type") { d throws(CodingError.Decoding) in
-                    try d.decodeString(_PeekedTypeTagVisitor(allowCoreFastPath: allowCore))
-                }
-                switch peekedTag {
-                case let .core(coreID):
-                    let pureBox = _PetrelPureBoxTLS.borrowReset()
-                    var candidateBox: _ATProtocolUnknownBox?
-                    var coreUnsupported = false
-                    let isPureEligible = ATProtocolUnknown.Registry.isPureEligibleCoreType(coreID)
-                    let fastResult: Result<ATProtocolUnknown, CodingError.Decoding> =
-                        try decoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                            d.tryDecode { inner throws(CodingError.Decoding) in
-                                let decodedBox: _ATProtocolUnknownBox
-                                do {
-                                    decodedBox = try _PetrelPureDecodeScope.$current.withValue(pureBox) { () throws(CodingError.Decoding) in
-                                        guard let value = try ATProtocolUnknown.Registry.decodeCoreNewCodable(
-                                            coreID,
-                                            from: &inner
-                                        ) else {
-                                            coreUnsupported = true
-                                            throw CodingError.dataCorrupted(debugDescription: "__petrel_nc_unsupported")
-                                        }
-                                        return value
-                                    }
-                                } catch let decodeErr as CodingError.Decoding {
-                                    throw decodeErr
-                                } catch {
-                                    throw CodingError.dataCorrupted(at: inner.codingPath, debugDescription: String(describing: error))
-                                }
-
-                                if isPureEligible, pureBox.isPure {
-                                    return ATProtocolUnknown(_storage: .typed(decodedBox))
-                                }
-                                candidateBox = decodedBox
-                                throw CodingError.dataCorrupted(debugDescription: "__petrel_impure_rewind")
-                            }
-                        }
-                    if case let .success(pureResult) = fastResult {
-                        return pureResult
-                    }
-                    return try ATProtocolUnknown._decodeFallbackObject(
-                        from: &decoder,
-                        peekedCoreID: coreID,
-                        peekedOtherType: nil,
-                        impureCandidateBox: candidateBox,
-                        attemptedCoreNC: !coreUnsupported
-                    )
-
-                case let .other(typeValue):
-                    return try ATProtocolUnknown._decodeFallbackObject(
-                        from: &decoder,
-                        peekedCoreID: nil,
-                        peekedOtherType: typeValue,
-                        impureCandidateBox: nil,
-                        attemptedCoreNC: false
-                    )
-
-                case nil:
-                    return try ATProtocolUnknown._decodeFallbackObject(
-                        from: &decoder,
-                        peekedCoreID: nil,
-                        peekedOtherType: nil,
-                        impureCandidateBox: nil,
-                        attemptedCoreNC: false
-                    )
-                }
-            }
-
-            return try ATProtocolUnknown._decodeFallbackObject(
-                from: &decoder,
-                peekedCoreID: nil,
-                peekedOtherType: nil,
-                impureCandidateBox: nil,
-                attemptedCoreNC: false
-            )
-        }
+        return try ATProtocolUnknown._decodeFallbackObject(
+            from: &decoder,
+            peekedCoreID: nil,
+            peekedOtherType: nil,
+            impureCandidateBox: nil,
+            attemptedCoreNC: false
+        )
     }
 
     @usableFromInline
@@ -527,24 +414,46 @@ extension ATProtocolUnknown: PetrelJSONCodable {
     }
 
     @inlinable
+    @inline(__always)
+    internal static func _decodeImpl<D: JSONDecoderProtocol & ~Escapable>(
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> ATProtocolUnknown {
+        _PetrelPureDecodeScope.markImpure()
+        if _PetrelUnknownModeScope.isLazy {
+            if !_PetrelNewCodableStrictScope.isStrict {
+                return ATProtocolUnknown(_storage: .rawJSON(try decoder.decodeRawJSONBytes()))
+            }
+            return ATProtocolUnknown(data: try ATProtoData.decode(from: &decoder))
+        }
+        var enteredObject = false
+        let objectResult = decoder.tryDecode { d throws(CodingError.Decoding) in
+            try d.decodeStruct { dictDecoder throws(CodingError.Decoding) in
+                enteredObject = true
+                return try ATProtocolUnknown._decodeEagerObject(from: &dictDecoder)
+            }
+        }
+        switch objectResult {
+        case let .success(value):
+            return value
+        case let .failure(error):
+            if enteredObject {
+                throw error
+            }
+            return ATProtocolUnknown(data: try ATProtoData.decode(from: &decoder))
+        }
+    }
+
+    @inlinable
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> ATProtocolUnknown {
-        _PetrelPureDecodeScope.markImpure()
-        if _PetrelUnknownModeScope.isLazy, !_PetrelNewCodableStrictScope.isStrict {
-            return ATProtocolUnknown(_storage: .rawJSON(try decoder.decodeRawJSONBytes()))
-        }
-        return try decoder.decodeAny(_UnknownVisitor())
+        try _decodeImpl(from: &decoder)
     }
 
     public static func decode(
         from decoder: inout JSONParserDecoder
     ) throws(CodingError.Decoding) -> ATProtocolUnknown {
-        _PetrelPureDecodeScope.markImpure()
-        if _PetrelUnknownModeScope.isLazy, !_PetrelNewCodableStrictScope.isStrict {
-            return ATProtocolUnknown(_storage: .rawJSON(try decoder.decodeRawJSONBytes()))
-        }
-        return try decoder.decodeAny(_UnknownVisitor())
+        try _decodeImpl(from: &decoder)
     }
 
     @inlinable

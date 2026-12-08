@@ -23,7 +23,10 @@ extension ATProtoData: _PetrelFastJSONCodable {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ATProtoData: PetrelJSONCodable {
     /// Parses an arbitrary-precision JSON number directly from a UTF-8 `Span<UInt8>`,
-    /// avoiding `String` heap allocation on the common signed 64-bit integer path.
+    /// avoiding `String` heap allocation on the common signed 64-bit integer path and
+    /// resolving fractional/exponent literals with exact decimal arithmetic so integers
+    /// above `2^53` (e.g. `9007199254740993.0`, `Int64.max.0`, `Int64.min.0`) are never
+    /// rounded through IEEE-754 `Double`.
     @usableFromInline
     internal static func _decodeNumberSpan(
         _ bytes: Span<UInt8>,
@@ -57,13 +60,13 @@ extension ATProtoData: PetrelJSONCodable {
                         break
                     }
                     let (mul, mOv) = acc.multipliedReportingOverflow(by: 10)
-                    let (add, aOv) = mul.addingReportingOverflow(UInt64(b - 0x30))
+                    let (add, aOv) = mul.addingReportingOverflow(UInt64(b &- 0x30))
                     if mOv || aOv {
                         overflow = true
                         break
                     }
                     acc = add
-                    idx += 1
+                    idx &+= 1
                 }
                 if allDigits {
                     if !overflow {
@@ -90,8 +93,201 @@ extension ATProtoData: PetrelJSONCodable {
                 }
             }
         }
+        return try _decodeDecimalNumberSpan(bytes, at: path)
+    }
+
+    @inline(never)
+    private static func _decodeDecimalNumberSpan(
+        _ bytes: Span<UInt8>,
+        at path: CodingPath
+    ) throws(CodingError.Decoding) -> ATProtoData {
+        let count = bytes.count
+        guard count > 0 else {
+            throw CodingError.dataCorrupted(at: path, debugDescription: "Empty JSON number")
+        }
+        var idx = 0
+        let isNegative = bytes[0] == 0x2D // '-'
+        if isNegative {
+            idx = 1
+        }
+        guard idx < count else {
+            throw CodingError.dataCorrupted(at: path, debugDescription: "Invalid JSON number")
+        }
+
+        // Exact decimal decomposition: value = (-1)^isNegative * acc * 10^scale,
+        // where `acc` holds all significant digits between the first and last non-zero
+        // digit (so `acc` is not divisible by 10), and `scale = exp + trailingZeros - totalFracDigits`.
+        var acc: UInt64 = 0
+        var sigOverflow = false
+        var hasNonZero = false
+        var trailingZeros: Int64 = 0
+        var totalFracDigits: Int64 = 0
+
+        @inline(__always)
+        func feedDigit(_ d: UInt8) {
+            if !hasNonZero {
+                if d != 0 {
+                    hasNonZero = true
+                    acc = UInt64(d)
+                }
+            } else if d == 0 {
+                trailingZeros &+= 1
+            } else {
+                if !sigOverflow {
+                    var z = trailingZeros
+                    while z > 0 {
+                        let (m, ov) = acc.multipliedReportingOverflow(by: 10)
+                        if ov {
+                            sigOverflow = true
+                            break
+                        }
+                        acc = m
+                        z -= 1
+                    }
+                    if !sigOverflow {
+                        let (m, mOv) = acc.multipliedReportingOverflow(by: 10)
+                        let (a, aOv) = m.addingReportingOverflow(UInt64(d))
+                        if mOv || aOv {
+                            sigOverflow = true
+                        } else {
+                            acc = a
+                        }
+                    }
+                }
+                trailingZeros = 0
+            }
+        }
+
+        let intStart = idx
+        while idx < count {
+            let b = bytes[idx]
+            if b >= 0x30 && b <= 0x39 {
+                feedDigit(b &- 0x30)
+                idx &+= 1
+            } else {
+                break
+            }
+        }
+        guard idx > intStart else {
+            let s = bytes.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
+            throw CodingError.dataCorrupted(at: path, debugDescription: "Invalid JSON number: \(s)")
+        }
+
+        if idx < count, bytes[idx] == 0x2E { // '.'
+            idx &+= 1
+            let fracStart = idx
+            while idx < count {
+                let b = bytes[idx]
+                if b >= 0x30 && b <= 0x39 {
+                    feedDigit(b &- 0x30)
+                    totalFracDigits &+= 1
+                    idx &+= 1
+                } else {
+                    break
+                }
+            }
+            guard idx > fracStart else {
+                let s = bytes.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
+                throw CodingError.dataCorrupted(at: path, debugDescription: "Invalid JSON number: \(s)")
+            }
+        }
+
+        var exp: Int64 = 0
+        if idx < count, bytes[idx] == 0x65 || bytes[idx] == 0x45 { // 'e' / 'E'
+            idx &+= 1
+            var expNeg = false
+            if idx < count, bytes[idx] == 0x2B || bytes[idx] == 0x2D {
+                expNeg = bytes[idx] == 0x2D
+                idx &+= 1
+            }
+            let expStart = idx
+            var expMag: Int64 = 0
+            let expCap: Int64 = 1_000_000_000
+            while idx < count {
+                let b = bytes[idx]
+                if b >= 0x30 && b <= 0x39 {
+                    if expMag < expCap {
+                        expMag = expMag &* 10 &+ Int64(b &- 0x30)
+                        if expMag > expCap {
+                            expMag = expCap
+                        }
+                    }
+                    idx &+= 1
+                } else {
+                    break
+                }
+            }
+            guard idx > expStart else {
+                let s = bytes.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
+                throw CodingError.dataCorrupted(at: path, debugDescription: "Invalid JSON number: \(s)")
+            }
+            exp = expNeg ? -expMag : expMag
+        }
+
+        guard idx == count else {
+            let s = bytes.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
+            throw CodingError.dataCorrupted(at: path, debugDescription: "Invalid JSON number: \(s)")
+        }
+
+        // Exact zero (e.g. 0.0, -0.0, 0e100, -0.000e-9999).
+        if !hasNonZero {
+            return .integer(0)
+        }
+
+        let scale = exp + trailingZeros - totalFracDigits
+
+        if scale < 0 {
+            // Non-zero digit to the right of the decimal point: strictly fractional.
+            let s = bytes.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
+            if _PetrelNewCodableStrictScope.isStrict {
+                throw CodingError.dataCorrupted(
+                    at: path,
+                    debugDescription: "Floating-point number \(s) is not allowed in strict AT Protocol decoding"
+                )
+            }
+            guard let doubleVal = Double(s), doubleVal.isFinite else {
+                throw CodingError.dataCorrupted(at: path, debugDescription: "Non-finite JSON number: \(s)")
+            }
+            return .float(doubleVal)
+        }
+
+        // Exact mathematical integer.
+        if !sigOverflow, scale <= 19 {
+            var val = acc
+            var overflow = false
+            var remaining = scale
+            while remaining > 0 {
+                let (m, ov) = val.multipliedReportingOverflow(by: 10)
+                if ov {
+                    overflow = true
+                    break
+                }
+                val = m
+                remaining -= 1
+            }
+            if !overflow {
+                if isNegative {
+                    if val <= UInt64(Int64.max) {
+                        return .integer(Int(-Int64(val)))
+                    } else if val == UInt64(Int64.max) &+ 1 {
+                        return .integer(Int(Int64.min))
+                    }
+                } else if val <= UInt64(Int64.max) {
+                    return .integer(Int(val))
+                } else {
+                    throw CodingError.dataCorrupted(
+                        at: path,
+                        debugDescription: "Unsigned integer \(val) exceeds the signed 64-bit integer range"
+                    )
+                }
+            }
+        }
+
         let s = bytes.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
-        return try _decodeNumberString(s, at: path)
+        throw CodingError.dataCorrupted(
+            at: path,
+            debugDescription: "Integer \(s) exceeds the signed 64-bit integer range"
+        )
     }
 
     @usableFromInline
@@ -99,191 +295,10 @@ extension ATProtoData: PetrelJSONCodable {
         _ s: String,
         at path: CodingPath
     ) throws(CodingError.Decoding) -> ATProtoData {
-        var hasFractionOrExponent = false
-        for byte in s.utf8 {
-            if byte == 0x2E || byte == 0x65 || byte == 0x45 {
-                hasFractionOrExponent = true
-                break
-            }
+        var copy = s
+        return try copy.withUTF8 { buf throws(CodingError.Decoding) in
+            try _decodeNumberSpan(buf.span, at: path)
         }
-        if !hasFractionOrExponent {
-            if let intVal = Int(s) {
-                return .integer(intVal)
-            }
-            if let uintVal = UInt64(s) {
-                throw CodingError.dataCorrupted(
-                    at: path,
-                    debugDescription: "Unsigned integer \(uintVal) exceeds the signed 64-bit integer range"
-                )
-            }
-            throw CodingError.dataCorrupted(
-                at: path,
-                debugDescription: "Integer \(s) exceeds the signed 64-bit integer range"
-            )
-        }
-
-        guard let doubleVal = Double(s), doubleVal.isFinite else {
-            throw CodingError.dataCorrupted(at: path, debugDescription: "Non-finite JSON number: \(s)")
-        }
-        if doubleVal == doubleVal.rounded(.towardZero) {
-            if let exactInt = Int(exactly: doubleVal) {
-                return .integer(exactInt)
-            }
-            throw CodingError.dataCorrupted(
-                at: path,
-                debugDescription: "Integer \(s) exceeds the signed 64-bit integer range"
-            )
-        }
-        if _PetrelNewCodableStrictScope.isStrict {
-            throw CodingError.dataCorrupted(
-                at: path,
-                debugDescription: "Floating-point number \(s) is not allowed in strict AT Protocol decoding"
-            )
-        }
-        return .float(doubleVal)
-    }
-
-    @usableFromInline
-    internal struct _ATProtoDataVisitor: JSONDecodingVisitor {
-        @usableFromInline typealias DecodedValue = ATProtoData
-
-        @usableFromInline let depth: Int
-
-        @usableFromInline
-        init(depth: Int = 0) {
-            self.depth = depth
-        }
-
-        @usableFromInline var prefersArbitraryPrecisionNumbers: Bool { true }
-
-        @usableFromInline
-        func visitNone() throws(CodingError.Decoding) -> ATProtoData { .null }
-
-        @usableFromInline
-        func visit(_ bool: Bool) throws(CodingError.Decoding) -> ATProtoData { .bool(bool) }
-
-        @usableFromInline
-        func visit(_ integer: Int) throws(CodingError.Decoding) -> ATProtoData { .integer(integer) }
-
-        @usableFromInline
-        func visit(_ integer: Int64) throws(CodingError.Decoding) -> ATProtoData { .integer(Int(integer)) }
-
-        @usableFromInline
-        func visit(_ integer: UInt64) throws(CodingError.Decoding) -> ATProtoData {
-            if let exact = Int(exactly: integer) {
-                return .integer(exact)
-            }
-            throw CodingError.dataCorrupted(
-                debugDescription: "Unsigned integer \(integer) exceeds the signed 64-bit integer range"
-            )
-        }
-
-        @usableFromInline
-        func visit(_ double: Double) throws(CodingError.Decoding) -> ATProtoData {
-            guard double.isFinite else {
-                throw CodingError.dataCorrupted(debugDescription: "Non-finite JSON number")
-            }
-            if double == double.rounded(.towardZero) {
-                if let exact = Int(exactly: double) {
-                    return .integer(exact)
-                }
-                throw CodingError.dataCorrupted(debugDescription: "Integer exceeds the signed 64-bit integer range")
-            }
-            if _PetrelNewCodableStrictScope.isStrict {
-                throw CodingError.dataCorrupted(
-                    debugDescription: "Floating-point number is not allowed in strict AT Protocol decoding"
-                )
-            }
-            return .float(double)
-        }
-
-        @usableFromInline
-        func visitArbitraryPrecisionNumber(_ span: UTF8Span) throws(CodingError.Decoding) -> ATProtoData {
-            try ATProtoData._decodeNumberSpan(span.span, at: CodingPath([]))
-        }
-
-        @usableFromInline
-        func visitArbitraryPrecisionNumber(_ string: String) throws(CodingError.Decoding) -> ATProtoData {
-            try ATProtoData._decodeNumberString(string, at: CodingPath([]))
-        }
-
-        @usableFromInline
-        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> ATProtoData {
-            .string(String(copying: buffer))
-        }
-
-        @usableFromInline
-        func visit(decoder: inout some JSONArrayDecoder & ~Escapable) throws(CodingError.Decoding) -> ATProtoData {
-            guard depth < ATProtoData.maxDecodingDepth else {
-                try ATProtoData._throwDepthExceeded(at: decoder.codingPath)
-            }
-            var array: [ATProtoData] = []
-            if let hint = decoder.sizeHint {
-                array.reserveCapacity(hint)
-            }
-            let nextDepth = depth + 1
-            if nextDepth >= ATProtoData._iterativeSwitchDepth {
-                try decoder.decodeEachElement { elemDecoder throws(CodingError.Decoding) in
-                    array.append(try ATProtoData._decodeIteratively(from: &elemDecoder, initialDepth: nextDepth))
-                }
-            } else {
-                let childVisitor = _ATProtoDataVisitor(depth: nextDepth)
-                try decoder.decodeEachElement { elemDecoder throws(CodingError.Decoding) in
-                    array.append(try elemDecoder.decodeAny(childVisitor))
-                }
-            }
-            return .array(array)
-        }
-
-        @usableFromInline
-        func visit(decoder: inout some JSONDictionaryDecoder & ~Escapable) throws(CodingError.Decoding) -> ATProtoData {
-            guard depth < ATProtoData.maxDecodingDepth else {
-                try ATProtoData._throwDepthExceeded(at: decoder.codingPath)
-            }
-            var dict: [String: ATProtoData] = [:]
-            if let hint = decoder.sizeHint {
-                dict.reserveCapacity(hint)
-            }
-            let nextDepth = depth + 1
-            if nextDepth >= ATProtoData._iterativeSwitchDepth {
-                try decoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
-                    ATProtoData._insertFirstWins(
-                        try ATProtoData._decodeIteratively(from: &valueDecoder, initialDepth: nextDepth),
-                        forKey: key,
-                        into: &dict
-                    )
-                }
-            } else {
-                let childVisitor = _ATProtoDataVisitor(depth: nextDepth)
-                try decoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
-                    ATProtoData._insertFirstWins(try valueDecoder.decodeAny(childVisitor), forKey: key, into: &dict)
-                }
-            }
-            return try ATProtoData._finalizeDecodedObject(dict, from: decoder)
-        }
-    }
-
-    /// Nesting depth at which NewCodable `ATProtoData` switches from recursive
-    /// `decodeAny` visitation to an explicit heap-stack iterative parser over
-    /// `withRawJSONBytes`.
-    ///
-    /// Shallow payloads (`depth < 4`, covering virtually all real-world records
-    /// and `extraFields`) stay single-pass on `JSONParserDecoder` with zero extra
-    /// scanning and unchanged trailing-comma semantics. Deeper subtrees switch
-    /// once to O(1) call stack so `maxDecodingDepth` (64) fits easily inside a
-    /// 512 KiB secondary-thread stack in both Debug and Release builds.
-    @usableFromInline
-    internal static let _iterativeSwitchDepth = 4
-
-    @inline(never)
-    @usableFromInline
-    internal static func _throwDepthExceeded(
-        at path: CodingPath
-    ) throws(CodingError.Decoding) -> Never {
-        throw CodingError.dataCorrupted(
-            at: path,
-            debugDescription: "ATProtoData nesting depth exceeded \(ATProtoData.maxDecodingDepth)"
-        )
     }
 
     private struct _IterativeDecodeFailure: Error {
@@ -291,11 +306,37 @@ extension ATProtoData: PetrelJSONCodable {
         let relativePath: [CodingPath.Component]
     }
 
-    private enum _IterativeFrame {
-        case array([ATProtoData])
-        case object(dict: [String: ATProtoData], pendingKey: String)
+    /// Mutable container frame stored in-place inside `stack: [_IterativeFrame]`.
+    ///
+    /// Mutating `stack[topIdx].array` and `&stack[topIdx].dict` in place via `Array`'s
+    /// `_modify` accessor (instead of popping an enum binding `case .array(var elements):`
+    /// while the enum local remains live) preserves unique CoW refcount = 1 in BOTH
+    /// Debug (`-Onone`) and Release (`-O`), guaranteeing strictly amortized O(1) appends
+    /// and inserts (O(n) total) with zero per-container heap-box allocations.
+    private struct _IterativeFrame {
+        var isObject: Bool
+        var array: [ATProtoData]
+        var dict: [String: ATProtoData]
+        var pendingKey: String?
+
+        @inline(__always)
+        static func makeArray() -> _IterativeFrame {
+            _IterativeFrame(isObject: false, array: [], dict: [:], pendingKey: nil)
+        }
+
+        @inline(__always)
+        static func makeObject(pendingKey: String) -> _IterativeFrame {
+            _IterativeFrame(isObject: true, array: [], dict: [:], pendingKey: pendingKey)
+        }
     }
 
+    /// Uniform iterative entry point for NewCodable `ATProtoData` decoding at every depth `0..64`.
+    ///
+    /// Routes all depths through `decoder.withRawJSONBytes` (strict RFC 8259: no trailing commas)
+    /// and the explicit heap-stack parser `_parseRawJSONIteratively`, delivering:
+    /// - one uniform strict trailing-comma policy across depths `0..64` (no depth-dependent split);
+    /// - O(1) call stack independent of nesting depth (safe on 512 KiB secondary threads in Debug & Release);
+    /// - O(n) linear scaling on arbitrarily wide arrays and objects in both Debug and Release.
     @inline(never)
     @usableFromInline
     internal static func _decodeIteratively<D: JSONDecoderProtocol & ~Escapable>(
@@ -334,11 +375,12 @@ extension ATProtoData: PetrelJSONCodable {
         var components: [CodingPath.Component] = []
         components.reserveCapacity(stack.count + (trailing == nil ? 0 : 1))
         for frame in stack {
-            switch frame {
-            case let .array(elements):
-                components.append(.index(elements.count))
-            case let .object(_, pendingKey):
-                components.append(.stringKey(pendingKey))
+            if frame.isObject {
+                if let pendingKey = frame.pendingKey {
+                    components.append(.stringKey(pendingKey))
+                }
+            } else {
+                components.append(.index(frame.array.count))
             }
         }
         if let trailing {
@@ -347,7 +389,7 @@ extension ATProtoData: PetrelJSONCodable {
         return components
     }
 
-    @inline(never)
+    @inline(__always)
     private static func _parseHexDigit(_ byte: UInt8) -> UInt16? {
         switch byte {
         case 0x30 ... 0x39: return UInt16(byte &- 0x30)
@@ -461,7 +503,7 @@ extension ATProtoData: PetrelJSONCodable {
         return .failure(_IterativeErrorMessage(message: "Unterminated JSON string"))
     }
 
-    @inline(never)
+    @inline(__always)
     private static func _parseJSONString(
         _ buf: UnsafeBufferPointer<UInt8>,
         span: Span<UInt8>,
@@ -530,8 +572,8 @@ extension ATProtoData: PetrelJSONCodable {
         return .success(.object(dict))
     }
 
-    /// Parses one complete JSON value from `span` into `ATProtoData` using an
-    /// explicit heap stack (O(1) call stack independent of nesting depth).
+    /// Parses one complete RFC 8259 JSON value from `span` into `ATProtoData` using an
+    /// explicit heap stack (O(1) call stack independent of nesting depth, O(n) total time).
     @inline(never)
     private static func _parseRawJSONIteratively(
         _ span: Span<UInt8>,
@@ -584,7 +626,7 @@ extension ATProtoData: PetrelJSONCodable {
                         offset &+= 1
                         value = .array([])
                     } else {
-                        stack.append(.array([]))
+                        stack.append(.makeArray())
                         continue parseValue
                     }
 
@@ -613,7 +655,7 @@ extension ATProtoData: PetrelJSONCodable {
                             return fail("Expected ':' after object key", trailing: .stringKey(key))
                         }
                         offset &+= 1
-                        stack.append(.object(dict: [:], pendingKey: key))
+                        stack.append(.makeObject(pendingKey: key))
                         continue parseValue
                     }
 
@@ -661,26 +703,44 @@ extension ATProtoData: PetrelJSONCodable {
 
                 case 0x2D, 0x30 ... 0x39: // '-', '0'...'9'
                     let numStart = offset
-                    if buf[offset] == 0x2D {
+                    let isNegative = buf[offset] == 0x2D
+                    if isNegative {
                         offset &+= 1
                         guard offset < count else {
                             return fail("Invalid JSON number")
                         }
                     }
-                    if buf[offset] == 0x30 {
+                    var acc: UInt64 = 0
+                    var intOverflow = false
+                    let firstDigit = buf[offset]
+                    if firstDigit == 0x30 {
                         offset &+= 1
                         if offset < count, buf[offset] >= 0x30, buf[offset] <= 0x39 {
                             return fail("Leading zeros are not allowed in JSON numbers")
                         }
-                    } else if buf[offset] >= 0x31, buf[offset] <= 0x39 {
+                    } else if firstDigit >= 0x31, firstDigit <= 0x39 {
+                        acc = UInt64(firstDigit &- 0x30)
                         offset &+= 1
-                        while offset < count, buf[offset] >= 0x30, buf[offset] <= 0x39 {
+                        while offset < count {
+                            let d = buf[offset]
+                            guard d >= 0x30 && d <= 0x39 else { break }
+                            if !intOverflow {
+                                let (mul, mOv) = acc.multipliedReportingOverflow(by: 10)
+                                let (add, aOv) = mul.addingReportingOverflow(UInt64(d &- 0x30))
+                                if mOv || aOv {
+                                    intOverflow = true
+                                } else {
+                                    acc = add
+                                }
+                            }
                             offset &+= 1
                         }
                     } else {
                         return fail("Invalid JSON number")
                     }
+                    var hasFractionOrExponent = false
                     if offset < count, buf[offset] == 0x2E { // '.'
+                        hasFractionOrExponent = true
                         offset &+= 1
                         guard offset < count, buf[offset] >= 0x30, buf[offset] <= 0x39 else {
                             return fail("Expected digit after decimal point in JSON number")
@@ -690,6 +750,7 @@ extension ATProtoData: PetrelJSONCodable {
                         }
                     }
                     if offset < count, buf[offset] == 0x65 || buf[offset] == 0x45 { // 'e'/'E'
+                        hasFractionOrExponent = true
                         offset &+= 1
                         if offset < count, buf[offset] == 0x2B || buf[offset] == 0x2D {
                             offset &+= 1
@@ -701,13 +762,32 @@ extension ATProtoData: PetrelJSONCodable {
                             offset &+= 1
                         }
                     }
-                    do throws(CodingError.Decoding) {
-                        value = try ATProtoData._decodeNumberSpan(
-                            span.extracting(numStart ..< offset),
-                            at: CodingPath([])
-                        )
-                    } catch {
-                        return fail(error.userDebugDescription ?? "Invalid JSON number")
+                    if !hasFractionOrExponent, !intOverflow {
+                        if isNegative {
+                            if acc <= UInt64(Int64.max) {
+                                value = .integer(Int(-Int64(acc)))
+                            } else if acc == UInt64(Int64.max) &+ 1 {
+                                value = .integer(Int(Int64.min))
+                            } else {
+                                let s = span.extracting(numStart ..< offset).withUnsafeBufferPointer {
+                                    String(decoding: $0, as: UTF8.self)
+                                }
+                                return fail("Integer \(s) exceeds the signed 64-bit integer range")
+                            }
+                        } else if acc <= UInt64(Int64.max) {
+                            value = .integer(Int(acc))
+                        } else {
+                            return fail("Unsigned integer \(acc) exceeds the signed 64-bit integer range")
+                        }
+                    } else {
+                        do throws(CodingError.Decoding) {
+                            value = try ATProtoData._decodeDecimalNumberSpan(
+                                span.extracting(numStart ..< offset),
+                                at: CodingPath([])
+                            )
+                        } catch {
+                            return fail(error.userDebugDescription ?? "Invalid JSON number")
+                        }
                     }
 
                 default:
@@ -715,12 +795,12 @@ extension ATProtoData: PetrelJSONCodable {
                 }
 
                 // Deliver completed `value` up the explicit heap stack.
+                // Mutate `stack[topIdx]` in place so `array` and `dict` stay uniquely referenced
+                // (refcount == 1) in both Debug (-Onone) and Release (-O), giving O(n) total time.
                 while !stack.isEmpty {
-                    // Pop first so `elements` / `dict` keeps unique CoW ownership while mutating.
-                    let top = stack.removeLast()
-                    switch top {
-                    case .array(var elements):
-                        elements.append(value)
+                    let topIdx = stack.count &- 1
+                    if !stack[topIdx].isObject {
+                        stack[topIdx].array.append(value)
                         skipWhitespace()
                         guard offset < count else {
                             return fail("Unexpected end of JSON array")
@@ -728,17 +808,18 @@ extension ATProtoData: PetrelJSONCodable {
                         let sep = buf[offset]
                         if sep == 0x2C { // ','
                             offset &+= 1
-                            stack.append(.array(elements))
                             continue parseValue
                         } else if sep == 0x5D { // ']'
                             offset &+= 1
-                            value = .array(elements)
+                            let finished = stack.removeLast()
+                            value = .array(finished.array)
                         } else {
                             return fail("Expected ',' or ']' in JSON array")
                         }
-
-                    case .object(var dict, let pendingKey):
-                        ATProtoData._insertFirstWins(value, forKey: pendingKey, into: &dict)
+                    } else {
+                        let key = stack[topIdx].pendingKey ?? ""
+                        stack[topIdx].pendingKey = nil
+                        ATProtoData._insertFirstWins(value, forKey: key, into: &stack[topIdx].dict)
                         skipWhitespace()
                         guard offset < count else {
                             return fail("Unexpected end of JSON object")
@@ -759,19 +840,22 @@ extension ATProtoData: PetrelJSONCodable {
                                 return fail("Expected ':' after object key", trailing: .stringKey(nextKey))
                             }
                             offset &+= 1
-                            stack.append(.object(dict: dict, pendingKey: nextKey))
+                            stack[topIdx].pendingKey = nextKey
                             continue parseValue
                         } else if sep == 0x7D { // '}'
                             offset &+= 1
-                            if dict.count == 1 {
-                                switch _finalizeSingleKeyResult(dict) {
+                            // Pop BEFORE finalizing `$link`/`$bytes` so any validation error reports
+                            // the enclosing object's codingPath rather than a child key.
+                            let finished = stack.removeLast()
+                            if finished.dict.count == 1 {
+                                switch _finalizeSingleKeyResult(finished.dict) {
                                 case let .success(finalized):
                                     value = finalized
                                 case let .failure(err):
                                     return fail(err.message)
                                 }
                             } else {
-                                value = .object(dict)
+                                value = .object(finished.dict)
                             }
                         } else {
                             return fail("Expected ',' or '}' in JSON object")
@@ -809,43 +893,12 @@ extension ATProtoData: PetrelJSONCodable {
         dict[key] = previous
     }
 
-    /// Converts single-key `{"$link": ...}` and `{"$bytes": ...}` JSON objects to their
-    /// semantic ATProto Data Model cases; all other maps remain `.object`.
-    ///
-    /// Lazily evaluates `decoder.codingPath` only on the cold error path so ordinary objects
-    /// pay zero coding-path array allocations.
-    @inlinable
-    @inline(__always)
-    internal static func _finalizeDecodedObject<D: JSONDictionaryDecoder & ~Escapable>(
-        _ dict: [String: ATProtoData],
-        from decoder: borrowing D
-    ) throws(CodingError.Decoding) -> ATProtoData {
-        if dict.count != 1 {
-            return .object(dict)
-        }
-        return try _finalizeSingleKeyObject(dict, from: decoder)
-    }
-
-    @inline(never)
-    @usableFromInline
-    internal static func _finalizeSingleKeyObject<D: JSONDictionaryDecoder & ~Escapable>(
-        _ dict: [String: ATProtoData],
-        from decoder: borrowing D
-    ) throws(CodingError.Decoding) -> ATProtoData {
-        switch _finalizeSingleKeyResult(dict) {
-        case let .success(value):
-            return value
-        case let .failure(err):
-            throw CodingError.dataCorrupted(at: decoder.codingPath, debugDescription: err.message)
-        }
-    }
-
     @inlinable
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> ATProtoData {
         _PetrelPureDecodeScope.markImpure()
-        return try decoder.decodeAny(_ATProtoDataVisitor(depth: 0))
+        return try ATProtoData._decodeIteratively(from: &decoder, initialDepth: 0)
     }
 
     @inlinable

@@ -121,15 +121,20 @@ struct PetrelRuntimeHardeningTests {
     func eagerRejectsMalformedValues(_ bad: String) {
         for type in [AppBskyFeedPost.typeIdentifier, "com.example.hardening.unregistered"] {
             let json = Data(#"{"$type":"\#(type)","text":"x","createdAt":"2026-04-01T00:00:00Z","extra":\#(bad)}"#.utf8)
-            // NewJSONDecoder deliberately accepts ONE trailing comma on every path, matching
-            // upstream swift-foundation (swift-serialization-simd ParserState.swift skipValue).
-            // Rejecting "[1,]" needs a grammar decision in that package, not in Petrel.
-            withKnownIssue("NewJSONDecoder accepts a single trailing comma", isIntermittent: false) {
+            // On OS 26+ (NewCodable), `ATProtoData` and `ATProtocolUnknown` fallback objects
+            // enforce strict RFC 8259 trailing-comma rejection at every depth 0..64.
+            // On the Foundation fallback backend, `Foundation.JSONDecoder` still accepts
+            // a single trailing comma.
+            if bad == "[1,]", !PetrelJSON.isUsingNewCodable {
+                withKnownIssue("Foundation JSONDecoder accepts a single trailing comma", isIntermittent: false) {
+                    #expect(throws: (any Error).self, "\(type) with \(bad)") {
+                        _ = try PetrelJSON.decode(ATProtocolUnknown.self, from: json)
+                    }
+                }
+            } else {
                 #expect(throws: (any Error).self, "\(type) with \(bad)") {
                     _ = try PetrelJSON.decode(ATProtocolUnknown.self, from: json)
                 }
-            } when: {
-                bad == "[1,]"
             }
         }
     }

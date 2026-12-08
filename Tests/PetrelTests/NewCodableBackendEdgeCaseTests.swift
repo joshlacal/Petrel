@@ -178,22 +178,42 @@ struct NewCodableBackendEdgeCaseTests {
         }
     }
 
-    /// NOTE: Backend divergence (Foundation, not Petrel code): Foundation's
-    /// `JSONDecoder` accepts a trailing comma in an object, NewCodable rejects it,
-    /// so the pre-OS-26 fallback is more lenient than the primary backend. Open
-    /// question: should Petrel pre-validate on the fallback path, or accept the
-    /// divergence as Foundation behaviour?
-    @Test("trailing comma: NewCodable rejects; Foundation fallback accepts (known divergence)")
-    func trailingCommaDivergence() {
-        let data = Data(#"{"$type":"com.example.x","a":1,}"#.utf8)
+    /// Intentional backend policy contrast: NewCodable `ATProtoData` and `ATProtocolUnknown`
+    /// fallback/lazy paths uniformly enforce strict RFC 8259 JSON (rejecting trailing commas
+    /// at every nesting depth `0..64`), whereas Apple Foundation's `JSONDecoder` (pre-OS-26
+    /// fallback) accepts a single trailing comma at all depths.
+    @Test("trailing comma: NewCodable strictly rejects across ATProtoData and ATProtocolUnknown; Foundation fallback accepts")
+    func trailingCommaDivergence() throws {
+        let objData = Data(#"{"$type":"com.example.x","a":1,}"#.utf8)
+        let arrData = Data(#"[1,]"#.utf8)
+
+        // NewCodable strictly rejects on ATProtoData and ATProtocolUnknown (eager, lazy, strict-lazy).
         #expect(throws: (any Error).self) {
-            _ = try Differential.lazy { try Differential.decodeNewCodable(ATProtocolUnknown.self, data) }
+            _ = try Differential.decodeNewCodable(ATProtoData.self, objData)
         }
-        withKnownIssue("Foundation JSONDecoder accepts trailing commas") {
-            #expect(throws: (any Error).self) {
-                _ = try Differential.lazy { try Differential.decodeFoundation(ATProtocolUnknown.self, data) }
-            }
+        #expect(throws: (any Error).self) {
+            _ = try Differential.decodeNewCodable(ATProtoData.self, arrData)
         }
+        #expect(throws: (any Error).self) {
+            _ = try Differential.decodeNewCodable(ATProtocolUnknown.self, objData)
+        }
+        #expect(throws: (any Error).self) {
+            _ = try Differential.decodeNewCodable(ATProtocolUnknown.self, arrData)
+        }
+        #expect(throws: (any Error).self) {
+            _ = try Differential.lazy { try Differential.decodeNewCodable(ATProtocolUnknown.self, objData) }
+        }
+        #expect(throws: (any Error).self) {
+            _ = try Differential.lazy { try ATProtoDecoding.decodeStrict(ATProtocolUnknown.self, from: objData) }
+        }
+
+        // Foundation fallback accepts single trailing commas and decodes the payload.
+        let fdObj = try Differential.decodeFoundation(ATProtoData.self, objData)
+        #expect(fdObj == .object(["$type": .string("com.example.x"), "a": .integer(1)]))
+        let fdArr = try Differential.decodeFoundation(ATProtoData.self, arrData)
+        #expect(fdArr == .array([.integer(1)]))
+        let fdLazy = try Differential.lazy { try Differential.decodeFoundation(ATProtocolUnknown.self, objData) }
+        #expect(try fdLazy.toData() == fdObj)
     }
 
     // MARK: Lazy unknown nested in a typed parent
