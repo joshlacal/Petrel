@@ -260,8 +260,14 @@ extension ATProtocolUnknown: PetrelJSONCodable {
         // every nesting depth `0..64`. (Pure registered-`$type` records hydrate on the hot
         // typed `JSONDecodable` path in `_decodeEagerObject` and remain lenient on single
         // trailing commas, matching Foundation.)
-        let rawData: ATProtoData = try decoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-            try ATProtoData._decodeIteratively(from: &d, initialDepth: 0)
+        //
+        // A record nested deeper than `ATProtoData.maxDecodingDepth` comes back as a
+        // decoding-failure placeholder (lenient mode) so it cannot fail the enclosing response.
+        let (rawData, degraded) = try decoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+            try ATProtoData._decodeSlotIteratively(from: &d)
+        }
+        if degraded {
+            return ATProtocolUnknown(data: rawData)
         }
         return _hydrateFallbackObject(
             rawData: rawData,
@@ -459,7 +465,7 @@ extension ATProtocolUnknown: PetrelJSONCodable {
             if enteredObject {
                 throw error
             }
-            return try ATProtocolUnknown(data: ATProtoData.decode(from: &decoder))
+            return try ATProtocolUnknown(data: ATProtoData._decodeSlotIteratively(from: &decoder).data)
         }
     }
 

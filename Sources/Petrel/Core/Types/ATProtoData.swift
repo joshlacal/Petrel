@@ -30,6 +30,10 @@ public enum ATProtoData: ATProtocolCodable, ATProtocolValue, Sendable, Hashable 
     public static let typeIdentifier = ""
 
     /// Maximum container nesting depth accepted while decoding untyped data.
+    ///
+    /// Decoding `ATProtoData` directly throws past this depth. An ``ATProtocolUnknown`` slot
+    /// (a record inside a response) stores an ``ATProtocolDecodingFailure`` placeholder instead,
+    /// so one over-deep record cannot fail the response that carries it; strict decoding throws.
     public static let maxDecodingDepth = 64
 
     // MARK: - Ergonomic Accessors
@@ -193,7 +197,8 @@ public enum ATProtoData: ATProtocolCodable, ATProtocolValue, Sendable, Hashable 
         throw DecodingError.dataCorrupted(
             DecodingError.Context(
                 codingPath: codingPath,
-                debugDescription: "ATProtoData nesting depth exceeded \(maxDecodingDepth)"
+                debugDescription: "ATProtoData nesting depth exceeded \(maxDecodingDepth)",
+                underlyingError: _NestingDepthExceeded()
             )
         )
     }

@@ -5,6 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Added
+
+- `ATProtocolDecodingFailure`, `ATProtocolUnknown.decodingFailure` and `ATProtoData.decodingFailure`.
+  A record that nests containers deeper than `ATProtoData.maxDecodingDepth` (64) no longer fails
+  the response that carries it. Lenient decoding stores a small placeholder in that one
+  `ATProtocolUnknown` slot (an object with the single key `petrelDecodingFailure`, holding the
+  reason and the record's original `$type`) and `decodingFailure` reports it; `decoded(_:)` returns `nil`, so
+  apps render it as unsupported content. The placeholder is ordinary data and survives any
+  encoder. `ATProtoDecoding.decodeStrict` and decoding `ATProtoData` directly still throw.
+
 ## [2.1.0] - 2026-12-02
 
 Petrel 2.1.0 adds the native Petrel Rust SDK workspace (`rust/`, supporting native and `wasm32`

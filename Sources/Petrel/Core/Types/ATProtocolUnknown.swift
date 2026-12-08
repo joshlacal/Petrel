@@ -321,6 +321,10 @@ enum _PetrelUnknownModeScope {
 /// O(1) non-throwing access via `record.decoded(AppBskyFeedPost.self)`. Unregistered,
 /// schema-drifted, or lazily decoded payloads are preserved losslessly as ``ATProtoData``
 /// and can be decoded on demand into any `Decodable` type via `try record.decode(as: MyType.self)`.
+///
+/// A payload Petrel refuses to build in memory (nesting deeper than
+/// ``ATProtoData/maxDecodingDepth``) is replaced by a placeholder instead of failing the
+/// enclosing response; ``decodingFailure`` reports it. See ``ATProtocolDecodingFailure``.
 public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, Hashable {
     @usableFromInline
     // swiftformat:disable:next redundantSendable
@@ -961,7 +965,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
 
         // Lazy mode: skip registry dispatch completely and capture pure ATProtoData.
         if _PetrelUnknownModeScope.isLazy {
-            _storage = try .data(ATProtoData(from: decoder))
+            _storage = try .data(Self._decodeSlotData(from: decoder).data)
             return
         }
 
@@ -985,8 +989,9 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
                 }
                 // Impure core record (extraFields, degraded optional, nested unknown):
                 // decode raw ATProtoData and verify lossless fidelity.
-                let rawData = try ATProtoData(from: decoder)
-                if let decodedBox,
+                let (rawData, degraded) = try Self._decodeSlotData(from: decoder)
+                if !degraded,
+                   let decodedBox,
                    let cborVal = try? decodedBox.toCBORValue(),
                    ATProtoData.isSpecTolerantMatch(typed: ATProtoData.fromCBORValue(cborVal), raw: rawData)
                 {
@@ -999,8 +1004,30 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         }
 
         // Standard path: decode pure ATProtoData once, then hydrate registered $type if present.
-        let rawData = try ATProtoData(from: decoder)
+        let (rawData, degraded) = try Self._decodeSlotData(from: decoder)
+        if degraded {
+            _storage = .data(rawData)
+            return
+        }
         self = Self._hydrateFromData(rawData, userInfo: decoder.userInfo)
+    }
+
+    /// Decodes the untyped data for this slot from a Foundation `Decoder`.
+    ///
+    /// A value nested deeper than ``ATProtoData/maxDecodingDepth`` does not fail the enclosing
+    /// response: lenient decoding returns an ``ATProtocolDecodingFailure`` placeholder instead
+    /// (`degraded == true`). Strict decoding rethrows.
+    static func _decodeSlotData(from decoder: Decoder) throws -> (data: ATProtoData, degraded: Bool) {
+        do {
+            return try (ATProtoData(from: decoder), false)
+        } catch {
+            guard ATProtoData._isNestingDepthExceeded(error), !decoder.isATProtoStrictDecoding else {
+                throw error
+            }
+            let keyed = try? decoder.container(keyedBy: LexiconCodingKey.self)
+            let originalType = try? keyed?.decode(String.self, forKey: "$type")
+            return (ATProtocolDecodingFailure._nestingDepthPlaceholder(originalTypeIdentifier: originalType), true)
+        }
     }
 
     static func _hydrateFromData(

@@ -312,6 +312,7 @@ extension ATProtoData: PetrelJSONCodable {
     private struct _IterativeDecodeFailure: Error {
         let debugDescription: String
         let relativePath: [CodingPath.Component]
+        var nestingDepthExceeded = false
     }
 
     /// Mutable container frame stored in-place inside `stack: [_IterativeFrame]`.
@@ -360,6 +361,42 @@ extension ATProtoData: PetrelJSONCodable {
         switch result {
         case let .success(value):
             return value
+        case let .failure(failure):
+            try ATProtoData._throwIterativeFailure(failure, parentPath: decoder.codingPath)
+        }
+    }
+
+    /// `_decodeIteratively` for an unknown-record slot (``ATProtocolUnknown``).
+    ///
+    /// A value nested deeper than ``maxDecodingDepth`` does not fail the enclosing response:
+    /// lenient decoding returns an ``ATProtocolDecodingFailure`` placeholder instead
+    /// (`degraded == true`). `withRawJSONBytes` has already validated and consumed the value by
+    /// the time the depth check runs, so the decoder is left exactly where a success leaves it.
+    /// Strict decoding throws as before.
+    @inline(never)
+    @usableFromInline
+    static func _decodeSlotIteratively<D: JSONDecoderProtocol & ~Escapable>(
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> (data: ATProtoData, degraded: Bool) {
+        var degraded = false
+        let result: Result<ATProtoData, _IterativeDecodeFailure> = try decoder.withRawJSONBytes { span throws(CodingError.Decoding) in
+            let parsed = ATProtoData._parseRawJSONIteratively(span, initialDepth: 0)
+            guard case let .failure(failure) = parsed,
+                  failure.nestingDepthExceeded,
+                  !_PetrelNewCodableStrictScope.isStrict
+            else {
+                return parsed
+            }
+            degraded = true
+            let originalType = (try? NewJSONDecoder().decode(
+                ATProtocolUnknown._RawJSONTypeTagPeek.self,
+                from: span.bytes
+            ))?.typeID
+            return .success(ATProtocolDecodingFailure._nestingDepthPlaceholder(originalTypeIdentifier: originalType))
+        }
+        switch result {
+        case let .success(value):
+            return (value, degraded)
         case let .failure(failure):
             try ATProtoData._throwIterativeFailure(failure, parentPath: decoder.codingPath)
         }
@@ -614,6 +651,14 @@ extension ATProtoData: PetrelJSONCodable {
                 ))
             }
 
+            func failDepthExceeded() -> Result<ATProtoData, _IterativeDecodeFailure> {
+                .failure(_IterativeDecodeFailure(
+                    debugDescription: "ATProtoData nesting depth exceeded \(ATProtoData.maxDecodingDepth)",
+                    relativePath: _relativeCodingPath(for: stack),
+                    nestingDepthExceeded: true
+                ))
+            }
+
             parseValue: while true {
                 skipWhitespace()
                 guard offset < count else {
@@ -626,7 +671,7 @@ extension ATProtoData: PetrelJSONCodable {
                 switch byte {
                 case 0x5B: // '['
                     guard initialDepth &+ stack.count < ATProtoData.maxDecodingDepth else {
-                        return fail("ATProtoData nesting depth exceeded \(ATProtoData.maxDecodingDepth)")
+                        return failDepthExceeded()
                     }
                     offset &+= 1
                     skipWhitespace()
@@ -643,7 +688,7 @@ extension ATProtoData: PetrelJSONCodable {
 
                 case 0x7B: // '{'
                     guard initialDepth &+ stack.count < ATProtoData.maxDecodingDepth else {
-                        return fail("ATProtoData nesting depth exceeded \(ATProtoData.maxDecodingDepth)")
+                        return failDepthExceeded()
                     }
                     offset &+= 1
                     skipWhitespace()

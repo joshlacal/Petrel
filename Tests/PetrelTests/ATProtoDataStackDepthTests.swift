@@ -98,8 +98,18 @@ struct ATProtoDataStackDepthTests {
                 #expect(throws: (any Error).self, "\(label) Foundation depth \(limit + 1)") {
                     _ = try Differential.decodeFoundation(ATProtoData.self, tooDeepData)
                 }
-                #expect(throws: (any Error).self, "\(label) NewCodable ATProtocolUnknown depth \(limit + 1)") {
-                    _ = try Differential.decodeNewCodable(ATProtocolUnknown.self, tooDeepData)
+                // An unknown-record slot does not throw past the limit: it degrades to a
+                // decoding-failure placeholder so one record cannot fail its enclosing response
+                // (see `OverDeepRecordDegradationTests`). Strict decoding still rejects.
+                let ncDegraded = try Differential.decodeNewCodable(ATProtocolUnknown.self, tooDeepData)
+                #expect(
+                    ncDegraded.decodingFailure?.reason == .nestingDepthExceeded,
+                    "\(label) NewCodable ATProtocolUnknown depth \(limit + 1)"
+                )
+                let fdDegraded = try Differential.decodeFoundation(ATProtocolUnknown.self, tooDeepData)
+                #expect(ncDegraded == fdDegraded, "\(label) degraded ATProtocolUnknown parity")
+                #expect(throws: (any Error).self, "\(label) strict ATProtocolUnknown depth \(limit + 1)") {
+                    _ = try Differential.decodeStrictNewCodable(ATProtocolUnknown.self, tooDeepData)
                 }
             }
 
@@ -298,7 +308,9 @@ struct ATProtoDataStackDepthTests {
         var s = String(repeating: "[", count: wrapDepth + 1)
         s.reserveCapacity(count * 6 + wrapDepth * 2 + 2)
         for i in 0 ..< count {
-            if i > 0 { s.append(",") }
+            if i > 0 {
+                s.append(",")
+            }
             s.append(String(i))
         }
         s.append(String(repeating: "]", count: wrapDepth + 1))
@@ -309,7 +321,9 @@ struct ATProtoDataStackDepthTests {
         var s = String(repeating: #"{"a":"#, count: wrapDepth) + "{"
         s.reserveCapacity(count * 14 + wrapDepth * 6 + 2)
         for i in 0 ..< count {
-            if i > 0 { s.append(",") }
+            if i > 0 {
+                s.append(",")
+            }
             s.append("\"k\(i)\":\(i)")
         }
         s.append("}" + String(repeating: "}", count: wrapDepth))
@@ -702,9 +716,9 @@ struct ATProtoDataStackDepthTests {
 
                 if verbose {
                     let avg = Double(p64 - p1) / 63.0
-                    print(String(
+                    try print(String(
                         format: "%-36s | d1=%6d B | d16=%7d B | d48=%7d B | d64=%7d B | slope(16..48)=%7.1f B/lvl | avg(1..64)=%7.1f B/lvl",
-                        (name as NSString).utf8String!, p1, p16, p48, p64, slope, avg
+                        #require((name as NSString).utf8String), p1, p16, p48, p64, slope, avg
                     ))
                 }
 
