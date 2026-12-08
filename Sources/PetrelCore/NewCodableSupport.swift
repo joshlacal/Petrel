@@ -1,9 +1,9 @@
 #if canImport(Darwin)
-import Darwin
+    import Darwin
 #elseif canImport(Glibc)
-import Glibc
+    import Glibc
 #elseif canImport(Musl)
-import Musl
+    import Musl
 #endif
 import Foundation
 import NewCodable
@@ -19,39 +19,39 @@ import Synchronization
 /// `_PetrelPureDecodeScope.current == nil` (no enclosing synchronous pure decode is active)
 /// and `Decodable.init(from:)` / `JSONDecodable.decode(from:)` are strictly synchronous.
 public enum _PetrelPureBoxTLS: Sendable {
-#if canImport(Darwin) || canImport(Glibc) || canImport(Musl)
-    private static let key: pthread_key_t = {
-        var k = pthread_key_t()
-        pthread_key_create(&k) { rawPtr in
-            #if canImport(Darwin)
-            Unmanaged<_PetrelPureDecodeScope.Box>.fromOpaque(rawPtr).release()
-            #else
-            if let rawPtr {
-                Unmanaged<_PetrelPureDecodeScope.Box>.fromOpaque(rawPtr).release()
+    #if canImport(Darwin) || canImport(Glibc) || canImport(Musl)
+        private static let key: pthread_key_t = {
+            var k = pthread_key_t()
+            pthread_key_create(&k) { rawPtr in
+                #if canImport(Darwin)
+                    Unmanaged<_PetrelPureDecodeScope.Box>.fromOpaque(rawPtr).release()
+                #else
+                    if let rawPtr {
+                        Unmanaged<_PetrelPureDecodeScope.Box>.fromOpaque(rawPtr).release()
+                    }
+                #endif
             }
-            #endif
-        }
-        return k
-    }()
+            return k
+        }()
 
-    @inline(__always)
-    public static func borrowReset() -> _PetrelPureDecodeScope.Box {
-        if let ptr = pthread_getspecific(key) {
-            let box = Unmanaged<_PetrelPureDecodeScope.Box>.fromOpaque(ptr).takeUnretainedValue()
-            box.isPure = true
+        @inline(__always)
+        public static func borrowReset() -> _PetrelPureDecodeScope.Box {
+            if let ptr = pthread_getspecific(key) {
+                let box = Unmanaged<_PetrelPureDecodeScope.Box>.fromOpaque(ptr).takeUnretainedValue()
+                box.isPure = true
+                return box
+            }
+            let box = _PetrelPureDecodeScope.Box()
+            let retained = Unmanaged.passRetained(box).toOpaque()
+            pthread_setspecific(key, retained)
             return box
         }
-        let box = _PetrelPureDecodeScope.Box()
-        let retained = Unmanaged.passRetained(box).toOpaque()
-        pthread_setspecific(key, retained)
-        return box
-    }
-#else
-    @inline(__always)
-    public static func borrowReset() -> _PetrelPureDecodeScope.Box {
-        _PetrelPureDecodeScope.Box()
-    }
-#endif
+    #else
+        @inline(__always)
+        public static func borrowReset() -> _PetrelPureDecodeScope.Box {
+            _PetrelPureDecodeScope.Box()
+        }
+    #endif
 }
 
 // MARK: - Static OS-26 Fast-Path Hooks (iOS 18 / macOS 15 Floor)
@@ -90,7 +90,7 @@ public extension NewJSONEncoder {
         let bytes: GrowableEncodingBytes = try encode(value)
         let (storage, count) = bytes.deconstruct()
         guard let pointer = storage.baseAddress else { return Data() }
-        return Data(bytesNoCopy: pointer, count: count, deallocator: .custom { ptr, _ in ptr.deallocate() })
+        return Data(bytesNoCopy: pointer, count: count, deallocator: .free)
     }
 }
 
@@ -204,11 +204,11 @@ private struct _PetrelBridgedCodingKey: CodingKey {
 
     init(stringValue: String) {
         self.stringValue = stringValue
-        self.intValue = nil
+        intValue = nil
     }
 
     init(intValue: Int) {
-        self.stringValue = "\(intValue)"
+        stringValue = "\(intValue)"
         self.intValue = intValue
     }
 }
@@ -216,7 +216,7 @@ private struct _PetrelBridgedCodingKey: CodingKey {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 @inline(never)
 @usableFromInline
-internal func _petrelBridgeDecodingError(_ error: CodingError.Decoding) -> DecodingError {
+func _petrelBridgeDecodingError(_ error: CodingError.Decoding) -> DecodingError {
     let path: [any CodingKey] = (error.codingPath?.components ?? []).map { comp in
         switch comp {
         case let .stringKey(s): _PetrelBridgedCodingKey(stringValue: s)
@@ -231,7 +231,7 @@ internal func _petrelBridgeDecodingError(_ error: CodingError.Decoding) -> Decod
     )
     switch error.kind {
     case let .keyNotFound(expectedKey):
-        let key: _PetrelBridgedCodingKey = switch expectedKey {
+        let key = switch expectedKey {
         case let .stringKey(s): _PetrelBridgedCodingKey(stringValue: s)
         case let .integerKey(i), let .index(i): _PetrelBridgedCodingKey(intValue: i)
         }
@@ -248,7 +248,7 @@ internal func _petrelBridgeDecodingError(_ error: CodingError.Decoding) -> Decod
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 @inline(never)
 @usableFromInline
-internal func _petrelBridgeEncodingError(_ error: CodingError.Encoding) -> EncodingError {
+func _petrelBridgeEncodingError(_ error: CodingError.Encoding) -> EncodingError {
     let path: [any CodingKey] = (error.codingPath?.components ?? []).map { comp in
         switch comp {
         case let .stringKey(s): _PetrelBridgedCodingKey(stringValue: s)
@@ -281,7 +281,7 @@ public enum PetrelJSON: Sendable {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @inlinable
-    internal static func _openAndDecode<T: PetrelJSONDecodable, R>(
+    static func _openAndDecode<T: PetrelJSONDecodable, R>(
         _ type: T.Type,
         from data: Data,
         as _: R.Type
@@ -295,7 +295,7 @@ public enum PetrelJSON: Sendable {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @inlinable
-    internal static func _openAndEncode<T: PetrelJSONEncodable, V>(
+    static func _openAndEncode<T: PetrelJSONEncodable, V>(
         _: T.Type,
         value: V
     ) throws -> Data {
@@ -308,7 +308,7 @@ public enum PetrelJSON: Sendable {
 
     @inline(never)
     @usableFromInline
-    internal static func _decodeStrictFoundation<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+    static func _decodeStrictFoundation<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
         let decoder = JSONDecoder()
         decoder.userInfo[CodingUserInfoKey(rawValue: "Petrel.atprotoStrictDecoding")!] = true
         return try _PetrelNewCodableStrictScope.withStrict {
