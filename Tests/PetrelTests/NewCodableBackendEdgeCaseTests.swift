@@ -92,18 +92,16 @@ struct NewCodableBackendEdgeCaseTests {
     func depthLimit(_ backend: Backend) throws {
         let limit = ATProtoData.maxDecodingDepth
         #expect(limit == 64)
-        try onLargeStack {
-            for depth in [limit - 1, limit] {
+        for depth in [limit - 1, limit] {
+            _ = try backend.decode(ATProtoData.self, Self.nestedArrays(depth))
+            _ = try backend.decode(ATProtoData.self, Self.nestedObjects(depth))
+        }
+        for depth in [limit + 1, limit + 2] {
+            #expect(throws: (any Error).self, "arrays depth \(depth)") {
                 _ = try backend.decode(ATProtoData.self, Self.nestedArrays(depth))
-                _ = try backend.decode(ATProtoData.self, Self.nestedObjects(depth))
             }
-            for depth in [limit + 1, limit + 2] {
-                #expect(throws: (any Error).self, "arrays depth \(depth)") {
-                    _ = try backend.decode(ATProtoData.self, Self.nestedArrays(depth))
-                }
-                #expect(throws: (any Error).self, "objects depth \(depth)") {
-                    _ = try backend.decode(ATProtoData.self, Self.nestedObjects(depth))
-                }
+            #expect(throws: (any Error).self, "objects depth \(depth)") {
+                _ = try backend.decode(ATProtoData.self, Self.nestedObjects(depth))
             }
         }
     }
@@ -111,19 +109,17 @@ struct NewCodableBackendEdgeCaseTests {
     @Test("backends agree on accept/reject at every depth around the limit")
     func depthLimitDifferential() throws {
         let limit = ATProtoData.maxDecodingDepth
-        try onLargeStack {
-            for depth in (limit - 2) ... (limit + 2) {
-                for (shape, data) in [("arrays", Self.nestedArrays(depth)), ("objects", Self.nestedObjects(depth))] {
-                    let nc = Result { try Differential.decodeNewCodable(ATProtoData.self, data) }
-                    let fd = Result { try Differential.decodeFoundation(ATProtoData.self, data) }
-                    switch (nc, fd) {
-                    case let (.success(a), .success(b)):
-                        #expect(a == b, "\(shape) depth \(depth): decoded values differ")
-                    case (.failure, .failure):
-                        break
-                    default:
-                        Issue.record("\(shape) depth \(depth): NewCodable \(nc) vs Foundation \(fd)")
-                    }
+        for depth in (limit - 2) ... (limit + 2) {
+            for (shape, data) in [("arrays", Self.nestedArrays(depth)), ("objects", Self.nestedObjects(depth))] {
+                let nc = Result { try Differential.decodeNewCodable(ATProtoData.self, data) }
+                let fd = Result { try Differential.decodeFoundation(ATProtoData.self, data) }
+                switch (nc, fd) {
+                case let (.success(a), .success(b)):
+                    #expect(a == b, "\(shape) depth \(depth): decoded values differ")
+                case (.failure, .failure):
+                    break
+                default:
+                    Issue.record("\(shape) depth \(depth): NewCodable \(nc) vs Foundation \(fd)")
                 }
             }
         }
@@ -131,27 +127,18 @@ struct NewCodableBackendEdgeCaseTests {
 
     @Test("pathologically deep input (10,000 levels) is rejected, not recursed through", arguments: Backend.allCases)
     func pathologicalDepth(_ backend: Backend) throws {
-        try onLargeStack {
-            #expect(throws: (any Error).self) { _ = try backend.decode(ATProtoData.self, Self.nestedArrays(10000)) }
-            // Same bound for unknown-field capture inside a typed record.
-            let deepExtra = Data((#"{"$type":"app.bsky.feed.post","text":"d","createdAt":"2026-04-01T00:00:00Z","x":"# + String(decoding: Self.nestedArrays(10000), as: UTF8.self) + "}").utf8)
-            #expect(throws: (any Error).self) { _ = try backend.decode(AppBskyFeedPost.self, deepExtra) }
-        }
+        #expect(throws: (any Error).self) { _ = try backend.decode(ATProtoData.self, Self.nestedArrays(10000)) }
+        // Same bound for unknown-field capture inside a typed record.
+        let deepExtra = Data((#"{"$type":"app.bsky.feed.post","text":"d","createdAt":"2026-04-01T00:00:00Z","x":"# + String(decoding: Self.nestedArrays(10000), as: UTF8.self) + "}").utf8)
+        #expect(throws: (any Error).self) { _ = try backend.decode(AppBskyFeedPost.self, deepExtra) }
     }
 
-    /// NOTE: Product issue (not fixed in this test lane): NewCodable `ATProtoData`
-    /// decoding needs ~10 KiB of stack per nesting level in debug builds, so a
-    /// 52–55-level JSON array (inside the 64-level limit) overflows a 512 KiB
-    /// secondary-thread stack and kills the process; Foundation handles the same
-    /// input. Open question: should the NewCodable path become iterative (or
-    /// lower its per-frame footprint) so the advertised 64-level limit is safe on
-    /// default thread stacks? Enable this test once that is decided and fixed.
-    @Test(
-        "NewCodable decodes depth-63 ATProtoData on a default 512 KiB thread stack",
-        .disabled("Crashes: NewCodable ATProtoData stack use ≈10 KiB/level in debug; see NOTE")
-    )
+    @Test("NewCodable decodes depth-64 ATProtoData on a 512 KiB thread stack")
     func depthLimitOnDefaultStack() throws {
-        _ = try Differential.decodeNewCodable(ATProtoData.self, Self.nestedArrays(ATProtoData.maxDecodingDepth - 1))
+        let limit = ATProtoData.maxDecodingDepth
+        _ = try Differential.decodeNewCodable(ATProtoData.self, Self.nestedArrays(limit - 1))
+        _ = try Differential.decodeNewCodable(ATProtoData.self, Self.nestedArrays(limit))
+        _ = try Differential.decodeNewCodable(ATProtoData.self, Self.nestedObjects(limit))
     }
 
     @Test("depth limit holds for lazily captured unknowns", arguments: Backend.allCases)

@@ -149,12 +149,6 @@ struct DifferentialRNG: RandomNumberGenerator {
 }
 
 /// Runs `body` on a dedicated thread with an 8 MiB stack and returns its result.
-///
-/// Swift Testing runs tests on 512 KiB secondary-thread stacks. The NewCodable
-/// `ATProtoData` decoder needs roughly 10 KiB of stack per nesting level in debug
-/// builds, so inputs near the 64-level limit overflow those stacks (recorded as
-/// a product issue in `NewCodableBackendEdgeCaseTests.depthLimitOnDefaultStack`).
-/// Depth-semantics tests use this helper so they check the limit itself.
 func onLargeStack<R: Sendable>(_ body: @escaping @Sendable () throws -> R) throws -> R {
     let box = StackResultBox<R>()
     let done = DispatchSemaphore(value: 0)

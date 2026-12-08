@@ -116,94 +116,80 @@ extension ATProtocolUnknown: PetrelJSONCodable {
     }
 
     @inline(never)
-    @usableFromInline
-    internal static func _decodeFallbackObject<D: JSONDictionaryDecoder & ~Escapable>(
+    private static func _tryDecodeOverlayCandidate<D: JSONDictionaryDecoder & ~Escapable>(
         from decoder: inout D,
+        typeValue: String
+    ) throws(CodingError.Decoding) -> (
+        pureResult: ATProtocolUnknown?,
+        impureBox: _ATProtocolUnknownBox?,
+        attemptedNC: Bool
+    ) {
+        guard let resolved = ATProtocolUnknown.registry.resolve(for: typeValue) else {
+            return (nil, nil, false)
+        }
+        let canUseNewCodable: Bool
+        switch resolved {
+        case .core:
+            canUseNewCodable = true
+        case let .override(entry):
+            canUseNewCodable = entry.newCodableBox is NewCodableEntryBox
+        }
+        guard canUseNewCodable else {
+            return (nil, nil, false)
+        }
+
+        let pureBox = _PetrelPureBoxTLS.borrowReset()
+        var candidateBox: _ATProtocolUnknownBox?
+        var coreUnsupported = false
+        let fastResult: Result<ATProtocolUnknown, CodingError.Decoding> =
+            try decoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                d.tryDecode { inner throws(CodingError.Decoding) in
+                    let decodedBox: _ATProtocolUnknownBox
+                    do {
+                        decodedBox = try _PetrelPureDecodeScope.$current.withValue(pureBox) { () throws(CodingError.Decoding) in
+                            switch resolved {
+                            case let .core(coreType, _, _):
+                                guard let value = try ATProtocolUnknown.Registry.decodeCoreNewCodable(
+                                    coreType,
+                                    from: &inner
+                                ) else {
+                                    coreUnsupported = true
+                                    throw CodingError.dataCorrupted(debugDescription: "__petrel_nc_unsupported")
+                                }
+                                return value
+                            case let .override(entry):
+                                let box = entry.newCodableBox as! NewCodableEntryBox
+                                return try ATProtocolUnknown._decodeWithBox(box, from: &inner)
+                            }
+                        }
+                    } catch let decodeErr as CodingError.Decoding {
+                        throw decodeErr
+                    } catch {
+                        throw CodingError.dataCorrupted(at: inner.codingPath, debugDescription: String(describing: error))
+                    }
+
+                    if resolved.isPureEligibleCoreType, pureBox.isPure {
+                        return ATProtocolUnknown(_storage: .typed(decodedBox))
+                    }
+                    candidateBox = decodedBox
+                    throw CodingError.dataCorrupted(debugDescription: "__petrel_impure_rewind")
+                }
+            }
+        if case let .success(pureResult) = fastResult {
+            return (pureResult, nil, !coreUnsupported)
+        }
+        return (nil, candidateBox, !coreUnsupported)
+    }
+
+    @inline(never)
+    private static func _hydrateFallbackObject(
+        rawData: ATProtoData,
+        dict: [String: ATProtoData],
         peekedCoreID: ATProtocolUnknown.Registry.CoreTypeID?,
         peekedOtherType: String?,
-        impureCandidateBox: _ATProtocolUnknownBox?,
-        attemptedCoreNC: Bool
-    ) throws(CodingError.Decoding) -> ATProtocolUnknown {
-        var impureTypedCandidate: (typeValue: String?, coreID: ATProtocolUnknown.Registry.CoreTypeID?, box: _ATProtocolUnknownBox)?
-        if let impureCandidateBox {
-            impureTypedCandidate = (peekedOtherType, peekedCoreID, impureCandidateBox)
-        }
-        var attemptedNC = attemptedCoreNC
-
-        // Handle non-core or overridden `$type` via NewCodable overlay entry when available.
-        if let typeValue = peekedOtherType,
-           impureCandidateBox == nil,
-           let resolved = ATProtocolUnknown.registry.resolve(for: typeValue)
-        {
-            let canUseNewCodable: Bool
-            switch resolved {
-            case .core:
-                canUseNewCodable = true
-            case let .override(entry):
-                canUseNewCodable = entry.newCodableBox is NewCodableEntryBox
-            }
-
-            if canUseNewCodable {
-                let pureBox = _PetrelPureBoxTLS.borrowReset()
-                var candidateBox: _ATProtocolUnknownBox?
-                var coreUnsupported = false
-                let fastResult: Result<ATProtocolUnknown, CodingError.Decoding> =
-                    try decoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        d.tryDecode { inner throws(CodingError.Decoding) in
-                            let decodedBox: _ATProtocolUnknownBox
-                            do {
-                                decodedBox = try _PetrelPureDecodeScope.$current.withValue(pureBox) { () throws(CodingError.Decoding) in
-                                    switch resolved {
-                                    case let .core(coreType, _, _):
-                                        guard let value = try ATProtocolUnknown.Registry.decodeCoreNewCodable(
-                                            coreType,
-                                            from: &inner
-                                        ) else {
-                                            coreUnsupported = true
-                                            throw CodingError.dataCorrupted(debugDescription: "__petrel_nc_unsupported")
-                                        }
-                                        return value
-                                    case let .override(entry):
-                                        let box = entry.newCodableBox as! NewCodableEntryBox
-                                        return try ATProtocolUnknown._decodeWithBox(box, from: &inner)
-                                    }
-                                }
-                            } catch let decodeErr as CodingError.Decoding {
-                                throw decodeErr
-                            } catch {
-                                throw CodingError.dataCorrupted(at: inner.codingPath, debugDescription: String(describing: error))
-                            }
-
-                            if resolved.isPureEligibleCoreType, pureBox.isPure {
-                                return ATProtocolUnknown(_storage: .typed(decodedBox))
-                            }
-                            candidateBox = decodedBox
-                            throw CodingError.dataCorrupted(debugDescription: "__petrel_impure_rewind")
-                        }
-                    }
-                if !coreUnsupported {
-                    attemptedNC = true
-                }
-                if case let .success(pureResult) = fastResult {
-                    return pureResult
-                }
-                if let candidateBox {
-                    impureTypedCandidate = (typeValue, nil, candidateBox)
-                }
-            }
-        }
-
-        // Decode pure ATProtoData in a single pass.
-        var dict: [String: ATProtoData] = [:]
-        if let hint = decoder.sizeHint {
-            dict.reserveCapacity(hint)
-        }
-        let childVisitor = ATProtoData._ATProtoDataVisitor(depth: 1)
-        try decoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
-            ATProtoData._insertFirstWins(try valueDecoder.decodeAny(childVisitor), forKey: key, into: &dict)
-        }
-
-        let rawData = try ATProtoData._finalizeDecodedObject(dict, from: decoder)
+        impureTypedCandidate: (typeValue: String?, coreID: ATProtocolUnknown.Registry.CoreTypeID?, box: _ATProtocolUnknownBox)?,
+        attemptedNC: Bool
+    ) -> ATProtocolUnknown {
         guard case .object = rawData,
               case let .string(typeValue)? = dict["$type"]
         else {
@@ -254,6 +240,56 @@ extension ATProtocolUnknown: PetrelJSONCodable {
             return ATProtocolUnknown(data: rawData)
         }
         return ATProtocolUnknown(_storage: .typed(box))
+    }
+
+    @inline(never)
+    @usableFromInline
+    internal static func _decodeFallbackObject<D: JSONDictionaryDecoder & ~Escapable>(
+        from decoder: inout D,
+        peekedCoreID: ATProtocolUnknown.Registry.CoreTypeID?,
+        peekedOtherType: String?,
+        impureCandidateBox: _ATProtocolUnknownBox?,
+        attemptedCoreNC: Bool
+    ) throws(CodingError.Decoding) -> ATProtocolUnknown {
+        var impureTypedCandidate: (typeValue: String?, coreID: ATProtocolUnknown.Registry.CoreTypeID?, box: _ATProtocolUnknownBox)?
+        if let impureCandidateBox {
+            impureTypedCandidate = (peekedOtherType, peekedCoreID, impureCandidateBox)
+        }
+        var attemptedNC = attemptedCoreNC
+
+        // Handle non-core or overridden `$type` via NewCodable overlay entry when available.
+        if let typeValue = peekedOtherType, impureCandidateBox == nil {
+            let attempt = try _tryDecodeOverlayCandidate(from: &decoder, typeValue: typeValue)
+            if attempt.attemptedNC {
+                attemptedNC = true
+            }
+            if let pureResult = attempt.pureResult {
+                return pureResult
+            }
+            if let candidateBox = attempt.impureBox {
+                impureTypedCandidate = (typeValue, nil, candidateBox)
+            }
+        }
+
+        // Decode pure ATProtoData in a single pass.
+        var dict: [String: ATProtoData] = [:]
+        if let hint = decoder.sizeHint {
+            dict.reserveCapacity(hint)
+        }
+        let childVisitor = ATProtoData._ATProtoDataVisitor(depth: 1)
+        try decoder.decodeEachKeyAndValue { key, valueDecoder throws(CodingError.Decoding) in
+            ATProtoData._insertFirstWins(try valueDecoder.decodeAny(childVisitor), forKey: key, into: &dict)
+        }
+
+        let rawData = try ATProtoData._finalizeDecodedObject(dict, from: decoder)
+        return _hydrateFallbackObject(
+            rawData: rawData,
+            dict: dict,
+            peekedCoreID: peekedCoreID,
+            peekedOtherType: peekedOtherType,
+            impureTypedCandidate: impureTypedCandidate,
+            attemptedNC: attemptedNC
+        )
     }
 
     @usableFromInline

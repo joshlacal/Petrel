@@ -137,30 +137,17 @@ public enum ATProtoData: ATProtocolCodable, ATProtocolValue, Sendable, Hashable 
     }
 
     private init(_from decoder: Decoder, depth: Int) throws {
-        guard depth <= Self.maxDecodingDepth else {
-            throw DecodingError.dataCorrupted(
-                DecodingError.Context(
-                    codingPath: decoder.codingPath,
-                    debugDescription: "ATProtoData nesting depth exceeded \(Self.maxDecodingDepth)"
-                )
-            )
-        }
-        let isStrict = decoder.isATProtoStrictDecoding
-
         // Try keyed object first.
         if let keyed = try? decoder.container(keyedBy: LexiconCodingKey.self) {
+            guard depth < Self.maxDecodingDepth else {
+                try Self._throwFoundationDepthExceeded(at: decoder.codingPath)
+            }
             let keys = keyed.allKeys
-            if keys.count == 1, let onlyKey = keys.first {
-                switch onlyKey.stringValue {
-                case "$link":
-                    self = .link(try ATProtoLink(from: decoder))
-                    return
-                case "$bytes":
-                    self = .bytes(try Bytes(from: decoder))
-                    return
-                default:
-                    break
-                }
+            if keys.count == 1, let onlyKey = keys.first,
+               let special = try Self._decodeFoundationSpecialSingleKey(onlyKey.stringValue, from: decoder)
+            {
+                self = special
+                return
             }
             var dict: [String: ATProtoData] = [:]
             dict.reserveCapacity(keys.count)
@@ -178,6 +165,9 @@ public enum ATProtoData: ATProtocolCodable, ATProtocolValue, Sendable, Hashable 
 
         // Try unkeyed array.
         if var unkeyed = try? decoder.unkeyedContainer() {
+            guard depth < Self.maxDecodingDepth else {
+                try Self._throwFoundationDepthExceeded(at: decoder.codingPath)
+            }
             var arr: [ATProtoData] = []
             if let count = unkeyed.count {
                 arr.reserveCapacity(count)
@@ -194,28 +184,54 @@ public enum ATProtoData: ATProtocolCodable, ATProtocolValue, Sendable, Hashable 
             return
         }
 
-        // Single scalar value.
+        // Single scalar value (leaf — outlined so scalar locals never bloat recursive container frames).
+        self = try Self._decodeFoundationScalar(from: decoder)
+    }
+
+    @inline(never)
+    private static func _throwFoundationDepthExceeded(at codingPath: [CodingKey]) throws -> Never {
+        throw DecodingError.dataCorrupted(
+            DecodingError.Context(
+                codingPath: codingPath,
+                debugDescription: "ATProtoData nesting depth exceeded \(Self.maxDecodingDepth)"
+            )
+        )
+    }
+
+    @inline(never)
+    private static func _decodeFoundationSpecialSingleKey(
+        _ key: String,
+        from decoder: Decoder
+    ) throws -> ATProtoData? {
+        switch key {
+        case "$link":
+            return .link(try ATProtoLink(from: decoder))
+        case "$bytes":
+            return .bytes(try Bytes(from: decoder))
+        default:
+            return nil
+        }
+    }
+
+    @inline(never)
+    private static func _decodeFoundationScalar(from decoder: Decoder) throws -> ATProtoData {
+        let isStrict = decoder.isATProtoStrictDecoding
         let single = try decoder.singleValueContainer()
         if single.decodeNil() {
-            self = .null
-            return
+            return .null
         }
         if let boolVal = try? single.decode(Bool.self) {
-            self = .bool(boolVal)
-            return
+            return .bool(boolVal)
         }
         if let strVal = try? single.decode(String.self) {
-            self = .string(strVal)
-            return
+            return .string(strVal)
         }
         if let intVal = try? single.decode(Int.self) {
-            self = .integer(intVal)
-            return
+            return .integer(intVal)
         }
         if let uintVal = try? single.decode(UInt64.self) {
             if let exact = Int(exactly: uintVal) {
-                self = .integer(exact)
-                return
+                return .integer(exact)
             }
             throw DecodingError.dataCorruptedError(
                 in: single,
@@ -234,8 +250,7 @@ public enum ATProtoData: ATProtocolCodable, ATProtocolValue, Sendable, Hashable 
                 // trusted after `single.decode(Int.self)` failed; values outside that
                 // range (such as `-9223372036854775809`) round to `Double(Int.min)`.
                 if abs(doubleVal) < 9_007_199_254_740_992, let exact = Int(exactly: doubleVal) {
-                    self = .integer(exact)
-                    return
+                    return .integer(exact)
                 }
                 throw DecodingError.dataCorruptedError(
                     in: single,
@@ -248,8 +263,7 @@ public enum ATProtoData: ATProtocolCodable, ATProtocolValue, Sendable, Hashable 
                     debugDescription: "Floating-point number \(doubleVal) is not allowed in strict AT Protocol decoding"
                 )
             }
-            self = .float(doubleVal)
-            return
+            return .float(doubleVal)
         }
         throw DecodingError.dataCorruptedError(
             in: single,
