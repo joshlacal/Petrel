@@ -423,10 +423,8 @@ class InlinablePolicyTests(unittest.TestCase):
 
     def test_manifests_match_expected_policies(self):
         core = json.loads((GENERATOR_DIR / "manifests" / "petrel-core.json").read_text())
-        self.assertEqual(
-            tuple(core["swift"]["inlinable_new_codable"]),
-            DEFAULT_INLINABLE_NEW_CODABLE_NAMESPACES,
-        )
+        self.assertEqual(core["swift"]["inlinable_new_codable"], "none")
+        self.assertFalse(core["swift"].get("concrete_new_codable_decode", False))
         ozone = json.loads((GENERATOR_DIR / "manifests" / "petrel-ozone.json").read_text())
         self.assertEqual(ozone["swift"]["inlinable_new_codable"], "none")
         fixture = json.loads((REPO_ROOT / "Tests" / "LexiconFixture" / "lexgen.json").read_text())
@@ -659,11 +657,11 @@ class GeneratedTreeInlinableAuditTests(unittest.TestCase):
             },
             registry_relpath="Core/Types/ATProtocolUnknownRegistry.swift",
         )
-        self.assertGreater(core_totals["hot_files"], 100)
-        self.assertGreater(core_totals["hot_files_with_nc"], 100)
-        self.assertGreater(core_totals["hot_nc_decode_encode"], 600)
-        self.assertGreater(core_totals["cold_files"], 250)
-        self.assertGreater(core_totals["cold_nc_decode_encode"], 1000)
+        self.assertEqual(core_totals["hot_files"], 0)
+        self.assertEqual(core_totals["hot_files_with_nc"], 0)
+        self.assertEqual(core_totals["hot_nc_decode_encode"], 0)
+        self.assertGreater(core_totals["cold_files"], 350)
+        self.assertGreater(core_totals["cold_nc_decode_encode"], 1600)
         self.assertGreater(core_totals["fast_hooks"], 1700)
 
         # 2. Bundled Lexicon documents tree (`Sources/PetrelLexicon/Generated`).

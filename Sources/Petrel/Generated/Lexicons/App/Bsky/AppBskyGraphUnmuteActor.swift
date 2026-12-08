@@ -10,7 +10,6 @@ public struct AppBskyGraphUnmuteActor {
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let actor: ATIdentifier
 
-        @inlinable
         public init(
             actor: ATIdentifier
         ) {
@@ -52,14 +51,12 @@ public struct AppBskyGraphUnmuteActor {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actor: "actor"
@@ -70,7 +67,6 @@ public struct AppBskyGraphUnmuteActor {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
@@ -81,7 +77,6 @@ public struct AppBskyGraphUnmuteActor {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -114,7 +109,6 @@ public struct AppBskyGraphUnmuteActor {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

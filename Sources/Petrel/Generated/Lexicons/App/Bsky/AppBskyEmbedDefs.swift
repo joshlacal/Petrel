@@ -15,9 +15,8 @@ public struct AppBskyEmbedDefs {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             width: Int,
             height: Int,
@@ -29,7 +28,6 @@ public struct AppBskyEmbedDefs {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             width: Int,
             height: Int,
@@ -87,7 +85,6 @@ public struct AppBskyEmbedDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case width
             case height
@@ -95,7 +92,6 @@ public struct AppBskyEmbedDefs {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .width: "width"
@@ -107,7 +103,6 @@ public struct AppBskyEmbedDefs {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "width": .width
@@ -119,7 +114,6 @@ public struct AppBskyEmbedDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -176,7 +170,6 @@ public struct AppBskyEmbedDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

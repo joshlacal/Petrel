@@ -12,9 +12,8 @@ public struct ComAtprotoRepoStrongRef: ATProtocolCodable, ATProtocolValue, _Lexi
     /// Wire fields this Lexicon revision does not declare. They are kept on decode and
     /// written back on encode, so re-serializing data never drops them.
     public let extraFields: [String: ATProtoData]
-    @usableFromInline let wireTypeTag: String?
+    let wireTypeTag: String?
 
-    @inlinable
     public init(
         uri: ATProtocolURI,
         cid: CIDString,
@@ -26,7 +25,6 @@ public struct ComAtprotoRepoStrongRef: ATProtocolCodable, ATProtocolValue, _Lexi
         wireTypeTag = nil
     }
 
-    @inlinable
     init(
         uri: ATProtocolURI,
         cid: CIDString,
@@ -84,7 +82,6 @@ public struct ComAtprotoRepoStrongRef: ATProtocolCodable, ATProtocolValue, _Lexi
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
     enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
         case uri
         case cid
@@ -92,7 +89,6 @@ public struct ComAtprotoRepoStrongRef: ATProtocolCodable, ATProtocolValue, _Lexi
         case _petrelUnknown
 
         @_transparent
-        @usableFromInline
         var staticString: StaticString {
             switch self {
             case .uri: "uri"
@@ -104,7 +100,6 @@ public struct ComAtprotoRepoStrongRef: ATProtocolCodable, ATProtocolValue, _Lexi
             }
         }
 
-        @inlinable
         static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
             switch UTF8SpanComparator(key) {
             case "uri": .uri
@@ -116,7 +111,6 @@ public struct ComAtprotoRepoStrongRef: ATProtocolCodable, ATProtocolValue, _Lexi
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
     public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
         from decoder: inout D,
         hidingTypeTag: Bool
@@ -173,7 +167,6 @@ public struct ComAtprotoRepoStrongRef: ATProtocolCodable, ATProtocolValue, _Lexi
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
     public func _encodeNewCodable(
         to encoder: inout JSONDirectEncoder,
         withTypeTag typeTag: String?

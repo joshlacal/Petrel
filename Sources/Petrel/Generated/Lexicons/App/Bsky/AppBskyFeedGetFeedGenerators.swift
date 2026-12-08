@@ -20,7 +20,6 @@ public struct AppBskyFeedGetFeedGenerators {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let feeds: [AppBskyFeedDefs.GeneratorView]
 
-        @inlinable
         public init(
             feeds: [AppBskyFeedDefs.GeneratorView]
         ) {
@@ -62,14 +61,12 @@ public struct AppBskyFeedGetFeedGenerators {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case feeds
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .feeds: "feeds"
@@ -80,7 +77,6 @@ public struct AppBskyFeedGetFeedGenerators {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "feeds": .feeds
@@ -91,7 +87,6 @@ public struct AppBskyFeedGetFeedGenerators {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -124,7 +119,6 @@ public struct AppBskyFeedGetFeedGenerators {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

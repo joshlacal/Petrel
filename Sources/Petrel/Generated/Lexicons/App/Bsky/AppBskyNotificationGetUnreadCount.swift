@@ -23,7 +23,6 @@ public struct AppBskyNotificationGetUnreadCount {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let count: Int
 
-        @inlinable
         public init(
             count: Int
         ) {
@@ -65,14 +64,12 @@ public struct AppBskyNotificationGetUnreadCount {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case count
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .count: "count"
@@ -83,7 +80,6 @@ public struct AppBskyNotificationGetUnreadCount {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "count": .count
@@ -94,7 +90,6 @@ public struct AppBskyNotificationGetUnreadCount {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -127,7 +122,6 @@ public struct AppBskyNotificationGetUnreadCount {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

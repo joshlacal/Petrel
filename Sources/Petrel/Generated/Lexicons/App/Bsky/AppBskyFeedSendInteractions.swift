@@ -11,7 +11,6 @@ public struct AppBskyFeedSendInteractions {
         public let feed: ATProtocolURI?
         public let interactions: [AppBskyFeedDefs.Interaction]
 
-        @inlinable
         public init(
             feed: ATProtocolURI? = nil,
             interactions: [AppBskyFeedDefs.Interaction]
@@ -59,7 +58,6 @@ public struct AppBskyFeedSendInteractions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case feed
             case interactions
@@ -67,7 +65,6 @@ public struct AppBskyFeedSendInteractions {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .feed: "feed"
@@ -79,7 +76,6 @@ public struct AppBskyFeedSendInteractions {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "feed": .feed
@@ -91,7 +87,6 @@ public struct AppBskyFeedSendInteractions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -129,7 +124,6 @@ public struct AppBskyFeedSendInteractions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -163,7 +157,6 @@ public struct AppBskyFeedSendInteractions {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-        @inlinable
         public init() {}
 
         public init(from decoder: Decoder) throws {
@@ -203,13 +196,11 @@ public struct AppBskyFeedSendInteractions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case ._petrelDollarType: "$type"
@@ -219,7 +210,6 @@ public struct AppBskyFeedSendInteractions {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "$type": ._petrelDollarType
@@ -229,7 +219,6 @@ public struct AppBskyFeedSendInteractions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -252,7 +241,6 @@ public struct AppBskyFeedSendInteractions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

@@ -31,7 +31,6 @@ public struct ComAtprotoRepoGetRecord {
         public let cid: CIDString?
         public let value: ATProtocolUnknown
 
-        @inlinable
         public init(
             uri: ATProtocolURI,
             cid: CIDString? = nil,
@@ -89,7 +88,6 @@ public struct ComAtprotoRepoGetRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case uri
             case cid
@@ -98,7 +96,6 @@ public struct ComAtprotoRepoGetRecord {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .uri: "uri"
@@ -111,7 +108,6 @@ public struct ComAtprotoRepoGetRecord {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "uri": .uri
@@ -124,7 +120,6 @@ public struct ComAtprotoRepoGetRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -172,7 +167,6 @@ public struct ComAtprotoRepoGetRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

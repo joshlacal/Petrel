@@ -23,7 +23,6 @@ public struct AppBskyGraphList: ATProtocolCodable, ATProtocolValue, _LexiconObje
     /// written back on encode, so re-serializing data never drops them.
     public let extraFields: [String: ATProtoData]
 
-    @inlinable
     public init(
         purpose: AppBskyGraphDefs.ListPurpose,
         name: String,
@@ -133,7 +132,6 @@ public struct AppBskyGraphList: ATProtocolCodable, ATProtocolValue, _LexiconObje
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
     enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
         case purpose
         case name
@@ -146,7 +144,6 @@ public struct AppBskyGraphList: ATProtocolCodable, ATProtocolValue, _LexiconObje
         case _petrelUnknown
 
         @_transparent
-        @usableFromInline
         var staticString: StaticString {
             switch self {
             case .purpose: "purpose"
@@ -163,7 +160,6 @@ public struct AppBskyGraphList: ATProtocolCodable, ATProtocolValue, _LexiconObje
             }
         }
 
-        @inlinable
         static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
             let cmp = UTF8SpanComparator(key)
             switch key.count {
@@ -210,7 +206,6 @@ public struct AppBskyGraphList: ATProtocolCodable, ATProtocolValue, _LexiconObje
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
     public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
         from decoder: inout D,
         hidingTypeTag _: Bool
@@ -290,7 +285,6 @@ public struct AppBskyGraphList: ATProtocolCodable, ATProtocolValue, _LexiconObje
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
     public func _encodeNewCodable(
         to encoder: inout JSONDirectEncoder,
         withTypeTag _: String?
@@ -413,7 +407,6 @@ public struct AppBskyGraphList: ATProtocolCodable, ATProtocolValue, _LexiconObje
 
     /// Whether this value writes the wire field `name` itself. An extra field of the
     /// same name (a malformed value kept from decoding) is written only when it is not.
-    @usableFromInline
     func hasValue(forField name: String) -> Bool {
         switch name {
         case "$type": return true
@@ -472,19 +465,16 @@ public struct AppBskyGraphList: ATProtocolCodable, ATProtocolValue, _LexiconObje
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case comAtprotoLabelDefsSelfLabels
             case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "com.atproto.label.defs#selfLabels": .comAtprotoLabelDefsSelfLabels
@@ -494,7 +484,6 @@ public struct AppBskyGraphList: ATProtocolCodable, ATProtocolValue, _LexiconObje
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> AppBskyGraphListLabelsUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -516,7 +505,6 @@ public struct AppBskyGraphList: ATProtocolCodable, ATProtocolValue, _LexiconObje
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .comAtprotoLabelDefsSelfLabels(value):

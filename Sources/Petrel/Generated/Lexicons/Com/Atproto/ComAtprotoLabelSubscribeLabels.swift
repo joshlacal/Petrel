@@ -15,9 +15,8 @@ public struct ComAtprotoLabelSubscribeLabels {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             seq: Int,
             labels: [ComAtprotoLabelDefs.Label],
@@ -29,7 +28,6 @@ public struct ComAtprotoLabelSubscribeLabels {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             seq: Int,
             labels: [ComAtprotoLabelDefs.Label],
@@ -87,7 +85,6 @@ public struct ComAtprotoLabelSubscribeLabels {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case seq
             case labels
@@ -95,7 +92,6 @@ public struct ComAtprotoLabelSubscribeLabels {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .seq: "seq"
@@ -107,7 +103,6 @@ public struct ComAtprotoLabelSubscribeLabels {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "seq": .seq
@@ -119,7 +114,6 @@ public struct ComAtprotoLabelSubscribeLabels {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -176,7 +170,6 @@ public struct ComAtprotoLabelSubscribeLabels {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -245,9 +238,8 @@ public struct ComAtprotoLabelSubscribeLabels {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             name: String,
             message: String? = nil,
@@ -259,7 +251,6 @@ public struct ComAtprotoLabelSubscribeLabels {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             name: String,
             message: String?,
@@ -327,7 +318,6 @@ public struct ComAtprotoLabelSubscribeLabels {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case name
             case message
@@ -335,7 +325,6 @@ public struct ComAtprotoLabelSubscribeLabels {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .name: "name"
@@ -347,7 +336,6 @@ public struct ComAtprotoLabelSubscribeLabels {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "name": .name
@@ -359,7 +347,6 @@ public struct ComAtprotoLabelSubscribeLabels {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -411,7 +398,6 @@ public struct ComAtprotoLabelSubscribeLabels {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -476,7 +462,6 @@ public struct ComAtprotoLabelSubscribeLabels {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "name": return true
@@ -552,7 +537,6 @@ public struct ComAtprotoLabelSubscribeLabels {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case labels
 
@@ -562,12 +546,10 @@ public struct ComAtprotoLabelSubscribeLabels {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "com.atproto.label.subscribeLabels#labels": .labels
@@ -580,7 +562,6 @@ public struct ComAtprotoLabelSubscribeLabels {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Message {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -604,7 +585,6 @@ public struct ComAtprotoLabelSubscribeLabels {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .labels(value):

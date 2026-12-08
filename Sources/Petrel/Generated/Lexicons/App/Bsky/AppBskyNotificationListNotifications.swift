@@ -17,7 +17,7 @@ public struct AppBskyNotificationListNotifications {
         public let reason: String
         public let reasonSubject: ATProtocolURI?
         public let record: ATProtocolUnknown
-        @usableFromInline let _starterPack: IndirectBox<AppBskyGraphDefs.StarterPackViewBasic>?
+        let _starterPack: IndirectBox<AppBskyGraphDefs.StarterPackViewBasic>?
         /// The starter pack associated with this notification. Present when the notification is for a follow originating from a starter pack.
         public var starterPack: AppBskyGraphDefs.StarterPackViewBasic? {
             _starterPack?.value
@@ -29,9 +29,8 @@ public struct AppBskyNotificationListNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             uri: ATProtocolURI,
             cid: CIDString,
@@ -59,7 +58,6 @@ public struct AppBskyNotificationListNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             uri: ATProtocolURI,
             cid: CIDString,
@@ -177,7 +175,6 @@ public struct AppBskyNotificationListNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case uri
             case cid
@@ -193,7 +190,6 @@ public struct AppBskyNotificationListNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .uri: "uri"
@@ -213,7 +209,6 @@ public struct AppBskyNotificationListNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -259,7 +254,6 @@ public struct AppBskyNotificationListNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -379,7 +373,6 @@ public struct AppBskyNotificationListNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -516,7 +509,6 @@ public struct AppBskyNotificationListNotifications {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "uri": return true
@@ -577,7 +569,6 @@ public struct AppBskyNotificationListNotifications {
         public let priority: Bool?
         public let seenAt: ATProtocolDate?
 
-        @inlinable
         public init(
             cursor: String? = nil,
             notifications: [Notification],
@@ -655,7 +646,6 @@ public struct AppBskyNotificationListNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case notifications
@@ -665,7 +655,6 @@ public struct AppBskyNotificationListNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .cursor: "cursor"
@@ -679,7 +668,6 @@ public struct AppBskyNotificationListNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -711,7 +699,6 @@ public struct AppBskyNotificationListNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -757,7 +744,6 @@ public struct AppBskyNotificationListNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

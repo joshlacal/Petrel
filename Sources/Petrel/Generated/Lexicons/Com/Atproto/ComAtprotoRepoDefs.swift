@@ -14,9 +14,8 @@ public struct ComAtprotoRepoDefs {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             cid: CIDString,
             rev: TID,
@@ -28,7 +27,6 @@ public struct ComAtprotoRepoDefs {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             cid: CIDString,
             rev: TID,
@@ -86,7 +84,6 @@ public struct ComAtprotoRepoDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cid
             case rev
@@ -94,7 +91,6 @@ public struct ComAtprotoRepoDefs {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .cid: "cid"
@@ -106,7 +102,6 @@ public struct ComAtprotoRepoDefs {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "cid": .cid
@@ -118,7 +113,6 @@ public struct ComAtprotoRepoDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -175,7 +169,6 @@ public struct ComAtprotoRepoDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

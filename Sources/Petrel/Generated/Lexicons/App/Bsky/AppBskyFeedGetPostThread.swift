@@ -27,7 +27,6 @@ public struct AppBskyFeedGetPostThread {
         public let thread: OutputThreadUnion
         public let threadgate: AppBskyFeedDefs.ThreadgateView?
 
-        @inlinable
         public init(
             thread: OutputThreadUnion,
             threadgate: AppBskyFeedDefs.ThreadgateView? = nil
@@ -81,7 +80,6 @@ public struct AppBskyFeedGetPostThread {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case thread
             case threadgate
@@ -89,7 +87,6 @@ public struct AppBskyFeedGetPostThread {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .thread: "thread"
@@ -101,7 +98,6 @@ public struct AppBskyFeedGetPostThread {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "thread": .thread
@@ -113,7 +109,6 @@ public struct AppBskyFeedGetPostThread {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -151,7 +146,6 @@ public struct AppBskyFeedGetPostThread {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -248,7 +242,6 @@ public struct AppBskyFeedGetPostThread {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case appBskyFeedDefsThreadViewPost
             case appBskyFeedDefsNotFoundPost
@@ -257,12 +250,10 @@ public struct AppBskyFeedGetPostThread {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "app.bsky.feed.defs#threadViewPost": .appBskyFeedDefsThreadViewPost
@@ -274,7 +265,6 @@ public struct AppBskyFeedGetPostThread {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputThreadUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -304,7 +294,6 @@ public struct AppBskyFeedGetPostThread {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .appBskyFeedDefsThreadViewPost(value):

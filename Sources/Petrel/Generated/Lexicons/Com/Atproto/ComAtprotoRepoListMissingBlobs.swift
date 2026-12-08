@@ -15,9 +15,8 @@ public struct ComAtprotoRepoListMissingBlobs {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             cid: CIDString,
             recordUri: ATProtocolURI,
@@ -29,7 +28,6 @@ public struct ComAtprotoRepoListMissingBlobs {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             cid: CIDString,
             recordUri: ATProtocolURI,
@@ -87,7 +85,6 @@ public struct ComAtprotoRepoListMissingBlobs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cid
             case recordUri
@@ -95,7 +92,6 @@ public struct ComAtprotoRepoListMissingBlobs {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .cid: "cid"
@@ -107,7 +103,6 @@ public struct ComAtprotoRepoListMissingBlobs {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "cid": .cid
@@ -119,7 +114,6 @@ public struct ComAtprotoRepoListMissingBlobs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -176,7 +170,6 @@ public struct ComAtprotoRepoListMissingBlobs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -254,7 +247,6 @@ public struct ComAtprotoRepoListMissingBlobs {
         public let cursor: String?
         public let blobs: [RecordBlob]
 
-        @inlinable
         public init(
             cursor: String? = nil,
             blobs: [RecordBlob]
@@ -308,7 +300,6 @@ public struct ComAtprotoRepoListMissingBlobs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case blobs
@@ -316,7 +307,6 @@ public struct ComAtprotoRepoListMissingBlobs {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .cursor: "cursor"
@@ -328,7 +318,6 @@ public struct ComAtprotoRepoListMissingBlobs {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "cursor": .cursor
@@ -340,7 +329,6 @@ public struct ComAtprotoRepoListMissingBlobs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -378,7 +366,6 @@ public struct ComAtprotoRepoListMissingBlobs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

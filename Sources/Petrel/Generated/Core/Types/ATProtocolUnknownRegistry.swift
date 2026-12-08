@@ -4600,7 +4600,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
+    @usableFromInline
     static func matchCoreTypeID(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "app.bsky.feed.post":
@@ -4633,7 +4633,6 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
     static func _matchCoreTypeIDSlow(_ span: UTF8Span) -> CoreTypeID? {
         guard let range = coreDispatchPrefixRange(span.span) else {
             return nil
@@ -5891,7 +5890,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
+    @usableFromInline
     static func isPureEligibleCoreType(_ id: CoreTypeID) -> Bool {
         switch id {
         case .t126:
@@ -5918,7 +5917,6 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
     static func _isPureEligibleCoreTypeSlow(_ id: CoreTypeID) -> Bool {
         switch id {
         case .t0:
@@ -6789,7 +6787,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
+    @usableFromInline
     static func decodeCoreNewCodable<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -6802,7 +6800,6 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @inline(never)
-    @usableFromInline
     static func _decodeCoreNewCodableSlow<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D

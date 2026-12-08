@@ -30,7 +30,6 @@ public struct ComAtprotoLabelQueryLabels {
         public let cursor: String?
         public let labels: [ComAtprotoLabelDefs.Label]
 
-        @inlinable
         public init(
             cursor: String? = nil,
             labels: [ComAtprotoLabelDefs.Label]
@@ -84,7 +83,6 @@ public struct ComAtprotoLabelQueryLabels {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case labels
@@ -92,7 +90,6 @@ public struct ComAtprotoLabelQueryLabels {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .cursor: "cursor"
@@ -104,7 +101,6 @@ public struct ComAtprotoLabelQueryLabels {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "cursor": .cursor
@@ -116,7 +112,6 @@ public struct ComAtprotoLabelQueryLabels {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -154,7 +149,6 @@ public struct ComAtprotoLabelQueryLabels {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

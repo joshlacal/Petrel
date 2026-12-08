@@ -29,7 +29,6 @@ public struct AppBskyGraphSearchStarterPacksV2 {
         public let hitsTotal: Int?
         public let starterPacks: [AppBskyGraphDefs.StarterPackView]
 
-        @inlinable
         public init(
             cursor: String? = nil,
             hitsTotal: Int? = nil,
@@ -95,7 +94,6 @@ public struct AppBskyGraphSearchStarterPacksV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case hitsTotal
@@ -104,7 +102,6 @@ public struct AppBskyGraphSearchStarterPacksV2 {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .cursor: "cursor"
@@ -117,7 +114,6 @@ public struct AppBskyGraphSearchStarterPacksV2 {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "cursor": .cursor
@@ -130,7 +126,6 @@ public struct AppBskyGraphSearchStarterPacksV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -172,7 +167,6 @@ public struct AppBskyGraphSearchStarterPacksV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

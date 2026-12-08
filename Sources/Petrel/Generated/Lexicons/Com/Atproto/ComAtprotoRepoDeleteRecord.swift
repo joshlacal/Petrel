@@ -19,7 +19,6 @@ public struct ComAtprotoRepoDeleteRecord {
         /// Compare and swap with the previous commit by CID.
         public let swapCommit: CIDString?
 
-        @inlinable
         public init(
             repo: ATIdentifier,
             collection: NSID,
@@ -81,7 +80,6 @@ public struct ComAtprotoRepoDeleteRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case repo
             case collection
@@ -92,7 +90,6 @@ public struct ComAtprotoRepoDeleteRecord {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .repo: "repo"
@@ -107,7 +104,6 @@ public struct ComAtprotoRepoDeleteRecord {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -136,7 +132,6 @@ public struct ComAtprotoRepoDeleteRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -198,7 +193,6 @@ public struct ComAtprotoRepoDeleteRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -250,7 +244,6 @@ public struct ComAtprotoRepoDeleteRecord {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let commit: ComAtprotoRepoDefs.CommitMeta?
 
-        @inlinable
         public init(
             commit: ComAtprotoRepoDefs.CommitMeta? = nil
         ) {
@@ -300,14 +293,12 @@ public struct ComAtprotoRepoDeleteRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case commit
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .commit: "commit"
@@ -318,7 +309,6 @@ public struct ComAtprotoRepoDeleteRecord {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "commit": .commit
@@ -329,7 +319,6 @@ public struct ComAtprotoRepoDeleteRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -357,7 +346,6 @@ public struct ComAtprotoRepoDeleteRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

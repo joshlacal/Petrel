@@ -12,7 +12,7 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
         public static let typeIdentifier = "app.bsky.graph.getStarterPacksWithMembership#starterPackWithMembership"
 
         public let starterPack: AppBskyGraphDefs.StarterPackView
-        @usableFromInline let _listItem: IndirectBox<AppBskyGraphDefs.ListItemView>?
+        let _listItem: IndirectBox<AppBskyGraphDefs.ListItemView>?
         public var listItem: AppBskyGraphDefs.ListItemView? {
             _listItem?.value
         }
@@ -20,9 +20,8 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             starterPack: AppBskyGraphDefs.StarterPackView,
             listItem: AppBskyGraphDefs.ListItemView? = nil,
@@ -34,7 +33,6 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             starterPack: AppBskyGraphDefs.StarterPackView,
             listItem: IndirectBox<AppBskyGraphDefs.ListItemView>?,
@@ -102,7 +100,6 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case starterPack
             case listItem
@@ -110,7 +107,6 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .starterPack: "starterPack"
@@ -122,7 +118,6 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "starterPack": .starterPack
@@ -134,7 +129,6 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -186,7 +180,6 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -251,7 +244,6 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "starterPack": return true
@@ -287,7 +279,6 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
         public let cursor: String?
         public let starterPacksWithMembership: [StarterPackWithMembership]
 
-        @inlinable
         public init(
             cursor: String? = nil,
             starterPacksWithMembership: [StarterPackWithMembership]
@@ -341,7 +332,6 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case starterPacksWithMembership
@@ -349,7 +339,6 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .cursor: "cursor"
@@ -361,7 +350,6 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "cursor": .cursor
@@ -373,7 +361,6 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -411,7 +398,6 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

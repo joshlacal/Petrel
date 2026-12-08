@@ -18,9 +18,8 @@ public struct ComAtprotoRepoApplyWrites {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             collection: NSID,
             rkey: RecordKey? = nil,
@@ -34,7 +33,6 @@ public struct ComAtprotoRepoApplyWrites {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             collection: NSID,
             rkey: RecordKey?,
@@ -106,7 +104,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case collection
             case rkey
@@ -115,7 +112,6 @@ public struct ComAtprotoRepoApplyWrites {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .collection: "collection"
@@ -128,7 +124,6 @@ public struct ComAtprotoRepoApplyWrites {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "collection": .collection
@@ -141,7 +136,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -203,7 +197,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -275,7 +268,6 @@ public struct ComAtprotoRepoApplyWrites {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "collection": return true
@@ -303,9 +295,8 @@ public struct ComAtprotoRepoApplyWrites {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             collection: NSID,
             rkey: RecordKey,
@@ -319,7 +310,6 @@ public struct ComAtprotoRepoApplyWrites {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             collection: NSID,
             rkey: RecordKey,
@@ -381,7 +371,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case collection
             case rkey
@@ -390,7 +379,6 @@ public struct ComAtprotoRepoApplyWrites {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .collection: "collection"
@@ -403,7 +391,6 @@ public struct ComAtprotoRepoApplyWrites {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "collection": .collection
@@ -416,7 +403,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -483,7 +469,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -561,9 +546,8 @@ public struct ComAtprotoRepoApplyWrites {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             collection: NSID,
             rkey: RecordKey,
@@ -575,7 +559,6 @@ public struct ComAtprotoRepoApplyWrites {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             collection: NSID,
             rkey: RecordKey,
@@ -633,7 +616,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case collection
             case rkey
@@ -641,7 +623,6 @@ public struct ComAtprotoRepoApplyWrites {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .collection: "collection"
@@ -653,7 +634,6 @@ public struct ComAtprotoRepoApplyWrites {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "collection": .collection
@@ -665,7 +645,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -722,7 +701,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -792,9 +770,8 @@ public struct ComAtprotoRepoApplyWrites {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             uri: ATProtocolURI,
             cid: CIDString,
@@ -808,7 +785,6 @@ public struct ComAtprotoRepoApplyWrites {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             uri: ATProtocolURI,
             cid: CIDString,
@@ -880,7 +856,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case uri
             case cid
@@ -889,7 +864,6 @@ public struct ComAtprotoRepoApplyWrites {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .uri: "uri"
@@ -902,7 +876,6 @@ public struct ComAtprotoRepoApplyWrites {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "uri": .uri
@@ -915,7 +888,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -977,7 +949,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -1049,7 +1020,6 @@ public struct ComAtprotoRepoApplyWrites {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "uri": return true
@@ -1076,9 +1046,8 @@ public struct ComAtprotoRepoApplyWrites {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             uri: ATProtocolURI,
             cid: CIDString,
@@ -1092,7 +1061,6 @@ public struct ComAtprotoRepoApplyWrites {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             uri: ATProtocolURI,
             cid: CIDString,
@@ -1164,7 +1132,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case uri
             case cid
@@ -1173,7 +1140,6 @@ public struct ComAtprotoRepoApplyWrites {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .uri: "uri"
@@ -1186,7 +1152,6 @@ public struct ComAtprotoRepoApplyWrites {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "uri": .uri
@@ -1199,7 +1164,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -1261,7 +1225,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -1333,7 +1296,6 @@ public struct ComAtprotoRepoApplyWrites {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "uri": return true
@@ -1357,9 +1319,8 @@ public struct ComAtprotoRepoApplyWrites {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             extraFields: [String: ATProtoData] = [:]
         ) {
@@ -1367,7 +1328,6 @@ public struct ComAtprotoRepoApplyWrites {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             extraFields: [String: ATProtoData],
             _wireTypeTag: String?
@@ -1417,13 +1377,11 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case ._petrelDollarType: "$type"
@@ -1433,7 +1391,6 @@ public struct ComAtprotoRepoApplyWrites {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "$type": ._petrelDollarType
@@ -1443,7 +1400,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -1480,7 +1436,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -1534,7 +1489,6 @@ public struct ComAtprotoRepoApplyWrites {
         /// If provided, the entire operation will fail if the current repo commit CID does not match this value. Used to prevent conflicting repo mutations.
         public let swapCommit: CIDString?
 
-        @inlinable
         public init(
             repo: ATIdentifier,
             validate: Bool? = nil,
@@ -1592,7 +1546,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case repo
             case validate
@@ -1602,7 +1555,6 @@ public struct ComAtprotoRepoApplyWrites {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .repo: "repo"
@@ -1616,7 +1568,6 @@ public struct ComAtprotoRepoApplyWrites {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -1652,7 +1603,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -1704,7 +1654,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -1753,7 +1702,6 @@ public struct ComAtprotoRepoApplyWrites {
         public let commit: ComAtprotoRepoDefs.CommitMeta?
         public let results: [OutputResultsUnion]?
 
-        @inlinable
         public init(
             commit: ComAtprotoRepoDefs.CommitMeta? = nil,
             results: [OutputResultsUnion]? = nil
@@ -1815,7 +1763,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case commit
             case results
@@ -1823,7 +1770,6 @@ public struct ComAtprotoRepoApplyWrites {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .commit: "commit"
@@ -1835,7 +1781,6 @@ public struct ComAtprotoRepoApplyWrites {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "commit": .commit
@@ -1847,7 +1792,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -1879,7 +1823,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -1979,7 +1922,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case comAtprotoRepoApplyWritesCreate
             case comAtprotoRepoApplyWritesUpdate
@@ -1988,12 +1930,10 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "com.atproto.repo.applyWrites#create": .comAtprotoRepoApplyWritesCreate
@@ -2005,7 +1945,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> InputWritesUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -2038,7 +1977,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .comAtprotoRepoApplyWritesCreate(value):
@@ -2165,7 +2103,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case comAtprotoRepoApplyWritesCreateResult
             case comAtprotoRepoApplyWritesUpdateResult
@@ -2174,12 +2111,10 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "com.atproto.repo.applyWrites#createResult": .comAtprotoRepoApplyWritesCreateResult
@@ -2191,7 +2126,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputResultsUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -2224,7 +2158,6 @@ public struct ComAtprotoRepoApplyWrites {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .comAtprotoRepoApplyWritesCreateResult(value):

@@ -31,7 +31,6 @@ public struct AppBskyGraphGetFollowers {
         public let cursor: String?
         public let followers: [AppBskyActorDefs.ProfileView]
 
-        @inlinable
         public init(
             subject: AppBskyActorDefs.ProfileView,
             cursor: String? = nil,
@@ -89,7 +88,6 @@ public struct AppBskyGraphGetFollowers {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case subject
             case cursor
@@ -98,7 +96,6 @@ public struct AppBskyGraphGetFollowers {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .subject: "subject"
@@ -111,7 +108,6 @@ public struct AppBskyGraphGetFollowers {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "subject": .subject
@@ -124,7 +120,6 @@ public struct AppBskyGraphGetFollowers {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -172,7 +167,6 @@ public struct AppBskyGraphGetFollowers {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

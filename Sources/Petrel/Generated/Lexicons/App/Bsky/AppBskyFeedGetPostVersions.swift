@@ -22,7 +22,6 @@ public struct AppBskyFeedGetPostVersions {
         /// Versions of the post, newest first. Includes the current version, so an unedited post has a single entry. Each view describes the version at its CID: counts and viewer state are scoped to that CID, editedAt is when that version was indexed (absent on the original), and indexedAt is the original post's.
         public let versions: [AppBskyFeedDefs.PostView]
 
-        @inlinable
         public init(
             uri: ATProtocolURI,
             versions: [AppBskyFeedDefs.PostView]
@@ -68,7 +67,6 @@ public struct AppBskyFeedGetPostVersions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case uri
             case versions
@@ -76,7 +74,6 @@ public struct AppBskyFeedGetPostVersions {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .uri: "uri"
@@ -88,7 +85,6 @@ public struct AppBskyFeedGetPostVersions {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "uri": .uri
@@ -100,7 +96,6 @@ public struct AppBskyFeedGetPostVersions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -143,7 +138,6 @@ public struct AppBskyFeedGetPostVersions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

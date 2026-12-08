@@ -12,9 +12,8 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
     /// Wire fields this Lexicon revision does not declare. They are kept on decode and
     /// written back on encode, so re-serializing data never drops them.
     public let extraFields: [String: ATProtoData]
-    @usableFromInline let wireTypeTag: String?
+    let wireTypeTag: String?
 
-    @inlinable
     public init(
         items: [AppBskyEmbedGalleryItemsUnion],
         extraFields: [String: ATProtoData] = [:]
@@ -24,7 +23,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
         wireTypeTag = nil
     }
 
-    @inlinable
     init(
         items: [AppBskyEmbedGalleryItemsUnion],
         extraFields: [String: ATProtoData],
@@ -78,14 +76,12 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
     enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
         case items
         case _petrelDollarType
         case _petrelUnknown
 
         @_transparent
-        @usableFromInline
         var staticString: StaticString {
             switch self {
             case .items: "items"
@@ -96,7 +92,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
             }
         }
 
-        @inlinable
         static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
             switch UTF8SpanComparator(key) {
             case "items": .items
@@ -107,7 +102,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
     public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
         from decoder: inout D,
         hidingTypeTag: Bool
@@ -154,7 +148,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
     public func _encodeNewCodable(
         to encoder: inout JSONDirectEncoder,
         withTypeTag typeTag: String?
@@ -216,9 +209,8 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             image: Blob,
             alt: String,
@@ -232,7 +224,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             image: Blob,
             alt: String,
@@ -294,7 +285,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case image
             case alt
@@ -303,7 +293,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .image: "image"
@@ -316,7 +305,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "image": .image
@@ -329,7 +317,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -396,7 +383,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -472,9 +458,8 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             items: [ViewItemsUnion],
             extraFields: [String: ATProtoData] = [:]
@@ -484,7 +469,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             items: [ViewItemsUnion],
             extraFields: [String: ATProtoData],
@@ -538,14 +522,12 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case items
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .items: "items"
@@ -556,7 +538,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "items": .items
@@ -567,7 +548,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -614,7 +594,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -680,9 +659,8 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             thumbnail: URI,
             fullsize: URI,
@@ -698,7 +676,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             thumbnail: URI,
             fullsize: URI,
@@ -764,7 +741,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case thumbnail
             case fullsize
@@ -774,7 +750,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .thumbnail: "thumbnail"
@@ -788,7 +763,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -824,7 +798,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -901,7 +874,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -1011,19 +983,16 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case appBskyEmbedGalleryImage
             case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "app.bsky.embed.gallery#image": .appBskyEmbedGalleryImage
@@ -1033,7 +1002,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> AppBskyEmbedGalleryItemsUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -1055,7 +1023,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .appBskyEmbedGalleryImage(value):
@@ -1143,19 +1110,16 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case appBskyEmbedGalleryViewImage
             case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "app.bsky.embed.gallery#viewImage": .appBskyEmbedGalleryViewImage
@@ -1165,7 +1129,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ViewItemsUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -1187,7 +1150,6 @@ public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconO
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .appBskyEmbedGalleryViewImage(value):

@@ -23,7 +23,6 @@ public struct AppBskyNotificationPutPreferencesV2 {
         public let unverified: AppBskyNotificationDefs.Preference?
         public let verified: AppBskyNotificationDefs.Preference?
 
-        @inlinable
         public init(
             chat: AppBskyNotificationDefs.ChatPreference? = nil,
             follow: AppBskyNotificationDefs.FilterablePreference? = nil,
@@ -139,7 +138,6 @@ public struct AppBskyNotificationPutPreferencesV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case chat
             case follow
@@ -158,7 +156,6 @@ public struct AppBskyNotificationPutPreferencesV2 {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .chat: "chat"
@@ -181,7 +178,6 @@ public struct AppBskyNotificationPutPreferencesV2 {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -246,7 +242,6 @@ public struct AppBskyNotificationPutPreferencesV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -322,7 +317,6 @@ public struct AppBskyNotificationPutPreferencesV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -450,7 +444,6 @@ public struct AppBskyNotificationPutPreferencesV2 {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let preferences: AppBskyNotificationDefs.Preferences
 
-        @inlinable
         public init(
             preferences: AppBskyNotificationDefs.Preferences
         ) {
@@ -492,14 +485,12 @@ public struct AppBskyNotificationPutPreferencesV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case preferences
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .preferences: "preferences"
@@ -510,7 +501,6 @@ public struct AppBskyNotificationPutPreferencesV2 {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "preferences": .preferences
@@ -521,7 +511,6 @@ public struct AppBskyNotificationPutPreferencesV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -554,7 +543,6 @@ public struct AppBskyNotificationPutPreferencesV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

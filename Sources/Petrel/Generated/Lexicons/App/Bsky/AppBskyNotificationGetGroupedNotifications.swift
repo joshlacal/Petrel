@@ -19,9 +19,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             id: String,
             isRead: Bool,
@@ -39,7 +38,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             id: String,
             isRead: Bool,
@@ -109,7 +107,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case id
             case isRead
@@ -120,7 +117,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .id: "id"
@@ -135,7 +131,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -172,7 +167,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -259,7 +253,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -353,9 +346,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             post: ATProtocolURI,
             items: [LikeItem],
@@ -367,7 +359,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             post: ATProtocolURI,
             items: [LikeItem],
@@ -425,7 +416,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case items
@@ -433,7 +423,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .post: "post"
@@ -445,7 +434,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "post": .post
@@ -457,7 +445,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -514,7 +501,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -583,9 +569,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actor: DID,
             extraFields: [String: ATProtoData] = [:]
@@ -595,7 +580,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actor: DID,
             extraFields: [String: ATProtoData],
@@ -649,14 +633,12 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actor: "actor"
@@ -667,7 +649,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
@@ -678,7 +659,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -725,7 +705,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -787,9 +766,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actor: DID,
             items: [MultiPostLikeItem],
@@ -801,7 +779,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actor: DID,
             items: [MultiPostLikeItem],
@@ -859,7 +836,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case items
@@ -867,7 +843,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actor: "actor"
@@ -879,7 +854,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
@@ -891,7 +865,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -948,7 +921,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -1017,9 +989,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             post: ATProtocolURI,
             extraFields: [String: ATProtoData] = [:]
@@ -1029,7 +1000,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             post: ATProtocolURI,
             extraFields: [String: ATProtoData],
@@ -1083,14 +1053,12 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .post: "post"
@@ -1101,7 +1069,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "post": .post
@@ -1112,7 +1079,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -1159,7 +1125,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -1221,9 +1186,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actor: DID,
             items: [MultiPostRepostItem],
@@ -1235,7 +1199,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actor: DID,
             items: [MultiPostRepostItem],
@@ -1293,7 +1256,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case items
@@ -1301,7 +1263,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actor: "actor"
@@ -1313,7 +1274,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
@@ -1325,7 +1285,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -1382,7 +1341,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -1451,9 +1409,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             post: ATProtocolURI,
             extraFields: [String: ATProtoData] = [:]
@@ -1463,7 +1420,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             post: ATProtocolURI,
             extraFields: [String: ATProtoData],
@@ -1517,14 +1473,12 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .post: "post"
@@ -1535,7 +1489,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "post": .post
@@ -1546,7 +1499,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -1593,7 +1545,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -1655,9 +1606,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actor: DID,
             items: [MultiPostLikeViaRepostItem],
@@ -1669,7 +1619,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actor: DID,
             items: [MultiPostLikeViaRepostItem],
@@ -1727,7 +1676,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case items
@@ -1735,7 +1683,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actor: "actor"
@@ -1747,7 +1694,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
@@ -1759,7 +1705,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -1816,7 +1761,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -1886,9 +1830,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             post: ATProtocolURI,
             viaRepost: ATProtocolURI,
@@ -1900,7 +1843,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             post: ATProtocolURI,
             viaRepost: ATProtocolURI,
@@ -1958,7 +1900,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case viaRepost
@@ -1966,7 +1907,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .post: "post"
@@ -1978,7 +1918,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "post": .post
@@ -1990,7 +1929,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -2047,7 +1985,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -2117,9 +2054,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actor: DID,
             items: [MultiPostRepostViaRepostItem],
@@ -2131,7 +2067,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actor: DID,
             items: [MultiPostRepostViaRepostItem],
@@ -2189,7 +2124,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case items
@@ -2197,7 +2131,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actor: "actor"
@@ -2209,7 +2142,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
@@ -2221,7 +2153,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -2278,7 +2209,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -2348,9 +2278,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             post: ATProtocolURI,
             viaRepost: ATProtocolURI,
@@ -2362,7 +2291,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             post: ATProtocolURI,
             viaRepost: ATProtocolURI,
@@ -2420,7 +2348,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case viaRepost
@@ -2428,7 +2355,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .post: "post"
@@ -2440,7 +2366,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "post": .post
@@ -2452,7 +2377,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -2509,7 +2433,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -2579,9 +2502,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             post: ATProtocolURI,
             items: [RepostItem],
@@ -2593,7 +2515,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             post: ATProtocolURI,
             items: [RepostItem],
@@ -2651,7 +2572,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case items
@@ -2659,7 +2579,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .post: "post"
@@ -2671,7 +2590,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "post": .post
@@ -2683,7 +2601,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -2740,7 +2657,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -2809,9 +2725,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actor: DID,
             extraFields: [String: ATProtoData] = [:]
@@ -2821,7 +2736,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actor: DID,
             extraFields: [String: ATProtoData],
@@ -2875,14 +2789,12 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actor: "actor"
@@ -2893,7 +2805,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
@@ -2904,7 +2815,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -2951,7 +2861,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -3014,9 +2923,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             post: ATProtocolURI,
             viaRepost: ATProtocolURI,
@@ -3030,7 +2938,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             post: ATProtocolURI,
             viaRepost: ATProtocolURI,
@@ -3092,7 +2999,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case viaRepost
@@ -3101,7 +3007,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .post: "post"
@@ -3114,7 +3019,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "post": .post
@@ -3127,7 +3031,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -3194,7 +3097,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -3271,9 +3173,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actor: DID,
             extraFields: [String: ATProtoData] = [:]
@@ -3283,7 +3184,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actor: DID,
             extraFields: [String: ATProtoData],
@@ -3337,14 +3237,12 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actor: "actor"
@@ -3355,7 +3253,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
@@ -3366,7 +3263,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -3413,7 +3309,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -3476,9 +3371,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             post: ATProtocolURI,
             viaRepost: ATProtocolURI,
@@ -3492,7 +3386,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             post: ATProtocolURI,
             viaRepost: ATProtocolURI,
@@ -3554,7 +3447,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case viaRepost
@@ -3563,7 +3455,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .post: "post"
@@ -3576,7 +3467,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "post": .post
@@ -3589,7 +3479,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -3656,7 +3545,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -3733,9 +3621,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actor: DID,
             extraFields: [String: ATProtoData] = [:]
@@ -3745,7 +3632,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actor: DID,
             extraFields: [String: ATProtoData],
@@ -3799,14 +3685,12 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actor: "actor"
@@ -3817,7 +3701,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
@@ -3828,7 +3711,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -3875,7 +3757,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -3936,9 +3817,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             items: [FollowItem],
             extraFields: [String: ATProtoData] = [:]
@@ -3948,7 +3828,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             items: [FollowItem],
             extraFields: [String: ATProtoData],
@@ -4002,14 +3881,12 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case items
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .items: "items"
@@ -4020,7 +3897,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "items": .items
@@ -4031,7 +3907,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -4078,7 +3953,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -4140,9 +4014,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actor: DID,
             starterPack: ATProtocolURI? = nil,
@@ -4154,7 +4027,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actor: DID,
             starterPack: ATProtocolURI?,
@@ -4222,7 +4094,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case starterPack
@@ -4230,7 +4101,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actor: "actor"
@@ -4242,7 +4112,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
@@ -4254,7 +4123,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -4306,7 +4174,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -4371,7 +4238,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "actor": return true
@@ -4395,9 +4261,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             items: [SubscribedPostItem],
             extraFields: [String: ATProtoData] = [:]
@@ -4407,7 +4272,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             items: [SubscribedPostItem],
             extraFields: [String: ATProtoData],
@@ -4461,14 +4325,12 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case items
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .items: "items"
@@ -4479,7 +4341,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "items": .items
@@ -4490,7 +4351,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -4537,7 +4397,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -4601,9 +4460,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actor: DID,
             post: ATProtocolURI,
@@ -4617,7 +4475,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actor: DID,
             post: ATProtocolURI,
@@ -4689,7 +4546,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case post
@@ -4698,7 +4554,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actor: "actor"
@@ -4711,7 +4566,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
@@ -4724,7 +4578,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -4786,7 +4639,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -4858,7 +4710,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "actor": return true
@@ -4885,9 +4736,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             generator: ATProtocolURI,
             items: [GeneratorLikeItem],
@@ -4899,7 +4749,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             generator: ATProtocolURI,
             items: [GeneratorLikeItem],
@@ -4957,7 +4806,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case generator
             case items
@@ -4965,7 +4813,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .generator: "generator"
@@ -4977,7 +4824,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "generator": .generator
@@ -4989,7 +4835,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -5046,7 +4891,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -5115,9 +4959,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actor: DID,
             extraFields: [String: ATProtoData] = [:]
@@ -5127,7 +4970,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actor: DID,
             extraFields: [String: ATProtoData],
@@ -5181,14 +5023,12 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actor: "actor"
@@ -5199,7 +5039,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
@@ -5210,7 +5049,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -5257,7 +5095,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -5319,9 +5156,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             post: ATProtocolURI,
             parent: ATProtocolURI,
@@ -5333,7 +5169,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             post: ATProtocolURI,
             parent: ATProtocolURI,
@@ -5391,7 +5226,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case parent
@@ -5399,7 +5233,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .post: "post"
@@ -5411,7 +5244,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "post": .post
@@ -5423,7 +5255,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -5480,7 +5311,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -5550,9 +5380,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             post: ATProtocolURI,
             parent: ATProtocolURI? = nil,
@@ -5564,7 +5393,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             post: ATProtocolURI,
             parent: ATProtocolURI?,
@@ -5632,7 +5460,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case parent
@@ -5640,7 +5467,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .post: "post"
@@ -5652,7 +5478,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "post": .post
@@ -5664,7 +5489,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -5716,7 +5540,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -5781,7 +5604,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "post": return true
@@ -5806,9 +5628,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             post: ATProtocolURI,
             parent: ATProtocolURI? = nil,
@@ -5820,7 +5641,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             post: ATProtocolURI,
             parent: ATProtocolURI?,
@@ -5888,7 +5708,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case post
             case parent
@@ -5896,7 +5715,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .post: "post"
@@ -5908,7 +5726,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "post": .post
@@ -5920,7 +5737,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -5972,7 +5788,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -6037,7 +5852,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "post": return true
@@ -6062,9 +5876,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actor: DID,
             starterPack: ATProtocolURI? = nil,
@@ -6076,7 +5889,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actor: DID,
             starterPack: ATProtocolURI?,
@@ -6144,7 +5956,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case starterPack
@@ -6152,7 +5963,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actor: "actor"
@@ -6164,7 +5974,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
@@ -6176,7 +5985,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -6228,7 +6036,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -6293,7 +6100,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "actor": return true
@@ -6317,9 +6123,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actor: DID,
             extraFields: [String: ATProtoData] = [:]
@@ -6329,7 +6134,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actor: DID,
             extraFields: [String: ATProtoData],
@@ -6383,14 +6187,12 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actor: "actor"
@@ -6401,7 +6203,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
@@ -6412,7 +6213,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -6459,7 +6259,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -6520,9 +6319,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actor: DID,
             extraFields: [String: ATProtoData] = [:]
@@ -6532,7 +6330,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actor: DID,
             extraFields: [String: ATProtoData],
@@ -6586,14 +6383,12 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actor: "actor"
@@ -6604,7 +6399,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
@@ -6615,7 +6409,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -6662,7 +6455,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -6724,9 +6516,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actor: DID,
             starterPack: ATProtocolURI,
@@ -6738,7 +6529,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actor: DID,
             starterPack: ATProtocolURI,
@@ -6796,7 +6586,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case starterPack
@@ -6804,7 +6593,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actor: "actor"
@@ -6816,7 +6604,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
@@ -6828,7 +6615,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -6885,7 +6671,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -6954,9 +6739,8 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actor: DID,
             extraFields: [String: ATProtoData] = [:]
@@ -6966,7 +6750,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actor: DID,
             extraFields: [String: ATProtoData],
@@ -7020,14 +6803,12 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actor: "actor"
@@ -7038,7 +6819,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
@@ -7049,7 +6829,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -7096,7 +6875,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -7173,7 +6951,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         /// Reusable views referenced by notifications. Views shared across notifications appear once to avoid duplication. Each group contributes only its first 10 of each related view to this array. Ex: for a group containing likes in a post, we might have a large number of likeItem (e.g., 50) in a group, but only the profile views for the newest 10 items will be included here.
         public let relatedViews: [OutputRelatedViewsUnion]?
 
-        @inlinable
         public init(
             cursor: String? = nil,
             groups: [Group],
@@ -7251,7 +7028,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case groups
@@ -7261,7 +7037,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .cursor: "cursor"
@@ -7275,7 +7050,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -7303,7 +7077,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -7349,7 +7122,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -7481,7 +7253,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case appBskyActorDefsProfileViewBasic
             case appBskyFeedDefsBlockedPost
@@ -7493,12 +7264,10 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)
                 switch buffer.count {
@@ -7538,7 +7307,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputRelatedViewsUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -7580,7 +7348,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .appBskyActorDefsProfileViewBasic(value):
@@ -7923,7 +7690,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case appBskyNotificationGetGroupedNotificationsLikeGroup
             case appBskyNotificationGetGroupedNotificationsMultiPostLikeGroup
@@ -7948,12 +7714,10 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)
                 switch buffer.count {
@@ -8022,7 +7786,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> GroupKindUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -8116,7 +7879,6 @@ public struct AppBskyNotificationGetGroupedNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .appBskyNotificationGetGroupedNotificationsLikeGroup(value):

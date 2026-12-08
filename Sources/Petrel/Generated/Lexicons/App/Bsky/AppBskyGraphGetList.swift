@@ -28,7 +28,6 @@ public struct AppBskyGraphGetList {
         public let list: AppBskyGraphDefs.ListView
         public let items: [AppBskyGraphDefs.ListItemView]
 
-        @inlinable
         public init(
             cursor: String? = nil,
             list: AppBskyGraphDefs.ListView,
@@ -86,7 +85,6 @@ public struct AppBskyGraphGetList {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case list
@@ -95,7 +93,6 @@ public struct AppBskyGraphGetList {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .cursor: "cursor"
@@ -108,7 +105,6 @@ public struct AppBskyGraphGetList {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "cursor": .cursor
@@ -121,7 +117,6 @@ public struct AppBskyGraphGetList {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -169,7 +164,6 @@ public struct AppBskyGraphGetList {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

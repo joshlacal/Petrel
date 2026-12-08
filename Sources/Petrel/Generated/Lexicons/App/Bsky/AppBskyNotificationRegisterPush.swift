@@ -15,7 +15,6 @@ public struct AppBskyNotificationRegisterPush {
         /// Set to true when the actor is age restricted
         public let ageRestricted: Bool?
 
-        @inlinable
         public init(
             serviceDid: DID,
             token: String,
@@ -75,7 +74,6 @@ public struct AppBskyNotificationRegisterPush {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case serviceDid
             case token
@@ -86,7 +84,6 @@ public struct AppBskyNotificationRegisterPush {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .serviceDid: "serviceDid"
@@ -101,7 +98,6 @@ public struct AppBskyNotificationRegisterPush {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -134,7 +130,6 @@ public struct AppBskyNotificationRegisterPush {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -202,7 +197,6 @@ public struct AppBskyNotificationRegisterPush {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

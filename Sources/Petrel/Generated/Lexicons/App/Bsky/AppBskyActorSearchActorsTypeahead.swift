@@ -26,7 +26,6 @@ public struct AppBskyActorSearchActorsTypeahead {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let actors: [AppBskyActorDefs.ProfileViewBasic]
 
-        @inlinable
         public init(
             actors: [AppBskyActorDefs.ProfileViewBasic]
         ) {
@@ -68,14 +67,12 @@ public struct AppBskyActorSearchActorsTypeahead {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actors
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actors: "actors"
@@ -86,7 +83,6 @@ public struct AppBskyActorSearchActorsTypeahead {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actors": .actors
@@ -97,7 +93,6 @@ public struct AppBskyActorSearchActorsTypeahead {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -130,7 +125,6 @@ public struct AppBskyActorSearchActorsTypeahead {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

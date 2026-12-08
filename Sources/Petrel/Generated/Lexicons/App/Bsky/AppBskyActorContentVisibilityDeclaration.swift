@@ -16,7 +16,6 @@ public struct AppBskyActorContentVisibilityDeclaration: ATProtocolCodable, ATPro
     /// written back on encode, so re-serializing data never drops them.
     public let extraFields: [String: ATProtoData]
 
-    @inlinable
     public init(
         hideFromAlgorithmicRecommendations: Bool,
         extraFields: [String: ATProtoData] = [:]
@@ -65,14 +64,12 @@ public struct AppBskyActorContentVisibilityDeclaration: ATProtocolCodable, ATPro
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
     enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
         case hideFromAlgorithmicRecommendations
         case _petrelDollarType
         case _petrelUnknown
 
         @_transparent
-        @usableFromInline
         var staticString: StaticString {
             switch self {
             case .hideFromAlgorithmicRecommendations: "hideFromAlgorithmicRecommendations"
@@ -83,7 +80,6 @@ public struct AppBskyActorContentVisibilityDeclaration: ATProtocolCodable, ATPro
             }
         }
 
-        @inlinable
         static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
             switch UTF8SpanComparator(key) {
             case "hideFromAlgorithmicRecommendations": .hideFromAlgorithmicRecommendations
@@ -94,7 +90,6 @@ public struct AppBskyActorContentVisibilityDeclaration: ATProtocolCodable, ATPro
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
     public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
         from decoder: inout D,
         hidingTypeTag _: Bool
@@ -137,7 +132,6 @@ public struct AppBskyActorContentVisibilityDeclaration: ATProtocolCodable, ATPro
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
     public func _encodeNewCodable(
         to encoder: inout JSONDirectEncoder,
         withTypeTag _: String?

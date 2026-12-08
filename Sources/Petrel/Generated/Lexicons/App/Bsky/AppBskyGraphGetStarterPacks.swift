@@ -20,7 +20,6 @@ public struct AppBskyGraphGetStarterPacks {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let starterPacks: [AppBskyGraphDefs.StarterPackViewBasic]
 
-        @inlinable
         public init(
             starterPacks: [AppBskyGraphDefs.StarterPackViewBasic]
         ) {
@@ -62,14 +61,12 @@ public struct AppBskyGraphGetStarterPacks {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case starterPacks
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .starterPacks: "starterPacks"
@@ -80,7 +77,6 @@ public struct AppBskyGraphGetStarterPacks {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "starterPacks": .starterPacks
@@ -91,7 +87,6 @@ public struct AppBskyGraphGetStarterPacks {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -124,7 +119,6 @@ public struct AppBskyGraphGetStarterPacks {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

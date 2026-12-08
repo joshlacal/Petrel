@@ -111,7 +111,6 @@ public struct AppBskyFeedSearchPostsV2 {
         /// Query languages detected for CJK, Thai, or Arabic text. Empty or omitted for other scripts.
         public let detectedQueryLanguages: [String]?
 
-        @inlinable
         public init(
             cursor: String? = nil,
             hitsTotal: Int? = nil,
@@ -189,7 +188,6 @@ public struct AppBskyFeedSearchPostsV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case hitsTotal
@@ -199,7 +197,6 @@ public struct AppBskyFeedSearchPostsV2 {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .cursor: "cursor"
@@ -213,7 +210,6 @@ public struct AppBskyFeedSearchPostsV2 {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -245,7 +241,6 @@ public struct AppBskyFeedSearchPostsV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -291,7 +286,6 @@ public struct AppBskyFeedSearchPostsV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

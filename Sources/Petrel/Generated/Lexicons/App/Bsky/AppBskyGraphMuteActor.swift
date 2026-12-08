@@ -14,7 +14,6 @@ public struct AppBskyGraphMuteActor {
         /// Restrict the mute to the account's quote posts. See onlyReposts.
         public let onlyQuoteposts: Bool?
 
-        @inlinable
         public init(
             actor: ATIdentifier,
             onlyReposts: Bool? = nil,
@@ -68,7 +67,6 @@ public struct AppBskyGraphMuteActor {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case onlyReposts
@@ -77,7 +75,6 @@ public struct AppBskyGraphMuteActor {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actor: "actor"
@@ -90,7 +87,6 @@ public struct AppBskyGraphMuteActor {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
@@ -103,7 +99,6 @@ public struct AppBskyGraphMuteActor {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -145,7 +140,6 @@ public struct AppBskyGraphMuteActor {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

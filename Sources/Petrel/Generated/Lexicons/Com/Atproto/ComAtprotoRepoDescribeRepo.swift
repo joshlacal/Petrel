@@ -27,7 +27,6 @@ public struct ComAtprotoRepoDescribeRepo {
         /// Indicates if handle is currently valid (resolves bi-directionally)
         public let handleIsCorrect: Bool
 
-        @inlinable
         public init(
             handle: Handle,
             did: DID,
@@ -85,7 +84,6 @@ public struct ComAtprotoRepoDescribeRepo {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case handle
             case did
@@ -96,7 +94,6 @@ public struct ComAtprotoRepoDescribeRepo {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .handle: "handle"
@@ -111,7 +108,6 @@ public struct ComAtprotoRepoDescribeRepo {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -148,7 +144,6 @@ public struct ComAtprotoRepoDescribeRepo {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -221,7 +216,6 @@ public struct ComAtprotoRepoDescribeRepo {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

@@ -21,7 +21,6 @@ public struct ComAtprotoRepoCreateRecord {
         /// Compare and swap with the previous commit by CID.
         public let swapCommit: CIDString?
 
-        @inlinable
         public init(
             repo: ATIdentifier,
             collection: NSID,
@@ -89,7 +88,6 @@ public struct ComAtprotoRepoCreateRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case repo
             case collection
@@ -101,7 +99,6 @@ public struct ComAtprotoRepoCreateRecord {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .repo: "repo"
@@ -117,7 +114,6 @@ public struct ComAtprotoRepoCreateRecord {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -155,7 +151,6 @@ public struct ComAtprotoRepoCreateRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -221,7 +216,6 @@ public struct ComAtprotoRepoCreateRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -284,7 +278,6 @@ public struct ComAtprotoRepoCreateRecord {
         public let commit: ComAtprotoRepoDefs.CommitMeta?
         public let validationStatus: String?
 
-        @inlinable
         public init(
             uri: ATProtocolURI,
             cid: CIDString,
@@ -354,7 +347,6 @@ public struct ComAtprotoRepoCreateRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case uri
             case cid
@@ -364,7 +356,6 @@ public struct ComAtprotoRepoCreateRecord {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .uri: "uri"
@@ -378,7 +369,6 @@ public struct ComAtprotoRepoCreateRecord {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -410,7 +400,6 @@ public struct ComAtprotoRepoCreateRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -462,7 +451,6 @@ public struct ComAtprotoRepoCreateRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?

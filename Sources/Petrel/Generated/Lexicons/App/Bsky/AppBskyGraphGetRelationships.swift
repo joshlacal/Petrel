@@ -24,7 +24,6 @@ public struct AppBskyGraphGetRelationships {
         public let actor: DID?
         public let relationships: [OutputRelationshipsUnion]
 
-        @inlinable
         public init(
             actor: DID? = nil,
             relationships: [OutputRelationshipsUnion]
@@ -78,7 +77,6 @@ public struct AppBskyGraphGetRelationships {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actor
             case relationships
@@ -86,7 +84,6 @@ public struct AppBskyGraphGetRelationships {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actor: "actor"
@@ -98,7 +95,6 @@ public struct AppBskyGraphGetRelationships {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actor": .actor
@@ -110,7 +106,6 @@ public struct AppBskyGraphGetRelationships {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -148,7 +143,6 @@ public struct AppBskyGraphGetRelationships {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -236,7 +230,6 @@ public struct AppBskyGraphGetRelationships {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case appBskyGraphDefsRelationship
             case appBskyGraphDefsNotFoundActor
@@ -244,12 +237,10 @@ public struct AppBskyGraphGetRelationships {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "app.bsky.graph.defs#relationship": .appBskyGraphDefsRelationship
@@ -260,7 +251,6 @@ public struct AppBskyGraphGetRelationships {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputRelationshipsUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -286,7 +276,6 @@ public struct AppBskyGraphGetRelationships {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .appBskyGraphDefsRelationship(value):

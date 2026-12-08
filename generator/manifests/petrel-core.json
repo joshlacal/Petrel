@@ -12,18 +12,8 @@
   },
   "swift": {
     "output": "Sources/Petrel/Generated",
-    "$comment_inlinable_new_codable": "Controls @inlinable emission on generated NewCodable decode/encode bodies. Accepts 'all', 'tiered', 'none', a boolean, an explicit list of namespace prefixes/globs/NSIDs, or {mode, include, exclude}. Hot namespaces keep cross-module specialization; cold namespaces stay module-local to cut .swiftmodule size and clean Release build time while preserving full JSONCoders/ATProtoClient speed via WMO.",
-    "inlinable_new_codable": [
-      "app.bsky.feed",
-      "app.bsky.actor",
-      "app.bsky.notification",
-      "app.bsky.graph",
-      "app.bsky.embed",
-      "app.bsky.richtext",
-      "app.bsky.labeler",
-      "com.atproto.repo",
-      "com.atproto.label"
-    ],
+    "$comment_inlinable_new_codable": "Controls @inlinable emission on generated NewCodable decode/encode bodies. Accepts 'all', 'tiered', 'none', a boolean, an explicit list of namespace prefixes/globs/NSIDs, or {mode, include, exclude}. Set to 'none' (V4a): JSONDecodable concrete JSONParserDecoder dispatch eliminates cross-module generic metadata overhead via Petrel's own WMO specializations without exporting @inlinable bodies into Petrel.swiftmodule.",
+    "inlinable_new_codable": "none",
     "emit_server_contracts": ["com.atproto.space", "com.atproto.memberspace", "com.atproto.managedspace", "com.atproto.personalspace"],
     "$comment_property_type_overrides": "Lexicon types these DID documents as `unknown`. Petrel ships a hand-written DIDDocument model, so the core package types them with it. Keyed by lexicon id, then `<StructName>.<property>`.",
     "property_type_overrides": {

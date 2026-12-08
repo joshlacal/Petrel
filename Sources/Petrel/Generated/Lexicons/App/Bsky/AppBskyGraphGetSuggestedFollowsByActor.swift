@@ -26,7 +26,6 @@ public struct AppBskyGraphGetSuggestedFollowsByActor {
         /// DEPRECATED: use recIdStr instead.
         public let recId: Int?
 
-        @inlinable
         public init(
             suggestions: [AppBskyActorDefs.ProfileView],
             recIdStr: String? = nil,
@@ -104,7 +103,6 @@ public struct AppBskyGraphGetSuggestedFollowsByActor {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case suggestions
             case recIdStr
@@ -114,7 +112,6 @@ public struct AppBskyGraphGetSuggestedFollowsByActor {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .suggestions: "suggestions"
@@ -128,7 +125,6 @@ public struct AppBskyGraphGetSuggestedFollowsByActor {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -160,7 +156,6 @@ public struct AppBskyGraphGetSuggestedFollowsByActor {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -206,7 +201,6 @@ public struct AppBskyGraphGetSuggestedFollowsByActor {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
