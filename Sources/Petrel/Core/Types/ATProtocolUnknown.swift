@@ -791,7 +791,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
             _: T.Type,
             from decoder: inout D
         ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-            _LexiconTypedRecordBox(try T.decode(from: &decoder))
+            _LexiconTypedRecordBox(try decoder.decode(T.self))
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -801,7 +801,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
             _: T.Type,
             from decoder: inout D
         ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-            _TypedRecordBox(try T.decode(from: &decoder))
+            _TypedRecordBox(try decoder.decode(T.self))
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)

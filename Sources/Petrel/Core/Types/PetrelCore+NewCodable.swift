@@ -14,6 +14,11 @@ public protocol _LexiconObjectNewCodable: PetrelJSONCodable {
         hidingTypeTag: Bool
     ) throws(CodingError.Decoding) -> Self
 
+    static func _decodeNewCodable(
+        from decoder: inout JSONParserDecoder,
+        hidingTypeTag: Bool
+    ) throws(CodingError.Decoding) -> Self
+
     func _encodeNewCodable(
         to encoder: inout JSONDirectEncoder,
         withTypeTag typeTag: String?
@@ -23,8 +28,34 @@ public protocol _LexiconObjectNewCodable: PetrelJSONCodable {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public extension _LexiconObjectNewCodable {
     @inlinable
+    @inline(__always)
+    static func _decodeNewCodable(
+        from decoder: inout JSONParserDecoder,
+        hidingTypeTag: Bool
+    ) throws(CodingError.Decoding) -> Self {
+        try _decodeNewCodableFromGeneric(from: &decoder, hidingTypeTag: hidingTypeTag)
+    }
+
+    @inlinable
+    @inline(__always)
+    internal static func _decodeNewCodableFromGeneric<D: JSONDecoderProtocol & ~Escapable>(
+        from decoder: inout D,
+        hidingTypeTag: Bool
+    ) throws(CodingError.Decoding) -> Self {
+        try _decodeNewCodable(from: &decoder, hidingTypeTag: hidingTypeTag)
+    }
+
+    @inlinable
     static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> Self {
+        try _decodeNewCodable(from: &decoder, hidingTypeTag: false)
+    }
+
+    @inlinable
+    @inline(__always)
+    static func decode(
+        from decoder: inout JSONParserDecoder
     ) throws(CodingError.Decoding) -> Self {
         try _decodeNewCodable(from: &decoder, hidingTypeTag: false)
     }
@@ -35,16 +66,58 @@ public extension _LexiconObjectNewCodable {
     }
 }
 
+/// Zero-overhead adapter routing generic `D: JSONDecoderProtocol` union-member decodes
+/// through `JSONDecoderProtocol.decode(_:)` so `JSONParserDecoder` dispatches to the
+/// concrete `_LexiconObjectNewCodable._decodeNewCodable(from: inout JSONParserDecoder, ...)`
+/// entry point even across overlay module boundaries.
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+@usableFromInline
+internal struct _LexiconUnionMemberAdapter<T: _LexiconObjectNewCodable>: JSONDecodable {
+    @usableFromInline
+    let value: T
+
+    @inlinable
+    @inline(__always)
+    internal init(_ value: T) {
+        self.value = value
+    }
+
+    @inlinable
+    @inline(__always)
+    internal static func decode(
+        from decoder: inout JSONParserDecoder
+    ) throws(CodingError.Decoding) -> Self {
+        Self(try T._decodeNewCodable(from: &decoder, hidingTypeTag: true))
+    }
+
+    @inlinable
+    @inline(__always)
+    internal static func decode<D: JSONDecoderProtocol & ~Escapable>(
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> Self {
+        Self(try T._decodeNewCodable(from: &decoder, hidingTypeTag: true))
+    }
+}
+
 /// Static overload-resolved union member helpers for `NewCodable`.
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public enum _LexiconUnionNewCoding {
+    @inlinable
+    @inline(__always)
+    public static func decodeMember<T: _LexiconObjectNewCodable>(
+        _ type: T.Type,
+        from decoder: inout JSONParserDecoder
+    ) throws(CodingError.Decoding) -> T {
+        try type._decodeNewCodable(from: &decoder, hidingTypeTag: true)
+    }
+
     @inlinable
     @inline(__always)
     public static func decodeMember<T: _LexiconObjectNewCodable, D: JSONDecoderProtocol & ~Escapable>(
         _ type: T.Type,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> T {
-        try type._decodeNewCodable(from: &decoder, hidingTypeTag: true)
+        try decoder.decode(_LexiconUnionMemberAdapter<T>.self).value
     }
 
     @inlinable
@@ -53,7 +126,7 @@ public enum _LexiconUnionNewCoding {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> T {
         _PetrelPureDecodeScope.markImpure()
-        return try type.decode(from: &decoder)
+        return try decoder.decode(type)
     }
 
     @inlinable

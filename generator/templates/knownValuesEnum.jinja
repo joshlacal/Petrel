@@ -26,6 +26,13 @@ public struct {{ enum_name }}: Codable, ATProtocolCodable, ATProtocolValue {
             {% endif %}public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ enum_name }} {
                 {{ enum_name }}(rawValue: try decoder.decode(String.self))
             }
+            {%- if concrete_new_codable_decode %}
+
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> {{ enum_name }} {
+                {{ enum_name }}(rawValue: try decoder.decode(String.self))
+            }
+            {%- endif %}
 
             @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
             {% if inlinable_new_codable %}@inlinable

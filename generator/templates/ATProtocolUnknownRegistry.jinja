@@ -173,6 +173,23 @@ extension ATProtocolUnknown.Registry {
         return try _decodeCoreNewCodableSlow(id, from: &decoder)
         {%- endif %}
     }
+    {%- if concrete_registry %}
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    static func decodeCoreNewCodable(
+        _ id: CoreTypeID,
+        from decoder: inout JSONParserDecoder
+    ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+        @inline(__always)
+        func forward<D: JSONDecoderProtocol & ~Escapable>(
+            _ d: inout D
+        ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+            try decodeCoreNewCodable(id, from: &d)
+        }
+        return try forward(&decoder)
+    }
+    {%- endif %}
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @inline(never)

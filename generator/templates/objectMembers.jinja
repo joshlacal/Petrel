@@ -533,6 +533,22 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                 )
             }
         }
+        {%- if ctx.concrete_new_codable_decode %}
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            @inline(__always)
+            func forward<D: JSONDecoderProtocol & ~Escapable>(
+                _ d: inout D
+            ) throws(CodingError.Decoding) -> Self {
+                try _decodeNewCodable(from: &d, hidingTypeTag: hidingTypeTag)
+            }
+            return try forward(&decoder)
+        }
+        {%- endif %}
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         {% if ctx.inlinable_new_codable %}@inlinable

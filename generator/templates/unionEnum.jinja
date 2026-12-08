@@ -31,6 +31,13 @@ public struct {{ enum_struct_name }}: Codable, ATProtocolCodable, ATProtocolValu
     {% endif %}public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ enum_struct_name }} {
         try {{ enum_struct_name }}(items: decoder.decode([{{ name }}].self))
     }
+    {%- if concrete_new_codable_decode %}
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> {{ enum_struct_name }} {
+        try {{ enum_struct_name }}(items: decoder.decode([{{ name }}].self))
+    }
+    {%- endif %}
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     {% if inlinable_new_codable %}@inlinable
@@ -193,12 +200,23 @@ public {{ 'indirect ' if is_recursive else '' }}enum {{ name }}: Codable, ATProt
                     )
                 {%- else %}
                 case ._petrelUnknown:
-                    return .unexpected(try ATProtocolUnknown.decode(from: &d))
+                    return .unexpected(try {% if concrete_new_codable_decode %}d.decode(ATProtocolUnknown.self){% else %}ATProtocolUnknown.decode(from: &d){% endif %})
                 {%- endif %}
                 }
             }
         }
     }
+    {%- if concrete_new_codable_decode %}
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> {{ name }} {
+        @inline(__always)
+        func forward<D: JSONDecoderProtocol & ~Escapable>(_ d: inout D) throws(CodingError.Decoding) -> {{ name }} {
+            try {{ name }}.decode(from: &d)
+        }
+        return try forward(&decoder)
+    }
+    {%- endif %}
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     {% if inlinable_new_codable %}@inlinable

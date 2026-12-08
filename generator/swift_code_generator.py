@@ -48,6 +48,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
         emit_xrpc_error_parsing=False,
         property_type_overrides: Optional[Dict[str, str]] = None,
         inlinable_new_codable: bool = True,
+        concrete_new_codable_decode: bool = False,
     ):
         """
         emit_xrpc_error_parsing is accepted for manifest compatibility and ignored:
@@ -61,15 +62,24 @@ class SwiftCodeGenerator(BaseCodeGenerator):
         inlinable_new_codable controls whether generated `NewCodable` decode/encode
         bodies (and the `@usableFromInline` helpers/coding-key types they reference)
         carry `@inlinable` for cross-module generic specialization.
+
+        concrete_new_codable_decode controls whether generated `NewCodable` types
+        also emit explicit non-`@inlinable` concrete `JSONParserDecoder` entry points.
         """
         if not isinstance(inlinable_new_codable, bool):
             raise TypeError(
                 f"inlinable_new_codable must be a bool, got {type(inlinable_new_codable).__name__}"
             )
+        if not isinstance(concrete_new_codable_decode, bool):
+            raise TypeError(
+                "concrete_new_codable_decode must be a bool, "
+                f"got {type(concrete_new_codable_decode).__name__}"
+            )
         super().__init__(lexicon, cycle_detector)
         self.property_type_overrides = dict(property_type_overrides or {})
         self.used_property_type_overrides = set()
         self.inlinable_new_codable = inlinable_new_codable
+        self.concrete_new_codable_decode = concrete_new_codable_decode
         self.inline_objects = {}
         self.inline_object_names = {}
         self.parameter_properties = []
@@ -296,6 +306,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
         extra_fields: bool,
         server_input: bool = False,
         inlinable_new_codable: bool = True,
+        concrete_new_codable_decode: bool = False,
     ) -> Dict[str, Any]:
         """Rendering switches for templates/objectMembers.jinja (documented there)."""
         taken = {prop['ident_bare'] for prop in properties}
@@ -324,6 +335,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
             'extra_name': extra_name,
             'server_input': server_input,
             'inlinable_new_codable': inlinable_new_codable,
+            'concrete_new_codable_decode': concrete_new_codable_decode,
             'type_tag_key': type_tag_key,
             'cbor_capacity': len(properties) + (1 if encodes_type else 0),
         }
@@ -366,6 +378,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 lenient=True,
                 extra_fields=True,
                 inlinable_new_codable=self.inlinable_new_codable,
+                concrete_new_codable_decode=self.concrete_new_codable_decode,
             ),
         ) + "\n\n"
         self.register_new_codable(f"{self.struct_name}.{struct_name}", "_LexiconObjectNewCodable")
@@ -550,6 +563,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 extra_fields=False,
                 server_input=self.emit_server_contracts and not is_binary,
                 inlinable_new_codable=self.inlinable_new_codable,
+                concrete_new_codable_decode=self.concrete_new_codable_decode,
             ),
         )
 
@@ -602,6 +616,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 nullable_fields=output_schema.get('nullable', []),
             )
         context['inlinable_new_codable'] = self.inlinable_new_codable
+        context['concrete_new_codable_decode'] = self.concrete_new_codable_decode
         context['ctx'] = self.object_context(
             context['properties'],
             encodes_type=False,
@@ -609,6 +624,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
             lenient=True,
             extra_fields=False,
             inlinable_new_codable=self.inlinable_new_codable,
+            concrete_new_codable_decode=self.concrete_new_codable_decode,
         )
 
         if not context['is_type_alias']:
@@ -683,6 +699,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
         return self.template_manager.message_union_template.render(
             variants=variants,
             inlinable_new_codable=self.inlinable_new_codable,
+            concrete_new_codable_decode=self.concrete_new_codable_decode,
         )
 
     def is_union_array(self, def_schema):
@@ -728,6 +745,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                         extra_fields=True,
                         server_input=server_input,
                         inlinable_new_codable=self.inlinable_new_codable,
+                        concrete_new_codable_decode=self.concrete_new_codable_decode,
                     ),
                 }
                 self.register_new_codable(f"{self.struct_name}.{current_struct_name}", "_LexiconObjectNewCodable")
@@ -808,6 +826,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 lenient=True,
                 extra_fields=True,
                 inlinable_new_codable=self.inlinable_new_codable,
+                concrete_new_codable_decode=self.concrete_new_codable_decode,
             ),
         )
 
@@ -907,6 +926,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                     lenient=False,
                     extra_fields=True,
                     inlinable_new_codable=self.inlinable_new_codable,
+                    concrete_new_codable_decode=self.concrete_new_codable_decode,
                 ),
             )
             conformance = ": ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable"

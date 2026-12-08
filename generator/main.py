@@ -174,6 +174,24 @@ def normalize_inlinable_new_codable(
         f"or an object with mode/include/exclude, got {type(value).__name__}"
     )
 
+
+def normalize_concrete_new_codable_decode(
+    value,
+    source: str = 'swift.concrete_new_codable_decode',
+) -> bool:
+    """Validate `swift.concrete_new_codable_decode` from a manifest or Python caller.
+
+    When enabled, generated `NewCodable` conformers also emit concrete
+    `JSONParserDecoder` entry points (`_decodeNewCodable(from: inout JSONParserDecoder, hidingTypeTag:)`
+    and `decode(from: inout JSONParserDecoder)`) so cross-module callers can dispatch directly
+    to defining-module specializations without `@inlinable`.
+    """
+    if not isinstance(value, bool):
+        raise ValueError(
+            f"{source} must be a bool, got {type(value).__name__}"
+        )
+    return value
+
 BUNDLED_CORE_LEXICONS_TOKEN = '@petrel/core-lexicons'
 BUNDLED_LEXICONS_ALIASES = frozenset({
     BUNDLED_CORE_LEXICONS_TOKEN,
@@ -430,6 +448,7 @@ async def generate_swift_from_lexicons_recursive(
     property_type_overrides=None,
     lexicon_documents=None,
     inlinable_new_codable='tiered',
+    concrete_new_codable_decode=False,
 ):
     """
     lexicon_documents: `{"output": <dir>, "type": <Swift enum name>, "access": "internal"|"public"}`
@@ -446,6 +465,7 @@ async def generate_swift_from_lexicons_recursive(
     """
     property_type_overrides = dict(property_type_overrides or {})
     inlinable_policy = normalize_inlinable_new_codable(inlinable_new_codable)
+    concrete_decode = normalize_concrete_new_codable_decode(concrete_new_codable_decode)
     type_dict = {}
     namespace_hierarchy = {}
     expected_files = {}
@@ -544,6 +564,7 @@ async def generate_swift_from_lexicons_recursive(
             emit_xrpc_error_parsing=should_emit_xrpc_error_parsing,
             property_type_overrides=property_type_overrides.pop(lexicon_id, None),
             inlinable_new_codable=inlinable_policy.matches(lexicon_id),
+            concrete_new_codable_decode=concrete_decode,
         ).convert()
         if overlay:
             # Overlay files compile in a separate module and need the core import.
@@ -594,6 +615,7 @@ async def generate_swift_from_lexicons_recursive(
         type_factory_code = generate_ATProtocolUnknownRegistry(
             type_dict,
             inlinable_registry=inlinable_registry,
+            concrete_registry=concrete_decode,
         )
         swift_namespace_classes = generate_swift_namespace_classes(namespace_hierarchy)
         atproto_client = render_atproto_client(swift_namespace_classes)
@@ -704,7 +726,11 @@ HOT_CORE_UNKNOWN_TYPES = (
     "app.bsky.graph.starterpack",
 )
 
-def generate_ATProtocolUnknownRegistry(type_dict, inlinable_registry: bool = True):
+def generate_ATProtocolUnknownRegistry(
+    type_dict,
+    inlinable_registry: bool = True,
+    concrete_registry: bool = False,
+):
     from templates import TemplateManager
     template_manager = TemplateManager()
     template = template_manager.env.get_template('ATProtocolUnknownRegistry.jinja')
@@ -735,6 +761,7 @@ def generate_ATProtocolUnknownRegistry(type_dict, inlinable_registry: bool = Tru
         all_cases=all_cases,
         hot_cases=hot_cases,
         inlinable_registry=bool(inlinable_registry),
+        concrete_registry=bool(concrete_registry),
     )
 
 def generate_swift_overlay_namespaces(
@@ -1394,6 +1421,11 @@ async def run_manifest(
             if 'inlinable_new_codable' in swift_cfg
             else 'tiered'
         )
+        swift_concrete_decode = (
+            swift_cfg['concrete_new_codable_decode']
+            if 'concrete_new_codable_decode' in swift_cfg
+            else False
+        )
         tasks.append(generate_swift_from_lexicons_recursive(
             emit_dirs, swift_cfg['output'],
             exclude_namespaces=exclude, reference_dirs=reference_dirs,
@@ -1404,6 +1436,7 @@ async def run_manifest(
             property_type_overrides=swift_cfg.get('property_type_overrides'),
             lexicon_documents=swift_cfg.get('lexicon_documents'),
             inlinable_new_codable=swift_inlinable,
+            concrete_new_codable_decode=swift_concrete_decode,
         ))
     kotlin_cfg = manifest.get('kotlin')
     if kotlin_cfg and language in ('kotlin', 'both', 'all'):

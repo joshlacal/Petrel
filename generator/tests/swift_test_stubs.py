@@ -228,7 +228,14 @@ public typealias _PetrelFastJSONCodable = _PetrelFastJSONDecodable & _PetrelFast
 public protocol JSONDecodable {}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-public protocol JSONEncodable {}
+public protocol JSONEncodable {
+    func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding)
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension JSONEncodable {
+    public func encode(to _: inout JSONDirectEncoder) throws(CodingError.Encoding) {}
+}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public protocol PetrelJSONDecodable: JSONDecodable {}
@@ -360,6 +367,9 @@ public struct StubJSONDecoder: JSONDecoderProtocol {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public typealias JSONParserDecoder = StubJSONDecoder
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public struct StubJSONStructDecoder {
     public var codingPath: CodingPath { CodingPath() }
     public mutating func decodeEachField(
@@ -393,6 +403,7 @@ public struct JSONDictionaryEncoder {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public struct JSONDirectEncoder {
+    public mutating func encode<T>(_ _: T) throws(CodingError.Encoding) {}
     public mutating func encodeString(_ _: String) throws(CodingError.Encoding) {}
     public mutating func encodeDictionary(
         _ body: (inout JSONDictionaryEncoder) throws(CodingError.Encoding) -> Void

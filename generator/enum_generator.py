@@ -58,6 +58,7 @@ class EnumGenerator:
             is_recursive=is_recursive,
             closed=bool(closed),
             inlinable_new_codable=self.swift_code_generator.inlinable_new_codable,
+            concrete_new_codable_decode=self.swift_code_generator.concrete_new_codable_decode,
         )
         self.swift_code_generator.enums += enum_code + "\n\n"
         self.swift_code_generator.register_new_codable(
@@ -114,6 +115,7 @@ class EnumGenerator:
             is_recursive=is_recursive,
             closed=bool(closed),
             inlinable_new_codable=self.swift_code_generator.inlinable_new_codable,
+            concrete_new_codable_decode=self.swift_code_generator.concrete_new_codable_decode,
         )
         self.swift_code_generator.enums += enum_code + "\n\n"
         self.swift_code_generator.register_new_codable(
@@ -144,6 +146,7 @@ class EnumGenerator:
             lexicon_id=self.swift_code_generator.lexicon_id,
             closed=bool(closed),
             inlinable_new_codable=self.swift_code_generator.inlinable_new_codable,
+            concrete_new_codable_decode=self.swift_code_generator.concrete_new_codable_decode,
         )
         self.swift_code_generator.enums += swift_code + "\n\n"
         swift_union_name = self.swift_code_generator.template_manager.env.filters['convertRefToSwift'](unique_union_name)
@@ -166,6 +169,7 @@ class EnumGenerator:
             enum_name=enum_name,
             values=values_with_descriptions,
             inlinable_new_codable=self.swift_code_generator.inlinable_new_codable,
+            concrete_new_codable_decode=self.swift_code_generator.concrete_new_codable_decode,
         )
         self.swift_code_generator.enums += enum_code + "\n\n"
         self.swift_code_generator.generated_tokens.add(enum_name)
@@ -234,6 +238,7 @@ class EnumGenerator:
             enum_name=enum_name,
             cases=cases,
             inlinable_new_codable=self.swift_code_generator.inlinable_new_codable,
+            concrete_new_codable_decode=self.swift_code_generator.concrete_new_codable_decode,
         )
         self.swift_code_generator.enums += enum_code + "\n\n"
         self.swift_code_generator.closed_enums_by_identity[identity] = (enum_name, vocabulary)

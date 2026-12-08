@@ -46,7 +46,7 @@ extension ATProtocolUnknown: PetrelJSONCodable {
         if let lexType = T.self as? any (ATProtocolValue & _LexiconObjectCodable & _LexiconObjectNewCodable).Type {
             return try _openDecodeLexiconBox(lexType, from: &decoder)
         }
-        return _TypedRecordBox(try T.decode(from: &decoder))
+        return _TypedRecordBox(try decoder.decode(T.self))
     }
 
     private static func _openDecodeLexiconBox<
@@ -56,7 +56,7 @@ extension ATProtocolUnknown: PetrelJSONCodable {
         _: T.Type,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox {
-        _LexiconTypedRecordBox(try T.decode(from: &decoder))
+        _LexiconTypedRecordBox(try decoder.decode(T.self))
     }
 
     private static func _decodeWithBox<D: JSONDecoderProtocol & ~Escapable>(
@@ -493,6 +493,16 @@ extension ATProtocolUnknown: PetrelJSONCodable {
     @inlinable
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> ATProtocolUnknown {
+        _PetrelPureDecodeScope.markImpure()
+        if _PetrelUnknownModeScope.isLazy, !_PetrelNewCodableStrictScope.isStrict {
+            return ATProtocolUnknown(_storage: .rawJSON(try decoder.decodeRawJSONBytes()))
+        }
+        return try decoder.decodeAny(_UnknownVisitor())
+    }
+
+    public static func decode(
+        from decoder: inout JSONParserDecoder
     ) throws(CodingError.Decoding) -> ATProtocolUnknown {
         _PetrelPureDecodeScope.markImpure()
         if _PetrelUnknownModeScope.isLazy, !_PetrelNewCodableStrictScope.isStrict {
