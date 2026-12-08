@@ -211,28 +211,47 @@ public struct ComAtprotoServerCreateAccount {
                 var _nc_password: String?
                 var _nc_recoveryKey: String?
                 var _nc_plcOp: ATProtocolUnknown?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .email:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_email = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "email", from: &valueDecoder, strict: strict)
                     case .handle:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_handle = try valueDecoder.decode(Handle.self)
                     case .did:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_did = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(DID.self, name: "did", from: &valueDecoder, strict: strict)
                     case .inviteCode:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_inviteCode = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "inviteCode", from: &valueDecoder, strict: strict)
                     case .verificationCode:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_verificationCode = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "verificationCode", from: &valueDecoder, strict: strict)
                     case .verificationPhone:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
                         _nc_verificationPhone = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "verificationPhone", from: &valueDecoder, strict: strict)
                     case .password:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
                         _nc_password = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "password", from: &valueDecoder, strict: strict)
                     case .recoveryKey:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
                         _nc_recoveryKey = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "recoveryKey", from: &valueDecoder, strict: strict)
                     case .plcOp:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
                         _nc_plcOp = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolUnknown.self, name: "plcOp", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
@@ -494,20 +513,31 @@ public struct ComAtprotoServerCreateAccount {
                 var _nc_handle: Handle?
                 var _nc_did: DID?
                 var _nc_didDoc: DIDDocument?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .accessJwt:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_accessJwt = try valueDecoder.decode(String.self)
                     case .refreshJwt:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_refreshJwt = try valueDecoder.decode(String.self)
                     case .handle:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_handle = try valueDecoder.decode(Handle.self)
                     case .did:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_did = try valueDecoder.decode(DID.self)
                     case .didDoc:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_didDoc = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(DIDDocument.self, name: "didDoc", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break

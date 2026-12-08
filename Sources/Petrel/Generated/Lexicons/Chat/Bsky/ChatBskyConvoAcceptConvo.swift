@@ -83,12 +83,15 @@ public struct ChatBskyConvoAcceptConvo {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_convoId: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .convoId:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_convoId = try valueDecoder.decode(String.self)
                     case ._petrelDollarType:
                         break
@@ -219,12 +222,15 @@ public struct ChatBskyConvoAcceptConvo {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_rev: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .rev:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_rev = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "rev", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break

@@ -237,6 +237,7 @@ public struct NetworkBskyJetstreamListSegments {
                 var _nc_maxWitnessedAt: Int?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -247,33 +248,55 @@ public struct NetworkBskyJetstreamListSegments {
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .name:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_name = try valueDecoder.decode(String.self)
                     case .index:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_index = try valueDecoder.decode(Int.self)
                     case .sizeBytes:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_sizeBytes = try valueDecoder.decode(Int.self)
                     case .checksum:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_checksum = try valueDecoder.decode(String.self)
                     case .eventCount:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_eventCount = try valueDecoder.decode(Int.self)
                     case .minSeq:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
                         _nc_minSeq = try valueDecoder.decode(Int.self)
                     case .maxSeq:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
                         _nc_maxSeq = try valueDecoder.decode(Int.self)
                     case .minWitnessedAt:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
                         _nc_minWitnessedAt = try valueDecoder.decode(Int.self)
                     case .maxWitnessedAt:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
                         _nc_maxWitnessedAt = try valueDecoder.decode(Int.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
+                            if (_ncSeen & (1 << 9)) != 0 { return }
+                            _ncSeen |= 1 << 9
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
                         guard let _ncKey = _ncUnknownKey else {
                             throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
                         }
-                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                        _PetrelPureDecodeScope.markImpure()
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
                     }
                 }
                 guard let _nc_name else {
@@ -570,14 +593,19 @@ public struct NetworkBskyJetstreamListSegments {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_cursor: String?
                 var _nc_segments: [Segment]?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .cursor:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .segments:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_segments = try valueDecoder.decode([Segment].self)
                     case ._petrelDollarType:
                         break

@@ -134,16 +134,23 @@ public struct ComAtprotoAdminGetSubjectStatus {
                 var _nc_subject: OutputSubjectUnion?
                 var _nc_takedown: ComAtprotoAdminDefs.StatusAttr?
                 var _nc_deactivated: ComAtprotoAdminDefs.StatusAttr?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .subject:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_subject = try valueDecoder.decode(OutputSubjectUnion.self)
                     case .takedown:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_takedown = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ComAtprotoAdminDefs.StatusAttr.self, name: "takedown", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .deactivated:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_deactivated = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ComAtprotoAdminDefs.StatusAttr.self, name: "deactivated", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break

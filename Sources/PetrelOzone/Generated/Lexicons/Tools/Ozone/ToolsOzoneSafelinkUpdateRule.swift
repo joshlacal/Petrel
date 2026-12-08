@@ -171,24 +171,39 @@ public struct ToolsOzoneSafelinkUpdateRule {
                 var _nc_source: String?
                 var _nc_comment: String?
                 var _nc_createdBy: DID?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .url:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_url = try valueDecoder.decode(String.self)
                     case .pattern:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_pattern = try valueDecoder.decode(ToolsOzoneSafelinkDefs.PatternType.self)
                     case .action:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_action = try valueDecoder.decode(ToolsOzoneSafelinkDefs.ActionType.self)
                     case .reason:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_reason = try valueDecoder.decode(ToolsOzoneSafelinkDefs.ReasonType.self)
                     case .source:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_source = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "source", from: &valueDecoder, strict: strict)
                     case .comment:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
                         _nc_comment = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "comment", from: &valueDecoder, strict: strict)
                     case .createdBy:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
                         _nc_createdBy = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(DID.self, name: "createdBy", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break

@@ -169,22 +169,35 @@ public struct AppBskyVideoStartUpload {
                 var _nc_durationMs: Int?
                 var _nc_width: Int?
                 var _nc_height: Int?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .sizeBytes:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_sizeBytes = try valueDecoder.decode(Int.self)
                     case .mimeType:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_mimeType = try valueDecoder.decode(String.self)
                     case .name:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_name = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "name", from: &valueDecoder, strict: strict)
                     case .durationMs:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_durationMs = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "durationMs", from: &valueDecoder, strict: strict)
                     case .width:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_width = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "width", from: &valueDecoder, strict: strict)
                     case .height:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
                         _nc_height = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "height", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
@@ -393,18 +406,27 @@ public struct AppBskyVideoStartUpload {
                 var _nc_partSizeBytes: Int?
                 var _nc_partCount: Int?
                 var _nc_expiresAt: ATProtocolDate?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .jobId:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_jobId = try valueDecoder.decode(String.self)
                     case .partSizeBytes:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_partSizeBytes = try valueDecoder.decode(Int.self)
                     case .partCount:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_partCount = try valueDecoder.decode(Int.self)
                     case .expiresAt:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_expiresAt = try valueDecoder.decode(ATProtocolDate.self)
                     case ._petrelDollarType:
                         break

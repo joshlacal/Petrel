@@ -124,18 +124,27 @@ public struct ComAtprotoSpaceDeleteRecord {
                 var _nc_repo: DID?
                 var _nc_collection: NSID?
                 var _nc_rkey: RecordKey?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .space:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_space = try valueDecoder.decode(SpaceRef.self)
                     case .repo:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_repo = try valueDecoder.decode(DID.self)
                     case .collection:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_collection = try valueDecoder.decode(NSID.self)
                     case .rkey:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_rkey = try valueDecoder.decode(RecordKey.self)
                     case ._petrelDollarType:
                         break

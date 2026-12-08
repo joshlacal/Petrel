@@ -158,20 +158,31 @@ public struct ToolsOzoneSafelinkQueryEvents {
                 var _nc_urls: [String]?
                 var _nc_patternType: String?
                 var _nc_sortDirection: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .cursor:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "cursor", from: &valueDecoder, strict: strict)
                     case .limit:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_limit = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "limit", from: &valueDecoder, strict: strict)
                     case .urls:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_urls = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "urls", from: &valueDecoder, strict: strict)
                     case .patternType:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_patternType = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "patternType", from: &valueDecoder, strict: strict)
                     case .sortDirection:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_sortDirection = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "sortDirection", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
@@ -345,14 +356,19 @@ public struct ToolsOzoneSafelinkQueryEvents {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_cursor: String?
                 var _nc_events: [ToolsOzoneSafelinkDefs.Event]?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .cursor:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .events:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_events = try valueDecoder.decode([ToolsOzoneSafelinkDefs.Event].self)
                     case ._petrelDollarType:
                         break

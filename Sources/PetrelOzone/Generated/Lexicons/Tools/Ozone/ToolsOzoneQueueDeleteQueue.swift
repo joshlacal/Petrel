@@ -98,14 +98,19 @@ public struct ToolsOzoneQueueDeleteQueue {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_queueId: Int?
                 var _nc_migrateToQueueId: Int?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .queueId:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_queueId = try valueDecoder.decode(Int.self)
                     case .migrateToQueueId:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_migrateToQueueId = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "migrateToQueueId", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
@@ -254,14 +259,19 @@ public struct ToolsOzoneQueueDeleteQueue {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_deleted: Bool?
                 var _nc_reportsMigrated: Int?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .deleted:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_deleted = try valueDecoder.decode(Bool.self)
                     case .reportsMigrated:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_reportsMigrated = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "reportsMigrated", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break

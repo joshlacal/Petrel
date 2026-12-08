@@ -141,16 +141,23 @@ public struct AppBskyUnspeccedGetAtmosphereRecordView {
                 var _nc_view: OutputViewUnion?
                 var _nc_associatedRefs: [ComAtprotoRepoStrongRef]?
                 var _nc_associatedRecords: [ATProtocolUnknown]?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .view:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_view = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(OutputViewUnion.self, name: "view", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .associatedRefs:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_associatedRefs = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ComAtprotoRepoStrongRef].self, name: "associatedRefs", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .associatedRecords:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_associatedRecords = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ATProtocolUnknown].self, name: "associatedRecords", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break

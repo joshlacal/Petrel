@@ -164,6 +164,7 @@ public struct AppBskyActorStatus: ATProtocolCodable, ATProtocolValue, _LexiconOb
             var _nc_durationMinutes: Int?
             var _nc_createdAt: ATProtocolDate?
             var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncSeen: UInt32 = 0
             var _field: _NewCodableFields = ._petrelUnknown
             var _ncUnknownKey: String?
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -174,12 +175,20 @@ public struct AppBskyActorStatus: ATProtocolCodable, ATProtocolValue, _LexiconOb
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field {
                 case .status:
+                    if (_ncSeen & (1 << 0)) != 0 { return }
+                    _ncSeen |= 1 << 0
                     _nc_status = try valueDecoder.decode(String.self)
                 case .embed:
+                    if (_ncSeen & (1 << 1)) != 0 { return }
+                    _ncSeen |= 1 << 1
                     _nc_embed = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyActorStatusEmbedUnion.self, name: "embed", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case .durationMinutes:
+                    if (_ncSeen & (1 << 2)) != 0 { return }
+                    _ncSeen |= 1 << 2
                     _nc_durationMinutes = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "durationMinutes", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case .createdAt:
+                    if (_ncSeen & (1 << 3)) != 0 { return }
+                    _ncSeen |= 1 << 3
                     _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
                 case ._petrelDollarType:
                     break
@@ -187,8 +196,10 @@ public struct AppBskyActorStatus: ATProtocolCodable, ATProtocolValue, _LexiconOb
                     guard let _ncKey = _ncUnknownKey else {
                         throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
                     }
-                    _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                    _PetrelPureDecodeScope.markImpure()
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
                 }
             }
             guard let _nc_status else {

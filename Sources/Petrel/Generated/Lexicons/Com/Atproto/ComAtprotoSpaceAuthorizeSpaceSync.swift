@@ -125,6 +125,7 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
                 var _nc_token: String?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -135,19 +136,27 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .endpoint:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_endpoint = try valueDecoder.decode(URI.self)
                     case .token:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_token = try valueDecoder.decode(String.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
+                            if (_ncSeen & (1 << 2)) != 0 { return }
+                            _ncSeen |= 1 << 2
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
                         guard let _ncKey = _ncUnknownKey else {
                             throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
                         }
-                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                        _PetrelPureDecodeScope.markImpure()
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
                     }
                 }
                 guard let _nc_endpoint else {
@@ -414,16 +423,23 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
                 var _nc_delegationToken: String?
                 var _nc_clientAttestation: String?
                 var _nc_notify: Notify?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .space:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_space = try valueDecoder.decode(SpaceRef.self)
                     case .credentialKey:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_credentialKey = try valueDecoder.decode(String.self)
                     case .delegationToken:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         if try valueDecoder.decodeNil() {
                             throw CodingError.dataCorrupted(
                                 at: valueDecoder.codingPath,
@@ -432,6 +448,8 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
                         }
                         _nc_delegationToken = try valueDecoder.decode(String.self)
                     case .clientAttestation:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         if try valueDecoder.decodeNil() {
                             throw CodingError.dataCorrupted(
                                 at: valueDecoder.codingPath,
@@ -440,6 +458,8 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
                         }
                         _nc_clientAttestation = try valueDecoder.decode(String.self)
                     case .notify:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         if try valueDecoder.decodeNil() {
                             throw CodingError.dataCorrupted(
                                 at: valueDecoder.codingPath,
@@ -623,14 +643,19 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_credential: String?
                 var _nc_spaceRev: TID?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .credential:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_credential = try valueDecoder.decode(String.self)
                     case .spaceRev:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_spaceRev = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(TID.self, name: "spaceRev", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break

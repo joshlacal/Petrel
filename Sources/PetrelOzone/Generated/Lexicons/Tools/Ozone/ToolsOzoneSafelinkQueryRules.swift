@@ -214,28 +214,47 @@ public struct ToolsOzoneSafelinkQueryRules {
                 var _nc_source: String?
                 var _nc_createdBy: DID?
                 var _nc_sortDirection: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .cursor:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "cursor", from: &valueDecoder, strict: strict)
                     case .limit:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_limit = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "limit", from: &valueDecoder, strict: strict)
                     case .urls:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_urls = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "urls", from: &valueDecoder, strict: strict)
                     case .patternType:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_patternType = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "patternType", from: &valueDecoder, strict: strict)
                     case .actions:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_actions = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "actions", from: &valueDecoder, strict: strict)
                     case .reason:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
                         _nc_reason = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "reason", from: &valueDecoder, strict: strict)
                     case .source:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
                         _nc_source = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "source", from: &valueDecoder, strict: strict)
                     case .createdBy:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
                         _nc_createdBy = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(DID.self, name: "createdBy", from: &valueDecoder, strict: strict)
                     case .sortDirection:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
                         _nc_sortDirection = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "sortDirection", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
@@ -445,14 +464,19 @@ public struct ToolsOzoneSafelinkQueryRules {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_cursor: String?
                 var _nc_rules: [ToolsOzoneSafelinkDefs.UrlRule]?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .cursor:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .rules:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_rules = try valueDecoder.decode([ToolsOzoneSafelinkDefs.UrlRule].self)
                     case ._petrelDollarType:
                         break

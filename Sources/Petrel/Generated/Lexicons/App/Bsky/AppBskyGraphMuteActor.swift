@@ -108,16 +108,23 @@ public struct AppBskyGraphMuteActor {
                 var _nc_actor: ATIdentifier?
                 var _nc_onlyReposts: Bool?
                 var _nc_onlyQuoteposts: Bool?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .actor:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_actor = try valueDecoder.decode(ATIdentifier.self)
                     case .onlyReposts:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_onlyReposts = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "onlyReposts", from: &valueDecoder, strict: strict)
                     case .onlyQuoteposts:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_onlyQuoteposts = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "onlyQuoteposts", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break

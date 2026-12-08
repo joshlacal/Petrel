@@ -105,14 +105,19 @@ public struct AppBskyAgeassuranceGetState {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_state: AppBskyAgeassuranceDefs.State?
                 var _nc_metadata: AppBskyAgeassuranceDefs.StateMetadata?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .state:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_state = try valueDecoder.decode(AppBskyAgeassuranceDefs.State.self)
                     case .metadata:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_metadata = try valueDecoder.decode(AppBskyAgeassuranceDefs.StateMetadata.self)
                     case ._petrelDollarType:
                         break

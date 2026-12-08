@@ -120,6 +120,7 @@ public struct ComAtprotoRepoStrongRef: ATProtocolCodable, ATProtocolValue, _Lexi
             var _nc_cid: CIDString?
             var _ncExtraFields: [String: ATProtoData] = [:]
             var _ncWireTypeTag: String?
+            var _ncSeen: UInt32 = 0
             var _field: _NewCodableFields = ._petrelUnknown
             var _ncUnknownKey: String?
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -130,19 +131,27 @@ public struct ComAtprotoRepoStrongRef: ATProtocolCodable, ATProtocolValue, _Lexi
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field {
                 case .uri:
+                    if (_ncSeen & (1 << 0)) != 0 { return }
+                    _ncSeen |= 1 << 0
                     _nc_uri = try valueDecoder.decode(ATProtocolURI.self)
                 case .cid:
+                    if (_ncSeen & (1 << 1)) != 0 { return }
+                    _ncSeen |= 1 << 1
                     _nc_cid = try valueDecoder.decode(CIDString.self)
                 case ._petrelDollarType:
                     if !hidingTypeTag {
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                     }
                 case ._petrelUnknown:
                     guard let _ncKey = _ncUnknownKey else {
                         throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
                     }
-                    _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                    _PetrelPureDecodeScope.markImpure()
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
                 }
             }
             guard let _nc_uri else {

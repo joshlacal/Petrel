@@ -114,14 +114,19 @@ public struct AppBskyGraphGetRelationships {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_actor: DID?
                 var _nc_relationships: [OutputRelationshipsUnion]?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .actor:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_actor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(DID.self, name: "actor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .relationships:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_relationships = try valueDecoder.decode([OutputRelationshipsUnion].self)
                     case ._petrelDollarType:
                         break

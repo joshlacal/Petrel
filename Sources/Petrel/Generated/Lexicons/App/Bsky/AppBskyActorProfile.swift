@@ -328,6 +328,7 @@ public struct AppBskyActorProfile: ATProtocolCodable, ATProtocolValue, _LexiconO
             var _nc_links: [ComAtprotoRepoStrongRef]?
             var _nc_createdAt: ATProtocolDate?
             var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncSeen: UInt32 = 0
             var _field: _NewCodableFields = ._petrelUnknown
             var _ncUnknownKey: String?
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -338,26 +339,48 @@ public struct AppBskyActorProfile: ATProtocolCodable, ATProtocolValue, _LexiconO
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field {
                 case .displayName:
+                    if (_ncSeen & (1 << 0)) != 0 { return }
+                    _ncSeen |= 1 << 0
                     _nc_displayName = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "displayName", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case .description:
+                    if (_ncSeen & (1 << 1)) != 0 { return }
+                    _ncSeen |= 1 << 1
                     _nc_description = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "description", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case .pronouns:
+                    if (_ncSeen & (1 << 2)) != 0 { return }
+                    _ncSeen |= 1 << 2
                     _nc_pronouns = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "pronouns", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case .website:
+                    if (_ncSeen & (1 << 3)) != 0 { return }
+                    _ncSeen |= 1 << 3
                     _nc_website = try _LexiconNewCodableHelpers.decodeOptionalLenient(URI.self, name: "website", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case .avatar:
+                    if (_ncSeen & (1 << 4)) != 0 { return }
+                    _ncSeen |= 1 << 4
                     _nc_avatar = try _LexiconNewCodableHelpers.decodeOptionalLenient(Blob.self, name: "avatar", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case .banner:
+                    if (_ncSeen & (1 << 5)) != 0 { return }
+                    _ncSeen |= 1 << 5
                     _nc_banner = try _LexiconNewCodableHelpers.decodeOptionalLenient(Blob.self, name: "banner", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case .labels:
+                    if (_ncSeen & (1 << 6)) != 0 { return }
+                    _ncSeen |= 1 << 6
                     _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyActorProfileLabelsUnion.self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case .joinedViaStarterPack:
+                    if (_ncSeen & (1 << 7)) != 0 { return }
+                    _ncSeen |= 1 << 7
                     _nc_joinedViaStarterPack = try _LexiconNewCodableHelpers.decodeOptionalLenient(ComAtprotoRepoStrongRef.self, name: "joinedViaStarterPack", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case .pinnedPost:
+                    if (_ncSeen & (1 << 8)) != 0 { return }
+                    _ncSeen |= 1 << 8
                     _nc_pinnedPost = try _LexiconNewCodableHelpers.decodeOptionalLenient(ComAtprotoRepoStrongRef.self, name: "pinnedPost", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case .links:
+                    if (_ncSeen & (1 << 9)) != 0 { return }
+                    _ncSeen |= 1 << 9
                     _nc_links = try _LexiconNewCodableHelpers.decodeOptionalLenient([ComAtprotoRepoStrongRef].self, name: "links", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case .createdAt:
+                    if (_ncSeen & (1 << 10)) != 0 { return }
+                    _ncSeen |= 1 << 10
                     _nc_createdAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "createdAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case ._petrelDollarType:
                     break
@@ -365,8 +388,10 @@ public struct AppBskyActorProfile: ATProtocolCodable, ATProtocolValue, _LexiconO
                     guard let _ncKey = _ncUnknownKey else {
                         throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
                     }
-                    _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                    _PetrelPureDecodeScope.markImpure()
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
                 }
             }
             return Self(

@@ -97,14 +97,19 @@ public struct ChatBskyNotificationPutPreferences {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_chat: ChatBskyNotificationDefs.ChatPreference?
                 var _nc_chatRequest: ChatBskyNotificationDefs.ChatPreference?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .chat:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_chat = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ChatBskyNotificationDefs.ChatPreference.self, name: "chat", from: &valueDecoder, strict: strict)
                     case .chatRequest:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_chatRequest = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ChatBskyNotificationDefs.ChatPreference.self, name: "chatRequest", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
@@ -232,12 +237,15 @@ public struct ChatBskyNotificationPutPreferences {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_preferences: ChatBskyNotificationDefs.Preferences?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .preferences:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_preferences = try valueDecoder.decode(ChatBskyNotificationDefs.Preferences.self)
                     case ._petrelDollarType:
                         break

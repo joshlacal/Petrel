@@ -133,16 +133,23 @@ public struct AppBskyUnspeccedGetSuggestedOnboardingUsers {
                 var _nc_actors: [AppBskyActorDefs.ProfileView]?
                 var _nc_recId: String?
                 var _nc_recIdStr: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .actors:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_actors = try valueDecoder.decode([AppBskyActorDefs.ProfileView].self)
                     case .recId:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_recId = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "recId", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .recIdStr:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_recIdStr = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "recIdStr", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break

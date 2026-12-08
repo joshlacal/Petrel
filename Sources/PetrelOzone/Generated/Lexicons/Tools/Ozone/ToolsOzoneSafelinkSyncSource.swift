@@ -164,6 +164,7 @@ public struct ToolsOzoneSafelinkSyncSource {
                 var _nc_reason: ToolsOzoneSafelinkDefs.ReasonType?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -174,23 +175,35 @@ public struct ToolsOzoneSafelinkSyncSource {
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .url:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_url = try valueDecoder.decode(String.self)
                     case .pattern:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_pattern = try valueDecoder.decode(ToolsOzoneSafelinkDefs.PatternType.self)
                     case .action:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_action = try valueDecoder.decode(ToolsOzoneSafelinkDefs.ActionType.self)
                     case .reason:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_reason = try valueDecoder.decode(ToolsOzoneSafelinkDefs.ReasonType.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
+                            if (_ncSeen & (1 << 4)) != 0 { return }
+                            _ncSeen |= 1 << 4
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
                         guard let _ncKey = _ncUnknownKey else {
                             throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
                         }
-                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                        _PetrelPureDecodeScope.markImpure()
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
                     }
                 }
                 guard let _nc_url else {
@@ -391,14 +404,19 @@ public struct ToolsOzoneSafelinkSyncSource {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_source: String?
                 var _nc_rules: [SourceRule]?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .source:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_source = try valueDecoder.decode(String.self)
                     case .rules:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_rules = try valueDecoder.decode([SourceRule].self)
                     case ._petrelDollarType:
                         break
@@ -571,18 +589,27 @@ public struct ToolsOzoneSafelinkSyncSource {
                 var _nc_updated: Int?
                 var _nc_removed: Int?
                 var _nc_events: Int?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .added:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_added = try valueDecoder.decode(Int.self)
                     case .updated:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_updated = try valueDecoder.decode(Int.self)
                     case .removed:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_removed = try valueDecoder.decode(Int.self)
                     case .events:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_events = try valueDecoder.decode(Int.self)
                     case ._petrelDollarType:
                         break

@@ -174,20 +174,31 @@ public struct AppBskyVideoGetUploadLimits {
                 var _nc_remainingDailyBytes: Int?
                 var _nc_message: String?
                 var _nc_error: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .canUpload:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_canUpload = try valueDecoder.decode(Bool.self)
                     case .remainingDailyVideos:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_remainingDailyVideos = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "remainingDailyVideos", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .remainingDailyBytes:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_remainingDailyBytes = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "remainingDailyBytes", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .message:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_message = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "message", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .error:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_error = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "error", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break

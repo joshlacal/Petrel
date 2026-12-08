@@ -97,6 +97,7 @@ public struct AppBskyNotificationDeclaration: ATProtocolCodable, ATProtocolValue
         return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var _nc_allowSubscriptions: String?
             var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncSeen: UInt32 = 0
             var _field: _NewCodableFields = ._petrelUnknown
             var _ncUnknownKey: String?
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -107,6 +108,8 @@ public struct AppBskyNotificationDeclaration: ATProtocolCodable, ATProtocolValue
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field {
                 case .allowSubscriptions:
+                    if (_ncSeen & (1 << 0)) != 0 { return }
+                    _ncSeen |= 1 << 0
                     _nc_allowSubscriptions = try valueDecoder.decode(String.self)
                 case ._petrelDollarType:
                     break
@@ -114,8 +117,10 @@ public struct AppBskyNotificationDeclaration: ATProtocolCodable, ATProtocolValue
                     guard let _ncKey = _ncUnknownKey else {
                         throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
                     }
-                    _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                    _PetrelPureDecodeScope.markImpure()
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
                 }
             }
             guard let _nc_allowSubscriptions else {

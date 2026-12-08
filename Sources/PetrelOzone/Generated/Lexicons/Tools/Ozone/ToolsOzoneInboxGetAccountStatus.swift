@@ -195,22 +195,35 @@ public struct ToolsOzoneInboxGetAccountStatus {
                 var _nc_enforcement: ToolsOzoneInboxDefs.EnforcementView?
                 var _nc_updatedAt: ATProtocolDate?
                 var _nc_expiresAt: ATProtocolDate?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .src:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_src = try valueDecoder.decode(DID.self)
                     case .standing:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_standing = try valueDecoder.decode(String.self)
                     case .hasActiveStrikes:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_hasActiveStrikes = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "hasActiveStrikes", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .enforcement:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_enforcement = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ToolsOzoneInboxDefs.EnforcementView.self, name: "enforcement", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .updatedAt:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_updatedAt = try valueDecoder.decode(ATProtocolDate.self)
                     case .expiresAt:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
                         _nc_expiresAt = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ATProtocolDate.self, name: "expiresAt", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break

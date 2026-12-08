@@ -139,18 +139,27 @@ public struct ComAtprotoServerCreateSession {
                 var _nc_password: String?
                 var _nc_authFactorToken: String?
                 var _nc_allowTakendown: Bool?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .identifier:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_identifier = try valueDecoder.decode(String.self)
                     case .password:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_password = try valueDecoder.decode(String.self)
                     case .authFactorToken:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_authFactorToken = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "authFactorToken", from: &valueDecoder, strict: strict)
                     case .allowTakendown:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_allowTakendown = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "allowTakendown", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
@@ -461,30 +470,51 @@ public struct ComAtprotoServerCreateSession {
                 var _nc_emailAuthFactor: Bool?
                 var _nc_active: Bool?
                 var _nc_status: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .accessJwt:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_accessJwt = try valueDecoder.decode(String.self)
                     case .refreshJwt:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_refreshJwt = try valueDecoder.decode(String.self)
                     case .handle:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_handle = try valueDecoder.decode(Handle.self)
                     case .did:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_did = try valueDecoder.decode(DID.self)
                     case .didDoc:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_didDoc = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(DIDDocument.self, name: "didDoc", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .email:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
                         _nc_email = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "email", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .emailConfirmed:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
                         _nc_emailConfirmed = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "emailConfirmed", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .emailAuthFactor:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
                         _nc_emailAuthFactor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "emailAuthFactor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .active:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
                         _nc_active = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "active", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .status:
+                        if (_ncSeen & (1 << 9)) != 0 { return }
+                        _ncSeen |= 1 << 9
                         _nc_status = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "status", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break

@@ -93,14 +93,19 @@ public struct ChatBskyGroupCreateGroup {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_members: [DID]?
                 var _nc_name: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .members:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_members = try valueDecoder.decode([DID].self)
                     case .name:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_name = try valueDecoder.decode(String.self)
                     case ._petrelDollarType:
                         break
@@ -232,12 +237,15 @@ public struct ChatBskyGroupCreateGroup {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_convo: ChatBskyConvoDefs.ConvoView?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .convo:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_convo = try valueDecoder.decode(ChatBskyConvoDefs.ConvoView.self)
                     case ._petrelDollarType:
                         break

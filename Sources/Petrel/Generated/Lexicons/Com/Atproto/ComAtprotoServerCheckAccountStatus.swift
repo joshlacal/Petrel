@@ -189,28 +189,47 @@ public struct ComAtprotoServerCheckAccountStatus {
                 var _nc_privateStateValues: Int?
                 var _nc_expectedBlobs: Int?
                 var _nc_importedBlobs: Int?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .activated:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_activated = try valueDecoder.decode(Bool.self)
                     case .validDid:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_validDid = try valueDecoder.decode(Bool.self)
                     case .repoCommit:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_repoCommit = try valueDecoder.decode(CIDString.self)
                     case .repoRev:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_repoRev = try valueDecoder.decode(String.self)
                     case .repoBlocks:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_repoBlocks = try valueDecoder.decode(Int.self)
                     case .indexedRecords:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
                         _nc_indexedRecords = try valueDecoder.decode(Int.self)
                     case .privateStateValues:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
                         _nc_privateStateValues = try valueDecoder.decode(Int.self)
                     case .expectedBlobs:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
                         _nc_expectedBlobs = try valueDecoder.decode(Int.self)
                     case .importedBlobs:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
                         _nc_importedBlobs = try valueDecoder.decode(Int.self)
                     case ._petrelDollarType:
                         break

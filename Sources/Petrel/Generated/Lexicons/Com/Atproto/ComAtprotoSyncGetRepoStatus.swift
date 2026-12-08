@@ -153,18 +153,27 @@ public struct ComAtprotoSyncGetRepoStatus {
                 var _nc_active: Bool?
                 var _nc_status: String?
                 var _nc_rev: TID?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .did:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_did = try valueDecoder.decode(DID.self)
                     case .active:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_active = try valueDecoder.decode(Bool.self)
                     case .status:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_status = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "status", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .rev:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_rev = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(TID.self, name: "rev", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break

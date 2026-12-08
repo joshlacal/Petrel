@@ -153,20 +153,31 @@ public struct ComAtprotoIdentitySignPlcOperation {
                 var _nc_alsoKnownAs: [String]?
                 var _nc_verificationMethods: ATProtocolUnknown?
                 var _nc_services: ATProtocolUnknown?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .token:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_token = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "token", from: &valueDecoder, strict: strict)
                     case .rotationKeys:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_rotationKeys = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "rotationKeys", from: &valueDecoder, strict: strict)
                     case .alsoKnownAs:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_alsoKnownAs = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "alsoKnownAs", from: &valueDecoder, strict: strict)
                     case .verificationMethods:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_verificationMethods = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolUnknown.self, name: "verificationMethods", from: &valueDecoder, strict: strict)
                     case .services:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_services = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolUnknown.self, name: "services", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
@@ -322,12 +333,15 @@ public struct ComAtprotoIdentitySignPlcOperation {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_operation: ATProtocolUnknown?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .operation:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_operation = try valueDecoder.decode(ATProtocolUnknown.self)
                     case ._petrelDollarType:
                         break

@@ -188,24 +188,39 @@ public struct ToolsOzoneQueueUpdateQueue {
                 var _nc_recommendedPolicies: [String]?
                 var _nc_recommendedLabels: [String]?
                 var _nc_strictAccess: Bool?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .queueId:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_queueId = try valueDecoder.decode(Int.self)
                     case .name:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_name = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "name", from: &valueDecoder, strict: strict)
                     case .enabled:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_enabled = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "enabled", from: &valueDecoder, strict: strict)
                     case .description:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_description = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "description", from: &valueDecoder, strict: strict)
                     case .recommendedPolicies:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_recommendedPolicies = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "recommendedPolicies", from: &valueDecoder, strict: strict)
                     case .recommendedLabels:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
                         _nc_recommendedLabels = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "recommendedLabels", from: &valueDecoder, strict: strict)
                     case .strictAccess:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
                         _nc_strictAccess = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "strictAccess", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
@@ -380,12 +395,15 @@ public struct ToolsOzoneQueueUpdateQueue {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_queue: ToolsOzoneQueueDefs.QueueView?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .queue:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_queue = try valueDecoder.decode(ToolsOzoneQueueDefs.QueueView.self)
                     case ._petrelDollarType:
                         break

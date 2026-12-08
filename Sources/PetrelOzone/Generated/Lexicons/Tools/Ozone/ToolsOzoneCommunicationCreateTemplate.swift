@@ -152,20 +152,31 @@ public struct ToolsOzoneCommunicationCreateTemplate {
                 var _nc_subject: String?
                 var _nc_lang: LanguageCodeContainer?
                 var _nc_createdBy: DID?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .name:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_name = try valueDecoder.decode(String.self)
                     case .contentMarkdown:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_contentMarkdown = try valueDecoder.decode(String.self)
                     case .subject:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_subject = try valueDecoder.decode(String.self)
                     case .lang:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_lang = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(LanguageCodeContainer.self, name: "lang", from: &valueDecoder, strict: strict)
                     case .createdBy:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_createdBy = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(DID.self, name: "createdBy", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break

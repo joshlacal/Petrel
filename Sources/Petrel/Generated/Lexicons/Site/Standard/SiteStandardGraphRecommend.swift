@@ -106,6 +106,7 @@ public struct SiteStandardGraphRecommend: ATProtocolCodable, ATProtocolValue, _L
             var _nc_createdAt: ATProtocolDate?
             var _nc_document: ATProtocolURI?
             var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncSeen: UInt32 = 0
             var _field: _NewCodableFields = ._petrelUnknown
             var _ncUnknownKey: String?
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -116,8 +117,12 @@ public struct SiteStandardGraphRecommend: ATProtocolCodable, ATProtocolValue, _L
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field {
                 case .createdAt:
+                    if (_ncSeen & (1 << 0)) != 0 { return }
+                    _ncSeen |= 1 << 0
                     _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
                 case .document:
+                    if (_ncSeen & (1 << 1)) != 0 { return }
+                    _ncSeen |= 1 << 1
                     _nc_document = try valueDecoder.decode(ATProtocolURI.self)
                 case ._petrelDollarType:
                     break
@@ -125,8 +130,10 @@ public struct SiteStandardGraphRecommend: ATProtocolCodable, ATProtocolValue, _L
                     guard let _ncKey = _ncUnknownKey else {
                         throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
                     }
-                    _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                    _PetrelPureDecodeScope.markImpure()
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
                 }
             }
             guard let _nc_createdAt else {

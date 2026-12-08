@@ -111,14 +111,19 @@ public struct ChatBskyConvoGetConvoAvailability {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_canChat: Bool?
                 var _nc_convo: ChatBskyConvoDefs.ConvoView?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .canChat:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_canChat = try valueDecoder.decode(Bool.self)
                     case .convo:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_convo = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ChatBskyConvoDefs.ConvoView.self, name: "convo", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break

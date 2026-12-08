@@ -168,6 +168,7 @@ public struct AppBskyFeedPostgate: ATProtocolCodable, ATProtocolValue, _LexiconO
             var _nc_detachedEmbeddingUris: [ATProtocolURI]?
             var _nc_embeddingRules: [AppBskyFeedPostgateEmbeddingRulesUnion]?
             var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncSeen: UInt32 = 0
             var _field: _NewCodableFields = ._petrelUnknown
             var _ncUnknownKey: String?
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -178,12 +179,20 @@ public struct AppBskyFeedPostgate: ATProtocolCodable, ATProtocolValue, _LexiconO
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field {
                 case .createdAt:
+                    if (_ncSeen & (1 << 0)) != 0 { return }
+                    _ncSeen |= 1 << 0
                     _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
                 case .post:
+                    if (_ncSeen & (1 << 1)) != 0 { return }
+                    _ncSeen |= 1 << 1
                     _nc_post = try valueDecoder.decode(ATProtocolURI.self)
                 case .detachedEmbeddingUris:
+                    if (_ncSeen & (1 << 2)) != 0 { return }
+                    _ncSeen |= 1 << 2
                     _nc_detachedEmbeddingUris = try _LexiconNewCodableHelpers.decodeOptionalLenient([ATProtocolURI].self, name: "detachedEmbeddingUris", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case .embeddingRules:
+                    if (_ncSeen & (1 << 3)) != 0 { return }
+                    _ncSeen |= 1 << 3
                     _nc_embeddingRules = try _LexiconNewCodableHelpers.decodeOptionalLenient([AppBskyFeedPostgateEmbeddingRulesUnion].self, name: "embeddingRules", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case ._petrelDollarType:
                     break
@@ -191,8 +200,10 @@ public struct AppBskyFeedPostgate: ATProtocolCodable, ATProtocolValue, _LexiconO
                     guard let _ncKey = _ncUnknownKey else {
                         throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
                     }
-                    _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                    _PetrelPureDecodeScope.markImpure()
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
                 }
             }
             guard let _nc_createdAt else {
@@ -417,6 +428,7 @@ public struct AppBskyFeedPostgate: ATProtocolCodable, ATProtocolValue, _LexiconO
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -428,14 +440,18 @@ public struct AppBskyFeedPostgate: ATProtocolCodable, ATProtocolValue, _LexiconO
                     switch _field {
                     case ._petrelDollarType:
                         if !hidingTypeTag {
+                            if (_ncSeen & (1 << 0)) != 0 { return }
+                            _ncSeen |= 1 << 0
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
                         guard let _ncKey = _ncUnknownKey else {
                             throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
                         }
-                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                        _PetrelPureDecodeScope.markImpure()
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
                     }
                 }
                 return Self(

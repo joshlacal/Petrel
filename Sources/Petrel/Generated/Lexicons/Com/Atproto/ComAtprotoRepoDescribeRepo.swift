@@ -154,20 +154,31 @@ public struct ComAtprotoRepoDescribeRepo {
                 var _nc_didDoc: DIDDocument?
                 var _nc_collections: [NSID]?
                 var _nc_handleIsCorrect: Bool?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .handle:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_handle = try valueDecoder.decode(Handle.self)
                     case .did:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_did = try valueDecoder.decode(DID.self)
                     case .didDoc:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_didDoc = try valueDecoder.decode(DIDDocument.self)
                     case .collections:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_collections = try valueDecoder.decode([NSID].self)
                     case .handleIsCorrect:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_handleIsCorrect = try valueDecoder.decode(Bool.self)
                     case ._petrelDollarType:
                         break

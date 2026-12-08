@@ -106,16 +106,23 @@ public struct ChatBskyGroupEditJoinLink {
                 var _nc_convoId: String?
                 var _nc_requireApproval: Bool?
                 var _nc_joinRule: ChatBskyGroupDefs.JoinRule?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .convoId:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_convoId = try valueDecoder.decode(String.self)
                     case .requireApproval:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_requireApproval = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "requireApproval", from: &valueDecoder, strict: strict)
                     case .joinRule:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_joinRule = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ChatBskyGroupDefs.JoinRule.self, name: "joinRule", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
@@ -254,12 +261,15 @@ public struct ChatBskyGroupEditJoinLink {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_joinLink: ChatBskyGroupDefs.JoinLinkView?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .joinLink:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_joinLink = try valueDecoder.decode(ChatBskyGroupDefs.JoinLinkView.self)
                     case ._petrelDollarType:
                         break

@@ -83,12 +83,15 @@ public struct AppBskyVideoFinishUpload {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_jobId: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .jobId:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_jobId = try valueDecoder.decode(String.self)
                     case ._petrelDollarType:
                         break
@@ -219,14 +222,19 @@ public struct AppBskyVideoFinishUpload {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_completedJobId: String?
                 var _nc_jobStatus: AppBskyVideoDefs.JobStatus?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .completedJobId:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_completedJobId = try valueDecoder.decode(String.self)
                     case .jobStatus:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_jobStatus = try valueDecoder.decode(AppBskyVideoDefs.JobStatus.self)
                     case ._petrelDollarType:
                         break

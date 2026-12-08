@@ -169,18 +169,27 @@ public struct ComAtprotoSyncGetHostStatus {
                 var _nc_seq: Int?
                 var _nc_accountCount: Int?
                 var _nc_status: ComAtprotoSyncDefs.HostStatus?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .hostname:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_hostname = try valueDecoder.decode(String.self)
                     case .seq:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_seq = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "seq", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .accountCount:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_accountCount = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "accountCount", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .status:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_status = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ComAtprotoSyncDefs.HostStatus.self, name: "status", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break

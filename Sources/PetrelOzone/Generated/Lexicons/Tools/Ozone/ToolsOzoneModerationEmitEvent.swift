@@ -299,6 +299,7 @@ public struct ToolsOzoneModerationEmitEvent {
                 var _nc_isAutomated: Bool?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -309,31 +310,51 @@ public struct ToolsOzoneModerationEmitEvent {
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .ids:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_ids = try _LexiconNewCodableHelpers.decodeOptionalLenient([Int].self, name: "ids", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .types:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_types = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "types", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .all:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_all = try _LexiconNewCodableHelpers.decodeOptionalLenient(Bool.self, name: "all", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .allOwned:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_allOwned = try _LexiconNewCodableHelpers.decodeOptionalLenient(Bool.self, name: "allOwned", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .subjects:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_subjects = try _LexiconNewCodableHelpers.decodeOptionalLenient([ReportActionSubjectsUnion].self, name: "subjects", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .subjectTypes:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
                         _nc_subjectTypes = try _LexiconNewCodableHelpers.decodeOptionalLenient([ReportActionSubjectTypes].self, name: "subjectTypes", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .note:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
                         _nc_note = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "note", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case .isAutomated:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
                         _nc_isAutomated = try _LexiconNewCodableHelpers.decodeOptionalLenient(Bool.self, name: "isAutomated", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
+                            if (_ncSeen & (1 << 8)) != 0 { return }
+                            _ncSeen |= 1 << 8
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
                         guard let _ncKey = _ncUnknownKey else {
                             throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
                         }
-                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                        _PetrelPureDecodeScope.markImpure()
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
                     }
                 }
                 return Self(
@@ -708,24 +729,39 @@ public struct ToolsOzoneModerationEmitEvent {
                 var _nc_modTool: ToolsOzoneModerationDefs.ModTool?
                 var _nc_externalId: String?
                 var _nc_reportAction: ReportAction?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .event:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_event = try valueDecoder.decode(InputEventUnion.self)
                     case .subject:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_subject = try valueDecoder.decode(InputSubjectUnion.self)
                     case .subjectBlobCids:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_subjectBlobCids = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([CIDString].self, name: "subjectBlobCids", from: &valueDecoder, strict: strict)
                     case .createdBy:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_createdBy = try valueDecoder.decode(DID.self)
                     case .modTool:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_modTool = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ToolsOzoneModerationDefs.ModTool.self, name: "modTool", from: &valueDecoder, strict: strict)
                     case .externalId:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
                         _nc_externalId = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "externalId", from: &valueDecoder, strict: strict)
                     case .reportAction:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
                         _nc_reportAction = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ReportAction.self, name: "reportAction", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break

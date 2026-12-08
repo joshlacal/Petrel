@@ -187,24 +187,39 @@ public struct ToolsOzoneCommunicationUpdateTemplate {
                 var _nc_subject: String?
                 var _nc_updatedBy: DID?
                 var _nc_disabled: Bool?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .id:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_id = try valueDecoder.decode(String.self)
                     case .name:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_name = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "name", from: &valueDecoder, strict: strict)
                     case .lang:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_lang = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(LanguageCodeContainer.self, name: "lang", from: &valueDecoder, strict: strict)
                     case .contentMarkdown:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_contentMarkdown = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "contentMarkdown", from: &valueDecoder, strict: strict)
                     case .subject:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_subject = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "subject", from: &valueDecoder, strict: strict)
                     case .updatedBy:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
                         _nc_updatedBy = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(DID.self, name: "updatedBy", from: &valueDecoder, strict: strict)
                     case .disabled:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
                         _nc_disabled = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "disabled", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break

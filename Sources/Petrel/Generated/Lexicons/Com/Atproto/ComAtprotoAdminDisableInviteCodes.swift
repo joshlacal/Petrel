@@ -97,14 +97,19 @@ public struct ComAtprotoAdminDisableInviteCodes {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_codes: [String]?
                 var _nc_accounts: [String]?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .codes:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_codes = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "codes", from: &valueDecoder, strict: strict)
                     case .accounts:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_accounts = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "accounts", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break

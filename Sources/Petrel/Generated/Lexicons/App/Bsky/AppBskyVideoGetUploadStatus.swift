@@ -211,28 +211,47 @@ public struct AppBskyVideoGetUploadStatus {
                 var _nc_completedJobId: String?
                 var _nc_jobStatus: AppBskyVideoDefs.JobStatus?
                 var _nc_failureReason: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .jobId:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_jobId = try valueDecoder.decode(String.self)
                     case .partSizeBytes:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_partSizeBytes = try valueDecoder.decode(Int.self)
                     case .partCount:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_partCount = try valueDecoder.decode(Int.self)
                     case .receivedParts:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_receivedParts = try valueDecoder.decode([Int].self)
                     case .expiresAt:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_expiresAt = try valueDecoder.decode(ATProtocolDate.self)
                     case .state:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
                         _nc_state = try valueDecoder.decode(String.self)
                     case .completedJobId:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
                         _nc_completedJobId = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "completedJobId", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .jobStatus:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
                         _nc_jobStatus = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(AppBskyVideoDefs.JobStatus.self, name: "jobStatus", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .failureReason:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
                         _nc_failureReason = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "failureReason", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break

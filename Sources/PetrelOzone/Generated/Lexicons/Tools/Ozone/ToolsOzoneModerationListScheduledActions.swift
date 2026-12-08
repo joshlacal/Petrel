@@ -168,22 +168,35 @@ public struct ToolsOzoneModerationListScheduledActions {
                 var _nc_statuses: [String]?
                 var _nc_limit: Int?
                 var _nc_cursor: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .startsAfter:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_startsAfter = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolDate.self, name: "startsAfter", from: &valueDecoder, strict: strict)
                     case .endsBefore:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_endsBefore = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolDate.self, name: "endsBefore", from: &valueDecoder, strict: strict)
                     case .subjects:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_subjects = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([DID].self, name: "subjects", from: &valueDecoder, strict: strict)
                     case .statuses:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_statuses = try valueDecoder.decode([String].self)
                     case .limit:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_limit = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "limit", from: &valueDecoder, strict: strict)
                     case .cursor:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
                         _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "cursor", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
@@ -368,14 +381,19 @@ public struct ToolsOzoneModerationListScheduledActions {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_actions: [ToolsOzoneModerationDefs.ScheduledActionView]?
                 var _nc_cursor: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .actions:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_actions = try valueDecoder.decode([ToolsOzoneModerationDefs.ScheduledActionView].self)
                     case .cursor:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break

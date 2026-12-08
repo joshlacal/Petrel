@@ -117,6 +117,7 @@ public struct ChatBskyActorDeclaration: ATProtocolCodable, ATProtocolValue, _Lex
             var _nc_allowIncoming: String?
             var _nc_allowGroupInvites: String?
             var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncSeen: UInt32 = 0
             var _field: _NewCodableFields = ._petrelUnknown
             var _ncUnknownKey: String?
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -127,8 +128,12 @@ public struct ChatBskyActorDeclaration: ATProtocolCodable, ATProtocolValue, _Lex
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field {
                 case .allowIncoming:
+                    if (_ncSeen & (1 << 0)) != 0 { return }
+                    _ncSeen |= 1 << 0
                     _nc_allowIncoming = try valueDecoder.decode(String.self)
                 case .allowGroupInvites:
+                    if (_ncSeen & (1 << 1)) != 0 { return }
+                    _ncSeen |= 1 << 1
                     _nc_allowGroupInvites = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "allowGroupInvites", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                 case ._petrelDollarType:
                     break
@@ -136,8 +141,10 @@ public struct ChatBskyActorDeclaration: ATProtocolCodable, ATProtocolValue, _Lex
                     guard let _ncKey = _ncUnknownKey else {
                         throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
                     }
-                    _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                    _PetrelPureDecodeScope.markImpure()
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
                 }
             }
             guard let _nc_allowIncoming else {

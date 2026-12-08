@@ -107,16 +107,23 @@ public struct ComAtprotoServerUpdateEmail {
                 var _nc_email: String?
                 var _nc_emailAuthFactor: Bool?
                 var _nc_token: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .email:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_email = try valueDecoder.decode(String.self)
                     case .emailAuthFactor:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_emailAuthFactor = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "emailAuthFactor", from: &valueDecoder, strict: strict)
                     case .token:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_token = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "token", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break

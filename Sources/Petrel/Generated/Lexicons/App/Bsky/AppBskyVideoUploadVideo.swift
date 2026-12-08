@@ -83,12 +83,15 @@ public struct AppBskyVideoUploadVideo {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_data: Data?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .data:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         let b64 = try valueDecoder.decode(String.self)
                         guard let rawData = Data(base64Encoded: b64) else {
                             throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Invalid base64 data for 'data'")
@@ -213,12 +216,15 @@ public struct AppBskyVideoUploadVideo {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_jobStatus: AppBskyVideoDefs.JobStatus?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .jobStatus:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_jobStatus = try valueDecoder.decode(AppBskyVideoDefs.JobStatus.self)
                     case ._petrelDollarType:
                         break

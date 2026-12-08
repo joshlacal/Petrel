@@ -135,16 +135,23 @@ public struct AppBskyGraphSearchStarterPacksV2 {
                 var _nc_cursor: String?
                 var _nc_hitsTotal: Int?
                 var _nc_starterPacks: [AppBskyGraphDefs.StarterPackView]?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .cursor:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .hitsTotal:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_hitsTotal = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "hitsTotal", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .starterPacks:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_starterPacks = try valueDecoder.decode([AppBskyGraphDefs.StarterPackView].self)
                     case ._petrelDollarType:
                         break

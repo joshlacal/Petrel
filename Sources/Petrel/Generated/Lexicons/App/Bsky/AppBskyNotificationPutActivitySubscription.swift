@@ -92,14 +92,19 @@ public struct AppBskyNotificationPutActivitySubscription {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_subject: DID?
                 var _nc_activitySubscription: AppBskyNotificationDefs.ActivitySubscription?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .subject:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_subject = try valueDecoder.decode(DID.self)
                     case .activitySubscription:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_activitySubscription = try valueDecoder.decode(AppBskyNotificationDefs.ActivitySubscription.self)
                     case ._petrelDollarType:
                         break
@@ -249,14 +254,19 @@ public struct AppBskyNotificationPutActivitySubscription {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_subject: DID?
                 var _nc_activitySubscription: AppBskyNotificationDefs.ActivitySubscription?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .subject:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_subject = try valueDecoder.decode(DID.self)
                     case .activitySubscription:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_activitySubscription = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(AppBskyNotificationDefs.ActivitySubscription.self, name: "activitySubscription", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break

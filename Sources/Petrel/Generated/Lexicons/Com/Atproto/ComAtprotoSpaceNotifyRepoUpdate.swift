@@ -124,18 +124,27 @@ public struct ComAtprotoSpaceNotifyRepoUpdate {
                 var _nc_repo: DID?
                 var _nc_repoRev: TID?
                 var _nc_data: Bytes?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .space:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_space = try valueDecoder.decode(SpaceRef.self)
                     case .repo:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_repo = try valueDecoder.decode(DID.self)
                     case .repoRev:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_repoRev = try valueDecoder.decode(TID.self)
                     case .data:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_data = try valueDecoder.decode(Bytes.self)
                     case ._petrelDollarType:
                         break

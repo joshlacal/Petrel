@@ -118,16 +118,23 @@ public struct ComAtprotoTempCheckSignupQueue {
                 var _nc_activated: Bool?
                 var _nc_placeInQueue: Int?
                 var _nc_estimatedTimeMs: Int?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .activated:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_activated = try valueDecoder.decode(Bool.self)
                     case .placeInQueue:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_placeInQueue = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "placeInQueue", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .estimatedTimeMs:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_estimatedTimeMs = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "estimatedTimeMs", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break

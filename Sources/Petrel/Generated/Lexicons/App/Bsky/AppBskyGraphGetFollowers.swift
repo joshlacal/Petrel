@@ -129,16 +129,23 @@ public struct AppBskyGraphGetFollowers {
                 var _nc_subject: AppBskyActorDefs.ProfileView?
                 var _nc_cursor: String?
                 var _nc_followers: [AppBskyActorDefs.ProfileView]?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .subject:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_subject = try valueDecoder.decode(AppBskyActorDefs.ProfileView.self)
                     case .cursor:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .followers:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_followers = try valueDecoder.decode([AppBskyActorDefs.ProfileView].self)
                     case ._petrelDollarType:
                         break

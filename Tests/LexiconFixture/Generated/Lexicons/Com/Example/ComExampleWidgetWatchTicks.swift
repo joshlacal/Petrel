@@ -112,14 +112,19 @@ public struct ComExampleWidgetWatchTicks {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_seq: Int?
                 var _nc_note: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .seq:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_seq = try valueDecoder.decode(Int.self)
                     case .note:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_note = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "note", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break

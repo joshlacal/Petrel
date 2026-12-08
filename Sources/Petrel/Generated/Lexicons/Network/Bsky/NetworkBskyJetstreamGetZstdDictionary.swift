@@ -60,12 +60,15 @@ public enum NetworkBskyJetstreamGetZstdDictionary {
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Output {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var decodedData: Data?
+                var _ncSeenData = false
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .data:
+                        if _ncSeenData { return }
+                        _ncSeenData = true
                         let b64 = try valueDecoder.decode(String.self)
                         guard let raw = Data(base64Encoded: b64) else {
                             throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Invalid base64 data")

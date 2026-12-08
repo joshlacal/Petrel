@@ -112,16 +112,23 @@ public struct ToolsOzoneInboxPutNotificationPreferences {
                 var _nc_reports: Bool?
                 var _nc_account: Bool?
                 var _nc_labels: Bool?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .reports:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_reports = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "reports", from: &valueDecoder, strict: strict)
                     case .account:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_account = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "account", from: &valueDecoder, strict: strict)
                     case .labels:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "labels", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break
@@ -258,12 +265,15 @@ public struct ToolsOzoneInboxPutNotificationPreferences {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_preferences: ToolsOzoneInboxDefs.NotificationPreferences?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .preferences:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_preferences = try valueDecoder.decode(ToolsOzoneInboxDefs.NotificationPreferences.self)
                     case ._petrelDollarType:
                         break

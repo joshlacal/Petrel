@@ -104,16 +104,23 @@ public struct AppBskyUnspeccedInitAgeAssurance {
                 var _nc_email: String?
                 var _nc_language: String?
                 var _nc_countryCode: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .email:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_email = try valueDecoder.decode(String.self)
                     case .language:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_language = try valueDecoder.decode(String.self)
                     case .countryCode:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_countryCode = try valueDecoder.decode(String.self)
                     case ._petrelDollarType:
                         break

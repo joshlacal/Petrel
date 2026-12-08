@@ -191,6 +191,7 @@ public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue, _
             var _nc_publishMembers: Bool?
             var _ncExtraFields: [String: ATProtoData] = [:]
             var _ncWireTypeTag: String?
+            var _ncSeen: UInt32 = 0
             var _field: _NewCodableFields = ._petrelUnknown
             var _ncUnknownKey: String?
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -201,25 +202,39 @@ public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue, _
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field {
                 case .publicRead:
+                    if (_ncSeen & (1 << 0)) != 0 { return }
+                    _ncSeen |= 1 << 0
                     _nc_publicRead = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "publicRead", from: &valueDecoder, strict: strict)
                 case .publicWrite:
+                    if (_ncSeen & (1 << 1)) != 0 { return }
+                    _ncSeen |= 1 << 1
                     _nc_publicWrite = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "publicWrite", from: &valueDecoder, strict: strict)
                 case .allowedApps:
+                    if (_ncSeen & (1 << 2)) != 0 { return }
+                    _ncSeen |= 1 << 2
                     _nc_allowedApps = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([URI].self, name: "allowedApps", from: &valueDecoder, strict: strict)
                 case .publishPolicy:
+                    if (_ncSeen & (1 << 3)) != 0 { return }
+                    _ncSeen |= 1 << 3
                     _nc_publishPolicy = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "publishPolicy", from: &valueDecoder, strict: strict)
                 case .publishMembers:
+                    if (_ncSeen & (1 << 4)) != 0 { return }
+                    _ncSeen |= 1 << 4
                     _nc_publishMembers = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "publishMembers", from: &valueDecoder, strict: strict)
                 case ._petrelDollarType:
                     if !hidingTypeTag {
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
                         _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                     }
                 case ._petrelUnknown:
                     guard let _ncKey = _ncUnknownKey else {
                         throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
                     }
-                    _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                    _PetrelPureDecodeScope.markImpure()
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
                 }
             }
             return Self(

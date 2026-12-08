@@ -454,48 +454,87 @@ public struct NetworkBskyJetstreamGetImportStatus {
                 var _nc_rowsMatchedSpecific: Int?
                 var _nc_specificCidsUnmatched: Int?
                 var _nc_rowsCorruptOffset: Int?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .job:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_job = try valueDecoder.decode(String.self)
                     case .state:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_state = try valueDecoder.decode(String.self)
                     case .phase:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_phase = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "phase", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .error:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_error = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "error", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .submittedAt:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_submittedAt = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ATProtocolDate.self, name: "submittedAt", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .finishedAt:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
                         _nc_finishedAt = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ATProtocolDate.self, name: "finishedAt", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .bucketed:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
                         _nc_bucketed = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "bucketed", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .segmentsToApply:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
                         _nc_segmentsToApply = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "segmentsToApply", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .segmentsApplied:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
                         _nc_segmentsApplied = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "segmentsApplied", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .rowsTotal:
+                        if (_ncSeen & (1 << 9)) != 0 { return }
+                        _ncSeen |= 1 << 9
                         _nc_rowsTotal = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsTotal", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .rowsValid:
+                        if (_ncSeen & (1 << 10)) != 0 { return }
+                        _ncSeen |= 1 << 10
                         _nc_rowsValid = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsValid", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .rowsRejected:
+                        if (_ncSeen & (1 << 11)) != 0 { return }
+                        _ncSeen |= 1 << 11
                         _nc_rowsRejected = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsRejected", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .segmentsExamined:
+                        if (_ncSeen & (1 << 12)) != 0 { return }
+                        _ncSeen |= 1 << 12
                         _nc_segmentsExamined = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "segmentsExamined", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .segmentsPatched:
+                        if (_ncSeen & (1 << 13)) != 0 { return }
+                        _ncSeen |= 1 << 13
                         _nc_segmentsPatched = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "segmentsPatched", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .rowsMutated:
+                        if (_ncSeen & (1 << 14)) != 0 { return }
+                        _ncSeen |= 1 << 14
                         _nc_rowsMutated = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsMutated", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .rowsMatchedAllVersions:
+                        if (_ncSeen & (1 << 15)) != 0 { return }
+                        _ncSeen |= 1 << 15
                         _nc_rowsMatchedAllVersions = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsMatchedAllVersions", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .rowsMatchedSpecific:
+                        if (_ncSeen & (1 << 16)) != 0 { return }
+                        _ncSeen |= 1 << 16
                         _nc_rowsMatchedSpecific = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsMatchedSpecific", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .specificCidsUnmatched:
+                        if (_ncSeen & (1 << 17)) != 0 { return }
+                        _ncSeen |= 1 << 17
                         _nc_specificCidsUnmatched = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "specificCidsUnmatched", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .rowsCorruptOffset:
+                        if (_ncSeen & (1 << 18)) != 0 { return }
+                        _ncSeen |= 1 << 18
                         _nc_rowsCorruptOffset = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsCorruptOffset", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break

@@ -214,12 +214,11 @@ public struct ComAtprotoSpaceListRepoOps {
                 var _nc_collection: NSID?
                 var _nc_rkey: RecordKey?
                 var _nc_cid: CIDString?
-                var _has_cid = false
                 var _nc_prev: CIDString?
-                var _has_prev = false
                 var _nc_value: ATProtocolUnknown?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -230,29 +229,43 @@ public struct ComAtprotoSpaceListRepoOps {
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .rev:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_rev = try valueDecoder.decode(TID.self)
                     case .collection:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_collection = try valueDecoder.decode(NSID.self)
                     case .rkey:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_rkey = try valueDecoder.decode(RecordKey.self)
                     case .cid:
-                        _has_cid = true
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
                         _nc_cid = try valueDecoder.decode(CIDString?.self)
                     case .prev:
-                        _has_prev = true
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_prev = try valueDecoder.decode(CIDString?.self)
                     case .value:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
                         _nc_value = try _LexiconNewCodableHelpers.decodeOptionalNullAware(ATProtocolUnknown.self, name: "value", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
+                            if (_ncSeen & (1 << 6)) != 0 { return }
+                            _ncSeen |= 1 << 6
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
                         guard let _ncKey = _ncUnknownKey else {
                             throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
                         }
-                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                        _PetrelPureDecodeScope.markImpure()
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
                     }
                 }
                 guard let _nc_rev else {
@@ -273,13 +286,13 @@ public struct ComAtprotoSpaceListRepoOps {
                         at: structDecoder.codingPath
                     )
                 }
-                guard _has_cid else {
+                guard (_ncSeen & (1 << 3)) != 0 else {
                     throw CodingError.keyNotFound(
                         "cid",
                         at: structDecoder.codingPath
                     )
                 }
-                guard _has_prev else {
+                guard (_ncSeen & (1 << 4)) != 0 else {
                     throw CodingError.keyNotFound(
                         "prev",
                         at: structDecoder.codingPath
@@ -559,16 +572,23 @@ public struct ComAtprotoSpaceListRepoOps {
                 var _nc_ops: [OpEntry]?
                 var _nc_commit: ComAtprotoSpaceDefs.Commit?
                 var _nc_cursor: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .ops:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_ops = try valueDecoder.decode([OpEntry].self)
                     case .commit:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_commit = try valueDecoder.decode(ComAtprotoSpaceDefs.Commit.self)
                     case .cursor:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break

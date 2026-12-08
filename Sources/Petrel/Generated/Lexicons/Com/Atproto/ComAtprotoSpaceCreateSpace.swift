@@ -118,14 +118,19 @@ public struct ComAtprotoSpaceCreateSpace {
                 var _nc_spaceType: NSID?
                 var _nc_skey: RecordKey?
                 var _nc_policy: InputPolicyUnion?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .spaceType:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_spaceType = try valueDecoder.decode(NSID.self)
                     case .skey:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         if try valueDecoder.decodeNil() {
                             throw CodingError.dataCorrupted(
                                 at: valueDecoder.codingPath,
@@ -134,6 +139,8 @@ public struct ComAtprotoSpaceCreateSpace {
                         }
                         _nc_skey = try valueDecoder.decode(RecordKey.self)
                     case .policy:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_policy = try valueDecoder.decode(InputPolicyUnion.self)
                     case ._petrelDollarType:
                         break
@@ -274,12 +281,15 @@ public struct ComAtprotoSpaceCreateSpace {
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_space: SpaceRef?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .space:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_space = try valueDecoder.decode(SpaceRef.self)
                     case ._petrelDollarType:
                         break

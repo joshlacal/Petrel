@@ -103,16 +103,23 @@ public struct ChatBskyModerationUpdateActorAccess {
                 var _nc_actor: DID?
                 var _nc_allowAccess: Bool?
                 var _nc_ref: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .actor:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_actor = try valueDecoder.decode(DID.self)
                     case .allowAccess:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_allowAccess = try valueDecoder.decode(Bool.self)
                     case .ref:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_ref = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "ref", from: &valueDecoder, strict: strict)
                     case ._petrelDollarType:
                         break

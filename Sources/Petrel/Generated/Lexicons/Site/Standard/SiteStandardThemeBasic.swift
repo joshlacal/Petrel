@@ -145,6 +145,7 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
             var _nc_background: SiteStandardThemeBasicBackgroundUnion?
             var _nc_foreground: SiteStandardThemeBasicForegroundUnion?
             var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncSeen: UInt32 = 0
             var _field: _NewCodableFields = ._petrelUnknown
             var _ncUnknownKey: String?
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
@@ -155,12 +156,20 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field {
                 case .accent:
+                    if (_ncSeen & (1 << 0)) != 0 { return }
+                    _ncSeen |= 1 << 0
                     _nc_accent = try valueDecoder.decode(SiteStandardThemeBasicAccentUnion.self)
                 case .accentForeground:
+                    if (_ncSeen & (1 << 1)) != 0 { return }
+                    _ncSeen |= 1 << 1
                     _nc_accentForeground = try valueDecoder.decode(SiteStandardThemeBasicAccentForegroundUnion.self)
                 case .background:
+                    if (_ncSeen & (1 << 2)) != 0 { return }
+                    _ncSeen |= 1 << 2
                     _nc_background = try valueDecoder.decode(SiteStandardThemeBasicBackgroundUnion.self)
                 case .foreground:
+                    if (_ncSeen & (1 << 3)) != 0 { return }
+                    _ncSeen |= 1 << 3
                     _nc_foreground = try valueDecoder.decode(SiteStandardThemeBasicForegroundUnion.self)
                 case ._petrelDollarType:
                     break
@@ -168,8 +177,10 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
                     guard let _ncKey = _ncUnknownKey else {
                         throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
                     }
-                    _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                    _PetrelPureDecodeScope.markImpure()
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
                 }
             }
             guard let _nc_accent else {

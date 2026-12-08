@@ -113,16 +113,23 @@ public struct AppBskyFeedGetFeedGenerator {
                 var _nc_view: AppBskyFeedDefs.GeneratorView?
                 var _nc_isOnline: Bool?
                 var _nc_isValid: Bool?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .view:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_view = try valueDecoder.decode(AppBskyFeedDefs.GeneratorView.self)
                     case .isOnline:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_isOnline = try valueDecoder.decode(Bool.self)
                     case .isValid:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_isValid = try valueDecoder.decode(Bool.self)
                     case ._petrelDollarType:
                         break

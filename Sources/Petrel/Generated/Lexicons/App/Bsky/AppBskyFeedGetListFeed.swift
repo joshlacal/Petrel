@@ -138,16 +138,23 @@ public struct AppBskyFeedGetListFeed {
                 var _nc_cursor: String?
                 var _nc_startCursor: String?
                 var _nc_feed: [AppBskyFeedDefs.FeedViewPost]?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
                     case .cursor:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
                         _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .startCursor:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
                         _nc_startCursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "startCursor", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case .feed:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
                         _nc_feed = try valueDecoder.decode([AppBskyFeedDefs.FeedViewPost].self)
                     case ._petrelDollarType:
                         break
