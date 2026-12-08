@@ -10,6 +10,7 @@
     "reference": ["generator/lexicons"]
   },
   "swift": {
-    "output": "Examples/StatusphereOverlay/Sources/PetrelStatusphere/Generated"
+    "output": "Examples/StatusphereOverlay/Sources/PetrelStatusphere/Generated",
+    "inlinable_new_codable": "none"
   }
 }
