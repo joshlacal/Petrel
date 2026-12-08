@@ -178,16 +178,18 @@ struct NewCodableBackendEdgeCaseTests {
         }
     }
 
-    /// Intentional backend policy contrast: NewCodable `ATProtoData` and `ATProtocolUnknown`
-    /// fallback/lazy paths uniformly enforce strict RFC 8259 JSON (rejecting trailing commas
-    /// at every nesting depth `0..64`), whereas Apple Foundation's `JSONDecoder` (pre-OS-26
-    /// fallback) accepts a single trailing comma at all depths.
-    @Test("trailing comma: NewCodable strictly rejects across ATProtoData and ATProtocolUnknown; Foundation fallback accepts")
+    /// Intentional backend policy contrast: NewCodable plain `ATProtoData` and
+    /// unregistered/fallback or `.lazy` `ATProtocolUnknown` paths uniformly enforce strict
+    /// RFC 8259 JSON (rejecting trailing commas at every nesting depth `0..64`), whereas
+    /// registered-`$type` typed records (without `extraFields`) remain lenient on the hot
+    /// typed path (matching Apple Foundation's pre-OS-26 `JSONDecoder` fallback).
+    @Test("trailing comma: NewCodable strictly rejects ATProtoData and unregistered/lazy ATProtocolUnknown; registered typed hot path and Foundation accept")
     func trailingCommaDivergence() throws {
         let objData = Data(#"{"$type":"com.example.x","a":1,}"#.utf8)
         let arrData = Data(#"[1,]"#.utf8)
+        let registeredData = Data(#"{"$type":"app.bsky.feed.post","text":"hi","createdAt":"2026-04-01T00:00:00Z",}"#.utf8)
 
-        // NewCodable strictly rejects on ATProtoData and ATProtocolUnknown (eager, lazy, strict-lazy).
+        // NewCodable strictly rejects on ATProtoData and unregistered/lazy ATProtocolUnknown.
         #expect(throws: (any Error).self) {
             _ = try Differential.decodeNewCodable(ATProtoData.self, objData)
         }
@@ -205,6 +207,16 @@ struct NewCodableBackendEdgeCaseTests {
         }
         #expect(throws: (any Error).self) {
             _ = try Differential.lazy { try ATProtoDecoding.decodeStrict(ATProtocolUnknown.self, from: objData) }
+        }
+
+        // Registered `$type` eager typed hot path accepts a single trailing comma on both backends;
+        // `.lazy` raw-slice capture still strictly rejects on NewCodable.
+        let ncRegistered = try Differential.eager { try Differential.decodeNewCodable(ATProtocolUnknown.self, registeredData) }
+        let fdRegistered = try Differential.eager { try Differential.decodeFoundation(ATProtocolUnknown.self, registeredData) }
+        #expect(ncRegistered == fdRegistered)
+        #expect(ncRegistered.decoded(AppBskyFeedPost.self)?.text == "hi")
+        #expect(throws: (any Error).self) {
+            _ = try Differential.lazy { try Differential.decodeNewCodable(ATProtocolUnknown.self, registeredData) }
         }
 
         // Foundation fallback accepts single trailing commas and decodes the payload.
@@ -267,6 +279,70 @@ struct NewCodableBackendEdgeCaseTests {
         #expect(post.likeCount == 9_007_199_254_740_993)
         // One past Int64 is rejected rather than rounded.
         #expect(throws: (any Error).self) { _ = try backend.decode(ATProtoData.self, Data(#"{"v":9223372036854775808}"#.utf8)) }
+    }
+
+    /// Intentional backend parity contrast on non-exact float-to-integer edge cases:
+    /// 1. Sub-ULP fractions (`1.00000000000000001`, `9007199254740992.5`, `1e-9999`):
+    ///    Foundation's `JSONDecoder` coerces all three to `Int` (`1`, `9007199254740992`, `0`)
+    ///    even under `ATProtoDecoding.decodeStrict`, whereas NewCodable's exact decimal
+    ///    decomposition in `ATProtoData` keeps them fractional (`.float` lenient, rejected in
+    ///    `decodeStrict`).
+    /// 2. Typed `Int` fields with decimal-notation numbers at or above `2^53`
+    ///    (`9007199254740993.0`, `-9007199254740993.0`, `9007199254740992.5`):
+    ///    NewCodable (`ParserState._slowpath_decodeIntegerFromFloat`) strictly rejects
+    ///    precision-losing float-to-integer conversions (`magnitude >= 2^53`), while Foundation
+    ///    coerces them (silently dropping `.5` on `9007199254740992.5`). Plain integer syntax
+    ///    (`9007199254740993`) and exact decimal `ATProtoData` (`9007199254740993.0`) remain exact.
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @Test("non-exact float-to-integer edge cases: NewCodable strictly rejects precision-losing floats while Foundation coerces them")
+    func nonExactFloatToIntegerEdgeCases() throws {
+        // 3 sub-ULP fractional literals on ATProtoData: NewCodable rejects in strict mode
+        // (and preserves `.float` in lenient mode); Foundation coerces to `.integer` in both.
+        let subULPFractions: [(literal: String, expectedFloat: Double, foundationCoercedInt: Int)] = [
+            ("1.00000000000000001", 1.0, 1),
+            ("9007199254740992.5", 9_007_199_254_740_992.0, 9_007_199_254_740_992),
+            ("1e-9999", 0.0, 0),
+        ]
+        for entry in subULPFractions {
+            let data = Data(#"{"v":\#(entry.literal)}"#.utf8)
+            #expect(
+                try Differential.decodeNewCodable(ATProtoData.self, data) == .object(["v": .float(entry.expectedFloat)]),
+                "NewCodable lenient \(entry.literal)"
+            )
+            #expect(throws: (any Error).self, "NewCodable strict must reject \(entry.literal)") {
+                _ = try Differential.decodeStrictNewCodable(ATProtoData.self, data)
+            }
+            #expect(
+                try Differential.decodeFoundation(ATProtoData.self, data) == .object(["v": .integer(entry.foundationCoercedInt)]),
+                "Foundation lenient coerces \(entry.literal)"
+            )
+            #expect(
+                try Differential.decodeStrictFoundation(ATProtoData.self, data) == .object(["v": .integer(entry.foundationCoercedInt)]),
+                "Foundation strict coerces \(entry.literal)"
+            )
+        }
+
+        // Typed required `Int` field (`AppBskyRichtextFacet.ByteSlice.byteStart`) with float-syntax
+        // numbers >= 2^53: NewCodable rejects precision-losing float-to-Int coercion, whereas
+        // Foundation coerces them.
+        let typedFloatToIntCases: [(literal: String, foundationCoercedInt: Int)] = [
+            ("9007199254740993.0", 9_007_199_254_740_993),
+            ("-9007199254740993.0", -9_007_199_254_740_993),
+            ("9007199254740992.5", 9_007_199_254_740_992),
+        ]
+        for entry in typedFloatToIntCases {
+            let sliceJSON = Data(#"{"byteStart":\#(entry.literal),"byteEnd":1}"#.utf8)
+            #expect(throws: (any Error).self, "NewCodable typed Int must reject \(entry.literal)") {
+                _ = try Differential.decodeNewCodable(AppBskyRichtextFacet.ByteSlice.self, sliceJSON)
+            }
+            let fdSlice = try Differential.decodeFoundation(AppBskyRichtextFacet.ByteSlice.self, sliceJSON)
+            #expect(fdSlice.byteStart == entry.foundationCoercedInt, "Foundation typed Int coerces \(entry.literal)")
+        }
+
+        // Exact mathematical integer `9007199254740993.0` on ATProtoData stays exact on both backends.
+        let exactAbove2Pow53 = Data(#"{"v":9007199254740993.0}"#.utf8)
+        #expect(try Differential.decodeStrictNewCodable(ATProtoData.self, exactAbove2Pow53) == .object(["v": .integer(9_007_199_254_740_993)]))
+        #expect(try Differential.decodeStrictFoundation(ATProtoData.self, exactAbove2Pow53) == .object(["v": .integer(9_007_199_254_740_993)]))
     }
 
     // MARK: $bytes / $link

@@ -15,16 +15,18 @@ import Testing
 /// Policy locked in across ALL nesting depths `0..64` (including `4`, `5`, `16`, and `64`):
 /// - Double trailing commas (`[1,,]`, `{"a":1,,}`) and leading/lone commas (`[,]`, `{,}`) are
 ///   REJECTED on every path and every depth.
-/// - Regular typed structs/arrays/dictionaries (without `ATProtoData` `extraFields`), skipped
-///   fields (`ParserState.skipValue`), `JSONPrimitive`, and Foundation `JSONDecoder` /
-///   `JSONSerialization` ACCEPT single trailing commas at every depth `0..64`.
-/// - On NewCodable, `withRawJSONBytes`, `ATProtoData`, typed Lexicon `extraFields` (which decode
-///   as `ATProtoData`), and `ATProtocolUnknown` (eager fallback/array/scalar, `.lazy`, and
-///   `.lazy` + `decodeStrict`) strictly REJECT trailing commas at EVERY depth `0..64` — with no
-///   depth-dependent split. (Eager `ATProtocolUnknown` for a pure registered core record without
-///   `extraFields` hydrates through the regular typed struct path and matches Foundation.)
-/// - On Foundation, `ATProtoData` and `ATProtocolUnknown` (eager, `.lazy`, and `.lazy` +
-///   `decodeStrict`) accept single trailing commas at every depth `0..64`.
+/// - Registered `$type` typed records without `extraFields` (direct typed structs such as
+///   `AppBskyFeedPost`, and eager `ATProtocolUnknown` hydrating a registered `$type` on the
+///   hot typed path), regular typed arrays/dictionaries, skipped fields (`ParserState.skipValue`),
+///   `JSONPrimitive`, and Foundation `JSONDecoder` / `JSONSerialization` remain **lenient** —
+///   ACCEPTING a single trailing comma at every depth `0..64`.
+/// - On NewCodable, `withRawJSONBytes`, plain `ATProtoData`, typed Lexicon `extraFields` (which
+///   decode as `ATProtoData`), unregistered/fallback `ATProtocolUnknown` (eager unknown `$type`,
+///   impure fallback, array, or scalar), and `.lazy` / `.lazy` + `decodeStrict` `ATProtocolUnknown`
+///   are **strictly RFC 8259** — REJECTING trailing commas at EVERY depth `0..64` with no
+///   depth-dependent split.
+/// - On Foundation (pre-OS-26 fallback), `ATProtoData` and `ATProtocolUnknown` (eager, `.lazy`,
+///   and `.lazy` + `decodeStrict`) accept single trailing commas at every depth `0..64`.
 @Suite("Trailing comma parity matrix")
 struct TrailingCommaParityMatrixTests {
     // MARK: - Helper Decoders
@@ -824,7 +826,7 @@ struct TrailingCommaParityMatrixTests {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @Test("Nested ATProtocolUnknown in PostView strictly rejects trailing commas in both .eager and .lazy on NewCodable")
+    @Test("Nested unregistered ATProtocolUnknown in PostView strictly rejects trailing commas in .eager and .lazy on NewCodable")
     func nestedUnknownInPostView() throws {
         let cid = "bafyreidh754j3y7isnikzv2itrkywmhrfqcx646hl6w5r62wqecioychoi"
 
@@ -908,6 +910,92 @@ struct TrailingCommaParityMatrixTests {
             }
             #expect(throws: (any Error).self, "\(label): lazy ATProtocolUnknown NewCodable must reject trailing comma in extraFields") {
                 _ = try Differential.lazy { try Differential.decodeNewCodable(ATProtocolUnknown.self, data) }
+            }
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @Test("Registered $type in eager ATProtocolUnknown stays lenient on both backends, contrasting with unregistered $type strict rejection at depths 0..64")
+    func registeredTypeLenientVsUnregisteredTypeStrictContrast() throws {
+        let cid = "bafyreidh754j3y7isnikzv2itrkywmhrfqcx646hl6w5r62wqecioychoi"
+
+        // 1. Registered `$type` (`app.bsky.feed.post`, no `extraFields`):
+        //    Both NewCodable and Foundation ACCEPT a single trailing comma on the hot typed path
+        //    (direct `AppBskyFeedPost`, top-level eager `ATProtocolUnknown`, and nested `PostView.record`),
+        //    including trailing commas inside typed nested arrays such as `langs`.
+        let registeredPayloads: [(String, String)] = [
+            ("outer_trailing", #"{"$type":"app.bsky.feed.post","text":"hello","createdAt":"2026-04-01T00:00:00Z",}"#),
+            ("typed_array_trailing", #"{"$type":"app.bsky.feed.post","text":"hello","langs":["en",],"createdAt":"2026-04-01T00:00:00Z",}"#),
+        ]
+        for (label, json) in registeredPayloads {
+            let data = Data(json.utf8)
+
+            // Direct typed decode: lenient on both backends.
+            let directFdn = try Differential.decodeFoundation(AppBskyFeedPost.self, data)
+            let directNC = try Differential.decodeNewCodable(AppBskyFeedPost.self, data)
+            #expect(directFdn == directNC, "\(label): direct AppBskyFeedPost parity")
+            #expect(directNC.text == "hello", "\(label)")
+
+            // Eager ATProtocolUnknown: hydrates on the typed hot path -> lenient on both backends.
+            let eagerFdn = try Differential.eager { try Differential.decodeFoundation(ATProtocolUnknown.self, data) }
+            let eagerNC = try Differential.eager { try Differential.decodeNewCodable(ATProtocolUnknown.self, data) }
+            #expect(eagerFdn == eagerNC, "\(label): eager registered ATProtocolUnknown parity")
+            #expect(eagerNC.decoded(AppBskyFeedPost.self) == directNC, "\(label): hydrated typed record")
+
+            // Nested inside PostView.record (eager): lenient on both backends.
+            let postViewJSON = Data("""
+            {"uri":"at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3lahs2x7c2c2a",
+             "cid":"\(cid)",
+             "author":{"did":"did:plc:z72i7hdynmk6r22z27h6tvur","handle":"bsky.app"},
+             "record":\(json),
+             "indexedAt":"2026-04-01T00:00:01Z"}
+            """.utf8)
+            let pvFdn = try Differential.eager { try Differential.decodeFoundation(AppBskyFeedDefs.PostView.self, postViewJSON) }
+            let pvNC = try Differential.eager { try Differential.decodeNewCodable(AppBskyFeedDefs.PostView.self, postViewJSON) }
+            #expect(pvFdn == pvNC, "\(label): nested registered PostView.record parity")
+            #expect(pvNC.record.decoded(AppBskyFeedPost.self) == directNC, "\(label): nested hydrated post")
+
+            // Contrast: `.lazy` raw-slice capture STILL strictly rejects trailing commas on NewCodable.
+            #expect(throws: (any Error).self, "\(label): lazy registered ATProtocolUnknown rejects on NewCodable") {
+                _ = try Differential.lazy { try Differential.decodeNewCodable(ATProtocolUnknown.self, data) }
+            }
+            #expect(throws: (any Error).self, "\(label): lazy+strict registered ATProtocolUnknown rejects on NewCodable") {
+                _ = try Differential.lazy { try ATProtoDecoding.decodeStrict(ATProtocolUnknown.self, from: data) }
+            }
+            _ = try Differential.lazy { try Differential.decodeFoundation(ATProtocolUnknown.self, data) }
+        }
+
+        // 2. Direct contrast — Unregistered `$type` (`com.example.unregistered`):
+        //    Routes through `ATProtoData._decodeIteratively` on NewCodable and strictly REJECTS
+        //    trailing commas at every nesting depth `0..64` (eager, lazy, strict-lazy, and plain
+        //    `ATProtoData`), while Foundation accepts them.
+        try onLargeStack {
+            for depth in [0, 1, 4, 5, 16, 63] {
+                let json = depth == 0
+                    ? #"{"$type":"com.example.unregistered","a":1,}"#
+                    : #"{"$type":"com.example.unregistered","nested":"# + Self.nestedObjects(depth: depth, leaf: "1,") + "}"
+                let data = Data(json.utf8)
+
+                // Foundation accepts at every legal depth 1..64.
+                let fdEager = try Differential.eager { try Differential.decodeFoundation(ATProtocolUnknown.self, data) }
+                let fdLazy = try Differential.lazy { try Differential.decodeFoundation(ATProtocolUnknown.self, data) }
+                let fdData = try Differential.decodeFoundation(ATProtoData.self, data)
+                #expect(try fdEager.toData() == fdData, "depth \(depth): Foundation eager matches ATProtoData")
+                #expect(try fdLazy.toData() == fdData, "depth \(depth): Foundation lazy matches ATProtoData")
+
+                // NewCodable strictly rejects across eager, lazy, lazy+strict, and ATProtoData.
+                #expect(throws: (any Error).self, "depth \(depth): eager unregistered ATProtocolUnknown rejects on NewCodable") {
+                    _ = try Differential.eager { try Differential.decodeNewCodable(ATProtocolUnknown.self, data) }
+                }
+                #expect(throws: (any Error).self, "depth \(depth): lazy unregistered ATProtocolUnknown rejects on NewCodable") {
+                    _ = try Differential.lazy { try Differential.decodeNewCodable(ATProtocolUnknown.self, data) }
+                }
+                #expect(throws: (any Error).self, "depth \(depth): lazy+strict unregistered ATProtocolUnknown rejects on NewCodable") {
+                    _ = try Differential.lazy { try ATProtoDecoding.decodeStrict(ATProtocolUnknown.self, from: data) }
+                }
+                #expect(throws: (any Error).self, "depth \(depth): ATProtoData rejects on NewCodable") {
+                    _ = try Differential.decodeNewCodable(ATProtoData.self, data)
+                }
             }
         }
     }

@@ -254,9 +254,12 @@ extension ATProtocolUnknown: PetrelJSONCodable {
             }
         }
 
-        // Decode pure ATProtoData via the uniform strict iterative path so fallback objects
-        // enforce the exact same strict trailing-comma policy and O(1) stack / O(n) time
-        // bounds at every nesting depth 0..64.
+        // Decode unregistered/fallback objects via the uniform strict iterative `ATProtoData`
+        // path so unknown `$type`s, impure records, and invalid typed candidates enforce
+        // strict RFC 8259 trailing-comma rejection and O(1) stack / O(n) time bounds at
+        // every nesting depth `0..64`. (Pure registered-`$type` records hydrate on the hot
+        // typed `JSONDecodable` path in `_decodeEagerObject` and remain lenient on single
+        // trailing commas, matching Foundation.)
         let rawData: ATProtoData = try decoder.withWrappingDecoder { d throws(CodingError.Decoding) in
             try ATProtoData._decodeIteratively(from: &d, initialDepth: 0)
         }
@@ -269,6 +272,16 @@ extension ATProtocolUnknown: PetrelJSONCodable {
         )
     }
 
+    /// Eagerly decodes a JSON object into `ATProtocolUnknown`.
+    ///
+    /// Trailing-comma policy:
+    /// - Pure registered-`$type` records (e.g. `app.bsky.feed.post` without `extraFields`)
+    ///   hydrate directly on the hot typed `JSONDecodable` path (`decodeCoreNewCodable` /
+    ///   overlay `NewCodableEntryBox`) and remain **lenient** (accepting a single trailing
+    ///   comma, matching Foundation) so the typed hot path pays no raw-slice overhead.
+    /// - Unregistered `$type` objects, impure/fallback objects (including records carrying
+    ///   `extraFields`), and non-object inputs route through `ATProtoData._decodeIteratively`
+    ///   and strictly reject trailing commas at every nesting depth `0..64`.
     @inlinable
     internal static func _decodeEagerObject<D: JSONDictionaryDecoder & ~Escapable>(
         from decoder: inout D
@@ -413,6 +426,13 @@ extension ATProtocolUnknown: PetrelJSONCodable {
         try PetrelJSON.decodeNewCodable(T.self, from: bytes.span.bytes, strict: strict) as! R
     }
 
+    /// Shared `NewCodable` entry point for `ATProtocolUnknown`.
+    ///
+    /// - `.lazy` captures raw bytes via strict RFC 8259 `decodeRawJSONBytes()` (or decodes
+    ///   strict `ATProtoData` under `decodeStrict`), rejecting trailing commas at all depths `0..64`.
+    /// - `.eager` keeps registered-`$type` typed records without `extraFields` on the lenient
+    ///   typed hot path (matching Foundation), while unregistered/fallback objects, arrays,
+    ///   and scalars route through `ATProtoData` (strict RFC 8259 at all depths `0..64`).
     @inlinable
     @inline(__always)
     internal static func _decodeImpl<D: JSONDecoderProtocol & ~Escapable>(

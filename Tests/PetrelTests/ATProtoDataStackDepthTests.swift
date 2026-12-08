@@ -371,7 +371,7 @@ struct ATProtoDataStackDepthTests {
 
     // MARK: - Uniform Strict Trailing-Comma Policy Across Depths 0..64
 
-    @Test("ATProtoData and ATProtocolUnknown strictly reject trailing commas at every depth 0..64 on NewCodable while Foundation accepts")
+    @Test("ATProtoData and unregistered/lazy ATProtocolUnknown strictly reject trailing commas at every depth 0..64 on NewCodable while Foundation accepts")
     func uniformStrictTrailingCommasAcrossAllDepths() throws {
         // Wrapper depths 0..63 place the trailing-comma container at nesting level 0..63
         // (total container depth 1..64, all legal under `maxDecodingDepth == 64`).
@@ -397,7 +397,9 @@ struct ATProtoDataStackDepthTests {
             let fdObj = try Differential.decodeFoundation(ATProtoData.self, objTrailing)
             #expect(fdObj == (try Differential.decodeFoundation(ATProtoData.self, objValid)), "FD {\"a\":1,} wrap \(wrap)")
 
-            // ATProtocolUnknown (eager, lazy, strict-lazy) also uniformly rejects on NewCodable.
+            // Unregistered/fallback and lazy ATProtocolUnknown uniformly reject on NewCodable
+            // at every depth `0..64` (registered `$type` eager typed records remain lenient on
+            // the hot path; see `TrailingCommaParityMatrixTests`).
             let unkObjTrailing = wrap == 0
                 ? Data(#"{"$type":"com.example.x","a":1,}"#.utf8)
                 : Self.nestedObjects(wrap, leaf: #"{"$type":"com.example.x","a":1,}"#)

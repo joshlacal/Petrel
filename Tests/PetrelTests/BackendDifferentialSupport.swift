@@ -20,6 +20,16 @@ enum Differential {
         }
     }
 
+    static func decodeStrictNewCodable<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
+        try ATProtoDecoding.decodeStrict(type, from: data)
+    }
+
+    static func decodeStrictFoundation<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
+        try _PetrelSerializationBackendControl.withFoundationFallback {
+            try ATProtoDecoding.decodeStrict(type, from: data)
+        }
+    }
+
     static func encodeNewCodable<T: Encodable>(_ value: T) throws -> Data {
         try PetrelJSON.encode(value)
     }

@@ -27,6 +27,14 @@ extension ATProtoData: PetrelJSONCodable {
     /// resolving fractional/exponent literals with exact decimal arithmetic so integers
     /// above `2^53` (e.g. `9007199254740993.0`, `Int64.max.0`, `Int64.min.0`) are never
     /// rounded through IEEE-754 `Double`.
+    ///
+    /// Note on backend parity: Foundation's `JSONDecoder` coerces precision-losing
+    /// sub-ULP floats (`1.00000000000000001` → `1`, `9007199254740992.5` → `9007199254740992`,
+    /// `1e-9999` → `0`) to `Int` even under strict decoding, whereas exact decimal
+    /// decomposition here classifies them as fractional (`.float` lenient, rejected in
+    /// `ATProtoDecoding.decodeStrict`). Similarly, typed `Int` fields on `NewJSONDecoder`
+    /// reject float-syntax literals with magnitude `>= 2^53` (e.g. `9007199254740993.0`,
+    /// `9007199254740992.5`) rather than risking lossy `Double` conversion.
     @usableFromInline
     internal static func _decodeNumberSpan(
         _ bytes: Span<UInt8>,
@@ -334,7 +342,10 @@ extension ATProtoData: PetrelJSONCodable {
     ///
     /// Routes all depths through `decoder.withRawJSONBytes` (strict RFC 8259: no trailing commas)
     /// and the explicit heap-stack parser `_parseRawJSONIteratively`, delivering:
-    /// - one uniform strict trailing-comma policy across depths `0..64` (no depth-dependent split);
+    /// - one uniform strict trailing-comma policy across depths `0..64` for `ATProtoData`,
+    ///   typed Lexicon `extraFields`, and unregistered/fallback `ATProtocolUnknown` (no
+    ///   depth-dependent split; registered-`$type` typed records without `extraFields` stay
+    ///   lenient on the typed hot path, matching Foundation);
     /// - O(1) call stack independent of nesting depth (safe on 512 KiB secondary threads in Debug & Release);
     /// - O(n) linear scaling on arbitrarily wide arrays and objects in both Debug and Release.
     @inline(never)
