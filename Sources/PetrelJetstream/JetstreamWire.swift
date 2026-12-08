@@ -220,6 +220,7 @@ private struct JetstreamJSONScanner: ~Copyable, ~Sendable {
     var errorMessage: String?
     var payloadRange: Range<Int>?
     var payloadWasObject = false
+    var seen: UInt32 = 0
 
     offset += 1 // '{'
     skipWhitespace(bytes)
@@ -240,18 +241,23 @@ private struct JetstreamJSONScanner: ~Copyable, ~Sendable {
         skipWhitespace(bytes)
 
         if keyEquals(bytes, keySpan, "$type") {
+          try claimUniqueKey(&seen, bit: 1 << 0, name: "$type", context: "Jetstream frame")
           let (range, kind) = try scanValue(bytes, depth: 1)
           envelopeType = kind == .string ? try decodeString(bytes, range: range) : nil
         } else if keyEquals(bytes, keySpan, "payload") {
+          try claimUniqueKey(&seen, bit: 1 << 1, name: "payload", context: "Jetstream frame")
           let (range, kind) = try scanValue(bytes, depth: 1)
           payloadRange = range
           payloadWasObject = (kind == .object)
         } else if keyEquals(bytes, keySpan, "error") {
+          try claimUniqueKey(&seen, bit: 1 << 2, name: "error", context: "Jetstream frame")
           let (range, kind) = try scanValue(bytes, depth: 1)
           errorName = kind == .string ? try decodeString(bytes, range: range) : nil
         } else if keyEquals(bytes, keySpan, "message") {
           let (range, kind) = try scanValue(bytes, depth: 1)
-          errorMessage = kind == .string ? try decodeString(bytes, range: range) : nil
+          if claimFirstKey(&seen, bit: 1 << 3) {
+            errorMessage = kind == .string ? try decodeString(bytes, range: range) : nil
+          }
         } else {
           _ = try scanValue(bytes, depth: 1)
         }
@@ -310,6 +316,7 @@ private struct JetstreamJSONScanner: ~Copyable, ~Sendable {
     var syncRange: Range<Int>?
     var infoName: String?
     var infoMessage: String?
+    var seen: UInt32 = 0
 
     offset = 1 // skip leading '{'
     skipWhitespace(bytes)
@@ -324,15 +331,19 @@ private struct JetstreamJSONScanner: ~Copyable, ~Sendable {
         skipWhitespace(bytes)
 
         if keyEquals(bytes, keySpan, "$type") {
+          try claimUniqueKey(&seen, bit: 1 << 0, name: "$type", context: "Jetstream payload")
           let (r, k) = try scanValue(bytes, depth: 1)
           payloadType = k == .string ? try decodeString(bytes, range: r) : nil
         } else if keyEquals(bytes, keySpan, "seq") {
+          try claimUniqueKey(&seen, bit: 1 << 1, name: "seq", context: "Jetstream payload")
           let (r, k) = try scanValue(bytes, depth: 1)
           seq = k == .number ? parsePositiveSafeInt(bytes, range: r) : nil
         } else if keyEquals(bytes, keySpan, "did") {
+          try claimUniqueKey(&seen, bit: 1 << 2, name: "did", context: "Jetstream payload")
           let (r, k) = try scanValue(bytes, depth: 1)
           did = k == .string ? try decodeString(bytes, range: r) : nil
         } else if keyEquals(bytes, keySpan, "time") {
+          try claimUniqueKey(&seen, bit: 1 << 3, name: "time", context: "Jetstream payload")
           let (r, k) = try scanValue(bytes, depth: 1)
           if k == .string {
             let s = try decodeString(bytes, range: r)
@@ -341,38 +352,50 @@ private struct JetstreamJSONScanner: ~Copyable, ~Sendable {
             timeUS = nil
           }
         } else if keyEquals(bytes, keySpan, "rev") {
+          try claimUniqueKey(&seen, bit: 1 << 4, name: "rev", context: "Jetstream payload")
           let (r, k) = try scanValue(bytes, depth: 1)
           rev = k == .string ? try decodeString(bytes, range: r) : nil
         } else if keyEquals(bytes, keySpan, "operation") {
+          try claimUniqueKey(&seen, bit: 1 << 5, name: "operation", context: "Jetstream payload")
           let (r, k) = try scanValue(bytes, depth: 1)
           operationRaw = k == .string ? try decodeString(bytes, range: r) : nil
         } else if keyEquals(bytes, keySpan, "collection") {
+          try claimUniqueKey(&seen, bit: 1 << 6, name: "collection", context: "Jetstream payload")
           let (r, k) = try scanValue(bytes, depth: 1)
           collection = k == .string ? try decodeString(bytes, range: r) : nil
         } else if keyEquals(bytes, keySpan, "rkey") {
+          try claimUniqueKey(&seen, bit: 1 << 7, name: "rkey", context: "Jetstream payload")
           let (r, k) = try scanValue(bytes, depth: 1)
           rkey = k == .string ? try decodeString(bytes, range: r) : nil
         } else if keyEquals(bytes, keySpan, "cid") {
+          try claimUniqueKey(&seen, bit: 1 << 8, name: "cid", context: "Jetstream payload")
           let (r, k) = try scanValue(bytes, depth: 1)
           cid = k == .string ? try decodeString(bytes, range: r) : nil
         } else if keyEquals(bytes, keySpan, "record") {
+          try claimUniqueKey(&seen, bit: 1 << 9, name: "record", context: "Jetstream payload")
           let (r, k) = try scanValue(bytes, depth: 1)
           recordRange = (k == .object || k == .array) ? r : nil
         } else if keyEquals(bytes, keySpan, "identity") {
+          try claimUniqueKey(&seen, bit: 1 << 10, name: "identity", context: "Jetstream payload")
           let (r, k) = try scanValue(bytes, depth: 1)
           identityRange = (k == .object || k == .array) ? r : nil
         } else if keyEquals(bytes, keySpan, "account") {
+          try claimUniqueKey(&seen, bit: 1 << 11, name: "account", context: "Jetstream payload")
           let (r, k) = try scanValue(bytes, depth: 1)
           accountRange = (k == .object || k == .array) ? r : nil
         } else if keyEquals(bytes, keySpan, "sync") {
+          try claimUniqueKey(&seen, bit: 1 << 12, name: "sync", context: "Jetstream payload")
           let (r, k) = try scanValue(bytes, depth: 1)
           syncRange = (k == .object || k == .array) ? r : nil
         } else if keyEquals(bytes, keySpan, "name") {
+          try claimUniqueKey(&seen, bit: 1 << 13, name: "name", context: "Jetstream payload")
           let (r, k) = try scanValue(bytes, depth: 1)
           infoName = k == .string ? try decodeString(bytes, range: r) : nil
         } else if keyEquals(bytes, keySpan, "message") {
           let (r, k) = try scanValue(bytes, depth: 1)
-          infoMessage = k == .string ? try decodeString(bytes, range: r) : nil
+          if claimFirstKey(&seen, bit: 1 << 14) {
+            infoMessage = k == .string ? try decodeString(bytes, range: r) : nil
+          }
         } else {
           _ = try scanValue(bytes, depth: 1)
         }
@@ -468,6 +491,7 @@ private struct JetstreamJSONScanner: ~Copyable, ~Sendable {
     var commitWasObject = false
     var identityRange: Range<Int>?
     var accountRange: Range<Int>?
+    var seen: UInt32 = 0
 
     offset += 1
     skipWhitespace(bytes)
@@ -488,22 +512,28 @@ private struct JetstreamJSONScanner: ~Copyable, ~Sendable {
         skipWhitespace(bytes)
 
         if keyEquals(bytes, keySpan, "kind") {
+          try claimUniqueKey(&seen, bit: 1 << 0, name: "kind", context: "legacy Jetstream frame")
           let (r, k) = try scanValue(bytes, depth: 1)
           kind = k == .string ? try decodeString(bytes, range: r) : nil
         } else if keyEquals(bytes, keySpan, "did") {
+          try claimUniqueKey(&seen, bit: 1 << 1, name: "did", context: "legacy Jetstream frame")
           let (r, k) = try scanValue(bytes, depth: 1)
           did = k == .string ? try decodeString(bytes, range: r) : nil
         } else if keyEquals(bytes, keySpan, "time_us") {
+          try claimUniqueKey(&seen, bit: 1 << 2, name: "time_us", context: "legacy Jetstream frame")
           let (r, k) = try scanValue(bytes, depth: 1)
           timeUS = k == .number ? parsePositiveSafeInt(bytes, range: r) : nil
         } else if keyEquals(bytes, keySpan, "commit") {
+          try claimUniqueKey(&seen, bit: 1 << 3, name: "commit", context: "legacy Jetstream frame")
           let (r, k) = try scanValue(bytes, depth: 1)
           commitRange = r
           commitWasObject = (k == .object)
         } else if keyEquals(bytes, keySpan, "identity") {
+          try claimUniqueKey(&seen, bit: 1 << 4, name: "identity", context: "legacy Jetstream frame")
           let (r, k) = try scanValue(bytes, depth: 1)
           identityRange = (k == .object || k == .array) ? r : nil
         } else if keyEquals(bytes, keySpan, "account") {
+          try claimUniqueKey(&seen, bit: 1 << 5, name: "account", context: "legacy Jetstream frame")
           let (r, k) = try scanValue(bytes, depth: 1)
           accountRange = (k == .object || k == .array) ? r : nil
         } else {
@@ -563,6 +593,7 @@ private struct JetstreamJSONScanner: ~Copyable, ~Sendable {
     var rkey: String?
     var cid: String?
     var recordRange: Range<Int>?
+    var seen: UInt32 = 0
 
     offset = 1 // skip '{'
     skipWhitespace(bytes)
@@ -577,21 +608,27 @@ private struct JetstreamJSONScanner: ~Copyable, ~Sendable {
         skipWhitespace(bytes)
 
         if keyEquals(bytes, keySpan, "rev") {
+          try claimUniqueKey(&seen, bit: 1 << 0, name: "rev", context: "legacy Jetstream commit")
           let (r, k) = try scanValue(bytes, depth: 1)
           rev = k == .string ? try decodeString(bytes, range: r) : nil
         } else if keyEquals(bytes, keySpan, "operation") {
+          try claimUniqueKey(&seen, bit: 1 << 1, name: "operation", context: "legacy Jetstream commit")
           let (r, k) = try scanValue(bytes, depth: 1)
           operationRaw = k == .string ? try decodeString(bytes, range: r) : nil
         } else if keyEquals(bytes, keySpan, "collection") {
+          try claimUniqueKey(&seen, bit: 1 << 2, name: "collection", context: "legacy Jetstream commit")
           let (r, k) = try scanValue(bytes, depth: 1)
           collection = k == .string ? try decodeString(bytes, range: r) : nil
         } else if keyEquals(bytes, keySpan, "rkey") {
+          try claimUniqueKey(&seen, bit: 1 << 3, name: "rkey", context: "legacy Jetstream commit")
           let (r, k) = try scanValue(bytes, depth: 1)
           rkey = k == .string ? try decodeString(bytes, range: r) : nil
         } else if keyEquals(bytes, keySpan, "cid") {
+          try claimUniqueKey(&seen, bit: 1 << 4, name: "cid", context: "legacy Jetstream commit")
           let (r, k) = try scanValue(bytes, depth: 1)
           cid = k == .string ? try decodeString(bytes, range: r) : nil
         } else if keyEquals(bytes, keySpan, "record") {
+          try claimUniqueKey(&seen, bit: 1 << 5, name: "record", context: "legacy Jetstream commit")
           let (r, k) = try scanValue(bytes, depth: 1)
           recordRange = (k == .object || k == .array) ? r : nil
         } else {
@@ -628,6 +665,30 @@ private struct JetstreamJSONScanner: ~Copyable, ~Sendable {
   }
 
   // MARK: - Primitives
+
+  /// Rejects duplicate occurrences of security-relevant wire keys (routing, cursor, identity,
+  /// mutation, integrity, and payload fields) to prevent parser-differential attacks between
+  /// first-wins and last-wins JSON implementations across relays, filters, and clients.
+  @inline(__always)
+  private func claimUniqueKey(
+    _ seen: inout UInt32,
+    bit: UInt32,
+    name: StaticString,
+    context: StaticString
+  ) throws {
+    guard (seen & bit) == 0 else {
+      throw JetstreamWireError.malformedFrame("duplicate key \"\(name)\" in \(context)")
+    }
+    seen |= bit
+  }
+
+  /// First-occurrence-wins guard for advisory diagnostic fields (such as `message`).
+  @inline(__always)
+  private func claimFirstKey(_ seen: inout UInt32, bit: UInt32) -> Bool {
+    guard (seen & bit) == 0 else { return false }
+    seen |= bit
+    return true
+  }
 
   @inline(__always)
   private mutating func skipWhitespace(_ bytes: Span<UInt8>) {
