@@ -216,7 +216,9 @@ public struct ToolsOzoneInboxDefs {
                 case .updatedAt: "updatedAt"
                 case .isRead: "isRead"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 
@@ -327,7 +329,10 @@ public struct ToolsOzoneInboxDefs {
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
-                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -704,7 +709,9 @@ public struct ToolsOzoneInboxDefs {
                 case .expiresAt: "expiresAt"
                 case .labels: "labels"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 
@@ -771,7 +778,10 @@ public struct ToolsOzoneInboxDefs {
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
-                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -1069,7 +1079,9 @@ public struct ToolsOzoneInboxDefs {
                 case .outcome: "outcome"
                 case .appealableUntil: "appealableUntil"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 
@@ -1144,7 +1156,10 @@ public struct ToolsOzoneInboxDefs {
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
-                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -1498,7 +1513,9 @@ public struct ToolsOzoneInboxDefs {
                 case .labels: "labels"
                 case .policies: "policies"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 
@@ -1597,7 +1614,10 @@ public struct ToolsOzoneInboxDefs {
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
-                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -1905,7 +1925,9 @@ public struct ToolsOzoneInboxDefs {
                 case .displayName: "displayName"
                 case .link: "link"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 
@@ -1953,7 +1975,10 @@ public struct ToolsOzoneInboxDefs {
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
-                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -2309,7 +2334,9 @@ public struct ToolsOzoneInboxDefs {
                 case .createdAt: "createdAt"
                 case .updatedAt: "updatedAt"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 
@@ -2428,7 +2455,10 @@ public struct ToolsOzoneInboxDefs {
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
-                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -2830,7 +2860,9 @@ public struct ToolsOzoneInboxDefs {
                 case .handle: "handle"
                 case .profile: "profile"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 
@@ -2875,7 +2907,10 @@ public struct ToolsOzoneInboxDefs {
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
-                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -3085,7 +3120,9 @@ public struct ToolsOzoneInboxDefs {
                 case .firstReportedOn: "firstReportedOn"
                 case .lastReportedOn: "lastReportedOn"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 
@@ -3133,7 +3170,10 @@ public struct ToolsOzoneInboxDefs {
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
-                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -3356,7 +3396,9 @@ public struct ToolsOzoneInboxDefs {
                 case .isRead: "isRead"
                 case .createdAt: "createdAt"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 
@@ -3430,7 +3472,10 @@ public struct ToolsOzoneInboxDefs {
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
-                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -3669,7 +3714,9 @@ public struct ToolsOzoneInboxDefs {
                 case .account: "account"
                 case .labels: "labels"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 
@@ -3717,7 +3764,10 @@ public struct ToolsOzoneInboxDefs {
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
-                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -3942,7 +3992,9 @@ public struct ToolsOzoneInboxDefs {
                 case .subject: "subject"
                 case .status: "status"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 
@@ -3991,7 +4043,10 @@ public struct ToolsOzoneInboxDefs {
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
-                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -4251,7 +4306,9 @@ public struct ToolsOzoneInboxDefs {
                 case .actionType: "actionType"
                 case .actionId: "actionId"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 
@@ -4326,7 +4383,10 @@ public struct ToolsOzoneInboxDefs {
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
-                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }
@@ -4567,7 +4627,9 @@ public struct ToolsOzoneInboxDefs {
                 case .standing: "standing"
                 case .previousStanding: "previousStanding"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 
@@ -4612,7 +4674,10 @@ public struct ToolsOzoneInboxDefs {
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
-                        _ncExtraFields[_ncUnknownKey!] = try ATProtoData.decode(from: &valueDecoder)
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
                         _PetrelPureDecodeScope.markImpure()
                     }
                 }

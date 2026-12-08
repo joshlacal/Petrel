@@ -146,7 +146,9 @@ public struct ToolsOzoneReportCloseReports {
                 case .isAutomated: "isAutomated"
                 case .meta: "meta"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 
@@ -428,7 +430,9 @@ public struct ToolsOzoneReportCloseReports {
                 case .closedCount: "closedCount"
                 case .reportIds: "reportIds"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 

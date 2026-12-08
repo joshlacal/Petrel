@@ -126,7 +126,9 @@ public struct ToolsOzoneQueueUpdateQueue {
                 case .recommendedLabels: "recommendedLabels"
                 case .strictAccess: "strictAccess"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 
@@ -365,7 +367,9 @@ public struct ToolsOzoneQueueUpdateQueue {
                 switch self {
                 case .queue: "queue"
                 case ._petrelDollarType: "$type"
-                case ._petrelUnknown: fatalError()
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
             }
 
