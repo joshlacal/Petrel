@@ -122,9 +122,20 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
 {%- endif -%}
 {%- endmacro -%}
 
+{%- macro seen_var(bit_index, seen_bit_count) -%}
+{%- if seen_bit_count > 64 -%}_ncSeen{{ bit_index // 64 }}{%- else -%}_ncSeen{%- endif -%}
+{%- endmacro -%}
+
+{%- macro seen_bit(bit_index) -%}
+{{ bit_index % 64 }}
+{%- endmacro -%}
+
 {%- macro object_members(properties, ctx) %}
         {%- set keeps_tag = ctx.extra_fields and not ctx.encodes_type %}
         {%- set has_boxed = (properties | selectattr('boxed') | list | length) > 0 %}
+        {%- set prop_count = properties | length %}
+        {%- set seen_bit_count = prop_count + (1 if keeps_tag else 0) %}
+        {%- set seen_word_count = ((seen_bit_count + 63) // 64) if seen_bit_count > 64 else (1 if seen_bit_count > 0 else 0) %}
         {%- for prop in properties %}
         {%- if prop.boxed %}
         {% if ctx.inlinable_new_codable %}@usableFromInline {% endif %}internal let _{{ prop.ident_bare }}: IndirectBox<{{ prop.type }}>{% if prop.optional %}?{% endif %}
@@ -376,15 +387,21 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                 {%- else %}
                 var _nc_{{ prop.ident_bare }}: {{ prop.type }}?
                 {%- endif %}
-                {%- if prop.required_nullable %}
-                var _has_{{ prop.ident_bare }} = false
-                {%- endif %}
                 {%- endfor %}
                 {%- if ctx.extra_fields %}
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 {%- endif %}
                 {%- if keeps_tag %}
                 var _ncWireTypeTag: String?
+                {%- endif %}
+                {%- if seen_bit_count > 64 %}
+                {%- for w in range(seen_word_count) %}
+                var _ncSeen{{ w }}: UInt64 = 0
+                {%- endfor %}
+                {%- elif seen_bit_count > 32 %}
+                var _ncSeen: UInt64 = 0
+                {%- elif seen_bit_count > 0 %}
+                var _ncSeen: UInt32 = 0
                 {%- endif %}
                 var _field: _NewCodableFields = ._petrelUnknown
                 {%- if ctx.extra_fields %}
@@ -401,7 +418,11 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                     switch _field {
                     {%- for prop in properties %}
                     {%- set is_null_aware = prop.type in ['ATProtocolUnknown', 'ATProtoData'] %}
+                    {%- set s_var = seen_var(loop.index0, seen_bit_count) %}
+                    {%- set s_bit = seen_bit(loop.index0) %}
                     case .{{ prop.key }}:
+                        if ({{ s_var }} & (1 << {{ s_bit }})) != 0 { return }
+                        {{ s_var }} |= 1 << {{ s_bit }}
                         {%- if prop.type == 'Data' %}
                         let b64 = try valueDecoder.decode(String.self)
                         guard let rawData = Data(base64Encoded: b64) else {
@@ -454,7 +475,6 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                             expectedTypeIdentifier: {{ prop.strict_type_identifier_literal }}
                         ){% if prop.boxed %}){% endif %}
                         {%- elif prop.required_nullable %}
-                        _has_{{ prop.ident_bare }} = true
                         _nc_{{ prop.ident_bare }} = try valueDecoder.decode({{ prop.type }}?.self){% if prop.boxed %}.map(IndirectBox.init){% endif %}
                         {%- elif prop.wire_optional and not prop.nullable %}
                         {%- if ctx.lenient %}
@@ -482,7 +502,11 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                     {%- endfor %}
                     case ._petrelDollarType:
                         {%- if keeps_tag %}
+                        {%- set dt_var = seen_var(prop_count, seen_bit_count) %}
+                        {%- set dt_bit = seen_bit(prop_count) %}
                         if !hidingTypeTag {
+                            if ({{ dt_var }} & (1 << {{ dt_bit }})) != 0 { return }
+                            {{ dt_var }} |= 1 << {{ dt_bit }}
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                         {%- else %}
@@ -493,8 +517,10 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                         guard let _ncKey = _ncUnknownKey else {
                             throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
                         }
-                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                        _PetrelPureDecodeScope.markImpure()
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
                     {%- else %}
                     case ._petrelUnknown:
                         break
@@ -503,7 +529,9 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                 }
                 {%- for prop in properties %}
                 {%- if prop.required_nullable %}
-                guard _has_{{ prop.ident_bare }} else {
+                {%- set rn_var = seen_var(loop.index0, seen_bit_count) %}
+                {%- set rn_bit = seen_bit(loop.index0) %}
+                guard ({{ rn_var }} & (1 << {{ rn_bit }})) != 0 else {
                     throw CodingError.keyNotFound(
                         "{{ prop.name | escapeStringLiteral }}",
                         at: structDecoder.codingPath

@@ -173,18 +173,20 @@ class KotlinStrictRefByteStabilityTests(unittest.TestCase):
         # `_petrelFastEncodeJSON` hooks are intentionally non-`@inlinable` so clients
         # calling `JSONCoders.decode` reuse `Petrel.o`'s WMO specialization without
         # duplicating decode graphs into every client `.o`.
+        # Re-pinned for first-occurrence-wins duplicate-key bitmasks (`_ncSeen`) and
+        # first-wins `_ncExtraFields` insertion in generated NewCodable decoders.
         expected = {
             "blue.catbird.test.ordinaryObject": (
-                "bc8db5a8c77deaa816ea3ea39b912f76c2b20090a3fb1f019886cdfa0e81d531"
+                "eb729bb1f666e43ac6fdb30b77af47f09915cfe73e592ae6fb9a0770112b390f"
             ),
             "blue.catbird.test.ordinaryProcedure": (
-                "eaa000da046c7d4cfac0cee3e0a48206144058b3e6c58d789ca2c0741df32877"
+                "6d55a142bec3c52c9841b53a08b5078605e67e17321597671f10aca293ddab1b"
             ),
             "blue.catbird.test.ordinaryRecord": (
-                "4a71e22e572659f9ff115cc8174d977a7a8d85fec28738258ab2fd64a4f81898"
+                "e9757a25e64fff4ffce643d9fe8320423618ee3d0ea9a8b7acb309e043f23526"
             ),
             "blue.catbird.test.ordinarySubscription": (
-                "e11e5e20e22c38bd327b969fe568b5c3580cb009db09b6fed575abd37fe64771"
+                "06efa9a41009e1d42b484778bed694ca25a04b92f6cde649b4e4b20c9664bd19"
             ),
         }
         for lexicon in ordinary_lexicons():
