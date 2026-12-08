@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 @testable import Petrel
 import Testing
@@ -878,4 +879,5 @@ struct GatewayLoginSessionSwapTests {
 // newer SDKs mark URLProtocol's inherited Sendable unavailable and warn on it.
 #if compiler(<6.2)
 extension GatewayLoginTestURLProtocol: @unchecked Sendable {}
+#endif
 #endif

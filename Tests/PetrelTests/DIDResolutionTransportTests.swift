@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 #if canImport(FoundationNetworking)
     import FoundationNetworking
@@ -556,4 +557,5 @@ private final class IdentityStubURLProtocol: URLProtocol {
 
 #if compiler(<6.2)
     extension IdentityStubURLProtocol: @unchecked Sendable {}
+#endif
 #endif

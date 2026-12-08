@@ -12,37 +12,40 @@ import XCTest
 /// XCTest rather than Swift Testing: the stub is installed through the process-wide
 /// `NetworkService.setNetworkTestProtocolClasses`.
 final class FixtureXRPCCallTests: XCTestCase {
-    override class func setUp() {
-        super.setUp()
-        NetworkService.setNetworkTestProtocolClasses([FixtureStubURLProtocol.self])
-    }
+    #if DEBUG
+        override class func setUp() {
+            super.setUp()
+            NetworkService.setNetworkTestProtocolClasses([FixtureStubURLProtocol.self])
+        }
 
-    override class func tearDown() {
-        FixtureStubURLProtocol.reset()
-        NetworkService.setNetworkTestProtocolClasses(nil)
-        super.tearDown()
-    }
+        override class func tearDown() {
+            FixtureStubURLProtocol.reset()
+            NetworkService.setNetworkTestProtocolClasses(nil)
+            super.tearDown()
+        }
 
-    override func tearDown() {
-        FixtureStubURLProtocol.reset()
-        super.tearDown()
-    }
+        override func tearDown() {
+            FixtureStubURLProtocol.reset()
+            super.tearDown()
+        }
+    #endif
 
     private func service() -> NetworkService {
         NetworkService(baseURL: URL(string: "https://example.com")!)
     }
 
-    private let gadgetJSON = """
-    {"$type":"com.example.widget.defs#gadget","id":"3jwdwj2ctlk26","meta":{"label":"left"},\
-    "head":{"$link":"bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a"}}
-    """
+    #if DEBUG
+        private let gadgetJSON = """
+        {"$type":"com.example.widget.defs#gadget","id":"3jwdwj2ctlk26","meta":{"label":"left"},\
+        "head":{"$link":"bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a"}}
+        """
 
-    private func sentJSON() throws -> NSDictionary {
-        let body = try XCTUnwrap(FixtureStubURLProtocol.lastBody)
-        return try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? NSDictionary)
-    }
+        private func sentJSON() throws -> NSDictionary {
+            let body = try XCTUnwrap(FixtureStubURLProtocol.lastBody)
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? NSDictionary)
+        }
 
-    // MARK: - text/event-stream queries (re-audit r-6)
+        // MARK: - text/event-stream queries (re-audit r-6)
 
     func testEventStreamQueryDecodesEachEventAndSendsTheParameterDefault() async throws {
         FixtureStubURLProtocol.install(
@@ -202,6 +205,7 @@ final class FixtureXRPCCallTests: XCTestCase {
         XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/x-widget")
         XCTAssertEqual(FixtureStubURLProtocol.lastBody, bytes)
     }
+    #endif
 
     // MARK: - Subscriptions (streaming audit X-1)
 

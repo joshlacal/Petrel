@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 @testable import Petrel
 import Testing
@@ -429,3 +430,4 @@ struct BskyPreferencesWireTests {
         #expect(options.labelDefs.isEmpty)
     }
 }
+#endif

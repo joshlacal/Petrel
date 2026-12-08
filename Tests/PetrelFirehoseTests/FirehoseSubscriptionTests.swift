@@ -604,24 +604,26 @@ final class FirehoseSubscriptionTests: XCTestCase {
     let attempts = await factory.attempts
     XCTAssertEqual(attempts, 2, "Expected subscription to retry after transient DNS failure and succeed on second attempt")
   }
-  func testURLSessionFirehoseWebSocketFactoryDoesNotMapDNSFailureToSecurityViolation() async throws {
-    let factory = URLSessionFirehoseWebSocketFactory()
-    NetworkService.dnsResolverOverride = { _ in [] } // simulates getaddrinfo returning no addresses (offline / DNS down)
-    defer {
-      NetworkService.dnsResolverOverride = nil
-    }
-
-    do {
-      _ = try await factory.makeSession(url: URL(string: "wss://relay.example.com/xrpc/com.atproto.sync.subscribeRepos")!)
-      XCTFail("Expected makeSession to fail when host cannot be resolved")
-    } catch let error as NetworkError {
-      if case .securityViolation = error {
-        XCTFail("DNS resolution failure / offline state should NOT throw NetworkError.securityViolation; should throw requestFailed or URLError")
+  #if DEBUG
+    func testURLSessionFirehoseWebSocketFactoryDoesNotMapDNSFailureToSecurityViolation() async throws {
+      let factory = URLSessionFirehoseWebSocketFactory()
+      NetworkService.dnsResolverOverride = { _ in [] } // simulates getaddrinfo returning no addresses (offline / DNS down)
+      defer {
+        NetworkService.dnsResolverOverride = nil
       }
-    } catch {
-      // Non-security error (e.g. URLError, NetworkError.requestFailed) is expected
+
+      do {
+        _ = try await factory.makeSession(url: URL(string: "wss://relay.example.com/xrpc/com.atproto.sync.subscribeRepos")!)
+        XCTFail("Expected makeSession to fail when host cannot be resolved")
+      } catch let error as NetworkError {
+        if case .securityViolation = error {
+          XCTFail("DNS resolution failure / offline state should NOT throw NetworkError.securityViolation; should throw requestFailed or URLError")
+        }
+      } catch {
+        // Non-security error (e.g. URLError, NetworkError.requestFailed) is expected
+      }
     }
-  }
+  #endif
 }
 
 // MARK: - Test Doubles

@@ -68,6 +68,7 @@
             #expect(try await afterDelete.getSession(for: did) == nil)
         }
 
+#if DEBUG
         @Test("Same namespace in different directories has isolated values, generations, and DPoP observers")
         func directoryIsolation() async throws {
             let firstDirectory = directory()
@@ -111,6 +112,7 @@
             try await first.deleteSession(for: did)
             #expect(try await second.getSession(for: did)?.accessToken == "second-directory")
         }
+#endif
 
         @Test("Reopened instances for one directory share mutation coordination")
         func sameDirectoryCoordination() async throws {

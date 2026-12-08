@@ -1,3 +1,4 @@
+#if DEBUG
 //
 //  NetworkResponseLimitScopeTests.swift
 //  PetrelTests
@@ -318,3 +319,4 @@ struct NetworkResponseLimitScopeTests {
         #expect(NetworkService.scopedResponseLimits == nil)
     }
 }
+#endif

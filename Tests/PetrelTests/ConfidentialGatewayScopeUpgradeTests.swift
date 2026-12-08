@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 #if canImport(FoundationNetworking)
     import FoundationNetworking
@@ -6630,3 +6631,4 @@ final class ConfidentialGatewayScopeUpgradeTests: XCTestCase {
         }
     }
 }
+#endif

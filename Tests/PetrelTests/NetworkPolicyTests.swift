@@ -61,6 +61,7 @@ struct NetworkPolicyTests {
         #expect(IPAddress.isPrivateOrReservedAddress("93.184.216.34") == false)
     }
 
+#if DEBUG
     @Test("Step 2 & 4: Redirect credential stripping, DNS validation and cross-origin refusal")
     func redirectCredentialStripping() async throws {
         try await withSerializedStorageOverrideTest {
@@ -353,18 +354,21 @@ struct NetworkPolicyTests {
             }
         }
     }
+#endif
 
     /// URLProtocolClient's redirect callback traps in FoundationNetworking.
     /// Exercise real HTTP redirects on every platform instead of simulating that
     /// unsupported seam, while retaining the production session/delegate policy.
     private func withLoopbackPolicyTransport<T>(_ body: () async throws -> T) async throws -> T {
         try await withSerializedStorageOverrideTest {
-            NetworkService.setNetworkTestProtocolClasses(nil)
-            NetworkService.dnsResolverOverride = nil
-            defer {
+            #if DEBUG
                 NetworkService.setNetworkTestProtocolClasses(nil)
                 NetworkService.dnsResolverOverride = nil
-            }
+                defer {
+                    NetworkService.setNetworkTestProtocolClasses(nil)
+                    NetworkService.dnsResolverOverride = nil
+                }
+            #endif
             return try await body()
         }
     }
@@ -404,6 +408,7 @@ struct NetworkPolicyTests {
         }
     }
 
+#if DEBUG
     @Test("HTTPS same-origin redirect delegate preserves credentials and approves target addresses")
     func sameOriginHTTPSRedirectDelegatePreservesCredentials() async throws {
         try await withSerializedStorageOverrideTest {
@@ -442,6 +447,7 @@ struct NetworkPolicyTests {
             #expect(delegate.contextManager.getContext(for: task).redirectCount == 1)
         }
     }
+#endif
 
     @Test("Transport scenario (e): Cross-origin redirect completes with Authorization, DPoP, and Cookie stripped")
     func transportCrossOriginRedirectStripsCredentials() async throws {
@@ -514,6 +520,7 @@ struct NetworkPolicyTests {
         }
     }
 
+#if DEBUG
     @Test("Credential attachment proceeds unauthenticated on AuthError.noActiveAccount across all request methods")
     func noActiveAccountCredentialAttachmentFallback() async throws {
         try await withPolicyTransport {
@@ -683,6 +690,7 @@ struct NetworkPolicyTests {
             }
         }
     }
+#endif
 
     @Test("Step 8 & N1-N5: LogManager sanitizes userinfo, fragments, handles, tokens, and query values")
     func logManagerQuerySanitization() throws {

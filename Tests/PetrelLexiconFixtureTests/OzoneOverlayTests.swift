@@ -9,67 +9,69 @@ import XCTest
 /// The `PetrelOzone` product: the `tools.ozone` lexicons, generated as an overlay on Petrel
 /// with `generator/manifests/petrel-ozone.json`.
 final class OzoneOverlayTests: XCTestCase {
-    override class func setUp() {
-        super.setUp()
-        NetworkService.setNetworkTestProtocolClasses([FixtureStubURLProtocol.self])
-    }
-
-    override class func tearDown() {
-        FixtureStubURLProtocol.reset()
-        NetworkService.setNetworkTestProtocolClasses(nil)
-        super.tearDown()
-    }
-
-    override func tearDown() {
-        FixtureStubURLProtocol.reset()
-        super.tearDown()
-    }
-
-    private func ozone() -> ATProtoClient.Tools.Ozone {
-        ATProtoClient.Tools(networkService: NetworkService(baseURL: URL(string: "https://example.com")!)).ozone
-    }
-
-    /// `tools.ozone.set.upsertSet` is the one endpoint in the standard namespaces whose input
-    /// schema is a `ref`. Its body used to go out wrapped as `{"data": {...}}` (audit v-1).
-    func testUpsertSetSendsTheSetItselfAsTheBody() async throws {
-        FixtureStubURLProtocol.install(
-            status: 200,
-            body: #"{"name":"blocked-domains","setSize":0,"createdAt":"2026-07-15T12:00:00.000Z","updatedAt":"2026-07-15T12:00:00.000Z"}"#
-        )
-
-        let (status, view) = try await ozone().set.upsertSet(
-            input: .init(name: "blocked-domains", description: "Domains to block")
-        )
-
-        XCTAssertEqual(status, 200)
-        let unwrappedView = try XCTUnwrap(view)
-        XCTAssertEqual(unwrappedView.name, "blocked-domains")
-        XCTAssertNil(unwrappedView.description)
-        XCTAssertEqual(unwrappedView.setSize, 0)
-        XCTAssertEqual(unwrappedView.createdAt.iso8601String, "2026-07-15T12:00:00.000Z")
-        XCTAssertEqual(unwrappedView.updatedAt.iso8601String, "2026-07-15T12:00:00.000Z")
-        XCTAssertTrue(unwrappedView.extraFields.isEmpty)
-        let request = try XCTUnwrap(FixtureStubURLProtocol.lastRequest)
-        XCTAssertEqual(request.url?.path, "/xrpc/tools.ozone.set.upsertSet")
-        XCTAssertEqual(request.httpMethod, "POST")
-        let body = try XCTUnwrap(FixtureStubURLProtocol.lastBody)
-        XCTAssertEqual(
-            try JSONSerialization.jsonObject(with: body) as? NSDictionary,
-            ["name": "blocked-domains", "description": "Domains to block"]
-        )
-    }
-
-    func testAnOzoneErrorIsThrownTyped() async throws {
-        FixtureStubURLProtocol.install(status: 400, body: #"{"error":"SetNotFound","message":"no such set"}"#)
-
-        do {
-            _ = try await ozone().set.deleteSet(input: .init(name: "missing"))
-            XCTFail("a 400 response must throw")
-        } catch let error as ATProtoError<ToolsOzoneSetDeleteSet.Error> {
-            XCTAssertEqual(error.error, .setNotFound)
-            XCTAssertEqual(error.message, "no such set")
+    #if DEBUG
+        override class func setUp() {
+            super.setUp()
+            NetworkService.setNetworkTestProtocolClasses([FixtureStubURLProtocol.self])
         }
-    }
+
+        override class func tearDown() {
+            FixtureStubURLProtocol.reset()
+            NetworkService.setNetworkTestProtocolClasses(nil)
+            super.tearDown()
+        }
+
+        override func tearDown() {
+            FixtureStubURLProtocol.reset()
+            super.tearDown()
+        }
+
+        private func ozone() -> ATProtoClient.Tools.Ozone {
+            ATProtoClient.Tools(networkService: NetworkService(baseURL: URL(string: "https://example.com")!)).ozone
+        }
+
+        /// `tools.ozone.set.upsertSet` is the one endpoint in the standard namespaces whose input
+        /// schema is a `ref`. Its body used to go out wrapped as `{"data": {...}}` (audit v-1).
+        func testUpsertSetSendsTheSetItselfAsTheBody() async throws {
+            FixtureStubURLProtocol.install(
+                status: 200,
+                body: #"{"name":"blocked-domains","setSize":0,"createdAt":"2026-07-15T12:00:00.000Z","updatedAt":"2026-07-15T12:00:00.000Z"}"#
+            )
+
+            let (status, view) = try await ozone().set.upsertSet(
+                input: .init(name: "blocked-domains", description: "Domains to block")
+            )
+
+            XCTAssertEqual(status, 200)
+            let unwrappedView = try XCTUnwrap(view)
+            XCTAssertEqual(unwrappedView.name, "blocked-domains")
+            XCTAssertNil(unwrappedView.description)
+            XCTAssertEqual(unwrappedView.setSize, 0)
+            XCTAssertEqual(unwrappedView.createdAt.iso8601String, "2026-07-15T12:00:00.000Z")
+            XCTAssertEqual(unwrappedView.updatedAt.iso8601String, "2026-07-15T12:00:00.000Z")
+            XCTAssertTrue(unwrappedView.extraFields.isEmpty)
+            let request = try XCTUnwrap(FixtureStubURLProtocol.lastRequest)
+            XCTAssertEqual(request.url?.path, "/xrpc/tools.ozone.set.upsertSet")
+            XCTAssertEqual(request.httpMethod, "POST")
+            let body = try XCTUnwrap(FixtureStubURLProtocol.lastBody)
+            XCTAssertEqual(
+                try JSONSerialization.jsonObject(with: body) as? NSDictionary,
+                ["name": "blocked-domains", "description": "Domains to block"]
+            )
+        }
+
+        func testAnOzoneErrorIsThrownTyped() async throws {
+            FixtureStubURLProtocol.install(status: 400, body: #"{"error":"SetNotFound","message":"no such set"}"#)
+
+            do {
+                _ = try await ozone().set.deleteSet(input: .init(name: "missing"))
+                XCTFail("a 400 response must throw")
+            } catch let error as ATProtoError<ToolsOzoneSetDeleteSet.Error> {
+                XCTAssertEqual(error.error, .setNotFound)
+                XCTAssertEqual(error.message, "no such set")
+            }
+        }
+    #endif
 
     func testRegisteringTheModuleTypesOzoneValuesInsideUntypedData() throws {
         PetrelOzoneLexicons.register()

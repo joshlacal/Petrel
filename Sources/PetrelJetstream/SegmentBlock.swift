@@ -538,7 +538,7 @@ enum SegmentBlockDecoder {
 }
 
 /// Uniquely-owned `FileHandle` wrapper closed deterministically on `deinit`.
-private struct OwnedFileHandle: ~Copyable, ~Sendable {
+struct OwnedFileHandle: ~Copyable, ~Sendable {
     let handle: FileHandle
     private var closed = false
 

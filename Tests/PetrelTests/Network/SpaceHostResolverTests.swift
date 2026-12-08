@@ -378,6 +378,7 @@ struct SpaceHostResolverTests {
         }
     }
 
+#if DEBUG
     @Test("A per-call hardened session is invalidated after its call, releasing its delegate")
     func perCallSessionReleasesItsDelegate() async throws {
         let body = Data(#"{"ok":true}"#.utf8)
@@ -463,9 +464,11 @@ struct SpaceHostResolverTests {
         try await Task.sleep(nanoseconds: 200_000_000)
         #expect(injectedDelegate != nil)
     }
+#endif
 }
 
-/// URLSession releases an invalidated session asynchronously. Polled with a 300 s ceiling,
+#if DEBUG
+    /// URLSession releases an invalidated session asynchronously. Polled with a 300 s ceiling,
 /// so a stalled CI runner cannot fail it while a real leak still does.
 private func isEventuallyReleased(_ released: () -> Bool) async -> Bool {
     for _ in 0 ..< 30000 {
@@ -507,6 +510,7 @@ private final class DelegateReleaseSignal: Sendable {
         }
     }
 }
+#endif
 
 @Suite("Space author KEM key representations")
 struct SpaceAuthorKEMKeyTests {

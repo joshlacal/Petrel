@@ -20,6 +20,7 @@ import Testing
 struct OAuthConfidentialClientTests {
     private static let aliceDID = "did:plc:confidentialalice"
 
+#if DEBUG
     private func assertionClaims(_ request: FakeOAuthServer.RecordedRequest) throws -> (header: [String: Any], payload: [String: Any]) {
         let assertion = try #require(request.form["client_assertion"])
         let parts = assertion.split(separator: ".").map(String.init)
@@ -128,6 +129,7 @@ struct OAuthConfidentialClientTests {
             #expect(server.requests(to: .token).last?.form["client_assertion"] != nil)
         }
     }
+#endif
 
     // MARK: - Keys and JWKS
 

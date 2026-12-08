@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 import Petrel
 import SwiftCBOR
@@ -387,3 +388,4 @@ extension BskyDocumentationExampleTests {
         try await bsky.post("Landing", embed: .video(video, alt: "A petrel landing"))
     }
 }
+#endif

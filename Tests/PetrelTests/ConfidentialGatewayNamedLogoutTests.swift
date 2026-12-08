@@ -1,3 +1,4 @@
+#if DEBUG
 #if canImport(Dispatch)
     import Dispatch
 #endif
@@ -560,3 +561,4 @@ struct ConfidentialGatewayNamedLogoutTests {
         }
     }
 }
+#endif

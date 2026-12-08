@@ -313,6 +313,7 @@ struct NetworkPerformanceHygieneTests {
         }
     }
 
+#if DEBUG
     @Test("NetworkService creates request for legitimate hostnames")
     func networkServiceValidatesLegitimateHost() async throws {
         try await withSerializedStorageOverrideTest {
@@ -412,6 +413,7 @@ struct NetworkPerformanceHygieneTests {
             }
         }
     }
+#endif
 
     // MARK: - Task N1: Byte Ceilings and Stream Bounds Tests
 
@@ -478,6 +480,7 @@ struct NetworkPerformanceHygieneTests {
         }
     }
 
+#if DEBUG
     @Test("Step 7: WebSocket subscription stream drops overflow with typed error")
     func subscriptionStreamOverflowTermination() async throws {
         try await withSerializedStorageOverrideTest {
@@ -564,6 +567,7 @@ struct NetworkPerformanceHygieneTests {
             #expect(caughtOverflow, "Expected NetworkService.subscribe to terminate throwing NetworkError.streamOverflow on drop")
         }
     }
+#endif
 
     @Test("Server-trust revalidation uses the delegate async resolver seam")
     func serverTrustRevalidationSeam() async throws {
@@ -634,6 +638,7 @@ struct NetworkPerformanceHygieneTests {
         }
     }
 
+#if DEBUG
     // MARK: - Task N3: Swift Network Facade Parser, Stream, and Security Failure Integration Tests
 
     private final class MockSubscriptionWebSocketTask: WebSocketTaskProtocol, @unchecked Sendable {
@@ -978,6 +983,7 @@ struct NetworkPerformanceHygieneTests {
             #expect(caughtLimitExceeded, "Expected NetworkError.responseLimitExceeded to be thrown to caller")
         }
     }
+#endif
 
     @Test("Delegate task completion prunes context and durable violation sets without leaking")
     func delegateTaskCompletionPrunesContextAndSets() throws {

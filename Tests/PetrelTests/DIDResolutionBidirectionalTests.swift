@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 #if canImport(FoundationNetworking)
     import FoundationNetworking
@@ -666,4 +667,5 @@ private final class DIDTestURLProtocol: URLProtocol {
 // newer SDKs mark URLProtocol's inherited Sendable unavailable and warn on it.
 #if compiler(<6.2)
 extension DIDTestURLProtocol: @unchecked Sendable {}
+#endif
 #endif

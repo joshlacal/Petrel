@@ -1,3 +1,4 @@
+#if DEBUG
 //
 //  SpaceCredentialManagerTests.swift
 //  PetrelTests
@@ -2033,3 +2034,4 @@ extension SpaceCredentialManagerTests {
         }
     }
 }
+#endif

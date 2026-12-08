@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 #if canImport(FoundationNetworking)
     import FoundationNetworking
@@ -244,3 +245,4 @@ struct OAuthRevocationTests {
         }
     }
 }
+#endif

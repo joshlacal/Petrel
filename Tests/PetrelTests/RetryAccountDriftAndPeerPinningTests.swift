@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 @testable import Petrel
 import Testing
@@ -285,3 +286,4 @@ private final class DriftRetryProtocolBox: @unchecked Sendable {
         self.request = request
     }
 }
+#endif

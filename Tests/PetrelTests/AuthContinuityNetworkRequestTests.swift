@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 #if canImport(FoundationNetworking)
     import FoundationNetworking
@@ -980,3 +981,4 @@ private actor AsyncGate {
         current.forEach { $0.resume() }
     }
 }
+#endif

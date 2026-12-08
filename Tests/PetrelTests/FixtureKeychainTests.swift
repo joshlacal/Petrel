@@ -1,3 +1,4 @@
+#if DEBUG
 #if os(macOS)
 
     import Foundation
@@ -127,4 +128,5 @@
         }
     }
 
+#endif
 #endif

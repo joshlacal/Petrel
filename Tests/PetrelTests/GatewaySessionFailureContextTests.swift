@@ -285,6 +285,7 @@ final class GatewaySessionFailureContextTests: XCTestCase {
         }
     }
 
+#if DEBUG
     func testAtomicConsumptionHoldsGateThroughUICallbackBeforeCandidatePromotion() async throws {
         let backend = InMemorySecureStorage()
         try await withFixture(backend) { _, storage, _, _ in
@@ -375,6 +376,7 @@ final class GatewaySessionFailureContextTests: XCTestCase {
             XCTAssertTrue(events.isEmpty)
         }
     }
+#endif
 
 }
 

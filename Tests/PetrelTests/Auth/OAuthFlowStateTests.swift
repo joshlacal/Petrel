@@ -1,3 +1,4 @@
+#if DEBUG
 //
 //  OAuthFlowStateTests.swift
 //  PetrelTests
@@ -509,3 +510,4 @@ struct OAuthFlowStateTests {
         }
     }
 }
+#endif

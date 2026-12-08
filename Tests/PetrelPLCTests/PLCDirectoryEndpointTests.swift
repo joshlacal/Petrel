@@ -631,8 +631,21 @@ struct PLCDirectoryEndpointTests {
 
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubPLCURLProtocol.self]
+        let clientConfiguration: PLCClientConfiguration
+        #if DEBUG
+            clientConfiguration = try .stubbedProduction(
+                origin: URL(string: "https://plc.test")!,
+                timeout: stubbedExchangeTimeout
+            )
+        #else
+            clientConfiguration = try .production(
+                origin: URL(string: "https://plc.test")!,
+                timeout: 30,
+                operationLimits: .specification
+            )
+        #endif
         let client = try PLCDirectoryClient(
-            configuration: .stubbedProduction(origin: URL(string: "https://plc.test")!, timeout: stubbedExchangeTimeout),
+            configuration: clientConfiguration,
             transport: stubbedURLSessionTransport(configuration: configuration)
         )
         let log = try await client.fetchVerifiedAuditLog(did: did)

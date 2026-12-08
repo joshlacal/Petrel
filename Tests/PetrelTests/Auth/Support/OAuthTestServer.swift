@@ -74,29 +74,31 @@ final class OAuthTestURLProtocol: URLProtocol {
     override func stopLoading() {}
 }
 
-/// Runs `body` with an in-memory keychain and `backends` standing in for the network.
-@discardableResult
-func withOAuthTestNetwork<T>(
-    _ backends: [any OAuthTestBackend],
-    storage backend: InMemorySecureStorage = InMemorySecureStorage(),
-    _ body: () async throws -> T
-) async throws -> T {
-    try await withSerializedStorageOverrideTest {
-        KeychainManager._setStorageOverride(backend)
-        OAuthTestURLProtocol.install(backends)
-        NetworkService.setNetworkTestProtocolClasses([OAuthTestURLProtocol.self])
-        NetworkService.dnsResolverOverride = { host in
-            host == "localhost" || host == "127.0.0.1" || host == "::1" ? ["127.0.0.1"] : ["93.184.216.34"]
+#if DEBUG
+    /// Runs `body` with an in-memory keychain and `backends` standing in for the network.
+    @discardableResult
+    func withOAuthTestNetwork<T>(
+        _ backends: [any OAuthTestBackend],
+        storage backend: InMemorySecureStorage = InMemorySecureStorage(),
+        _ body: () async throws -> T
+    ) async throws -> T {
+        try await withSerializedStorageOverrideTest {
+            KeychainManager._setStorageOverride(backend)
+            OAuthTestURLProtocol.install(backends)
+            NetworkService.setNetworkTestProtocolClasses([OAuthTestURLProtocol.self])
+            NetworkService.dnsResolverOverride = { host in
+                host == "localhost" || host == "127.0.0.1" || host == "::1" ? ["127.0.0.1"] : ["93.184.216.34"]
+            }
+            defer {
+                NetworkService.dnsResolverOverride = nil
+                NetworkService.setNetworkTestProtocolClasses(nil)
+                OAuthTestURLProtocol.install([])
+                KeychainManager._setStorageOverride(nil)
+            }
+            return try await body()
         }
-        defer {
-            NetworkService.dnsResolverOverride = nil
-            NetworkService.setNetworkTestProtocolClasses(nil)
-            OAuthTestURLProtocol.install([])
-            KeychainManager._setStorageOverride(nil)
-        }
-        return try await body()
     }
-}
+#endif
 
 // MARK: - JOSE helpers
 

@@ -1,3 +1,4 @@
+#if DEBUG
 #if canImport(CryptoKit)
     import CryptoKit
 #else
@@ -648,3 +649,4 @@ struct OAuthFlowConformanceTests {
         }
     }
 }
+#endif

@@ -277,6 +277,7 @@ struct OAuthMetadataValidationTests {
         }
     }
 
+#if DEBUG
     // MARK: - Fetching
 
     private static let aliceDID = "did:plc:metadataalice"
@@ -453,6 +454,7 @@ struct OAuthMetadataValidationTests {
             #expect(signer.signatureCount == 0)
         }
     }
+#endif
 }
 
 /// Counts how many assertions a confidential client signed.

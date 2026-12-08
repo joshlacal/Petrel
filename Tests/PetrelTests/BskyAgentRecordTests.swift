@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 @testable import Petrel
 import Testing
@@ -810,3 +811,4 @@ final class BskyTestRecorder: @unchecked Sendable {
         lock.withLock { stored }
     }
 }
+#endif

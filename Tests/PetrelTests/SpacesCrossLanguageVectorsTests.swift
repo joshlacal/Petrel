@@ -454,6 +454,7 @@ struct SpacesCrossLanguageVectorsTests {
         #expect(Hex.encode(verifiedPop.data) == vectors.star_repo.populated_data_hex)
     }
 
+#if DEBUG
     @Test("Gate 7: SpaceCredentialManager verifies signatures & claims and rejects expired, wrong-space, and bad-signature credentials for did:plc and did:web")
     func gate7SpaceCredentialVerification() async throws {
         try await withSerializedStorageOverrideTest {
@@ -629,4 +630,5 @@ struct SpacesCrossLanguageVectorsTests {
             }
         }
     }
+#endif
 }

@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 #if canImport(FoundationNetworking)
     import FoundationNetworking
@@ -251,3 +252,4 @@ private final class LifetimeURLProtocol: URLProtocol {
 
     override func stopLoading() {}
 }
+#endif

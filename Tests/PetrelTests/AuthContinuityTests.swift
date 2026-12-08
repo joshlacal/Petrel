@@ -538,6 +538,7 @@ final class AuthContinuityTests: XCTestCase {
         XCTAssertGreaterThan(after.generation, before.generation)
     }
 
+#if DEBUG
     func testObserverRegisteredMidWriteImmediatelySeesPendingTicket() async throws {
         let namespace = "test.auth-continuity.mid-write-registration.\(UUID().uuidString)"
         let mutationStorage = KeychainStorage(namespace: namespace)
@@ -680,6 +681,7 @@ final class AuthContinuityTests: XCTestCase {
         XCTAssertEqual(exhausted.generation, UInt64.max)
         XCTAssertNil(exhausted.did)
     }
+#endif
 
     func testGenerationExhaustionFailsClosed() {
         var state = AuthContinuityState(

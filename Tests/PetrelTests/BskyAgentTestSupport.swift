@@ -5,6 +5,7 @@ import Testing
     import FoundationNetworking
 #endif
 
+#if DEBUG
 // Offline transport for the Bluesky helper tests.
 //
 // Every test gets its own loopback port. `BskyStubURLProtocol` intercepts the
@@ -398,6 +399,7 @@ final class BskyFakePDS: @unchecked Sendable {
         }
     }
 }
+#endif
 
 extension BskyJSON: ExpressibleByStringLiteral, ExpressibleByIntegerLiteral, ExpressibleByBooleanLiteral,
     ExpressibleByArrayLiteral, ExpressibleByDictionaryLiteral, ExpressibleByNilLiteral

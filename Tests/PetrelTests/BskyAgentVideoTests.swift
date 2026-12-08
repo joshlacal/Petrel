@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 @testable import Petrel
 import Testing
@@ -166,3 +167,4 @@ struct BskyAgentVideoTests {
         #expect(server.requests.count == before)
     }
 }
+#endif

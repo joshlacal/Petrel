@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 #if canImport(FoundationNetworking)
     import FoundationNetworking
@@ -756,3 +757,4 @@ struct ATProtoClientAuthenticationTests {
         #expect(await unauthenticated.lastKnownAccountStatus() == nil)
     }
 }
+#endif

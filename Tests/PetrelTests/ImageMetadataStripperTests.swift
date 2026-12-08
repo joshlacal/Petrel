@@ -977,6 +977,7 @@ struct ImageMetadataStripperLegacyTests {
     }
 }
 
+#if DEBUG
 // MARK: - Helpers on the wire
 
 @Suite("Bluesky image uploads strip metadata by default")
@@ -1136,3 +1137,4 @@ struct BskyImageUploadTests {
         #expect(uploads(pds).last?.body == Data(photo))
     }
 }
+#endif

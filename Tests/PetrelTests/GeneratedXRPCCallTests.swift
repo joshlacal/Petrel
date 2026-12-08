@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 #if canImport(FoundationNetworking)
     import FoundationNetworking
@@ -943,3 +944,4 @@ private final class RecordedRetryDelays: @unchecked Sendable {
         return recorded
     }
 }
+#endif
