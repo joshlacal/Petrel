@@ -3,8 +3,10 @@ import sys
 import os
 import asyncio
 import aiofiles
+import fnmatch
 import re
 from collections.abc import Sequence
+from dataclasses import dataclass
 from base_code_generator import validate_lexicon_schema
 from swift_code_generator import SwiftCodeGenerator, convert_json_to_swift
 from kotlin_code_generator import KotlinCodeGenerator
@@ -29,6 +31,148 @@ def get_namespace_path(lexicon_id: str) -> str:
     return convert_to_camel_case(parts[0].capitalize())
 
 DEFAULT_EXCLUDED_NAMESPACES = ('tools.ozone',)
+
+# Default hot-namespace allowlist for `swift.inlinable_new_codable = "tiered"`.
+# Keeps cross-module `NewJSONDecoder` / overlay specialization fast on timeline,
+# profile, embed, notification, graph, richtext, labeler, label, and repo types
+# while leaving cold namespaces module-local to save `.swiftmodule` size and
+# clean Release build time (WMO still specializes `JSONCoders`/`ATProtoClient`
+# for every namespace inside the defining module).
+DEFAULT_INLINABLE_NEW_CODABLE_NAMESPACES: tuple[str, ...] = (
+    'app.bsky.feed',
+    'app.bsky.actor',
+    'app.bsky.notification',
+    'app.bsky.graph',
+    'app.bsky.embed',
+    'app.bsky.richtext',
+    'app.bsky.labeler',
+    'com.atproto.repo',
+    'com.atproto.label',
+)
+
+_INLINABLE_GLOB_CHARS = frozenset('*?[')
+_INLINABLE_PATTERN_RE = re.compile(r'^[A-Za-z0-9._*?\[\]-]+$')
+
+
+def _normalize_namespace_patterns(
+    value: Sequence[str],
+    source: str = 'swift.inlinable_new_codable',
+) -> tuple[str, ...]:
+    if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
+        raise ValueError(f"{source} must be a list of namespace prefix/glob strings")
+    patterns: list[str] = []
+    seen: set[str] = set()
+    for index, raw in enumerate(value):
+        if not isinstance(raw, str) or not raw.strip():
+            raise ValueError(f"{source}[{index}] must be a non-empty namespace pattern string")
+        if raw != raw.strip():
+            raise ValueError(
+                f"{source}[{index}] must not contain leading or trailing whitespace: {raw!r}"
+            )
+        if not _INLINABLE_PATTERN_RE.fullmatch(raw) or raw.startswith('.') or raw.endswith('.') or '..' in raw:
+            raise ValueError(
+                f"{source}[{index}] is not a valid namespace prefix, NSID, or glob pattern: {raw!r}"
+            )
+        if raw not in seen:
+            seen.add(raw)
+            patterns.append(raw)
+    return tuple(patterns)
+
+
+def _matches_namespace_pattern(lexicon_id: str, pattern: str) -> bool:
+    if any(ch in _INLINABLE_GLOB_CHARS for ch in pattern):
+        return fnmatch.fnmatchcase(lexicon_id, pattern)
+    return lexicon_id == pattern or lexicon_id.startswith(f"{pattern}.")
+
+
+@dataclass(frozen=True)
+class InlinableNewCodablePolicy:
+    """Resolved policy deciding which generated Swift lexicons emit `@inlinable` NewCodable bodies."""
+
+    mode: str
+    include: tuple[str, ...] = ()
+    exclude: tuple[str, ...] = ()
+
+    def matches(self, lexicon_id: str) -> bool:
+        if self.mode == 'all':
+            included = True
+        elif self.mode == 'tiered':
+            included = any(
+                _matches_namespace_pattern(lexicon_id, pattern)
+                for pattern in DEFAULT_INLINABLE_NEW_CODABLE_NAMESPACES
+            ) or any(
+                _matches_namespace_pattern(lexicon_id, pattern)
+                for pattern in self.include
+            )
+        else:
+            included = any(
+                _matches_namespace_pattern(lexicon_id, pattern)
+                for pattern in self.include
+            )
+        if not included:
+            return False
+        return not any(
+            _matches_namespace_pattern(lexicon_id, pattern)
+            for pattern in self.exclude
+        )
+
+
+def normalize_inlinable_new_codable(
+    value,
+    source: str = 'swift.inlinable_new_codable',
+) -> InlinableNewCodablePolicy:
+    """Normalize `swift.inlinable_new_codable` from a manifest or Python caller.
+
+    Accepted forms:
+      - ``"all"`` or ``True``: emit ``@inlinable`` on every generated lexicon.
+      - ``"none"`` or ``False`` or ``[]``: emit ``@inlinable`` on no generated lexicon.
+      - ``"tiered"``: emit ``@inlinable`` on ``DEFAULT_INLINABLE_NEW_CODABLE_NAMESPACES``.
+      - ``[pattern, ...]``: explicit allowlist of namespace prefixes, exact NSIDs, or globs.
+      - ``{"mode": "all"|"tiered"|"none", "include": [...], "exclude": [...]}``:
+        structured policy where ``exclude`` overrides ``mode`` and ``include``.
+    """
+    if isinstance(value, InlinableNewCodablePolicy):
+        return value
+    if isinstance(value, bool):
+        return InlinableNewCodablePolicy(mode='all' if value else 'none')
+    if isinstance(value, str):
+        if value in ('all', 'tiered', 'none'):
+            return InlinableNewCodablePolicy(mode=value)
+        raise ValueError(
+            f"{source} string must be 'all', 'tiered', or 'none', got {value!r}"
+        )
+    if isinstance(value, dict):
+        allowed_keys = {'mode', 'include', 'exclude'}
+        unknown_keys = sorted(set(value) - allowed_keys)
+        if unknown_keys:
+            raise ValueError(
+                f"{source} contains unsupported keys {unknown_keys}; allowed keys are {sorted(allowed_keys)}"
+            )
+        mode = value.get('mode', 'tiered')
+        if not isinstance(mode, str) or mode not in ('all', 'tiered', 'none'):
+            raise ValueError(
+                f"{source}.mode must be 'all', 'tiered', or 'none', got {mode!r}"
+            )
+        include = (
+            _normalize_namespace_patterns(value['include'], source=f"{source}.include")
+            if 'include' in value
+            else ()
+        )
+        exclude = (
+            _normalize_namespace_patterns(value['exclude'], source=f"{source}.exclude")
+            if 'exclude' in value
+            else ()
+        )
+        return InlinableNewCodablePolicy(mode=mode, include=include, exclude=exclude)
+    if isinstance(value, Sequence) and not isinstance(value, (bytes, bytearray)):
+        patterns = _normalize_namespace_patterns(value, source=source)
+        if not patterns:
+            return InlinableNewCodablePolicy(mode='none')
+        return InlinableNewCodablePolicy(mode='list', include=patterns)
+    raise ValueError(
+        f"{source} must be 'all', 'tiered', 'none', a bool, a list of namespace patterns, "
+        f"or an object with mode/include/exclude, got {type(value).__name__}"
+    )
 
 BUNDLED_CORE_LEXICONS_TOKEN = '@petrel/core-lexicons'
 BUNDLED_LEXICONS_ALIASES = frozenset({
@@ -285,6 +429,7 @@ async def generate_swift_from_lexicons_recursive(
     emit_xrpc_error_parsing=False,
     property_type_overrides=None,
     lexicon_documents=None,
+    inlinable_new_codable='tiered',
 ):
     """
     lexicon_documents: `{"output": <dir>, "type": <Swift enum name>, "access": "internal"|"public"}`
@@ -300,6 +445,7 @@ async def generate_swift_from_lexicons_recursive(
     Every entry must match an emitted lexicon and property.
     """
     property_type_overrides = dict(property_type_overrides or {})
+    inlinable_policy = normalize_inlinable_new_codable(inlinable_new_codable)
     type_dict = {}
     namespace_hierarchy = {}
     expected_files = {}
@@ -397,6 +543,7 @@ async def generate_swift_from_lexicons_recursive(
             emit_server_contracts=should_emit_server_contracts,
             emit_xrpc_error_parsing=should_emit_xrpc_error_parsing,
             property_type_overrides=property_type_overrides.pop(lexicon_id, None),
+            inlinable_new_codable=inlinable_policy.matches(lexicon_id),
         ).convert()
         if overlay:
             # Overlay files compile in a separate module and need the core import.
@@ -439,7 +586,15 @@ async def generate_swift_from_lexicons_recursive(
         registration_path = f'Client/{package_name}Lexicons.swift'
         add_expected_file(registration_path, registration_code)
     else:
-        type_factory_code = generate_ATProtocolUnknownRegistry(type_dict)
+        inlinable_registry = any(
+            inlinable_policy.matches(type_key.split('#', 1)[0])
+            for type_key in HOT_CORE_UNKNOWN_TYPES
+            if type_key in type_dict
+        )
+        type_factory_code = generate_ATProtocolUnknownRegistry(
+            type_dict,
+            inlinable_registry=inlinable_registry,
+        )
         swift_namespace_classes = generate_swift_namespace_classes(namespace_hierarchy)
         atproto_client = render_atproto_client(swift_namespace_classes)
 
@@ -549,7 +704,7 @@ HOT_CORE_UNKNOWN_TYPES = (
     "app.bsky.graph.starterpack",
 )
 
-def generate_ATProtocolUnknownRegistry(type_dict):
+def generate_ATProtocolUnknownRegistry(type_dict, inlinable_registry: bool = True):
     from templates import TemplateManager
     template_manager = TemplateManager()
     template = template_manager.env.get_template('ATProtocolUnknownRegistry.jinja')
@@ -579,6 +734,7 @@ def generate_ATProtocolUnknownRegistry(type_dict):
         dispatch_groups=dispatch_groups,
         all_cases=all_cases,
         hot_cases=hot_cases,
+        inlinable_registry=bool(inlinable_registry),
     )
 
 def generate_swift_overlay_namespaces(
@@ -1233,6 +1389,11 @@ async def run_manifest(
     tasks = []
     swift_cfg = manifest.get('swift')
     if swift_cfg and language in ('swift', 'both', 'all'):
+        swift_inlinable = (
+            swift_cfg['inlinable_new_codable']
+            if 'inlinable_new_codable' in swift_cfg
+            else 'tiered'
+        )
         tasks.append(generate_swift_from_lexicons_recursive(
             emit_dirs, swift_cfg['output'],
             exclude_namespaces=exclude, reference_dirs=reference_dirs,
@@ -1242,6 +1403,7 @@ async def run_manifest(
             emit_xrpc_error_parsing=swift_cfg.get('emit_xrpc_error_parsing', False),
             property_type_overrides=swift_cfg.get('property_type_overrides'),
             lexicon_documents=swift_cfg.get('lexicon_documents'),
+            inlinable_new_codable=swift_inlinable,
         ))
     kotlin_cfg = manifest.get('kotlin')
     if kotlin_cfg and language in ('kotlin', 'both', 'all'):

@@ -169,18 +169,22 @@ class KotlinStrictRefByteStabilityTests(unittest.TestCase):
         # payload-free 1-byte `_NewCodableFields`, length-bucketed key dispatch, and
         # `_LexiconNewCodableHelpers`). Re-pinned again for trap-free generated code:
         # `_petrelUnknown` sentinel static string and the guarded unknown-key read.
+        # Re-pinned for Wave 2 Stream J: concrete `_petrelFastDecodeJSON` /
+        # `_petrelFastEncodeJSON` hooks are intentionally non-`@inlinable` so clients
+        # calling `JSONCoders.decode` reuse `Petrel.o`'s WMO specialization without
+        # duplicating decode graphs into every client `.o`.
         expected = {
             "blue.catbird.test.ordinaryObject": (
-                "e9bf38e6df27a6a9abd1834154bac7ae0e619df004646fdfc80fd87e41c0309d"
+                "bc8db5a8c77deaa816ea3ea39b912f76c2b20090a3fb1f019886cdfa0e81d531"
             ),
             "blue.catbird.test.ordinaryProcedure": (
-                "449de8b2b118e342813a23b233f69e4787be8b0458fd6fc15614ef2642e84471"
+                "eaa000da046c7d4cfac0cee3e0a48206144058b3e6c58d789ca2c0741df32877"
             ),
             "blue.catbird.test.ordinaryRecord": (
-                "6975001910184fb5fa6abbd3260bfd05da086106600f991765c7a3e75dcfd993"
+                "4a71e22e572659f9ff115cc8174d977a7a8d85fec28738258ab2fd64a4f81898"
             ),
             "blue.catbird.test.ordinarySubscription": (
-                "0f4fdada4e8db3ea1fdcea8f4fd5095564076af55bba4484097e1d6f47347e0b"
+                "e11e5e20e22c38bd327b969fe568b5c3580cb009db09b6fed575abd37fe64771"
             ),
         }
         for lexicon in ordinary_lexicons():

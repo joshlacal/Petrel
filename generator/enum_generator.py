@@ -57,6 +57,7 @@ class EnumGenerator:
             lexicon_id=self.swift_code_generator.lexicon_id,
             is_recursive=is_recursive,
             closed=bool(closed),
+            inlinable_new_codable=self.swift_code_generator.inlinable_new_codable,
         )
         self.swift_code_generator.enums += enum_code + "\n\n"
         self.swift_code_generator.register_new_codable(
@@ -112,6 +113,7 @@ class EnumGenerator:
             lexicon_id=self.swift_code_generator.lexicon_id,
             is_recursive=is_recursive,
             closed=bool(closed),
+            inlinable_new_codable=self.swift_code_generator.inlinable_new_codable,
         )
         self.swift_code_generator.enums += enum_code + "\n\n"
         self.swift_code_generator.register_new_codable(
@@ -135,7 +137,14 @@ class EnumGenerator:
                 'camel_case_label': lowercase_first_letter(swift_ref),
             })
         union_array_template = self.swift_code_generator.template_manager.env.get_template('unionArray.jinja')
-        swift_code = union_array_template.render(array_name=name, union_name=unique_union_name, refs=refs_info, lexicon_id=self.swift_code_generator.lexicon_id, closed=bool(closed))
+        swift_code = union_array_template.render(
+            array_name=name,
+            union_name=unique_union_name,
+            refs=refs_info,
+            lexicon_id=self.swift_code_generator.lexicon_id,
+            closed=bool(closed),
+            inlinable_new_codable=self.swift_code_generator.inlinable_new_codable,
+        )
         self.swift_code_generator.enums += swift_code + "\n\n"
         swift_union_name = self.swift_code_generator.template_manager.env.filters['convertRefToSwift'](unique_union_name)
         self.swift_code_generator.register_new_codable(
@@ -153,7 +162,11 @@ class EnumGenerator:
 
         template = self.swift_code_generator.template_manager.env.get_template('knownValuesEnum.jinja')
         values_with_descriptions = [(val, descriptions.get(val, '')) for val in known_values]
-        enum_code = template.render(enum_name=enum_name, values=values_with_descriptions)
+        enum_code = template.render(
+            enum_name=enum_name,
+            values=values_with_descriptions,
+            inlinable_new_codable=self.swift_code_generator.inlinable_new_codable,
+        )
         self.swift_code_generator.enums += enum_code + "\n\n"
         self.swift_code_generator.generated_tokens.add(enum_name)
         self.swift_code_generator.register_new_codable(
@@ -217,7 +230,11 @@ class EnumGenerator:
             }
             for value in values
         ]
-        enum_code = template.render(enum_name=enum_name, cases=cases)
+        enum_code = template.render(
+            enum_name=enum_name,
+            cases=cases,
+            inlinable_new_codable=self.swift_code_generator.inlinable_new_codable,
+        )
         self.swift_code_generator.enums += enum_code + "\n\n"
         self.swift_code_generator.closed_enums_by_identity[identity] = (enum_name, vocabulary)
         self.swift_code_generator.closed_enum_identity_by_name[enum_name] = identity

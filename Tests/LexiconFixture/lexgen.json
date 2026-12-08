@@ -13,7 +13,8 @@
     ]
   },
   "swift": {
-    "output": "Tests/LexiconFixture/Generated"
+    "output": "Tests/LexiconFixture/Generated",
+    "inlinable_new_codable": "none"
   },
   "rust": {
     "output": "rust/petrel-lexicon-fixture/src/generated",

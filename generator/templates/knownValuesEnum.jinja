@@ -22,14 +22,14 @@ public struct {{ enum_name }}: Codable, ATProtocolCodable, ATProtocolValue {
             }
 
             @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-            @inlinable
-            public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ enum_name }} {
+            {% if inlinable_new_codable %}@inlinable
+            {% endif %}public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ enum_name }} {
                 {{ enum_name }}(rawValue: try decoder.decode(String.self))
             }
 
             @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-            @inlinable
-            public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+            {% if inlinable_new_codable %}@inlinable
+            {% endif %}public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
                 try encoder.encodeString(rawValue)
             }
             

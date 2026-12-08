@@ -27,14 +27,14 @@ public struct {{ enum_struct_name }}: Codable, ATProtocolCodable, ATProtocolValu
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ enum_struct_name }} {
+    {% if inlinable_new_codable %}@inlinable
+    {% endif %}public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ enum_struct_name }} {
         try {{ enum_struct_name }}(items: decoder.decode([{{ name }}].self))
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+    {% if inlinable_new_codable %}@inlinable
+    {% endif %}public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
         try encoder.encode(items)
     }
 
@@ -105,8 +105,8 @@ public {{ 'indirect ' if is_recursive else '' }}enum {{ name }}: Codable, ATProt
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
-    internal enum _NewCodableTypeTag {
+    {% if inlinable_new_codable %}@usableFromInline
+    {% endif %}internal enum _NewCodableTypeTag {
         {%- for variant in variants %}
         case {{ variant | convertRefToSwift | lowerCamelCase }}
         {%- endfor %}
@@ -118,13 +118,13 @@ public {{ 'indirect ' if is_recursive else '' }}enum {{ name }}: Codable, ATProt
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
-    internal struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-        @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-        @inlinable init() {}
+    {% if inlinable_new_codable %}@usableFromInline
+    {% endif %}internal struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
+        {% if inlinable_new_codable %}@usableFromInline {% endif %}typealias DecodedValue = _NewCodableTypeTag
+        {% if inlinable_new_codable %}@inlinable {% endif %}init() {}
 
-        @inlinable
-        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
+        {% if inlinable_new_codable %}@inlinable
+        {% endif %}internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
             {%- if (variants | length) >= 4 %}
             let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)
             switch buffer.count {
@@ -169,8 +169,8 @@ public {{ 'indirect ' if is_recursive else '' }}enum {{ name }}: Codable, ATProt
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ name }} {
+    {% if inlinable_new_codable %}@inlinable
+    {% endif %}public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ name }} {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
                 try d.decodeString(_NewCodableTypeTagVisitor())
@@ -201,8 +201,8 @@ public {{ 'indirect ' if is_recursive else '' }}enum {{ name }}: Codable, ATProt
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+    {% if inlinable_new_codable %}@inlinable
+    {% endif %}public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
         switch self {
         {%- for variant in variants %}
         case .{{ variant | convertRefToSwift | lowerCamelCase }}(let value):

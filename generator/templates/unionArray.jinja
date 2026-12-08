@@ -29,14 +29,14 @@ public struct {{ union_name | convertRefToSwift }}: Codable, ATProtocolCodable, 
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ union_name | convertRefToSwift }} {
+    {% if inlinable_new_codable %}@inlinable
+    {% endif %}public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ union_name | convertRefToSwift }} {
         try {{ union_name | convertRefToSwift }}(items: decoder.decode([{{ union_name | convertRefToSwift }}ForUnionArray].self))
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+    {% if inlinable_new_codable %}@inlinable
+    {% endif %}public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
         try encoder.encode(items)
     }
 
@@ -118,8 +118,8 @@ public enum {{ union_name | convertRefToSwift }}ForUnionArray: Codable, ATProtoc
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
-    internal enum _NewCodableTypeTag {
+    {% if inlinable_new_codable %}@usableFromInline
+    {% endif %}internal enum _NewCodableTypeTag {
         {%- for ref in refs %}
         case {{ ref.camel_case_label | lowerCamelCase }}
         {%- endfor %}
@@ -131,13 +131,13 @@ public enum {{ union_name | convertRefToSwift }}ForUnionArray: Codable, ATProtoc
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
-    internal struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-        @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-        @inlinable init() {}
+    {% if inlinable_new_codable %}@usableFromInline
+    {% endif %}internal struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
+        {% if inlinable_new_codable %}@usableFromInline {% endif %}typealias DecodedValue = _NewCodableTypeTag
+        {% if inlinable_new_codable %}@inlinable {% endif %}init() {}
 
-        @inlinable
-        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
+        {% if inlinable_new_codable %}@inlinable
+        {% endif %}internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
             {%- if (refs | length) >= 4 %}
             let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)
             switch buffer.count {
@@ -182,8 +182,8 @@ public enum {{ union_name | convertRefToSwift }}ForUnionArray: Codable, ATProtoc
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ union_name | convertRefToSwift }}ForUnionArray {
+    {% if inlinable_new_codable %}@inlinable
+    {% endif %}public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ union_name | convertRefToSwift }}ForUnionArray {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
                 try d.decodeString(_NewCodableTypeTagVisitor())
@@ -214,8 +214,8 @@ public enum {{ union_name | convertRefToSwift }}ForUnionArray: Codable, ATProtoc
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+    {% if inlinable_new_codable %}@inlinable
+    {% endif %}public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
         switch self {
         {%- for ref in refs %}
         case .{{ ref.camel_case_label | lowerCamelCase }}(let value):

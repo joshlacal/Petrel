@@ -72,7 +72,7 @@ extension ATProtocolUnknown.Registry {
     {%- endfor %}
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
+    {% if inlinable_registry %}@inlinable{% else %}@usableFromInline{% endif %}
     static func matchCoreTypeID(_ span: UTF8Span) -> CoreTypeID? {
         {%- if hot_cases %}
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
@@ -95,8 +95,8 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
-    internal static func _matchCoreTypeIDSlow(_ span: UTF8Span) -> CoreTypeID? {
+    {% if inlinable_registry %}@usableFromInline
+    {% endif %}internal static func _matchCoreTypeIDSlow(_ span: UTF8Span) -> CoreTypeID? {
         guard let range = coreDispatchPrefixRange(span.span) else {
             return nil
         }
@@ -127,7 +127,7 @@ extension ATProtocolUnknown.Registry {
     {%- endfor %}
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
+    {% if inlinable_registry %}@inlinable{% else %}@usableFromInline{% endif %}
     static func isPureEligibleCoreType(_ id: CoreTypeID) -> Bool {
         {%- if hot_cases %}
         switch id {
@@ -144,8 +144,8 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
-    internal static func _isPureEligibleCoreTypeSlow(_ id: CoreTypeID) -> Bool {
+    {% if inlinable_registry %}@usableFromInline
+    {% endif %}internal static func _isPureEligibleCoreTypeSlow(_ id: CoreTypeID) -> Bool {
         switch id {
         {%- for case in all_cases %}
         case .{{ case.id_case }}:
@@ -159,7 +159,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
+    {% if inlinable_registry %}@inlinable{% else %}@usableFromInline{% endif %}
     static func decodeCoreNewCodable<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -176,8 +176,8 @@ extension ATProtocolUnknown.Registry {
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @inline(never)
-    @usableFromInline
-    internal static func _decodeCoreNewCodableSlow<D: JSONDecoderProtocol & ~Escapable>(
+    {% if inlinable_registry %}@usableFromInline
+    {% endif %}internal static func _decodeCoreNewCodableSlow<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {

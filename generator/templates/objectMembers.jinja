@@ -127,7 +127,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
         {%- set has_boxed = (properties | selectattr('boxed') | list | length) > 0 %}
         {%- for prop in properties %}
         {%- if prop.boxed %}
-        @usableFromInline internal let _{{ prop.ident_bare }}: IndirectBox<{{ prop.type }}>{% if prop.optional %}?{% endif %}
+        {% if ctx.inlinable_new_codable %}@usableFromInline {% endif %}internal let _{{ prop.ident_bare }}: IndirectBox<{{ prop.type }}>{% if prop.optional %}?{% endif %}
         {%- if prop.description %}
         /// {{ prop.description | escapeComment }}
         {%- endif %}
@@ -147,11 +147,11 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
         public let {{ ctx.extra_name }}: [String: ATProtoData]
         {%- endif %}
         {%- if keeps_tag %}
-        @usableFromInline internal let wireTypeTag: String?
+        {% if ctx.inlinable_new_codable %}@usableFromInline {% endif %}internal let wireTypeTag: String?
         {%- endif %}
 
-        @inlinable
-        public init(
+        {% if ctx.inlinable_new_codable %}@inlinable
+        {% endif %}public init(
             {%- for prop in properties %}
             {{ prop.ident }}: {{ prop.type }}{% if prop.optional %}?{% if prop.wire_optional %} = nil{% endif %}{% endif %}{% if not loop.last or ctx.extra_fields %},{% endif %}
             {%- endfor %}
@@ -171,8 +171,8 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
         }
         {%- if keeps_tag or has_boxed %}
 
-        @inlinable
-        internal init(
+        {% if ctx.inlinable_new_codable %}@inlinable
+        {% endif %}internal init(
             {%- for prop in properties %}
             {%- if prop.boxed %}
             {{ prop.ident }}: IndirectBox<{{ prop.type }}>{% if prop.optional %}?{% endif %},
@@ -307,8 +307,8 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
-        internal enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        {% if ctx.inlinable_new_codable %}@usableFromInline
+        {% endif %}internal enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             {%- for prop in properties %}
             case {{ prop.key }}
             {%- endfor %}
@@ -316,8 +316,8 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
-            var staticString: StaticString {
+            {% if ctx.inlinable_new_codable %}@usableFromInline
+            {% endif %}var staticString: StaticString {
                 switch self {
                 {%- for prop in properties %}
                 case .{{ prop.key }}: "{{ prop.name | escapeStringLiteral }}"
@@ -329,8 +329,8 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                 }
             }
 
-            @inlinable
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
+            {% if ctx.inlinable_new_codable %}@inlinable
+            {% endif %}static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 {%- if (properties | length) >= 4 %}
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -361,8 +361,8 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+        {% if ctx.inlinable_new_codable %}@inlinable
+        {% endif %}public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag{% if not keeps_tag %} _{% endif %}: Bool
         ) throws(CodingError.Decoding) -> Self {
@@ -535,8 +535,8 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
-        public func _encodeNewCodable(
+        {% if ctx.inlinable_new_codable %}@inlinable
+        {% endif %}public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag {% if ctx.encodes_type %}_{% else %}typeTag{% endif %}: String?
         ) throws(CodingError.Encoding) {
@@ -664,8 +664,8 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
-        internal func hasValue(forField name: String) -> Bool {
+        {% if ctx.inlinable_new_codable %}@usableFromInline
+        {% endif %}internal func hasValue(forField name: String) -> Bool {
             switch name {
             {%- if ctx.encodes_type %}
             case "$type": return true

@@ -47,6 +47,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
         emit_server_contracts=False,
         emit_xrpc_error_parsing=False,
         property_type_overrides: Optional[Dict[str, str]] = None,
+        inlinable_new_codable: bool = True,
     ):
         """
         emit_xrpc_error_parsing is accepted for manifest compatibility and ignored:
@@ -56,10 +57,19 @@ class SwiftCodeGenerator(BaseCodeGenerator):
         `"Output.didDoc"`) to a Swift type that replaces the generated one for that
         property of this lexicon. It comes from the manifest
         (`swift.property_type_overrides[<nsid>]`).
+
+        inlinable_new_codable controls whether generated `NewCodable` decode/encode
+        bodies (and the `@usableFromInline` helpers/coding-key types they reference)
+        carry `@inlinable` for cross-module generic specialization.
         """
+        if not isinstance(inlinable_new_codable, bool):
+            raise TypeError(
+                f"inlinable_new_codable must be a bool, got {type(inlinable_new_codable).__name__}"
+            )
         super().__init__(lexicon, cycle_detector)
         self.property_type_overrides = dict(property_type_overrides or {})
         self.used_property_type_overrides = set()
+        self.inlinable_new_codable = inlinable_new_codable
         self.inline_objects = {}
         self.inline_object_names = {}
         self.parameter_properties = []
@@ -285,6 +295,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
         lenient: bool,
         extra_fields: bool,
         server_input: bool = False,
+        inlinable_new_codable: bool = True,
     ) -> Dict[str, Any]:
         """Rendering switches for templates/objectMembers.jinja (documented there)."""
         taken = {prop['ident_bare'] for prop in properties}
@@ -312,6 +323,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
             'extra_fields': extra_fields,
             'extra_name': extra_name,
             'server_input': server_input,
+            'inlinable_new_codable': inlinable_new_codable,
             'type_tag_key': type_tag_key,
             'cbor_capacity': len(properties) + (1 if encodes_type else 0),
         }
@@ -348,7 +360,12 @@ class SwiftCodeGenerator(BaseCodeGenerator):
             description=schema.get('description', ''),
             properties=properties,
             ctx=self.object_context(
-                properties, encodes_type=False, value_semantics=True, lenient=True, extra_fields=True,
+                properties,
+                encodes_type=False,
+                value_semantics=True,
+                lenient=True,
+                extra_fields=True,
+                inlinable_new_codable=self.inlinable_new_codable,
             ),
         ) + "\n\n"
         self.register_new_codable(f"{self.struct_name}.{struct_name}", "_LexiconObjectNewCodable")
@@ -532,6 +549,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 lenient=False,
                 extra_fields=False,
                 server_input=self.emit_server_contracts and not is_binary,
+                inlinable_new_codable=self.inlinable_new_codable,
             ),
         )
 
@@ -583,8 +601,14 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 "Output",
                 nullable_fields=output_schema.get('nullable', []),
             )
+        context['inlinable_new_codable'] = self.inlinable_new_codable
         context['ctx'] = self.object_context(
-            context['properties'], encodes_type=False, value_semantics=False, lenient=True, extra_fields=False,
+            context['properties'],
+            encodes_type=False,
+            value_semantics=False,
+            lenient=True,
+            extra_fields=False,
+            inlinable_new_codable=self.inlinable_new_codable,
         )
 
         if not context['is_type_alias']:
@@ -656,7 +680,10 @@ class SwiftCodeGenerator(BaseCodeGenerator):
             })
         
         self.register_new_codable(f"{self.struct_name}.Message", "PetrelJSONCodable")
-        return self.template_manager.message_union_template.render(variants=variants)
+        return self.template_manager.message_union_template.render(
+            variants=variants,
+            inlinable_new_codable=self.inlinable_new_codable,
+        )
 
     def is_union_array(self, def_schema):
         return def_schema.get('type') == 'array' and 'refs' in def_schema.get('items', {})
@@ -700,6 +727,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                         lenient=not server_input,
                         extra_fields=True,
                         server_input=server_input,
+                        inlinable_new_codable=self.inlinable_new_codable,
                     ),
                 }
                 self.register_new_codable(f"{self.struct_name}.{current_struct_name}", "_LexiconObjectNewCodable")
@@ -774,7 +802,12 @@ class SwiftCodeGenerator(BaseCodeGenerator):
             properties=properties,
             record_key_literal=json.dumps(self.main_def.get('key', 'any')),
             ctx=self.object_context(
-                properties, encodes_type=True, value_semantics=True, lenient=True, extra_fields=True,
+                properties,
+                encodes_type=True,
+                value_semantics=True,
+                lenient=True,
+                extra_fields=True,
+                inlinable_new_codable=self.inlinable_new_codable,
             ),
         )
 
@@ -868,7 +901,12 @@ class SwiftCodeGenerator(BaseCodeGenerator):
             main_properties = self.template_manager.properties_template.render(
                 properties=properties,
                 ctx=self.object_context(
-                    properties, encodes_type=False, value_semantics=True, lenient=False, extra_fields=True,
+                    properties,
+                    encodes_type=False,
+                    value_semantics=True,
+                    lenient=False,
+                    extra_fields=True,
+                    inlinable_new_codable=self.inlinable_new_codable,
                 ),
             )
             conformance = ": ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable"
@@ -934,6 +972,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
             server_contracts=server_contracts,
             conformance=conformance,
             new_codable_conformances=self.new_codable_conformances,
+            inlinable_new_codable=self.inlinable_new_codable,
         )
 
         return self.post_process_swift_code(swift_code)

@@ -31,7 +31,8 @@ import Foundation
 extension {{ type_name }}: {{ proto }} {}
 
 extension {{ type_name }}: _PetrelFastJSONCodable {
-    @inlinable
+    {#- Intentionally non-@inlinable: concrete `Self` specializes `NewJSONDecoder`/`NewJSONEncoder`
+        inside the defining module under WMO without duplicating decode graphs into every client `.o`. #}
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -39,7 +40,6 @@ extension {{ type_name }}: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

@@ -23,8 +23,8 @@ public enum {{ enum_name }}: RawRepresentable, Codable, Hashable, ATProtocolCoda
         }
     }
 
-    @usableFromInline
-    internal static func parse(_ value: String) -> Self {
+    {% if inlinable_new_codable %}@usableFromInline
+    {% endif %}internal static func parse(_ value: String) -> Self {
         switch value {
         {%- for case in cases %}
         case {{ case.wire_literal }}: return .{{ case.identifier }}
@@ -44,14 +44,14 @@ public enum {{ enum_name }}: RawRepresentable, Codable, Hashable, ATProtocolCoda
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ enum_name }} {
+    {% if inlinable_new_codable %}@inlinable
+    {% endif %}public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ enum_name }} {
         Self.parse(try decoder.decode(String.self))
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+    {% if inlinable_new_codable %}@inlinable
+    {% endif %}public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
         try encoder.encodeString(rawValue)
     }
 

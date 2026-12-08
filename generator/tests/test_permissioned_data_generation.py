@@ -337,10 +337,11 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         self.assertEqual(ordinary, explicit_false)
         # Re-pinned for SIMD NewCodable codegen hillclimb (`_PetrelFastJSONCodable`,
         # payload-free 1-byte `_NewCodableFields`, length-bucketed key dispatch, and
-        # `_LexiconNewCodableHelpers`); re-pinned for trap-free `_petrelUnknown` handling.
+        # `_LexiconNewCodableHelpers`); re-pinned for trap-free `_petrelUnknown` handling;
+        # re-pinned for Wave 2 Stream J non-`@inlinable` concrete `_petrelFast*` hooks.
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "b627a01e66a979e334da877b2ed1f07cd9a3cf7cf6b398998ed60cf59ae64729",
+            "3a52dabc344787de796fe8c74ed81ec4fe4afab5bcf87dc7908e692d816e4c90",
         )
 
     def test_server_contract_flag_false_preserves_direct_input_bytes(self):
@@ -353,10 +354,11 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         self.assertEqual(ordinary, explicit_false)
         # Re-pinned for SIMD NewCodable codegen hillclimb (`_PetrelFastJSONCodable`,
         # payload-free 1-byte `_NewCodableFields`, length-bucketed key dispatch, and
-        # `_LexiconNewCodableHelpers`); re-pinned for trap-free `_petrelUnknown` handling.
+        # `_LexiconNewCodableHelpers`); re-pinned for trap-free `_petrelUnknown` handling;
+        # re-pinned for Wave 2 Stream J non-`@inlinable` concrete `_petrelFast*` hooks.
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "17b352ad51d9dea28e01d0553d197c0a7eb655d82e7ce79c6068e1ee6af210d5",
+            "8ddcaf811517ea29efa424248650d7a7e17f4c28a10fffcec1df0250fb176f43",
         )
 
     def test_server_contract_presence_aware_decoders_compile_and_reject_malformed_values(self):

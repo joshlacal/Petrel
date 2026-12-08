@@ -9,7 +9,9 @@
     "reference": ["petrel:core"]
   },
   "swift": {
-    "output": "Sources/PetrelOzone/Generated"
+    "output": "Sources/PetrelOzone/Generated",
+    "$comment_inlinable_new_codable": "Ozone moderation types are cold; omitting @inlinable cuts PetrelOzone clean Release build time by ~31% and shrinks its .swiftmodule while keeping full JSONCoders/ATProtoClient speed via WMO.",
+    "inlinable_new_codable": "none"
   },
   "rust": {
     "output": "rust/petrel-ozone/src/generated",
