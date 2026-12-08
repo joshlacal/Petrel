@@ -209,23 +209,146 @@ struct FixtureCodecTests {
     @Test("Fixture types preserve unknown keys across NewCodable and Foundation without sentinel leak")
     func unknownKeysRoundTripAcrossBackends() throws {
         let noteJSON = Data("""
-        {"$type":"com.example.widget.note","text":"hi","created-at":"2026-07-15T12:00:00.000Z","default":true,"extraFields":"declared","container":"declared too","zzExtra":{"nested":[1,2]},"aaExtra":"x"}
+        {"$type":"com.example.widget.note","text":"hi","created-at":"2026-07-15T12:00:00.000Z","default":true,"extraFields":"declared","container":"declared too","zzExtra":{"nested":[1,2],"flag":true},"aaExtra":"x","nullExtra":null,"countExtra":42}
         """.utf8)
-        let decodedByBackend: [(String, ComExampleWidgetNote)] = try [
-            ("newCodable", PetrelJSON.decode(ComExampleWidgetNote.self, from: noteJSON)),
-            ("foundationFallback", _PetrelSerializationBackendControl.withFoundationFallback {
-                try PetrelJSON.decode(ComExampleWidgetNote.self, from: noteJSON)
-            }),
-            ("foundationJSONDecoder", JSONDecoder().decode(ComExampleWidgetNote.self, from: noteJSON)),
+        let expectedJSON = try Self.jsonObject(noteJSON)
+        let expectedDate = try #require(ATProtocolDate(iso8601String: "2026-07-15T12:00:00.000Z"))
+        let expectedUndeclared: [String: ATProtoData] = [
+            "aaExtra": .string("x"),
+            "zzExtra": .object([
+                "nested": .array([.integer(1), .integer(2)]),
+                "flag": .bool(true),
+            ]),
+            "nullExtra": .null,
+            "countExtra": .integer(42),
         ]
-        for (label, note) in decodedByBackend {
-            #expect(note.extraFields == "declared", "path \(label)")
-            #expect(note.undeclaredFields["aaExtra"] == .string("x"), "path \(label)")
-            let encoded = try PetrelJSON.encode(note)
-            let object = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any], "path \(label)")
-            #expect(object["aaExtra"] as? String == "x", "path \(label)")
-            #expect((object["zzExtra"] as? [String: Any])?["nested"] != nil, "path \(label)")
-            #expect(object["$petrelUnknownField"] == nil, "path \(label)")
+        let expectedNote = ComExampleWidgetNote(
+            text: "hi",
+            createdAt: expectedDate,
+            default: true,
+            extraFields: "declared",
+            container: "declared too",
+            gadgets: nil,
+            undeclaredFields: expectedUndeclared
+        )
+
+        var decodedByBackend: [(String, ComExampleWidgetNote)] = []
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            #expect(PetrelJSON.isUsingNewCodable)
+            try decodedByBackend.append(("petrelJSONNewCodable", PetrelJSON.decode(ComExampleWidgetNote.self, from: noteJSON)))
+            try decodedByBackend.append(("directNewCodable", PetrelJSON.decodeNewCodable(ComExampleWidgetNote.self, from: noteJSON)))
+        }
+        try decodedByBackend.append((
+            "foundationFallback",
+            _PetrelSerializationBackendControl.withFoundationFallback {
+                #expect(!PetrelJSON.isUsingNewCodable)
+                return try PetrelJSON.decode(ComExampleWidgetNote.self, from: noteJSON)
+            }
+        ))
+        try decodedByBackend.append(("foundationJSONDecoder", JSONDecoder().decode(ComExampleWidgetNote.self, from: noteJSON)))
+
+        let reference = try #require(decodedByBackend.first?.1)
+        for (decodeLabel, note) in decodedByBackend {
+            #expect(note == expectedNote, "path \(decodeLabel)")
+            #expect(note == reference, "path \(decodeLabel)")
+            #expect(note.text == "hi", "path \(decodeLabel)")
+            #expect(note.createdAt.iso8601String == "2026-07-15T12:00:00.000Z", "path \(decodeLabel)")
+            #expect(note.default == true, "path \(decodeLabel)")
+            #expect(note.extraFields == "declared", "path \(decodeLabel)")
+            #expect(note.container == "declared too", "path \(decodeLabel)")
+            #expect(note.gadgets == nil, "path \(decodeLabel)")
+            #expect(note.undeclaredFields == expectedUndeclared, "path \(decodeLabel)")
+            #expect(note.undeclaredFields["$petrelUnknownField"] == nil, "path \(decodeLabel)")
+
+            var encodedByBackend: [(String, Data)] = try [
+                ("petrelJSON", PetrelJSON.encode(note)),
+                ("foundationFallback", _PetrelSerializationBackendControl.withFoundationFallback {
+                    try PetrelJSON.encode(note)
+                }),
+                ("foundationJSONEncoder", JSONEncoder().encode(note)),
+            ]
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+                try encodedByBackend.append(("directNewCodable", PetrelJSON.encodeNewCodable(note)))
+            }
+
+            for (encodeLabel, encoded) in encodedByBackend {
+                let tag = "\(decodeLabel) -> \(encodeLabel)"
+                let rawUTF8 = try #require(String(data: encoded, encoding: .utf8), "path \(tag)")
+                #expect(!rawUTF8.contains("$petrelUnknownField"), "path \(tag)")
+
+                let object = try Self.jsonObject(encoded)
+                #expect(object == expectedJSON, "path \(tag)")
+                #expect(object["$petrelUnknownField"] == nil, "path \(tag)")
+
+                let redecodedNC = try PetrelJSON.decode(ComExampleWidgetNote.self, from: encoded)
+                let redecodedFoundation = try JSONDecoder().decode(ComExampleWidgetNote.self, from: encoded)
+                #expect(redecodedNC == expectedNote, "path \(tag) -> redecodeNC")
+                #expect(redecodedFoundation == expectedNote, "path \(tag) -> redecodeFoundation")
+                #expect(redecodedNC == redecodedFoundation, "path \(tag) -> redecodeParity")
+            }
+        }
+    }
+
+    @Test("Complex fixture Gadget matches structurally and round-trips identically across NewCodable and Foundation")
+    func gadgetMatchesAcrossBackendsWithoutSentinelLeak() throws {
+        let expectedJSON = try Self.jsonObject(Self.gadgetJSON)
+
+        var decodedByBackend: [(String, ComExampleWidgetDefs.Gadget)] = []
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            #expect(PetrelJSON.isUsingNewCodable)
+            try decodedByBackend.append(("petrelJSONStrictNewCodable", PetrelJSON.decodeStrict(ComExampleWidgetDefs.Gadget.self, from: Self.gadgetJSON)))
+            try decodedByBackend.append(("directNewCodable", PetrelJSON.decodeNewCodable(ComExampleWidgetDefs.Gadget.self, from: Self.gadgetJSON)))
+        }
+        try decodedByBackend.append((
+            "foundationStrictFallback",
+            _PetrelSerializationBackendControl.withFoundationFallback {
+                #expect(!PetrelJSON.isUsingNewCodable)
+                return try PetrelJSON.decodeStrict(ComExampleWidgetDefs.Gadget.self, from: Self.gadgetJSON)
+            }
+        ))
+        try decodedByBackend.append((
+            "foundationStrictJSONDecoder",
+            ATProtoDecoding.strictJSONDecoder().decode(ComExampleWidgetDefs.Gadget.self, from: Self.gadgetJSON)
+        ))
+
+        let reference = try #require(decodedByBackend.first?.1)
+        for (decodeLabel, gadget) in decodedByBackend {
+            #expect(gadget == reference, "path \(decodeLabel)")
+            #expect(gadget.id.description == "3jwdwj2ctlk26", "path \(decodeLabel)")
+            #expect(gadget.meta.label == "left", "path \(decodeLabel)")
+            #expect(gadget.meta.weight == 3, "path \(decodeLabel)")
+            #expect(gadget.meta.extraFields == ["futureMetaField": .string("kept")], "path \(decodeLabel)")
+            #expect(gadget.meta.origin?.country == "NZ", "path \(decodeLabel)")
+            #expect(gadget.meta.origin?.extraFields == ["futureOriginField": .integer(1)], "path \(decodeLabel)")
+            #expect(gadget.parts?.map(\.sku) == ["a-1", "b-2"], "path \(decodeLabel)")
+            #expect(gadget.parts?.map(\.quantity) == [2, nil], "path \(decodeLabel)")
+            #expect(gadget.head.cid.string == Self.cidString, "path \(decodeLabel)")
+            #expect(gadget.payload?.data == Data("hello".utf8), "path \(decodeLabel)")
+            #expect(gadget.status?.rawValue == ComExampleWidgetDefs.statusActive, "path \(decodeLabel)")
+            #expect(gadget.grade == .value_b, "path \(decodeLabel)")
+            #expect(gadget.kind == ComExampleWidgetKind.Main.complex, "path \(decodeLabel)")
+            #expect(gadget.retiredAt == .null, "path \(decodeLabel)")
+            #expect(gadget.replacedBy == nil, "path \(decodeLabel)")
+            #expect(gadget.sizes == [1, 2, 3], "path \(decodeLabel)")
+            #expect(gadget.extraFields.isEmpty, "path \(decodeLabel)")
+
+            var encodedByBackend: [(String, Data)] = try [
+                ("petrelJSON", PetrelJSON.encode(gadget)),
+                ("foundationJSONEncoder", JSONEncoder().encode(gadget)),
+            ]
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+                try encodedByBackend.append(("directNewCodable", PetrelJSON.encodeNewCodable(gadget)))
+            }
+
+            for (encodeLabel, encoded) in encodedByBackend {
+                let tag = "\(decodeLabel) -> \(encodeLabel)"
+                let rawUTF8 = try #require(String(data: encoded, encoding: .utf8), "path \(tag)")
+                #expect(!rawUTF8.contains("$petrelUnknownField"), "path \(tag)")
+                #expect(try Self.jsonObject(encoded) == expectedJSON, "path \(tag)")
+
+                let redecoded = try PetrelJSON.decodeStrict(ComExampleWidgetDefs.Gadget.self, from: encoded)
+                #expect(redecoded == reference, "path \(tag) -> redecode")
+            }
         }
     }
 }
