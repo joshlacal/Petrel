@@ -17,7 +17,6 @@ public struct SiteStandardGraphRecommend: ATProtocolCodable, ATProtocolValue, _L
     /// written back on encode, so re-serializing data never drops them.
     public let extraFields: [String: ATProtoData]
 
-    @inlinable
     public init(
         createdAt: ATProtocolDate,
         document: ATProtocolURI,
@@ -70,7 +69,6 @@ public struct SiteStandardGraphRecommend: ATProtocolCodable, ATProtocolValue, _L
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
     enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
         case createdAt
         case document
@@ -78,7 +76,6 @@ public struct SiteStandardGraphRecommend: ATProtocolCodable, ATProtocolValue, _L
         case _petrelUnknown
 
         @_transparent
-        @usableFromInline
         var staticString: StaticString {
             switch self {
             case .createdAt: "createdAt"
@@ -90,7 +87,6 @@ public struct SiteStandardGraphRecommend: ATProtocolCodable, ATProtocolValue, _L
             }
         }
 
-        @inlinable
         static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
             switch UTF8SpanComparator(key) {
             case "createdAt": .createdAt
@@ -102,7 +98,6 @@ public struct SiteStandardGraphRecommend: ATProtocolCodable, ATProtocolValue, _L
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
     public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
         from decoder: inout D,
         hidingTypeTag _: Bool
@@ -155,7 +150,6 @@ public struct SiteStandardGraphRecommend: ATProtocolCodable, ATProtocolValue, _L
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
     public func _encodeNewCodable(
         to encoder: inout JSONDirectEncoder,
         withTypeTag _: String?
@@ -219,7 +213,6 @@ public struct SiteStandardGraphRecommend: ATProtocolCodable, ATProtocolValue, _L
 extension SiteStandardGraphRecommend: _LexiconObjectNewCodable {}
 
 extension SiteStandardGraphRecommend: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -227,7 +220,6 @@ extension SiteStandardGraphRecommend: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

@@ -14,9 +14,8 @@ public struct AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             uri: ATProtocolURI,
             extraFields: [String: ATProtoData] = [:]
@@ -26,7 +25,6 @@ public struct AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             uri: ATProtocolURI,
             extraFields: [String: ATProtoData],
@@ -80,14 +78,12 @@ public struct AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case uri
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .uri: "uri"
@@ -98,7 +94,6 @@ public struct AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "uri": .uri
@@ -109,7 +104,6 @@ public struct AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -156,7 +150,6 @@ public struct AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -227,7 +220,6 @@ public struct AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations {
         /// Snowflake for this recommendation, use when submitting recommendation events.
         public let recIdStr: String
 
-        @inlinable
         public init(
             galleries: [Gallery],
             recIdStr: String
@@ -273,7 +265,6 @@ public struct AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case galleries
             case recIdStr
@@ -281,7 +272,6 @@ public struct AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .galleries: "galleries"
@@ -293,7 +283,6 @@ public struct AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "galleries": .galleries
@@ -305,7 +294,6 @@ public struct AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -348,7 +336,6 @@ public struct AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -437,7 +424,6 @@ public extension ATProtoClient.App.Bsky.Unspecced {
 extension AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -445,7 +431,6 @@ extension AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Output: _Pe
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -458,7 +443,6 @@ extension AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Output: _Pe
 extension AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Gallery: _LexiconObjectNewCodable {}
 
 extension AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Gallery: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -466,7 +450,6 @@ extension AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations.Gallery: _P
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

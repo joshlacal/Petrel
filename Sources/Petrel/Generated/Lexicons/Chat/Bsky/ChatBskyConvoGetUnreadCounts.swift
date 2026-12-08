@@ -23,7 +23,6 @@ public struct ChatBskyConvoGetUnreadCounts {
         /// Number of unread, unlocked request convos. Includes convos with unread messages, but not with unread join request, since only the owner of a group has join requests to read, and the group would necessarily be accepted. Capped at 100, where 100 means more than 99.
         public let unreadRequestConvos: Int
 
-        @inlinable
         public init(
             unreadAcceptedConvos: Int,
             unreadRequestConvos: Int
@@ -69,7 +68,6 @@ public struct ChatBskyConvoGetUnreadCounts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case unreadAcceptedConvos
             case unreadRequestConvos
@@ -77,7 +75,6 @@ public struct ChatBskyConvoGetUnreadCounts {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .unreadAcceptedConvos: "unreadAcceptedConvos"
@@ -89,7 +86,6 @@ public struct ChatBskyConvoGetUnreadCounts {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "unreadAcceptedConvos": .unreadAcceptedConvos
@@ -101,7 +97,6 @@ public struct ChatBskyConvoGetUnreadCounts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -144,7 +139,6 @@ public struct ChatBskyConvoGetUnreadCounts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -233,7 +227,6 @@ public extension ATProtoClient.Chat.Bsky.Convo {
 extension ChatBskyConvoGetUnreadCounts.Output: _LexiconObjectNewCodable {}
 
 extension ChatBskyConvoGetUnreadCounts.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -241,7 +234,6 @@ extension ChatBskyConvoGetUnreadCounts.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

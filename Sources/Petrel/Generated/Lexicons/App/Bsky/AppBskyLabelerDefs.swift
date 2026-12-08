@@ -1550,7 +1550,6 @@ public struct AppBskyLabelerDefs {
 extension AppBskyLabelerDefs.LabelerView: _LexiconObjectNewCodable {}
 
 extension AppBskyLabelerDefs.LabelerView: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -1558,7 +1557,6 @@ extension AppBskyLabelerDefs.LabelerView: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -1571,7 +1569,6 @@ extension AppBskyLabelerDefs.LabelerView: _PetrelFastJSONCodable {
 extension AppBskyLabelerDefs.LabelerViewDetailed: _LexiconObjectNewCodable {}
 
 extension AppBskyLabelerDefs.LabelerViewDetailed: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -1579,7 +1576,6 @@ extension AppBskyLabelerDefs.LabelerViewDetailed: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -1592,7 +1588,6 @@ extension AppBskyLabelerDefs.LabelerViewDetailed: _PetrelFastJSONCodable {
 extension AppBskyLabelerDefs.LabelerViewerState: _LexiconObjectNewCodable {}
 
 extension AppBskyLabelerDefs.LabelerViewerState: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -1600,7 +1595,6 @@ extension AppBskyLabelerDefs.LabelerViewerState: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -1613,7 +1607,6 @@ extension AppBskyLabelerDefs.LabelerViewerState: _PetrelFastJSONCodable {
 extension AppBskyLabelerDefs.LabelerPolicies: _LexiconObjectNewCodable {}
 
 extension AppBskyLabelerDefs.LabelerPolicies: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -1621,7 +1614,6 @@ extension AppBskyLabelerDefs.LabelerPolicies: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

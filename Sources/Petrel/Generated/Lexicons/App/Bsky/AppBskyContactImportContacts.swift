@@ -13,7 +13,6 @@ public struct AppBskyContactImportContacts {
         /// List of phone numbers in global E.164 format (e.g., '+12125550123'). Phone numbers that cannot be normalized into a valid phone number will be discarded. Should not repeat the 'phone' input used in `app.bsky.contact.verifyPhone`.
         public let contacts: [String]
 
-        @inlinable
         public init(
             token: String,
             contacts: [String]
@@ -59,7 +58,6 @@ public struct AppBskyContactImportContacts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case token
             case contacts
@@ -67,7 +65,6 @@ public struct AppBskyContactImportContacts {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .token: "token"
@@ -79,7 +76,6 @@ public struct AppBskyContactImportContacts {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "token": .token
@@ -91,7 +87,6 @@ public struct AppBskyContactImportContacts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -134,7 +129,6 @@ public struct AppBskyContactImportContacts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -167,7 +161,6 @@ public struct AppBskyContactImportContacts {
         /// The users that matched during import and their indexes on the input contacts, so the client can correlate with its local list.
         public let matchesAndContactIndexes: [AppBskyContactDefs.MatchAndContactIndex]
 
-        @inlinable
         public init(
             matchesAndContactIndexes: [AppBskyContactDefs.MatchAndContactIndex]
         ) {
@@ -209,14 +202,12 @@ public struct AppBskyContactImportContacts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case matchesAndContactIndexes
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .matchesAndContactIndexes: "matchesAndContactIndexes"
@@ -227,7 +218,6 @@ public struct AppBskyContactImportContacts {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "matchesAndContactIndexes": .matchesAndContactIndexes
@@ -238,7 +228,6 @@ public struct AppBskyContactImportContacts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -271,7 +260,6 @@ public struct AppBskyContactImportContacts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -391,7 +379,6 @@ public extension ATProtoClient.App.Bsky.Contact {
 extension AppBskyContactImportContacts.Input: _LexiconObjectNewCodable {}
 
 extension AppBskyContactImportContacts.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -399,7 +386,6 @@ extension AppBskyContactImportContacts.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -412,7 +398,6 @@ extension AppBskyContactImportContacts.Input: _PetrelFastJSONCodable {
 extension AppBskyContactImportContacts.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyContactImportContacts.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -420,7 +405,6 @@ extension AppBskyContactImportContacts.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

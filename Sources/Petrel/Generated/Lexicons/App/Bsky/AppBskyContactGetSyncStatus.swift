@@ -15,7 +15,6 @@ public struct AppBskyContactGetSyncStatus {
         /// If present, indicates the user has imported their contacts. If not present, indicates the user never used the feature or called `app.bsky.contact.removeData` and didn't import again since.
         public let syncStatus: AppBskyContactDefs.SyncStatus?
 
-        @inlinable
         public init(
             syncStatus: AppBskyContactDefs.SyncStatus? = nil
         ) {
@@ -65,14 +64,12 @@ public struct AppBskyContactGetSyncStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case syncStatus
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .syncStatus: "syncStatus"
@@ -83,7 +80,6 @@ public struct AppBskyContactGetSyncStatus {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "syncStatus": .syncStatus
@@ -94,7 +90,6 @@ public struct AppBskyContactGetSyncStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -122,7 +117,6 @@ public struct AppBskyContactGetSyncStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -223,7 +217,6 @@ public extension ATProtoClient.App.Bsky.Contact {
 extension AppBskyContactGetSyncStatus.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyContactGetSyncStatus.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -231,7 +224,6 @@ extension AppBskyContactGetSyncStatus.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

@@ -21,7 +21,6 @@ public struct ToolsOzoneSafelinkAddRule {
         /// Author DID. Only respected when using admin auth
         public let createdBy: DID?
 
-        @inlinable
         public init(
             url: String,
             pattern: ToolsOzoneSafelinkDefs.PatternType,
@@ -93,7 +92,6 @@ public struct ToolsOzoneSafelinkAddRule {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case url
             case pattern
@@ -106,7 +104,6 @@ public struct ToolsOzoneSafelinkAddRule {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .url: "url"
@@ -123,7 +120,6 @@ public struct ToolsOzoneSafelinkAddRule {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -162,7 +158,6 @@ public struct ToolsOzoneSafelinkAddRule {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -238,7 +233,6 @@ public struct ToolsOzoneSafelinkAddRule {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -397,7 +391,6 @@ public extension ATProtoClient.Tools.Ozone.Safelink {
 extension ToolsOzoneSafelinkAddRule.Input: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneSafelinkAddRule.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -405,7 +398,6 @@ extension ToolsOzoneSafelinkAddRule.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

@@ -24,7 +24,6 @@ public struct AppBskyDraftGetDrafts {
         public let cursor: String?
         public let drafts: [AppBskyDraftDefs.DraftView]
 
-        @inlinable
         public init(
             cursor: String? = nil,
             drafts: [AppBskyDraftDefs.DraftView]
@@ -78,7 +77,6 @@ public struct AppBskyDraftGetDrafts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case drafts
@@ -86,7 +84,6 @@ public struct AppBskyDraftGetDrafts {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .cursor: "cursor"
@@ -98,7 +95,6 @@ public struct AppBskyDraftGetDrafts {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "cursor": .cursor
@@ -110,7 +106,6 @@ public struct AppBskyDraftGetDrafts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -148,7 +143,6 @@ public struct AppBskyDraftGetDrafts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -249,7 +243,6 @@ extension AppBskyDraftGetDrafts.Output: XRPCCursorPaginatedOutput {}
 extension AppBskyDraftGetDrafts.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyDraftGetDrafts.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -257,7 +250,6 @@ extension AppBskyDraftGetDrafts.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

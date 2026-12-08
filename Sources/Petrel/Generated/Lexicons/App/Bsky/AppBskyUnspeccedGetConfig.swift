@@ -15,9 +15,8 @@ public struct AppBskyUnspeccedGetConfig {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             did: DID,
             domains: [String],
@@ -29,7 +28,6 @@ public struct AppBskyUnspeccedGetConfig {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             did: DID,
             domains: [String],
@@ -87,7 +85,6 @@ public struct AppBskyUnspeccedGetConfig {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case did
             case domains
@@ -95,7 +92,6 @@ public struct AppBskyUnspeccedGetConfig {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .did: "did"
@@ -107,7 +103,6 @@ public struct AppBskyUnspeccedGetConfig {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "did": .did
@@ -119,7 +114,6 @@ public struct AppBskyUnspeccedGetConfig {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -176,7 +170,6 @@ public struct AppBskyUnspeccedGetConfig {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -241,7 +234,6 @@ public struct AppBskyUnspeccedGetConfig {
         public let checkEmailConfirmed: Bool?
         public let liveNow: [LiveNowConfig]?
 
-        @inlinable
         public init(
             checkEmailConfirmed: Bool? = nil,
             liveNow: [LiveNowConfig]? = nil
@@ -303,7 +295,6 @@ public struct AppBskyUnspeccedGetConfig {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case checkEmailConfirmed
             case liveNow
@@ -311,7 +302,6 @@ public struct AppBskyUnspeccedGetConfig {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .checkEmailConfirmed: "checkEmailConfirmed"
@@ -323,7 +313,6 @@ public struct AppBskyUnspeccedGetConfig {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "checkEmailConfirmed": .checkEmailConfirmed
@@ -335,7 +324,6 @@ public struct AppBskyUnspeccedGetConfig {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -367,7 +355,6 @@ public struct AppBskyUnspeccedGetConfig {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -463,7 +450,6 @@ public extension ATProtoClient.App.Bsky.Unspecced {
 extension AppBskyUnspeccedGetConfig.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyUnspeccedGetConfig.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -471,7 +457,6 @@ extension AppBskyUnspeccedGetConfig.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -484,7 +469,6 @@ extension AppBskyUnspeccedGetConfig.Output: _PetrelFastJSONCodable {
 extension AppBskyUnspeccedGetConfig.LiveNowConfig: _LexiconObjectNewCodable {}
 
 extension AppBskyUnspeccedGetConfig.LiveNowConfig: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -492,7 +476,6 @@ extension AppBskyUnspeccedGetConfig.LiveNowConfig: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

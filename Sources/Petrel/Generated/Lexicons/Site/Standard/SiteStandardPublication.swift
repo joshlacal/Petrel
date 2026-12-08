@@ -10,7 +10,7 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")
 
-    @usableFromInline let _basicTheme: IndirectBox<SiteStandardThemeBasic>?
+    let _basicTheme: IndirectBox<SiteStandardThemeBasic>?
     /// Simplified publication theme for tools and apps to utilize when displaying content.
     public var basicTheme: SiteStandardThemeBasic? {
         _basicTheme?.value
@@ -32,7 +32,6 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
     /// written back on encode, so re-serializing data never drops them.
     public let extraFields: [String: ATProtoData]
 
-    @inlinable
     public init(
         basicTheme: SiteStandardThemeBasic? = nil,
         description: String? = nil,
@@ -53,7 +52,6 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
         self.extraFields = extraFields
     }
 
-    @inlinable
     init(
         basicTheme: IndirectBox<SiteStandardThemeBasic>?,
         description: String?,
@@ -173,7 +171,6 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
     enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
         case basicTheme
         case description
@@ -186,7 +183,6 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
         case _petrelUnknown
 
         @_transparent
-        @usableFromInline
         var staticString: StaticString {
             switch self {
             case .basicTheme: "basicTheme"
@@ -203,7 +199,6 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
             }
         }
 
-        @inlinable
         static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
             let cmp = UTF8SpanComparator(key)
             switch key.count {
@@ -246,7 +241,6 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
     public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
         from decoder: inout D,
         hidingTypeTag _: Bool
@@ -321,7 +315,6 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
     public func _encodeNewCodable(
         to encoder: inout JSONDirectEncoder,
         withTypeTag _: String?
@@ -452,7 +445,6 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
 
     /// Whether this value writes the wire field `name` itself. An extra field of the
     /// same name (a malformed value kept from decoding) is written only when it is not.
-    @usableFromInline
     func hasValue(forField name: String) -> Bool {
         switch name {
         case "$type": return true
@@ -486,9 +478,8 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             showInDiscover: Bool? = nil,
             extraFields: [String: ATProtoData] = [:]
@@ -498,7 +489,6 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             showInDiscover: Bool?,
             extraFields: [String: ATProtoData],
@@ -562,14 +552,12 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case showInDiscover
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .showInDiscover: "showInDiscover"
@@ -580,7 +568,6 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "showInDiscover": .showInDiscover
@@ -591,7 +578,6 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -633,7 +619,6 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -691,7 +676,6 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "showInDiscover": return showInDiscover != nil
@@ -738,19 +722,16 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case comAtprotoLabelDefsSelfLabels
             case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "com.atproto.label.defs#selfLabels": .comAtprotoLabelDefsSelfLabels
@@ -760,7 +741,6 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> SiteStandardPublicationLabelsUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -782,7 +762,6 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .comAtprotoLabelDefsSelfLabels(value):
@@ -842,7 +821,6 @@ public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _Lexi
 extension SiteStandardPublication.SiteStandardPublicationLabelsUnion: PetrelJSONCodable {}
 
 extension SiteStandardPublication.SiteStandardPublicationLabelsUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -850,7 +828,6 @@ extension SiteStandardPublication.SiteStandardPublicationLabelsUnion: _PetrelFas
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -863,7 +840,6 @@ extension SiteStandardPublication.SiteStandardPublicationLabelsUnion: _PetrelFas
 extension SiteStandardPublication: _LexiconObjectNewCodable {}
 
 extension SiteStandardPublication: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -871,7 +847,6 @@ extension SiteStandardPublication: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -884,7 +859,6 @@ extension SiteStandardPublication: _PetrelFastJSONCodable {
 extension SiteStandardPublication.Preferences: _LexiconObjectNewCodable {}
 
 extension SiteStandardPublication.Preferences: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -892,7 +866,6 @@ extension SiteStandardPublication.Preferences: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

@@ -10,7 +10,6 @@ public struct ChatBskyGroupRequestJoin {
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let code: String
 
-        @inlinable
         public init(
             code: String
         ) {
@@ -52,14 +51,12 @@ public struct ChatBskyGroupRequestJoin {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case code
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .code: "code"
@@ -70,7 +67,6 @@ public struct ChatBskyGroupRequestJoin {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "code": .code
@@ -81,7 +77,6 @@ public struct ChatBskyGroupRequestJoin {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -114,7 +109,6 @@ public struct ChatBskyGroupRequestJoin {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -144,7 +138,6 @@ public struct ChatBskyGroupRequestJoin {
         /// The group convo joined. This is only present in the case of status=joined
         public let convo: ChatBskyConvoDefs.ConvoView?
 
-        @inlinable
         public init(
             status: String,
             convo: ChatBskyConvoDefs.ConvoView? = nil
@@ -198,7 +191,6 @@ public struct ChatBskyGroupRequestJoin {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case status
             case convo
@@ -206,7 +198,6 @@ public struct ChatBskyGroupRequestJoin {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .status: "status"
@@ -218,7 +209,6 @@ public struct ChatBskyGroupRequestJoin {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "status": .status
@@ -230,7 +220,6 @@ public struct ChatBskyGroupRequestJoin {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -268,7 +257,6 @@ public struct ChatBskyGroupRequestJoin {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -397,7 +385,6 @@ public extension ATProtoClient.Chat.Bsky.Group {
 extension ChatBskyGroupRequestJoin.Input: _LexiconObjectNewCodable {}
 
 extension ChatBskyGroupRequestJoin.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -405,7 +392,6 @@ extension ChatBskyGroupRequestJoin.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -418,7 +404,6 @@ extension ChatBskyGroupRequestJoin.Input: _PetrelFastJSONCodable {
 extension ChatBskyGroupRequestJoin.Output: _LexiconObjectNewCodable {}
 
 extension ChatBskyGroupRequestJoin.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -426,7 +411,6 @@ extension ChatBskyGroupRequestJoin.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

@@ -23,7 +23,6 @@ public struct ToolsOzoneInboxGetPushPreference {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let enabled: Bool
 
-        @inlinable
         public init(
             enabled: Bool
         ) {
@@ -65,14 +64,12 @@ public struct ToolsOzoneInboxGetPushPreference {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case enabled
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .enabled: "enabled"
@@ -83,7 +80,6 @@ public struct ToolsOzoneInboxGetPushPreference {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "enabled": .enabled
@@ -94,7 +90,6 @@ public struct ToolsOzoneInboxGetPushPreference {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -127,7 +122,6 @@ public struct ToolsOzoneInboxGetPushPreference {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -177,7 +171,6 @@ public struct ToolsOzoneInboxGetPushPreference {
             }
         }
 
-        @usableFromInline
         static func parse(_ value: String) -> Self {
             switch value {
             case "reports": return .value_reports
@@ -198,13 +191,11 @@ public struct ToolsOzoneInboxGetPushPreference {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ParametersCategory {
             try parse(decoder.decode(String.self))
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             try encoder.encodeString(rawValue)
         }
@@ -289,7 +280,6 @@ public extension ATProtoClient.Tools.Ozone.Inbox {
 extension ToolsOzoneInboxGetPushPreference.ParametersCategory: PetrelJSONCodable {}
 
 extension ToolsOzoneInboxGetPushPreference.ParametersCategory: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -297,7 +287,6 @@ extension ToolsOzoneInboxGetPushPreference.ParametersCategory: _PetrelFastJSONCo
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -310,7 +299,6 @@ extension ToolsOzoneInboxGetPushPreference.ParametersCategory: _PetrelFastJSONCo
 extension ToolsOzoneInboxGetPushPreference.Output: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneInboxGetPushPreference.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -318,7 +306,6 @@ extension ToolsOzoneInboxGetPushPreference.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

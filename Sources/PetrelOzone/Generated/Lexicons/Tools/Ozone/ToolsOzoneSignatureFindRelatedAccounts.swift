@@ -16,9 +16,8 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             account: ComAtprotoAdminDefs.AccountView,
             similarities: [ToolsOzoneSignatureDefs.SigDetail]? = nil,
@@ -30,7 +29,6 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             account: ComAtprotoAdminDefs.AccountView,
             similarities: [ToolsOzoneSignatureDefs.SigDetail]?,
@@ -98,7 +96,6 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case account
             case similarities
@@ -106,7 +103,6 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .account: "account"
@@ -118,7 +114,6 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "account": .account
@@ -130,7 +125,6 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -182,7 +176,6 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -247,7 +240,6 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "account": return true
@@ -283,7 +275,6 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
         public let cursor: String?
         public let accounts: [RelatedAccount]
 
-        @inlinable
         public init(
             cursor: String? = nil,
             accounts: [RelatedAccount]
@@ -337,7 +328,6 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case accounts
@@ -345,7 +335,6 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .cursor: "cursor"
@@ -357,7 +346,6 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "cursor": .cursor
@@ -369,7 +357,6 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -407,7 +394,6 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -508,7 +494,6 @@ extension ToolsOzoneSignatureFindRelatedAccounts.Output: XRPCCursorPaginatedOutp
 extension ToolsOzoneSignatureFindRelatedAccounts.Output: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneSignatureFindRelatedAccounts.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -516,7 +501,6 @@ extension ToolsOzoneSignatureFindRelatedAccounts.Output: _PetrelFastJSONCodable 
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -529,7 +513,6 @@ extension ToolsOzoneSignatureFindRelatedAccounts.Output: _PetrelFastJSONCodable 
 extension ToolsOzoneSignatureFindRelatedAccounts.RelatedAccount: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneSignatureFindRelatedAccounts.RelatedAccount: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -537,7 +520,6 @@ extension ToolsOzoneSignatureFindRelatedAccounts.RelatedAccount: _PetrelFastJSON
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

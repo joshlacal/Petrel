@@ -11,7 +11,6 @@ public struct ComAtprotoSyncRequestCrawl {
         /// Hostname of the current service (eg, PDS) that is requesting to be crawled.
         public let hostname: String
 
-        @inlinable
         public init(
             hostname: String
         ) {
@@ -53,14 +52,12 @@ public struct ComAtprotoSyncRequestCrawl {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case hostname
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .hostname: "hostname"
@@ -71,7 +68,6 @@ public struct ComAtprotoSyncRequestCrawl {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "hostname": .hostname
@@ -82,7 +78,6 @@ public struct ComAtprotoSyncRequestCrawl {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -115,7 +110,6 @@ public struct ComAtprotoSyncRequestCrawl {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -209,7 +203,6 @@ public extension ATProtoClient.Com.Atproto.Sync {
 extension ComAtprotoSyncRequestCrawl.Input: _LexiconObjectNewCodable {}
 
 extension ComAtprotoSyncRequestCrawl.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -217,7 +210,6 @@ extension ComAtprotoSyncRequestCrawl.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

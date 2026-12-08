@@ -15,7 +15,6 @@ public struct ComAtprotoIdentitySignPlcOperation {
         public let verificationMethods: ATProtocolUnknown?
         public let services: ATProtocolUnknown?
 
-        @inlinable
         public init(
             token: String? = nil,
             rotationKeys: [String]? = nil,
@@ -83,7 +82,6 @@ public struct ComAtprotoIdentitySignPlcOperation {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case token
             case rotationKeys
@@ -94,7 +92,6 @@ public struct ComAtprotoIdentitySignPlcOperation {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .token: "token"
@@ -109,7 +106,6 @@ public struct ComAtprotoIdentitySignPlcOperation {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -146,7 +142,6 @@ public struct ComAtprotoIdentitySignPlcOperation {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -190,7 +185,6 @@ public struct ComAtprotoIdentitySignPlcOperation {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -255,7 +249,6 @@ public struct ComAtprotoIdentitySignPlcOperation {
         /// A signed DID PLC operation.
         public let operation: ATProtocolUnknown
 
-        @inlinable
         public init(
             operation: ATProtocolUnknown
         ) {
@@ -297,14 +290,12 @@ public struct ComAtprotoIdentitySignPlcOperation {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case operation
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .operation: "operation"
@@ -315,7 +306,6 @@ public struct ComAtprotoIdentitySignPlcOperation {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "operation": .operation
@@ -326,7 +316,6 @@ public struct ComAtprotoIdentitySignPlcOperation {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -359,7 +348,6 @@ public struct ComAtprotoIdentitySignPlcOperation {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -464,7 +452,6 @@ public extension ATProtoClient.Com.Atproto.Identity {
 extension ComAtprotoIdentitySignPlcOperation.Input: _LexiconObjectNewCodable {}
 
 extension ComAtprotoIdentitySignPlcOperation.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -472,7 +459,6 @@ extension ComAtprotoIdentitySignPlcOperation.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -485,7 +471,6 @@ extension ComAtprotoIdentitySignPlcOperation.Input: _PetrelFastJSONCodable {
 extension ComAtprotoIdentitySignPlcOperation.Output: _LexiconObjectNewCodable {}
 
 extension ComAtprotoIdentitySignPlcOperation.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -493,7 +478,6 @@ extension ComAtprotoIdentitySignPlcOperation.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

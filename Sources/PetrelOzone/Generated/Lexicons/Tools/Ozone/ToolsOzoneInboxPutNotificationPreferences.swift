@@ -16,7 +16,6 @@ public struct ToolsOzoneInboxPutNotificationPreferences {
         /// Notify about labels applied to or removed from the account or its content.
         public let labels: Bool?
 
-        @inlinable
         public init(
             reports: Bool? = nil,
             account: Bool? = nil,
@@ -72,7 +71,6 @@ public struct ToolsOzoneInboxPutNotificationPreferences {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case reports
             case account
@@ -81,7 +79,6 @@ public struct ToolsOzoneInboxPutNotificationPreferences {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .reports: "reports"
@@ -94,7 +91,6 @@ public struct ToolsOzoneInboxPutNotificationPreferences {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "reports": .reports
@@ -107,7 +103,6 @@ public struct ToolsOzoneInboxPutNotificationPreferences {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -143,7 +138,6 @@ public struct ToolsOzoneInboxPutNotificationPreferences {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -191,7 +185,6 @@ public struct ToolsOzoneInboxPutNotificationPreferences {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let preferences: ToolsOzoneInboxDefs.NotificationPreferences
 
-        @inlinable
         public init(
             preferences: ToolsOzoneInboxDefs.NotificationPreferences
         ) {
@@ -233,14 +226,12 @@ public struct ToolsOzoneInboxPutNotificationPreferences {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case preferences
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .preferences: "preferences"
@@ -251,7 +242,6 @@ public struct ToolsOzoneInboxPutNotificationPreferences {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "preferences": .preferences
@@ -262,7 +252,6 @@ public struct ToolsOzoneInboxPutNotificationPreferences {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -295,7 +284,6 @@ public struct ToolsOzoneInboxPutNotificationPreferences {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -400,7 +388,6 @@ public extension ATProtoClient.Tools.Ozone.Inbox {
 extension ToolsOzoneInboxPutNotificationPreferences.Input: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneInboxPutNotificationPreferences.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -408,7 +395,6 @@ extension ToolsOzoneInboxPutNotificationPreferences.Input: _PetrelFastJSONCodabl
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -421,7 +407,6 @@ extension ToolsOzoneInboxPutNotificationPreferences.Input: _PetrelFastJSONCodabl
 extension ToolsOzoneInboxPutNotificationPreferences.Output: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneInboxPutNotificationPreferences.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -429,7 +414,6 @@ extension ToolsOzoneInboxPutNotificationPreferences.Output: _PetrelFastJSONCodab
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

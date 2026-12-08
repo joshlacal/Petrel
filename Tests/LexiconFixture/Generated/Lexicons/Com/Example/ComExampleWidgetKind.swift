@@ -16,9 +16,8 @@ public struct ComExampleWidgetKind {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             note: String? = nil,
             extraFields: [String: ATProtoData] = [:]
@@ -28,7 +27,6 @@ public struct ComExampleWidgetKind {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             note: String?,
             extraFields: [String: ATProtoData],
@@ -92,14 +90,12 @@ public struct ComExampleWidgetKind {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case note
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .note: "note"
@@ -110,7 +106,6 @@ public struct ComExampleWidgetKind {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "note": .note
@@ -121,7 +116,6 @@ public struct ComExampleWidgetKind {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -163,7 +157,6 @@ public struct ComExampleWidgetKind {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -221,7 +214,6 @@ public struct ComExampleWidgetKind {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "note": return note != nil
@@ -259,13 +251,11 @@ public struct ComExampleWidgetKind {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Main {
             try Main(rawValue: decoder.decode(String.self))
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             try encoder.encodeString(rawValue)
         }
@@ -295,7 +285,6 @@ public struct ComExampleWidgetKind {
 extension ComExampleWidgetKind.Main: PetrelJSONCodable {}
 
 extension ComExampleWidgetKind.Main: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -303,7 +292,6 @@ extension ComExampleWidgetKind.Main: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -316,7 +304,6 @@ extension ComExampleWidgetKind.Main: _PetrelFastJSONCodable {
 extension ComExampleWidgetKind.Detail: _LexiconObjectNewCodable {}
 
 extension ComExampleWidgetKind.Detail: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -324,7 +311,6 @@ extension ComExampleWidgetKind.Detail: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

@@ -10,7 +10,6 @@ public struct AppBskyVideoUploadVideo {
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let data: Data
 
-        @inlinable
         public init(
             data: Data
         ) {
@@ -52,14 +51,12 @@ public struct AppBskyVideoUploadVideo {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case data
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .data: "data"
@@ -70,7 +67,6 @@ public struct AppBskyVideoUploadVideo {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "data": .data
@@ -81,7 +77,6 @@ public struct AppBskyVideoUploadVideo {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -118,7 +113,6 @@ public struct AppBskyVideoUploadVideo {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -146,7 +140,6 @@ public struct AppBskyVideoUploadVideo {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let jobStatus: AppBskyVideoDefs.JobStatus
 
-        @inlinable
         public init(
             jobStatus: AppBskyVideoDefs.JobStatus
         ) {
@@ -188,14 +181,12 @@ public struct AppBskyVideoUploadVideo {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case jobStatus
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .jobStatus: "jobStatus"
@@ -206,7 +197,6 @@ public struct AppBskyVideoUploadVideo {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "jobStatus": .jobStatus
@@ -217,7 +207,6 @@ public struct AppBskyVideoUploadVideo {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -250,7 +239,6 @@ public struct AppBskyVideoUploadVideo {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -346,7 +334,6 @@ public extension ATProtoClient.App.Bsky.Video {
 extension AppBskyVideoUploadVideo.Input: _LexiconObjectNewCodable {}
 
 extension AppBskyVideoUploadVideo.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -354,7 +341,6 @@ extension AppBskyVideoUploadVideo.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -367,7 +353,6 @@ extension AppBskyVideoUploadVideo.Input: _PetrelFastJSONCodable {
 extension AppBskyVideoUploadVideo.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyVideoUploadVideo.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -375,7 +360,6 @@ extension AppBskyVideoUploadVideo.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

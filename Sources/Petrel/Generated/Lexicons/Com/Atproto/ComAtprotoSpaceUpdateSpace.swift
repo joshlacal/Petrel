@@ -12,7 +12,6 @@ public struct ComAtprotoSpaceUpdateSpace {
         /// PDSes must support all of the listed policies. Other space hosts may support only some of them, and any host may support policies beyond those listed.
         public let policy: InputPolicyUnion
 
-        @inlinable
         public init(
             space: SpaceRef,
             policy: InputPolicyUnion
@@ -58,7 +57,6 @@ public struct ComAtprotoSpaceUpdateSpace {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case space
             case policy
@@ -66,7 +64,6 @@ public struct ComAtprotoSpaceUpdateSpace {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .space: "space"
@@ -78,7 +75,6 @@ public struct ComAtprotoSpaceUpdateSpace {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "space": .space
@@ -90,7 +86,6 @@ public struct ComAtprotoSpaceUpdateSpace {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -133,7 +128,6 @@ public struct ComAtprotoSpaceUpdateSpace {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -249,7 +243,6 @@ public struct ComAtprotoSpaceUpdateSpace {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case comAtprotoPersonalspacePolicy
             case comAtprotoMemberspacePolicy
@@ -258,12 +251,10 @@ public struct ComAtprotoSpaceUpdateSpace {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "com.atproto.personalspace.policy": .comAtprotoPersonalspacePolicy
@@ -275,7 +266,6 @@ public struct ComAtprotoSpaceUpdateSpace {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> InputPolicyUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -305,7 +295,6 @@ public struct ComAtprotoSpaceUpdateSpace {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .comAtprotoPersonalspacePolicy(value):
@@ -448,7 +437,6 @@ public extension ATProtoClient.Com.Atproto.Space {
 extension ComAtprotoSpaceUpdateSpace.InputPolicyUnion: PetrelJSONCodable {}
 
 extension ComAtprotoSpaceUpdateSpace.InputPolicyUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -456,7 +444,6 @@ extension ComAtprotoSpaceUpdateSpace.InputPolicyUnion: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -469,7 +456,6 @@ extension ComAtprotoSpaceUpdateSpace.InputPolicyUnion: _PetrelFastJSONCodable {
 extension ComAtprotoSpaceUpdateSpace.Input: _LexiconObjectNewCodable {}
 
 extension ComAtprotoSpaceUpdateSpace.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -477,7 +463,6 @@ extension ComAtprotoSpaceUpdateSpace.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

@@ -28,7 +28,6 @@ public struct ToolsOzoneSignatureSearchAccounts {
         public let cursor: String?
         public let accounts: [ComAtprotoAdminDefs.AccountView]
 
-        @inlinable
         public init(
             cursor: String? = nil,
             accounts: [ComAtprotoAdminDefs.AccountView]
@@ -82,7 +81,6 @@ public struct ToolsOzoneSignatureSearchAccounts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case accounts
@@ -90,7 +88,6 @@ public struct ToolsOzoneSignatureSearchAccounts {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .cursor: "cursor"
@@ -102,7 +99,6 @@ public struct ToolsOzoneSignatureSearchAccounts {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "cursor": .cursor
@@ -114,7 +110,6 @@ public struct ToolsOzoneSignatureSearchAccounts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -152,7 +147,6 @@ public struct ToolsOzoneSignatureSearchAccounts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -253,7 +247,6 @@ extension ToolsOzoneSignatureSearchAccounts.Output: XRPCCursorPaginatedOutput {}
 extension ToolsOzoneSignatureSearchAccounts.Output: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneSignatureSearchAccounts.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -261,7 +254,6 @@ extension ToolsOzoneSignatureSearchAccounts.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

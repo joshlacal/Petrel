@@ -416,7 +416,6 @@ public extension ATProtoClient.App.Bsky.Graph {
 extension AppBskyGraphGetRelationships.OutputRelationshipsUnion: PetrelJSONCodable {}
 
 extension AppBskyGraphGetRelationships.OutputRelationshipsUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -424,7 +423,6 @@ extension AppBskyGraphGetRelationships.OutputRelationshipsUnion: _PetrelFastJSON
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -437,7 +435,6 @@ extension AppBskyGraphGetRelationships.OutputRelationshipsUnion: _PetrelFastJSON
 extension AppBskyGraphGetRelationships.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyGraphGetRelationships.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -445,7 +442,6 @@ extension AppBskyGraphGetRelationships.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

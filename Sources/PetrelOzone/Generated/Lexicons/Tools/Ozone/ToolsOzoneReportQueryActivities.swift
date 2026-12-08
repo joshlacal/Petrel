@@ -37,7 +37,6 @@ public struct ToolsOzoneReportQueryActivities {
         public let activities: [ToolsOzoneReportDefs.ReportActivityView]
         public let cursor: String?
 
-        @inlinable
         public init(
             activities: [ToolsOzoneReportDefs.ReportActivityView],
             cursor: String? = nil
@@ -91,7 +90,6 @@ public struct ToolsOzoneReportQueryActivities {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case activities
             case cursor
@@ -99,7 +97,6 @@ public struct ToolsOzoneReportQueryActivities {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .activities: "activities"
@@ -111,7 +108,6 @@ public struct ToolsOzoneReportQueryActivities {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "activities": .activities
@@ -123,7 +119,6 @@ public struct ToolsOzoneReportQueryActivities {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -161,7 +156,6 @@ public struct ToolsOzoneReportQueryActivities {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -217,7 +211,6 @@ public struct ToolsOzoneReportQueryActivities {
             }
         }
 
-        @usableFromInline
         static func parse(_ value: String) -> Self {
             switch value {
             case "asc": return .value_asc
@@ -237,13 +230,11 @@ public struct ToolsOzoneReportQueryActivities {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ParametersSortDirection {
             try parse(decoder.decode(String.self))
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             try encoder.encodeString(rawValue)
         }
@@ -336,7 +327,6 @@ extension ToolsOzoneReportQueryActivities.Output: XRPCCursorPaginatedOutput {}
 extension ToolsOzoneReportQueryActivities.ParametersSortDirection: PetrelJSONCodable {}
 
 extension ToolsOzoneReportQueryActivities.ParametersSortDirection: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -344,7 +334,6 @@ extension ToolsOzoneReportQueryActivities.ParametersSortDirection: _PetrelFastJS
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -357,7 +346,6 @@ extension ToolsOzoneReportQueryActivities.ParametersSortDirection: _PetrelFastJS
 extension ToolsOzoneReportQueryActivities.Output: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneReportQueryActivities.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -365,7 +353,6 @@ extension ToolsOzoneReportQueryActivities.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

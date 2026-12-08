@@ -449,7 +449,6 @@ public extension ATProtoClient.App.Bsky.Feed {
 extension AppBskyFeedGetPostThread.OutputThreadUnion: PetrelJSONCodable {}
 
 extension AppBskyFeedGetPostThread.OutputThreadUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -457,7 +456,6 @@ extension AppBskyFeedGetPostThread.OutputThreadUnion: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -470,7 +468,6 @@ extension AppBskyFeedGetPostThread.OutputThreadUnion: _PetrelFastJSONCodable {
 extension AppBskyFeedGetPostThread.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyFeedGetPostThread.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -478,7 +475,6 @@ extension AppBskyFeedGetPostThread.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

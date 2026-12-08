@@ -11,7 +11,6 @@ public struct ChatBskyNotificationPutPreferences {
         public let chat: ChatBskyNotificationDefs.ChatPreference?
         public let chatRequest: ChatBskyNotificationDefs.ChatPreference?
 
-        @inlinable
         public init(
             chat: ChatBskyNotificationDefs.ChatPreference? = nil,
             chatRequest: ChatBskyNotificationDefs.ChatPreference? = nil
@@ -61,7 +60,6 @@ public struct ChatBskyNotificationPutPreferences {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case chat
             case chatRequest
@@ -69,7 +67,6 @@ public struct ChatBskyNotificationPutPreferences {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .chat: "chat"
@@ -81,7 +78,6 @@ public struct ChatBskyNotificationPutPreferences {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "chat": .chat
@@ -93,7 +89,6 @@ public struct ChatBskyNotificationPutPreferences {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -125,7 +120,6 @@ public struct ChatBskyNotificationPutPreferences {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -165,7 +159,6 @@ public struct ChatBskyNotificationPutPreferences {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let preferences: ChatBskyNotificationDefs.Preferences
 
-        @inlinable
         public init(
             preferences: ChatBskyNotificationDefs.Preferences
         ) {
@@ -207,14 +200,12 @@ public struct ChatBskyNotificationPutPreferences {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case preferences
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .preferences: "preferences"
@@ -225,7 +216,6 @@ public struct ChatBskyNotificationPutPreferences {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "preferences": .preferences
@@ -236,7 +226,6 @@ public struct ChatBskyNotificationPutPreferences {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -269,7 +258,6 @@ public struct ChatBskyNotificationPutPreferences {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -374,7 +362,6 @@ public extension ATProtoClient.Chat.Bsky.Notification {
 extension ChatBskyNotificationPutPreferences.Input: _LexiconObjectNewCodable {}
 
 extension ChatBskyNotificationPutPreferences.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -382,7 +369,6 @@ extension ChatBskyNotificationPutPreferences.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -395,7 +381,6 @@ extension ChatBskyNotificationPutPreferences.Input: _PetrelFastJSONCodable {
 extension ChatBskyNotificationPutPreferences.Output: _LexiconObjectNewCodable {}
 
 extension ChatBskyNotificationPutPreferences.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -403,7 +388,6 @@ extension ChatBskyNotificationPutPreferences.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

@@ -2380,7 +2380,6 @@ public extension ATProtoClient.Com.Atproto.Repo {
 extension ComAtprotoRepoApplyWrites.InputWritesUnion: PetrelJSONCodable {}
 
 extension ComAtprotoRepoApplyWrites.InputWritesUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -2388,7 +2387,6 @@ extension ComAtprotoRepoApplyWrites.InputWritesUnion: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -2401,7 +2399,6 @@ extension ComAtprotoRepoApplyWrites.InputWritesUnion: _PetrelFastJSONCodable {
 extension ComAtprotoRepoApplyWrites.Input: _LexiconObjectNewCodable {}
 
 extension ComAtprotoRepoApplyWrites.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -2409,7 +2406,6 @@ extension ComAtprotoRepoApplyWrites.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -2422,7 +2418,6 @@ extension ComAtprotoRepoApplyWrites.Input: _PetrelFastJSONCodable {
 extension ComAtprotoRepoApplyWrites.OutputResultsUnion: PetrelJSONCodable {}
 
 extension ComAtprotoRepoApplyWrites.OutputResultsUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -2430,7 +2425,6 @@ extension ComAtprotoRepoApplyWrites.OutputResultsUnion: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -2443,7 +2437,6 @@ extension ComAtprotoRepoApplyWrites.OutputResultsUnion: _PetrelFastJSONCodable {
 extension ComAtprotoRepoApplyWrites.Output: _LexiconObjectNewCodable {}
 
 extension ComAtprotoRepoApplyWrites.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -2451,7 +2444,6 @@ extension ComAtprotoRepoApplyWrites.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -2464,7 +2456,6 @@ extension ComAtprotoRepoApplyWrites.Output: _PetrelFastJSONCodable {
 extension ComAtprotoRepoApplyWrites.Create: _LexiconObjectNewCodable {}
 
 extension ComAtprotoRepoApplyWrites.Create: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -2472,7 +2463,6 @@ extension ComAtprotoRepoApplyWrites.Create: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -2485,7 +2475,6 @@ extension ComAtprotoRepoApplyWrites.Create: _PetrelFastJSONCodable {
 extension ComAtprotoRepoApplyWrites.Update: _LexiconObjectNewCodable {}
 
 extension ComAtprotoRepoApplyWrites.Update: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -2493,7 +2482,6 @@ extension ComAtprotoRepoApplyWrites.Update: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -2506,7 +2494,6 @@ extension ComAtprotoRepoApplyWrites.Update: _PetrelFastJSONCodable {
 extension ComAtprotoRepoApplyWrites.Delete: _LexiconObjectNewCodable {}
 
 extension ComAtprotoRepoApplyWrites.Delete: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -2514,7 +2501,6 @@ extension ComAtprotoRepoApplyWrites.Delete: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -2527,7 +2513,6 @@ extension ComAtprotoRepoApplyWrites.Delete: _PetrelFastJSONCodable {
 extension ComAtprotoRepoApplyWrites.CreateResult: _LexiconObjectNewCodable {}
 
 extension ComAtprotoRepoApplyWrites.CreateResult: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -2535,7 +2520,6 @@ extension ComAtprotoRepoApplyWrites.CreateResult: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -2548,7 +2532,6 @@ extension ComAtprotoRepoApplyWrites.CreateResult: _PetrelFastJSONCodable {
 extension ComAtprotoRepoApplyWrites.UpdateResult: _LexiconObjectNewCodable {}
 
 extension ComAtprotoRepoApplyWrites.UpdateResult: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -2556,7 +2539,6 @@ extension ComAtprotoRepoApplyWrites.UpdateResult: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -2569,7 +2551,6 @@ extension ComAtprotoRepoApplyWrites.UpdateResult: _PetrelFastJSONCodable {
 extension ComAtprotoRepoApplyWrites.DeleteResult: _LexiconObjectNewCodable {}
 
 extension ComAtprotoRepoApplyWrites.DeleteResult: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -2577,7 +2558,6 @@ extension ComAtprotoRepoApplyWrites.DeleteResult: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

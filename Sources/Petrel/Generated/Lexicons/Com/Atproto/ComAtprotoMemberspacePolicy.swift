@@ -20,9 +20,8 @@ public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue, _
     /// Wire fields this Lexicon revision does not declare. They are kept on decode and
     /// written back on encode, so re-serializing data never drops them.
     public let extraFields: [String: ATProtoData]
-    @usableFromInline let wireTypeTag: String?
+    let wireTypeTag: String?
 
-    @inlinable
     public init(
         publicRead: Bool? = nil,
         publicWrite: Bool? = nil,
@@ -40,7 +39,6 @@ public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue, _
         wireTypeTag = nil
     }
 
-    @inlinable
     init(
         publicRead: Bool?,
         publicWrite: Bool?,
@@ -120,7 +118,6 @@ public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue, _
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
     enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
         case publicRead
         case publicWrite
@@ -131,7 +128,6 @@ public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue, _
         case _petrelUnknown
 
         @_transparent
-        @usableFromInline
         var staticString: StaticString {
             switch self {
             case .publicRead: "publicRead"
@@ -146,7 +142,6 @@ public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue, _
             }
         }
 
-        @inlinable
         static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
             let cmp = UTF8SpanComparator(key)
             switch key.count {
@@ -183,7 +178,6 @@ public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue, _
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
     public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
         from decoder: inout D,
         hidingTypeTag: Bool
@@ -241,7 +235,6 @@ public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue, _
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
     public func _encodeNewCodable(
         to encoder: inout JSONDirectEncoder,
         withTypeTag typeTag: String?
@@ -370,7 +363,6 @@ public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue, _
 extension ComAtprotoMemberspacePolicy: _LexiconObjectNewCodable {}
 
 extension ComAtprotoMemberspacePolicy: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -378,7 +370,6 @@ extension ComAtprotoMemberspacePolicy: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

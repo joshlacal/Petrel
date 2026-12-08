@@ -31,9 +31,8 @@ public struct ToolsOzoneModerationEmitEvent {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             ids: [Int]? = nil,
             types: [String]? = nil,
@@ -57,7 +56,6 @@ public struct ToolsOzoneModerationEmitEvent {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             ids: [Int]?,
             types: [String]?,
@@ -212,7 +210,6 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case ids
             case types
@@ -226,7 +223,6 @@ public struct ToolsOzoneModerationEmitEvent {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .ids: "ids"
@@ -244,7 +240,6 @@ public struct ToolsOzoneModerationEmitEvent {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -288,7 +283,6 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -358,7 +352,6 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -521,7 +514,6 @@ public struct ToolsOzoneModerationEmitEvent {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "ids": return ids != nil
@@ -560,7 +552,6 @@ public struct ToolsOzoneModerationEmitEvent {
         /// Optional report-level targeting. If provided, this event will be linked to specific reports and reporters may be notified.
         public let reportAction: ReportAction?
 
-        @inlinable
         public init(
             event: InputEventUnion,
             subject: InputSubjectUnion,
@@ -634,7 +625,6 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case event
             case subject
@@ -647,7 +637,6 @@ public struct ToolsOzoneModerationEmitEvent {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .event: "event"
@@ -664,7 +653,6 @@ public struct ToolsOzoneModerationEmitEvent {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -707,7 +695,6 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -777,7 +764,6 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -1130,7 +1116,6 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case toolsOzoneModerationDefsModEventTakedown
             case toolsOzoneModerationDefsModEventAcknowledge
@@ -1161,12 +1146,10 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)
                 switch buffer.count {
@@ -1261,7 +1244,6 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> InputEventUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -1379,7 +1361,6 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .toolsOzoneModerationDefsModEventTakedown(value):
@@ -1837,7 +1818,6 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case comAtprotoAdminDefsRepoRef
             case comAtprotoRepoStrongRef
@@ -1845,12 +1825,10 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "com.atproto.admin.defs#repoRef": .comAtprotoAdminDefsRepoRef
@@ -1861,7 +1839,6 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> InputSubjectUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -1887,7 +1864,6 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .comAtprotoAdminDefsRepoRef(value):
@@ -2000,7 +1976,6 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case comAtprotoAdminDefsRepoRef
             case comAtprotoRepoStrongRef
@@ -2008,12 +1983,10 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "com.atproto.admin.defs#repoRef": .comAtprotoAdminDefsRepoRef
@@ -2024,7 +1997,6 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ReportActionSubjectsUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -2050,7 +2022,6 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .comAtprotoAdminDefsRepoRef(value):
@@ -2147,7 +2118,6 @@ public struct ToolsOzoneModerationEmitEvent {
             }
         }
 
-        @usableFromInline
         static func parse(_ value: String) -> Self {
             switch value {
             case "account": return .value_account
@@ -2169,13 +2139,11 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ReportActionSubjectTypes {
             try parse(decoder.decode(String.self))
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             try encoder.encodeString(rawValue)
         }
@@ -2280,7 +2248,6 @@ public extension ATProtoClient.Tools.Ozone.Moderation {
 extension ToolsOzoneModerationEmitEvent.InputEventUnion: PetrelJSONCodable {}
 
 extension ToolsOzoneModerationEmitEvent.InputEventUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -2288,7 +2255,6 @@ extension ToolsOzoneModerationEmitEvent.InputEventUnion: _PetrelFastJSONCodable 
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -2301,7 +2267,6 @@ extension ToolsOzoneModerationEmitEvent.InputEventUnion: _PetrelFastJSONCodable 
 extension ToolsOzoneModerationEmitEvent.InputSubjectUnion: PetrelJSONCodable {}
 
 extension ToolsOzoneModerationEmitEvent.InputSubjectUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -2309,7 +2274,6 @@ extension ToolsOzoneModerationEmitEvent.InputSubjectUnion: _PetrelFastJSONCodabl
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -2322,7 +2286,6 @@ extension ToolsOzoneModerationEmitEvent.InputSubjectUnion: _PetrelFastJSONCodabl
 extension ToolsOzoneModerationEmitEvent.Input: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneModerationEmitEvent.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -2330,7 +2293,6 @@ extension ToolsOzoneModerationEmitEvent.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -2343,7 +2305,6 @@ extension ToolsOzoneModerationEmitEvent.Input: _PetrelFastJSONCodable {
 extension ToolsOzoneModerationEmitEvent.ReportActionSubjectsUnion: PetrelJSONCodable {}
 
 extension ToolsOzoneModerationEmitEvent.ReportActionSubjectsUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -2351,7 +2312,6 @@ extension ToolsOzoneModerationEmitEvent.ReportActionSubjectsUnion: _PetrelFastJS
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -2364,7 +2324,6 @@ extension ToolsOzoneModerationEmitEvent.ReportActionSubjectsUnion: _PetrelFastJS
 extension ToolsOzoneModerationEmitEvent.ReportActionSubjectTypes: PetrelJSONCodable {}
 
 extension ToolsOzoneModerationEmitEvent.ReportActionSubjectTypes: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -2372,7 +2331,6 @@ extension ToolsOzoneModerationEmitEvent.ReportActionSubjectTypes: _PetrelFastJSO
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -2385,7 +2343,6 @@ extension ToolsOzoneModerationEmitEvent.ReportActionSubjectTypes: _PetrelFastJSO
 extension ToolsOzoneModerationEmitEvent.ReportAction: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneModerationEmitEvent.ReportAction: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -2393,7 +2350,6 @@ extension ToolsOzoneModerationEmitEvent.ReportAction: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

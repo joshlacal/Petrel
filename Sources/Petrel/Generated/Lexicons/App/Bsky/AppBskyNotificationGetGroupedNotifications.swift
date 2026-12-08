@@ -8509,7 +8509,6 @@ extension AppBskyNotificationGetGroupedNotifications.Output: XRPCCursorPaginated
 extension AppBskyNotificationGetGroupedNotifications.OutputRelatedViewsUnion: PetrelJSONCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.OutputRelatedViewsUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8517,7 +8516,6 @@ extension AppBskyNotificationGetGroupedNotifications.OutputRelatedViewsUnion: _P
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8530,7 +8528,6 @@ extension AppBskyNotificationGetGroupedNotifications.OutputRelatedViewsUnion: _P
 extension AppBskyNotificationGetGroupedNotifications.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8538,7 +8535,6 @@ extension AppBskyNotificationGetGroupedNotifications.Output: _PetrelFastJSONCoda
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8551,7 +8547,6 @@ extension AppBskyNotificationGetGroupedNotifications.Output: _PetrelFastJSONCoda
 extension AppBskyNotificationGetGroupedNotifications.GroupKindUnion: PetrelJSONCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.GroupKindUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8559,7 +8554,6 @@ extension AppBskyNotificationGetGroupedNotifications.GroupKindUnion: _PetrelFast
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8572,7 +8566,6 @@ extension AppBskyNotificationGetGroupedNotifications.GroupKindUnion: _PetrelFast
 extension AppBskyNotificationGetGroupedNotifications.Group: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.Group: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8580,7 +8573,6 @@ extension AppBskyNotificationGetGroupedNotifications.Group: _PetrelFastJSONCodab
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8593,7 +8585,6 @@ extension AppBskyNotificationGetGroupedNotifications.Group: _PetrelFastJSONCodab
 extension AppBskyNotificationGetGroupedNotifications.LikeGroup: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.LikeGroup: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8601,7 +8592,6 @@ extension AppBskyNotificationGetGroupedNotifications.LikeGroup: _PetrelFastJSONC
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8614,7 +8604,6 @@ extension AppBskyNotificationGetGroupedNotifications.LikeGroup: _PetrelFastJSONC
 extension AppBskyNotificationGetGroupedNotifications.LikeItem: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.LikeItem: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8622,7 +8611,6 @@ extension AppBskyNotificationGetGroupedNotifications.LikeItem: _PetrelFastJSONCo
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8635,7 +8623,6 @@ extension AppBskyNotificationGetGroupedNotifications.LikeItem: _PetrelFastJSONCo
 extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeGroup: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeGroup: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8643,7 +8630,6 @@ extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeGroup: _Petrel
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8656,7 +8642,6 @@ extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeGroup: _Petrel
 extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeItem: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeItem: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8664,7 +8649,6 @@ extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeItem: _PetrelF
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8677,7 +8661,6 @@ extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeItem: _PetrelF
 extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostGroup: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostGroup: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8685,7 +8668,6 @@ extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostGroup: _Petr
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8698,7 +8680,6 @@ extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostGroup: _Petr
 extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostItem: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostItem: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8706,7 +8687,6 @@ extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostItem: _Petre
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8719,7 +8699,6 @@ extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostItem: _Petre
 extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostGroup: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostGroup: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8727,7 +8706,6 @@ extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostGroup
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8740,7 +8718,6 @@ extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostGroup
 extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostItem: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostItem: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8748,7 +8725,6 @@ extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostItem:
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8761,7 +8737,6 @@ extension AppBskyNotificationGetGroupedNotifications.MultiPostLikeViaRepostItem:
 extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostGroup: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostGroup: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8769,7 +8744,6 @@ extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostGro
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8782,7 +8756,6 @@ extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostGro
 extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostItem: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostItem: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8790,7 +8763,6 @@ extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostIte
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8803,7 +8775,6 @@ extension AppBskyNotificationGetGroupedNotifications.MultiPostRepostViaRepostIte
 extension AppBskyNotificationGetGroupedNotifications.RepostGroup: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.RepostGroup: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8811,7 +8782,6 @@ extension AppBskyNotificationGetGroupedNotifications.RepostGroup: _PetrelFastJSO
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8824,7 +8794,6 @@ extension AppBskyNotificationGetGroupedNotifications.RepostGroup: _PetrelFastJSO
 extension AppBskyNotificationGetGroupedNotifications.RepostItem: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.RepostItem: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8832,7 +8801,6 @@ extension AppBskyNotificationGetGroupedNotifications.RepostItem: _PetrelFastJSON
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8845,7 +8813,6 @@ extension AppBskyNotificationGetGroupedNotifications.RepostItem: _PetrelFastJSON
 extension AppBskyNotificationGetGroupedNotifications.LikeViaRepostGroup: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.LikeViaRepostGroup: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8853,7 +8820,6 @@ extension AppBskyNotificationGetGroupedNotifications.LikeViaRepostGroup: _Petrel
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8866,7 +8832,6 @@ extension AppBskyNotificationGetGroupedNotifications.LikeViaRepostGroup: _Petrel
 extension AppBskyNotificationGetGroupedNotifications.LikeViaRepostItem: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.LikeViaRepostItem: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8874,7 +8839,6 @@ extension AppBskyNotificationGetGroupedNotifications.LikeViaRepostItem: _PetrelF
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8887,7 +8851,6 @@ extension AppBskyNotificationGetGroupedNotifications.LikeViaRepostItem: _PetrelF
 extension AppBskyNotificationGetGroupedNotifications.RepostViaRepostGroup: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.RepostViaRepostGroup: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8895,7 +8858,6 @@ extension AppBskyNotificationGetGroupedNotifications.RepostViaRepostGroup: _Petr
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8908,7 +8870,6 @@ extension AppBskyNotificationGetGroupedNotifications.RepostViaRepostGroup: _Petr
 extension AppBskyNotificationGetGroupedNotifications.RepostViaRepostItem: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.RepostViaRepostItem: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8916,7 +8877,6 @@ extension AppBskyNotificationGetGroupedNotifications.RepostViaRepostItem: _Petre
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8929,7 +8889,6 @@ extension AppBskyNotificationGetGroupedNotifications.RepostViaRepostItem: _Petre
 extension AppBskyNotificationGetGroupedNotifications.FollowGroup: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.FollowGroup: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8937,7 +8896,6 @@ extension AppBskyNotificationGetGroupedNotifications.FollowGroup: _PetrelFastJSO
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8950,7 +8908,6 @@ extension AppBskyNotificationGetGroupedNotifications.FollowGroup: _PetrelFastJSO
 extension AppBskyNotificationGetGroupedNotifications.FollowItem: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.FollowItem: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8958,7 +8915,6 @@ extension AppBskyNotificationGetGroupedNotifications.FollowItem: _PetrelFastJSON
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8971,7 +8927,6 @@ extension AppBskyNotificationGetGroupedNotifications.FollowItem: _PetrelFastJSON
 extension AppBskyNotificationGetGroupedNotifications.SubscribedPostGroup: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.SubscribedPostGroup: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -8979,7 +8934,6 @@ extension AppBskyNotificationGetGroupedNotifications.SubscribedPostGroup: _Petre
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -8992,7 +8946,6 @@ extension AppBskyNotificationGetGroupedNotifications.SubscribedPostGroup: _Petre
 extension AppBskyNotificationGetGroupedNotifications.SubscribedPostItem: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.SubscribedPostItem: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -9000,7 +8953,6 @@ extension AppBskyNotificationGetGroupedNotifications.SubscribedPostItem: _Petrel
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -9013,7 +8965,6 @@ extension AppBskyNotificationGetGroupedNotifications.SubscribedPostItem: _Petrel
 extension AppBskyNotificationGetGroupedNotifications.GeneratorLikeGroup: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.GeneratorLikeGroup: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -9021,7 +8972,6 @@ extension AppBskyNotificationGetGroupedNotifications.GeneratorLikeGroup: _Petrel
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -9034,7 +8984,6 @@ extension AppBskyNotificationGetGroupedNotifications.GeneratorLikeGroup: _Petrel
 extension AppBskyNotificationGetGroupedNotifications.GeneratorLikeItem: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.GeneratorLikeItem: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -9042,7 +8991,6 @@ extension AppBskyNotificationGetGroupedNotifications.GeneratorLikeItem: _PetrelF
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -9055,7 +9003,6 @@ extension AppBskyNotificationGetGroupedNotifications.GeneratorLikeItem: _PetrelF
 extension AppBskyNotificationGetGroupedNotifications.ReplyNotification: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.ReplyNotification: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -9063,7 +9010,6 @@ extension AppBskyNotificationGetGroupedNotifications.ReplyNotification: _PetrelF
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -9076,7 +9022,6 @@ extension AppBskyNotificationGetGroupedNotifications.ReplyNotification: _PetrelF
 extension AppBskyNotificationGetGroupedNotifications.QuoteNotification: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.QuoteNotification: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -9084,7 +9029,6 @@ extension AppBskyNotificationGetGroupedNotifications.QuoteNotification: _PetrelF
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -9097,7 +9041,6 @@ extension AppBskyNotificationGetGroupedNotifications.QuoteNotification: _PetrelF
 extension AppBskyNotificationGetGroupedNotifications.MentionNotification: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.MentionNotification: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -9105,7 +9048,6 @@ extension AppBskyNotificationGetGroupedNotifications.MentionNotification: _Petre
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -9118,7 +9060,6 @@ extension AppBskyNotificationGetGroupedNotifications.MentionNotification: _Petre
 extension AppBskyNotificationGetGroupedNotifications.FollowBackNotification: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.FollowBackNotification: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -9126,7 +9067,6 @@ extension AppBskyNotificationGetGroupedNotifications.FollowBackNotification: _Pe
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -9139,7 +9079,6 @@ extension AppBskyNotificationGetGroupedNotifications.FollowBackNotification: _Pe
 extension AppBskyNotificationGetGroupedNotifications.VerifiedNotification: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.VerifiedNotification: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -9147,7 +9086,6 @@ extension AppBskyNotificationGetGroupedNotifications.VerifiedNotification: _Petr
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -9160,7 +9098,6 @@ extension AppBskyNotificationGetGroupedNotifications.VerifiedNotification: _Petr
 extension AppBskyNotificationGetGroupedNotifications.UnverifiedNotification: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.UnverifiedNotification: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -9168,7 +9105,6 @@ extension AppBskyNotificationGetGroupedNotifications.UnverifiedNotification: _Pe
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -9181,7 +9117,6 @@ extension AppBskyNotificationGetGroupedNotifications.UnverifiedNotification: _Pe
 extension AppBskyNotificationGetGroupedNotifications.StarterPackJoinedNotification: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.StarterPackJoinedNotification: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -9189,7 +9124,6 @@ extension AppBskyNotificationGetGroupedNotifications.StarterPackJoinedNotificati
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -9202,7 +9136,6 @@ extension AppBskyNotificationGetGroupedNotifications.StarterPackJoinedNotificati
 extension AppBskyNotificationGetGroupedNotifications.ContactMatchNotification: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationGetGroupedNotifications.ContactMatchNotification: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -9210,7 +9143,6 @@ extension AppBskyNotificationGetGroupedNotifications.ContactMatchNotification: _
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

@@ -25,7 +25,6 @@ public struct ComAtprotoSyncGetRepoStatus {
         /// Optional field, the current rev of the repo, if active=true
         public let rev: TID?
 
-        @inlinable
         public init(
             did: DID,
             active: Bool,
@@ -95,7 +94,6 @@ public struct ComAtprotoSyncGetRepoStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case did
             case active
@@ -105,7 +103,6 @@ public struct ComAtprotoSyncGetRepoStatus {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .did: "did"
@@ -119,7 +116,6 @@ public struct ComAtprotoSyncGetRepoStatus {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -147,7 +143,6 @@ public struct ComAtprotoSyncGetRepoStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -199,7 +194,6 @@ public struct ComAtprotoSyncGetRepoStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -315,7 +309,6 @@ public extension ATProtoClient.Com.Atproto.Sync {
 extension ComAtprotoSyncGetRepoStatus.Output: _LexiconObjectNewCodable {}
 
 extension ComAtprotoSyncGetRepoStatus.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -323,7 +316,6 @@ extension ComAtprotoSyncGetRepoStatus.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

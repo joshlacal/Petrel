@@ -17,9 +17,8 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             endpoint: URI,
             token: String,
@@ -31,7 +30,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             endpoint: URI,
             token: String,
@@ -89,7 +87,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case endpoint
             case token
@@ -97,7 +94,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .endpoint: "endpoint"
@@ -109,7 +105,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "endpoint": .endpoint
@@ -121,7 +116,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -178,7 +172,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -249,7 +242,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
         /// Register an endpoint to be notified of updates to the space via notifySpaceUpdate. The registration stays active while this credential is valid. After it expires, the endpoint receives only a prompt to reauthorize, or notice of the space's deletion.
         public let notify: Notify?
 
-        @inlinable
         public init(
             space: SpaceRef,
             credentialKey: String,
@@ -352,7 +344,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case space
             case credentialKey
@@ -363,7 +354,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .space: "space"
@@ -378,7 +368,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -415,7 +404,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -488,7 +476,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -546,7 +533,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
         /// The space's current revision. Omitted before the space's first update.
         public let spaceRev: TID?
 
-        @inlinable
         public init(
             credential: String,
             spaceRev: TID? = nil
@@ -600,7 +586,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case credential
             case spaceRev
@@ -608,7 +593,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .credential: "credential"
@@ -620,7 +604,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "credential": .credential
@@ -632,7 +615,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -670,7 +652,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -829,7 +810,6 @@ public extension ATProtoClient.Com.Atproto.Space {
 extension ComAtprotoSpaceAuthorizeSpaceSync.Input: _LexiconObjectNewCodable {}
 
 extension ComAtprotoSpaceAuthorizeSpaceSync.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -837,7 +817,6 @@ extension ComAtprotoSpaceAuthorizeSpaceSync.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -850,7 +829,6 @@ extension ComAtprotoSpaceAuthorizeSpaceSync.Input: _PetrelFastJSONCodable {
 extension ComAtprotoSpaceAuthorizeSpaceSync.Output: _LexiconObjectNewCodable {}
 
 extension ComAtprotoSpaceAuthorizeSpaceSync.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -858,7 +836,6 @@ extension ComAtprotoSpaceAuthorizeSpaceSync.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -871,7 +848,6 @@ extension ComAtprotoSpaceAuthorizeSpaceSync.Output: _PetrelFastJSONCodable {
 extension ComAtprotoSpaceAuthorizeSpaceSync.Notify: _LexiconObjectNewCodable {}
 
 extension ComAtprotoSpaceAuthorizeSpaceSync.Notify: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -879,7 +855,6 @@ extension ComAtprotoSpaceAuthorizeSpaceSync.Notify: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

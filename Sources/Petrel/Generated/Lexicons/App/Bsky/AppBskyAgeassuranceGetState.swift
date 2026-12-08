@@ -24,7 +24,6 @@ public struct AppBskyAgeassuranceGetState {
         public let state: AppBskyAgeassuranceDefs.State
         public let metadata: AppBskyAgeassuranceDefs.StateMetadata
 
-        @inlinable
         public init(
             state: AppBskyAgeassuranceDefs.State,
             metadata: AppBskyAgeassuranceDefs.StateMetadata
@@ -70,7 +69,6 @@ public struct AppBskyAgeassuranceGetState {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case state
             case metadata
@@ -78,7 +76,6 @@ public struct AppBskyAgeassuranceGetState {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .state: "state"
@@ -90,7 +87,6 @@ public struct AppBskyAgeassuranceGetState {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "state": .state
@@ -102,7 +98,6 @@ public struct AppBskyAgeassuranceGetState {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -145,7 +140,6 @@ public struct AppBskyAgeassuranceGetState {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -234,7 +228,6 @@ public extension ATProtoClient.App.Bsky.Ageassurance {
 extension AppBskyAgeassuranceGetState.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyAgeassuranceGetState.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -242,7 +235,6 @@ extension AppBskyAgeassuranceGetState.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

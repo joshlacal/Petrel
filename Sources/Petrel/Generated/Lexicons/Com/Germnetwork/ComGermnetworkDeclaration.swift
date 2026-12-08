@@ -24,7 +24,6 @@ public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue, _Le
     /// written back on encode, so re-serializing data never drops them.
     public let extraFields: [String: ATProtoData]
 
-    @inlinable
     public init(
         version: String,
         currentKey: Bytes,
@@ -117,7 +116,6 @@ public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue, _Le
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
     enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
         case version
         case currentKey
@@ -128,7 +126,6 @@ public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue, _Le
         case _petrelUnknown
 
         @_transparent
-        @usableFromInline
         var staticString: StaticString {
             switch self {
             case .version: "version"
@@ -143,7 +140,6 @@ public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue, _Le
             }
         }
 
-        @inlinable
         static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
             let cmp = UTF8SpanComparator(key)
             switch key.count {
@@ -180,7 +176,6 @@ public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue, _Le
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
     public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
         from decoder: inout D,
         hidingTypeTag _: Bool
@@ -246,7 +241,6 @@ public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue, _Le
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
     public func _encodeNewCodable(
         to encoder: inout JSONDirectEncoder,
         withTypeTag _: String?
@@ -347,7 +341,6 @@ public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue, _Le
 
     /// Whether this value writes the wire field `name` itself. An extra field of the
     /// same name (a malformed value kept from decoding) is written only when it is not.
-    @usableFromInline
     func hasValue(forField name: String) -> Bool {
         switch name {
         case "$type": return true
@@ -379,9 +372,8 @@ public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue, _Le
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             messageMeUrl: URI,
             showButtonTo: String,
@@ -393,7 +385,6 @@ public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue, _Le
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             messageMeUrl: URI,
             showButtonTo: String,
@@ -451,7 +442,6 @@ public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue, _Le
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case messageMeUrl
             case showButtonTo
@@ -459,7 +449,6 @@ public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue, _Le
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .messageMeUrl: "messageMeUrl"
@@ -471,7 +460,6 @@ public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue, _Le
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "messageMeUrl": .messageMeUrl
@@ -483,7 +471,6 @@ public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue, _Le
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -540,7 +527,6 @@ public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue, _Le
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -606,7 +592,6 @@ public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue, _Le
 extension ComGermnetworkDeclaration: _LexiconObjectNewCodable {}
 
 extension ComGermnetworkDeclaration: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -614,7 +599,6 @@ extension ComGermnetworkDeclaration: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -627,7 +611,6 @@ extension ComGermnetworkDeclaration: _PetrelFastJSONCodable {
 extension ComGermnetworkDeclaration.MessageMe: _LexiconObjectNewCodable {}
 
 extension ComGermnetworkDeclaration.MessageMe: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -635,7 +618,6 @@ extension ComGermnetworkDeclaration.MessageMe: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

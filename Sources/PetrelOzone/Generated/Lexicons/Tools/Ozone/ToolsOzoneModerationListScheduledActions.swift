@@ -22,7 +22,6 @@ public struct ToolsOzoneModerationListScheduledActions {
         /// Cursor for pagination
         public let cursor: String?
 
-        @inlinable
         public init(
             startsAfter: ATProtocolDate? = nil,
             endsBefore: ATProtocolDate? = nil,
@@ -94,7 +93,6 @@ public struct ToolsOzoneModerationListScheduledActions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case startsAfter
             case endsBefore
@@ -106,7 +104,6 @@ public struct ToolsOzoneModerationListScheduledActions {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .startsAfter: "startsAfter"
@@ -122,7 +119,6 @@ public struct ToolsOzoneModerationListScheduledActions {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -160,7 +156,6 @@ public struct ToolsOzoneModerationListScheduledActions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -214,7 +209,6 @@ public struct ToolsOzoneModerationListScheduledActions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -284,7 +278,6 @@ public struct ToolsOzoneModerationListScheduledActions {
         /// Cursor for next page of results
         public let cursor: String?
 
-        @inlinable
         public init(
             actions: [ToolsOzoneModerationDefs.ScheduledActionView],
             cursor: String? = nil
@@ -338,7 +331,6 @@ public struct ToolsOzoneModerationListScheduledActions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actions
             case cursor
@@ -346,7 +338,6 @@ public struct ToolsOzoneModerationListScheduledActions {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actions: "actions"
@@ -358,7 +349,6 @@ public struct ToolsOzoneModerationListScheduledActions {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "actions": .actions
@@ -370,7 +360,6 @@ public struct ToolsOzoneModerationListScheduledActions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -408,7 +397,6 @@ public struct ToolsOzoneModerationListScheduledActions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -521,7 +509,6 @@ public extension ATProtoClient.Tools.Ozone.Moderation {
 extension ToolsOzoneModerationListScheduledActions.Input: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneModerationListScheduledActions.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -529,7 +516,6 @@ extension ToolsOzoneModerationListScheduledActions.Input: _PetrelFastJSONCodable
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -542,7 +528,6 @@ extension ToolsOzoneModerationListScheduledActions.Input: _PetrelFastJSONCodable
 extension ToolsOzoneModerationListScheduledActions.Output: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneModerationListScheduledActions.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -550,7 +535,6 @@ extension ToolsOzoneModerationListScheduledActions.Output: _PetrelFastJSONCodabl
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

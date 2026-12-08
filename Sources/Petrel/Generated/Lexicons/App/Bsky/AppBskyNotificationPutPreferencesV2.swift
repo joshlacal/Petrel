@@ -659,7 +659,6 @@ public extension ATProtoClient.App.Bsky.Notification {
 extension AppBskyNotificationPutPreferencesV2.Input: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationPutPreferencesV2.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -667,7 +666,6 @@ extension AppBskyNotificationPutPreferencesV2.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -680,7 +678,6 @@ extension AppBskyNotificationPutPreferencesV2.Input: _PetrelFastJSONCodable {
 extension AppBskyNotificationPutPreferencesV2.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyNotificationPutPreferencesV2.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -688,7 +685,6 @@ extension AppBskyNotificationPutPreferencesV2.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

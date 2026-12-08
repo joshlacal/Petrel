@@ -11,7 +11,6 @@ public struct AppBskyContactDismissMatch {
         /// The subject's DID to dismiss the match with.
         public let subject: DID
 
-        @inlinable
         public init(
             subject: DID
         ) {
@@ -53,14 +52,12 @@ public struct AppBskyContactDismissMatch {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case subject
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .subject: "subject"
@@ -71,7 +68,6 @@ public struct AppBskyContactDismissMatch {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "subject": .subject
@@ -82,7 +78,6 @@ public struct AppBskyContactDismissMatch {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -115,7 +110,6 @@ public struct AppBskyContactDismissMatch {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -141,7 +135,6 @@ public struct AppBskyContactDismissMatch {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-        @inlinable
         public init() {}
 
         public init(from decoder: Decoder) throws {
@@ -181,13 +174,11 @@ public struct AppBskyContactDismissMatch {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case ._petrelDollarType: "$type"
@@ -197,7 +188,6 @@ public struct AppBskyContactDismissMatch {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "$type": ._petrelDollarType
@@ -207,7 +197,6 @@ public struct AppBskyContactDismissMatch {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -230,7 +219,6 @@ public struct AppBskyContactDismissMatch {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -341,7 +329,6 @@ public extension ATProtoClient.App.Bsky.Contact {
 extension AppBskyContactDismissMatch.Input: _LexiconObjectNewCodable {}
 
 extension AppBskyContactDismissMatch.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -349,7 +336,6 @@ extension AppBskyContactDismissMatch.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -362,7 +348,6 @@ extension AppBskyContactDismissMatch.Input: _PetrelFastJSONCodable {
 extension AppBskyContactDismissMatch.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyContactDismissMatch.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -370,7 +355,6 @@ extension AppBskyContactDismissMatch.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

@@ -17,9 +17,8 @@ public struct AppBskyUnspeccedGetPostThreadOtherV2 {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             uri: ATProtocolURI,
             depth: Int,
@@ -33,7 +32,6 @@ public struct AppBskyUnspeccedGetPostThreadOtherV2 {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             uri: ATProtocolURI,
             depth: Int,
@@ -95,7 +93,6 @@ public struct AppBskyUnspeccedGetPostThreadOtherV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case uri
             case depth
@@ -104,7 +101,6 @@ public struct AppBskyUnspeccedGetPostThreadOtherV2 {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .uri: "uri"
@@ -117,7 +113,6 @@ public struct AppBskyUnspeccedGetPostThreadOtherV2 {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "uri": .uri
@@ -130,7 +125,6 @@ public struct AppBskyUnspeccedGetPostThreadOtherV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -197,7 +191,6 @@ public struct AppBskyUnspeccedGetPostThreadOtherV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -280,7 +273,6 @@ public struct AppBskyUnspeccedGetPostThreadOtherV2 {
         /// A flat list of other thread items. The depth of each item is indicated by the depth property inside the item.
         public let thread: [ThreadItem]
 
-        @inlinable
         public init(
             thread: [ThreadItem]
         ) {
@@ -322,14 +314,12 @@ public struct AppBskyUnspeccedGetPostThreadOtherV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case thread
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .thread: "thread"
@@ -340,7 +330,6 @@ public struct AppBskyUnspeccedGetPostThreadOtherV2 {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "thread": .thread
@@ -351,7 +340,6 @@ public struct AppBskyUnspeccedGetPostThreadOtherV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -384,7 +372,6 @@ public struct AppBskyUnspeccedGetPostThreadOtherV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -442,19 +429,16 @@ public struct AppBskyUnspeccedGetPostThreadOtherV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case appBskyUnspeccedDefsThreadItemPost
             case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "app.bsky.unspecced.defs#threadItemPost": .appBskyUnspeccedDefsThreadItemPost
@@ -464,7 +448,6 @@ public struct AppBskyUnspeccedGetPostThreadOtherV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ThreadItemValueUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -486,7 +469,6 @@ public struct AppBskyUnspeccedGetPostThreadOtherV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .appBskyUnspeccedDefsThreadItemPost(value):
@@ -601,7 +583,6 @@ public extension ATProtoClient.App.Bsky.Unspecced {
 extension AppBskyUnspeccedGetPostThreadOtherV2.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyUnspeccedGetPostThreadOtherV2.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -609,7 +590,6 @@ extension AppBskyUnspeccedGetPostThreadOtherV2.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -622,7 +602,6 @@ extension AppBskyUnspeccedGetPostThreadOtherV2.Output: _PetrelFastJSONCodable {
 extension AppBskyUnspeccedGetPostThreadOtherV2.ThreadItemValueUnion: PetrelJSONCodable {}
 
 extension AppBskyUnspeccedGetPostThreadOtherV2.ThreadItemValueUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -630,7 +609,6 @@ extension AppBskyUnspeccedGetPostThreadOtherV2.ThreadItemValueUnion: _PetrelFast
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -643,7 +621,6 @@ extension AppBskyUnspeccedGetPostThreadOtherV2.ThreadItemValueUnion: _PetrelFast
 extension AppBskyUnspeccedGetPostThreadOtherV2.ThreadItem: _LexiconObjectNewCodable {}
 
 extension AppBskyUnspeccedGetPostThreadOtherV2.ThreadItem: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -651,7 +628,6 @@ extension AppBskyUnspeccedGetPostThreadOtherV2.ThreadItem: _PetrelFastJSONCodabl
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

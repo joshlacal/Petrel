@@ -15,9 +15,8 @@ public struct ComAtprotoServerDescribeServer {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             privacyPolicy: URI? = nil,
             termsOfService: URI? = nil,
@@ -29,7 +28,6 @@ public struct ComAtprotoServerDescribeServer {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             privacyPolicy: URI?,
             termsOfService: URI?,
@@ -106,7 +104,6 @@ public struct ComAtprotoServerDescribeServer {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case privacyPolicy
             case termsOfService
@@ -114,7 +111,6 @@ public struct ComAtprotoServerDescribeServer {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .privacyPolicy: "privacyPolicy"
@@ -126,7 +122,6 @@ public struct ComAtprotoServerDescribeServer {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "privacyPolicy": .privacyPolicy
@@ -138,7 +133,6 @@ public struct ComAtprotoServerDescribeServer {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -184,7 +178,6 @@ public struct ComAtprotoServerDescribeServer {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -257,7 +250,6 @@ public struct ComAtprotoServerDescribeServer {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "privacyPolicy": return privacyPolicy != nil
@@ -280,9 +272,8 @@ public struct ComAtprotoServerDescribeServer {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             email: String? = nil,
             extraFields: [String: ATProtoData] = [:]
@@ -292,7 +283,6 @@ public struct ComAtprotoServerDescribeServer {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             email: String?,
             extraFields: [String: ATProtoData],
@@ -356,14 +346,12 @@ public struct ComAtprotoServerDescribeServer {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case email
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .email: "email"
@@ -374,7 +362,6 @@ public struct ComAtprotoServerDescribeServer {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "email": .email
@@ -385,7 +372,6 @@ public struct ComAtprotoServerDescribeServer {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -427,7 +413,6 @@ public struct ComAtprotoServerDescribeServer {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -485,7 +470,6 @@ public struct ComAtprotoServerDescribeServer {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "email": return email != nil
@@ -514,7 +498,6 @@ public struct ComAtprotoServerDescribeServer {
         public let contact: Contact?
         public let did: DID
 
-        @inlinable
         public init(
             inviteCodeRequired: Bool? = nil,
             phoneVerificationRequired: Bool? = nil,
@@ -620,7 +603,6 @@ public struct ComAtprotoServerDescribeServer {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case inviteCodeRequired
             case phoneVerificationRequired
@@ -633,7 +615,6 @@ public struct ComAtprotoServerDescribeServer {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .inviteCodeRequired: "inviteCodeRequired"
@@ -650,7 +631,6 @@ public struct ComAtprotoServerDescribeServer {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -697,7 +677,6 @@ public struct ComAtprotoServerDescribeServer {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -761,7 +740,6 @@ public struct ComAtprotoServerDescribeServer {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -889,7 +867,6 @@ public extension ATProtoClient.Com.Atproto.Server {
 extension ComAtprotoServerDescribeServer.Output: _LexiconObjectNewCodable {}
 
 extension ComAtprotoServerDescribeServer.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -897,7 +874,6 @@ extension ComAtprotoServerDescribeServer.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -910,7 +886,6 @@ extension ComAtprotoServerDescribeServer.Output: _PetrelFastJSONCodable {
 extension ComAtprotoServerDescribeServer.Links: _LexiconObjectNewCodable {}
 
 extension ComAtprotoServerDescribeServer.Links: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -918,7 +893,6 @@ extension ComAtprotoServerDescribeServer.Links: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -931,7 +905,6 @@ extension ComAtprotoServerDescribeServer.Links: _PetrelFastJSONCodable {
 extension ComAtprotoServerDescribeServer.Contact: _LexiconObjectNewCodable {}
 
 extension ComAtprotoServerDescribeServer.Contact: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -939,7 +912,6 @@ extension ComAtprotoServerDescribeServer.Contact: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

@@ -17,9 +17,8 @@ public struct ToolsOzoneInboxGetUnreadCount {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             total: Int,
             reports: Int? = nil,
@@ -35,7 +34,6 @@ public struct ToolsOzoneInboxGetUnreadCount {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             total: Int,
             reports: Int?,
@@ -129,7 +127,6 @@ public struct ToolsOzoneInboxGetUnreadCount {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case total
             case reports
@@ -139,7 +136,6 @@ public struct ToolsOzoneInboxGetUnreadCount {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .total: "total"
@@ -153,7 +149,6 @@ public struct ToolsOzoneInboxGetUnreadCount {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -185,7 +180,6 @@ public struct ToolsOzoneInboxGetUnreadCount {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -245,7 +239,6 @@ public struct ToolsOzoneInboxGetUnreadCount {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -340,7 +333,6 @@ public struct ToolsOzoneInboxGetUnreadCount {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "total": return true
@@ -376,7 +368,6 @@ public struct ToolsOzoneInboxGetUnreadCount {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let unreadCounts: UnreadCounts
 
-        @inlinable
         public init(
             unreadCounts: UnreadCounts
         ) {
@@ -418,14 +409,12 @@ public struct ToolsOzoneInboxGetUnreadCount {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case unreadCounts
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .unreadCounts: "unreadCounts"
@@ -436,7 +425,6 @@ public struct ToolsOzoneInboxGetUnreadCount {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "unreadCounts": .unreadCounts
@@ -447,7 +435,6 @@ public struct ToolsOzoneInboxGetUnreadCount {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -480,7 +467,6 @@ public struct ToolsOzoneInboxGetUnreadCount {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -565,7 +551,6 @@ public extension ATProtoClient.Tools.Ozone.Inbox {
 extension ToolsOzoneInboxGetUnreadCount.Output: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneInboxGetUnreadCount.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -573,7 +558,6 @@ extension ToolsOzoneInboxGetUnreadCount.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -586,7 +570,6 @@ extension ToolsOzoneInboxGetUnreadCount.Output: _PetrelFastJSONCodable {
 extension ToolsOzoneInboxGetUnreadCount.UnreadCounts: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneInboxGetUnreadCount.UnreadCounts: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -594,7 +577,6 @@ extension ToolsOzoneInboxGetUnreadCount.UnreadCounts: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

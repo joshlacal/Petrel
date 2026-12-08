@@ -11,7 +11,6 @@ public struct ComAtprotoIdentityUpdateHandle {
         /// The new handle.
         public let handle: Handle
 
-        @inlinable
         public init(
             handle: Handle
         ) {
@@ -53,14 +52,12 @@ public struct ComAtprotoIdentityUpdateHandle {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case handle
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .handle: "handle"
@@ -71,7 +68,6 @@ public struct ComAtprotoIdentityUpdateHandle {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "handle": .handle
@@ -82,7 +78,6 @@ public struct ComAtprotoIdentityUpdateHandle {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -115,7 +110,6 @@ public struct ComAtprotoIdentityUpdateHandle {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -198,7 +192,6 @@ public extension ATProtoClient.Com.Atproto.Identity {
 extension ComAtprotoIdentityUpdateHandle.Input: _LexiconObjectNewCodable {}
 
 extension ComAtprotoIdentityUpdateHandle.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -206,7 +199,6 @@ extension ComAtprotoIdentityUpdateHandle.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

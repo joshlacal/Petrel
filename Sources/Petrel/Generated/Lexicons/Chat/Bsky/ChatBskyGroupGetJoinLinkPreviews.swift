@@ -20,7 +20,6 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let joinLinkPreviews: [OutputJoinLinkPreviewsUnion]
 
-        @inlinable
         public init(
             joinLinkPreviews: [OutputJoinLinkPreviewsUnion]
         ) {
@@ -62,14 +61,12 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case joinLinkPreviews
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .joinLinkPreviews: "joinLinkPreviews"
@@ -80,7 +77,6 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "joinLinkPreviews": .joinLinkPreviews
@@ -91,7 +87,6 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -124,7 +119,6 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -202,7 +196,6 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case chatBskyGroupDefsJoinLinkPreviewView
             case chatBskyGroupDefsDisabledJoinLinkPreviewView
@@ -211,12 +204,10 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "chat.bsky.group.defs#joinLinkPreviewView": .chatBskyGroupDefsJoinLinkPreviewView
@@ -228,7 +219,6 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputJoinLinkPreviewsUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -258,7 +248,6 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .chatBskyGroupDefsJoinLinkPreviewView(value):
@@ -403,7 +392,6 @@ public extension ATProtoClient.Chat.Bsky.Group {
 extension ChatBskyGroupGetJoinLinkPreviews.OutputJoinLinkPreviewsUnion: PetrelJSONCodable {}
 
 extension ChatBskyGroupGetJoinLinkPreviews.OutputJoinLinkPreviewsUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -411,7 +399,6 @@ extension ChatBskyGroupGetJoinLinkPreviews.OutputJoinLinkPreviewsUnion: _PetrelF
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -424,7 +411,6 @@ extension ChatBskyGroupGetJoinLinkPreviews.OutputJoinLinkPreviewsUnion: _PetrelF
 extension ChatBskyGroupGetJoinLinkPreviews.Output: _LexiconObjectNewCodable {}
 
 extension ChatBskyGroupGetJoinLinkPreviews.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -432,7 +418,6 @@ extension ChatBskyGroupGetJoinLinkPreviews.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

@@ -505,7 +505,6 @@ public struct AppBskyActorLink: ATProtocolCodable, ATProtocolValue, _LexiconObje
 extension AppBskyActorLink.AppBskyActorLinkLabelsUnion: PetrelJSONCodable {}
 
 extension AppBskyActorLink.AppBskyActorLinkLabelsUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -513,7 +512,6 @@ extension AppBskyActorLink.AppBskyActorLinkLabelsUnion: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -526,7 +524,6 @@ extension AppBskyActorLink.AppBskyActorLinkLabelsUnion: _PetrelFastJSONCodable {
 extension AppBskyActorLink: _LexiconObjectNewCodable {}
 
 extension AppBskyActorLink: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -534,7 +531,6 @@ extension AppBskyActorLink: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

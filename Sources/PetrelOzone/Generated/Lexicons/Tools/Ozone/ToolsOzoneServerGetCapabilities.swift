@@ -14,9 +14,8 @@ public struct ToolsOzoneServerGetCapabilities {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             channels: [String],
             extraFields: [String: ATProtoData] = [:]
@@ -26,7 +25,6 @@ public struct ToolsOzoneServerGetCapabilities {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             channels: [String],
             extraFields: [String: ATProtoData],
@@ -80,14 +78,12 @@ public struct ToolsOzoneServerGetCapabilities {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case channels
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .channels: "channels"
@@ -98,7 +94,6 @@ public struct ToolsOzoneServerGetCapabilities {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "channels": .channels
@@ -109,7 +104,6 @@ public struct ToolsOzoneServerGetCapabilities {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -156,7 +150,6 @@ public struct ToolsOzoneServerGetCapabilities {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -212,7 +205,6 @@ public struct ToolsOzoneServerGetCapabilities {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let notifications: NotificationConfig?
 
-        @inlinable
         public init(
             notifications: NotificationConfig? = nil
         ) {
@@ -262,14 +254,12 @@ public struct ToolsOzoneServerGetCapabilities {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case notifications
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .notifications: "notifications"
@@ -280,7 +270,6 @@ public struct ToolsOzoneServerGetCapabilities {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "notifications": .notifications
@@ -291,7 +280,6 @@ public struct ToolsOzoneServerGetCapabilities {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -319,7 +307,6 @@ public struct ToolsOzoneServerGetCapabilities {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -407,7 +394,6 @@ public extension ATProtoClient.Tools.Ozone.Server {
 extension ToolsOzoneServerGetCapabilities.Output: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneServerGetCapabilities.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -415,7 +401,6 @@ extension ToolsOzoneServerGetCapabilities.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -428,7 +413,6 @@ extension ToolsOzoneServerGetCapabilities.Output: _PetrelFastJSONCodable {
 extension ToolsOzoneServerGetCapabilities.NotificationConfig: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneServerGetCapabilities.NotificationConfig: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -436,7 +420,6 @@ extension ToolsOzoneServerGetCapabilities.NotificationConfig: _PetrelFastJSONCod
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

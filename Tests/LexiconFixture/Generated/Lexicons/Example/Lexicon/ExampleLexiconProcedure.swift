@@ -27,7 +27,6 @@ public struct ExampleLexiconProcedure {
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let preferences: AppBskyActorDefs.Preferences
 
-        @inlinable
         public init(
             preferences: AppBskyActorDefs.Preferences
         ) {
@@ -69,14 +68,12 @@ public struct ExampleLexiconProcedure {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case preferences
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .preferences: "preferences"
@@ -87,7 +84,6 @@ public struct ExampleLexiconProcedure {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "preferences": .preferences
@@ -98,7 +94,6 @@ public struct ExampleLexiconProcedure {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -131,7 +126,6 @@ public struct ExampleLexiconProcedure {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -166,7 +160,6 @@ public struct ExampleLexiconProcedure {
         /// field of type null
         public let object: OutputObject?
 
-        @inlinable
         public init(
             blob: Blob? = nil,
             unknown: ATProtocolUnknown? = nil,
@@ -252,7 +245,6 @@ public struct ExampleLexiconProcedure {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case blob
             case unknown
@@ -262,7 +254,6 @@ public struct ExampleLexiconProcedure {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .blob: "blob"
@@ -276,7 +267,6 @@ public struct ExampleLexiconProcedure {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -308,7 +298,6 @@ public struct ExampleLexiconProcedure {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -348,7 +337,6 @@ public struct ExampleLexiconProcedure {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -408,9 +396,8 @@ public struct ExampleLexiconProcedure {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             a: Int? = nil,
             b: Int? = nil,
@@ -422,7 +409,6 @@ public struct ExampleLexiconProcedure {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             a: Int?,
             b: Int?,
@@ -499,7 +485,6 @@ public struct ExampleLexiconProcedure {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case a
             case b
@@ -507,7 +492,6 @@ public struct ExampleLexiconProcedure {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .a: "a"
@@ -519,7 +503,6 @@ public struct ExampleLexiconProcedure {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "a": .a
@@ -531,7 +514,6 @@ public struct ExampleLexiconProcedure {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -577,7 +559,6 @@ public struct ExampleLexiconProcedure {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -650,7 +631,6 @@ public struct ExampleLexiconProcedure {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "a": return a != nil
@@ -748,7 +728,6 @@ public extension ATProtoClient.Example.Lexicon {
 extension ExampleLexiconProcedure.Input: _LexiconObjectNewCodable {}
 
 extension ExampleLexiconProcedure.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -756,7 +735,6 @@ extension ExampleLexiconProcedure.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -769,7 +747,6 @@ extension ExampleLexiconProcedure.Input: _PetrelFastJSONCodable {
 extension ExampleLexiconProcedure.OutputObject: _LexiconObjectNewCodable {}
 
 extension ExampleLexiconProcedure.OutputObject: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -777,7 +754,6 @@ extension ExampleLexiconProcedure.OutputObject: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -790,7 +766,6 @@ extension ExampleLexiconProcedure.OutputObject: _PetrelFastJSONCodable {
 extension ExampleLexiconProcedure.Output: _LexiconObjectNewCodable {}
 
 extension ExampleLexiconProcedure.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -798,7 +773,6 @@ extension ExampleLexiconProcedure.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

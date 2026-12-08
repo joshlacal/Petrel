@@ -12,7 +12,6 @@ public struct ComAtprotoTempCheckSignupQueue {
         public let placeInQueue: Int?
         public let estimatedTimeMs: Int?
 
-        @inlinable
         public init(
             activated: Bool,
             placeInQueue: Int? = nil,
@@ -78,7 +77,6 @@ public struct ComAtprotoTempCheckSignupQueue {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case activated
             case placeInQueue
@@ -87,7 +85,6 @@ public struct ComAtprotoTempCheckSignupQueue {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .activated: "activated"
@@ -100,7 +97,6 @@ public struct ComAtprotoTempCheckSignupQueue {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "activated": .activated
@@ -113,7 +109,6 @@ public struct ComAtprotoTempCheckSignupQueue {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -155,7 +150,6 @@ public struct ComAtprotoTempCheckSignupQueue {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -255,7 +249,6 @@ public extension ATProtoClient.Com.Atproto.Temp {
 extension ComAtprotoTempCheckSignupQueue.Output: _LexiconObjectNewCodable {}
 
 extension ComAtprotoTempCheckSignupQueue.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -263,7 +256,6 @@ extension ComAtprotoTempCheckSignupQueue.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

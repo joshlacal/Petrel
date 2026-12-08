@@ -23,9 +23,8 @@ public struct ComAtprotoSpaceListRepoOps {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             rev: TID,
             collection: NSID,
@@ -45,7 +44,6 @@ public struct ComAtprotoSpaceListRepoOps {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             rev: TID,
             collection: NSID,
@@ -147,7 +145,6 @@ public struct ComAtprotoSpaceListRepoOps {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case rev
             case collection
@@ -159,7 +156,6 @@ public struct ComAtprotoSpaceListRepoOps {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .rev: "rev"
@@ -175,7 +171,6 @@ public struct ComAtprotoSpaceListRepoOps {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -209,7 +204,6 @@ public struct ComAtprotoSpaceListRepoOps {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -305,7 +299,6 @@ public struct ComAtprotoSpaceListRepoOps {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -414,7 +407,6 @@ public struct ComAtprotoSpaceListRepoOps {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "rev": return true
@@ -469,7 +461,6 @@ public struct ComAtprotoSpaceListRepoOps {
         public let commit: ComAtprotoSpaceDefs.Commit
         public let cursor: String?
 
-        @inlinable
         public init(
             ops: [OpEntry],
             commit: ComAtprotoSpaceDefs.Commit,
@@ -527,7 +518,6 @@ public struct ComAtprotoSpaceListRepoOps {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case ops
             case commit
@@ -536,7 +526,6 @@ public struct ComAtprotoSpaceListRepoOps {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .ops: "ops"
@@ -549,7 +538,6 @@ public struct ComAtprotoSpaceListRepoOps {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "ops": .ops
@@ -562,7 +550,6 @@ public struct ComAtprotoSpaceListRepoOps {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -610,7 +597,6 @@ public struct ComAtprotoSpaceListRepoOps {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -754,7 +740,6 @@ extension ComAtprotoSpaceListRepoOps.Output: XRPCCursorPaginatedOutput {}
 extension ComAtprotoSpaceListRepoOps.Output: _LexiconObjectNewCodable {}
 
 extension ComAtprotoSpaceListRepoOps.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -762,7 +747,6 @@ extension ComAtprotoSpaceListRepoOps.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -775,7 +759,6 @@ extension ComAtprotoSpaceListRepoOps.Output: _PetrelFastJSONCodable {
 extension ComAtprotoSpaceListRepoOps.OpEntry: _LexiconObjectNewCodable {}
 
 extension ComAtprotoSpaceListRepoOps.OpEntry: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -783,7 +766,6 @@ extension ComAtprotoSpaceListRepoOps.OpEntry: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

@@ -12,7 +12,6 @@ public struct ToolsOzoneInboxUpdateSeen {
         /// Mark each requested section read up to this instant. Defaults to server time and is clamped to server time when in the future. Newer existing watermarks are preserved independently for each section.
         public let seenAt: ATProtocolDate?
 
-        @inlinable
         public init(
             sections: [String],
             seenAt: ATProtocolDate? = nil
@@ -60,7 +59,6 @@ public struct ToolsOzoneInboxUpdateSeen {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case sections
             case seenAt
@@ -68,7 +66,6 @@ public struct ToolsOzoneInboxUpdateSeen {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .sections: "sections"
@@ -80,7 +77,6 @@ public struct ToolsOzoneInboxUpdateSeen {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "sections": .sections
@@ -92,7 +88,6 @@ public struct ToolsOzoneInboxUpdateSeen {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -130,7 +125,6 @@ public struct ToolsOzoneInboxUpdateSeen {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -167,7 +161,6 @@ public struct ToolsOzoneInboxUpdateSeen {
         /// The earliest resulting watermark across the requested sections, in UTC. Every requested section is read through this instant; individual sections may already have newer watermarks.
         public let seenAt: ATProtocolDate
 
-        @inlinable
         public init(
             seenAt: ATProtocolDate
         ) {
@@ -209,14 +202,12 @@ public struct ToolsOzoneInboxUpdateSeen {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case seenAt
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .seenAt: "seenAt"
@@ -227,7 +218,6 @@ public struct ToolsOzoneInboxUpdateSeen {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "seenAt": .seenAt
@@ -238,7 +228,6 @@ public struct ToolsOzoneInboxUpdateSeen {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -271,7 +260,6 @@ public struct ToolsOzoneInboxUpdateSeen {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -376,7 +364,6 @@ public extension ATProtoClient.Tools.Ozone.Inbox {
 extension ToolsOzoneInboxUpdateSeen.Input: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneInboxUpdateSeen.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -384,7 +371,6 @@ extension ToolsOzoneInboxUpdateSeen.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -397,7 +383,6 @@ extension ToolsOzoneInboxUpdateSeen.Input: _PetrelFastJSONCodable {
 extension ToolsOzoneInboxUpdateSeen.Output: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneInboxUpdateSeen.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -405,7 +390,6 @@ extension ToolsOzoneInboxUpdateSeen.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

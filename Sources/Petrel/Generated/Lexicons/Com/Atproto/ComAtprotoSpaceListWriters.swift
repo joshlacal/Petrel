@@ -28,7 +28,6 @@ public struct ComAtprotoSpaceListWriters {
         public let repos: [OutputReposUnion]
         public let cursor: String?
 
-        @inlinable
         public init(
             repos: [OutputReposUnion],
             cursor: String? = nil
@@ -82,7 +81,6 @@ public struct ComAtprotoSpaceListWriters {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case repos
             case cursor
@@ -90,7 +88,6 @@ public struct ComAtprotoSpaceListWriters {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .repos: "repos"
@@ -102,7 +99,6 @@ public struct ComAtprotoSpaceListWriters {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "repos": .repos
@@ -114,7 +110,6 @@ public struct ComAtprotoSpaceListWriters {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -152,7 +147,6 @@ public struct ComAtprotoSpaceListWriters {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -264,7 +258,6 @@ public struct ComAtprotoSpaceListWriters {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case comAtprotoSpaceDefsRepoWrite
             case comAtprotoSpaceDefsRepoRemoved
@@ -272,12 +265,10 @@ public struct ComAtprotoSpaceListWriters {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "com.atproto.space.defs#repoWrite": .comAtprotoSpaceDefsRepoWrite
@@ -288,7 +279,6 @@ public struct ComAtprotoSpaceListWriters {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputReposUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -314,7 +304,6 @@ public struct ComAtprotoSpaceListWriters {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .comAtprotoSpaceDefsRepoWrite(value):
@@ -452,7 +441,6 @@ extension ComAtprotoSpaceListWriters.Output: XRPCCursorPaginatedOutput {}
 extension ComAtprotoSpaceListWriters.OutputReposUnion: PetrelJSONCodable {}
 
 extension ComAtprotoSpaceListWriters.OutputReposUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -460,7 +448,6 @@ extension ComAtprotoSpaceListWriters.OutputReposUnion: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -473,7 +460,6 @@ extension ComAtprotoSpaceListWriters.OutputReposUnion: _PetrelFastJSONCodable {
 extension ComAtprotoSpaceListWriters.Output: _LexiconObjectNewCodable {}
 
 extension ComAtprotoSpaceListWriters.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -481,7 +467,6 @@ extension ComAtprotoSpaceListWriters.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

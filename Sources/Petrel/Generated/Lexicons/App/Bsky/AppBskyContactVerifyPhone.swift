@@ -13,7 +13,6 @@ public struct AppBskyContactVerifyPhone {
         /// The code received via SMS as a result of the call to `app.bsky.contact.startPhoneVerification`.
         public let code: String
 
-        @inlinable
         public init(
             phone: String,
             code: String
@@ -59,7 +58,6 @@ public struct AppBskyContactVerifyPhone {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case phone
             case code
@@ -67,7 +65,6 @@ public struct AppBskyContactVerifyPhone {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .phone: "phone"
@@ -79,7 +76,6 @@ public struct AppBskyContactVerifyPhone {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "phone": .phone
@@ -91,7 +87,6 @@ public struct AppBskyContactVerifyPhone {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -134,7 +129,6 @@ public struct AppBskyContactVerifyPhone {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -167,7 +161,6 @@ public struct AppBskyContactVerifyPhone {
         /// JWT to be used in a call to `app.bsky.contact.importContacts`. It is only valid for a single call.
         public let token: String
 
-        @inlinable
         public init(
             token: String
         ) {
@@ -209,14 +202,12 @@ public struct AppBskyContactVerifyPhone {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case token
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .token: "token"
@@ -227,7 +218,6 @@ public struct AppBskyContactVerifyPhone {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "token": .token
@@ -238,7 +228,6 @@ public struct AppBskyContactVerifyPhone {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -271,7 +260,6 @@ public struct AppBskyContactVerifyPhone {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -391,7 +379,6 @@ public extension ATProtoClient.App.Bsky.Contact {
 extension AppBskyContactVerifyPhone.Input: _LexiconObjectNewCodable {}
 
 extension AppBskyContactVerifyPhone.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -399,7 +386,6 @@ extension AppBskyContactVerifyPhone.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -412,7 +398,6 @@ extension AppBskyContactVerifyPhone.Input: _PetrelFastJSONCodable {
 extension AppBskyContactVerifyPhone.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyContactVerifyPhone.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -420,7 +405,6 @@ extension AppBskyContactVerifyPhone.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

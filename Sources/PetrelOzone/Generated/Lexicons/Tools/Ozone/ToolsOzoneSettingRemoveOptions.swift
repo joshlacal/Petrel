@@ -12,7 +12,6 @@ public struct ToolsOzoneSettingRemoveOptions {
         public let keys: [NSID]
         public let scope: String
 
-        @inlinable
         public init(
             keys: [NSID],
             scope: String
@@ -58,7 +57,6 @@ public struct ToolsOzoneSettingRemoveOptions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case keys
             case scope
@@ -66,7 +64,6 @@ public struct ToolsOzoneSettingRemoveOptions {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .keys: "keys"
@@ -78,7 +75,6 @@ public struct ToolsOzoneSettingRemoveOptions {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "keys": .keys
@@ -90,7 +86,6 @@ public struct ToolsOzoneSettingRemoveOptions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -133,7 +128,6 @@ public struct ToolsOzoneSettingRemoveOptions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -163,7 +157,6 @@ public struct ToolsOzoneSettingRemoveOptions {
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
-        @inlinable
         public init() {}
 
         public init(from decoder: Decoder) throws {
@@ -203,13 +196,11 @@ public struct ToolsOzoneSettingRemoveOptions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case ._petrelDollarType: "$type"
@@ -219,7 +210,6 @@ public struct ToolsOzoneSettingRemoveOptions {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "$type": ._petrelDollarType
@@ -229,7 +219,6 @@ public struct ToolsOzoneSettingRemoveOptions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -252,7 +241,6 @@ public struct ToolsOzoneSettingRemoveOptions {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -351,7 +339,6 @@ public extension ATProtoClient.Tools.Ozone.Setting {
 extension ToolsOzoneSettingRemoveOptions.Input: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneSettingRemoveOptions.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -359,7 +346,6 @@ extension ToolsOzoneSettingRemoveOptions.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -372,7 +358,6 @@ extension ToolsOzoneSettingRemoveOptions.Input: _PetrelFastJSONCodable {
 extension ToolsOzoneSettingRemoveOptions.Output: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneSettingRemoveOptions.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -380,7 +365,6 @@ extension ToolsOzoneSettingRemoveOptions.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

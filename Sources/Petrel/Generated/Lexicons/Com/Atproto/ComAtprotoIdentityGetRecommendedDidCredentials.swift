@@ -14,7 +14,6 @@ public struct ComAtprotoIdentityGetRecommendedDidCredentials {
         public let verificationMethods: ATProtocolUnknown?
         public let services: ATProtocolUnknown?
 
-        @inlinable
         public init(
             rotationKeys: [String]? = nil,
             alsoKnownAs: [String]? = nil,
@@ -100,7 +99,6 @@ public struct ComAtprotoIdentityGetRecommendedDidCredentials {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case rotationKeys
             case alsoKnownAs
@@ -110,7 +108,6 @@ public struct ComAtprotoIdentityGetRecommendedDidCredentials {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .rotationKeys: "rotationKeys"
@@ -124,7 +121,6 @@ public struct ComAtprotoIdentityGetRecommendedDidCredentials {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -160,7 +156,6 @@ public struct ComAtprotoIdentityGetRecommendedDidCredentials {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -200,7 +195,6 @@ public struct ComAtprotoIdentityGetRecommendedDidCredentials {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -312,7 +306,6 @@ public extension ATProtoClient.Com.Atproto.Identity {
 extension ComAtprotoIdentityGetRecommendedDidCredentials.Output: _LexiconObjectNewCodable {}
 
 extension ComAtprotoIdentityGetRecommendedDidCredentials.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -320,7 +313,6 @@ extension ComAtprotoIdentityGetRecommendedDidCredentials.Output: _PetrelFastJSON
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

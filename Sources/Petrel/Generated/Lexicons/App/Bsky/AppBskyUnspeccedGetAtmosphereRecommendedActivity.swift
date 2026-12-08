@@ -14,9 +14,8 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             view: ItemViewUnion,
             extraFields: [String: ATProtoData] = [:]
@@ -26,7 +25,6 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             view: ItemViewUnion,
             extraFields: [String: ATProtoData],
@@ -80,14 +78,12 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case view
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .view: "view"
@@ -98,7 +94,6 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "view": .view
@@ -109,7 +104,6 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -156,7 +150,6 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -227,7 +220,6 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
         /// Snowflake for this recommendation, use when submitting recommendation events.
         public let recIdStr: String
 
-        @inlinable
         public init(
             items: [Item],
             recIdStr: String
@@ -273,7 +265,6 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case items
             case recIdStr
@@ -281,7 +272,6 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .items: "items"
@@ -293,7 +283,6 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "items": .items
@@ -305,7 +294,6 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -348,7 +336,6 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -420,7 +407,6 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case appBskyEmbedExternalViewArticle
             case appBskyEmbedExternalViewGallery
@@ -428,12 +414,10 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "app.bsky.embed.external#viewArticle": .appBskyEmbedExternalViewArticle
@@ -444,7 +428,6 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ItemViewUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -470,7 +453,6 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .appBskyEmbedExternalViewArticle(value):
@@ -600,7 +582,6 @@ public extension ATProtoClient.App.Bsky.Unspecced {
 extension AppBskyUnspeccedGetAtmosphereRecommendedActivity.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyUnspeccedGetAtmosphereRecommendedActivity.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -608,7 +589,6 @@ extension AppBskyUnspeccedGetAtmosphereRecommendedActivity.Output: _PetrelFastJS
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -621,7 +601,6 @@ extension AppBskyUnspeccedGetAtmosphereRecommendedActivity.Output: _PetrelFastJS
 extension AppBskyUnspeccedGetAtmosphereRecommendedActivity.ItemViewUnion: PetrelJSONCodable {}
 
 extension AppBskyUnspeccedGetAtmosphereRecommendedActivity.ItemViewUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -629,7 +608,6 @@ extension AppBskyUnspeccedGetAtmosphereRecommendedActivity.ItemViewUnion: _Petre
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -642,7 +620,6 @@ extension AppBskyUnspeccedGetAtmosphereRecommendedActivity.ItemViewUnion: _Petre
 extension AppBskyUnspeccedGetAtmosphereRecommendedActivity.Item: _LexiconObjectNewCodable {}
 
 extension AppBskyUnspeccedGetAtmosphereRecommendedActivity.Item: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -650,7 +627,6 @@ extension AppBskyUnspeccedGetAtmosphereRecommendedActivity.Item: _PetrelFastJSON
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

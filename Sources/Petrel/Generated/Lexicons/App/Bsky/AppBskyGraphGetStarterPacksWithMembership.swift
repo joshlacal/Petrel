@@ -512,7 +512,6 @@ extension AppBskyGraphGetStarterPacksWithMembership.Output: XRPCCursorPaginatedO
 extension AppBskyGraphGetStarterPacksWithMembership.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyGraphGetStarterPacksWithMembership.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -520,7 +519,6 @@ extension AppBskyGraphGetStarterPacksWithMembership.Output: _PetrelFastJSONCodab
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -533,7 +531,6 @@ extension AppBskyGraphGetStarterPacksWithMembership.Output: _PetrelFastJSONCodab
 extension AppBskyGraphGetStarterPacksWithMembership.StarterPackWithMembership: _LexiconObjectNewCodable {}
 
 extension AppBskyGraphGetStarterPacksWithMembership.StarterPackWithMembership: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -541,7 +538,6 @@ extension AppBskyGraphGetStarterPacksWithMembership.StarterPackWithMembership: _
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

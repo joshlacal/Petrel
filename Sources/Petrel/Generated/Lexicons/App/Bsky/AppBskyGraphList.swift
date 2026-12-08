@@ -576,7 +576,6 @@ public struct AppBskyGraphList: ATProtocolCodable, ATProtocolValue, _LexiconObje
 extension AppBskyGraphList.AppBskyGraphListLabelsUnion: PetrelJSONCodable {}
 
 extension AppBskyGraphList.AppBskyGraphListLabelsUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -584,7 +583,6 @@ extension AppBskyGraphList.AppBskyGraphListLabelsUnion: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -597,7 +595,6 @@ extension AppBskyGraphList.AppBskyGraphListLabelsUnion: _PetrelFastJSONCodable {
 extension AppBskyGraphList: _LexiconObjectNewCodable {}
 
 extension AppBskyGraphList: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -605,7 +602,6 @@ extension AppBskyGraphList: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

@@ -19,9 +19,8 @@ public struct ToolsOzoneVerificationRevokeVerifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             uri: ATProtocolURI,
             error: String,
@@ -33,7 +32,6 @@ public struct ToolsOzoneVerificationRevokeVerifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             uri: ATProtocolURI,
             error: String,
@@ -91,7 +89,6 @@ public struct ToolsOzoneVerificationRevokeVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case uri
             case error
@@ -99,7 +96,6 @@ public struct ToolsOzoneVerificationRevokeVerifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .uri: "uri"
@@ -111,7 +107,6 @@ public struct ToolsOzoneVerificationRevokeVerifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "uri": .uri
@@ -123,7 +118,6 @@ public struct ToolsOzoneVerificationRevokeVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -180,7 +174,6 @@ public struct ToolsOzoneVerificationRevokeVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -247,7 +240,6 @@ public struct ToolsOzoneVerificationRevokeVerifications {
         /// Reason for revoking the verification. This is optional and can be omitted if not needed.
         public let revokeReason: String?
 
-        @inlinable
         public init(
             uris: [ATProtocolURI],
             revokeReason: String? = nil
@@ -295,7 +287,6 @@ public struct ToolsOzoneVerificationRevokeVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case uris
             case revokeReason
@@ -303,7 +294,6 @@ public struct ToolsOzoneVerificationRevokeVerifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .uris: "uris"
@@ -315,7 +305,6 @@ public struct ToolsOzoneVerificationRevokeVerifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "uris": .uris
@@ -327,7 +316,6 @@ public struct ToolsOzoneVerificationRevokeVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -365,7 +353,6 @@ public struct ToolsOzoneVerificationRevokeVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -404,7 +391,6 @@ public struct ToolsOzoneVerificationRevokeVerifications {
         /// List of verification uris that couldn't be revoked, including failure reasons
         public let failedRevocations: [RevokeError]
 
-        @inlinable
         public init(
             revokedVerifications: [ATProtocolURI],
             failedRevocations: [RevokeError]
@@ -450,7 +436,6 @@ public struct ToolsOzoneVerificationRevokeVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case revokedVerifications
             case failedRevocations
@@ -458,7 +443,6 @@ public struct ToolsOzoneVerificationRevokeVerifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .revokedVerifications: "revokedVerifications"
@@ -470,7 +454,6 @@ public struct ToolsOzoneVerificationRevokeVerifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "revokedVerifications": .revokedVerifications
@@ -482,7 +465,6 @@ public struct ToolsOzoneVerificationRevokeVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -525,7 +507,6 @@ public struct ToolsOzoneVerificationRevokeVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -634,7 +615,6 @@ public extension ATProtoClient.Tools.Ozone.Verification {
 extension ToolsOzoneVerificationRevokeVerifications.Input: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneVerificationRevokeVerifications.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -642,7 +622,6 @@ extension ToolsOzoneVerificationRevokeVerifications.Input: _PetrelFastJSONCodabl
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -655,7 +634,6 @@ extension ToolsOzoneVerificationRevokeVerifications.Input: _PetrelFastJSONCodabl
 extension ToolsOzoneVerificationRevokeVerifications.Output: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneVerificationRevokeVerifications.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -663,7 +641,6 @@ extension ToolsOzoneVerificationRevokeVerifications.Output: _PetrelFastJSONCodab
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -676,7 +653,6 @@ extension ToolsOzoneVerificationRevokeVerifications.Output: _PetrelFastJSONCodab
 extension ToolsOzoneVerificationRevokeVerifications.RevokeError: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneVerificationRevokeVerifications.RevokeError: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -684,7 +660,6 @@ extension ToolsOzoneVerificationRevokeVerifications.RevokeError: _PetrelFastJSON
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

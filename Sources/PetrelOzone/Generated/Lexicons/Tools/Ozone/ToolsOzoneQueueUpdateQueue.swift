@@ -24,7 +24,6 @@ public struct ToolsOzoneQueueUpdateQueue {
         /// Admins can always list this queue and browse its reports. Other roles require an active queue assignment. Individual report and moderation event access is unchanged.
         public let strictAccess: Bool?
 
-        @inlinable
         public init(
             queueId: Int,
             name: String? = nil,
@@ -102,7 +101,6 @@ public struct ToolsOzoneQueueUpdateQueue {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case queueId
             case name
@@ -115,7 +113,6 @@ public struct ToolsOzoneQueueUpdateQueue {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .queueId: "queueId"
@@ -132,7 +129,6 @@ public struct ToolsOzoneQueueUpdateQueue {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -179,7 +175,6 @@ public struct ToolsOzoneQueueUpdateQueue {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -237,7 +232,6 @@ public struct ToolsOzoneQueueUpdateQueue {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -313,7 +307,6 @@ public struct ToolsOzoneQueueUpdateQueue {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let queue: ToolsOzoneQueueDefs.QueueView
 
-        @inlinable
         public init(
             queue: ToolsOzoneQueueDefs.QueueView
         ) {
@@ -355,14 +348,12 @@ public struct ToolsOzoneQueueUpdateQueue {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case queue
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .queue: "queue"
@@ -373,7 +364,6 @@ public struct ToolsOzoneQueueUpdateQueue {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "queue": .queue
@@ -384,7 +374,6 @@ public struct ToolsOzoneQueueUpdateQueue {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -417,7 +406,6 @@ public struct ToolsOzoneQueueUpdateQueue {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -536,7 +524,6 @@ public extension ATProtoClient.Tools.Ozone.Queue {
 extension ToolsOzoneQueueUpdateQueue.Input: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneQueueUpdateQueue.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -544,7 +531,6 @@ extension ToolsOzoneQueueUpdateQueue.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -557,7 +543,6 @@ extension ToolsOzoneQueueUpdateQueue.Input: _PetrelFastJSONCodable {
 extension ToolsOzoneQueueUpdateQueue.Output: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneQueueUpdateQueue.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -565,7 +550,6 @@ extension ToolsOzoneQueueUpdateQueue.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

@@ -11,7 +11,6 @@ public struct ComAtprotoAdminDisableInviteCodes {
         public let codes: [String]?
         public let accounts: [String]?
 
-        @inlinable
         public init(
             codes: [String]? = nil,
             accounts: [String]? = nil
@@ -61,7 +60,6 @@ public struct ComAtprotoAdminDisableInviteCodes {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case codes
             case accounts
@@ -69,7 +67,6 @@ public struct ComAtprotoAdminDisableInviteCodes {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .codes: "codes"
@@ -81,7 +78,6 @@ public struct ComAtprotoAdminDisableInviteCodes {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "codes": .codes
@@ -93,7 +89,6 @@ public struct ComAtprotoAdminDisableInviteCodes {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -125,7 +120,6 @@ public struct ComAtprotoAdminDisableInviteCodes {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -220,7 +214,6 @@ public extension ATProtoClient.Com.Atproto.Admin {
 extension ComAtprotoAdminDisableInviteCodes.Input: _LexiconObjectNewCodable {}
 
 extension ComAtprotoAdminDisableInviteCodes.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -228,7 +221,6 @@ extension ComAtprotoAdminDisableInviteCodes.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

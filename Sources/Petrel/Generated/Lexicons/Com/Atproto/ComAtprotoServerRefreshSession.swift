@@ -20,7 +20,6 @@ public struct ComAtprotoServerRefreshSession {
         /// Hosting status of the account. If not specified, then assume 'active'.
         public let status: String?
 
-        @inlinable
         public init(
             accessJwt: String,
             refreshJwt: String,
@@ -146,7 +145,6 @@ public struct ComAtprotoServerRefreshSession {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case accessJwt
             case refreshJwt
@@ -162,7 +160,6 @@ public struct ComAtprotoServerRefreshSession {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .accessJwt: "accessJwt"
@@ -182,7 +179,6 @@ public struct ComAtprotoServerRefreshSession {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -232,7 +228,6 @@ public struct ComAtprotoServerRefreshSession {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -320,7 +315,6 @@ public struct ComAtprotoServerRefreshSession {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -486,7 +480,6 @@ public extension ATProtoClient.Com.Atproto.Server {
 extension ComAtprotoServerRefreshSession.Output: _LexiconObjectNewCodable {}
 
 extension ComAtprotoServerRefreshSession.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -494,7 +487,6 @@ extension ComAtprotoServerRefreshSession.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

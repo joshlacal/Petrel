@@ -375,7 +375,6 @@ public extension ATProtoClient.App.Bsky.Labeler {
 extension AppBskyLabelerGetServices.OutputViewsUnion: PetrelJSONCodable {}
 
 extension AppBskyLabelerGetServices.OutputViewsUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -383,7 +382,6 @@ extension AppBskyLabelerGetServices.OutputViewsUnion: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -396,7 +394,6 @@ extension AppBskyLabelerGetServices.OutputViewsUnion: _PetrelFastJSONCodable {
 extension AppBskyLabelerGetServices.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyLabelerGetServices.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -404,7 +401,6 @@ extension AppBskyLabelerGetServices.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

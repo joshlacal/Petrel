@@ -1689,7 +1689,6 @@ public struct ComAtprotoLabelDefs {
 extension ComAtprotoLabelDefs.Label: _LexiconObjectNewCodable {}
 
 extension ComAtprotoLabelDefs.Label: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -1697,7 +1696,6 @@ extension ComAtprotoLabelDefs.Label: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -1710,7 +1708,6 @@ extension ComAtprotoLabelDefs.Label: _PetrelFastJSONCodable {
 extension ComAtprotoLabelDefs.SelfLabels: _LexiconObjectNewCodable {}
 
 extension ComAtprotoLabelDefs.SelfLabels: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -1718,7 +1715,6 @@ extension ComAtprotoLabelDefs.SelfLabels: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -1731,7 +1727,6 @@ extension ComAtprotoLabelDefs.SelfLabels: _PetrelFastJSONCodable {
 extension ComAtprotoLabelDefs.SelfLabel: _LexiconObjectNewCodable {}
 
 extension ComAtprotoLabelDefs.SelfLabel: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -1739,7 +1734,6 @@ extension ComAtprotoLabelDefs.SelfLabel: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -1752,7 +1746,6 @@ extension ComAtprotoLabelDefs.SelfLabel: _PetrelFastJSONCodable {
 extension ComAtprotoLabelDefs.LabelValueDefinition: _LexiconObjectNewCodable {}
 
 extension ComAtprotoLabelDefs.LabelValueDefinition: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -1760,7 +1753,6 @@ extension ComAtprotoLabelDefs.LabelValueDefinition: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -1773,7 +1765,6 @@ extension ComAtprotoLabelDefs.LabelValueDefinition: _PetrelFastJSONCodable {
 extension ComAtprotoLabelDefs.LabelValueDefinitionStrings: _LexiconObjectNewCodable {}
 
 extension ComAtprotoLabelDefs.LabelValueDefinitionStrings: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -1781,7 +1772,6 @@ extension ComAtprotoLabelDefs.LabelValueDefinitionStrings: _PetrelFastJSONCodabl
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -1794,7 +1784,6 @@ extension ComAtprotoLabelDefs.LabelValueDefinitionStrings: _PetrelFastJSONCodabl
 extension ComAtprotoLabelDefs.LabelValue: PetrelJSONCodable {}
 
 extension ComAtprotoLabelDefs.LabelValue: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -1802,7 +1791,6 @@ extension ComAtprotoLabelDefs.LabelValue: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

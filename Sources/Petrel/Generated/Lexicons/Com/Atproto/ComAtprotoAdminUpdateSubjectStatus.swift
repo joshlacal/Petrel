@@ -12,7 +12,6 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
         public let takedown: ComAtprotoAdminDefs.StatusAttr?
         public let deactivated: ComAtprotoAdminDefs.StatusAttr?
 
-        @inlinable
         public init(
             subject: InputSubjectUnion,
             takedown: ComAtprotoAdminDefs.StatusAttr? = nil,
@@ -66,7 +65,6 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case subject
             case takedown
@@ -75,7 +73,6 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .subject: "subject"
@@ -88,7 +85,6 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "subject": .subject
@@ -101,7 +97,6 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -143,7 +138,6 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -188,7 +182,6 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
         public let subject: OutputSubjectUnion
         public let takedown: ComAtprotoAdminDefs.StatusAttr?
 
-        @inlinable
         public init(
             subject: OutputSubjectUnion,
             takedown: ComAtprotoAdminDefs.StatusAttr? = nil
@@ -242,7 +235,6 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case subject
             case takedown
@@ -250,7 +242,6 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .subject: "subject"
@@ -262,7 +253,6 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "subject": .subject
@@ -274,7 +264,6 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -312,7 +301,6 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -398,7 +386,6 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case comAtprotoAdminDefsRepoRef
             case comAtprotoRepoStrongRef
@@ -407,12 +394,10 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "com.atproto.admin.defs#repoRef": .comAtprotoAdminDefsRepoRef
@@ -424,7 +409,6 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> InputSubjectUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -454,7 +438,6 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .comAtprotoAdminDefsRepoRef(value):
@@ -592,7 +575,6 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case comAtprotoAdminDefsRepoRef
             case comAtprotoRepoStrongRef
@@ -601,12 +583,10 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "com.atproto.admin.defs#repoRef": .comAtprotoAdminDefsRepoRef
@@ -618,7 +598,6 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputSubjectUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -648,7 +627,6 @@ public struct ComAtprotoAdminUpdateSubjectStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .comAtprotoAdminDefsRepoRef(value):
@@ -813,7 +791,6 @@ public extension ATProtoClient.Com.Atproto.Admin {
 extension ComAtprotoAdminUpdateSubjectStatus.InputSubjectUnion: PetrelJSONCodable {}
 
 extension ComAtprotoAdminUpdateSubjectStatus.InputSubjectUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -821,7 +798,6 @@ extension ComAtprotoAdminUpdateSubjectStatus.InputSubjectUnion: _PetrelFastJSONC
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -834,7 +810,6 @@ extension ComAtprotoAdminUpdateSubjectStatus.InputSubjectUnion: _PetrelFastJSONC
 extension ComAtprotoAdminUpdateSubjectStatus.Input: _LexiconObjectNewCodable {}
 
 extension ComAtprotoAdminUpdateSubjectStatus.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -842,7 +817,6 @@ extension ComAtprotoAdminUpdateSubjectStatus.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -855,7 +829,6 @@ extension ComAtprotoAdminUpdateSubjectStatus.Input: _PetrelFastJSONCodable {
 extension ComAtprotoAdminUpdateSubjectStatus.OutputSubjectUnion: PetrelJSONCodable {}
 
 extension ComAtprotoAdminUpdateSubjectStatus.OutputSubjectUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -863,7 +836,6 @@ extension ComAtprotoAdminUpdateSubjectStatus.OutputSubjectUnion: _PetrelFastJSON
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -876,7 +848,6 @@ extension ComAtprotoAdminUpdateSubjectStatus.OutputSubjectUnion: _PetrelFastJSON
 extension ComAtprotoAdminUpdateSubjectStatus.Output: _LexiconObjectNewCodable {}
 
 extension ComAtprotoAdminUpdateSubjectStatus.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -884,7 +855,6 @@ extension ComAtprotoAdminUpdateSubjectStatus.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

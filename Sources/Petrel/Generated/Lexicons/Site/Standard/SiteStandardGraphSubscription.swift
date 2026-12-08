@@ -17,7 +17,6 @@ public struct SiteStandardGraphSubscription: ATProtocolCodable, ATProtocolValue,
     /// written back on encode, so re-serializing data never drops them.
     public let extraFields: [String: ATProtoData]
 
-    @inlinable
     public init(
         createdAt: ATProtocolDate? = nil,
         publication: ATProtocolURI,
@@ -80,7 +79,6 @@ public struct SiteStandardGraphSubscription: ATProtocolCodable, ATProtocolValue,
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
     enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
         case createdAt
         case publication
@@ -88,7 +86,6 @@ public struct SiteStandardGraphSubscription: ATProtocolCodable, ATProtocolValue,
         case _petrelUnknown
 
         @_transparent
-        @usableFromInline
         var staticString: StaticString {
             switch self {
             case .createdAt: "createdAt"
@@ -100,7 +97,6 @@ public struct SiteStandardGraphSubscription: ATProtocolCodable, ATProtocolValue,
             }
         }
 
-        @inlinable
         static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
             switch UTF8SpanComparator(key) {
             case "createdAt": .createdAt
@@ -112,7 +108,6 @@ public struct SiteStandardGraphSubscription: ATProtocolCodable, ATProtocolValue,
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
     public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
         from decoder: inout D,
         hidingTypeTag _: Bool
@@ -160,7 +155,6 @@ public struct SiteStandardGraphSubscription: ATProtocolCodable, ATProtocolValue,
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
     public func _encodeNewCodable(
         to encoder: inout JSONDirectEncoder,
         withTypeTag _: String?
@@ -224,7 +218,6 @@ public struct SiteStandardGraphSubscription: ATProtocolCodable, ATProtocolValue,
 
     /// Whether this value writes the wire field `name` itself. An extra field of the
     /// same name (a malformed value kept from decoding) is written only when it is not.
-    @usableFromInline
     func hasValue(forField name: String) -> Bool {
         switch name {
         case "$type": return true
@@ -245,7 +238,6 @@ public struct SiteStandardGraphSubscription: ATProtocolCodable, ATProtocolValue,
 extension SiteStandardGraphSubscription: _LexiconObjectNewCodable {}
 
 extension SiteStandardGraphSubscription: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -253,7 +245,6 @@ extension SiteStandardGraphSubscription: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

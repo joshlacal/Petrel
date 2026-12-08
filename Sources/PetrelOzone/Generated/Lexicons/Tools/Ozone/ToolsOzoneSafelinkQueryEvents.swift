@@ -20,7 +20,6 @@ public struct ToolsOzoneSafelinkQueryEvents {
         /// Sort direction
         public let sortDirection: String?
 
-        @inlinable
         public init(
             cursor: String? = nil,
             limit: Int? = nil,
@@ -88,7 +87,6 @@ public struct ToolsOzoneSafelinkQueryEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case limit
@@ -99,7 +97,6 @@ public struct ToolsOzoneSafelinkQueryEvents {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .cursor: "cursor"
@@ -114,7 +111,6 @@ public struct ToolsOzoneSafelinkQueryEvents {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -151,7 +147,6 @@ public struct ToolsOzoneSafelinkQueryEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -195,7 +190,6 @@ public struct ToolsOzoneSafelinkQueryEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -261,7 +255,6 @@ public struct ToolsOzoneSafelinkQueryEvents {
         public let cursor: String?
         public let events: [ToolsOzoneSafelinkDefs.Event]
 
-        @inlinable
         public init(
             cursor: String? = nil,
             events: [ToolsOzoneSafelinkDefs.Event]
@@ -315,7 +308,6 @@ public struct ToolsOzoneSafelinkQueryEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case cursor
             case events
@@ -323,7 +315,6 @@ public struct ToolsOzoneSafelinkQueryEvents {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .cursor: "cursor"
@@ -335,7 +326,6 @@ public struct ToolsOzoneSafelinkQueryEvents {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "cursor": .cursor
@@ -347,7 +337,6 @@ public struct ToolsOzoneSafelinkQueryEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -385,7 +374,6 @@ public struct ToolsOzoneSafelinkQueryEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -498,7 +486,6 @@ public extension ATProtoClient.Tools.Ozone.Safelink {
 extension ToolsOzoneSafelinkQueryEvents.Input: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneSafelinkQueryEvents.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -506,7 +493,6 @@ extension ToolsOzoneSafelinkQueryEvents.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -519,7 +505,6 @@ extension ToolsOzoneSafelinkQueryEvents.Input: _PetrelFastJSONCodable {
 extension ToolsOzoneSafelinkQueryEvents.Output: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneSafelinkQueryEvents.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -527,7 +512,6 @@ extension ToolsOzoneSafelinkQueryEvents.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

@@ -16,9 +16,8 @@ public struct ToolsOzoneModerationGetAccountTimeline {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             day: String,
             summary: [TimelineItemSummary],
@@ -30,7 +29,6 @@ public struct ToolsOzoneModerationGetAccountTimeline {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             day: String,
             summary: [TimelineItemSummary],
@@ -88,7 +86,6 @@ public struct ToolsOzoneModerationGetAccountTimeline {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case day
             case summary
@@ -96,7 +93,6 @@ public struct ToolsOzoneModerationGetAccountTimeline {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .day: "day"
@@ -108,7 +104,6 @@ public struct ToolsOzoneModerationGetAccountTimeline {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "day": .day
@@ -120,7 +115,6 @@ public struct ToolsOzoneModerationGetAccountTimeline {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -177,7 +171,6 @@ public struct ToolsOzoneModerationGetAccountTimeline {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -247,9 +240,8 @@ public struct ToolsOzoneModerationGetAccountTimeline {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             eventSubjectType: String,
             eventType: String,
@@ -263,7 +255,6 @@ public struct ToolsOzoneModerationGetAccountTimeline {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             eventSubjectType: String,
             eventType: String,
@@ -325,7 +316,6 @@ public struct ToolsOzoneModerationGetAccountTimeline {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case eventSubjectType
             case eventType
@@ -334,7 +324,6 @@ public struct ToolsOzoneModerationGetAccountTimeline {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .eventSubjectType: "eventSubjectType"
@@ -347,7 +336,6 @@ public struct ToolsOzoneModerationGetAccountTimeline {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "eventSubjectType": .eventSubjectType
@@ -360,7 +348,6 @@ public struct ToolsOzoneModerationGetAccountTimeline {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -427,7 +414,6 @@ public struct ToolsOzoneModerationGetAccountTimeline {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -509,7 +495,6 @@ public struct ToolsOzoneModerationGetAccountTimeline {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let timeline: [TimelineItem]
 
-        @inlinable
         public init(
             timeline: [TimelineItem]
         ) {
@@ -551,14 +536,12 @@ public struct ToolsOzoneModerationGetAccountTimeline {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case timeline
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .timeline: "timeline"
@@ -569,7 +552,6 @@ public struct ToolsOzoneModerationGetAccountTimeline {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "timeline": .timeline
@@ -580,7 +562,6 @@ public struct ToolsOzoneModerationGetAccountTimeline {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -613,7 +594,6 @@ public struct ToolsOzoneModerationGetAccountTimeline {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -709,7 +689,6 @@ public extension ATProtoClient.Tools.Ozone.Moderation {
 extension ToolsOzoneModerationGetAccountTimeline.Output: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneModerationGetAccountTimeline.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -717,7 +696,6 @@ extension ToolsOzoneModerationGetAccountTimeline.Output: _PetrelFastJSONCodable 
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -730,7 +708,6 @@ extension ToolsOzoneModerationGetAccountTimeline.Output: _PetrelFastJSONCodable 
 extension ToolsOzoneModerationGetAccountTimeline.TimelineItem: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneModerationGetAccountTimeline.TimelineItem: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -738,7 +715,6 @@ extension ToolsOzoneModerationGetAccountTimeline.TimelineItem: _PetrelFastJSONCo
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -751,7 +727,6 @@ extension ToolsOzoneModerationGetAccountTimeline.TimelineItem: _PetrelFastJSONCo
 extension ToolsOzoneModerationGetAccountTimeline.TimelineItemSummary: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneModerationGetAccountTimeline.TimelineItemSummary: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -759,7 +734,6 @@ extension ToolsOzoneModerationGetAccountTimeline.TimelineItemSummary: _PetrelFas
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

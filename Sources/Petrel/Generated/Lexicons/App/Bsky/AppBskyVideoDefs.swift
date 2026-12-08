@@ -23,9 +23,8 @@ public struct AppBskyVideoDefs {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             jobId: String,
             did: DID,
@@ -49,7 +48,6 @@ public struct AppBskyVideoDefs {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             jobId: String,
             did: DID,
@@ -177,7 +175,6 @@ public struct AppBskyVideoDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case jobId
             case did
@@ -191,7 +188,6 @@ public struct AppBskyVideoDefs {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .jobId: "jobId"
@@ -209,7 +205,6 @@ public struct AppBskyVideoDefs {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -253,7 +248,6 @@ public struct AppBskyVideoDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -341,7 +335,6 @@ public struct AppBskyVideoDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -480,7 +473,6 @@ public struct AppBskyVideoDefs {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "jobId": return true
@@ -513,7 +505,6 @@ public struct AppBskyVideoDefs {
 extension AppBskyVideoDefs.JobStatus: _LexiconObjectNewCodable {}
 
 extension AppBskyVideoDefs.JobStatus: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -521,7 +512,6 @@ extension AppBskyVideoDefs.JobStatus: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

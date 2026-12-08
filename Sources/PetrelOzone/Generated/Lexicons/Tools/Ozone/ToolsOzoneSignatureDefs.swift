@@ -15,9 +15,8 @@ public struct ToolsOzoneSignatureDefs {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             property: String,
             value: String,
@@ -29,7 +28,6 @@ public struct ToolsOzoneSignatureDefs {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             property: String,
             value: String,
@@ -87,7 +85,6 @@ public struct ToolsOzoneSignatureDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case property
             case value
@@ -95,7 +92,6 @@ public struct ToolsOzoneSignatureDefs {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .property: "property"
@@ -107,7 +103,6 @@ public struct ToolsOzoneSignatureDefs {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "property": .property
@@ -119,7 +114,6 @@ public struct ToolsOzoneSignatureDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -176,7 +170,6 @@ public struct ToolsOzoneSignatureDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -242,7 +235,6 @@ public struct ToolsOzoneSignatureDefs {
 extension ToolsOzoneSignatureDefs.SigDetail: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneSignatureDefs.SigDetail: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -250,7 +242,6 @@ extension ToolsOzoneSignatureDefs.SigDetail: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

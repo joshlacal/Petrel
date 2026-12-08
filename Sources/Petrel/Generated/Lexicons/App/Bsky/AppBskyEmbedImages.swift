@@ -1032,7 +1032,6 @@ public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconOb
 extension AppBskyEmbedImages: _LexiconObjectNewCodable {}
 
 extension AppBskyEmbedImages: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -1040,7 +1039,6 @@ extension AppBskyEmbedImages: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -1053,7 +1051,6 @@ extension AppBskyEmbedImages: _PetrelFastJSONCodable {
 extension AppBskyEmbedImages.Image: _LexiconObjectNewCodable {}
 
 extension AppBskyEmbedImages.Image: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -1061,7 +1058,6 @@ extension AppBskyEmbedImages.Image: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -1074,7 +1070,6 @@ extension AppBskyEmbedImages.Image: _PetrelFastJSONCodable {
 extension AppBskyEmbedImages.View: _LexiconObjectNewCodable {}
 
 extension AppBskyEmbedImages.View: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -1082,7 +1077,6 @@ extension AppBskyEmbedImages.View: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -1095,7 +1089,6 @@ extension AppBskyEmbedImages.View: _PetrelFastJSONCodable {
 extension AppBskyEmbedImages.ViewImage: _LexiconObjectNewCodable {}
 
 extension AppBskyEmbedImages.ViewImage: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -1103,7 +1096,6 @@ extension AppBskyEmbedImages.ViewImage: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

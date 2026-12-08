@@ -16,9 +16,8 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             name: String,
             count: Int? = nil,
@@ -30,7 +29,6 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             name: String,
             count: Int?,
@@ -98,7 +96,6 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case name
             case count
@@ -106,7 +103,6 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .name: "name"
@@ -118,7 +114,6 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "name": .name
@@ -130,7 +125,6 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -182,7 +176,6 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -247,7 +240,6 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "name": return true
@@ -310,7 +302,6 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case ioMySite4everDeepNestedNsSubmitThingThing
             case comExampleWidgetDefsGadget
@@ -318,12 +309,10 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "io.my-site.4ever.deep.nested.ns.submitThing#thing": .ioMySite4everDeepNestedNsSubmitThingThing
@@ -334,7 +323,6 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -360,7 +348,6 @@ public struct IoMySite4everDeepNestedNsSubmitThing {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .ioMySite4everDeepNestedNsSubmitThingThing(value):
@@ -510,7 +497,6 @@ public extension ATProtoClient.Io.MySite.N4ever.Deep.Nested.Ns {
 extension IoMySite4everDeepNestedNsSubmitThing.OutputUnion: PetrelJSONCodable {}
 
 extension IoMySite4everDeepNestedNsSubmitThing.OutputUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -518,7 +504,6 @@ extension IoMySite4everDeepNestedNsSubmitThing.OutputUnion: _PetrelFastJSONCodab
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -531,7 +516,6 @@ extension IoMySite4everDeepNestedNsSubmitThing.OutputUnion: _PetrelFastJSONCodab
 extension IoMySite4everDeepNestedNsSubmitThing.Thing: _LexiconObjectNewCodable {}
 
 extension IoMySite4everDeepNestedNsSubmitThing.Thing: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -539,7 +523,6 @@ extension IoMySite4everDeepNestedNsSubmitThing.Thing: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

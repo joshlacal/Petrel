@@ -31,7 +31,6 @@ public struct ToolsOzoneInboxGetAccountStatus {
         /// Time at which the current suspension expires. Present only for a temporary suspension.
         public let expiresAt: ATProtocolDate?
 
-        @inlinable
         public init(
             src: DID,
             standing: String,
@@ -117,7 +116,6 @@ public struct ToolsOzoneInboxGetAccountStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case src
             case standing
@@ -129,7 +127,6 @@ public struct ToolsOzoneInboxGetAccountStatus {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .src: "src"
@@ -145,7 +142,6 @@ public struct ToolsOzoneInboxGetAccountStatus {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -187,7 +183,6 @@ public struct ToolsOzoneInboxGetAccountStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -253,7 +248,6 @@ public struct ToolsOzoneInboxGetAccountStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -370,7 +364,6 @@ public extension ATProtoClient.Tools.Ozone.Inbox {
 extension ToolsOzoneInboxGetAccountStatus.Output: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneInboxGetAccountStatus.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -378,7 +371,6 @@ extension ToolsOzoneInboxGetAccountStatus.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

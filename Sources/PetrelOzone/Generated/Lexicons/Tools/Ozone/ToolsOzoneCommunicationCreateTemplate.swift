@@ -20,7 +20,6 @@ public struct ToolsOzoneCommunicationCreateTemplate {
         /// DID of the user who is creating the template.
         public let createdBy: DID?
 
-        @inlinable
         public init(
             name: String,
             contentMarkdown: String,
@@ -82,7 +81,6 @@ public struct ToolsOzoneCommunicationCreateTemplate {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case name
             case contentMarkdown
@@ -93,7 +91,6 @@ public struct ToolsOzoneCommunicationCreateTemplate {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .name: "name"
@@ -108,7 +105,6 @@ public struct ToolsOzoneCommunicationCreateTemplate {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -145,7 +141,6 @@ public struct ToolsOzoneCommunicationCreateTemplate {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -207,7 +202,6 @@ public struct ToolsOzoneCommunicationCreateTemplate {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -349,7 +343,6 @@ public extension ATProtoClient.Tools.Ozone.Communication {
 extension ToolsOzoneCommunicationCreateTemplate.Input: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneCommunicationCreateTemplate.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -357,7 +350,6 @@ extension ToolsOzoneCommunicationCreateTemplate.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

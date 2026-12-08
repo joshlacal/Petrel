@@ -28,7 +28,6 @@ public struct ToolsOzoneReportCloseReports {
         /// Optional metadata for the report activities. Lifecycle and resolution fields are controlled by the service.
         public let meta: ATProtocolUnknown?
 
-        @inlinable
         public init(
             subject: URI,
             includeAllOwned: Bool? = nil,
@@ -118,7 +117,6 @@ public struct ToolsOzoneReportCloseReports {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case subject
             case includeAllOwned
@@ -133,7 +131,6 @@ public struct ToolsOzoneReportCloseReports {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .subject: "subject"
@@ -152,7 +149,6 @@ public struct ToolsOzoneReportCloseReports {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -209,7 +205,6 @@ public struct ToolsOzoneReportCloseReports {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -275,7 +270,6 @@ public struct ToolsOzoneReportCloseReports {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -370,7 +364,6 @@ public struct ToolsOzoneReportCloseReports {
         /// IDs of the reports that were closed.
         public let reportIds: [Int]
 
-        @inlinable
         public init(
             closedCount: Int,
             reportIds: [Int]
@@ -416,7 +409,6 @@ public struct ToolsOzoneReportCloseReports {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case closedCount
             case reportIds
@@ -424,7 +416,6 @@ public struct ToolsOzoneReportCloseReports {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .closedCount: "closedCount"
@@ -436,7 +427,6 @@ public struct ToolsOzoneReportCloseReports {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "closedCount": .closedCount
@@ -448,7 +438,6 @@ public struct ToolsOzoneReportCloseReports {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -491,7 +480,6 @@ public struct ToolsOzoneReportCloseReports {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -600,7 +588,6 @@ public extension ATProtoClient.Tools.Ozone.Report {
 extension ToolsOzoneReportCloseReports.Input: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneReportCloseReports.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -608,7 +595,6 @@ extension ToolsOzoneReportCloseReports.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -621,7 +607,6 @@ extension ToolsOzoneReportCloseReports.Input: _PetrelFastJSONCodable {
 extension ToolsOzoneReportCloseReports.Output: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneReportCloseReports.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -629,7 +614,6 @@ extension ToolsOzoneReportCloseReports.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

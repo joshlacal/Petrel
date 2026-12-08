@@ -15,7 +15,6 @@ public struct ComAtprotoServerCreateSession {
         /// When true, instead of throwing error for takendown accounts, a valid response with a narrow scoped token will be returned
         public let allowTakendown: Bool?
 
-        @inlinable
         public init(
             identifier: String,
             password: String,
@@ -73,7 +72,6 @@ public struct ComAtprotoServerCreateSession {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case identifier
             case password
@@ -83,7 +81,6 @@ public struct ComAtprotoServerCreateSession {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .identifier: "identifier"
@@ -97,7 +94,6 @@ public struct ComAtprotoServerCreateSession {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -133,7 +129,6 @@ public struct ComAtprotoServerCreateSession {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -185,7 +180,6 @@ public struct ComAtprotoServerCreateSession {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -243,7 +237,6 @@ public struct ComAtprotoServerCreateSession {
         /// If active=false, this optional field indicates a possible reason for why the account is not active. If active=false and no status is supplied, then the host makes no claim for why the repository is no longer being hosted.
         public let status: String?
 
-        @inlinable
         public init(
             accessJwt: String,
             refreshJwt: String,
@@ -369,7 +362,6 @@ public struct ComAtprotoServerCreateSession {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case accessJwt
             case refreshJwt
@@ -385,7 +377,6 @@ public struct ComAtprotoServerCreateSession {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .accessJwt: "accessJwt"
@@ -405,7 +396,6 @@ public struct ComAtprotoServerCreateSession {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -455,7 +445,6 @@ public struct ComAtprotoServerCreateSession {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -543,7 +532,6 @@ public struct ComAtprotoServerCreateSession {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -720,7 +708,6 @@ public extension ATProtoClient.Com.Atproto.Server {
 extension ComAtprotoServerCreateSession.Input: _LexiconObjectNewCodable {}
 
 extension ComAtprotoServerCreateSession.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -728,7 +715,6 @@ extension ComAtprotoServerCreateSession.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -741,7 +727,6 @@ extension ComAtprotoServerCreateSession.Input: _PetrelFastJSONCodable {
 extension ComAtprotoServerCreateSession.Output: _LexiconObjectNewCodable {}
 
 extension ComAtprotoServerCreateSession.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -749,7 +734,6 @@ extension ComAtprotoServerCreateSession.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

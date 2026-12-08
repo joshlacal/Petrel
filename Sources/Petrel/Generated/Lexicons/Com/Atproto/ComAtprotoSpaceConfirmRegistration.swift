@@ -12,7 +12,6 @@ public struct ComAtprotoSpaceConfirmRegistration {
         public let token: String
         public let challenge: String
 
-        @inlinable
         public init(
             space: SpaceRef,
             token: String,
@@ -62,7 +61,6 @@ public struct ComAtprotoSpaceConfirmRegistration {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case space
             case token
@@ -71,7 +69,6 @@ public struct ComAtprotoSpaceConfirmRegistration {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .space: "space"
@@ -84,7 +81,6 @@ public struct ComAtprotoSpaceConfirmRegistration {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "space": .space
@@ -97,7 +93,6 @@ public struct ComAtprotoSpaceConfirmRegistration {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -150,7 +145,6 @@ public struct ComAtprotoSpaceConfirmRegistration {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -186,7 +180,6 @@ public struct ComAtprotoSpaceConfirmRegistration {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let challenge: String
 
-        @inlinable
         public init(
             challenge: String
         ) {
@@ -228,14 +221,12 @@ public struct ComAtprotoSpaceConfirmRegistration {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case challenge
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .challenge: "challenge"
@@ -246,7 +237,6 @@ public struct ComAtprotoSpaceConfirmRegistration {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "challenge": .challenge
@@ -257,7 +247,6 @@ public struct ComAtprotoSpaceConfirmRegistration {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -290,7 +279,6 @@ public struct ComAtprotoSpaceConfirmRegistration {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -416,7 +404,6 @@ public extension ATProtoClient.Com.Atproto.Space {
 extension ComAtprotoSpaceConfirmRegistration.Input: _LexiconObjectNewCodable {}
 
 extension ComAtprotoSpaceConfirmRegistration.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -424,7 +411,6 @@ extension ComAtprotoSpaceConfirmRegistration.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -437,7 +423,6 @@ extension ComAtprotoSpaceConfirmRegistration.Input: _PetrelFastJSONCodable {
 extension ComAtprotoSpaceConfirmRegistration.Output: _LexiconObjectNewCodable {}
 
 extension ComAtprotoSpaceConfirmRegistration.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -445,7 +430,6 @@ extension ComAtprotoSpaceConfirmRegistration.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

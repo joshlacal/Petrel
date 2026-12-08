@@ -11,7 +11,6 @@ public struct ChatBskyConvoSendMessage {
         public let convoId: String
         public let message: ChatBskyConvoDefs.MessageInput
 
-        @inlinable
         public init(
             convoId: String,
             message: ChatBskyConvoDefs.MessageInput
@@ -57,7 +56,6 @@ public struct ChatBskyConvoSendMessage {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case convoId
             case message
@@ -65,7 +63,6 @@ public struct ChatBskyConvoSendMessage {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .convoId: "convoId"
@@ -77,7 +74,6 @@ public struct ChatBskyConvoSendMessage {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "convoId": .convoId
@@ -89,7 +85,6 @@ public struct ChatBskyConvoSendMessage {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -132,7 +127,6 @@ public struct ChatBskyConvoSendMessage {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -256,7 +250,6 @@ public extension ATProtoClient.Chat.Bsky.Convo {
 extension ChatBskyConvoSendMessage.Input: _LexiconObjectNewCodable {}
 
 extension ChatBskyConvoSendMessage.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -264,7 +257,6 @@ extension ChatBskyConvoSendMessage.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

@@ -23,7 +23,6 @@ public struct ComAtprotoServerCreateAccount {
         /// A signed DID PLC operation to be submitted as part of importing an existing account to this instance. NOTE: this optional field may be updated when full account migration is implemented.
         public let plcOp: ATProtocolUnknown?
 
-        @inlinable
         public init(
             email: String? = nil,
             handle: Handle,
@@ -113,7 +112,6 @@ public struct ComAtprotoServerCreateAccount {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case email
             case handle
@@ -128,7 +126,6 @@ public struct ComAtprotoServerCreateAccount {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .email: "email"
@@ -147,7 +144,6 @@ public struct ComAtprotoServerCreateAccount {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -200,7 +196,6 @@ public struct ComAtprotoServerCreateAccount {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -266,7 +261,6 @@ public struct ComAtprotoServerCreateAccount {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -364,7 +358,6 @@ public struct ComAtprotoServerCreateAccount {
         /// Complete DID document.
         public let didDoc: DIDDocument?
 
-        @inlinable
         public init(
             accessJwt: String,
             refreshJwt: String,
@@ -430,7 +423,6 @@ public struct ComAtprotoServerCreateAccount {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case accessJwt
             case refreshJwt
@@ -441,7 +433,6 @@ public struct ComAtprotoServerCreateAccount {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .accessJwt: "accessJwt"
@@ -456,7 +447,6 @@ public struct ComAtprotoServerCreateAccount {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -493,7 +483,6 @@ public struct ComAtprotoServerCreateAccount {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -561,7 +550,6 @@ public struct ComAtprotoServerCreateAccount {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -703,7 +691,6 @@ public extension ATProtoClient.Com.Atproto.Server {
 extension ComAtprotoServerCreateAccount.Input: _LexiconObjectNewCodable {}
 
 extension ComAtprotoServerCreateAccount.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -711,7 +698,6 @@ extension ComAtprotoServerCreateAccount.Input: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -724,7 +710,6 @@ extension ComAtprotoServerCreateAccount.Input: _PetrelFastJSONCodable {
 extension ComAtprotoServerCreateAccount.Output: _LexiconObjectNewCodable {}
 
 extension ComAtprotoServerCreateAccount.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -732,7 +717,6 @@ extension ComAtprotoServerCreateAccount.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

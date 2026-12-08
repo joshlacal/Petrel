@@ -295,7 +295,6 @@ extension AppBskyFeedGetListFeed.Output: XRPCCursorPaginatedOutput {}
 extension AppBskyFeedGetListFeed.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyFeedGetListFeed.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -303,7 +302,6 @@ extension AppBskyFeedGetListFeed.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

@@ -23,7 +23,6 @@ public struct AppBskyUnspeccedGetSuggestedFeedsSkeleton {
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let feeds: [ATProtocolURI]
 
-        @inlinable
         public init(
             feeds: [ATProtocolURI]
         ) {
@@ -65,14 +64,12 @@ public struct AppBskyUnspeccedGetSuggestedFeedsSkeleton {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case feeds
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .feeds: "feeds"
@@ -83,7 +80,6 @@ public struct AppBskyUnspeccedGetSuggestedFeedsSkeleton {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "feeds": .feeds
@@ -94,7 +90,6 @@ public struct AppBskyUnspeccedGetSuggestedFeedsSkeleton {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -127,7 +122,6 @@ public struct AppBskyUnspeccedGetSuggestedFeedsSkeleton {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -212,7 +206,6 @@ public extension ATProtoClient.App.Bsky.Unspecced {
 extension AppBskyUnspeccedGetSuggestedFeedsSkeleton.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyUnspeccedGetSuggestedFeedsSkeleton.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -220,7 +213,6 @@ extension AppBskyUnspeccedGetSuggestedFeedsSkeleton.Output: _PetrelFastJSONCodab
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

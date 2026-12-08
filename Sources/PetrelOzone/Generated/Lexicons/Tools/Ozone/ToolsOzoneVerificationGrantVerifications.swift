@@ -22,9 +22,8 @@ public struct ToolsOzoneVerificationGrantVerifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             subject: DID,
             handle: Handle,
@@ -40,7 +39,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             subject: DID,
             handle: Handle,
@@ -116,7 +114,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case subject
             case handle
@@ -126,7 +123,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .subject: "subject"
@@ -140,7 +136,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -176,7 +171,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -248,7 +242,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -327,7 +320,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "subject": return true
@@ -358,9 +350,8 @@ public struct ToolsOzoneVerificationGrantVerifications {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             error: String,
             subject: DID,
@@ -372,7 +363,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             error: String,
             subject: DID,
@@ -430,7 +420,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case error
             case subject
@@ -438,7 +427,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .error: "error"
@@ -450,7 +438,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "error": .error
@@ -462,7 +449,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -519,7 +505,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -584,7 +569,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
         /// Array of verification requests to process
         public let verifications: [VerificationInput]
 
-        @inlinable
         public init(
             verifications: [VerificationInput]
         ) {
@@ -626,14 +610,12 @@ public struct ToolsOzoneVerificationGrantVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case verifications
             case _petrelDollarType
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .verifications: "verifications"
@@ -644,7 +626,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "verifications": .verifications
@@ -655,7 +636,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -688,7 +668,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -717,7 +696,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
         public let verifications: [ToolsOzoneVerificationDefs.VerificationView]
         public let failedVerifications: [GrantError]
 
-        @inlinable
         public init(
             verifications: [ToolsOzoneVerificationDefs.VerificationView],
             failedVerifications: [GrantError]
@@ -763,7 +741,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case verifications
             case failedVerifications
@@ -771,7 +748,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .verifications: "verifications"
@@ -783,7 +759,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "verifications": .verifications
@@ -795,7 +770,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
@@ -838,7 +812,6 @@ public struct ToolsOzoneVerificationGrantVerifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -947,7 +920,6 @@ public extension ATProtoClient.Tools.Ozone.Verification {
 extension ToolsOzoneVerificationGrantVerifications.Input: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneVerificationGrantVerifications.Input: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -955,7 +927,6 @@ extension ToolsOzoneVerificationGrantVerifications.Input: _PetrelFastJSONCodable
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -968,7 +939,6 @@ extension ToolsOzoneVerificationGrantVerifications.Input: _PetrelFastJSONCodable
 extension ToolsOzoneVerificationGrantVerifications.Output: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneVerificationGrantVerifications.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -976,7 +946,6 @@ extension ToolsOzoneVerificationGrantVerifications.Output: _PetrelFastJSONCodabl
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -989,7 +958,6 @@ extension ToolsOzoneVerificationGrantVerifications.Output: _PetrelFastJSONCodabl
 extension ToolsOzoneVerificationGrantVerifications.VerificationInput: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneVerificationGrantVerifications.VerificationInput: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -997,7 +965,6 @@ extension ToolsOzoneVerificationGrantVerifications.VerificationInput: _PetrelFas
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -1010,7 +977,6 @@ extension ToolsOzoneVerificationGrantVerifications.VerificationInput: _PetrelFas
 extension ToolsOzoneVerificationGrantVerifications.GrantError: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneVerificationGrantVerifications.GrantError: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -1018,7 +984,6 @@ extension ToolsOzoneVerificationGrantVerifications.GrantError: _PetrelFastJSONCo
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

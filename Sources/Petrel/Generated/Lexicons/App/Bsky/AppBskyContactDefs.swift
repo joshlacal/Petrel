@@ -17,9 +17,8 @@ public struct AppBskyContactDefs {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             match: AppBskyActorDefs.ProfileView,
             contactIndex: Int,
@@ -31,7 +30,6 @@ public struct AppBskyContactDefs {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             match: AppBskyActorDefs.ProfileView,
             contactIndex: Int,
@@ -89,7 +87,6 @@ public struct AppBskyContactDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case match
             case contactIndex
@@ -97,7 +94,6 @@ public struct AppBskyContactDefs {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .match: "match"
@@ -109,7 +105,6 @@ public struct AppBskyContactDefs {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "match": .match
@@ -121,7 +116,6 @@ public struct AppBskyContactDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -178,7 +172,6 @@ public struct AppBskyContactDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -249,9 +242,8 @@ public struct AppBskyContactDefs {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             syncedAt: ATProtocolDate,
             matchesCount: Int,
@@ -263,7 +255,6 @@ public struct AppBskyContactDefs {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             syncedAt: ATProtocolDate,
             matchesCount: Int,
@@ -321,7 +312,6 @@ public struct AppBskyContactDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case syncedAt
             case matchesCount
@@ -329,7 +319,6 @@ public struct AppBskyContactDefs {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .syncedAt: "syncedAt"
@@ -341,7 +330,6 @@ public struct AppBskyContactDefs {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "syncedAt": .syncedAt
@@ -353,7 +341,6 @@ public struct AppBskyContactDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -410,7 +397,6 @@ public struct AppBskyContactDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -482,9 +468,8 @@ public struct AppBskyContactDefs {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             from: DID,
             to: DID,
@@ -496,7 +481,6 @@ public struct AppBskyContactDefs {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             from: DID,
             to: DID,
@@ -554,7 +538,6 @@ public struct AppBskyContactDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case from
             case to
@@ -562,7 +545,6 @@ public struct AppBskyContactDefs {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .from: "from"
@@ -574,7 +556,6 @@ public struct AppBskyContactDefs {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 switch UTF8SpanComparator(key) {
                 case "from": .from
@@ -586,7 +567,6 @@ public struct AppBskyContactDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -643,7 +623,6 @@ public struct AppBskyContactDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -709,7 +688,6 @@ public struct AppBskyContactDefs {
 extension AppBskyContactDefs.MatchAndContactIndex: _LexiconObjectNewCodable {}
 
 extension AppBskyContactDefs.MatchAndContactIndex: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -717,7 +695,6 @@ extension AppBskyContactDefs.MatchAndContactIndex: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -730,7 +707,6 @@ extension AppBskyContactDefs.MatchAndContactIndex: _PetrelFastJSONCodable {
 extension AppBskyContactDefs.SyncStatus: _LexiconObjectNewCodable {}
 
 extension AppBskyContactDefs.SyncStatus: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -738,7 +714,6 @@ extension AppBskyContactDefs.SyncStatus: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -751,7 +726,6 @@ extension AppBskyContactDefs.SyncStatus: _PetrelFastJSONCodable {
 extension AppBskyContactDefs.Notification: _LexiconObjectNewCodable {}
 
 extension AppBskyContactDefs.Notification: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -759,7 +733,6 @@ extension AppBskyContactDefs.Notification: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

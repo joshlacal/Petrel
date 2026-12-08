@@ -516,7 +516,6 @@ extension ComAtprotoRepoListRecords.Output: XRPCCursorPaginatedOutput {}
 extension ComAtprotoRepoListRecords.Output: _LexiconObjectNewCodable {}
 
 extension ComAtprotoRepoListRecords.Output: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -524,7 +523,6 @@ extension ComAtprotoRepoListRecords.Output: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -537,7 +535,6 @@ extension ComAtprotoRepoListRecords.Output: _PetrelFastJSONCodable {
 extension ComAtprotoRepoListRecords.Record: _LexiconObjectNewCodable {}
 
 extension ComAtprotoRepoListRecords.Record: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -545,7 +542,6 @@ extension ComAtprotoRepoListRecords.Record: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

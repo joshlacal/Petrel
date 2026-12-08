@@ -22,9 +22,8 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             convoId: String,
             createdAt: ATProtocolDate,
@@ -44,7 +43,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             convoId: String,
             createdAt: ATProtocolDate,
@@ -128,7 +126,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case convoId
             case createdAt
@@ -140,7 +137,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .convoId: "convoId"
@@ -156,7 +152,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -198,7 +193,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -290,7 +284,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -383,7 +376,6 @@ public struct ChatBskyModerationSubscribeModEvents {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "convoId": return true
@@ -429,9 +421,8 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actorDid: DID,
             convoCreatedAt: ATProtocolDate,
@@ -457,7 +448,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actorDid: DID,
             convoCreatedAt: ATProtocolDate,
@@ -543,7 +533,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actorDid
             case convoCreatedAt
@@ -558,7 +547,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actorDid: "actorDid"
@@ -577,7 +565,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -630,7 +617,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -757,7 +743,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -899,9 +884,8 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actorDid: DID,
             convoCreatedAt: ATProtocolDate,
@@ -931,7 +915,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actorDid: DID,
             convoCreatedAt: ATProtocolDate,
@@ -1025,7 +1008,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actorDid
             case convoCreatedAt
@@ -1042,7 +1024,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actorDid: "actorDid"
@@ -1063,7 +1044,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -1122,7 +1102,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -1269,7 +1248,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -1425,9 +1403,8 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actorDid: DID,
             convoCreatedAt: ATProtocolDate,
@@ -1455,7 +1432,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actorDid: DID,
             convoCreatedAt: ATProtocolDate,
@@ -1545,7 +1521,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actorDid
             case convoCreatedAt
@@ -1561,7 +1536,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actorDid: "actorDid"
@@ -1581,7 +1555,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -1639,7 +1612,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -1776,7 +1748,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -1924,9 +1895,8 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actorDid: DID,
             convoCreatedAt: ATProtocolDate,
@@ -1954,7 +1924,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actorDid: DID,
             convoCreatedAt: ATProtocolDate,
@@ -2044,7 +2013,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actorDid
             case convoCreatedAt
@@ -2060,7 +2028,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actorDid: "actorDid"
@@ -2080,7 +2047,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -2138,7 +2104,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -2275,7 +2240,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -2421,9 +2385,8 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actorDid: DID,
             convoCreatedAt: ATProtocolDate,
@@ -2449,7 +2412,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actorDid: DID,
             convoCreatedAt: ATProtocolDate,
@@ -2535,7 +2497,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actorDid
             case convoCreatedAt
@@ -2550,7 +2511,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actorDid: "actorDid"
@@ -2569,7 +2529,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -2622,7 +2581,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -2749,7 +2707,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -2887,9 +2844,8 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actorDid: DID,
             convoCreatedAt: ATProtocolDate,
@@ -2915,7 +2871,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actorDid: DID,
             convoCreatedAt: ATProtocolDate,
@@ -3001,7 +2956,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actorDid
             case convoCreatedAt
@@ -3016,7 +2970,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actorDid: "actorDid"
@@ -3035,7 +2988,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -3088,7 +3040,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -3215,7 +3166,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -3354,9 +3304,8 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actorDid: DID,
             convoCreatedAt: ATProtocolDate,
@@ -3382,7 +3331,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actorDid: DID,
             convoCreatedAt: ATProtocolDate,
@@ -3496,7 +3444,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actorDid
             case convoCreatedAt
@@ -3511,7 +3458,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actorDid: "actorDid"
@@ -3530,7 +3476,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -3583,7 +3528,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -3693,7 +3637,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -3823,7 +3766,6 @@ public struct ChatBskyModerationSubscribeModEvents {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "actorDid": return true
@@ -3876,9 +3818,8 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actorDid: DID,
             convoCreatedAt: ATProtocolDate,
@@ -3906,7 +3847,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actorDid: DID,
             convoCreatedAt: ATProtocolDate,
@@ -3996,7 +3936,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actorDid
             case convoCreatedAt
@@ -4012,7 +3951,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actorDid: "actorDid"
@@ -4032,7 +3970,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -4090,7 +4027,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -4227,7 +4163,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -4386,9 +4321,8 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actorDid: DID,
             convoCreatedAt: ATProtocolDate,
@@ -4426,7 +4360,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actorDid: DID,
             convoCreatedAt: ATProtocolDate,
@@ -4591,7 +4524,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actorDid
             case convoCreatedAt
@@ -4612,7 +4544,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actorDid: "actorDid"
@@ -4637,7 +4568,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -4708,7 +4638,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -4860,7 +4789,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -5056,7 +4984,6 @@ public struct ChatBskyModerationSubscribeModEvents {
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
-        @usableFromInline
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "actorDid": return true
@@ -5111,9 +5038,8 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        @usableFromInline let wireTypeTag: String?
+        let wireTypeTag: String?
 
-        @inlinable
         public init(
             actorDid: DID,
             createdAt: ATProtocolDate,
@@ -5129,7 +5055,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             wireTypeTag = nil
         }
 
-        @inlinable
         init(
             actorDid: DID,
             createdAt: ATProtocolDate,
@@ -5195,7 +5120,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
             case actorDid
             case createdAt
@@ -5205,7 +5129,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelUnknown
 
             @_transparent
-            @usableFromInline
             var staticString: StaticString {
                 switch self {
                 case .actorDid: "actorDid"
@@ -5219,7 +5142,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 }
             }
 
-            @inlinable
             static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
                 let cmp = UTF8SpanComparator(key)
                 switch key.count {
@@ -5251,7 +5173,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag: Bool
@@ -5328,7 +5249,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -5564,7 +5484,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case eventConvoFirstMessage
 
@@ -5592,12 +5511,10 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "chat.bsky.moderation.subscribeModEvents#eventConvoFirstMessage": .eventConvoFirstMessage
@@ -5628,7 +5545,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Message {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -5679,7 +5595,6 @@ public struct ChatBskyModerationSubscribeModEvents {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .eventConvoFirstMessage(value):
@@ -5758,7 +5673,6 @@ public extension ATProtoClient.Chat.Bsky.Moderation {
 extension ChatBskyModerationSubscribeModEvents.Message: PetrelJSONCodable {}
 
 extension ChatBskyModerationSubscribeModEvents.Message: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -5766,7 +5680,6 @@ extension ChatBskyModerationSubscribeModEvents.Message: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -5779,7 +5692,6 @@ extension ChatBskyModerationSubscribeModEvents.Message: _PetrelFastJSONCodable {
 extension ChatBskyModerationSubscribeModEvents.EventConvoFirstMessage: _LexiconObjectNewCodable {}
 
 extension ChatBskyModerationSubscribeModEvents.EventConvoFirstMessage: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -5787,7 +5699,6 @@ extension ChatBskyModerationSubscribeModEvents.EventConvoFirstMessage: _PetrelFa
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -5800,7 +5711,6 @@ extension ChatBskyModerationSubscribeModEvents.EventConvoFirstMessage: _PetrelFa
 extension ChatBskyModerationSubscribeModEvents.EventGroupChatCreated: _LexiconObjectNewCodable {}
 
 extension ChatBskyModerationSubscribeModEvents.EventGroupChatCreated: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -5808,7 +5718,6 @@ extension ChatBskyModerationSubscribeModEvents.EventGroupChatCreated: _PetrelFas
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -5821,7 +5730,6 @@ extension ChatBskyModerationSubscribeModEvents.EventGroupChatCreated: _PetrelFas
 extension ChatBskyModerationSubscribeModEvents.EventGroupChatMemberAdded: _LexiconObjectNewCodable {}
 
 extension ChatBskyModerationSubscribeModEvents.EventGroupChatMemberAdded: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -5829,7 +5737,6 @@ extension ChatBskyModerationSubscribeModEvents.EventGroupChatMemberAdded: _Petre
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -5842,7 +5749,6 @@ extension ChatBskyModerationSubscribeModEvents.EventGroupChatMemberAdded: _Petre
 extension ChatBskyModerationSubscribeModEvents.EventGroupChatMemberJoined: _LexiconObjectNewCodable {}
 
 extension ChatBskyModerationSubscribeModEvents.EventGroupChatMemberJoined: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -5850,7 +5756,6 @@ extension ChatBskyModerationSubscribeModEvents.EventGroupChatMemberJoined: _Petr
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -5863,7 +5768,6 @@ extension ChatBskyModerationSubscribeModEvents.EventGroupChatMemberJoined: _Petr
 extension ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequest: _LexiconObjectNewCodable {}
 
 extension ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequest: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -5871,7 +5775,6 @@ extension ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequest: _Petre
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -5884,7 +5787,6 @@ extension ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequest: _Petre
 extension ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestApproved: _LexiconObjectNewCodable {}
 
 extension ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestApproved: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -5892,7 +5794,6 @@ extension ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestApproved
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -5905,7 +5806,6 @@ extension ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestApproved
 extension ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestRejected: _LexiconObjectNewCodable {}
 
 extension ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestRejected: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -5913,7 +5813,6 @@ extension ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestRejected
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -5926,7 +5825,6 @@ extension ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestRejected
 extension ChatBskyModerationSubscribeModEvents.EventChatAccepted: _LexiconObjectNewCodable {}
 
 extension ChatBskyModerationSubscribeModEvents.EventChatAccepted: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -5934,7 +5832,6 @@ extension ChatBskyModerationSubscribeModEvents.EventChatAccepted: _PetrelFastJSO
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -5947,7 +5844,6 @@ extension ChatBskyModerationSubscribeModEvents.EventChatAccepted: _PetrelFastJSO
 extension ChatBskyModerationSubscribeModEvents.EventGroupChatMemberLeft: _LexiconObjectNewCodable {}
 
 extension ChatBskyModerationSubscribeModEvents.EventGroupChatMemberLeft: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -5955,7 +5851,6 @@ extension ChatBskyModerationSubscribeModEvents.EventGroupChatMemberLeft: _Petrel
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -5968,7 +5863,6 @@ extension ChatBskyModerationSubscribeModEvents.EventGroupChatMemberLeft: _Petrel
 extension ChatBskyModerationSubscribeModEvents.EventGroupChatUpdated: _LexiconObjectNewCodable {}
 
 extension ChatBskyModerationSubscribeModEvents.EventGroupChatUpdated: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -5976,7 +5870,6 @@ extension ChatBskyModerationSubscribeModEvents.EventGroupChatUpdated: _PetrelFas
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -5989,7 +5882,6 @@ extension ChatBskyModerationSubscribeModEvents.EventGroupChatUpdated: _PetrelFas
 extension ChatBskyModerationSubscribeModEvents.EventRateLimitExceeded: _LexiconObjectNewCodable {}
 
 extension ChatBskyModerationSubscribeModEvents.EventRateLimitExceeded: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -5997,7 +5889,6 @@ extension ChatBskyModerationSubscribeModEvents.EventRateLimitExceeded: _PetrelFa
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)

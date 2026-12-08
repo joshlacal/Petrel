@@ -22,7 +22,6 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
     /// written back on encode, so re-serializing data never drops them.
     public let extraFields: [String: ATProtoData]
 
-    @inlinable
     public init(
         accent: SiteStandardThemeBasicAccentUnion,
         accentForeground: SiteStandardThemeBasicAccentForegroundUnion,
@@ -83,7 +82,6 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @usableFromInline
     enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
         case accent
         case accentForeground
@@ -93,7 +91,6 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
         case _petrelUnknown
 
         @_transparent
-        @usableFromInline
         var staticString: StaticString {
             switch self {
             case .accent: "accent"
@@ -107,7 +104,6 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
             }
         }
 
-        @inlinable
         static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
             let cmp = UTF8SpanComparator(key)
             switch key.count {
@@ -139,7 +135,6 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
     public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
         from decoder: inout D,
         hidingTypeTag _: Bool
@@ -212,7 +207,6 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
     public func _encodeNewCodable(
         to encoder: inout JSONDirectEncoder,
         withTypeTag _: String?
@@ -320,19 +314,16 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case siteStandardThemeColorRgb
             case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "site.standard.theme.color#rgb": .siteStandardThemeColorRgb
@@ -342,7 +333,6 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> SiteStandardThemeBasicAccentUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -364,7 +354,6 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .siteStandardThemeColorRgb(value):
@@ -452,19 +441,16 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case siteStandardThemeColorRgb
             case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "site.standard.theme.color#rgb": .siteStandardThemeColorRgb
@@ -474,7 +460,6 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> SiteStandardThemeBasicAccentForegroundUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -496,7 +481,6 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .siteStandardThemeColorRgb(value):
@@ -584,19 +568,16 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case siteStandardThemeColorRgb
             case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "site.standard.theme.color#rgb": .siteStandardThemeColorRgb
@@ -606,7 +587,6 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> SiteStandardThemeBasicBackgroundUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -628,7 +608,6 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .siteStandardThemeColorRgb(value):
@@ -716,19 +695,16 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         enum _NewCodableTypeTag {
             case siteStandardThemeColorRgb
             case _petrelUnknown
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @usableFromInline
         struct _NewCodableTypeTagVisitor: DecodingStringVisitor {
-            @usableFromInline typealias DecodedValue = _NewCodableTypeTag
-            @inlinable init() {}
+            typealias DecodedValue = _NewCodableTypeTag
+            init() {}
 
-            @inlinable
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
                 switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
                 case "site.standard.theme.color#rgb": .siteStandardThemeColorRgb
@@ -738,7 +714,6 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> SiteStandardThemeBasicForegroundUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -760,7 +735,6 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inlinable
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .siteStandardThemeColorRgb(value):
@@ -820,7 +794,6 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
 extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentUnion: PetrelJSONCodable {}
 
 extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -828,7 +801,6 @@ extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentUnion: _PetrelFastJ
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -841,7 +813,6 @@ extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentUnion: _PetrelFastJ
 extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentForegroundUnion: PetrelJSONCodable {}
 
 extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentForegroundUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -849,7 +820,6 @@ extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentForegroundUnion: _P
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -862,7 +832,6 @@ extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentForegroundUnion: _P
 extension SiteStandardThemeBasic.SiteStandardThemeBasicBackgroundUnion: PetrelJSONCodable {}
 
 extension SiteStandardThemeBasic.SiteStandardThemeBasicBackgroundUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -870,7 +839,6 @@ extension SiteStandardThemeBasic.SiteStandardThemeBasicBackgroundUnion: _PetrelF
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -883,7 +851,6 @@ extension SiteStandardThemeBasic.SiteStandardThemeBasicBackgroundUnion: _PetrelF
 extension SiteStandardThemeBasic.SiteStandardThemeBasicForegroundUnion: PetrelJSONCodable {}
 
 extension SiteStandardThemeBasic.SiteStandardThemeBasicForegroundUnion: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -891,7 +858,6 @@ extension SiteStandardThemeBasic.SiteStandardThemeBasicForegroundUnion: _PetrelF
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
@@ -904,7 +870,6 @@ extension SiteStandardThemeBasic.SiteStandardThemeBasicForegroundUnion: _PetrelF
 extension SiteStandardThemeBasic: _LexiconObjectNewCodable {}
 
 extension SiteStandardThemeBasic: _PetrelFastJSONCodable {
-    @inlinable
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.decodeNewCodable(Self.self, from: data)
@@ -912,7 +877,6 @@ extension SiteStandardThemeBasic: _PetrelFastJSONCodable {
         return nil
     }
 
-    @inlinable
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
