@@ -177,7 +177,7 @@ public enum ATProtoData: ATProtocolCodable, ATProtocolValue, Sendable, Hashable 
                     arr.append(.null)
                 } else {
                     let childDecoder = try unkeyed.superDecoder()
-                    arr.append(try ATProtoData(_from: childDecoder, depth: depth + 1))
+                    try arr.append(ATProtoData(_from: childDecoder, depth: depth + 1))
                 }
             }
             self = .array(arr)
@@ -193,7 +193,7 @@ public enum ATProtoData: ATProtocolCodable, ATProtocolValue, Sendable, Hashable 
         throw DecodingError.dataCorrupted(
             DecodingError.Context(
                 codingPath: codingPath,
-                debugDescription: "ATProtoData nesting depth exceeded \(Self.maxDecodingDepth)"
+                debugDescription: "ATProtoData nesting depth exceeded \(maxDecodingDepth)"
             )
         )
     }
@@ -205,9 +205,9 @@ public enum ATProtoData: ATProtocolCodable, ATProtocolValue, Sendable, Hashable 
     ) throws -> ATProtoData? {
         switch key {
         case "$link":
-            return .link(try ATProtoLink(from: decoder))
+            return try .link(ATProtoLink(from: decoder))
         case "$bytes":
-            return .bytes(try Bytes(from: decoder))
+            return try .bytes(Bytes(from: decoder))
         default:
             return nil
         }
@@ -504,7 +504,7 @@ public enum ATProtoData: ATProtocolCodable, ATProtocolValue, Sendable, Hashable 
             var result: [ATProtoData] = []
             result.reserveCapacity(array.count)
             for element in array {
-                result.append(try _fromCBOR(element, stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax, depth: depth + 1))
+                try result.append(_fromCBOR(element, stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax, depth: depth + 1))
             }
             return .array(result)
 
@@ -525,7 +525,7 @@ public enum ATProtoData: ATProtocolCodable, ATProtocolValue, Sendable, Hashable 
                     guard case let .string(cidString) = linkVal else {
                         throw DAGCBORError.decodingFailed("Invalid $link value; expected string")
                     }
-                    return .link(ATProtoLink(cid: try CID.parse(cidString)))
+                    return try .link(ATProtoLink(cid: CID.parse(cidString)))
                 }
                 if let bytesVal = decodedDict["$bytes"] {
                     guard case let .string(base64String) = bytesVal else {
@@ -701,29 +701,41 @@ public enum ATProtoData: ATProtocolCodable, ATProtocolValue, Sendable, Hashable 
 // MARK: - Literal Conformances
 
 extension ATProtoData: ExpressibleByNilLiteral {
-    public init(nilLiteral _: ()) { self = .null }
+    public init(nilLiteral _: ()) {
+        self = .null
+    }
 }
 
 extension ATProtoData: ExpressibleByBooleanLiteral {
-    public init(booleanLiteral value: Bool) { self = .bool(value) }
+    public init(booleanLiteral value: Bool) {
+        self = .bool(value)
+    }
 }
 
 extension ATProtoData: ExpressibleByIntegerLiteral {
-    public init(integerLiteral value: Int) { self = .integer(value) }
+    public init(integerLiteral value: Int) {
+        self = .integer(value)
+    }
 }
 
 extension ATProtoData: ExpressibleByStringLiteral {
-    public init(stringLiteral value: String) { self = .string(value) }
+    public init(stringLiteral value: String) {
+        self = .string(value)
+    }
 }
 
 extension ATProtoData: ExpressibleByArrayLiteral {
-    public init(arrayLiteral elements: ATProtoData...) { self = .array(elements) }
+    public init(arrayLiteral elements: ATProtoData...) {
+        self = .array(elements)
+    }
 }
 
 extension ATProtoData: ExpressibleByDictionaryLiteral {
     public init(dictionaryLiteral elements: (String, ATProtoData)...) {
         var dict = [String: ATProtoData](minimumCapacity: elements.count)
-        for (k, v) in elements { dict[k] = v }
+        for (k, v) in elements {
+            dict[k] = v
+        }
         self = .object(dict)
     }
 }

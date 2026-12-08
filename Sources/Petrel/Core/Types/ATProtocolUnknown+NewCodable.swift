@@ -43,10 +43,10 @@ extension ATProtocolUnknown: PetrelJSONCodable {
         _ type: T.Type,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox {
-        if let lexType = T.self as? any (ATProtocolValue & _LexiconObjectCodable & _LexiconObjectNewCodable).Type {
+        if let lexType = T.self as? any(ATProtocolValue & _LexiconObjectCodable & _LexiconObjectNewCodable).Type {
             return try _openDecodeLexiconBox(lexType, from: &decoder)
         }
-        return _TypedRecordBox(try decoder.decode(T.self))
+        return try _TypedRecordBox(decoder.decode(T.self))
     }
 
     private static func _openDecodeLexiconBox<
@@ -56,7 +56,7 @@ extension ATProtocolUnknown: PetrelJSONCodable {
         _: T.Type,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox {
-        _LexiconTypedRecordBox(try decoder.decode(T.self))
+        try _LexiconTypedRecordBox(decoder.decode(T.self))
     }
 
     private static func _decodeWithBox<D: JSONDecoderProtocol & ~Escapable>(
@@ -67,13 +67,13 @@ extension ATProtocolUnknown: PetrelJSONCodable {
     }
 
     @usableFromInline
-    internal enum _PeekedTypeTag {
+    enum _PeekedTypeTag {
         case core(ATProtocolUnknown.Registry.CoreTypeID)
         case other(String)
     }
 
     @usableFromInline
-    internal struct _PeekedTypeTagVisitor: DecodingStringVisitor {
+    struct _PeekedTypeTagVisitor: DecodingStringVisitor {
         @usableFromInline typealias DecodedValue = _PeekedTypeTag
         @usableFromInline let allowCoreFastPath: Bool
 
@@ -83,7 +83,7 @@ extension ATProtocolUnknown: PetrelJSONCodable {
         }
 
         @inlinable
-        internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _PeekedTypeTag {
+        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _PeekedTypeTag {
             if allowCoreFastPath, let coreID = ATProtocolUnknown.Registry.matchCoreTypeID(buffer) {
                 return .core(coreID)
             }
@@ -91,7 +91,7 @@ extension ATProtocolUnknown: PetrelJSONCodable {
         }
 
         @inlinable
-        internal func visitString(_ string: String) throws(CodingError.Decoding) -> _PeekedTypeTag {
+        func visitString(_ string: String) throws(CodingError.Decoding) -> _PeekedTypeTag {
             if allowCoreFastPath, let coreID = ATProtocolUnknown.Registry.matchCoreTypeID(string) {
                 return .core(coreID)
             }
@@ -227,7 +227,7 @@ extension ATProtocolUnknown: PetrelJSONCodable {
 
     @inline(never)
     @usableFromInline
-    internal static func _decodeFallbackObject<D: JSONDictionaryDecoder & ~Escapable>(
+    static func _decodeFallbackObject<D: JSONDictionaryDecoder & ~Escapable>(
         from decoder: inout D,
         peekedCoreID: ATProtocolUnknown.Registry.CoreTypeID?,
         peekedOtherType: String?,
@@ -283,7 +283,7 @@ extension ATProtocolUnknown: PetrelJSONCodable {
     ///   `extraFields`), and non-object inputs route through `ATProtoData._decodeIteratively`
     ///   and strictly reject trailing commas at every nesting depth `0..64`.
     @inlinable
-    internal static func _decodeEagerObject<D: JSONDictionaryDecoder & ~Escapable>(
+    static func _decodeEagerObject<D: JSONDictionaryDecoder & ~Escapable>(
         from decoder: inout D
     ) throws(CodingError.Decoding) -> ATProtocolUnknown {
         // Eager mode: peek `$type` via zero-alloc `UTF8Span` visitor when not nested inside
@@ -368,16 +368,16 @@ extension ATProtocolUnknown: PetrelJSONCodable {
     }
 
     @usableFromInline
-    internal struct _RawJSONTypeTagPeek: JSONDecodable {
+    struct _RawJSONTypeTagPeek: JSONDecodable {
         @usableFromInline let typeID: String?
 
         @inlinable
-        internal init(typeID: String?) {
+        init(typeID: String?) {
             self.typeID = typeID
         }
 
         @inlinable
-        internal static func decode<D: JSONDecoderProtocol & ~Escapable>(
+        static func decode<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D
         ) throws(CodingError.Decoding) -> Self {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
@@ -406,18 +406,18 @@ extension ATProtocolUnknown: PetrelJSONCodable {
         }
     }
 
-    internal static func _decodeRawJSONToDataNC(
+    static func _decodeRawJSONToDataNC(
         _ bytes: [UInt8],
         strict: Bool
     ) throws -> ATProtoData {
         try PetrelJSON.decodeNewCodable(ATProtoData.self, from: bytes.span.bytes, strict: strict)
     }
 
-    internal static func _peekRawJSONTypeIdentifierNC(_ bytes: [UInt8]) -> String? {
+    static func _peekRawJSONTypeIdentifierNC(_ bytes: [UInt8]) -> String? {
         (try? NewJSONDecoder().decode(_RawJSONTypeTagPeek.self, from: bytes.span.bytes))?.typeID
     }
 
-    internal static func _openDecodeRawJSONNC<T: PetrelJSONDecodable, R>(
+    static func _openDecodeRawJSONNC<T: PetrelJSONDecodable, R>(
         _: T.Type,
         bytes: [UInt8],
         strict: Bool,
@@ -435,15 +435,15 @@ extension ATProtocolUnknown: PetrelJSONCodable {
     ///   and scalars route through `ATProtoData` (strict RFC 8259 at all depths `0..64`).
     @inlinable
     @inline(__always)
-    internal static func _decodeImpl<D: JSONDecoderProtocol & ~Escapable>(
+    static func _decodeImpl<D: JSONDecoderProtocol & ~Escapable>(
         from decoder: inout D
     ) throws(CodingError.Decoding) -> ATProtocolUnknown {
         _PetrelPureDecodeScope.markImpure()
         if _PetrelUnknownModeScope.isLazy {
             if !_PetrelNewCodableStrictScope.isStrict {
-                return ATProtocolUnknown(_storage: .rawJSON(try decoder.decodeRawJSONBytes()))
+                return try ATProtocolUnknown(_storage: .rawJSON(decoder.decodeRawJSONBytes()))
             }
-            return ATProtocolUnknown(data: try ATProtoData.decode(from: &decoder))
+            return try ATProtocolUnknown(data: ATProtoData.decode(from: &decoder))
         }
         var enteredObject = false
         let objectResult = decoder.tryDecode { d throws(CodingError.Decoding) in
@@ -459,7 +459,7 @@ extension ATProtocolUnknown: PetrelJSONCodable {
             if enteredObject {
                 throw error
             }
-            return ATProtocolUnknown(data: try ATProtoData.decode(from: &decoder))
+            return try ATProtocolUnknown(data: ATProtoData.decode(from: &decoder))
         }
     }
 

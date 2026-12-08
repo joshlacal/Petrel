@@ -12,9 +12,11 @@ import Synchronization
 /// boxing an existential buffer on the heap) with a **single** concrete `_TypedRecordBox<T>`
 /// heap allocation whose `decoded(T.self)` read path is a single class-pointer cast.
 @usableFromInline
-internal class _ATProtocolUnknownBox: @unchecked Sendable {
+class _ATProtocolUnknownBox: @unchecked Sendable {
     @usableFromInline
-    var typeIdentifier: String { "" }
+    var typeIdentifier: String {
+        ""
+    }
 
     @usableFromInline
     var erasedValue: any ATProtocolValue {
@@ -64,7 +66,7 @@ internal class _ATProtocolUnknownBox: @unchecked Sendable {
 }
 
 @usableFromInline
-internal class _TypedRecordBox<Value: ATProtocolValue>: _ATProtocolUnknownBox, @unchecked Sendable {
+class _TypedRecordBox<Value: ATProtocolValue>: _ATProtocolUnknownBox, @unchecked Sendable {
     @usableFromInline
     let value: Value
 
@@ -112,7 +114,7 @@ internal class _TypedRecordBox<Value: ATProtocolValue>: _ATProtocolUnknownBox, @
 
     @usableFromInline
     override func encode(to encoder: Encoder) throws {
-        if let lexiconType = Value.self as? any (ATProtocolValue & _LexiconObjectCodable).Type {
+        if let lexiconType = Value.self as? any(ATProtocolValue & _LexiconObjectCodable).Type {
             try Self._encodeLexiconFoundation(lexiconType, box: self, to: encoder)
         } else {
             try value.encode(to: encoder)
@@ -156,9 +158,9 @@ internal class _TypedRecordBox<Value: ATProtocolValue>: _ATProtocolUnknownBox, @
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @usableFromInline
     override func encodeNewCodable(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
-        if let lexiconType = Value.self as? any (ATProtocolValue & _LexiconObjectNewCodable).Type {
+        if let lexiconType = Value.self as? any(ATProtocolValue & _LexiconObjectNewCodable).Type {
             try Self._encodeLexiconNewCodable(lexiconType, box: self, to: &encoder)
-        } else if let ncType = Value.self as? any (ATProtocolValue & PetrelJSONEncodable).Type {
+        } else if let ncType = Value.self as? any(ATProtocolValue & PetrelJSONEncodable).Type {
             try Self._encodePetrelJSONNewCodable(ncType, box: self, to: &encoder)
         } else {
             let typeID = Value.typeIdentifier
@@ -243,7 +245,7 @@ internal class _TypedRecordBox<Value: ATProtocolValue>: _ATProtocolUnknownBox, @
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 @usableFromInline
-internal final class _LexiconTypedRecordBox<
+final class _LexiconTypedRecordBox<
     Value: ATProtocolValue & _LexiconObjectCodable & _LexiconObjectNewCodable
 >: _TypedRecordBox<Value>, @unchecked Sendable {
     @usableFromInline
@@ -266,7 +268,7 @@ internal final class _LexiconTypedRecordBox<
 }
 
 @usableFromInline
-internal func _makeUnknownBox<T: ATProtocolValue>(_ value: T) -> _ATProtocolUnknownBox {
+func _makeUnknownBox<T: ATProtocolValue>(_ value: T) -> _ATProtocolUnknownBox {
     _TypedRecordBox(value)
 }
 
@@ -293,7 +295,7 @@ public enum ATProtocolUnknownDecodingMode: Sendable, Hashable {
 }
 
 @usableFromInline
-internal enum _PetrelUnknownModeScope {
+enum _PetrelUnknownModeScope {
     @usableFromInline
     static let lazyArmed = Atomic<Bool>(false)
 
@@ -321,19 +323,20 @@ internal enum _PetrelUnknownModeScope {
 /// and can be decoded on demand into any `Decodable` type via `try record.decode(as: MyType.self)`.
 public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, Hashable {
     @usableFromInline
-    internal enum _Storage: Sendable {
+    // swiftformat:disable:next redundantSendable
+    enum _Storage: Sendable {
         case typed(_ATProtocolUnknownBox)
         case data(ATProtoData)
         case rawJSON([UInt8])
     }
 
     @usableFromInline
-    internal let _storage: _Storage
+    let _storage: _Storage
 
     public static let typeIdentifier = ""
 
     @usableFromInline
-    internal init(_storage: _Storage) {
+    init(_storage: _Storage) {
         self._storage = _storage
     }
 
@@ -345,9 +348,9 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         if let already = value as? ATProtocolUnknown {
             self = already
         } else if let raw = value as? ATProtoData {
-            self._storage = .data(raw)
+            _storage = .data(raw)
         } else {
-            self._storage = .typed(_TypedRecordBox(value))
+            _storage = .typed(_TypedRecordBox(value))
         }
     }
 
@@ -357,16 +360,16 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         if let already = value as? ATProtocolUnknown {
             self = already
         } else if let raw = value as? ATProtoData {
-            self._storage = .data(raw)
+            _storage = .data(raw)
         } else {
-            self._storage = .typed(_makeUnknownBox(value))
+            _storage = .typed(_makeUnknownBox(value))
         }
     }
 
     /// Wraps raw untyped ``ATProtoData`` directly without eager typed hydration.
     @inlinable
     public init(data: ATProtoData) {
-        self._storage = .data(data)
+        _storage = .data(data)
     }
 
     /// Convenience factory wrapping a concrete record, e.g. `record: .record(post)`.
@@ -462,7 +465,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         }
     }
 
-    internal static func _decodeRawJSONToData(
+    static func _decodeRawJSONToData(
         _ bytes: [UInt8],
         strict: Bool = false
     ) throws -> ATProtoData {
@@ -475,7 +478,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         return try decoder.decode(ATProtoData.self, from: Data(bytes))
     }
 
-    internal static func _decodeRawJSON<T: Decodable>(
+    static func _decodeRawJSON<T: Decodable>(
         _ bytes: [UInt8],
         as _: T.Type,
         strict: Bool
@@ -489,7 +492,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         return try _decodeRawJSONToData(bytes, strict: strict).decode(as: T.self, strict: strict)
     }
 
-    internal static func _peekRawJSONTypeIdentifier(_ bytes: [UInt8]) -> String? {
+    static func _peekRawJSONTypeIdentifier(_ bytes: [UInt8]) -> String? {
         guard bytes.first == 0x7B else { return nil }
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return _peekRawJSONTypeIdentifierNC(bytes)
@@ -543,7 +546,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
     /// ``rawData``. A failure is returned, never dropped: `==` then falls back to byte
     /// equality and `hash(into:)` hashes the bytes, which keeps the two consistent.
     @usableFromInline
-    internal static func _lazySemanticValue(_ bytes: [UInt8]) -> Result<ATProtoData, any Error> {
+    static func _lazySemanticValue(_ bytes: [UInt8]) -> Result<ATProtoData, any Error> {
         Result { try _decodeRawJSONToData(bytes) }
     }
 
@@ -562,7 +565,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         case let .data(raw):
             return raw
         case let .typed(box):
-            return ATProtoData.fromCBORValue(try box.toCBORValue())
+            return try ATProtoData.fromCBORValue(box.toCBORValue())
         case let .rawJSON(bytes):
             return try Self._decodeRawJSONToData(bytes)
         }
@@ -625,13 +628,14 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
     // MARK: - Registry API
 
     public typealias DecoderFunction = @Sendable (Decoder) throws -> ATProtocolUnknown
-    internal typealias BoxDecoderFunction = @Sendable (Decoder) throws -> _ATProtocolUnknownBox
+    typealias BoxDecoderFunction = @Sendable (Decoder) throws -> _ATProtocolUnknownBox
 
     /// Lock-free static dispatch table for core Lexicon types, plus a `Mutex`-guarded
     /// override map for overlay namespaces (`PetrelOzone`, `PetrelCatbird`, custom apps).
     @usableFromInline
     final class Registry: Sendable {
         @usableFromInline
+        // swiftformat:disable:next redundantSendable
         struct Entry: Sendable {
             let decode: DecoderFunction
             let decodeBox: BoxDecoderFunction?
@@ -653,6 +657,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         }
 
         @usableFromInline
+        // swiftformat:disable:next redundantSendable
         struct CoreMetadata: Sendable {
             @usableFromInline
             let typeIdentifierVerified: Bool
@@ -667,6 +672,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         }
 
         @usableFromInline
+        // swiftformat:disable:next redundantSendable
         enum ResolvedEntry: Sendable {
             case core(type: String, typeIdentifierVerified: Bool, isPureEligibleCoreType: Bool)
             case override(Entry)
@@ -774,7 +780,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
             from decoder: Decoder
         ) -> _ATProtocolUnknownBox? {
             do {
-                return _TypedRecordBox(try T(from: decoder))
+                return try _TypedRecordBox(T(from: decoder))
             } catch {
                 LogManager.logDebug("Error decoding \(label): \(error)")
                 return nil
@@ -791,7 +797,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
             _: T.Type,
             from decoder: inout D
         ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-            _LexiconTypedRecordBox(try decoder.decode(T.self))
+            try _LexiconTypedRecordBox(decoder.decode(T.self))
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -801,7 +807,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
             _: T.Type,
             from decoder: inout D
         ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-            _TypedRecordBox(try decoder.decode(T.self))
+            try _TypedRecordBox(decoder.decode(T.self))
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -824,7 +830,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
             }
             let decodeBox: BoxDecoderFunction = { decoder in
                 do {
-                    return _TypedRecordBox(try T(from: decoder))
+                    return try _TypedRecordBox(T(from: decoder))
                 } catch {
                     LogManager.logDebug("Error decoding \(label): \(error)")
                     throw error
@@ -832,7 +838,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
             }
             let newCodableBox: (any Sendable)?
             if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
-               let ncType = T.self as? any (ATProtocolValue & PetrelJSONDecodable).Type
+               let ncType = T.self as? any(ATProtocolValue & PetrelJSONDecodable).Type
             {
                 newCodableBox = ATProtocolUnknown._makeNewCodableEntryBox(ncType)
             } else {
@@ -955,7 +961,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
 
         // Lazy mode: skip registry dispatch completely and capture pure ATProtoData.
         if _PetrelUnknownModeScope.isLazy {
-            self._storage = .data(try ATProtoData(from: decoder))
+            _storage = try .data(ATProtoData(from: decoder))
             return
         }
 
@@ -974,7 +980,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
                     resolved.typedBox(from: decoder)
                 }
                 if let decodedBox, pureBox.isPure {
-                    self._storage = .typed(decodedBox)
+                    _storage = .typed(decodedBox)
                     return
                 }
                 // Impure core record (extraFields, degraded optional, nested unknown):
@@ -984,9 +990,9 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
                    let cborVal = try? decodedBox.toCBORValue(),
                    ATProtoData.isSpecTolerantMatch(typed: ATProtoData.fromCBORValue(cborVal), raw: rawData)
                 {
-                    self._storage = .typed(decodedBox)
+                    _storage = .typed(decodedBox)
                 } else {
-                    self._storage = .data(rawData)
+                    _storage = .data(rawData)
                 }
                 return
             }
@@ -997,7 +1003,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         self = Self._hydrateFromData(rawData, userInfo: decoder.userInfo)
     }
 
-    internal static func _hydrateFromData(
+    static func _hydrateFromData(
         _ rawData: ATProtoData,
         userInfo: [CodingUserInfoKey: Any] = [:]
     ) -> ATProtocolUnknown {

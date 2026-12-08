@@ -1,5 +1,5 @@
 #if canImport(Darwin)
-import Darwin
+    import Darwin
 #endif
 import Foundation
 @testable import Petrel
@@ -105,16 +105,18 @@ struct ATProtoDataStackDepthTests {
 
             // Depth-64 extraFields inside a typed Lexicon record on a 512 KiB stack.
             let deepExtraOK = Data(
-                (#"{"$type":"app.bsky.feed.post","text":"deep","createdAt":"2026-04-01T00:00:00Z","x":"#
-                    + String(decoding: Self.nestedObjects(limit), as: UTF8.self) + "}").utf8
+                (
+                    #"{"$type":"app.bsky.feed.post","text":"deep","createdAt":"2026-04-01T00:00:00Z","x":"#
+                        + String(decoding: Self.nestedObjects(limit), as: UTF8.self) + "}"
+                ).utf8
             )
             let ncPost = try Differential.decodeNewCodable(AppBskyFeedPost.self, deepExtraOK)
             let fdPost = try Differential.decodeFoundation(AppBskyFeedPost.self, deepExtraOK)
             #expect(ncPost == fdPost)
 
             // Pathological 10,000-level nesting rejects without overflowing 512 KiB.
-            let pathologicalArrays = Self.nestedArrays(10_000)
-            let pathologicalObjects = Self.nestedObjects(10_000)
+            let pathologicalArrays = Self.nestedArrays(10000)
+            let pathologicalObjects = Self.nestedObjects(10000)
             #expect(throws: (any Error).self) {
                 _ = try Differential.decodeNewCodable(ATProtoData.self, pathologicalArrays)
             }
@@ -316,10 +318,10 @@ struct ATProtoDataStackDepthTests {
 
     @Test("Wide arrays (80,000 ints) and wide objects (20,000 keys) decode in O(n) linear time at depth 0 and depth 4")
     func wideContainersScaleLinearly() throws {
-        let arrD0Data = Self.wideIntArrayJSON(80_000, wrapDepth: 0)
-        let arrD4Data = Self.wideIntArrayJSON(80_000, wrapDepth: 4)
-        let objD0Data = Self.wideObjectJSON(20_000, wrapDepth: 0)
-        let objD4Data = Self.wideObjectJSON(20_000, wrapDepth: 4)
+        let arrD0Data = Self.wideIntArrayJSON(80000, wrapDepth: 0)
+        let arrD4Data = Self.wideIntArrayJSON(80000, wrapDepth: 4)
+        let objD0Data = Self.wideObjectJSON(20000, wrapDepth: 0)
+        let objD4Data = Self.wideObjectJSON(20000, wrapDepth: 4)
 
         let t0 = DispatchTime.now().uptimeNanoseconds
         let arrD0 = try Differential.decodeNewCodable(ATProtoData.self, arrD0Data)
@@ -341,10 +343,10 @@ struct ATProtoDataStackDepthTests {
             Issue.record("Expected depth-0 array")
             return
         }
-        #expect(a0.count == 80_000)
+        #expect(a0.count == 80000)
         #expect(a0.first == .integer(0))
-        #expect(a0[40_000] == .integer(40_000))
-        #expect(a0.last == .integer(79_999))
+        #expect(a0[40000] == .integer(40000))
+        #expect(a0.last == .integer(79999))
 
         let unwrappedArrD4 = arrD4[0]?[0]?[0]?[0]
         #expect(unwrappedArrD4 == arrD0)
@@ -353,10 +355,10 @@ struct ATProtoDataStackDepthTests {
             Issue.record("Expected depth-0 object")
             return
         }
-        #expect(o0.count == 20_000)
+        #expect(o0.count == 20000)
         #expect(o0["k0"] == .integer(0))
-        #expect(o0["k10000"] == .integer(10_000))
-        #expect(o0["k19999"] == .integer(19_999))
+        #expect(o0["k10000"] == .integer(10000))
+        #expect(o0["k19999"] == .integer(19999))
 
         let unwrappedObjD4 = objD4["a"]?["a"]?["a"]?["a"]
         #expect(unwrappedObjD4 == objD0)
@@ -393,9 +395,9 @@ struct ATProtoDataStackDepthTests {
 
             // Foundation fallback accepts single trailing commas at every legal depth 1..64.
             let fdArr = try Differential.decodeFoundation(ATProtoData.self, arrTrailing)
-            #expect(fdArr == (try Differential.decodeFoundation(ATProtoData.self, arrValid)), "FD [1,] wrap \(wrap)")
+            #expect(try fdArr == (Differential.decodeFoundation(ATProtoData.self, arrValid)), "FD [1,] wrap \(wrap)")
             let fdObj = try Differential.decodeFoundation(ATProtoData.self, objTrailing)
-            #expect(fdObj == (try Differential.decodeFoundation(ATProtoData.self, objValid)), "FD {\"a\":1,} wrap \(wrap)")
+            #expect(try fdObj == (Differential.decodeFoundation(ATProtoData.self, objValid)), "FD {\"a\":1,} wrap \(wrap)")
 
             // Unregistered/fallback and lazy ATProtocolUnknown uniformly reject on NewCodable
             // at every depth `0..64` (registered `$type` eager typed records remain lenient on
@@ -473,7 +475,7 @@ struct ATProtoDataStackDepthTests {
             ("-9223372036854775808", Int.min),
             ("9223372036854775807.0", Int.max),
             ("-9223372036854775808.0", Int.min),
-            ("1000000000000000000000000e-20", 10_000),
+            ("1000000000000000000000000e-20", 10000),
             ("0.00000000000000000000000000000000001e35", 1),
         ]
         for (literal, expected) in exactInts {
@@ -589,132 +591,132 @@ struct ATProtoDataStackDepthTests {
     // MARK: - Darwin Stack Watermark Guard
 
     #if canImport(Darwin)
-    @inline(never)
-    private static func currentSP() -> UInt {
-        var x: UInt64 = 0
-        return withUnsafePointer(to: &x) { UInt(bitPattern: $0) }
-    }
+        @inline(never)
+        private static func currentSP() -> UInt {
+            var x: UInt64 = 0
+            return withUnsafePointer(to: &x) { UInt(bitPattern: $0) }
+        }
 
-    @inline(never)
-    private static func paintRegion(bottom: UInt, top: UInt) {
-        guard top > bottom else { return }
-        memset(UnsafeMutableRawPointer(bitPattern: bottom)!, 0xA5, Int(top - bottom))
-    }
+        @inline(never)
+        private static func paintRegion(bottom: UInt, top: UInt) {
+            guard top > bottom else { return }
+            memset(UnsafeMutableRawPointer(bitPattern: bottom)!, 0xA5, Int(top - bottom))
+        }
 
-    @inline(never)
-    private static func scanRegion(bottom: UInt, top: UInt) -> UInt {
-        guard top > bottom else { return top }
-        let ptr = UnsafePointer<UInt8>(bitPattern: bottom)!
-        let count = Int(top - bottom)
-        var i = 0
-        while i < count {
-            if ptr[i] != 0xA5 {
-                return bottom + UInt(i)
+        @inline(never)
+        private static func scanRegion(bottom: UInt, top: UInt) -> UInt {
+            guard top > bottom else { return top }
+            let ptr = UnsafePointer<UInt8>(bitPattern: bottom)!
+            let count = Int(top - bottom)
+            var i = 0
+            while i < count {
+                if ptr[i] != 0xA5 {
+                    return bottom + UInt(i)
+                }
+                i &+= 1
             }
-            i &+= 1
+            return top
         }
-        return top
-    }
 
-    @inline(never)
-    private static func runOpaque(_ body: () throws -> Any) throws -> Any {
-        try body()
-    }
-
-    /// Measures peak stack bytes consumed during `body`, retaining the returned value until
-    /// after the watermark scan so Release builds measure pure decode stack (`0.0 B/lvl`)
-    /// rather than Swift's recursive value-tree deinitialization (`~240 B/lvl`).
-    private static func measurePeakStackBytes(
-        stackSize: Int = 2 << 20,
-        _ body: @escaping @Sendable () throws -> Any
-    ) throws -> Int {
-        final class Box: @unchecked Sendable {
-            var peak: Int = 0
-            var kept: Any?
-            var error: (any Error)?
+        @inline(never)
+        private static func runOpaque(_ body: () throws -> Any) throws -> Any {
+            try body()
         }
-        let box = Box()
-        let sem = DispatchSemaphore(value: 0)
-        let thread = Thread {
-            let selfThread = pthread_self()
-            let stackTop = UInt(bitPattern: pthread_get_stackaddr_np(selfThread))
-            let totalSize = UInt(pthread_get_stacksize_np(selfThread))
-            let stackBottom = stackTop - totalSize
-            let sp = currentSP()
-            let safeBottom = stackBottom + 65_536
-            let paintTop = sp - 256
-            paintRegion(bottom: safeBottom, top: paintTop)
-            do {
-                box.kept = try runOpaque(body)
-            } catch {
-                box.error = error
+
+        /// Measures peak stack bytes consumed during `body`, retaining the returned value until
+        /// after the watermark scan so Release builds measure pure decode stack (`0.0 B/lvl`)
+        /// rather than Swift's recursive value-tree deinitialization (`~240 B/lvl`).
+        private static func measurePeakStackBytes(
+            stackSize: Int = 2 << 20,
+            _ body: @escaping @Sendable () throws -> Any
+        ) throws -> Int {
+            final class Box: @unchecked Sendable {
+                var peak: Int = 0
+                var kept: Any?
+                var error: (any Error)?
             }
-            let lowest = scanRegion(bottom: safeBottom, top: paintTop)
-            box.peak = Int(sp - lowest)
-            sem.signal()
-        }
-        thread.stackSize = stackSize
-        thread.start()
-        sem.wait()
-        box.kept = nil
-        if let err = box.error {
-            throw err
-        }
-        return box.peak
-    }
-
-    @Test("Peak stack at depth 64 stays bounded with large margin inside 512 KiB")
-    func stackBudgetRegressionGuard() throws {
-        let cases: [(name: String, isIterative: Bool, fn: @Sendable (Int) throws -> Any)] = [
-            ("NC ATProtoData array", true, { d in try Differential.decodeNewCodable(ATProtoData.self, Self.nestedArrays(d)) }),
-            ("NC ATProtoData object", true, { d in try Differential.decodeNewCodable(ATProtoData.self, Self.nestedObjects(d)) }),
-            ("NC ATProtocolUnknown(eager) array", true, { d in try Differential.decodeNewCodable(ATProtocolUnknown.self, Self.nestedArrays(d)) }),
-            ("NC ATProtocolUnknown(eager) object", true, { d in try Differential.decodeNewCodable(ATProtocolUnknown.self, Self.nestedObjects(d)) }),
-            ("NC ATProtocolUnknown(lazy) array", true, { d in try Differential.lazy { try Differential.decodeNewCodable(ATProtocolUnknown.self, Self.nestedArrays(d)) } }),
-            ("NC ATProtocolUnknown(lazy) object", true, { d in try Differential.lazy { try Differential.decodeNewCodable(ATProtocolUnknown.self, Self.nestedObjects(d)) } }),
-            ("Foundation ATProtoData array", false, { d in try Differential.decodeFoundation(ATProtoData.self, Self.nestedArrays(d)) }),
-            ("Foundation ATProtoData object", false, { d in try Differential.decodeFoundation(ATProtoData.self, Self.nestedObjects(d)) }),
-        ]
-
-        // Warm up metadata/caches once before measuring so one-time initialization
-        // frames do not skew the first measured depth.
-        for (_, _, fn) in cases {
-            _ = try fn(8)
+            let box = Box()
+            let sem = DispatchSemaphore(value: 0)
+            let thread = Thread {
+                let selfThread = pthread_self()
+                let stackTop = UInt(bitPattern: pthread_get_stackaddr_np(selfThread))
+                let totalSize = UInt(pthread_get_stacksize_np(selfThread))
+                let stackBottom = stackTop - totalSize
+                let sp = currentSP()
+                let safeBottom = stackBottom + 65536
+                let paintTop = sp - 256
+                paintRegion(bottom: safeBottom, top: paintTop)
+                do {
+                    box.kept = try runOpaque(body)
+                } catch {
+                    box.error = error
+                }
+                let lowest = scanRegion(bottom: safeBottom, top: paintTop)
+                box.peak = Int(sp - lowest)
+                sem.signal()
+            }
+            thread.stackSize = stackSize
+            thread.start()
+            sem.wait()
+            box.kept = nil
+            if let err = box.error {
+                throw err
+            }
+            return box.peak
         }
 
-        let verbose = ProcessInfo.processInfo.environment["PETREL_MEASURE_STACK"] == "1"
-        if verbose {
-            #if DEBUG
-            print("=== STACK WATERMARK (DEBUG AFTER) ===")
-            #else
-            print("=== STACK WATERMARK (RELEASE AFTER) ===")
-            #endif
-        }
+        @Test("Peak stack at depth 64 stays bounded with large margin inside 512 KiB")
+        func stackBudgetRegressionGuard() throws {
+            let cases: [(name: String, isIterative: Bool, fn: @Sendable (Int) throws -> Any)] = [
+                ("NC ATProtoData array", true, { d in try Differential.decodeNewCodable(ATProtoData.self, Self.nestedArrays(d)) }),
+                ("NC ATProtoData object", true, { d in try Differential.decodeNewCodable(ATProtoData.self, Self.nestedObjects(d)) }),
+                ("NC ATProtocolUnknown(eager) array", true, { d in try Differential.decodeNewCodable(ATProtocolUnknown.self, Self.nestedArrays(d)) }),
+                ("NC ATProtocolUnknown(eager) object", true, { d in try Differential.decodeNewCodable(ATProtocolUnknown.self, Self.nestedObjects(d)) }),
+                ("NC ATProtocolUnknown(lazy) array", true, { d in try Differential.lazy { try Differential.decodeNewCodable(ATProtocolUnknown.self, Self.nestedArrays(d)) } }),
+                ("NC ATProtocolUnknown(lazy) object", true, { d in try Differential.lazy { try Differential.decodeNewCodable(ATProtocolUnknown.self, Self.nestedObjects(d)) } }),
+                ("Foundation ATProtoData array", false, { d in try Differential.decodeFoundation(ATProtoData.self, Self.nestedArrays(d)) }),
+                ("Foundation ATProtoData object", false, { d in try Differential.decodeFoundation(ATProtoData.self, Self.nestedObjects(d)) }),
+            ]
 
-        for (name, isIterative, fn) in cases {
-            let p1 = try Self.measurePeakStackBytes { try fn(1) }
-            let p16 = try Self.measurePeakStackBytes { try fn(16) }
-            let p48 = try Self.measurePeakStackBytes { try fn(48) }
-            let p64 = try Self.measurePeakStackBytes { try fn(64) }
-            let slope = Double(p48 - p16) / 32.0
+            // Warm up metadata/caches once before measuring so one-time initialization
+            // frames do not skew the first measured depth.
+            for (_, _, fn) in cases {
+                _ = try fn(8)
+            }
 
+            let verbose = ProcessInfo.processInfo.environment["PETREL_MEASURE_STACK"] == "1"
             if verbose {
-                let avg = Double(p64 - p1) / 63.0
-                print(String(
-                    format: "%-36s | d1=%6d B | d16=%7d B | d48=%7d B | d64=%7d B | slope(16..48)=%7.1f B/lvl | avg(1..64)=%7.1f B/lvl",
-                    (name as NSString).utf8String!, p1, p16, p48, p64, slope, avg
-                ))
+                #if DEBUG
+                    print("=== STACK WATERMARK (DEBUG AFTER) ===")
+                #else
+                    print("=== STACK WATERMARK (RELEASE AFTER) ===")
+                #endif
             }
 
-            if isIterative {
-                // O(1) call stack from depth 0; peak stays well under 96 KiB even in Debug (~20-27 KiB).
-                #expect(p64 < 96 * 1024, "\(name): depth-64 peak \(p64) B exceeded 96 KiB budget")
-                #expect(abs(slope) <= 128.0, "\(name): expected O(1) slope from d=16..48, got \(slope) B/lvl")
-            } else {
-                // Foundation stays well under half of a 512 KiB stack even in Debug.
-                #expect(p64 < 256 * 1024, "\(name): depth-64 peak \(p64) B exceeded 256 KiB budget")
+            for (name, isIterative, fn) in cases {
+                let p1 = try Self.measurePeakStackBytes { try fn(1) }
+                let p16 = try Self.measurePeakStackBytes { try fn(16) }
+                let p48 = try Self.measurePeakStackBytes { try fn(48) }
+                let p64 = try Self.measurePeakStackBytes { try fn(64) }
+                let slope = Double(p48 - p16) / 32.0
+
+                if verbose {
+                    let avg = Double(p64 - p1) / 63.0
+                    print(String(
+                        format: "%-36s | d1=%6d B | d16=%7d B | d48=%7d B | d64=%7d B | slope(16..48)=%7.1f B/lvl | avg(1..64)=%7.1f B/lvl",
+                        (name as NSString).utf8String!, p1, p16, p48, p64, slope, avg
+                    ))
+                }
+
+                if isIterative {
+                    // O(1) call stack from depth 0; peak stays well under 96 KiB even in Debug (~20-27 KiB).
+                    #expect(p64 < 96 * 1024, "\(name): depth-64 peak \(p64) B exceeded 96 KiB budget")
+                    #expect(abs(slope) <= 128.0, "\(name): expected O(1) slope from d=16..48, got \(slope) B/lvl")
+                } else {
+                    // Foundation stays well under half of a 512 KiB stack even in Debug.
+                    #expect(p64 < 256 * 1024, "\(name): depth-64 peak \(p64) B exceeded 256 KiB budget")
+                }
             }
         }
-    }
     #endif
 }

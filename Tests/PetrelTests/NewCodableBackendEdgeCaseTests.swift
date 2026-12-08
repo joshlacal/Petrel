@@ -107,7 +107,7 @@ struct NewCodableBackendEdgeCaseTests {
     }
 
     @Test("backends agree on accept/reject at every depth around the limit")
-    func depthLimitDifferential() throws {
+    func depthLimitDifferential() {
         let limit = ATProtoData.maxDecodingDepth
         for depth in (limit - 2) ... (limit + 2) {
             for (shape, data) in [("arrays", Self.nestedArrays(depth)), ("objects", Self.nestedObjects(depth))] {

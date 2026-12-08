@@ -36,7 +36,7 @@ extension ATProtoData: PetrelJSONCodable {
     /// reject float-syntax literals with magnitude `>= 2^53` (e.g. `9007199254740993.0`,
     /// `9007199254740992.5`) rather than risking lossy `Double` conversion.
     @usableFromInline
-    internal static func _decodeNumberSpan(
+    static func _decodeNumberSpan(
         _ bytes: Span<UInt8>,
         at path: CodingPath
     ) throws(CodingError.Decoding) -> ATProtoData {
@@ -299,7 +299,7 @@ extension ATProtoData: PetrelJSONCodable {
     }
 
     @usableFromInline
-    internal static func _decodeNumberString(
+    static func _decodeNumberString(
         _ s: String,
         at path: CodingPath
     ) throws(CodingError.Decoding) -> ATProtoData {
@@ -350,7 +350,7 @@ extension ATProtoData: PetrelJSONCodable {
     /// - O(n) linear scaling on arbitrarily wide arrays and objects in both Debug and Release.
     @inline(never)
     @usableFromInline
-    internal static func _decodeIteratively<D: JSONDecoderProtocol & ~Escapable>(
+    static func _decodeIteratively<D: JSONDecoderProtocol & ~Escapable>(
         from decoder: inout D,
         initialDepth: Int
     ) throws(CodingError.Decoding) -> ATProtoData {
@@ -566,7 +566,7 @@ extension ATProtoData: PetrelJSONCodable {
                 return .failure(_IterativeErrorMessage(message: "Invalid $link value; expected string"))
             }
             do {
-                return .success(.link(try ATProtoLink(cidString: cidString)))
+                return try .success(.link(ATProtoLink(cidString: cidString)))
             } catch {
                 return .failure(_IterativeErrorMessage(message: "Invalid $link CID: \(error)"))
             }
@@ -892,7 +892,7 @@ extension ATProtoData: PetrelJSONCodable {
     /// Costs one hash lookup on the common unique-key path.
     @inlinable
     @inline(__always)
-    internal static func _insertFirstWins<V>(_ value: V, forKey key: String, into dict: inout [String: V]) {
+    static func _insertFirstWins<V>(_ value: V, forKey key: String, into dict: inout [String: V]) {
         if let previous = dict.updateValue(value, forKey: key) {
             _restoreFirstValue(previous, forKey: key, into: &dict)
         }
@@ -900,7 +900,7 @@ extension ATProtoData: PetrelJSONCodable {
 
     @inline(never)
     @usableFromInline
-    internal static func _restoreFirstValue<V>(_ previous: V, forKey key: String, into dict: inout [String: V]) {
+    static func _restoreFirstValue<V>(_ previous: V, forKey key: String, into dict: inout [String: V]) {
         dict[key] = previous
     }
 

@@ -125,9 +125,9 @@ enum Differential {
 
     private static func isBoolean(_ number: NSNumber) -> Bool {
         #if canImport(Darwin)
-        return CFGetTypeID(number) == CFBooleanGetTypeID()
+            return CFGetTypeID(number) == CFBooleanGetTypeID()
         #else
-        return type(of: number) == type(of: NSNumber(value: true))
+            return type(of: number) == type(of: NSNumber(value: true))
         #endif
     }
 
