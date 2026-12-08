@@ -205,4 +205,27 @@ struct FixtureCodecTests {
         #expect(ComExampleWidgetNote.recordKeyType == .tid)
         #expect(ExampleLexiconRecord.recordKeyType == LexiconRecordKeyType(lexiconValue: "literal:demo"))
     }
+
+    @Test("Fixture types preserve unknown keys across NewCodable and Foundation without sentinel leak")
+    func unknownKeysRoundTripAcrossBackends() throws {
+        let noteJSON = Data("""
+        {"$type":"com.example.widget.note","text":"hi","created-at":"2026-07-15T12:00:00.000Z","default":true,"extraFields":"declared","container":"declared too","zzExtra":{"nested":[1,2]},"aaExtra":"x"}
+        """.utf8)
+        let decodedByBackend: [(String, ComExampleWidgetNote)] = try [
+            ("newCodable", PetrelJSON.decode(ComExampleWidgetNote.self, from: noteJSON)),
+            ("foundationFallback", _PetrelSerializationBackendControl.withFoundationFallback {
+                try PetrelJSON.decode(ComExampleWidgetNote.self, from: noteJSON)
+            }),
+            ("foundationJSONDecoder", JSONDecoder().decode(ComExampleWidgetNote.self, from: noteJSON)),
+        ]
+        for (label, note) in decodedByBackend {
+            #expect(note.extraFields == "declared", "path \(label)")
+            #expect(note.undeclaredFields["aaExtra"] == .string("x"), "path \(label)")
+            let encoded = try PetrelJSON.encode(note)
+            let object = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any], "path \(label)")
+            #expect(object["aaExtra"] as? String == "x", "path \(label)")
+            #expect((object["zzExtra"] as? [String: Any])?["nested"] != nil, "path \(label)")
+            #expect(object["$petrelUnknownField"] == nil, "path \(label)")
+        }
+    }
 }

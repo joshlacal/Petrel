@@ -75,4 +75,25 @@ final class OzoneOverlayTests: XCTestCase {
         XCTAssertEqual(set.name, "blocked-domains")
         XCTAssertEqual(set.extraFields, ["future": .bool(true)])
     }
+
+    func testOzoneUnknownKeysRoundTripAcrossBackendsWithoutSentinelLeak() throws {
+        let json = Data(#"{"name":"blocked-domains","description":"Domains","zzExtra":{"nested":[1,2]},"aaExtra":"x"}"#.utf8)
+        let decodedByBackend: [(String, ToolsOzoneSetDefs.Set)] = try [
+            ("newCodable", PetrelJSON.decode(ToolsOzoneSetDefs.Set.self, from: json)),
+            ("foundationFallback", _PetrelSerializationBackendControl.withFoundationFallback {
+                try PetrelJSON.decode(ToolsOzoneSetDefs.Set.self, from: json)
+            }),
+            ("foundationJSONDecoder", JSONDecoder().decode(ToolsOzoneSetDefs.Set.self, from: json)),
+        ]
+
+        for (label, value) in decodedByBackend {
+            XCTAssertEqual(value.name, "blocked-domains", label)
+            XCTAssertEqual(value.extraFields["aaExtra"], .string("x"), label)
+            let encoded = try PetrelJSON.encode(value)
+            let object = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any], label)
+            XCTAssertEqual(object["aaExtra"] as? String, "x", label)
+            XCTAssertNotNil((object["zzExtra"] as? [String: Any])?["nested"], label)
+            XCTAssertNil(object["$petrelUnknownField"], label)
+        }
+    }
 }

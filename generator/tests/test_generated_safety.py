@@ -23,6 +23,12 @@ GENERATOR_DIR = pathlib.Path(__file__).resolve().parents[1]
 REPO_ROOT = GENERATOR_DIR.parent
 TEMPLATES_DIR = GENERATOR_DIR / "templates"
 GENERATED_SWIFT = REPO_ROOT / "Sources" / "Petrel" / "Generated"
+GENERATED_SWIFT_TREES = (
+    REPO_ROOT / "Sources" / "Petrel" / "Generated",
+    REPO_ROOT / "Sources" / "PetrelLexicon" / "Generated",
+    REPO_ROOT / "Sources" / "PetrelOzone" / "Generated",
+    REPO_ROOT / "Tests" / "LexiconFixture" / "Generated",
+)
 sys.path.insert(0, str(GENERATOR_DIR))
 
 from cycle_detector import CycleDetector  # noqa: E402
@@ -132,8 +138,8 @@ class CycleDetectorDeterminismTests(unittest.TestCase):
 
 
 class GeneratedSwiftSafetyTests(unittest.TestCase):
-    def _swift_files(self):
-        return sorted(GENERATED_SWIFT.rglob("*.swift"))
+    def _swift_files(self, tree: pathlib.Path = GENERATED_SWIFT):
+        return sorted(tree.rglob("*.swift"))
 
     def test_templates_have_no_fatal_error_or_unknown_key_unwrap(self):
         for path in sorted(TEMPLATES_DIR.glob("*.jinja")):
@@ -143,16 +149,18 @@ class GeneratedSwiftSafetyTests(unittest.TestCase):
             self.assertNotIn("_field!", text, path.name)
 
     def test_no_reachable_fatal_errors(self):
-        files = self._swift_files()
-        self.assertTrue(files, "generated Swift tree missing")
         encode_unknown = re.compile(r"encode\(field:\s*_NewCodableFields\._petrelUnknown")
-        for path in files:
-            text = path.read_text()
-            self.assertFalse("fatalError(" in text, str(path))
-            self.assertFalse("_ncUnknownKey!" in text, str(path))
-            # The `_petrelUnknown` sentinel static string is safe only while no encoder
-            # writes that field.
-            self.assertIsNone(encode_unknown.search(text), str(path))
+        for tree in GENERATED_SWIFT_TREES:
+            files = self._swift_files(tree)
+            self.assertTrue(files, f"generated Swift tree missing: {tree}")
+            for path in files:
+                text = path.read_text()
+                self.assertFalse("fatalError(" in text, str(path))
+                self.assertFalse("_ncUnknownKey!" in text, str(path))
+                self.assertFalse("_field!" in text, str(path))
+                # The `_petrelUnknown` sentinel static string is safe only while no encoder
+                # writes that field.
+                self.assertIsNone(encode_unknown.search(text), str(path))
 
 
 if __name__ == "__main__":
