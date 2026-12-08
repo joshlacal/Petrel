@@ -72,30 +72,30 @@ public extension _LexiconObjectNewCodable {
 /// entry point even across overlay module boundaries.
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 @usableFromInline
-internal struct _LexiconUnionMemberAdapter<T: _LexiconObjectNewCodable>: JSONDecodable {
+struct _LexiconUnionMemberAdapter<T: _LexiconObjectNewCodable>: JSONDecodable {
     @usableFromInline
     let value: T
 
     @inlinable
     @inline(__always)
-    internal init(_ value: T) {
+    init(_ value: T) {
         self.value = value
     }
 
     @inlinable
     @inline(__always)
-    internal static func decode(
+    static func decode(
         from decoder: inout JSONParserDecoder
     ) throws(CodingError.Decoding) -> Self {
-        Self(try T._decodeNewCodable(from: &decoder, hidingTypeTag: true))
+        try Self(T._decodeNewCodable(from: &decoder, hidingTypeTag: true))
     }
 
     @inlinable
     @inline(__always)
-    internal static func decode<D: JSONDecoderProtocol & ~Escapable>(
+    static func decode<D: JSONDecoderProtocol & ~Escapable>(
         from decoder: inout D
     ) throws(CodingError.Decoding) -> Self {
-        Self(try T._decodeNewCodable(from: &decoder, hidingTypeTag: true))
+        try Self(T._decodeNewCodable(from: &decoder, hidingTypeTag: true))
     }
 }
 
@@ -173,7 +173,7 @@ public enum _LexiconUnionNewCoding {
 
     @usableFromInline
     @inline(never)
-    internal static func _memberEncodingError(
+    static func _memberEncodingError(
         typeTag: String,
         reason: String,
         at codingPath: CodingPath
@@ -234,7 +234,7 @@ public enum _LexiconStrictRefNewCoding {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 @usableFromInline
-internal func _petrelLeafDecodeError(
+func _petrelLeafDecodeError(
     _ what: StaticString,
     _ error: any Error,
     at path: CodingPath
@@ -244,7 +244,7 @@ internal func _petrelLeafDecodeError(
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 @usableFromInline
-internal func _petrelLeafEncodeError(
+func _petrelLeafEncodeError(
     _ error: any Error,
     at path: CodingPath
 ) -> CodingError.Encoding {
@@ -256,7 +256,7 @@ internal func _petrelLeafEncodeError(
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ATProtocolURI: PetrelJSONCodable {
     @usableFromInline
-    internal struct _NewCodableVisitor: DecodingStringVisitor {
+    struct _NewCodableVisitor: DecodingStringVisitor {
         @usableFromInline typealias DecodedValue = ATProtocolURI
 
         @inlinable init() {}
@@ -309,7 +309,7 @@ extension ATProtocolURI: PetrelJSONCodable {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension SpaceRef: PetrelJSONCodable {
     @usableFromInline
-    internal struct _NewCodableVisitor: DecodingStringVisitor {
+    struct _NewCodableVisitor: DecodingStringVisitor {
         @usableFromInline typealias DecodedValue = SpaceRef
 
         @inlinable init() {}
@@ -349,7 +349,7 @@ extension SpaceRef: PetrelJSONCodable {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension URI: PetrelJSONCodable {
     @usableFromInline
-    internal struct _NewCodableVisitor: DecodingStringVisitor {
+    struct _NewCodableVisitor: DecodingStringVisitor {
         @usableFromInline typealias DecodedValue = URI
 
         @inlinable init() {}
@@ -401,7 +401,7 @@ extension URI: PetrelJSONCodable {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension CIDString: PetrelJSONCodable {
     @usableFromInline
-    internal struct _NewCodableVisitor: DecodingStringVisitor {
+    struct _NewCodableVisitor: DecodingStringVisitor {
         @usableFromInline typealias DecodedValue = CIDString
 
         @inlinable init() {}
@@ -439,7 +439,7 @@ extension CIDString: PetrelJSONCodable {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ATProtocolDate: PetrelJSONCodable {
     @usableFromInline
-    internal struct _NewCodableVisitor: DecodingStringVisitor {
+    struct _NewCodableVisitor: DecodingStringVisitor {
         @usableFromInline typealias DecodedValue = ATProtocolDate
 
         @inlinable init() {}
@@ -538,7 +538,7 @@ extension ATProtocolDate: PetrelJSONCodable {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension DID: PetrelJSONCodable {
     @usableFromInline
-    internal struct _NewCodableVisitor: DecodingStringVisitor {
+    struct _NewCodableVisitor: DecodingStringVisitor {
         @usableFromInline typealias DecodedValue = DID
 
         @inlinable init() {}
@@ -583,7 +583,7 @@ extension DID: PetrelJSONCodable {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension Handle: PetrelJSONCodable {
     @usableFromInline
-    internal struct _NewCodableVisitor: DecodingStringVisitor {
+    struct _NewCodableVisitor: DecodingStringVisitor {
         @usableFromInline typealias DecodedValue = Handle
 
         @inlinable init() {}
@@ -629,7 +629,7 @@ extension Handle: PetrelJSONCodable {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ATIdentifier: PetrelJSONCodable {
     @usableFromInline
-    internal struct _NewCodableVisitor: DecodingStringVisitor {
+    struct _NewCodableVisitor: DecodingStringVisitor {
         @usableFromInline typealias DecodedValue = ATIdentifier
 
         @inlinable init() {}
@@ -690,7 +690,7 @@ extension ATIdentifier: PetrelJSONCodable {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension NSID: PetrelJSONCodable {
     @usableFromInline
-    internal struct _NewCodableVisitor: DecodingStringVisitor {
+    struct _NewCodableVisitor: DecodingStringVisitor {
         @usableFromInline typealias DecodedValue = NSID
 
         @inlinable init() {}
@@ -738,7 +738,7 @@ extension NSID: PetrelJSONCodable {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension RecordKey: PetrelJSONCodable {
     @usableFromInline
-    internal struct _NewCodableVisitor: DecodingStringVisitor {
+    struct _NewCodableVisitor: DecodingStringVisitor {
         @usableFromInline typealias DecodedValue = RecordKey
 
         @inlinable init() {}
@@ -776,7 +776,7 @@ extension RecordKey: PetrelJSONCodable {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension TID: PetrelJSONCodable {
     @usableFromInline
-    internal struct _NewCodableVisitor: DecodingStringVisitor {
+    struct _NewCodableVisitor: DecodingStringVisitor {
         @usableFromInline typealias DecodedValue = TID
 
         @inlinable init() {}
@@ -817,7 +817,7 @@ extension TID: PetrelJSONCodable {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension LanguageCodeContainer: PetrelJSONCodable {
     @usableFromInline
-    internal struct _NewCodableVisitor: DecodingStringVisitor {
+    struct _NewCodableVisitor: DecodingStringVisitor {
         @usableFromInline typealias DecodedValue = LanguageCodeContainer
 
         @inlinable init() {}
@@ -858,12 +858,26 @@ extension LanguageCodeContainer: PetrelJSONCodable {
     }
 }
 
+/// Claims the bit for a known JSON object field so duplicate keys resolve
+/// first-occurrence-wins (matching iOS 18–25 Foundation `JSONDecoder`).
+/// Returns `true` on the first occurrence and `false` on subsequent duplicates,
+/// letting `decodeEachField` syntactically validate and skip the duplicate value.
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+@inlinable
+@inline(__always)
+func _petrelClaimFirstField(_ seen: inout UInt32, bit: UInt32) -> Bool {
+    let mask: UInt32 = 1 &<< bit
+    guard (seen & mask) == 0 else { return false }
+    seen |= mask
+    return true
+}
+
 // MARK: - Blob & Bytes
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension Blob: PetrelJSONCodable {
     @usableFromInline
-    internal enum _NewCodableFields: JSONOptimizedCodingField {
+    enum _NewCodableFields: JSONOptimizedCodingField {
         case dollarType
         case ref
         case mimeType
@@ -911,23 +925,29 @@ extension Blob: PetrelJSONCodable {
             var hasCid = false
             var cidValue: String?
             var fieldCount = 0
-            var _field: _NewCodableFields?
+            var seen: UInt32 = 0
+            var _field: _NewCodableFields = .unknown
 
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_NewCodableFields.self)
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 fieldCount += 1
-                switch _field! {
+                switch _field {
                 case .dollarType:
+                    guard _petrelClaimFirstField(&seen, bit: 0) else { return }
                     hasType = true
                     typeValue = try valueDecoder.decode(String.self)
                 case .ref:
+                    guard _petrelClaimFirstField(&seen, bit: 1) else { return }
                     refValue = try valueDecoder.decode(ATProtoLink.self)
                 case .mimeType:
+                    guard _petrelClaimFirstField(&seen, bit: 2) else { return }
                     mimeTypeValue = try valueDecoder.decode(String.self)
                 case .size:
+                    guard _petrelClaimFirstField(&seen, bit: 3) else { return }
                     sizeValue = try valueDecoder.decode(Int.self)
                 case .cid:
+                    guard _petrelClaimFirstField(&seen, bit: 4) else { return }
                     hasCid = true
                     cidValue = try valueDecoder.decode(String?.self)
                 case .unknown:
@@ -1006,7 +1026,7 @@ extension Blob: PetrelJSONCodable {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension Bytes: PetrelJSONCodable {
     @usableFromInline
-    internal enum _NewCodableFields: JSONOptimizedCodingField {
+    enum _NewCodableFields: JSONOptimizedCodingField {
         case dollarBytes
         case unknown
 
@@ -1030,7 +1050,7 @@ extension Bytes: PetrelJSONCodable {
     }
 
     @usableFromInline
-    internal struct _BytesVisitor: DecodingStringVisitor {
+    struct _BytesVisitor: DecodingStringVisitor {
         @usableFromInline typealias DecodedValue = Data
 
         @inlinable init() {}
@@ -1059,12 +1079,15 @@ extension Bytes: PetrelJSONCodable {
         _PetrelPureDecodeScope.markImpure()
         return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var decodedData: Data?
-            var _field: _NewCodableFields?
+            var seenDollarBytes = false
+            var _field: _NewCodableFields = .unknown
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_NewCodableFields.self)
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field! {
+                switch _field {
                 case .dollarBytes:
+                    guard !seenDollarBytes else { return }
+                    seenDollarBytes = true
                     decodedData = try valueDecoder.decodeString(_BytesVisitor())
                 case .unknown:
                     break
@@ -1122,7 +1145,7 @@ extension ATProtoNullable: PetrelJSONEncodable, JSONEncodable where Wrapped: JSO
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension Service: PetrelJSONCodable {
     @usableFromInline
-    internal enum _NewCodableFields: JSONOptimizedCodingField {
+    enum _NewCodableFields: JSONOptimizedCodingField {
         case id, type, serviceEndpoint, unknown
 
         @_transparent
@@ -1156,15 +1179,23 @@ extension Service: PetrelJSONCodable {
             var id: String?
             var type: String?
             var serviceEndpoint: String?
-            var _field: _NewCodableFields?
+            var seen: UInt32 = 0
+            var _field: _NewCodableFields = .unknown
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_NewCodableFields.self)
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field! {
-                case .id: id = try valueDecoder.decode(String.self)
-                case .type: type = try valueDecoder.decode(String.self)
-                case .serviceEndpoint: serviceEndpoint = try valueDecoder.decode(String.self)
-                case .unknown: break
+                switch _field {
+                case .id:
+                    guard _petrelClaimFirstField(&seen, bit: 0) else { return }
+                    id = try valueDecoder.decode(String.self)
+                case .type:
+                    guard _petrelClaimFirstField(&seen, bit: 1) else { return }
+                    type = try valueDecoder.decode(String.self)
+                case .serviceEndpoint:
+                    guard _petrelClaimFirstField(&seen, bit: 2) else { return }
+                    serviceEndpoint = try valueDecoder.decode(String.self)
+                case .unknown:
+                    break
                 }
             }
             guard let id else {
@@ -1193,7 +1224,7 @@ extension Service: PetrelJSONCodable {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension VerificationMethod: PetrelJSONCodable {
     @usableFromInline
-    internal enum _NewCodableFields: JSONOptimizedCodingField {
+    enum _NewCodableFields: JSONOptimizedCodingField {
         case id, type, controller, publicKeyMultibase, unknown
 
         @_transparent
@@ -1230,16 +1261,26 @@ extension VerificationMethod: PetrelJSONCodable {
             var type: String?
             var controller: String?
             var publicKeyMultibase: String?
-            var _field: _NewCodableFields?
+            var seen: UInt32 = 0
+            var _field: _NewCodableFields = .unknown
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_NewCodableFields.self)
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field! {
-                case .id: id = try valueDecoder.decode(String.self)
-                case .type: type = try valueDecoder.decode(String.self)
-                case .controller: controller = try valueDecoder.decode(String.self)
-                case .publicKeyMultibase: publicKeyMultibase = try valueDecoder.decode(String?.self)
-                case .unknown: break
+                switch _field {
+                case .id:
+                    guard _petrelClaimFirstField(&seen, bit: 0) else { return }
+                    id = try valueDecoder.decode(String.self)
+                case .type:
+                    guard _petrelClaimFirstField(&seen, bit: 1) else { return }
+                    type = try valueDecoder.decode(String.self)
+                case .controller:
+                    guard _petrelClaimFirstField(&seen, bit: 2) else { return }
+                    controller = try valueDecoder.decode(String.self)
+                case .publicKeyMultibase:
+                    guard _petrelClaimFirstField(&seen, bit: 3) else { return }
+                    publicKeyMultibase = try valueDecoder.decode(String?.self)
+                case .unknown:
+                    break
                 }
             }
             guard let id else {
@@ -1268,8 +1309,8 @@ extension VerificationMethod: PetrelJSONCodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension DIDDocument: PetrelJSONCodable {
-    private enum _NewCodableFields: JSONOptimizedCodingField {
-        case context, id, alsoKnownAs, verificationMethod, service, unknown
+    private enum _NewCodableFields: UInt32, JSONOptimizedCodingField {
+        case context = 0, id, alsoKnownAs, verificationMethod, service, unknown
 
         @_transparent
         var staticString: StaticString {
@@ -1311,14 +1352,17 @@ extension DIDDocument: PetrelJSONCodable {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var id: String?
                 var type: String?
-                var _field: Service._NewCodableFields?
+                var seen: UInt32 = 0
+                var _field: Service._NewCodableFields = .unknown
                 try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(Service._NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field! {
+                    switch _field {
                     case .id:
+                        guard _petrelClaimFirstField(&seen, bit: 0) else { return }
                         id = try valueDecoder.decode(String.self)
                     case .type:
+                        guard _petrelClaimFirstField(&seen, bit: 1) else { return }
                         if case let .success(t) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
                             try d.decode(String.self)
                         }) {
@@ -1372,12 +1416,16 @@ extension DIDDocument: PetrelJSONCodable {
             var alsoKnownAs: [String] = []
             var verificationMethod: [VerificationMethod] = []
             var serviceSlots: [_ServiceSlot] = []
-            var _field: _NewCodableFields?
+            var seen: UInt32 = 0
+            var _field: _NewCodableFields = .unknown
 
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_NewCodableFields.self)
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field! {
+                guard _field != .unknown, _petrelClaimFirstField(&seen, bit: _field.rawValue) else {
+                    return
+                }
+                switch _field {
                 case .context:
                     if case let .success(single) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
                         try d.decode(String.self)
@@ -1440,8 +1488,8 @@ extension DIDDocument: PetrelJSONCodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ATProtoErrorResponse: PetrelJSONCodable {
-    private enum _NewCodableFields: JSONOptimizedCodingField {
-        case error, message, unknown
+    private enum _NewCodableFields: UInt32, JSONOptimizedCodingField {
+        case error = 0, message, unknown
 
         @_transparent
         var staticString: StaticString {
@@ -1468,11 +1516,15 @@ extension ATProtoErrorResponse: PetrelJSONCodable {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var error: String?
             var message: String?
-            var _field: _NewCodableFields?
+            var seen: UInt32 = 0
+            var _field: _NewCodableFields = .unknown
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_NewCodableFields.self)
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field! {
+                guard _field != .unknown, _petrelClaimFirstField(&seen, bit: _field.rawValue) else {
+                    return
+                }
+                switch _field {
                 case .error: error = try valueDecoder.decode(String.self)
                 case .message: message = try valueDecoder.decode(String?.self)
                 case .unknown: break
@@ -1500,13 +1552,34 @@ extension JSONValue: PetrelJSONCodable {
     private struct _Visitor: JSONDecodingVisitor {
         typealias DecodedValue = Any
 
-        var prefersArbitraryPrecisionNumbers: Bool { false }
-        func visitNone() throws(CodingError.Decoding) -> Any { NSNull() }
-        func visit(_ bool: Bool) throws(CodingError.Decoding) -> Any { bool }
-        func visit(_ int: Int) throws(CodingError.Decoding) -> Any { int }
-        func visit(_ int: Int64) throws(CodingError.Decoding) -> Any { Int(int) }
-        func visit(_ int: UInt64) throws(CodingError.Decoding) -> Any { Double(int) }
-        func visit(_ double: Double) throws(CodingError.Decoding) -> Any { double }
+        var prefersArbitraryPrecisionNumbers: Bool {
+            false
+        }
+
+        func visitNone() throws(CodingError.Decoding) -> Any {
+            NSNull()
+        }
+
+        func visit(_ bool: Bool) throws(CodingError.Decoding) -> Any {
+            bool
+        }
+
+        func visit(_ int: Int) throws(CodingError.Decoding) -> Any {
+            int
+        }
+
+        func visit(_ int: Int64) throws(CodingError.Decoding) -> Any {
+            Int(int)
+        }
+
+        func visit(_ int: UInt64) throws(CodingError.Decoding) -> Any {
+            Double(int)
+        }
+
+        func visit(_ double: Double) throws(CodingError.Decoding) -> Any {
+            double
+        }
+
         func visitArbitraryPrecisionNumber(_ span: UTF8Span) throws(CodingError.Decoding) -> Any {
             let bytes = span.span
             if !bytes.isEmpty {
@@ -1546,17 +1619,21 @@ extension JSONValue: PetrelJSONCodable {
             if let d = Double(s) { return d }
             throw CodingError.dataCorrupted(debugDescription: "Invalid JSON number: \(s)")
         }
+
         func visitArbitraryPrecisionNumber(_ string: String) throws(CodingError.Decoding) -> Any {
             if let i = Int(string) { return i }
             if let d = Double(string) { return d }
             throw CodingError.dataCorrupted(debugDescription: "Invalid JSON number: \(string)")
         }
-        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> Any { String(copying: buffer) }
+
+        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> Any {
+            String(copying: buffer)
+        }
 
         func visit(decoder: inout some JSONArrayDecoder & ~Escapable) throws(CodingError.Decoding) -> Any {
             var arr: [Any] = []
             try decoder.decodeEachElement { elem throws(CodingError.Decoding) in
-                arr.append(try elem.decodeAny(_Visitor()))
+                try arr.append(elem.decodeAny(_Visitor()))
             }
             return arr
         }
@@ -1564,7 +1641,7 @@ extension JSONValue: PetrelJSONCodable {
         func visit(decoder: inout some JSONDictionaryDecoder & ~Escapable) throws(CodingError.Decoding) -> Any {
             var dict: [String: Any] = [:]
             try decoder.decodeEachKeyAndValue { key, val throws(CodingError.Decoding) in
-                ATProtoData._insertFirstWins(try val.decodeAny(_Visitor()), forKey: key, into: &dict)
+                try ATProtoData._insertFirstWins(val.decodeAny(_Visitor()), forKey: key, into: &dict)
             }
             return dict
         }
@@ -1573,7 +1650,7 @@ extension JSONValue: PetrelJSONCodable {
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> JSONValue {
-        JSONValue(try decoder.decodeAny(_Visitor()))
+        try JSONValue(decoder.decodeAny(_Visitor()))
     }
 
     public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
@@ -1627,8 +1704,8 @@ extension TokenType: PetrelJSONCodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension XRPCErrorBody: PetrelJSONDecodable {
-    enum _Fields: JSONOptimizedCodingField {
-        case error
+    enum _Fields: UInt32, JSONOptimizedCodingField {
+        case error = 0
         case message
         case unknown
 
@@ -1657,11 +1734,15 @@ extension XRPCErrorBody: PetrelJSONDecodable {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var errorVal: String?
             var messageVal: String?
-            var _field: _Fields?
+            var seen: UInt32 = 0
+            var _field: _Fields = .unknown
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_Fields.self)
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field! {
+                guard _field != .unknown, _petrelClaimFirstField(&seen, bit: _field.rawValue) else {
+                    return
+                }
+                switch _field {
                 case .error:
                     errorVal = try valueDecoder.decode(String.self)
                 case .message:
@@ -1680,8 +1761,8 @@ extension XRPCErrorBody: PetrelJSONDecodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension OAuthErrorResponse: PetrelJSONDecodable {
-    enum _Fields: JSONOptimizedCodingField {
-        case error
+    enum _Fields: UInt32, JSONOptimizedCodingField {
+        case error = 0
         case errorDescription
         case unknown
 
@@ -1710,11 +1791,15 @@ extension OAuthErrorResponse: PetrelJSONDecodable {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var errorVal: String?
             var descVal: String?
-            var _field: _Fields?
+            var seen: UInt32 = 0
+            var _field: _Fields = .unknown
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_Fields.self)
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field! {
+                guard _field != .unknown, _petrelClaimFirstField(&seen, bit: _field.rawValue) else {
+                    return
+                }
+                switch _field {
                 case .error:
                     errorVal = try valueDecoder.decode(String.self)
                 case .errorDescription:
@@ -1733,8 +1818,8 @@ extension OAuthErrorResponse: PetrelJSONDecodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension PARResponse: PetrelJSONDecodable {
-    enum _Fields: JSONOptimizedCodingField {
-        case requestURI
+    enum _Fields: UInt32, JSONOptimizedCodingField {
+        case requestURI = 0
         case expiresIn
         case unknown
 
@@ -1763,11 +1848,15 @@ extension PARResponse: PetrelJSONDecodable {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var requestURIVal: String?
             var expiresInVal: Int?
-            var _field: _Fields?
+            var seen: UInt32 = 0
+            var _field: _Fields = .unknown
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_Fields.self)
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field! {
+                guard _field != .unknown, _petrelClaimFirstField(&seen, bit: _field.rawValue) else {
+                    return
+                }
+                switch _field {
                 case .requestURI:
                     requestURIVal = try valueDecoder.decode(String.self)
                 case .expiresIn:
@@ -1786,8 +1875,8 @@ extension PARResponse: PetrelJSONDecodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension TokenResponse: PetrelJSONDecodable {
-    enum _Fields: JSONOptimizedCodingField {
-        case accessToken
+    enum _Fields: UInt32, JSONOptimizedCodingField {
+        case accessToken = 0
         case tokenType
         case expiresIn
         case refreshToken
@@ -1836,11 +1925,15 @@ extension TokenResponse: PetrelJSONDecodable {
             var scopeVal: String?
             var subVal: String?
             var dpopJktVal: String?
-            var _field: _Fields?
+            var seen: UInt32 = 0
+            var _field: _Fields = .unknown
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_Fields.self)
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field! {
+                guard _field != .unknown, _petrelClaimFirstField(&seen, bit: _field.rawValue) else {
+                    return
+                }
+                switch _field {
                 case .accessToken:
                     accessTokenVal = try valueDecoder.decode(String.self)
                 case .tokenType:
@@ -1890,8 +1983,8 @@ extension TokenResponse: PetrelJSONDecodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ProtectedResourceMetadata: PetrelJSONCodable {
-    enum _Fields: JSONOptimizedCodingField {
-        case resource
+    enum _Fields: UInt32, JSONOptimizedCodingField {
+        case resource = 0
         case authorizationServers
         case scopesSupported
         case bearerMethodsSupported
@@ -1932,11 +2025,15 @@ extension ProtectedResourceMetadata: PetrelJSONCodable {
             var scopesSupportedVal: [String]?
             var bearerMethodsSupportedVal: [String]?
             var resourceDocumentationVal: URL?
-            var _field: _Fields?
+            var seen: UInt32 = 0
+            var _field: _Fields = .unknown
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_Fields.self)
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field! {
+                guard _field != .unknown, _petrelClaimFirstField(&seen, bit: _field.rawValue) else {
+                    return
+                }
+                switch _field {
                 case .resource:
                     let raw = try valueDecoder.decode(String.self)
                     guard let url = URL(string: raw) else {
@@ -2004,8 +2101,8 @@ extension ProtectedResourceMetadata: PetrelJSONCodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension AuthorizationServerMetadata: PetrelJSONCodable {
-    enum _Fields: JSONOptimizedCodingField {
-        case issuer
+    enum _Fields: UInt32, JSONOptimizedCodingField {
+        case issuer = 0
         case scopesSupported
         case subjectTypesSupported
         case responseTypesSupported
@@ -2138,11 +2235,15 @@ extension AuthorizationServerMetadata: PetrelJSONCodable {
             var dpopSigningAlgValuesSupportedVal: [String]?
             var clientIdMetadataDocumentSupportedVal: Bool?
             var protectedResourcesVal: [String]?
-            var _field: _Fields?
+            var seen: UInt32 = 0
+            var _field: _Fields = .unknown
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_Fields.self)
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field! {
+                guard _field != .unknown, _petrelClaimFirstField(&seen, bit: _field.rawValue) else {
+                    return
+                }
+                switch _field {
                 case .issuer: issuerVal = try valueDecoder.decode(String.self)
                 case .scopesSupported: scopesSupportedVal = try valueDecoder.decode([String]?.self)
                 case .subjectTypesSupported: subjectTypesSupportedVal = try valueDecoder.decode([String]?.self)

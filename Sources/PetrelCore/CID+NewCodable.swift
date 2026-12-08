@@ -6,7 +6,7 @@ import NewCodable
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ATProtoLink: PetrelJSONCodable {
     @usableFromInline
-    internal enum _NewCodableFields: JSONOptimizedCodingField {
+    enum _NewCodableFields: JSONOptimizedCodingField {
         case dollarLink
         case unknown
 
@@ -30,7 +30,7 @@ extension ATProtoLink: PetrelJSONCodable {
     }
 
     @usableFromInline
-    internal struct _LinkStringVisitor: DecodingStringVisitor {
+    struct _LinkStringVisitor: DecodingStringVisitor {
         @usableFromInline typealias DecodedValue = CID
 
         @inlinable init() {}
@@ -64,14 +64,17 @@ extension ATProtoLink: PetrelJSONCodable {
     ) throws(CodingError.Decoding) -> ATProtoLink {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var parsedCID: CID?
+            var seenDollarLink = false
             var fieldCount = 0
-            var _field: _NewCodableFields?
+            var _field: _NewCodableFields = .unknown
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_NewCodableFields.self)
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 fieldCount += 1
-                switch _field! {
+                switch _field {
                 case .dollarLink:
+                    guard !seenDollarLink else { return }
+                    seenDollarLink = true
                     parsedCID = try valueDecoder.decodeString(_LinkStringVisitor())
                 case .unknown:
                     break
@@ -105,7 +108,7 @@ extension ATProtoLink: PetrelJSONCodable {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension CID: PetrelJSONCodable {
     @usableFromInline
-    internal struct _CIDStringVisitor: DecodingStringVisitor {
+    struct _CIDStringVisitor: DecodingStringVisitor {
         @usableFromInline typealias DecodedValue = CID
 
         @inlinable init() {}
@@ -130,13 +133,15 @@ extension CID: PetrelJSONCodable {
     }
 
     @usableFromInline
-    internal struct _CIDVisitor: JSONDecodingVisitor {
+    struct _CIDVisitor: JSONDecodingVisitor {
         @usableFromInline typealias DecodedValue = CID
 
         @inlinable init() {}
 
         @inlinable
-        var prefersArbitraryPrecisionNumbers: Bool { false }
+        var prefersArbitraryPrecisionNumbers: Bool {
+            false
+        }
 
         @inlinable
         func visit(_ bool: Bool) throws(CodingError.Decoding) -> CID {
@@ -184,12 +189,15 @@ extension CID: PetrelJSONCodable {
         @inlinable
         func visit(decoder: inout some JSONDictionaryDecoder & ~Escapable) throws(CodingError.Decoding) -> CID {
             var parsedCID: CID?
-            var _field: ATProtoLink._NewCodableFields?
+            var seenDollarLink = false
+            var _field: ATProtoLink._NewCodableFields = .unknown
             try decoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(ATProtoLink._NewCodableFields.self)
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field! {
+                switch _field {
                 case .dollarLink:
+                    guard !seenDollarLink else { return }
+                    seenDollarLink = true
                     parsedCID = try valueDecoder.decodeString(_CIDStringVisitor())
                 case .unknown:
                     break
