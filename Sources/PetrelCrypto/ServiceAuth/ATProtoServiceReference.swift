@@ -74,6 +74,12 @@ public struct ATProtoServiceReference: Sendable, Hashable, CustomStringConvertib
         serviceID = parts.fragment
     }
 
+    @_documentation(visibility: internal)
+    public init(_petrelMacroValidatedDID did: String, serviceID: String?) {
+        self.did = did
+        self.serviceID = serviceID
+    }
+
     /// `did#service`, or the bare DID when there is no service identifier.
     /// This is the string to put in `aud` or in the `atproto-proxy` header.
     public var description: String {

@@ -59,6 +59,13 @@ public struct ATProtoScopeSet: Sendable, Equatable, Hashable {
         self.rejected = rejected
     }
 
+    @_documentation(visibility: internal)
+    public init(_petrelMacroValidatedRawScopes rawScopes: Set<String>, grants: [ATProtoScope]) {
+        self.rawScopes = rawScopes
+        self.grants = grants
+        self.rejected = [:]
+    }
+
     /// Parses an OAuth `scope` value — scope tokens separated by SPACE — as
     /// it appears in a token response or an access-token claim.
     ///

@@ -41,6 +41,17 @@ public struct AccountPermission: ScopePermission {
         self.parameters = values
     }
 
+    @_documentation(visibility: internal)
+    public init(
+        _petrelMacroValidatedAttr attr: AccountAttribute,
+        action: [AccountAction],
+        parameters: ScopeParameterValues
+    ) {
+        self.attr = attr
+        self.action = action
+        self.parameters = parameters
+    }
+
     /// Builds the permission from parameters ``schema`` has validated.
     public init(parameters: ScopeParameterValues) throws(ScopeParseError) {
         guard let attrRaw = parameters.single("attr"), let attr = AccountAttribute(bytewise: attrRaw) else {

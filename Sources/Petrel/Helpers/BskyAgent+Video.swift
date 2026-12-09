@@ -2,7 +2,7 @@ import Foundation
 
 public extension BskyAgent {
     /// The Bluesky video service.
-    static let videoServiceURL = URL(staticString: "https://video.bsky.app")
+    static let videoServiceURL = #url("https://video.bsky.app")
 
     /// Uploads a video through the video service and waits until it has been processed.
     ///

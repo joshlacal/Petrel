@@ -1,0 +1,678 @@
+//
+//  ATURISyntax.swift
+//
+//  Byte-level validators and offset parsers for AT-URIs (both public and
+//  permissioned-data space forms) and SpaceRef values, shared between Petrel
+//  runtime types and PetrelMacrosPlugin compile-time literal validators.
+//
+
+import Foundation
+
+public enum ATURISyntax {
+    public enum Grammar: Sendable, Equatable {
+        /// Only the "Restricted AT URI Syntax" of the AT-URI specification:
+        /// `at://AUTHORITY[/COLLECTION[/RKEY]]`.
+        case restricted
+        /// The specification grammar, plus the permissioned-data space grammar
+        /// `at:space/SPACE-DID/SPACE-TYPE/SKEY[/AUTHOR-DID/COLLECTION/RKEY]`.
+        case restrictedOrSpace
+    }
+
+    public static let flagHasCollection: UInt8 = 1 << 0
+    public static let flagHasRecordKey: UInt8 = 1 << 1
+    public static let flagAuthorityIsDID: UInt8 = 1 << 2
+    public static let flagHandleHasUpper: UInt8 = 1 << 3
+
+    public struct ParsedSpaceURI: Sendable, Equatable {
+        public let spaceDID: String
+        public let spaceDIDMethodEnd: UInt16
+        public let spaceDIDSecondColon: Int16
+        public let spaceType: String
+        public let skey: String
+        public let authorDID: String?
+        public let collection: String?
+        public let recordKey: String?
+
+        public init(
+            spaceDID: String,
+            spaceDIDMethodEnd: UInt16,
+            spaceDIDSecondColon: Int16,
+            spaceType: String,
+            skey: String,
+            authorDID: String?,
+            collection: String?,
+            recordKey: String?
+        ) {
+            self.spaceDID = spaceDID
+            self.spaceDIDMethodEnd = spaceDIDMethodEnd
+            self.spaceDIDSecondColon = spaceDIDSecondColon
+            self.spaceType = spaceType
+            self.skey = skey
+            self.authorDID = authorDID
+            self.collection = collection
+            self.recordKey = recordKey
+        }
+    }
+
+    public struct ParsedATURI: Sendable, Equatable {
+        public let slash1: UInt16
+        public let slash2: UInt16
+        public let didMethodEnd: UInt16
+        public let didSecondColon: Int16
+        public let flags: UInt8
+        public let space: ParsedSpaceURI?
+
+        public init(
+            slash1: UInt16,
+            slash2: UInt16,
+            didMethodEnd: UInt16,
+            didSecondColon: Int16,
+            flags: UInt8,
+            space: ParsedSpaceURI?
+        ) {
+            self.slash1 = slash1
+            self.slash2 = slash2
+            self.didMethodEnd = didMethodEnd
+            self.didSecondColon = didSecondColon
+            self.flags = flags
+            self.space = space
+        }
+    }
+
+    public struct ParsedSpaceRef: Sendable, Equatable {
+        public let spaceDID: String
+        public let spaceType: String
+        public let skey: String
+
+        public init(spaceDID: String, spaceType: String, skey: String) {
+            self.spaceDID = spaceDID
+            self.spaceType = spaceType
+            self.skey = skey
+        }
+    }
+
+    public enum SpaceRefFailure: Error, Sendable, Equatable {
+        case invalidFormatOrLength
+        case invalidStructure
+        case invalidDID(value: String, reason: String)
+        case invalidNSID(value: String, reason: String)
+        case invalidRecordKey(value: String, reason: String)
+
+        public var reason: String {
+            switch self {
+            case .invalidFormatOrLength:
+                return "must start with \"at:space/\" and be between 13 and 8192 bytes"
+            case .invalidStructure:
+                return "must have format at:space/{spaceDid}/{spaceType}/{skey}"
+            case let .invalidDID(_, reason):
+                return "space DID is not valid (\(reason))"
+            case let .invalidNSID(_, reason):
+                return "space type is not an NSID (\(reason))"
+            case let .invalidRecordKey(_, reason):
+                return "space key is not a record key (\(reason))"
+            }
+        }
+    }
+
+    @inline(__always)
+    private static func isLegacyAuthorityExcluded(_ byte: UInt8) -> Bool {
+        switch byte {
+        case 0x3F, 0x23, 0x20, 0x09, 0x0A, 0x0B, 0x0C, 0x0D:
+            return true
+        default:
+            return false
+        }
+    }
+
+    public static func fromLegacySpaceURI(_ string: String) -> String? {
+        // Mirrors `^at:\/\/([^/?#\s]+)\/space\/` upstream.
+        withSyntaxSpan(string) { bytes -> String? in
+            let count = bytes.count
+            // Minimum length for "at://x/space/" is 13 bytes.
+            guard count >= 13,
+                  bytes[0] == 0x61, bytes[1] == 0x74, bytes[2] == 0x3A,
+                  bytes[3] == 0x2F, bytes[4] == 0x2F
+            else { return nil }
+
+            var slash = 5
+            while slash < count, bytes[slash] != SyntaxByte.slash {
+                slash += 1
+            }
+            // Bail out immediately unless "/space/" follows a non-empty authority.
+            guard slash > 5,
+                  count - slash >= 7,
+                  bytes[slash + 1] == 0x73,
+                  bytes[slash + 2] == 0x70,
+                  bytes[slash + 3] == 0x61,
+                  bytes[slash + 4] == 0x63,
+                  bytes[slash + 5] == 0x65,
+                  bytes[slash + 6] == 0x2F
+            else { return nil }
+
+            // "?", "#", " " and the ASCII whitespace controls end the authority.
+            for i in 5 ..< slash where isLegacyAuthorityExcluded(bytes[i]) {
+                return nil
+            }
+
+            let authLen = slash - 5
+            let tailStart = slash + 7
+            let tailLen = count - tailStart
+            let outLen = 10 + authLen + tailLen
+            return String(unsafeUninitializedCapacity: outLen) { out in
+                out[0] = 0x61; out[1] = 0x74; out[2] = 0x3A
+                out[3] = 0x73; out[4] = 0x70; out[5] = 0x61; out[6] = 0x63; out[7] = 0x65; out[8] = 0x2F
+                for i in 0 ..< authLen {
+                    out[9 + i] = bytes[5 + i]
+                }
+                out[9 + authLen] = 0x2F
+                for i in 0 ..< tailLen {
+                    out[10 + authLen + i] = bytes[tailStart + i]
+                }
+                return outLen
+            }
+        }
+    }
+
+    public static func parseATURI(
+        _ uriString: String,
+        grammar: Grammar = .restrictedOrSpace,
+        acceptingLegacySpaceForm: Bool = false
+    ) -> Result<ParsedATURI, SyntaxFailure> {
+        withSyntaxSpan(uriString) { bytes in
+            parseATURIBytes(bytes, grammar: grammar, acceptingLegacySpaceForm: acceptingLegacySpaceForm)
+        }
+    }
+
+    public static func parseATURIBytes(
+        _ bytes: Span<UInt8>,
+        grammar: Grammar,
+        acceptingLegacySpaceForm: Bool
+    ) -> Result<ParsedATURI, SyntaxFailure> {
+        let count = bytes.count
+        guard count <= 8192 else { return .failure("longer than 8192 bytes") }
+        guard count >= 5, bytes[0] == 0x61, bytes[1] == 0x74, bytes[2] == 0x3A else {
+            return .failure(grammar == .restricted ? "must start with \"at://\"" : "must start with \"at://\" or \"at:space/\"")
+        }
+
+        if bytes[3] != SyntaxByte.slash || bytes[4] != SyntaxByte.slash {
+            if grammar == .restrictedOrSpace, count >= 9,
+               bytes[3] == 0x73, bytes[4] == 0x70, bytes[5] == 0x61,
+               bytes[6] == 0x63, bytes[7] == 0x65, bytes[8] == 0x2F
+            {
+                return parseSpaceBytes(bytes.extracting(9 ..< count))
+            }
+            return .failure(grammar == .restricted ? "must start with \"at://\"" : "must start with \"at://\" or \"at:space/\"")
+        }
+
+        // Single-pass authority parse starting at byte 5, stopping at '/' or end.
+        guard count > 5, bytes[5] != SyntaxByte.slash else {
+            return .failure("authority is missing")
+        }
+
+        var flags: UInt8 = 0
+        var didMethodEnd: UInt16 = 0
+        var didSecondColon: Int16 = -1
+        var slash1 = 5
+
+        if count >= 9,
+           bytes[5] == 0x64, bytes[6] == 0x69, bytes[7] == 0x64, bytes[8] == SyntaxByte.colon
+        {
+            // Inline DID parse until '/' or end.
+            var pos = 9
+            if count >= 13, bytes[12] == SyntaxByte.colon,
+               SyntaxByte.isLower(bytes[9]), SyntaxByte.isLower(bytes[10]), SyntaxByte.isLower(bytes[11])
+            {
+                pos = 12
+            } else {
+                while pos < count, SyntaxByte.isLower(bytes[pos]) {
+                    pos += 1
+                }
+                guard pos > 9, pos < count, bytes[pos] == SyntaxByte.colon else {
+                    return fallbackLegacySpaceOrAuthorityFailure(bytes, grammar: grammar, acceptingLegacySpaceForm: acceptingLegacySpaceForm)
+                }
+            }
+            let methodEndPos = pos
+            pos += 1
+            let bodyStart = pos
+            guard pos < count, bytes[pos] != SyntaxByte.slash else {
+                return fallbackLegacySpaceOrAuthorityFailure(bytes, grammar: grammar, acceptingLegacySpaceForm: acceptingLegacySpaceForm)
+            }
+
+            // Fast SIMD16 skip for lowercase/digit DID identifiers (did:plc:...).
+            // '/' (0x2F) is outside [a-z0-9], so this never overshoots '/'.
+            if count - pos >= 16 {
+                let advanced = bytes.withUnsafeBufferPointer { buf -> Int in
+                    guard let base = buf.baseAddress else { return pos }
+                    var p = pos
+                    let limit = count - 16
+                    while p <= limit {
+                        if !SyntaxByte.isLowerOrDigit16(SyntaxByte.loadSIMD16(base, at: p)) {
+                            break
+                        }
+                        p += 16
+                    }
+                    return p
+                }
+                pos = advanced
+            }
+
+            var secondColonPos = -1
+            while pos < count {
+                let b = bytes[pos]
+                if b == SyntaxByte.slash {
+                    break
+                }
+                if b == SyntaxByte.colon {
+                    if secondColonPos == -1 { secondColonPos = pos }
+                } else if !SyntaxByte.matchesMask(b, lo: SyntaxByte.didBodyNoColLo, hi: SyntaxByte.didBodyNoColHi) {
+                    return fallbackLegacySpaceOrAuthorityFailure(bytes, grammar: grammar, acceptingLegacySpaceForm: acceptingLegacySpaceForm)
+                }
+                pos += 1
+            }
+
+            let authLen = pos - 5
+            guard authLen <= 2048, pos > bodyStart else {
+                return fallbackLegacySpaceOrAuthorityFailure(bytes, grammar: grammar, acceptingLegacySpaceForm: acceptingLegacySpaceForm)
+            }
+            let lastAuth = bytes[pos - 1]
+            guard lastAuth != SyntaxByte.colon, lastAuth != SyntaxByte.percent else {
+                return fallbackLegacySpaceOrAuthorityFailure(bytes, grammar: grammar, acceptingLegacySpaceForm: acceptingLegacySpaceForm)
+            }
+
+            slash1 = pos
+            flags |= Self.flagAuthorityIsDID
+            didMethodEnd = UInt16(methodEndPos - 5)
+            didSecondColon = secondColonPos == -1 ? -1 : Int16(secondColonPos - 5)
+        } else {
+            // Inline Handle parse until '/' or end.
+            var pos = 5
+            var labelCount = 0
+            var labelStart = 5
+            var lastLabelStart = 5
+            var hasUpper = false
+            while pos < count {
+                let b = bytes[pos]
+                if b == SyntaxByte.slash {
+                    break
+                }
+                if b == SyntaxByte.dot {
+                    let len = pos - labelStart
+                    guard len >= 1, len <= 63,
+                          bytes[labelStart] != SyntaxByte.hyphen, bytes[pos - 1] != SyntaxByte.hyphen
+                    else {
+                        return fallbackLegacySpaceOrAuthorityFailure(bytes, grammar: grammar, acceptingLegacySpaceForm: acceptingLegacySpaceForm)
+                    }
+                    labelCount += 1
+                    lastLabelStart = labelStart
+                    labelStart = pos + 1
+                } else if SyntaxByte.matchesMask(b, lo: SyntaxByte.handleLowLo, hi: SyntaxByte.handleLowHi) {
+                    // fast lowercase/digit/hyphen
+                } else if SyntaxByte.isUpper(b) {
+                    hasUpper = true
+                } else {
+                    return fallbackLegacySpaceOrAuthorityFailure(bytes, grammar: grammar, acceptingLegacySpaceForm: acceptingLegacySpaceForm)
+                }
+                pos += 1
+            }
+            let authLen = pos - 5
+            let finalLen = pos - labelStart
+            guard authLen <= 253,
+                  finalLen >= 1, finalLen <= 63,
+                  bytes[labelStart] != SyntaxByte.hyphen, bytes[pos - 1] != SyntaxByte.hyphen
+            else {
+                return fallbackLegacySpaceOrAuthorityFailure(bytes, grammar: grammar, acceptingLegacySpaceForm: acceptingLegacySpaceForm)
+            }
+            labelCount += 1
+            lastLabelStart = labelStart
+            guard labelCount >= 2, SyntaxByte.isAlpha(bytes[lastLabelStart]) else {
+                return fallbackLegacySpaceOrAuthorityFailure(bytes, grammar: grammar, acceptingLegacySpaceForm: acceptingLegacySpaceForm)
+            }
+            slash1 = pos
+            if hasUpper {
+                flags |= Self.flagHandleHasUpper
+            }
+        }
+
+        if slash1 == count {
+            return .success(ParsedATURI(
+                slash1: UInt16(slash1),
+                slash2: UInt16(count),
+                didMethodEnd: didMethodEnd,
+                didSecondColon: didSecondColon,
+                flags: flags,
+                space: nil
+            ))
+        }
+
+        // Fast legacy space check only when byte after '/' is 's' (0x73).
+        if grammar == .restrictedOrSpace,
+           count - slash1 >= 7,
+           bytes[slash1 + 1] == 0x73,
+           bytes[slash1 + 2] == 0x70,
+           bytes[slash1 + 3] == 0x61,
+           bytes[slash1 + 4] == 0x63,
+           bytes[slash1 + 5] == 0x65,
+           bytes[slash1 + 6] == 0x2F
+        {
+            guard acceptingLegacySpaceForm else {
+                return .failure("a space URI must start with \"at:space/\"")
+            }
+            return parseLegacySpaceBytes(bytes, slash1: slash1)
+        }
+
+        // Single-pass NSID collection parse from `slash1 + 1` until next '/' or end.
+        let colStart = slash1 + 1
+        guard colStart < count, bytes[colStart] != SyntaxByte.slash else {
+            return .failure("trailing slash or empty path segment")
+        }
+
+        var pos = colStart
+        var segmentCount = 0
+        var segmentStart = colStart
+        var lastSegmentStart = colStart
+        var sawHyphenInCurrent = false
+        var nsidFailure: String?
+
+        while pos < count {
+            let b = bytes[pos]
+            if b == SyntaxByte.slash {
+                break
+            }
+            if nsidFailure == nil {
+                if b == SyntaxByte.dot {
+                    let len = pos - segmentStart
+                    if len < 1 {
+                        nsidFailure = "has an empty segment"
+                    } else if len > 63 {
+                        nsidFailure = "has a segment longer than 63 characters"
+                    } else if bytes[segmentStart] == SyntaxByte.hyphen || bytes[pos - 1] == SyntaxByte.hyphen {
+                        nsidFailure = "has a segment that starts or ends with a hyphen"
+                    } else {
+                        segmentCount += 1
+                        lastSegmentStart = segmentStart
+                        segmentStart = pos + 1
+                        sawHyphenInCurrent = false
+                    }
+                } else if SyntaxByte.matchesMask(b, lo: SyntaxByte.nsidCharLo, hi: SyntaxByte.nsidCharHi) {
+                    if b == SyntaxByte.hyphen { sawHyphenInCurrent = true }
+                } else {
+                    nsidFailure = "contains a character outside A-Z a-z 0-9 . -"
+                }
+            }
+            pos += 1
+        }
+
+        let slash2 = pos
+        if slash2 < count {
+            // Validate slash structure on remainder before reporting NSID failure if needed.
+            if slash2 + 1 == count || bytes[slash2 + 1] == SyntaxByte.slash {
+                return .failure("trailing slash or empty path segment")
+            }
+        }
+
+        if nsidFailure == nil {
+            let colLen = slash2 - colStart
+            let finalLen = slash2 - segmentStart
+            if colLen > 317 {
+                nsidFailure = "longer than 317 characters"
+            } else if finalLen < 1 {
+                nsidFailure = "has an empty segment"
+            } else if finalLen > 63 {
+                nsidFailure = "has a segment longer than 63 characters"
+            } else if bytes[segmentStart] == SyntaxByte.hyphen || bytes[slash2 - 1] == SyntaxByte.hyphen {
+                nsidFailure = "has a segment that starts or ends with a hyphen"
+            } else {
+                segmentCount += 1
+                lastSegmentStart = segmentStart
+                if segmentCount < 3 {
+                    nsidFailure = "needs at least three segments"
+                } else if !SyntaxByte.isAlpha(bytes[colStart]) {
+                    nsidFailure = "first segment must start with a letter"
+                } else if !SyntaxByte.isAlpha(bytes[lastSegmentStart]) {
+                    nsidFailure = "name segment must start with a letter"
+                } else if sawHyphenInCurrent {
+                    nsidFailure = "name segment must contain only letters and digits"
+                }
+            }
+        }
+
+        if let reason = nsidFailure {
+            return .failure("collection is not an NSID (\(reason))")
+        }
+        flags |= Self.flagHasCollection
+
+        if slash2 < count {
+            let rkeyStart = slash2 + 1
+            let rkeyLen = count - rkeyStart
+            // Fast SIMD16 path for >=16 byte alphanumeric rkeys (never matches '/').
+            var rkeyPos = rkeyStart
+            if rkeyLen <= 512, rkeyLen >= 16 {
+                let simdOk = bytes.withUnsafeBufferPointer { buf -> Bool in
+                    guard let base = buf.baseAddress else { return false }
+                    var p = rkeyStart
+                    let limit = count - 16
+                    while p <= limit {
+                        if !SyntaxByte.isAlnum16(SyntaxByte.loadSIMD16(base, at: p)) {
+                            return false
+                        }
+                        p += 16
+                    }
+                    if p < count {
+                        return SyntaxByte.isAlnum16(SyntaxByte.loadSIMD16(base, at: limit))
+                    }
+                    return true
+                }
+                if simdOk {
+                    flags |= Self.flagHasRecordKey
+                    return .success(ParsedATURI(
+                        slash1: UInt16(slash1),
+                        slash2: UInt16(slash2),
+                        didMethodEnd: didMethodEnd,
+                        didSecondColon: didSecondColon,
+                        flags: flags,
+                        space: nil
+                    ))
+                }
+            }
+
+            while rkeyPos < count {
+                let b = bytes[rkeyPos]
+                if b == SyntaxByte.slash {
+                    if rkeyPos + 1 == count || bytes[rkeyPos + 1] == SyntaxByte.slash {
+                        return .failure("trailing slash or empty path segment")
+                    }
+                    return .failure("too many path segments")
+                }
+                if !SyntaxByte.matchesMask(b, lo: SyntaxByte.rkeyCharLo, hi: SyntaxByte.rkeyCharHi) {
+                    return .failure("record key is not valid (contains a character outside A-Z a-z 0-9 . - _ : ~)")
+                }
+                rkeyPos += 1
+            }
+            if rkeyLen > 512 {
+                return .failure("record key is not valid (longer than 512 characters)")
+            }
+            if rkeyLen == 1 && bytes[rkeyStart] == SyntaxByte.dot {
+                return .failure("record key is not valid (must not be \".\" or \"..\")")
+            }
+            if rkeyLen == 2 && bytes[rkeyStart] == SyntaxByte.dot && bytes[rkeyStart + 1] == SyntaxByte.dot {
+                return .failure("record key is not valid (must not be \".\" or \"..\")")
+            }
+            flags |= Self.flagHasRecordKey
+        }
+
+        return .success(ParsedATURI(
+            slash1: UInt16(slash1),
+            slash2: UInt16(slash2),
+            didMethodEnd: didMethodEnd,
+            didSecondColon: didSecondColon,
+            flags: flags,
+            space: nil
+        ))
+    }
+
+    @inline(never)
+    private static func fallbackLegacySpaceOrAuthorityFailure(
+        _ bytes: Span<UInt8>,
+        grammar: Grammar,
+        acceptingLegacySpaceForm: Bool
+    ) -> Result<ParsedATURI, SyntaxFailure> {
+        if grammar == .restrictedOrSpace {
+            let count = bytes.count
+            var slash = 5
+            while slash < count, bytes[slash] != SyntaxByte.slash {
+                slash += 1
+            }
+            if slash > 5, count - slash >= 7,
+               bytes[slash + 1] == 0x73, bytes[slash + 2] == 0x70, bytes[slash + 3] == 0x61,
+               bytes[slash + 4] == 0x63, bytes[slash + 5] == 0x65, bytes[slash + 6] == 0x2F
+            {
+                var excluded = false
+                for i in 5 ..< slash where isLegacyAuthorityExcluded(bytes[i]) {
+                    excluded = true
+                    break
+                }
+                if !excluded {
+                    guard acceptingLegacySpaceForm else {
+                        return .failure("a space URI must start with \"at:space/\"")
+                    }
+                    return parseLegacySpaceBytes(bytes, slash1: slash)
+                }
+            }
+        }
+        return .failure("authority is neither a DID nor a handle")
+    }
+
+    private static func parseLegacySpaceBytes(_ bytes: Span<UInt8>, slash1: Int) -> Result<ParsedATURI, SyntaxFailure> {
+        let authSlice = bytes.extracting(5 ..< slash1)
+        let tailStart = slash1 + 7
+        let tailSlice = bytes.extracting(tailStart ..< bytes.count)
+        let body = String(unsafeUninitializedCapacity: authSlice.count + 1 + tailSlice.count) { out in
+            for i in 0 ..< authSlice.count { out[i] = authSlice[i] }
+            out[authSlice.count] = SyntaxByte.slash
+            for i in 0 ..< tailSlice.count { out[authSlice.count + 1 + i] = tailSlice[i] }
+            return authSlice.count + 1 + tailSlice.count
+        }
+        return parseSpace(body)
+    }
+
+    private static func parseSpaceBytes(_ bodyBytes: Span<UInt8>) -> Result<ParsedATURI, SyntaxFailure> {
+        let body = bodyBytes.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
+        return parseSpace(body)
+    }
+
+    /// Validates the part of a space URI after `at:space/`:
+    /// `{spaceDid}/{spaceType}/{skey}[/{authorDid}/{collection}/{rkey}]`. Both the
+    /// space and the author must be DIDs.
+    private static func parseSpace(_ body: String) -> Result<ParsedATURI, SyntaxFailure> {
+        let segments = body.utf8
+            .split(separator: SyntaxByte.slash, omittingEmptySubsequences: false)
+            .map { String(decoding: $0, as: UTF8.self) }
+
+        let authority = segments[0]
+        guard !authority.isEmpty else { return .failure("authority is missing") }
+        guard case let .success(didOffsets) = withSyntaxSpan(authority, ATProtoSyntax.parseDIDOffsets) else {
+            return .failure("the authority of a space URI must be a DID")
+        }
+        let path = Array(segments.dropFirst())
+        guard !path.contains(where: \.isEmpty) else {
+            return .failure("trailing slash or empty path segment")
+        }
+        guard path.count == 2 || path.count == 5 else {
+            return .failure(
+                "a space URI is at:space/{spaceDid}/{type}/{skey}, optionally followed by /{authorDid}/{collection}/{rkey}"
+            )
+        }
+        if let reason = ATProtoSyntax.nsidFailure(path[0]) {
+            return .failure("space type is not an NSID (\(reason))")
+        }
+        if let reason = ATProtoSyntax.recordKeyFailure(path[1]) {
+            return .failure("space key is not a record key (\(reason))")
+        }
+        if path.count == 5 {
+            if let reason = ATProtoSyntax.didFailure(path[2]) {
+                return .failure("record author is not a DID (\(reason))")
+            }
+            if let reason = ATProtoSyntax.nsidFailure(path[3]) {
+                return .failure("collection is not an NSID (\(reason))")
+            }
+            if let reason = ATProtoSyntax.recordKeyFailure(path[4]) {
+                return .failure("record key is not valid (\(reason))")
+            }
+        }
+        return .success(ParsedATURI(
+            slash1: 0,
+            slash2: 0,
+            didMethodEnd: 0,
+            didSecondColon: -1,
+            flags: 0,
+            space: ParsedSpaceURI(
+                spaceDID: authority,
+                spaceDIDMethodEnd: UInt16(didOffsets.methodEnd),
+                spaceDIDSecondColon: Int16(didOffsets.secondColon),
+                spaceType: path[0],
+                skey: path[1],
+                authorDID: path.count == 5 ? path[2] : nil,
+                collection: path.count == 5 ? path[3] : nil,
+                recordKey: path.count == 5 ? path[4] : nil
+            )
+        ))
+    }
+
+    // MARK: SpaceRef
+
+    public static func parseSpaceRef(_ uriString: String) -> Result<ParsedSpaceRef, SpaceRefFailure> {
+        withSyntaxSpan(uriString, parseSpaceRefBytes)
+    }
+
+    public static func parseSpaceRefBytes(_ bytes: Span<UInt8>) -> Result<ParsedSpaceRef, SpaceRefFailure> {
+        let count = bytes.count
+        guard count <= 8192, count >= 13,
+              bytes[0] == 0x61, bytes[1] == 0x74, bytes[2] == 0x3A,
+              bytes[3] == 0x73, bytes[4] == 0x70, bytes[5] == 0x61,
+              bytes[6] == 0x63, bytes[7] == 0x65, bytes[8] == 0x2F
+        else {
+            return .failure(.invalidFormatOrLength)
+        }
+
+        var slash1 = -1
+        var slash2 = -1
+        var idx = 9
+        while idx < count {
+            if bytes[idx] == SyntaxByte.slash {
+                if slash1 == -1 {
+                    slash1 = idx
+                } else if slash2 == -1 {
+                    slash2 = idx
+                } else {
+                    return .failure(.invalidStructure)
+                }
+            }
+            idx += 1
+        }
+        guard slash1 > 9, slash2 > slash1 + 1, slash2 + 1 < count else {
+            return .failure(.invalidStructure)
+        }
+
+        let didSlice = bytes.extracting(9 ..< slash1)
+        let nsidSlice = bytes.extracting((slash1 + 1) ..< slash2)
+        let rkeySlice = bytes.extracting((slash2 + 1) ..< count)
+
+        if let reason = ATProtoSyntax.didFailureBytes(didSlice) {
+            let s = didSlice.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
+            return .failure(.invalidDID(value: s, reason: reason))
+        }
+        if let reason = ATProtoSyntax.nsidFailureBytes(nsidSlice) {
+            let s = nsidSlice.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
+            return .failure(.invalidNSID(value: s, reason: reason))
+        }
+        if let reason = ATProtoSyntax.recordKeyFailureBytes(rkeySlice) {
+            let s = rkeySlice.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
+            return .failure(.invalidRecordKey(value: s, reason: reason))
+        }
+
+        let spaceDID = didSlice.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
+        let spaceType = nsidSlice.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
+        let skey = rkeySlice.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
+        return .success(ParsedSpaceRef(spaceDID: spaceDID, spaceType: spaceType, skey: skey))
+    }
+}

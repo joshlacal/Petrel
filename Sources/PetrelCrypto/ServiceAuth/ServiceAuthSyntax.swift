@@ -6,7 +6,14 @@ import Foundation
 /// target's `DID` and `NSID` types. These checks follow the same
 /// specification text (the "DID Identifier Syntax" and "NSID Syntax"
 /// sections) and are exercised against the official interop syntax vectors.
-enum ServiceAuthSyntax {
+package enum ServiceAuthSyntax {
+    package struct Failure: Error, Equatable, Sendable {
+        package let reason: String
+
+        package init(_ reason: String) {
+            self.reason = reason
+        }
+    }
     /// Longest DID the protocol allows.
     static let maximumDIDBytes = 2048
     /// Longest NSID the protocol allows.
@@ -52,23 +59,32 @@ enum ServiceAuthSyntax {
     /// - `did:web`: a hostname only — no path; a port only on `localhost`.
     /// - `did:key`: a P-256 or K-256 multikey.
     /// - any other method: generic syntax only.
-    static func isDID(_ value: String) -> Bool {
-        guard isGenericDID(value) else { return false }
+    static func didFailureReason(_ value: String) -> String? {
+        guard isGenericDID(value) else { return "service DID is not a valid DID" }
         let parts = value.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false)
-        guard parts.count == 3 else { return false }
+        guard parts.count == 3 else { return "service DID is not a valid DID" }
         let identifier = parts[2]
         switch parts[1] {
         case "plc":
-            return identifier.utf8.count == 24 && identifier.utf8.allSatisfy {
+            let valid = identifier.utf8.count == 24 && identifier.utf8.allSatisfy {
                 ($0 >= 0x61 && $0 <= 0x7A) || ($0 >= 0x32 && $0 <= 0x37)
             }
+            return valid ? nil : "did:plc identifier must be 24 base32 characters (a-z, 2-7)"
         case "web":
             return isWebDIDIdentifier(identifier)
+                ? nil
+                : "did:web identifier must be a lowercase hostname (no path; port allowed only on localhost)"
         case "key":
             return (try? PLCDIDKeyCodec.decode(value)) != nil
+                ? nil
+                : "did:key identifier is not a valid P-256 or secp256k1 multikey"
         default:
-            return true
+            return nil
         }
+    }
+
+    static func isDID(_ value: String) -> Bool {
+        didFailureReason(value) == nil
     }
 
     private static func isWebDIDIdentifier(_ identifier: Substring) -> Bool {
@@ -110,15 +126,36 @@ enum ServiceAuthSyntax {
 
     // MARK: DID with fragment
 
+    /// Splits `did` or `did#fragment`, returning the exact failure reason on invalid input.
+    package static func splitDIDReferenceWithReason(
+        _ value: String
+    ) -> Result<(did: String, fragment: String?), Failure> {
+        let parts = value.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
+        guard let first = parts.first else {
+            return .failure(Failure("service reference is empty"))
+        }
+        let didString = String(first)
+        if let reason = didFailureReason(didString) {
+            return .failure(Failure(reason))
+        }
+        guard parts.count == 2 else { return .success((didString, nil)) }
+        let fragment = String(parts[1])
+        guard isFragment(fragment) else {
+            if fragment.isEmpty {
+                return .failure(Failure("service identifier after \"#\" is empty"))
+            }
+            if fragment.utf8.count > maximumFragmentBytes {
+                return .failure(Failure("service identifier is longer than \(maximumFragmentBytes) bytes"))
+            }
+            return .failure(Failure("service identifier contains a character outside A-Z a-z 0-9 . _ ~ : % -"))
+        }
+        return .success((didString, fragment))
+    }
+
     /// Splits `did` or `did#fragment`. Returns `nil` unless the DID passes
     /// ``isDID(_:)`` and the fragment, if any, passes ``isFragment(_:)``.
     static func splitDIDReference(_ value: String) -> (did: String, fragment: String?)? {
-        let parts = value.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
-        guard let first = parts.first, isDID(String(first)) else { return nil }
-        guard parts.count == 2 else { return (String(first), nil) }
-        let fragment = String(parts[1])
-        guard isFragment(fragment) else { return nil }
-        return (String(first), fragment)
+        try? splitDIDReferenceWithReason(value).get()
     }
 
     /// A DID-document fragment name without its `#`: 1–512 characters of

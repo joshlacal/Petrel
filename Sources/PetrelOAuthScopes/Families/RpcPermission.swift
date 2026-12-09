@@ -102,6 +102,17 @@ public struct RpcPermission: ScopePermission {
         self.parameters = values
     }
 
+    @_documentation(visibility: internal)
+    public init(
+        _petrelMacroValidatedAud aud: AudParam,
+        lxm: [LxmParam],
+        parameters: ScopeParameterValues
+    ) {
+        self.aud = aud
+        self.lxm = lxm
+        self.parameters = parameters
+    }
+
     /// Builds the permission from parameters ``schema`` has validated.
     ///
     /// - Throws: ``ScopeParseError/forbiddenParameterCombination(prefix:detail:)``

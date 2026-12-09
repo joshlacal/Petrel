@@ -139,6 +139,15 @@ public struct BlobPermission: ScopePermission {
         self.parameters = values
     }
 
+    @_documentation(visibility: internal)
+    public init(
+        _petrelMacroValidatedAccept accept: [AcceptPattern],
+        parameters: ScopeParameterValues
+    ) {
+        self.accept = accept
+        self.parameters = parameters
+    }
+
     /// Builds the permission from parameters ``schema`` has validated.
     public init(parameters: ScopeParameterValues) throws(ScopeParseError) {
         let raw = parameters.multiple("accept")

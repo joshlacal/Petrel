@@ -74,6 +74,23 @@ public struct ScopeParameterValues: Sendable, Hashable {
     /// Creates an empty set of values.
     public init() { self.storage = [:] }
 
+    @_documentation(visibility: internal)
+    public init(_petrelMacroEntries entries: [(String, [String], Provenance)]) {
+        var storage: [String: Slot] = [:]
+        storage.reserveCapacity(entries.count)
+        for (key, values, provenance) in entries {
+            storage[key] = Slot(values: values, provenance: provenance)
+        }
+        self.storage = storage
+    }
+
+    package var _petrelMacroEntries: [(key: String, values: [String], provenance: Provenance)] {
+        storage.keys.sorted().compactMap { key in
+            guard let slot = storage[key] else { return nil }
+            return (key: key, values: slot.values, provenance: slot.provenance)
+        }
+    }
+
     /// The first value for `key`, or `nil` when the parameter is absent.
     public func single(_ key: String) -> String? { storage[key]?.values.first }
     /// Every value for `key`; empty when the parameter is absent.

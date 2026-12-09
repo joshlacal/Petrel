@@ -78,6 +78,17 @@ public struct RepoPermission: ScopePermission {
         self.parameters = values
     }
 
+    @_documentation(visibility: internal)
+    public init(
+        _petrelMacroValidatedCollection collection: [CollectionParam],
+        action: [RepoAction],
+        parameters: ScopeParameterValues
+    ) {
+        self.collection = collection
+        self.action = action
+        self.parameters = parameters
+    }
+
     /// Builds the permission from parameters ``schema`` has validated.
     public init(parameters: ScopeParameterValues) throws(ScopeParseError) {
         let collectionRaw = parameters.multiple("collection")

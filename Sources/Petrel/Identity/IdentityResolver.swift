@@ -126,7 +126,7 @@ public actor IdentityResolver: DIDResolving {
     /// The configuration of an ``IdentityResolver``.
     public struct Options: Sendable {
         /// The public PLC directory, `https://plc.directory`.
-        public static let defaultPLCDirectoryURL = URL(staticString: "https://plc.directory")
+        public static let defaultPLCDirectoryURL = #url("https://plc.directory")
 
         /// The PLC directory. Defaults to ``defaultPLCDirectoryURL``.
         public var plcDirectoryURL: URL

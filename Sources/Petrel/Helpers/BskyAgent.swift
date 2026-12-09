@@ -24,10 +24,7 @@ public struct BskyAgent: Sendable {
     ///
     /// It is the default "app labeler": its labels are requested with the
     /// `redact` flag on every helper request, as the official client does.
-    public static let bskyLabelerDID: DID = {
-        // The literal is a syntactically valid DID, so construction cannot fail.
-        try! DID(didString: "did:plc:ar7c4by46qjdydhdevvrndac")
-    }()
+    public static let bskyLabelerDID: DID = #did("did:plc:ar7c4by46qjdydhdevvrndac")
 
     /// The network service every helper request is sent through.
     public let networkService: NetworkService
@@ -205,14 +202,16 @@ public struct ServiceProxy: Sendable, Hashable, CustomStringConvertible {
     }
 
     /// The Bluesky chat service (`did:web:api.bsky.chat#bsky_chat`).
-    public static let bskyChat: ServiceProxy = {
-        ServiceProxy(unchecked: try! DID(didString: "did:web:api.bsky.chat"), serviceID: "bsky_chat")
-    }()
+    public static let bskyChat = ServiceProxy(
+        unchecked: #did("did:web:api.bsky.chat"),
+        serviceID: "bsky_chat"
+    )
 
     /// The Bluesky AppView (`did:web:api.bsky.app#bsky_appview`).
-    public static let bskyAppView: ServiceProxy = {
-        ServiceProxy(unchecked: try! DID(didString: "did:web:api.bsky.app"), serviceID: "bsky_appview")
-    }()
+    public static let bskyAppView = ServiceProxy(
+        unchecked: #did("did:web:api.bsky.app"),
+        serviceID: "bsky_appview"
+    )
 
     /// A chat service other than Bluesky's.
     public static func chat(_ did: DID) -> ServiceProxy {

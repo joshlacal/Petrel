@@ -43,7 +43,7 @@ extension String {
     /// Split on the byte, not on the `Character` `" "`: a space followed by a
     /// combining mark is one `Character` that is not a space, and splitting
     /// on characters would glue the tokens either side of it together.
-    var scopeTokens: [String] {
+    package var scopeTokens: [String] {
         // 0x20 is never part of a multi-byte sequence, so every piece is
         // itself valid UTF-8 and decodes without loss.
         utf8.split(separator: 0x20).map { String(decoding: $0, as: UTF8.self) }

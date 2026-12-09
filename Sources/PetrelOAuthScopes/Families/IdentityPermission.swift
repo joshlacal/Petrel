@@ -27,6 +27,15 @@ public struct IdentityPermission: ScopePermission {
         self.parameters = values
     }
 
+    @_documentation(visibility: internal)
+    public init(
+        _petrelMacroValidatedAttr attr: IdentityAttribute,
+        parameters: ScopeParameterValues
+    ) {
+        self.attr = attr
+        self.parameters = parameters
+    }
+
     /// Builds the permission from parameters ``schema`` has validated.
     public init(parameters: ScopeParameterValues) throws(ScopeParseError) {
         guard let attrRaw = parameters.single("attr"), let attr = IdentityAttribute(bytewise: attrRaw) else {

@@ -29,6 +29,17 @@ public struct IncludeScope: Sendable, Hashable, ScopeFamily {
         self.parameters = values
     }
 
+    @_documentation(visibility: internal)
+    public init(
+        _petrelMacroValidatedNSID nsid: String,
+        aud: AudParam?,
+        parameters: ScopeParameterValues
+    ) {
+        self.nsid = nsid
+        self.aud = aud
+        self.parameters = parameters
+    }
+
     /// Builds the scope from parameters ``schema`` has validated.
     public init(parameters: ScopeParameterValues) throws(ScopeParseError) {
         guard let nsid = parameters.single("nsid") else {

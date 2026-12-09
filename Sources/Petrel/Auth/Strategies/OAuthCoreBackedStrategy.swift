@@ -81,7 +81,7 @@ extension OAuthCoreBackedStrategy {
     /// The hosting provider used when a flow is started with neither an
     /// identifier nor a server.
     static var defaultServerURL: URL {
-        URL(staticString: "https://bsky.social")
+        #url("https://bsky.social")
     }
 
     // MARK: Completing, cancelling, ending

@@ -1,5 +1,6 @@
 // swift-tools-version: 6.4
 
+import CompilerPluginSupport
 import PackageDescription
 
 let package = Package(
@@ -129,6 +130,7 @@ let package = Package(
             url: "https://github.com/joshlacal/swift-serialization-simd.git",
             revision: "d924f136449890f58dc786bb8d3d34b00c251a5a"
         ),
+        .package(url: "https://github.com/swiftlang/swift-syntax", "604.0.0" ..< "605.0.0"),
         // Pinned to 1.5.7: release tag ships Package.swift with the `libzstd` product.
         .package(url: "https://github.com/facebook/zstd.git", .upToNextMinor(from: "1.5.7")),
         // Used only with the OAuthServerNIO and OAuthServerHummingbird traits
@@ -190,11 +192,35 @@ let package = Package(
             ]
         ),
         .target(
+            name: "PetrelSyntaxCore",
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
+        ),
+        .macro(
+            name: "PetrelMacrosPlugin",
+            dependencies: [
+                "PetrelSyntaxCore",
+                "PetrelOAuthScopes",
+                "PetrelCrypto",
+                .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+                .product(name: "SwiftDiagnostics", package: "swift-syntax"),
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
+                .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
+            ],
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
+        ),
+        .target(
             name: "Petrel",
             dependencies: [
                 "PetrelCore",
                 "PetrelCrypto",
+                "PetrelMacrosPlugin",
                 "PetrelOAuthScopes",
+                "PetrelSyntaxCore",
                 "SwiftCBOR",
                 .product(name: "AsyncDNSResolver", package: "swift-async-dns-resolver"),
                 .product(name: "Crypto", package: "swift-crypto"),
@@ -396,6 +422,21 @@ let package = Package(
                     ),
                 ]
             )
+        ),
+        .testTarget(
+            name: "PetrelLiteralMacrosTests",
+            dependencies: [
+                "Petrel",
+                "PetrelCrypto",
+                "PetrelMacrosPlugin",
+                "PetrelOAuthScopes",
+                "PetrelSyntaxCore",
+                .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
+                .product(name: "SwiftSyntaxMacrosTestSupport", package: "swift-syntax"),
+            ],
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
         ),
         .testTarget(
             name: "PetrelTests",

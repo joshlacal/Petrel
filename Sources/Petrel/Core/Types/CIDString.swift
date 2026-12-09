@@ -36,6 +36,11 @@ public struct CIDString: ATProtocolValue, CustomStringConvertible, QueryParamete
         string = cidString
     }
 
+    @_documentation(visibility: internal)
+    public init(_petrelMacroValidated cidString: String) {
+        string = cidString
+    }
+
     /// The text form of a parsed CID.
     public init(_ cid: CID) {
         string = cid.string
