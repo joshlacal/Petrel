@@ -426,7 +426,7 @@ func renderLengthSwitchedFieldLookup(
     unknownCase: String
 ) -> String {
     guard !entries.isEmpty else {
-        return "return .\(unknownCase)"
+        return "return Self.\(unknownCase)"
     }
     let buckets = bucketByUTF8Length(entries)
     var lines: [String] = []
@@ -436,13 +436,411 @@ func renderLengthSwitchedFieldLookup(
         lines.append("case \(bucket.byteLength):")
         lines.append("    switch cmp {")
         for (wireName, caseName) in bucket.entries {
-            lines.append("    case \"\(escapeSwiftString(wireName))\": return .\(caseName)")
+            lines.append("    case \"\(escapeSwiftString(wireName))\": return Self.\(caseName)")
         }
-        lines.append("    default: return .\(unknownCase)")
+        lines.append("    default: return Self.\(unknownCase)")
         lines.append("    }")
     }
     lines.append("default:")
-    lines.append("    return .\(unknownCase)")
+    lines.append("    return Self.\(unknownCase)")
     lines.append("}")
     return lines.joined(separator: "\n")
+}
+
+// MARK: - Wave 2M–5E Packed-UInt64 Key Dispatch & Preformatted Encoding Helpers
+
+/// Returns true iff `key` consists solely of printable ASCII bytes that never require
+/// JSON escaping (`0x20...0x7E`, excluding `"`, `\`, and `/` for `withoutEscapingSlashes` parity).
+func isJSONSafeWireKey(_ key: String) -> Bool {
+    key.utf8.allSatisfy { b in
+        b >= 0x20 && b <= 0x7E && b != 0x22 && b != 0x5C && b != 0x2F
+    }
+}
+
+/// Returns the conformance list for `_NewCodableFields` on JSON structs.
+func fieldEnumConformance(allKeysJSONSafe: Bool) -> String {
+    if allKeysJSONSafe {
+        return "JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable"
+    }
+    return "StaticStringCodingField, RawByteEquivalenceDecodingField, _JSONRawKeyDecodingField, Equatable"
+}
+
+/// Returns true iff `unwrappedType` is a concrete primitive supported directly by
+/// `JSONParserDecoder._trySpecField` and `_decodeField`.
+func isTrySpecPrimitiveType(_ unwrappedType: String) -> Bool {
+    switch unwrappedType {
+    case "String", "Swift.String",
+         "Int", "Swift.Int",
+         "Int64", "Swift.Int64",
+         "Int32", "Swift.Int32",
+         "UInt64", "Swift.UInt64",
+         "UInt32", "Swift.UInt32",
+         "Bool", "Swift.Bool",
+         "Double", "Swift.Double":
+        return true
+    default:
+        return false
+    }
+}
+
+func isTrySpecStringType(_ unwrappedType: String) -> Bool {
+    unwrappedType == "String" || unwrappedType == "Swift.String"
+}
+
+/// Conservative upfront compact buffer reservation hint for `DictionaryEncoder._reserveCompactCapacity`.
+func estimateCompactEncodeCapacity(
+    wireNames: [String],
+    includesDollarType: Bool,
+    typeIdentifierLength: Int
+) -> Int {
+    var total = 4
+    if includesDollarType {
+        total += 12 + typeIdentifierLength
+    }
+    for name in wireNames {
+        total += name.utf8.count + 16
+    }
+    return min(total, 1024)
+}
+
+private func packLE16(_ bytes: ArraySlice<UInt8>) -> UInt16 {
+    let i = bytes.startIndex
+    return UInt16(bytes[i]) | (UInt16(bytes[i + 1]) << 8)
+}
+
+private func packLE24(_ bytes: ArraySlice<UInt8>) -> UInt32 {
+    let i = bytes.startIndex
+    return UInt32(bytes[i]) | (UInt32(bytes[i + 1]) << 8) | (UInt32(bytes[i + 2]) << 16)
+}
+
+private func packLE32(_ bytes: ArraySlice<UInt8>) -> UInt32 {
+    let i = bytes.startIndex
+    return UInt32(bytes[i])
+        | (UInt32(bytes[i + 1]) << 8)
+        | (UInt32(bytes[i + 2]) << 16)
+        | (UInt32(bytes[i + 3]) << 24)
+}
+
+private func packLE5to7(_ bytes: [UInt8]) -> UInt64 {
+    let lo = UInt64(packLE32(bytes[0 ..< 4]))
+    let hi = UInt64(packLE32(bytes[(bytes.count - 4) ..< bytes.count]))
+    return lo | (hi << 32)
+}
+
+private func packLE64(_ bytes: ArraySlice<UInt8>) -> UInt64 {
+    let i = bytes.startIndex
+    var val: UInt64 = 0
+    for shift in 0 ..< 8 {
+        val |= UInt64(bytes[i + shift]) << (shift * 8)
+    }
+    return val
+}
+
+private func hexU8(_ v: UInt8) -> String {
+    let s = String(v, radix: 16, uppercase: true)
+    return "0x" + String(repeating: "0", count: max(0, 2 - s.count)) + s
+}
+
+private func hexU16(_ v: UInt16) -> String {
+    let s = String(v, radix: 16, uppercase: true)
+    return "0x" + String(repeating: "0", count: max(0, 4 - s.count)) + s
+}
+
+private func hexU32(_ v: UInt32) -> String {
+    let s = String(v, radix: 16, uppercase: true)
+    return "0x" + String(repeating: "0", count: max(0, 8 - s.count)) + s
+}
+
+private func hexU64(_ v: UInt64) -> String {
+    let s = String(v, radix: 16, uppercase: true)
+    return "0x" + String(repeating: "0", count: max(0, 16 - s.count)) + s
+}
+
+/// Finds a byte offset within `0..<length` that best partitions a bucket of equal-length >16B strings.
+private func bestDistinguishingOffset(for entries: [(wireName: String, caseName: String)], length: Int) -> Int? {
+    guard entries.count >= 2, length > 0 else { return nil }
+    let byteArrays = entries.map { Array($0.wireName.utf8) }
+    var bestOffset = -1
+    var bestUnique = 1
+    for offset in 0 ..< length {
+        var seen: Set<UInt8> = []
+        for arr in byteArrays {
+            seen.insert(arr[offset])
+        }
+        if seen.count > bestUnique {
+            bestUnique = seen.count
+            bestOffset = offset
+            if bestUnique == entries.count {
+                break
+            }
+        }
+    }
+    return bestOffset >= 0 ? bestOffset : nil
+}
+
+/// Renders the little-endian packed-UInt64 switch body over `(_base: UnsafePointer<UInt8>, _count: Int)`.
+func renderPackedRawByteDispatchBody(
+    entries: [(wireName: String, caseName: String)],
+    returnCase: (String) -> String,
+    onMissStatement: String
+) -> String {
+    guard !entries.isEmpty else {
+        return onMissStatement
+    }
+    let buckets = bucketByUTF8Length(entries)
+    let emptyBucket = buckets.first(where: { $0.byteLength == 0 })
+    let nonEmptyBuckets = buckets.filter { $0.byteLength > 0 }
+
+    var lines: [String] = []
+    if let emptyEntry = emptyBucket?.entries.first {
+        lines.append("if _count == 0 { \(returnCase(emptyEntry.caseName)) }")
+    }
+    if nonEmptyBuckets.isEmpty {
+        lines.append(onMissStatement)
+        return lines.joined(separator: "\n")
+    }
+
+    lines.append("switch _count {")
+    for bucket in nonEmptyBuckets {
+        let length = bucket.byteLength
+        let items = bucket.entries
+        lines.append("case \(length):")
+        switch length {
+        case 1:
+            if items.count == 1 {
+                let b0 = Array(items[0].wireName.utf8)[0]
+                lines.append("    if _base[0] == \(hexU8(b0)) { \(returnCase(items[0].caseName)) }")
+            } else {
+                lines.append("    switch _base[0] {")
+                for e in items {
+                    let b0 = Array(e.wireName.utf8)[0]
+                    lines.append("    case \(hexU8(b0)): \(returnCase(e.caseName))")
+                }
+                lines.append("    default: break")
+                lines.append("    }")
+            }
+        case 2:
+            if items.count == 1 {
+                let k = packLE16(Array(items[0].wireName.utf8)[0 ..< 2])
+                lines.append("    if _NewCodableMacroSupport.loadU16(_base) == \(hexU16(k)) { \(returnCase(items[0].caseName)) }")
+            } else {
+                lines.append("    switch _NewCodableMacroSupport.loadU16(_base) {")
+                for e in items {
+                    let k = packLE16(Array(e.wireName.utf8)[0 ..< 2])
+                    lines.append("    case \(hexU16(k)): \(returnCase(e.caseName))")
+                }
+                lines.append("    default: break")
+                lines.append("    }")
+            }
+        case 3:
+            if items.count == 1 {
+                let k = packLE24(Array(items[0].wireName.utf8)[0 ..< 3])
+                lines.append("    if _NewCodableMacroSupport.loadU24(_base) == \(hexU32(k)) { \(returnCase(items[0].caseName)) }")
+            } else {
+                lines.append("    switch _NewCodableMacroSupport.loadU24(_base) {")
+                for e in items {
+                    let k = packLE24(Array(e.wireName.utf8)[0 ..< 3])
+                    lines.append("    case \(hexU32(k)): \(returnCase(e.caseName))")
+                }
+                lines.append("    default: break")
+                lines.append("    }")
+            }
+        case 4:
+            if items.count == 1 {
+                let k = packLE32(Array(items[0].wireName.utf8)[0 ..< 4])
+                lines.append("    if _NewCodableMacroSupport.loadU32(_base) == \(hexU32(k)) { \(returnCase(items[0].caseName)) }")
+            } else {
+                lines.append("    switch _NewCodableMacroSupport.loadU32(_base) {")
+                for e in items {
+                    let k = packLE32(Array(e.wireName.utf8)[0 ..< 4])
+                    lines.append("    case \(hexU32(k)): \(returnCase(e.caseName))")
+                }
+                lines.append("    default: break")
+                lines.append("    }")
+            }
+        case 5 ... 7:
+            if items.count == 1 {
+                let k = packLE5to7(Array(items[0].wireName.utf8))
+                lines.append("    if _NewCodableMacroSupport.loadPacked5to7(_base, count: \(length)) == \(hexU64(k)) { \(returnCase(items[0].caseName)) }")
+            } else {
+                lines.append("    switch _NewCodableMacroSupport.loadPacked5to7(_base, count: \(length)) {")
+                for e in items {
+                    let k = packLE5to7(Array(e.wireName.utf8))
+                    lines.append("    case \(hexU64(k)): \(returnCase(e.caseName))")
+                }
+                lines.append("    default: break")
+                lines.append("    }")
+            }
+        case 8:
+            if items.count == 1 {
+                let k = packLE64(Array(items[0].wireName.utf8)[0 ..< 8])
+                lines.append("    if _NewCodableMacroSupport.loadU64(_base) == \(hexU64(k)) { \(returnCase(items[0].caseName)) }")
+            } else {
+                lines.append("    switch _NewCodableMacroSupport.loadU64(_base) {")
+                for e in items {
+                    let k = packLE64(Array(e.wireName.utf8)[0 ..< 8])
+                    lines.append("    case \(hexU64(k)): \(returnCase(e.caseName))")
+                }
+                lines.append("    default: break")
+                lines.append("    }")
+            }
+        case 9 ... 16:
+            let tailOffset = length - 8
+            if items.count == 1 {
+                let bytes = Array(items[0].wireName.utf8)
+                let k0 = packLE64(bytes[0 ..< 8])
+                let k1 = packLE64(bytes[tailOffset ..< length])
+                lines.append("    if ((_NewCodableMacroSupport.loadU64(_base) ^ \(hexU64(k0))) | (_NewCodableMacroSupport.loadU64(_base, offset: \(tailOffset)) ^ \(hexU64(k1)))) == 0 { \(returnCase(items[0].caseName)) }")
+            } else {
+                var w0Order: [UInt64] = []
+                var byW0: [UInt64: [(k1: UInt64, caseName: String)]] = [:]
+                for e in items {
+                    let bytes = Array(e.wireName.utf8)
+                    let k0 = packLE64(bytes[0 ..< 8])
+                    let k1 = packLE64(bytes[tailOffset ..< length])
+                    if byW0[k0] == nil { w0Order.append(k0) }
+                    byW0[k0, default: []].append((k1, e.caseName))
+                }
+                lines.append("    switch _NewCodableMacroSupport.loadU64(_base) {")
+                for k0 in w0Order {
+                    let group = byW0[k0]!
+                    lines.append("    case \(hexU64(k0)):")
+                    if group.count == 1 {
+                        lines.append("        if _NewCodableMacroSupport.loadU64(_base, offset: \(tailOffset)) == \(hexU64(group[0].k1)) { \(returnCase(group[0].caseName)) }")
+                    } else {
+                        lines.append("        switch _NewCodableMacroSupport.loadU64(_base, offset: \(tailOffset)) {")
+                        for item in group {
+                            lines.append("        case \(hexU64(item.k1)): \(returnCase(item.caseName))")
+                        }
+                        lines.append("        default: break")
+                        lines.append("        }")
+                    }
+                }
+                lines.append("    default: break")
+                lines.append("    }")
+            }
+        default:
+            if let diffOffset = bestDistinguishingOffset(for: items, length: length) {
+                var bOrder: [UInt8] = []
+                var byByte: [UInt8: [(wireName: String, caseName: String)]] = [:]
+                for e in items {
+                    let b = Array(e.wireName.utf8)[diffOffset]
+                    if byByte[b] == nil { bOrder.append(b) }
+                    byByte[b, default: []].append(e)
+                }
+                lines.append("    switch _base[\(diffOffset)] {")
+                for b in bOrder {
+                    lines.append("    case \(hexU8(b)):")
+                    for e in byByte[b]! {
+                        lines.append("        if _NewCodableMacroSupport.rawBytesEqual(_base, \"\(escapeSwiftString(e.wireName))\", count: \(length)) { \(returnCase(e.caseName)) }")
+                    }
+                }
+                lines.append("    default: break")
+                lines.append("    }")
+            } else {
+                for e in items {
+                    lines.append("    if _NewCodableMacroSupport.rawBytesEqual(_base, \"\(escapeSwiftString(e.wireName))\", count: \(length)) { \(returnCase(e.caseName)) }")
+                }
+            }
+        }
+    }
+    lines.append("default: break")
+    lines.append("}")
+    lines.append(onMissStatement)
+    return lines.joined(separator: "\n")
+}
+
+/// Renders the big-endian fallback raw-byte lookup body over `(_base, _count)`.
+func renderRawBytesFallbackDispatchBody(
+    entries: [(wireName: String, caseName: String)],
+    returnCase: (String) -> String,
+    onMissStatement: String
+) -> String {
+    guard !entries.isEmpty else {
+        return onMissStatement
+    }
+    let buckets = bucketByUTF8Length(entries)
+    let emptyBucket = buckets.first(where: { $0.byteLength == 0 })
+    let nonEmptyBuckets = buckets.filter { $0.byteLength > 0 }
+    var lines: [String] = []
+    if let emptyEntry = emptyBucket?.entries.first {
+        lines.append("if _count == 0 { \(returnCase(emptyEntry.caseName)) }")
+    }
+    if !nonEmptyBuckets.isEmpty {
+        lines.append("switch _count {")
+        for bucket in nonEmptyBuckets {
+            lines.append("case \(bucket.byteLength):")
+            for e in bucket.entries {
+                lines.append("    if _NewCodableMacroSupport.rawBytesEqual(_base, \"\(escapeSwiftString(e.wireName))\", count: \(bucket.byteLength)) { \(returnCase(e.caseName)) }")
+            }
+        }
+        lines.append("default: break")
+        lines.append("}")
+    }
+    lines.append(onMissStatement)
+    return lines.joined(separator: "\n")
+}
+
+/// Generates `_fieldRawBytes(_ _base:count _count:)` for `_JSONRawKeyDecodingField` enums.
+func renderPackedFieldRawBytesMethod(
+    entries: [(wireName: String, caseName: String)],
+    fieldTypeName: String,
+    unknownCase: String
+) -> String {
+    let returnCase: (String) -> String = { "return Self.\($0)" }
+    let onMiss = "return Self.\(unknownCase)"
+    let packedBody = renderPackedRawByteDispatchBody(
+        entries: entries,
+        returnCase: returnCase,
+        onMissStatement: onMiss
+    )
+    let fallbackBody = renderRawBytesFallbackDispatchBody(
+        entries: entries,
+        returnCase: returnCase,
+        onMissStatement: onMiss
+    )
+    return """
+    @inline(never)
+    static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> \(fieldTypeName) {
+        #if _endian(little)
+        \(packedBody)
+        #else
+        \(fallbackBody)
+        #endif
+    }
+    """
+}
+
+/// Generates `visitUTF8Bytes(_ buffer: UTF8Span)` body using packed raw-byte dispatch.
+func renderPackedVisitorLookupBody(
+    entries: [(wireName: String, caseName: String)],
+    returnType: String,
+    onMissExpr: String
+) -> String {
+    guard !entries.isEmpty else {
+        return "return \(onMissExpr)"
+    }
+    let returnCase: (String) -> String = { "return \(returnType).\($0)" }
+    let onMiss = "return \(onMissExpr)"
+    let packedBody = renderPackedRawByteDispatchBody(
+        entries: entries,
+        returnCase: returnCase,
+        onMissStatement: onMiss
+    )
+    let fallbackBody = renderRawBytesFallbackDispatchBody(
+        entries: entries,
+        returnCase: returnCase,
+        onMissStatement: onMiss
+    )
+    return """
+    return buffer.span.withUnsafeBufferPointer { _buf -> \(returnType) in
+        let _count = _buf.count
+        let _base = _buf.baseAddress ?? _NewCodableMacroSupport._emptyPtr
+        #if _endian(little)
+        \(packedBody)
+        #else
+        \(fallbackBody)
+        #endif
+    }
+    """
 }

@@ -131,6 +131,14 @@ extension MacroManualFastJSON: PetrelJSONCodable {
     }
 }
 
+@ATProtoObject(typeIdentifier: "com.example.macros.defs#hygiene")
+public struct MacroHygieneObject {
+    public let none: String
+    @LexiconKey("a/b")
+    public let slashKey: Int
+    public let optTag: String?
+}
+
 // MARK: - Runtime End-to-End Tests
 
 @Suite("Attached Macros End-to-End Runtime Tests")
@@ -694,5 +702,42 @@ struct AttachedMacrosRuntimeTests {
             let fastVal = try #require(try MacroManualFastJSON._petrelFastDecodeJSON(from: fastBytes))
             #expect(fastVal == input)
         }
+    }
+
+    @Test("Speculative wire-order, out-of-order, case none & slash-key hygiene, and keyNotFound parity")
+    func fastPathEdgeCasesAndHygiene() throws {
+        // 1. Hygiene: `none` property and non-JSON-safe slash wire key round-trip identically
+        let hygiene = MacroHygieneObject(none: "ok", slashKey: 42, optTag: "v1")
+        let ncBytes = try PetrelJSON.encode(hygiene)
+        let fBytes = try encodeFoundation(hygiene)
+        #expect(try PetrelJSON.decode(MacroHygieneObject.self, from: ncBytes) == hygiene)
+        #expect(try decodeFoundation(MacroHygieneObject.self, from: ncBytes) == hygiene)
+        #expect(try PetrelJSON.decode(MacroHygieneObject.self, from: fBytes) == hygiene)
+
+        // 2. Out-of-order wire keys + duplicate keys + extra fields
+        let outOfOrder = Data(#"{"optTag":"first","a/b":7,"a/b":99,"none":"yes","none":"no","unknownExtra":true}"#.utf8)
+        let ncOOO = try PetrelJSON.decode(MacroHygieneObject.self, from: outOfOrder)
+        let fOOO = try decodeFoundation(MacroHygieneObject.self, from: outOfOrder)
+        #expect(ncOOO == fOOO)
+        #expect(ncOOO.none == "yes")
+        #expect(ncOOO.slashKey == 7)
+        #expect(ncOOO.optTag == "first")
+        #expect(ncOOO.extraFields["unknownExtra"] == .bool(true))
+
+        // 3. Missing required field throws DecodingError.keyNotFound with exact wire key (bitmask path)
+        let missingSecond = Data(#"{"none":"present"}"#.utf8)
+        do {
+            _ = try PetrelJSON.decode(MacroHygieneObject.self, from: missingSecond)
+            Issue.record("Expected keyNotFound for missing 'a/b'")
+        } catch let DecodingError.keyNotFound(key, _) {
+            #expect(key.stringValue == "a/b")
+        }
+
+        // 4. Union with `$type` last (Mode-2 peekField + _decodeStructFast)
+        let typeLastJSON = Data(#"{"title":"LateType","url":"https://catbird.blue","$type":"com.example.macros.defs#linkCard"}"#.utf8)
+        let ncUnion = try PetrelJSON.decode(MacroOpenEmbed.self, from: typeLastJSON)
+        let fUnion = try decodeFoundation(MacroOpenEmbed.self, from: typeLastJSON)
+        #expect(ncUnion == fUnion)
+        #expect(ncUnion.link?.title == "LateType")
     }
 }

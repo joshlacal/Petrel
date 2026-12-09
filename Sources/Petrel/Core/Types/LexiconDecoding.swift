@@ -726,10 +726,10 @@ public enum _LexiconNewCodableHelpers {
     }
 
     /// Concrete `JSONParserDecoder` lenient/strict optional decode for non-null-accepting types
-    /// (with `extraFields` capture). Skips upfront `decodeNil()` on the common non-null path;
-    /// `null` is handled on the cold failure branch without logging degradation or touching `extraFields`.
+    /// (with `extraFields` capture). Outlined (`@inline(never)`) so each `T` specialization is
+    /// shared across all structs instead of duplicating `tryDecode` state saves at every call site.
     @inlinable
-    @inline(__always)
+    @inline(never)
     public static func decodeOptionalLenientFast<T: JSONDecodable>(
         _ type: T.Type,
         name: StaticString,
@@ -759,10 +759,9 @@ public enum _LexiconNewCodableHelpers {
     }
 
     /// Concrete `JSONParserDecoder` lenient/strict optional decode for non-null-accepting types
-    /// on structs without `extraFields`. Skips upfront `decodeNil()` and consumes malformed values
-    /// via `_skipUnknownValue` on lenient degradation.
+    /// on structs without `extraFields`. Outlined to share one specialization per `T`.
     @inlinable
-    @inline(__always)
+    @inline(never)
     public static func decodeOptionalLenientNoExtraFast<T: JSONDecodable>(
         _ type: T.Type,
         name: StaticString,
@@ -792,7 +791,7 @@ public enum _LexiconNewCodableHelpers {
     /// Concrete `JSONParserDecoder` lenient/strict optional decode for null-accepting types
     /// (`ATProtocolUnknown`, `ATProtoData`) with `extraFields`.
     @inlinable
-    @inline(__always)
+    @inline(never)
     public static func decodeOptionalNullAwareFast<T: JSONDecodable>(
         _ type: T.Type,
         name: StaticString,
@@ -829,7 +828,7 @@ public enum _LexiconNewCodableHelpers {
     /// Concrete `JSONParserDecoder` lenient/strict optional decode for null-accepting types
     /// (`ATProtocolUnknown`, `ATProtoData`) without `extraFields`.
     @inlinable
-    @inline(__always)
+    @inline(never)
     public static func decodeOptionalNullAwareNoExtraFast<T: JSONDecodable>(
         _ type: T.Type,
         name: StaticString,
@@ -864,7 +863,7 @@ public enum _LexiconNewCodableHelpers {
     /// Concrete `JSONParserDecoder` lenient/strict optional decode for `ATProtoNullable<Wrapped>`
     /// with `extraFields`.
     @inlinable
-    @inline(__always)
+    @inline(never)
     public static func decodeOptionalTriStateFast<T: JSONDecodable>(
         _ type: T.Type,
         name: StaticString,
@@ -894,7 +893,7 @@ public enum _LexiconNewCodableHelpers {
     /// Concrete `JSONParserDecoder` lenient/strict optional decode for `ATProtoNullable<Wrapped>`
     /// without `extraFields`.
     @inlinable
-    @inline(__always)
+    @inline(never)
     public static func decodeOptionalTriStateNoExtraFast<T: JSONDecodable>(
         _ type: T.Type,
         name: StaticString,
@@ -1004,5 +1003,64 @@ public enum _LexiconNewCodableHelpers {
             )
             return nil
         }
+    }
+
+    /// Combined speculative key-match + lenient optional decode + cursor advance (with `extraFields`).
+    /// Keeps every optional speculative arm in generated/macro decoders to a single call instruction.
+    @inlinable
+    @inline(never)
+    public static func trySpecOptionalLenientFast<T: JSONDecodable>(
+        _ keyWithQuotesColon: StaticString,
+        _ type: T.Type,
+        name: StaticString,
+        into out: inout T?,
+        from decoder: inout JSONParserDecoder,
+        cursor: inout _JSONStructCursor,
+        strict: Bool,
+        rejectingNull: Bool,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) -> Bool {
+        guard decoder._tryMatchSpecKey(keyWithQuotesColon, cursor: cursor) else {
+            return false
+        }
+        out = try decodeOptionalLenientFast(
+            type,
+            name: name,
+            from: &decoder,
+            cursor: &cursor,
+            strict: strict,
+            rejectingNull: rejectingNull,
+            extraFields: &extraFields
+        )
+        cursor.hasMore = try decoder._advanceObjectField(&cursor)
+        return true
+    }
+
+    /// Combined speculative key-match + lenient optional decode + cursor advance (without `extraFields`).
+    @inlinable
+    @inline(never)
+    public static func trySpecOptionalLenientNoExtraFast<T: JSONDecodable>(
+        _ keyWithQuotesColon: StaticString,
+        _ type: T.Type,
+        name: StaticString,
+        into out: inout T?,
+        from decoder: inout JSONParserDecoder,
+        cursor: inout _JSONStructCursor,
+        strict: Bool,
+        rejectingNull: Bool
+    ) throws(CodingError.Decoding) -> Bool {
+        guard decoder._tryMatchSpecKey(keyWithQuotesColon, cursor: cursor) else {
+            return false
+        }
+        out = try decodeOptionalLenientNoExtraFast(
+            type,
+            name: name,
+            from: &decoder,
+            cursor: &cursor,
+            strict: strict,
+            rejectingNull: rejectingNull
+        )
+        cursor.hasMore = try decoder._advanceObjectField(&cursor)
+        return true
     }
 }

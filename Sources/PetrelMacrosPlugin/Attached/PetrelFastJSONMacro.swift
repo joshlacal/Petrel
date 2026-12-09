@@ -308,40 +308,7 @@ public struct PetrelWireCodableMacro: MemberMacro, ExtensionMacro {
             )
         }
 
-        // 1. _NewCodableFields with length-switched UTF8SpanComparator
-        let fieldCases = properties.map { "case \($0.caseName)" } + ["case _petrelUnknown"]
-        let staticStringCases = properties.map {
-            "case .\($0.caseName): \"\(escapeSwiftString($0.wireName))\""
-        } + ["case ._petrelUnknown: \"$petrelUnknownField\""]
-        let lookupEntries = properties.map { (wireName: $0.wireName, caseName: $0.caseName) }
-        let lookupBody = renderLengthSwitchedFieldLookup(
-            entries: lookupEntries,
-            unknownCase: "_petrelUnknown"
-        )
-
-        decls.append(
-            DeclSyntax(
-                """
-                @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-                private enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
-                    \(raw: fieldCases.joined(separator: "\n    "))
-
-                    @_transparent
-                    var staticString: StaticString {
-                        switch self {
-                        \(raw: staticStringCases.joined(separator: "\n        "))
-                        }
-                    }
-
-                    static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                        \(raw: lookupBody)
-                    }
-                }
-                """
-            )
-        )
-
-        // 2. decode(from:) with first-key-wins bitmask and URL / [URL] support via _PetrelWireValueCoding
+        // 1. _NewCodableFields with packed-UInt64 _JSONRawKeyDecodingField dispatch
         var setupLines: [String] = properties.map { prop in
             "var _nc_\(prop.identBare): \(prop.typeInfo.unwrappedType)?"
         }
@@ -356,11 +323,48 @@ public struct PetrelWireCodableMacro: MemberMacro, ExtensionMacro {
         } else if totalBits > 0 {
             setupLines.append("var _ncSeen: UInt32 = 0")
         }
-        setupLines.append("var _field: _NewCodableFields = ._petrelUnknown")
 
+        let fieldCases = properties.map { "case \($0.caseName)" } + ["case _petrelUnknown"]
+        let staticStringCases = properties.map {
+            "case .\($0.caseName): \"\(escapeSwiftString($0.wireName))\""
+        } + ["case ._petrelUnknown: \"$petrelUnknownField\""]
+        let allKeysJSONSafe = properties.allSatisfy { isJSONSafeWireKey($0.wireName) }
+        let fieldConformance = fieldEnumConformance(allKeysJSONSafe: allKeysJSONSafe)
+        let lookupEntries = properties.map { (wireName: $0.wireName, caseName: $0.caseName) }
+        let fieldRawBytesMethod = renderPackedFieldRawBytesMethod(
+            entries: lookupEntries,
+            fieldTypeName: "_NewCodableFields",
+            unknownCase: "_petrelUnknown"
+        )
+
+        decls.append(
+            DeclSyntax(
+                """
+                @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+                private enum _NewCodableFields: \(raw: fieldConformance) {
+                    \(raw: fieldCases.joined(separator: "\n    "))
+
+                    struct _ColdState {
+                        \(raw: setupLines.joined(separator: "\n        "))
+                    }
+
+                    @_transparent
+                    var staticString: StaticString {
+                        switch self {
+                        \(raw: staticStringCases.joined(separator: "\n        "))
+                        }
+                    }
+
+                    \(raw: fieldRawBytesMethod)
+                }
+                """
+            )
+        )
+
+        // 2a. Cold generic decode(from:) using _decodeStructCold + @_optimize(size) helper
         var decodeCases: [String] = []
         for (idx, prop) in properties.enumerated() {
-            let sVar = totalBits > 64 ? "_ncSeen\(idx / 64)" : "_ncSeen"
+            let sVar = totalBits > 64 ? "_s._ncSeen\(idx / 64)" : "_s._ncSeen"
             let sBit = idx % 64
             let decodeType = prop.typeInfo.isOptional
                 ? "\(prop.typeInfo.unwrappedType)?"
@@ -370,7 +374,7 @@ public struct PetrelWireCodableMacro: MemberMacro, ExtensionMacro {
                 case .\(prop.caseName):
                     if (\(sVar) & (1 << \(sBit))) != 0 { return }
                     \(sVar) |= 1 << \(sBit)
-                    _nc_\(prop.identBare) = try _PetrelWireValueCoding.decode(\(decodeType).self, from: &valueDecoder)
+                    _s._nc_\(prop.identBare) = try _PetrelWireValueCoding.decode(\(decodeType).self, from: &valueDecoder)
                 """
             )
         }
@@ -386,57 +390,284 @@ public struct PetrelWireCodableMacro: MemberMacro, ExtensionMacro {
             let escapedWire = escapeSwiftString(prop.wireName)
             requiredGuards.append(
                 """
-                guard let _nc_\(prop.identBare) else {
-                    throw CodingError.keyNotFound("\(escapedWire)", at: structDecoder.codingPath)
+                guard let _nc_\(prop.identBare) = _s._nc_\(prop.identBare) else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("\(escapedWire)", at: decoder.codingPath)
                 }
                 """
             )
         }
 
-        let initArgs = properties.map { "\($0.ident): _nc_\($0.identBare)" }.joined(separator: ", ")
-        let constructExpr = properties.isEmpty ? "Self()" : "Self(\(initArgs))"
+        let coldInitArgs = properties.map { prop in
+            prop.typeInfo.isOptional
+                ? "\(prop.ident): _s._nc_\(prop.identBare)"
+                : "\(prop.ident): _nc_\(prop.identBare)"
+        }.joined(separator: ", ")
+        let constructExpr = properties.isEmpty ? "Self()" : "Self(\(coldInitArgs))"
         let valParam = properties.isEmpty ? "_" : "valueDecoder"
 
         decls.append(
             DeclSyntax(
                 """
                 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+                @inline(never)
+                @_optimize(size)
                 \(raw: access)static func decode(
                     from decoder: inout some JSONDecoderProtocol & ~Escapable
                 ) throws(CodingError.Decoding) -> Self {
-                    try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                        \(raw: setupLines.joined(separator: "\n        "))
-                        try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                            _field = try fieldDecoder.decode(_NewCodableFields.self)
-                        } andValue: { \(raw: valParam) throws(CodingError.Decoding) in
-                            switch _field {
-                            \(raw: decodeCases.joined(separator: "\n            "))
-                            }
+                    @inline(never)
+                    @_optimize(size)
+                    func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                        _ _s: inout _NewCodableFields._ColdState,
+                        _ _field: _NewCodableFields,
+                        _ \(raw: valParam): inout VD
+                    ) throws(CodingError.Decoding) {
+                        switch _field {
+                        \(raw: decodeCases.joined(separator: "\n        "))
                         }
-                        \(raw: requiredGuards.joined(separator: "\n        "))
-                        return \(raw: constructExpr)
+                    }
+                    var _s = _NewCodableFields._ColdState()
+                    try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                        try _decodeColdValue(&_s, _field, &valueDecoder)
+                    }
+                    \(raw: requiredGuards.joined(separator: "\n    "))
+                    return \(raw: constructExpr)
+                }
+                """
+            )
+        )
+
+        // 2b. Hot concrete JSONParserDecoder decode(from:) with _decodeStructFast + speculative wire-order
+        var specLines: [String] = []
+        if !properties.isEmpty && properties.count <= 24 {
+            for (idx, prop) in properties.enumerated() {
+                if !isJSONSafeWireKey(prop.wireName) {
+                    specLines.append("break spec")
+                    break
+                }
+                let escapedWire = escapeSwiftString(prop.wireName)
+                let sVar = totalBits > 64 ? "_ncSeen\(idx / 64)" : "_ncSeen"
+                let sBit = idx % 64
+                if !prop.typeInfo.isOptional {
+                    if isTrySpecPrimitiveType(prop.typeInfo.unwrappedType) {
+                        specLines.append(
+                            """
+                            if try _d._trySpecField("\\"\(escapedWire)\\":", into: &_nc_\(prop.identBare), cursor: &_c) {
+                                \(sVar) |= 1 << \(sBit)
+                            } else {
+                                break spec
+                            }
+                            """
+                        )
+                    } else {
+                        specLines.append(
+                            """
+                            if _d._tryMatchSpecKey("\\"\(escapedWire)\\":", cursor: _c) {
+                                \(sVar) |= 1 << \(sBit)
+                                _nc_\(prop.identBare) = try _PetrelWireValueCoding.decode(\(prop.typeInfo.unwrappedType).self, from: &_d)
+                                _c.hasMore = try _d._advanceObjectField(&_c)
+                            } else {
+                                break spec
+                            }
+                            """
+                        )
+                    }
+                } else if isTrySpecStringType(prop.typeInfo.unwrappedType) {
+                    specLines.append(
+                        """
+                        if try _d._trySpecOptionalField("\\"\(escapedWire)\\":", into: &_nc_\(prop.identBare), cursor: &_c) {
+                            \(sVar) |= 1 << \(sBit)
+                            if !_c.hasMore { break spec }
+                        }
+                        """
+                    )
+                } else {
+                    specLines.append(
+                        """
+                        if _d._tryMatchSpecKey("\\"\(escapedWire)\\":", cursor: _c) {
+                            \(sVar) |= 1 << \(sBit)
+                            _nc_\(prop.identBare) = try _PetrelWireValueCoding.decode(\(prop.typeInfo.unwrappedType)?.self, from: &_d)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        """
+                    )
+                }
+            }
+        }
+
+        var fastSwitchCases: [String] = []
+        for (idx, prop) in properties.enumerated() {
+            let sVar = totalBits > 64 ? "_ncSeen\(idx / 64)" : "_ncSeen"
+            let sBit = idx % 64
+            let fastDecodeStmt: String
+            if !prop.typeInfo.isOptional && isTrySpecPrimitiveType(prop.typeInfo.unwrappedType) {
+                fastDecodeStmt = "try _d._decodeField(into: &_nc_\(prop.identBare))"
+            } else if prop.typeInfo.isOptional && isTrySpecStringType(prop.typeInfo.unwrappedType) {
+                fastDecodeStmt = "try _d._decodeOptionalField(into: &_nc_\(prop.identBare))"
+            } else {
+                let decodeType = prop.typeInfo.isOptional
+                    ? "\(prop.typeInfo.unwrappedType)?"
+                    : prop.typeInfo.unwrappedType
+                fastDecodeStmt = "_nc_\(prop.identBare) = try _PetrelWireValueCoding.decode(\(decodeType).self, from: &_d)"
+            }
+            fastSwitchCases.append(
+                """
+                case .\(prop.caseName):
+                    if (\(sVar) & (1 << \(sBit))) != 0 {
+                        try _d._skipUnknownValue(&_c)
+                    } else {
+                        \(sVar) |= 1 << \(sBit)
+                        \(fastDecodeStmt)
+                    }
+                """
+            )
+        }
+        fastSwitchCases.append(
+            """
+            case ._petrelUnknown:
+                try _d._skipUnknownValue(&_c)
+            """
+        )
+
+        let requiredIndexed = properties.enumerated().filter { !$0.element.typeInfo.isOptional }
+        let useBitmaskCheck = totalBits <= 64
+            && requiredIndexed.count >= 2
+            && requiredIndexed.allSatisfy { !$0.element.wireName.contains("\0") }
+
+        var fastRequiredChecks: [String] = []
+        if useBitmaskCheck {
+            var mask: UInt64 = 0
+            for (idx, _) in requiredIndexed {
+                mask |= UInt64(1) << UInt64(idx)
+            }
+            let maxIdx = requiredIndexed.last!.offset
+            var tableSlots: [String] = []
+            for i in 0 ... maxIdx {
+                if !properties[i].typeInfo.isOptional {
+                    tableSlots.append(escapeSwiftString(properties[i].wireName))
+                } else {
+                    tableSlots.append("")
+                }
+            }
+            let maskHex = "0x" + String(mask, radix: 16, uppercase: true)
+            let nulTable = tableSlots.joined(separator: "\\0")
+            fastRequiredChecks.append(
+                """
+                if _slowPath((_ncSeen & \(maskHex)) != \(maskHex)) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (\(maskHex) & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "\(nulTable)",
+                        at: _d.codingPath
+                    )
+                }
+                """
+            )
+        } else {
+            for (_, prop) in requiredIndexed {
+                let escapedWire = escapeSwiftString(prop.wireName)
+                fastRequiredChecks.append(
+                    """
+                    guard let _nc_\(prop.identBare) else {
+                        try _LexiconNewCodableHelpers.throwMissingRequiredField("\(escapedWire)", at: _d.codingPath)
+                    }
+                    """
+                )
+            }
+        }
+
+        let fastInitArgs = properties.map { prop in
+            if useBitmaskCheck && !prop.typeInfo.isOptional {
+                return "\(prop.ident): _nc_\(prop.identBare).unsafelyUnwrapped"
+            }
+            return "\(prop.ident): _nc_\(prop.identBare)"
+        }.joined(separator: ", ")
+        let fastConstructExpr = properties.isEmpty ? "Self()" : "Self(\(fastInitArgs))"
+        let specBlock = specLines.isEmpty
+            ? ""
+            : """
+            if _c.hasMore {
+                spec: do {
+                    \(specLines.joined(separator: "\n            "))
+                }
+            }
+            """
+
+        decls.append(
+            DeclSyntax(
+                """
+                @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+                \(raw: access)static func decode(
+                    from decoder: inout JSONParserDecoder
+                ) throws(CodingError.Decoding) -> Self {
+                    try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                        \(raw: setupLines.joined(separator: "\n        "))
+                        \(raw: specBlock)
+                        while _c.hasMore {
+                            switch try _d._readFieldKey(_NewCodableFields.self) {
+                            \(raw: fastSwitchCases.joined(separator: "\n            "))
+                            }
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                        }
+                        \(raw: fastRequiredChecks.joined(separator: "\n        "))
+                        return \(raw: fastConstructExpr)
                     }
                 }
                 """
             )
         )
 
-        // 3. encode(to:) when !decodableOnly
+        // 3. encode(to:) when !decodableOnly with _reserveCompactCapacity + _encodePreformatted
         if !config.decodableOnly {
             var encodeLines: [String] = []
+            if !properties.isEmpty {
+                let reserveEstimate = estimateCompactEncodeCapacity(
+                    wireNames: properties.map(\.wireName),
+                    includesDollarType: false,
+                    typeIdentifierLength: 0
+                )
+                encodeLines.append("d._reserveCompactCapacity(\(reserveEstimate))")
+            }
+            var emittedGuaranteed = false
+            var hadPrecedingOptional = false
             for prop in properties {
+                let wireSafe = isJSONSafeWireKey(prop.wireName)
+                let escapedWire = escapeSwiftString(prop.wireName)
+                let canPreformatFirst = wireSafe && !emittedGuaranteed && !hadPrecedingOptional && !prop.typeInfo.isOptional
+                let canPreformatSubsequent = wireSafe && emittedGuaranteed
                 if prop.typeInfo.isOptional {
-                    encodeLines.append(
-                        """
-                        if let value = self.\(prop.ident) {
-                            try d.encode(field: _NewCodableFields.\(prop.caseName), value: _PetrelWireValueCoding.encodableValue(value))
-                        }
-                        """
-                    )
+                    if canPreformatSubsequent {
+                        encodeLines.append(
+                            """
+                            if let value = self.\(prop.ident) {
+                                try d._encodePreformatted(",\\"\(escapedWire)\\":", value: _PetrelWireValueCoding.encodableValue(value))
+                            }
+                            """
+                        )
+                    } else {
+                        encodeLines.append(
+                            """
+                            if let value = self.\(prop.ident) {
+                                try d.encode(field: _NewCodableFields.\(prop.caseName), value: _PetrelWireValueCoding.encodableValue(value))
+                            }
+                            """
+                        )
+                    }
+                    hadPrecedingOptional = true
                 } else {
-                    encodeLines.append(
-                        "try d.encode(field: _NewCodableFields.\(prop.caseName), value: _PetrelWireValueCoding.encodableValue(self.\(prop.ident)))"
-                    )
+                    if canPreformatFirst {
+                        encodeLines.append(
+                            "try d._encodePreformatted(\"\\\"\(escapedWire)\\\":\", value: _PetrelWireValueCoding.encodableValue(self.\(prop.ident)))"
+                        )
+                    } else if canPreformatSubsequent {
+                        encodeLines.append(
+                            "try d._encodePreformatted(\",\\\"\(escapedWire)\\\":\", value: _PetrelWireValueCoding.encodableValue(self.\(prop.ident)))"
+                        )
+                    } else {
+                        encodeLines.append(
+                            "try d.encode(field: _NewCodableFields.\(prop.caseName), value: _PetrelWireValueCoding.encodableValue(self.\(prop.ident)))"
+                        )
+                    }
+                    emittedGuaranteed = true
                 }
             }
             let dictParam = encodeLines.isEmpty ? "_" : "d"

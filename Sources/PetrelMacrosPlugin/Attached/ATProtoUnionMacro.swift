@@ -321,6 +321,7 @@ public struct ATProtoUnionMacro: MemberMacro, ExtensionMacro {
         decls.append(buildNewCodableTypeTag(parsed: parsed))
         decls.append(buildNewCodableTypeTagVisitor(parsed: parsed))
         decls.append(buildNewCodableDecode(parsed: parsed, enumName: enumName, access: access))
+        decls.append(buildNewCodableConcreteDecode(parsed: parsed, enumName: enumName, access: access))
         decls.append(buildNewCodableEncode(parsed: parsed, access: access))
 
         // 6. Hashable, Equatable, ATProtocolValue.isEqual(to:)
@@ -444,6 +445,7 @@ public struct ATProtoUnionMacro: MemberMacro, ExtensionMacro {
 
         return DeclSyntax(
             """
+            @_optimize(size)
             \(raw: access)init(from decoder: Decoder) throws {
                 let container = try decoder.container(keyedBy: LexiconCodingKey.self)
                 let typeValue = try container.decode(String.self, forKey: "$type")
@@ -477,6 +479,7 @@ public struct ATProtoUnionMacro: MemberMacro, ExtensionMacro {
 
         return DeclSyntax(
             """
+            @_optimize(size)
             \(raw: access)func encode(to encoder: Encoder) throws {
                 switch self {
                 \(raw: cases.joined(separator: "\n    "))
@@ -505,24 +508,14 @@ public struct ATProtoUnionMacro: MemberMacro, ExtensionMacro {
 
     private static func buildNewCodableTypeTagVisitor(parsed: ParsedUnion) -> DeclSyntax {
         let entries = parsed.variants.map { (wireName: $0.typeIdentifier, caseName: $0.tagCaseName) }
-        let buckets = bucketByUTF8Length(entries)
-        let unknownReturn = parsed.closed ? "._petrelUnknown(String(copying: buffer))" : "._petrelUnknown"
-
-        var bodyLines: [String] = []
-        bodyLines.append("let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)")
-        bodyLines.append("switch buffer.count {")
-        for bucket in buckets {
-            bodyLines.append("case \(bucket.byteLength):")
-            bodyLines.append("    switch cmp {")
-            for (wireName, caseName) in bucket.entries {
-                bodyLines.append("    case \"\(escapeSwiftString(wireName))\": return .\(caseName)")
-            }
-            bodyLines.append("    default: return \(unknownReturn)")
-            bodyLines.append("    }")
-        }
-        bodyLines.append("default:")
-        bodyLines.append("    return \(unknownReturn)")
-        bodyLines.append("}")
+        let unknownExpr = parsed.closed
+            ? "_NewCodableTypeTag._petrelUnknown(String(copying: buffer))"
+            : "_NewCodableTypeTag._petrelUnknown"
+        let body = renderPackedVisitorLookupBody(
+            entries: entries,
+            returnType: "_NewCodableTypeTag",
+            onMissExpr: unknownExpr
+        )
 
         return DeclSyntax(
             """
@@ -532,7 +525,7 @@ public struct ATProtoUnionMacro: MemberMacro, ExtensionMacro {
                 init() {}
 
                 func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                    \(raw: bodyLines.joined(separator: "\n        "))
+                    \(raw: body)
                 }
             }
             """
@@ -577,8 +570,67 @@ public struct ATProtoUnionMacro: MemberMacro, ExtensionMacro {
         return DeclSyntax(
             """
             @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            @_optimize(size)
             \(raw: access)static func decode(
                 from decoder: inout some JSONDecoderProtocol & ~Escapable
+            ) throws(CodingError.Decoding) -> Self {
+                try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                    guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                        try d.decodeString(_NewCodableTypeTagVisitor())
+                    }) else {
+                        throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "\(raw: escapeSwiftString(enumName)): missing '$type'")
+                    }
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        switch tag {
+                        \(raw: cases.joined(separator: "\n            "))
+                        }
+                    }
+                }
+            }
+            """
+        )
+    }
+
+    private static func buildNewCodableConcreteDecode(
+        parsed: ParsedUnion,
+        enumName: String,
+        access: String
+    ) -> DeclSyntax {
+        var cases: [String] = []
+        for variant in parsed.variants {
+            cases.append(
+                """
+                case .\(variant.tagCaseName):
+                    return .\(variant.caseIdent)(
+                        try _LexiconUnionNewCoding.decodeMember(\(variant.payloadType).self, from: &d)
+                    )
+                """
+            )
+        }
+        if parsed.closed {
+            cases.append(
+                """
+                case let ._petrelUnknown(typeValue):
+                    throw CodingError.dataCorrupted(
+                        at: d.codingPath,
+                        debugDescription: "'\\(typeValue)' is not a member of this closed union"
+                    )
+                """
+            )
+        } else {
+            cases.append(
+                """
+                case ._petrelUnknown:
+                    return .unexpected(try d.decode(ATProtocolUnknown.self))
+                """
+            )
+        }
+
+        return DeclSyntax(
+            """
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            \(raw: access)static func decode(
+                from decoder: inout JSONParserDecoder
             ) throws(CodingError.Decoding) -> Self {
                 try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                     guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
