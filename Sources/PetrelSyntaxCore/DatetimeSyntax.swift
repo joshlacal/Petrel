@@ -674,14 +674,30 @@ public enum DatetimeSyntax {
         // Keep well inside Int64 so the arithmetic below cannot overflow.
         guard milliseconds.isFinite, abs(milliseconds) < 8.0e18 else { return nil }
         let total = Int64(milliseconds)
-        let seconds = floorDivide(total, 1000)
-        let millisecond = Int(total - seconds * 1000)
-        let days = floorDivide(seconds, 86400)
-        let secondOfDay = Int(seconds - days * 86400)
+        let millisecond: Int
+        let days: Int64
+        let secondOfDay: Int
+        if total >= 0 {
+            let uTotal = UInt64(bitPattern: total)
+            let uSec = uTotal / 1000
+            millisecond = Int(uTotal &- uSec &* 1000)
+            let uDays = uSec / 86400
+            secondOfDay = Int(uSec &- uDays &* 86400)
+            days = Int64(bitPattern: uDays)
+        } else {
+            let seconds = floorDivide(total, 1000)
+            millisecond = Int(total &- seconds &* 1000)
+            days = floorDivide(seconds, 86400)
+            secondOfDay = Int(seconds &- days &* 86400)
+        }
         let civil = civilFromDays(days)
+        let hour = secondOfDay / 3600
+        let rem = secondOfDay &- hour &* 3600
+        let minute = rem / 60
+        let second = rem &- minute &* 60
         return Fields(
             year: civil.year, month: civil.month, day: civil.day,
-            hour: secondOfDay / 3600, minute: (secondOfDay % 3600) / 60, second: secondOfDay % 60,
+            hour: hour, minute: minute, second: second,
             millisecond: millisecond
         )
     }
@@ -689,10 +705,9 @@ public enum DatetimeSyntax {
     @inline(__always)
     @inlinable
     internal static func writeTwoDigits(_ value: Int, to dst: UnsafeMutablePointer<UInt8>, at offset: Int) {
-        let table = twoDigitTable.utf8Start
-        let idx = value &* 2
-        dst[offset] = table[idx]
-        dst[offset &+ 1] = table[idx &+ 1]
+        let pair = UnsafeRawPointer(twoDigitTable.utf8Start)
+            .loadUnaligned(fromByteOffset: value &* 2, as: UInt16.self)
+        UnsafeMutableRawPointer(dst).storeBytes(of: pair, toByteOffset: offset, as: UInt16.self)
     }
 
     @inline(__always)

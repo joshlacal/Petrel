@@ -19,6 +19,7 @@ public enum LanguageTagSyntax {
         public let privateUse: String?
         public let isGrandfathered: Bool
 
+        @inlinable
         public init(
             rawValue: String,
             language: String? = nil,
@@ -47,6 +48,7 @@ public enum LanguageTagSyntax {
         /// Why a well-formed tag is still rejected by the strict level, if it is.
         public let strictFailure: String?
 
+        @inlinable
         public init(components: ParsedComponents, strictFailure: String?) {
             self.components = components
             self.strictFailure = strictFailure
@@ -425,7 +427,320 @@ public enum LanguageTagSyntax {
         return sawAlpha ? .alpha : .digit
     }
 
+    @inline(__always)
+    @usableFromInline
+    internal static func _sliceString(_ bytes: Span<UInt8>, _ start: Int, _ len: Int) -> String {
+        bytes.extracting(start ..< (start &+ len)).withUnsafeBufferPointer {
+            String(decoding: $0, as: UTF8.self)
+        }
+    }
+
+    @inlinable
     public static func parse(_ string: String) -> Result<Parsed, SyntaxFailure> {
+        withSyntaxSpan(string) { bytes in
+            let count = bytes.count
+            guard count >= 2 else {
+                return _parseGeneralRFC5646(string, bytes)
+            }
+
+            // Fast path 1: single primary language subtag (2..8 ASCII letters, no hyphens), e.g. "en", "ja", "eng".
+            if count <= 8 {
+                var allAlpha = true
+                var allLower = true
+                for i in 0 ..< count {
+                    let b = bytes[i]
+                    if SyntaxByte.isLower(b) {
+                        continue
+                    } else if SyntaxByte.isUpper(b) {
+                        allLower = false
+                    } else {
+                        allAlpha = false
+                        break
+                    }
+                }
+                if allAlpha {
+                    let strictErr: String? = (count <= 3 && allLower)
+                        ? nil
+                        : "primary language subtag must be two or three lowercase letters"
+                    return .success(Parsed(
+                        components: ParsedComponents(rawValue: string, language: string),
+                        strictFailure: strictErr
+                    ))
+                }
+            }
+
+            // Fast path 2: common 2-subtag tags like "en-US", "pt-BR", "zh-Hans", "es-419".
+            if count >= 5 && count <= 8 && (bytes[2] == 0x2D || bytes[3] == 0x2D) {
+                let hyphenIdx = bytes[2] == 0x2D ? 2 : 3
+                let restStart = hyphenIdx &+ 1
+                let restLen = count &- restStart
+                if restLen == 2 || restLen == 3 || restLen == 4 {
+                    var primaryAlpha = true
+                    var primaryLower = true
+                    for i in 0 ..< hyphenIdx {
+                        let b = bytes[i]
+                        if SyntaxByte.isLower(b) {
+                            continue
+                        } else if SyntaxByte.isUpper(b) {
+                            primaryLower = false
+                        } else {
+                            primaryAlpha = false
+                            break
+                        }
+                    }
+                    if primaryAlpha {
+                        let strictErr: String? = primaryLower
+                            ? nil
+                            : "primary language subtag must be two or three lowercase letters"
+                        if restLen == 2 {
+                            if SyntaxByte.isAlpha(bytes[restStart]) && SyntaxByte.isAlpha(bytes[restStart &+ 1]) {
+                                return .success(Parsed(
+                                    components: ParsedComponents(
+                                        rawValue: string,
+                                        language: _sliceString(bytes, 0, hyphenIdx),
+                                        region: _sliceString(bytes, restStart, 2)
+                                    ),
+                                    strictFailure: strictErr
+                                ))
+                            }
+                        } else if restLen == 4 {
+                            if SyntaxByte.isAlpha(bytes[restStart])
+                                && SyntaxByte.isAlpha(bytes[restStart &+ 1])
+                                && SyntaxByte.isAlpha(bytes[restStart &+ 2])
+                                && SyntaxByte.isAlpha(bytes[restStart &+ 3])
+                            {
+                                return .success(Parsed(
+                                    components: ParsedComponents(
+                                        rawValue: string,
+                                        language: _sliceString(bytes, 0, hyphenIdx),
+                                        script: _sliceString(bytes, restStart, 4)
+                                    ),
+                                    strictFailure: strictErr
+                                ))
+                            }
+                        } else {
+                            // restLen == 3: 3-digit region ("es-419") or 3-alpha extlang (excluding grandfathered no-bok/no-nyn/zh-min)
+                            let b0 = bytes[restStart], b1 = bytes[restStart &+ 1], b2 = bytes[restStart &+ 2]
+                            if SyntaxByte.isDigit(b0) && SyntaxByte.isDigit(b1) && SyntaxByte.isDigit(b2) {
+                                return .success(Parsed(
+                                    components: ParsedComponents(
+                                        rawValue: string,
+                                        language: _sliceString(bytes, 0, hyphenIdx),
+                                        region: _sliceString(bytes, restStart, 3)
+                                    ),
+                                    strictFailure: strictErr
+                                ))
+                            }
+                        }
+                    }
+                }
+            }
+
+            return _parseGeneralRFC5646(string, bytes)
+        }
+    }
+
+    @usableFromInline
+    @inline(never)
+    internal static func _parseGeneralRFC5646(_ string: String, _ bytes: Span<UInt8>) -> Result<Parsed, SyntaxFailure> {
+        let count = bytes.count
+        guard count > 0 else {
+            return .failure("must contain only ASCII letters, digits and hyphens")
+        }
+        if count > 65535 {
+            return _parseSlowFallback(string)
+        }
+
+        // Single-pass validation & subtag extraction into a fixed 32-slot stack buffer.
+        // Packed UInt32: bits 16..31 = start, bits 8..15 = len, bits 0..7 = kind (0=alpha, 1=digit, 2=mixed).
+        return withUnsafeTemporaryAllocation(of: UInt32.self, capacity: 32) { subtags in
+            var sIdx = 0
+            var segStart = 0
+            var sawAlpha = false
+            var sawDigit = false
+            var badSubtagLen = false
+
+            for i in 0 ... count {
+                if i == count || bytes[i] == 0x2D {
+                    let len = i &- segStart
+                    if len < 1 || len > 8 {
+                        badSubtagLen = true
+                    } else if sIdx == 32 {
+                        return _parseSlowFallback(string)
+                    } else {
+                        let kind: UInt32 = (sawAlpha && sawDigit) ? 2 : (sawAlpha ? 0 : 1)
+                        subtags[sIdx] = (UInt32(segStart) &<< 16) | (UInt32(len) &<< 8) | kind
+                        sIdx &+= 1
+                    }
+                    segStart = i &+ 1
+                    sawAlpha = false
+                    sawDigit = false
+                } else {
+                    let b = bytes[i]
+                    if SyntaxByte.isAlpha(b) {
+                        sawAlpha = true
+                    } else if SyntaxByte.isDigit(b) {
+                        sawDigit = true
+                    } else {
+                        return .failure("must contain only ASCII letters, digits and hyphens")
+                    }
+                }
+            }
+
+            if badSubtagLen {
+                return .failure("every subtag must be 1 to 8 letters or digits")
+            }
+
+            if isGrandfatheredBytes(bytes) {
+                return .success(Parsed(
+                    components: ParsedComponents(rawValue: string, isGrandfathered: true),
+                    strictFailure: nil
+                ))
+            }
+
+            @inline(__always)
+            func subStart(_ n: Int) -> Int { Int(subtags[n] &>> 16) }
+            @inline(__always)
+            func subLen(_ n: Int) -> Int { Int((subtags[n] &>> 8) & 0xFF) }
+            @inline(__always)
+            func subKind(_ n: Int) -> UInt32 { subtags[n] & 0xFF }
+            @inline(__always)
+            func isX(_ n: Int) -> Bool {
+                let st = subStart(n)
+                return subLen(n) == 1 && (bytes[st] == 0x78 || bytes[st] == 0x58)
+            }
+
+            // privateuse = "x" 1*("-" (1*8alphanum))
+            if isX(0) {
+                guard sIdx >= 2 else {
+                    return .failure("private-use prefix \"x\" must be followed by a subtag")
+                }
+                return .success(Parsed(
+                    components: ParsedComponents(rawValue: string, privateUse: string),
+                    strictFailure: nil
+                ))
+            }
+
+            // langtag = language ["-" script] ["-" region] *("-" variant) *("-" extension) ["-" privateuse]
+            let pStart = subStart(0)
+            let pLen = subLen(0)
+            guard subKind(0) == 0 && pLen >= 2 else {
+                return .failure("primary language subtag must be 2 to 8 letters")
+            }
+
+            var pos = 1
+            var extendedLanguages: [String] = []
+            if pLen <= 3 {
+                while extendedLanguages.count < 3 && pos < sIdx && subKind(pos) == 0 && subLen(pos) == 3 {
+                    extendedLanguages.append(_sliceString(bytes, subStart(pos), 3))
+                    pos &+= 1
+                }
+            }
+
+            var script: String?
+            if pos < sIdx && subKind(pos) == 0 && subLen(pos) == 4 {
+                script = _sliceString(bytes, subStart(pos), 4)
+                pos &+= 1
+            }
+
+            var region: String?
+            if pos < sIdx && ((subKind(pos) == 0 && subLen(pos) == 2) || (subKind(pos) == 1 && subLen(pos) == 3)) {
+                region = _sliceString(bytes, subStart(pos), subLen(pos))
+                pos &+= 1
+            }
+
+            var variants: [String] = []
+            let variantStartPos = pos
+            var repeatedVariant = false
+            while pos < sIdx {
+                let st = subStart(pos)
+                let ln = subLen(pos)
+                guard (ln >= 5 && ln <= 8) || (ln == 4 && SyntaxByte.isDigit(bytes[st])) else { break }
+                if !repeatedVariant {
+                    for prev in variantStartPos ..< pos {
+                        if equalCaseInsensitive(bytes, subStart(prev), subLen(prev), st, ln) {
+                            repeatedVariant = true
+                            break
+                        }
+                    }
+                }
+                variants.append(_sliceString(bytes, st, ln))
+                pos &+= 1
+            }
+
+            var extensions: [String] = []
+            var seenSingletons: UInt64 = 0
+            var repeatedSingleton = false
+            while pos < sIdx && subLen(pos) == 1 && !isX(pos) {
+                let singletonStart = subStart(pos)
+                let singletonByte = bytes[singletonStart]
+                var end = pos &+ 1
+                while end < sIdx && subLen(end) >= 2 {
+                    end &+= 1
+                }
+                guard end > pos &+ 1 else {
+                    let singletonStr = _sliceString(bytes, singletonStart, 1)
+                    return .failure("extension singleton \"\(singletonStr)\" must be followed by a subtag of 2 to 8 characters")
+                }
+                let lastIdx = end &- 1
+                let extEnd = subStart(lastIdx) &+ subLen(lastIdx)
+                extensions.append(_sliceString(bytes, singletonStart, extEnd &- singletonStart))
+                let bit = singletonBit(singletonByte)
+                if (seenSingletons & bit) != 0 {
+                    repeatedSingleton = true
+                }
+                seenSingletons |= bit
+                pos = end
+            }
+
+            var privateUse: String?
+            if pos < sIdx && isX(pos) {
+                guard pos &+ 1 < sIdx else {
+                    return .failure("private-use prefix \"x\" must be followed by a subtag")
+                }
+                let privStart = subStart(pos)
+                privateUse = _sliceString(bytes, privStart, count &- privStart)
+                pos = sIdx
+            }
+
+            guard pos == sIdx else {
+                let bad = _sliceString(bytes, subStart(pos), subLen(pos))
+                return .failure("subtag \"\(bad)\" is not valid at this position")
+            }
+
+            var primaryAllLower = true
+            for i in pStart ..< (pStart &+ pLen) where !SyntaxByte.isLower(bytes[i]) {
+                primaryAllLower = false
+                break
+            }
+
+            let strictFailure: String?
+            if pLen < 2 || pLen > 3 || !primaryAllLower {
+                strictFailure = "primary language subtag must be two or three lowercase letters"
+            } else if repeatedVariant {
+                strictFailure = "a variant subtag is repeated"
+            } else if repeatedSingleton {
+                strictFailure = "an extension singleton is repeated"
+            } else {
+                strictFailure = nil
+            }
+
+            let components = ParsedComponents(
+                rawValue: string,
+                language: _sliceString(bytes, pStart, pLen),
+                extendedLanguages: extendedLanguages,
+                script: script,
+                region: region,
+                variants: variants,
+                extensions: extensions,
+                privateUse: privateUse
+            )
+            return .success(Parsed(components: components, strictFailure: strictFailure))
+        }
+    }
+
+    @inline(never)
+    private static func _parseSlowFallback(_ string: String) -> Result<Parsed, SyntaxFailure> {
         // Every subtag is ASCII, so anything else (including a trailing line
         // terminator) fails here before the grammar is consulted.
         guard !string.isEmpty, string.utf8.allSatisfy({ SyntaxByte.isAlphanumeric($0) || $0 == SyntaxByte.hyphen })

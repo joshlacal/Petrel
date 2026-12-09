@@ -2004,6 +2004,37 @@ public struct NSID: ATProtocolValue, CustomStringConvertible, QueryParameterConv
         try self.init(nsidString: nsidString)
     }
 
+    @inline(__always)
+    private static func internedAuthority(_ slice: Span<UInt8>) -> String? {
+        switch slice.count {
+        case 16:
+            if matchesNSIDLiteral(slice, "com.atproto.repo") { return "com.atproto.repo" }
+            if matchesNSIDLiteral(slice, "com.atproto.sync") { return "com.atproto.sync" }
+        case 17:
+            if matchesNSIDLiteral(slice, "app.bsky.richtext") { return "app.bsky.richtext" }
+            if matchesNSIDLiteral(slice, "com.atproto.label") { return "com.atproto.label" }
+        case 18:
+            if matchesNSIDLiteral(slice, "com.atproto.server") { return "com.atproto.server" }
+        case 20:
+            if matchesNSIDLiteral(slice, "com.atproto.identity") { return "com.atproto.identity" }
+        case 21:
+            if matchesNSIDLiteral(slice, "app.bsky.notification") { return "app.bsky.notification" }
+        default:
+            break
+        }
+        return nil
+    }
+
+    @inline(__always)
+    private static func matchesNSIDLiteral(_ slice: Span<UInt8>, _ literal: StaticString) -> Bool {
+        guard slice.count == literal.utf8CodeUnitCount else { return false }
+        let ptr = literal.utf8Start
+        for i in 0 ..< slice.count where slice[i] != ptr[i] {
+            return false
+        }
+        return true
+    }
+
     /// Parses an NSID, throwing ``ATProtocolError/invalidNSID(_:)`` with the
     /// reason if the syntax is not valid.
     public init(nsidString: String) throws {
@@ -2012,7 +2043,8 @@ public struct NSID: ATProtocolValue, CustomStringConvertible, QueryParameterConv
             case let .failure(failure):
                 throw Self._invalidNSIDError(nsidString, failure.reason)
             case let .success(lastDot):
-                let auth = bytes.extracting(0 ..< lastDot).withUnsafeBufferPointer {
+                let authSlice = bytes.extracting(0 ..< lastDot)
+                let auth = Self.internedAuthority(authSlice) ?? authSlice.withUnsafeBufferPointer {
                     String(decoding: $0, as: UTF8.self)
                 }
                 let nm = bytes.extracting((lastDot + 1) ..< bytes.count).withUnsafeBufferPointer {

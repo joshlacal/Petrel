@@ -820,63 +820,111 @@ public enum ATURISyntax {
     @inline(never)
     internal static func parseLegacySpaceBytes(_ bytes: Span<UInt8>, slash1: Int) -> Result<ParsedATURI, SyntaxFailure> {
         let authSlice = bytes.extracting(5 ..< slash1)
-        let tailStart = slash1 &+ 7
-        let tailSlice = bytes.extracting(tailStart ..< bytes.count)
-        let body = String(unsafeUninitializedCapacity: authSlice.count &+ 1 &+ tailSlice.count) { out in
-            for i in 0 ..< authSlice.count { out[i] = authSlice[i] }
-            out[authSlice.count] = 0x2F
-            for i in 0 ..< tailSlice.count { out[authSlice.count &+ 1 &+ i] = tailSlice[i] }
-            return authSlice.count &+ 1 &+ tailSlice.count
-        }
-        return parseSpace(body)
+        let tailSlice = bytes.extracting((slash1 &+ 7) ..< bytes.count)
+        return _parseSpaceAuthAndTail(authSlice: authSlice, tail: tailSlice)
     }
 
     @usableFromInline
     @inline(never)
     internal static func parseSpaceBytes(_ bodyBytes: Span<UInt8>) -> Result<ParsedATURI, SyntaxFailure> {
-        let body = bodyBytes.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
-        return parseSpace(body)
-    }
-
-    /// Validates the part of a space URI after `at:space/`:
-    /// `{spaceDid}/{spaceType}/{skey}[/{authorDid}/{collection}/{rkey}]`. Both the
-    /// space and the author must be DIDs.
-    private static func parseSpace(_ body: String) -> Result<ParsedATURI, SyntaxFailure> {
-        let segments = body.utf8
-            .split(separator: SyntaxByte.slash, omittingEmptySubsequences: false)
-            .map { String(decoding: $0, as: UTF8.self) }
-
-        let authority = segments[0]
-        guard !authority.isEmpty else { return .failure("authority is missing") }
-        guard case let .success(didOffsets) = withSyntaxSpan(authority, ATProtoSyntax.parseDIDOffsets) else {
-            return .failure("the authority of a space URI must be a DID")
-        }
-        let path = Array(segments.dropFirst())
-        guard !path.contains(where: \.isEmpty) else {
-            return .failure("trailing slash or empty path segment")
-        }
-        guard path.count == 2 || path.count == 5 else {
+        let count = bodyBytes.count
+        guard count > 0 else { return .failure("authority is missing") }
+        let s1 = findSlash(bodyBytes, from: 0)
+        guard s1 > 0 else { return .failure("authority is missing") }
+        let authSlice = bodyBytes.extracting(0 ..< s1)
+        if s1 == count {
+            // No '/' after authority: validate DID first, then fail path count check.
+            guard case .success = ATProtoSyntax.parseDIDOffsets(authSlice) else {
+                return .failure("the authority of a space URI must be a DID")
+            }
             return .failure(
                 "a space URI is at:space/{spaceDid}/{type}/{skey}, optionally followed by /{authorDid}/{collection}/{rkey}"
             )
         }
-        if let reason = ATProtoSyntax.nsidFailure(path[0]) {
+        return _parseSpaceAuthAndTail(authSlice: authSlice, tail: bodyBytes.extracting((s1 &+ 1) ..< count))
+    }
+
+    /// Zero-copy `Span<UInt8>` parser for space URI parts:
+    /// `authSlice` = `{spaceDid}`, `tail` = `{spaceType}/{skey}[/{authorDid}/{collection}/{rkey}]`.
+    private static func _parseSpaceAuthAndTail(
+        authSlice: Span<UInt8>,
+        tail: Span<UInt8>
+    ) -> Result<ParsedATURI, SyntaxFailure> {
+        guard authSlice.count > 0 else { return .failure("authority is missing") }
+        guard case let .success(didOffsets) = ATProtoSyntax.parseDIDOffsets(authSlice) else {
+            return .failure("the authority of a space URI must be a DID")
+        }
+
+        let tailCount = tail.count
+        // Extract up to 5 path segment boundaries in a single pass, rejecting empty segments
+        // before checking segment count to preserve exact diagnostic ordering.
+        var p0Start = 0; var p0End = 0
+        var p1Start = 0; var p1End = 0
+        var p2Start = 0; var p2End = 0
+        var p3Start = 0; var p3End = 0
+        var p4Start = 0; var p4End = 0
+        var pathCount = 0
+        var segStart = 0
+
+        while true {
+            let slash = findSlash(tail, from: segStart)
+            if slash == segStart {
+                return .failure("trailing slash or empty path segment")
+            }
+            switch pathCount {
+            case 0: p0Start = segStart; p0End = slash
+            case 1: p1Start = segStart; p1End = slash
+            case 2: p2Start = segStart; p2End = slash
+            case 3: p3Start = segStart; p3End = slash
+            case 4: p4Start = segStart; p4End = slash
+            default: break
+            }
+            pathCount &+= 1
+            if slash == tailCount {
+                break
+            }
+            segStart = slash &+ 1
+        }
+
+        guard pathCount == 2 || pathCount == 5 else {
+            return .failure(
+                "a space URI is at:space/{spaceDid}/{type}/{skey}, optionally followed by /{authorDid}/{collection}/{rkey}"
+            )
+        }
+
+        let typeSlice = tail.extracting(p0Start ..< p0End)
+        let skeySlice = tail.extracting(p1Start ..< p1End)
+        if let reason = ATProtoSyntax.nsidFailureBytes(typeSlice) {
             return .failure("space type is not an NSID (\(reason))")
         }
-        if let reason = ATProtoSyntax.recordKeyFailure(path[1]) {
+        if let reason = ATProtoSyntax.recordKeyFailureBytes(skeySlice) {
             return .failure("space key is not a record key (\(reason))")
         }
-        if path.count == 5 {
-            if let reason = ATProtoSyntax.didFailure(path[2]) {
+
+        var authorDIDStr: String?
+        var collectionStr: String?
+        var recordKeyStr: String?
+        if pathCount == 5 {
+            let authorSlice = tail.extracting(p2Start ..< p2End)
+            let colSlice = tail.extracting(p3Start ..< p3End)
+            let rkeySlice = tail.extracting(p4Start ..< p4End)
+            if let reason = ATProtoSyntax.didFailureBytes(authorSlice) {
                 return .failure("record author is not a DID (\(reason))")
             }
-            if let reason = ATProtoSyntax.nsidFailure(path[3]) {
+            if let reason = ATProtoSyntax.nsidFailureBytes(colSlice) {
                 return .failure("collection is not an NSID (\(reason))")
             }
-            if let reason = ATProtoSyntax.recordKeyFailure(path[4]) {
+            if let reason = ATProtoSyntax.recordKeyFailureBytes(rkeySlice) {
                 return .failure("record key is not valid (\(reason))")
             }
+            authorDIDStr = authorSlice.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
+            collectionStr = colSlice.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
+            recordKeyStr = rkeySlice.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
         }
+
+        let spaceDIDStr = authSlice.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
+        let spaceTypeStr = typeSlice.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
+        let skeyStr = skeySlice.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
         return .success(ParsedATURI(
             slash1: 0,
             slash2: 0,
@@ -884,14 +932,14 @@ public enum ATURISyntax {
             didSecondColon: -1,
             flags: 0,
             space: ParsedSpaceURI(
-                spaceDID: authority,
+                spaceDID: spaceDIDStr,
                 spaceDIDMethodEnd: UInt16(didOffsets.methodEnd),
                 spaceDIDSecondColon: Int16(didOffsets.secondColon),
-                spaceType: path[0],
-                skey: path[1],
-                authorDID: path.count == 5 ? path[2] : nil,
-                collection: path.count == 5 ? path[3] : nil,
-                recordKey: path.count == 5 ? path[4] : nil
+                spaceType: spaceTypeStr,
+                skey: skeyStr,
+                authorDID: authorDIDStr,
+                collection: collectionStr,
+                recordKey: recordKeyStr
             )
         ))
     }

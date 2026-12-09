@@ -73,9 +73,7 @@ public struct LanguageTag: Hashable, Sendable, CustomStringConvertible {
         switch LanguageTagSyntax.parse(string) {
         case let .success(parsed):
             if let reason = parsed.strictFailure {
-                throw ATProtocolError.invalidLanguage(
-                    "Invalid language tag \(syntaxExcerpt(string)): \(reason)"
-                )
+                throw Self._invalidLanguageError(string, reason)
             }
             let c = parsed.components
             self.init(
@@ -90,10 +88,13 @@ public struct LanguageTag: Hashable, Sendable, CustomStringConvertible {
                 isGrandfathered: c.isGrandfathered
             )
         case let .failure(failure):
-            throw ATProtocolError.invalidLanguage(
-                "Invalid language tag \(syntaxExcerpt(string)): \(failure.reason)"
-            )
+            throw Self._invalidLanguageError(string, failure.reason)
         }
+    }
+
+    @inline(never)
+    private static func _invalidLanguageError(_ string: String, _ reason: String) -> ATProtocolError {
+        .invalidLanguage("Invalid language tag \(syntaxExcerpt(string)): \(reason)")
     }
 
     @_documentation(visibility: internal)
