@@ -1162,7 +1162,7 @@ private final class CancelGate: @unchecked Sendable {
     }
 }
 
-final class MockPLCHTTPURLProtocol: URLProtocol, @unchecked Sendable {
+final class MockPLCHTTPURLProtocol: URLProtocol {
     typealias Handler = @Sendable (URLRequest) async throws -> (HTTPURLResponse, Data)
     typealias StreamHandler = @Sendable (URLRequest) throws -> (HTTPURLResponse, AsyncStream<Data>)
 

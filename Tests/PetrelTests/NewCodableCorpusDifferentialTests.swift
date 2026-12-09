@@ -62,6 +62,23 @@ struct NewCodableCorpusDifferentialTests {
         return try Data(contentsOf: url)
     }
 
+    /// Every `.json` file in the recorded corpus directory.
+    ///
+    /// `Bundle.urls(forResourcesWithExtension:subdirectory:)` returns `[NSURL]` on Linux, so this
+    /// finds the directory through the manifest and lists it with `FileManager`.
+    private static func recordedJSONFileURLs() throws -> [URL] {
+        guard let manifestURL = Bundle.module.url(
+            forResource: "manifest",
+            withExtension: "json",
+            subdirectory: "Vectors/bsky-recorded"
+        ) else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return try FileManager.default
+            .contentsOfDirectory(at: manifestURL.deletingLastPathComponent(), includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "json" }
+    }
+
     // MARK: Synthetic Fixtures (auth-gated / 403 unauthenticated endpoints)
 
     private static let did = "did:plc:z72i7hdynmk6r22z27h6tvur"
@@ -385,9 +402,7 @@ struct NewCodableCorpusDifferentialTests {
         #expect(manifest.fixtures.count == Self.recordedFixtureNames.count)
         #expect(Set(manifest.fixtures.map(\.name)) == Self.recordedFixtureNames)
 
-        let bundledJSONURLs = try #require(
-            Bundle.module.urls(forResourcesWithExtension: "json", subdirectory: "Vectors/bsky-recorded")
-        )
+        let bundledJSONURLs = try Self.recordedJSONFileURLs()
         let bundledNames = Set(bundledJSONURLs.map { $0.deletingPathExtension().lastPathComponent })
         #expect(
             bundledNames == Self.recordedFixtureNames.union(["manifest"]),
@@ -608,9 +623,7 @@ struct NewCodableCorpusDifferentialTests {
 
     @Test("recorded corpus contains zero !no-unauthenticated opt-outs, credentials, JWTs, private tokens, or unverified DIDs")
     func recordedCorpusPrivacyAndCredentialGuard() throws {
-        let urls = try #require(
-            Bundle.module.urls(forResourcesWithExtension: "json", subdirectory: "Vectors/bsky-recorded")
-        )
+        let urls = try Self.recordedJSONFileURLs()
         #expect(urls.count == Self.recordedFixtureNames.count + 1)
 
         let manifestData = try Self.recorded("manifest")

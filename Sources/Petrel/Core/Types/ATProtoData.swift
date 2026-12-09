@@ -11,7 +11,8 @@ import SwiftCBOR
 /// Unlike legacy `ATProtocolValueContainer`, `ATProtoData` performs **zero**
 /// global `$type` registry lookups, **zero** existential boxing, and **zero**
 /// speculative typed-decode rewinds. Only `.link` is `indirect`, keeping the
-/// enum at 17 bytes (stride 24) so it fits inline in existential buffers and collections.
+/// enum at 17 bytes (stride 24) on Apple platforms so it fits inline in existential buffers
+/// and collections. On Linux, Foundation's `Data` is 24 bytes, so the enum is 25 bytes (stride 32).
 public enum ATProtoData: ATProtocolCodable, ATProtocolValue, Sendable, Hashable {
     case null
     case bool(Bool)

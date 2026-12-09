@@ -299,14 +299,19 @@ enum _PetrelUnknownModeScope {
     @usableFromInline
     static let lazyArmed = Atomic<Bool>(false)
 
+    // No second attribute on the task-local: the `@TaskLocal` macro in Xcode 27.0 (27A266a)
+    // expands `@TaskLocal @usableFromInline static var` to `@usableFromInlinenonisolated static let`,
+    // which does not compile. Inlinable code reads the value through the accessor below.
     @TaskLocal
-    @usableFromInline
     static var mode: ATProtocolUnknownDecodingMode = .eager
+
+    @usableFromInline
+    static var _isLazyMode: Bool { mode == .lazy }
 
     @inlinable
     @inline(__always)
     static var isLazy: Bool {
-        lazyArmed.load(ordering: .relaxed) && mode == .lazy
+        lazyArmed.load(ordering: .relaxed) && _isLazyMode
     }
 }
 

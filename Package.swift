@@ -127,7 +127,7 @@ let package = Package(
         // number parsing, and input-safety fixes; the fork README lists every change.
         .package(
             url: "https://github.com/joshlacal/swift-serialization-simd.git",
-            revision: "5bab2c4cb1590a2fd40a568d9114cdd4c4cbe05f"
+            revision: "d924f136449890f58dc786bb8d3d34b00c251a5a"
         ),
         // Pinned to 1.5.7: release tag ships Package.swift with the `libzstd` product.
         .package(url: "https://github.com/facebook/zstd.git", .upToNextMinor(from: "1.5.7")),

@@ -97,10 +97,6 @@
       "starts": "swapRecord: nil            // key absent",
       "skip": "Three alternative argument values, not statements."
     },
-    "Sources/Petrel/Core/Types/ATProtocolValueContainerHelpers.swift#1": {
-      "starts": "let post = try ATProtoDecoding.strictJSONDecoder().decode(AppBskyFeedPost.self, from: data)",
-      "parameters": "data: Data"
-    },
     "Sources/Petrel/Core/Types/CIDString.swift#1": {
       "starts": "let ref = ComAtprotoRepoStrongRef(uri: uri, cid: try CIDString(cidString: \"bafyrei…\"))",
       "parameters": "uri: ATProtocolURI"

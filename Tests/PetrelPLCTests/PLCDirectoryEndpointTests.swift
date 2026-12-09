@@ -659,7 +659,7 @@ struct PLCDirectoryEndpointTests {
 }
 
 /// Answers `URLSession` requests from a `FakePLCDirectory`.
-final class StubPLCURLProtocol: URLProtocol, @unchecked Sendable {
+final class StubPLCURLProtocol: URLProtocol {
     static let directory = PLCTestLock<FakePLCDirectory?>(nil)
 
     override class func canInit(with request: URLRequest) -> Bool { true }

@@ -158,14 +158,19 @@ public enum _PetrelNewCodableStrictScope: Sendable {
     @usableFromInline
     static let armed = Atomic<Bool>(false)
 
+    // No second attribute on the task-local: the `@TaskLocal` macro in Xcode 27.0 (27A266a)
+    // expands `@TaskLocal @usableFromInline static var` to `@usableFromInlinenonisolated static let`,
+    // which does not compile. Inlinable code reads the value through the accessor below.
     @TaskLocal
-    @usableFromInline
     static var active = false
+
+    @usableFromInline
+    static var _isActive: Bool { active }
 
     @inlinable
     @inline(__always)
     public static var isStrict: Bool {
-        armed.load(ordering: .relaxed) && active
+        armed.load(ordering: .relaxed) && _isActive
     }
 
     public static func withStrict<R>(_ body: () throws -> R) rethrows -> R {
@@ -180,14 +185,19 @@ public enum _PetrelSerializationBackendControl: Sendable {
     @usableFromInline
     static let forceFoundationArmed = Atomic<Bool>(false)
 
+    // No second attribute on the task-local: the `@TaskLocal` macro in Xcode 27.0 (27A266a)
+    // expands `@TaskLocal @usableFromInline static var` to `@usableFromInlinenonisolated static let`,
+    // which does not compile. Inlinable code reads the value through the accessor below.
     @TaskLocal
-    @usableFromInline
     static var forceFoundation = false
+
+    @usableFromInline
+    static var _isForcingFoundation: Bool { forceFoundation }
 
     @inlinable
     @inline(__always)
     public static var shouldUseNewCodable: Bool {
-        !(forceFoundationArmed.load(ordering: .relaxed) && forceFoundation)
+        !(forceFoundationArmed.load(ordering: .relaxed) && _isForcingFoundation)
     }
 
     public static func withFoundationFallback<R>(_ body: () throws -> R) rethrows -> R {
