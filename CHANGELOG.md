@@ -18,6 +18,10 @@ The next release is a major version: the toolchain floor rises and a public type
   (null, boolean, integer, string, bytes, link, array, object, plus a fractional number that only
   lenient JSON decoding produces). Decoding `ATProtoData` rejects
   input nested deeper than `ATProtoData.maxDecodingDepth` (64).
+- **Source-breaking: generated lexicon namespace types are structs, not caseless enums**
+  (`AppBskyFeedDefs`, `ComAtprotoRepoGetRecord` and the like). They are still used only as
+  namespaces for their nested types; code that names them needs no change. Both this and the
+  `ATProtocolValueContainer` replacement are recorded in `api-breakage-allowlist.txt`.
 - **JSON decoding and encoding use `swift-serialization` (`NewCodable`) on macOS 26, iOS 26 and
   tvOS 26 or later**, and on Linux; older OS versions keep the
   Foundation `JSONDecoder` / `JSONEncoder` path. Both paths are tested to produce the same values.

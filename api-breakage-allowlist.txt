@@ -702,3 +702,383 @@ API breakage: accessor ComAtprotoSyncListRepos.Repo.head.Get() has return type c
 API breakage: enumelement AuthMode.gateway has declared type change from (Petrel.AuthMode.Type) -> Petrel.AuthMode to (Petrel.AuthMode.Type) -> (Petrel.GatewayConfiguration) -> Petrel.AuthMode
 API breakage: constructor ATProtoClient.init(baseURL:oauthConfig:namespace:authMode:gatewayURL:userAgent:didResolver:bskyAppViewDID:bskyChatDID:accessGroup:) has been removed
 API breakage: enumelement ATProtocolValueContainer.float has been added as a new enum case
+API breakage: var CARRepository.Record.value has declared type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: accessor CARRepository.Record.value.Get() has return type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: func CARRepository.decodeRecordCBOR(_:) has return type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: var AppBskyActorDefs.ProfileViewBasic.debug has declared type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: accessor AppBskyActorDefs.ProfileViewBasic.debug.Get() has return type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: var AppBskyActorDefs.ProfileView.debug has declared type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: accessor AppBskyActorDefs.ProfileView.debug.Get() has return type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: var AppBskyActorDefs.ProfileViewDetailed.debug has declared type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: accessor AppBskyActorDefs.ProfileViewDetailed.debug.Get() has return type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: var AppBskyActorDefs.StatusView.record has declared type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: accessor AppBskyActorDefs.StatusView.record.Get() has return type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: enumelement AppBskyActorDefs.PreferencesForUnionArray.unexpected has declared type change from (Petrel.AppBskyActorDefs.PreferencesForUnionArray.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyActorDefs.PreferencesForUnionArray to (Petrel.AppBskyActorDefs.PreferencesForUnionArray.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyActorDefs.PreferencesForUnionArray
+API breakage: enumelement AppBskyActorDefs.PostInteractionSettingsPrefThreadgateAllowRulesUnion.unexpected has declared type change from (Petrel.AppBskyActorDefs.PostInteractionSettingsPrefThreadgateAllowRulesUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyActorDefs.PostInteractionSettingsPrefThreadgateAllowRulesUnion to (Petrel.AppBskyActorDefs.PostInteractionSettingsPrefThreadgateAllowRulesUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyActorDefs.PostInteractionSettingsPrefThreadgateAllowRulesUnion
+API breakage: enumelement AppBskyActorDefs.PostInteractionSettingsPrefPostgateEmbeddingRulesUnion.unexpected has declared type change from (Petrel.AppBskyActorDefs.PostInteractionSettingsPrefPostgateEmbeddingRulesUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyActorDefs.PostInteractionSettingsPrefPostgateEmbeddingRulesUnion to (Petrel.AppBskyActorDefs.PostInteractionSettingsPrefPostgateEmbeddingRulesUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyActorDefs.PostInteractionSettingsPrefPostgateEmbeddingRulesUnion
+API breakage: enumelement AppBskyActorDefs.StatusViewEmbedUnion.unexpected has declared type change from (Petrel.AppBskyActorDefs.StatusViewEmbedUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyActorDefs.StatusViewEmbedUnion to (Petrel.AppBskyActorDefs.StatusViewEmbedUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyActorDefs.StatusViewEmbedUnion
+API breakage: enum AppBskyActorGetPreferences has been changed to a struct
+API breakage: enum AppBskyActorGetProfiles has been changed to a struct
+API breakage: enum AppBskyActorGetSuggestions has been changed to a struct
+API breakage: enumelement AppBskyActorProfile.AppBskyActorProfileLabelsUnion.unexpected has declared type change from (Petrel.AppBskyActorProfile.AppBskyActorProfileLabelsUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyActorProfile.AppBskyActorProfileLabelsUnion to (Petrel.AppBskyActorProfile.AppBskyActorProfileLabelsUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyActorProfile.AppBskyActorProfileLabelsUnion
+API breakage: enum AppBskyActorPutPreferences has been changed to a struct
+API breakage: enum AppBskyActorSearchActors has been changed to a struct
+API breakage: enum AppBskyActorSearchActorsTypeahead has been changed to a struct
+API breakage: enumelement AppBskyActorStatus.AppBskyActorStatusEmbedUnion.unexpected has declared type change from (Petrel.AppBskyActorStatus.AppBskyActorStatusEmbedUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyActorStatus.AppBskyActorStatusEmbedUnion to (Petrel.AppBskyActorStatus.AppBskyActorStatusEmbedUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyActorStatus.AppBskyActorStatusEmbedUnion
+API breakage: enum AppBskyAgeassuranceBegin has been changed to a struct
+API breakage: enum AppBskyAgeassuranceDefs has been changed to a struct
+API breakage: enumelement AppBskyAgeassuranceDefs.ConfigRegionRulesUnion.unexpected has declared type change from (Petrel.AppBskyAgeassuranceDefs.ConfigRegionRulesUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyAgeassuranceDefs.ConfigRegionRulesUnion to (Petrel.AppBskyAgeassuranceDefs.ConfigRegionRulesUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyAgeassuranceDefs.ConfigRegionRulesUnion
+API breakage: enum AppBskyAgeassuranceGetState has been changed to a struct
+API breakage: enum AppBskyBookmarkCreateBookmark has been changed to a struct
+API breakage: enum AppBskyBookmarkDefs has been changed to a struct
+API breakage: enumelement AppBskyBookmarkDefs.BookmarkViewItemUnion.unexpected has declared type change from (Petrel.AppBskyBookmarkDefs.BookmarkViewItemUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyBookmarkDefs.BookmarkViewItemUnion to (Petrel.AppBskyBookmarkDefs.BookmarkViewItemUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyBookmarkDefs.BookmarkViewItemUnion
+API breakage: enum AppBskyBookmarkDeleteBookmark has been changed to a struct
+API breakage: enum AppBskyBookmarkGetBookmarks has been changed to a struct
+API breakage: enum AppBskyContactDefs has been changed to a struct
+API breakage: enum AppBskyContactDismissMatch has been changed to a struct
+API breakage: enum AppBskyContactGetMatches has been changed to a struct
+API breakage: enum AppBskyContactGetSyncStatus has been changed to a struct
+API breakage: enum AppBskyContactImportContacts has been changed to a struct
+API breakage: enum AppBskyContactRemoveData has been changed to a struct
+API breakage: enum AppBskyContactSendNotification has been changed to a struct
+API breakage: enum AppBskyContactStartPhoneVerification has been changed to a struct
+API breakage: enum AppBskyContactVerifyPhone has been changed to a struct
+API breakage: enum AppBskyDraftCreateDraft has been changed to a struct
+API breakage: enumelement AppBskyDraftDefs.DraftPostgateEmbeddingRulesUnion.unexpected has declared type change from (Petrel.AppBskyDraftDefs.DraftPostgateEmbeddingRulesUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyDraftDefs.DraftPostgateEmbeddingRulesUnion to (Petrel.AppBskyDraftDefs.DraftPostgateEmbeddingRulesUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyDraftDefs.DraftPostgateEmbeddingRulesUnion
+API breakage: enumelement AppBskyDraftDefs.DraftThreadgateAllowUnion.unexpected has declared type change from (Petrel.AppBskyDraftDefs.DraftThreadgateAllowUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyDraftDefs.DraftThreadgateAllowUnion to (Petrel.AppBskyDraftDefs.DraftThreadgateAllowUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyDraftDefs.DraftThreadgateAllowUnion
+API breakage: enumelement AppBskyDraftDefs.DraftPostLabelsUnion.unexpected has declared type change from (Petrel.AppBskyDraftDefs.DraftPostLabelsUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyDraftDefs.DraftPostLabelsUnion to (Petrel.AppBskyDraftDefs.DraftPostLabelsUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyDraftDefs.DraftPostLabelsUnion
+API breakage: enumelement AppBskyDraftDefs.DraftEmbedGalleryItemsForUnionArray.unexpected has declared type change from (Petrel.AppBskyDraftDefs.DraftEmbedGalleryItemsForUnionArray.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyDraftDefs.DraftEmbedGalleryItemsForUnionArray to (Petrel.AppBskyDraftDefs.DraftEmbedGalleryItemsForUnionArray.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyDraftDefs.DraftEmbedGalleryItemsForUnionArray
+API breakage: enum AppBskyDraftDeleteDraft has been changed to a struct
+API breakage: enum AppBskyDraftGetDrafts has been changed to a struct
+API breakage: enum AppBskyDraftUpdateDraft has been changed to a struct
+API breakage: enum AppBskyEmbedDefs has been changed to a struct
+API breakage: enumelement AppBskyEmbedGallery.ViewItemsUnion.unexpected has declared type change from (Petrel.AppBskyEmbedGallery.ViewItemsUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyEmbedGallery.ViewItemsUnion to (Petrel.AppBskyEmbedGallery.ViewItemsUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyEmbedGallery.ViewItemsUnion
+API breakage: enumelement AppBskyEmbedGallery.AppBskyEmbedGalleryItemsUnion.unexpected has declared type change from (Petrel.AppBskyEmbedGallery.AppBskyEmbedGalleryItemsUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyEmbedGallery.AppBskyEmbedGalleryItemsUnion to (Petrel.AppBskyEmbedGallery.AppBskyEmbedGalleryItemsUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyEmbedGallery.AppBskyEmbedGalleryItemsUnion
+API breakage: enum AppBskyEmbedGetEmbedExternalView has been changed to a struct
+API breakage: var AppBskyEmbedGetEmbedExternalView.Output.associatedRecords has declared type change from [Petrel.ATProtocolValueContainer]? to [Petrel.ATProtocolUnknown]?
+API breakage: accessor AppBskyEmbedGetEmbedExternalView.Output.associatedRecords.Get() has return type change from [Petrel.ATProtocolValueContainer]? to [Petrel.ATProtocolUnknown]?
+API breakage: var AppBskyEmbedRecord.ViewRecord.value has declared type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: accessor AppBskyEmbedRecord.ViewRecord.value.Get() has return type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: enumelement AppBskyEmbedRecord.ViewRecordUnion.unexpected has declared type change from (Petrel.AppBskyEmbedRecord.ViewRecordUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyEmbedRecord.ViewRecordUnion to (Petrel.AppBskyEmbedRecord.ViewRecordUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyEmbedRecord.ViewRecordUnion
+API breakage: enumelement AppBskyEmbedRecord.ViewRecordEmbedsUnion.unexpected has declared type change from (Petrel.AppBskyEmbedRecord.ViewRecordEmbedsUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyEmbedRecord.ViewRecordEmbedsUnion to (Petrel.AppBskyEmbedRecord.ViewRecordEmbedsUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyEmbedRecord.ViewRecordEmbedsUnion
+API breakage: enumelement AppBskyEmbedRecordWithMedia.ViewMediaUnion.unexpected has declared type change from (Petrel.AppBskyEmbedRecordWithMedia.ViewMediaUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyEmbedRecordWithMedia.ViewMediaUnion to (Petrel.AppBskyEmbedRecordWithMedia.ViewMediaUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyEmbedRecordWithMedia.ViewMediaUnion
+API breakage: enumelement AppBskyEmbedRecordWithMedia.AppBskyEmbedRecordWithMediaMediaUnion.unexpected has declared type change from (Petrel.AppBskyEmbedRecordWithMedia.AppBskyEmbedRecordWithMediaMediaUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyEmbedRecordWithMedia.AppBskyEmbedRecordWithMediaMediaUnion to (Petrel.AppBskyEmbedRecordWithMedia.AppBskyEmbedRecordWithMediaMediaUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyEmbedRecordWithMedia.AppBskyEmbedRecordWithMediaMediaUnion
+API breakage: enum AppBskyFeedDefs has been changed to a struct
+API breakage: var AppBskyFeedDefs.PostView.record has declared type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: accessor AppBskyFeedDefs.PostView.record.Get() has return type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: var AppBskyFeedDefs.PostView.debug has declared type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: accessor AppBskyFeedDefs.PostView.debug.Get() has return type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: var AppBskyFeedDefs.ThreadgateView.record has declared type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: accessor AppBskyFeedDefs.ThreadgateView.record.Get() has return type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: enumelement AppBskyFeedDefs.PostViewEmbedUnion.unexpected has declared type change from (Petrel.AppBskyFeedDefs.PostViewEmbedUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyFeedDefs.PostViewEmbedUnion to (Petrel.AppBskyFeedDefs.PostViewEmbedUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyFeedDefs.PostViewEmbedUnion
+API breakage: enumelement AppBskyFeedDefs.FeedViewPostReasonUnion.unexpected has declared type change from (Petrel.AppBskyFeedDefs.FeedViewPostReasonUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyFeedDefs.FeedViewPostReasonUnion to (Petrel.AppBskyFeedDefs.FeedViewPostReasonUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyFeedDefs.FeedViewPostReasonUnion
+API breakage: enumelement AppBskyFeedDefs.ReplyRefRootUnion.unexpected has declared type change from (Petrel.AppBskyFeedDefs.ReplyRefRootUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyFeedDefs.ReplyRefRootUnion to (Petrel.AppBskyFeedDefs.ReplyRefRootUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyFeedDefs.ReplyRefRootUnion
+API breakage: enumelement AppBskyFeedDefs.ReplyRefParentUnion.unexpected has declared type change from (Petrel.AppBskyFeedDefs.ReplyRefParentUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyFeedDefs.ReplyRefParentUnion to (Petrel.AppBskyFeedDefs.ReplyRefParentUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyFeedDefs.ReplyRefParentUnion
+API breakage: enumelement AppBskyFeedDefs.ThreadViewPostParentUnion.unexpected has declared type change from (Petrel.AppBskyFeedDefs.ThreadViewPostParentUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyFeedDefs.ThreadViewPostParentUnion to (Petrel.AppBskyFeedDefs.ThreadViewPostParentUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyFeedDefs.ThreadViewPostParentUnion
+API breakage: enumelement AppBskyFeedDefs.ThreadViewPostRepliesUnion.unexpected has declared type change from (Petrel.AppBskyFeedDefs.ThreadViewPostRepliesUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyFeedDefs.ThreadViewPostRepliesUnion to (Petrel.AppBskyFeedDefs.ThreadViewPostRepliesUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyFeedDefs.ThreadViewPostRepliesUnion
+API breakage: enumelement AppBskyFeedDefs.SkeletonFeedPostReasonUnion.unexpected has declared type change from (Petrel.AppBskyFeedDefs.SkeletonFeedPostReasonUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyFeedDefs.SkeletonFeedPostReasonUnion to (Petrel.AppBskyFeedDefs.SkeletonFeedPostReasonUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyFeedDefs.SkeletonFeedPostReasonUnion
+API breakage: enum AppBskyFeedDescribeFeedGenerator has been changed to a struct
+API breakage: enumelement AppBskyFeedGenerator.AppBskyFeedGeneratorLabelsUnion.unexpected has declared type change from (Petrel.AppBskyFeedGenerator.AppBskyFeedGeneratorLabelsUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyFeedGenerator.AppBskyFeedGeneratorLabelsUnion to (Petrel.AppBskyFeedGenerator.AppBskyFeedGeneratorLabelsUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyFeedGenerator.AppBskyFeedGeneratorLabelsUnion
+API breakage: enum AppBskyFeedGetActorFeeds has been changed to a struct
+API breakage: enum AppBskyFeedGetActorLikes has been changed to a struct
+API breakage: enum AppBskyFeedGetAuthorFeed has been changed to a struct
+API breakage: enum AppBskyFeedGetFeed has been changed to a struct
+API breakage: enum AppBskyFeedGetFeedGenerator has been changed to a struct
+API breakage: enum AppBskyFeedGetFeedGenerators has been changed to a struct
+API breakage: enum AppBskyFeedGetFeedSkeleton has been changed to a struct
+API breakage: enum AppBskyFeedGetLikes has been changed to a struct
+API breakage: enum AppBskyFeedGetListFeed has been changed to a struct
+API breakage: enum AppBskyFeedGetPostThread has been changed to a struct
+API breakage: enumelement AppBskyFeedGetPostThread.OutputThreadUnion.unexpected has declared type change from (Petrel.AppBskyFeedGetPostThread.OutputThreadUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyFeedGetPostThread.OutputThreadUnion to (Petrel.AppBskyFeedGetPostThread.OutputThreadUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyFeedGetPostThread.OutputThreadUnion
+API breakage: enum AppBskyFeedGetPosts has been changed to a struct
+API breakage: enum AppBskyFeedGetQuotes has been changed to a struct
+API breakage: enum AppBskyFeedGetRepostedBy has been changed to a struct
+API breakage: enum AppBskyFeedGetSuggestedFeeds has been changed to a struct
+API breakage: enum AppBskyFeedGetTimeline has been changed to a struct
+API breakage: enumelement AppBskyFeedPost.AppBskyFeedPostEmbedUnion.unexpected has declared type change from (Petrel.AppBskyFeedPost.AppBskyFeedPostEmbedUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyFeedPost.AppBskyFeedPostEmbedUnion to (Petrel.AppBskyFeedPost.AppBskyFeedPostEmbedUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyFeedPost.AppBskyFeedPostEmbedUnion
+API breakage: enumelement AppBskyFeedPost.AppBskyFeedPostLabelsUnion.unexpected has declared type change from (Petrel.AppBskyFeedPost.AppBskyFeedPostLabelsUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyFeedPost.AppBskyFeedPostLabelsUnion to (Petrel.AppBskyFeedPost.AppBskyFeedPostLabelsUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyFeedPost.AppBskyFeedPostLabelsUnion
+API breakage: enumelement AppBskyFeedPostgate.AppBskyFeedPostgateEmbeddingRulesUnion.unexpected has declared type change from (Petrel.AppBskyFeedPostgate.AppBskyFeedPostgateEmbeddingRulesUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyFeedPostgate.AppBskyFeedPostgateEmbeddingRulesUnion to (Petrel.AppBskyFeedPostgate.AppBskyFeedPostgateEmbeddingRulesUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyFeedPostgate.AppBskyFeedPostgateEmbeddingRulesUnion
+API breakage: enum AppBskyFeedSearchPosts has been changed to a struct
+API breakage: enum AppBskyFeedSendInteractions has been changed to a struct
+API breakage: enumelement AppBskyFeedThreadgate.AppBskyFeedThreadgateAllowUnion.unexpected has declared type change from (Petrel.AppBskyFeedThreadgate.AppBskyFeedThreadgateAllowUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyFeedThreadgate.AppBskyFeedThreadgateAllowUnion to (Petrel.AppBskyFeedThreadgate.AppBskyFeedThreadgateAllowUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyFeedThreadgate.AppBskyFeedThreadgateAllowUnion
+API breakage: enum AppBskyGraphDefs has been changed to a struct
+API breakage: var AppBskyGraphDefs.StarterPackView.record has declared type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: accessor AppBskyGraphDefs.StarterPackView.record.Get() has return type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: var AppBskyGraphDefs.StarterPackViewBasic.record has declared type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: accessor AppBskyGraphDefs.StarterPackViewBasic.record.Get() has return type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: enum AppBskyGraphGetActorStarterPacks has been changed to a struct
+API breakage: enum AppBskyGraphGetBlocks has been changed to a struct
+API breakage: enum AppBskyGraphGetFollowers has been changed to a struct
+API breakage: enum AppBskyGraphGetFollows has been changed to a struct
+API breakage: enum AppBskyGraphGetKnownFollowers has been changed to a struct
+API breakage: enum AppBskyGraphGetList has been changed to a struct
+API breakage: enum AppBskyGraphGetListBlocks has been changed to a struct
+API breakage: enum AppBskyGraphGetListMutes has been changed to a struct
+API breakage: enum AppBskyGraphGetLists has been changed to a struct
+API breakage: enum AppBskyGraphGetListsWithMembership has been changed to a struct
+API breakage: enum AppBskyGraphGetMutes has been changed to a struct
+API breakage: enum AppBskyGraphGetRelationships has been changed to a struct
+API breakage: enumelement AppBskyGraphGetRelationships.OutputRelationshipsUnion.unexpected has declared type change from (Petrel.AppBskyGraphGetRelationships.OutputRelationshipsUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyGraphGetRelationships.OutputRelationshipsUnion to (Petrel.AppBskyGraphGetRelationships.OutputRelationshipsUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyGraphGetRelationships.OutputRelationshipsUnion
+API breakage: enum AppBskyGraphGetStarterPack has been changed to a struct
+API breakage: enum AppBskyGraphGetStarterPacks has been changed to a struct
+API breakage: enum AppBskyGraphGetStarterPacksWithMembership has been changed to a struct
+API breakage: enum AppBskyGraphGetSuggestedFollowsByActor has been changed to a struct
+API breakage: enumelement AppBskyGraphList.AppBskyGraphListLabelsUnion.unexpected has declared type change from (Petrel.AppBskyGraphList.AppBskyGraphListLabelsUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyGraphList.AppBskyGraphListLabelsUnion to (Petrel.AppBskyGraphList.AppBskyGraphListLabelsUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyGraphList.AppBskyGraphListLabelsUnion
+API breakage: enum AppBskyGraphMuteActor has been changed to a struct
+API breakage: enum AppBskyGraphMuteActorList has been changed to a struct
+API breakage: enum AppBskyGraphMuteThread has been changed to a struct
+API breakage: enum AppBskyGraphSearchStarterPacks has been changed to a struct
+API breakage: enum AppBskyGraphUnmuteActor has been changed to a struct
+API breakage: enum AppBskyGraphUnmuteActorList has been changed to a struct
+API breakage: enum AppBskyGraphUnmuteThread has been changed to a struct
+API breakage: enum AppBskyLabelerDefs has been changed to a struct
+API breakage: enum AppBskyLabelerGetServices has been changed to a struct
+API breakage: enumelement AppBskyLabelerGetServices.OutputViewsUnion.unexpected has declared type change from (Petrel.AppBskyLabelerGetServices.OutputViewsUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyLabelerGetServices.OutputViewsUnion to (Petrel.AppBskyLabelerGetServices.OutputViewsUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyLabelerGetServices.OutputViewsUnion
+API breakage: enumelement AppBskyLabelerService.AppBskyLabelerServiceLabelsUnion.unexpected has declared type change from (Petrel.AppBskyLabelerService.AppBskyLabelerServiceLabelsUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyLabelerService.AppBskyLabelerServiceLabelsUnion to (Petrel.AppBskyLabelerService.AppBskyLabelerServiceLabelsUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyLabelerService.AppBskyLabelerServiceLabelsUnion
+API breakage: enum AppBskyNotificationDefs has been changed to a struct
+API breakage: enum AppBskyNotificationGetPreferences has been changed to a struct
+API breakage: enum AppBskyNotificationGetUnreadCount has been changed to a struct
+API breakage: enum AppBskyNotificationListActivitySubscriptions has been changed to a struct
+API breakage: enum AppBskyNotificationListNotifications has been changed to a struct
+API breakage: var AppBskyNotificationListNotifications.Notification.record has declared type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: accessor AppBskyNotificationListNotifications.Notification.record.Get() has return type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: enum AppBskyNotificationPutActivitySubscription has been changed to a struct
+API breakage: enum AppBskyNotificationPutPreferences has been changed to a struct
+API breakage: enum AppBskyNotificationPutPreferencesV2 has been changed to a struct
+API breakage: enum AppBskyNotificationRegisterPush has been changed to a struct
+API breakage: enum AppBskyNotificationUnregisterPush has been changed to a struct
+API breakage: enum AppBskyNotificationUpdateSeen has been changed to a struct
+API breakage: enumelement AppBskyRichtextFacet.AppBskyRichtextFacetFeaturesUnion.unexpected has declared type change from (Petrel.AppBskyRichtextFacet.AppBskyRichtextFacetFeaturesUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyRichtextFacet.AppBskyRichtextFacetFeaturesUnion to (Petrel.AppBskyRichtextFacet.AppBskyRichtextFacetFeaturesUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyRichtextFacet.AppBskyRichtextFacetFeaturesUnion
+API breakage: enum AppBskyUnspeccedDefs has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetConfig has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetOnboardingSuggestedStarterPacks has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetOnboardingSuggestedUsersSkeleton has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetPopularFeedGenerators has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetPostThreadOtherV2 has been changed to a struct
+API breakage: enumelement AppBskyUnspeccedGetPostThreadOtherV2.ThreadItemValueUnion.unexpected has declared type change from (Petrel.AppBskyUnspeccedGetPostThreadOtherV2.ThreadItemValueUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyUnspeccedGetPostThreadOtherV2.ThreadItemValueUnion to (Petrel.AppBskyUnspeccedGetPostThreadOtherV2.ThreadItemValueUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyUnspeccedGetPostThreadOtherV2.ThreadItemValueUnion
+API breakage: enum AppBskyUnspeccedGetPostThreadV2 has been changed to a struct
+API breakage: enumelement AppBskyUnspeccedGetPostThreadV2.ThreadItemValueUnion.unexpected has declared type change from (Petrel.AppBskyUnspeccedGetPostThreadV2.ThreadItemValueUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.AppBskyUnspeccedGetPostThreadV2.ThreadItemValueUnion to (Petrel.AppBskyUnspeccedGetPostThreadV2.ThreadItemValueUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.AppBskyUnspeccedGetPostThreadV2.ThreadItemValueUnion
+API breakage: enum AppBskyUnspeccedGetSuggestedFeeds has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetSuggestedFeedsSkeleton has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetSuggestedOnboardingUsers has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetSuggestedStarterPacks has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetSuggestedStarterPacksSkeleton has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetSuggestedUsers has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetSuggestedUsersForDiscover has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetSuggestedUsersForDiscoverSkeleton has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetSuggestedUsersForExplore has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetSuggestedUsersForExploreSkeleton has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetSuggestedUsersForSeeMore has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetSuggestedUsersForSeeMoreSkeleton has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetSuggestedUsersSkeleton has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetSuggestionsSkeleton has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetTaggedSuggestions has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetTrendingTopics has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetTrends has been changed to a struct
+API breakage: enum AppBskyUnspeccedGetTrendsSkeleton has been changed to a struct
+API breakage: enum AppBskyUnspeccedInitAgeAssurance has been changed to a struct
+API breakage: enum AppBskyUnspeccedSearchActorsSkeleton has been changed to a struct
+API breakage: enum AppBskyUnspeccedSearchPostsSkeleton has been changed to a struct
+API breakage: enum AppBskyUnspeccedSearchStarterPacksSkeleton has been changed to a struct
+API breakage: enum AppBskyVideoDefs has been changed to a struct
+API breakage: enum AppBskyVideoGetJobStatus has been changed to a struct
+API breakage: enum AppBskyVideoGetUploadLimits has been changed to a struct
+API breakage: enum AppBskyVideoUploadVideo has been changed to a struct
+API breakage: enum ChatBskyActorDefs has been changed to a struct
+API breakage: enumelement ChatBskyActorDefs.ProfileViewBasicKindUnion.unexpected has declared type change from (Petrel.ChatBskyActorDefs.ProfileViewBasicKindUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ChatBskyActorDefs.ProfileViewBasicKindUnion to (Petrel.ChatBskyActorDefs.ProfileViewBasicKindUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ChatBskyActorDefs.ProfileViewBasicKindUnion
+API breakage: enum ChatBskyActorDeleteAccount has been changed to a struct
+API breakage: enum ChatBskyActorGetStatus has been changed to a struct
+API breakage: enum ChatBskyConvoAcceptConvo has been changed to a struct
+API breakage: enum ChatBskyConvoAddReaction has been changed to a struct
+API breakage: enum ChatBskyConvoDefs has been changed to a struct
+API breakage: enumelement ChatBskyConvoDefs.MessageInputEmbedUnion.unexpected has declared type change from (Petrel.ChatBskyConvoDefs.MessageInputEmbedUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ChatBskyConvoDefs.MessageInputEmbedUnion to (Petrel.ChatBskyConvoDefs.MessageInputEmbedUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ChatBskyConvoDefs.MessageInputEmbedUnion
+API breakage: enumelement ChatBskyConvoDefs.MessageViewEmbedUnion.unexpected has declared type change from (Petrel.ChatBskyConvoDefs.MessageViewEmbedUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ChatBskyConvoDefs.MessageViewEmbedUnion to (Petrel.ChatBskyConvoDefs.MessageViewEmbedUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ChatBskyConvoDefs.MessageViewEmbedUnion
+API breakage: enumelement ChatBskyConvoDefs.SystemMessageViewDataUnion.unexpected has declared type change from (Petrel.ChatBskyConvoDefs.SystemMessageViewDataUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ChatBskyConvoDefs.SystemMessageViewDataUnion to (Petrel.ChatBskyConvoDefs.SystemMessageViewDataUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ChatBskyConvoDefs.SystemMessageViewDataUnion
+API breakage: enumelement ChatBskyConvoDefs.ConvoViewLastMessageUnion.unexpected has declared type change from (Petrel.ChatBskyConvoDefs.ConvoViewLastMessageUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ChatBskyConvoDefs.ConvoViewLastMessageUnion to (Petrel.ChatBskyConvoDefs.ConvoViewLastMessageUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ChatBskyConvoDefs.ConvoViewLastMessageUnion
+API breakage: enumelement ChatBskyConvoDefs.ConvoViewLastReactionUnion.unexpected has declared type change from (Petrel.ChatBskyConvoDefs.ConvoViewLastReactionUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ChatBskyConvoDefs.ConvoViewLastReactionUnion to (Petrel.ChatBskyConvoDefs.ConvoViewLastReactionUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ChatBskyConvoDefs.ConvoViewLastReactionUnion
+API breakage: enumelement ChatBskyConvoDefs.ConvoViewKindUnion.unexpected has declared type change from (Petrel.ChatBskyConvoDefs.ConvoViewKindUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ChatBskyConvoDefs.ConvoViewKindUnion to (Petrel.ChatBskyConvoDefs.ConvoViewKindUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ChatBskyConvoDefs.ConvoViewKindUnion
+API breakage: enumelement ChatBskyConvoDefs.LogCreateMessageMessageUnion.unexpected has declared type change from (Petrel.ChatBskyConvoDefs.LogCreateMessageMessageUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ChatBskyConvoDefs.LogCreateMessageMessageUnion to (Petrel.ChatBskyConvoDefs.LogCreateMessageMessageUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ChatBskyConvoDefs.LogCreateMessageMessageUnion
+API breakage: enumelement ChatBskyConvoDefs.LogDeleteMessageMessageUnion.unexpected has declared type change from (Petrel.ChatBskyConvoDefs.LogDeleteMessageMessageUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ChatBskyConvoDefs.LogDeleteMessageMessageUnion to (Petrel.ChatBskyConvoDefs.LogDeleteMessageMessageUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ChatBskyConvoDefs.LogDeleteMessageMessageUnion
+API breakage: enumelement ChatBskyConvoDefs.LogReadMessageMessageUnion.unexpected has declared type change from (Petrel.ChatBskyConvoDefs.LogReadMessageMessageUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ChatBskyConvoDefs.LogReadMessageMessageUnion to (Petrel.ChatBskyConvoDefs.LogReadMessageMessageUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ChatBskyConvoDefs.LogReadMessageMessageUnion
+API breakage: enumelement ChatBskyConvoDefs.LogAddReactionMessageUnion.unexpected has declared type change from (Petrel.ChatBskyConvoDefs.LogAddReactionMessageUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ChatBskyConvoDefs.LogAddReactionMessageUnion to (Petrel.ChatBskyConvoDefs.LogAddReactionMessageUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ChatBskyConvoDefs.LogAddReactionMessageUnion
+API breakage: enumelement ChatBskyConvoDefs.LogRemoveReactionMessageUnion.unexpected has declared type change from (Petrel.ChatBskyConvoDefs.LogRemoveReactionMessageUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ChatBskyConvoDefs.LogRemoveReactionMessageUnion to (Petrel.ChatBskyConvoDefs.LogRemoveReactionMessageUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ChatBskyConvoDefs.LogRemoveReactionMessageUnion
+API breakage: enumelement ChatBskyConvoDefs.LogReadConvoMessageUnion.unexpected has declared type change from (Petrel.ChatBskyConvoDefs.LogReadConvoMessageUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ChatBskyConvoDefs.LogReadConvoMessageUnion to (Petrel.ChatBskyConvoDefs.LogReadConvoMessageUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ChatBskyConvoDefs.LogReadConvoMessageUnion
+API breakage: enum ChatBskyConvoDeleteMessageForSelf has been changed to a struct
+API breakage: enum ChatBskyConvoGetConvo has been changed to a struct
+API breakage: enum ChatBskyConvoGetConvoAvailability has been changed to a struct
+API breakage: enum ChatBskyConvoGetConvoForMembers has been changed to a struct
+API breakage: enum ChatBskyConvoGetConvoMembers has been changed to a struct
+API breakage: enum ChatBskyConvoGetLog has been changed to a struct
+API breakage: enumelement ChatBskyConvoGetLog.OutputLogsUnion.unexpected has declared type change from (Petrel.ChatBskyConvoGetLog.OutputLogsUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ChatBskyConvoGetLog.OutputLogsUnion to (Petrel.ChatBskyConvoGetLog.OutputLogsUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ChatBskyConvoGetLog.OutputLogsUnion
+API breakage: enum ChatBskyConvoGetMessages has been changed to a struct
+API breakage: enumelement ChatBskyConvoGetMessages.OutputMessagesUnion.unexpected has declared type change from (Petrel.ChatBskyConvoGetMessages.OutputMessagesUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ChatBskyConvoGetMessages.OutputMessagesUnion to (Petrel.ChatBskyConvoGetMessages.OutputMessagesUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ChatBskyConvoGetMessages.OutputMessagesUnion
+API breakage: enum ChatBskyConvoGetUnreadCounts has been changed to a struct
+API breakage: enum ChatBskyConvoLeaveConvo has been changed to a struct
+API breakage: enum ChatBskyConvoListConvoRequests has been changed to a struct
+API breakage: enumelement ChatBskyConvoListConvoRequests.OutputRequestsUnion.unexpected has declared type change from (Petrel.ChatBskyConvoListConvoRequests.OutputRequestsUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ChatBskyConvoListConvoRequests.OutputRequestsUnion to (Petrel.ChatBskyConvoListConvoRequests.OutputRequestsUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ChatBskyConvoListConvoRequests.OutputRequestsUnion
+API breakage: enum ChatBskyConvoListConvos has been changed to a struct
+API breakage: enum ChatBskyConvoLockConvo has been changed to a struct
+API breakage: enum ChatBskyConvoMuteConvo has been changed to a struct
+API breakage: enum ChatBskyConvoRemoveReaction has been changed to a struct
+API breakage: enum ChatBskyConvoSendMessage has been changed to a struct
+API breakage: enum ChatBskyConvoSendMessageBatch has been changed to a struct
+API breakage: enum ChatBskyConvoUnlockConvo has been changed to a struct
+API breakage: enum ChatBskyConvoUnmuteConvo has been changed to a struct
+API breakage: enum ChatBskyConvoUpdateAllRead has been changed to a struct
+API breakage: enum ChatBskyConvoUpdateRead has been changed to a struct
+API breakage: enumelement ChatBskyEmbedJoinLink.ViewJoinLinkPreviewUnion.unexpected has declared type change from (Petrel.ChatBskyEmbedJoinLink.ViewJoinLinkPreviewUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ChatBskyEmbedJoinLink.ViewJoinLinkPreviewUnion to (Petrel.ChatBskyEmbedJoinLink.ViewJoinLinkPreviewUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ChatBskyEmbedJoinLink.ViewJoinLinkPreviewUnion
+API breakage: enum ChatBskyGroupAddMembers has been changed to a struct
+API breakage: enum ChatBskyGroupApproveJoinRequest has been changed to a struct
+API breakage: enum ChatBskyGroupCreateGroup has been changed to a struct
+API breakage: enum ChatBskyGroupCreateJoinLink has been changed to a struct
+API breakage: enum ChatBskyGroupDefs has been changed to a struct
+API breakage: enum ChatBskyGroupDisableJoinLink has been changed to a struct
+API breakage: enum ChatBskyGroupEditGroup has been changed to a struct
+API breakage: enum ChatBskyGroupEditJoinLink has been changed to a struct
+API breakage: enum ChatBskyGroupEnableJoinLink has been changed to a struct
+API breakage: enum ChatBskyGroupGetJoinLinkPreviews has been changed to a struct
+API breakage: enumelement ChatBskyGroupGetJoinLinkPreviews.OutputJoinLinkPreviewsUnion.unexpected has declared type change from (Petrel.ChatBskyGroupGetJoinLinkPreviews.OutputJoinLinkPreviewsUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ChatBskyGroupGetJoinLinkPreviews.OutputJoinLinkPreviewsUnion to (Petrel.ChatBskyGroupGetJoinLinkPreviews.OutputJoinLinkPreviewsUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ChatBskyGroupGetJoinLinkPreviews.OutputJoinLinkPreviewsUnion
+API breakage: enum ChatBskyGroupListJoinRequests has been changed to a struct
+API breakage: enum ChatBskyGroupListMutualGroups has been changed to a struct
+API breakage: enum ChatBskyGroupRejectJoinRequest has been changed to a struct
+API breakage: enum ChatBskyGroupRemoveMembers has been changed to a struct
+API breakage: enum ChatBskyGroupRequestJoin has been changed to a struct
+API breakage: enum ChatBskyGroupUpdateJoinRequestsRead has been changed to a struct
+API breakage: enum ChatBskyGroupWithdrawJoinRequest has been changed to a struct
+API breakage: enum ChatBskyModerationDefs has been changed to a struct
+API breakage: enumelement ChatBskyModerationDefs.ConvoViewKindUnion.unexpected has declared type change from (Petrel.ChatBskyModerationDefs.ConvoViewKindUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ChatBskyModerationDefs.ConvoViewKindUnion to (Petrel.ChatBskyModerationDefs.ConvoViewKindUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ChatBskyModerationDefs.ConvoViewKindUnion
+API breakage: enum ChatBskyModerationGetActorMetadata has been changed to a struct
+API breakage: enum ChatBskyModerationGetConvo has been changed to a struct
+API breakage: enum ChatBskyModerationGetConvoMembers has been changed to a struct
+API breakage: enum ChatBskyModerationGetConvos has been changed to a struct
+API breakage: enum ChatBskyModerationGetMessageContext has been changed to a struct
+API breakage: enumelement ChatBskyModerationGetMessageContext.OutputMessagesUnion.unexpected has declared type change from (Petrel.ChatBskyModerationGetMessageContext.OutputMessagesUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ChatBskyModerationGetMessageContext.OutputMessagesUnion to (Petrel.ChatBskyModerationGetMessageContext.OutputMessagesUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ChatBskyModerationGetMessageContext.OutputMessagesUnion
+API breakage: enum ChatBskyModerationSubscribeModEvents has been changed to a struct
+API breakage: enum ChatBskyModerationUpdateActorAccess has been changed to a struct
+API breakage: enum ComAtprotoAdminDefs has been changed to a struct
+API breakage: var ComAtprotoAdminDefs.AccountView.relatedRecords has declared type change from [Petrel.ATProtocolValueContainer]? to [Petrel.ATProtocolUnknown]?
+API breakage: accessor ComAtprotoAdminDefs.AccountView.relatedRecords.Get() has return type change from [Petrel.ATProtocolValueContainer]? to [Petrel.ATProtocolUnknown]?
+API breakage: enum ComAtprotoAdminDeleteAccount has been changed to a struct
+API breakage: enum ComAtprotoAdminDisableAccountInvites has been changed to a struct
+API breakage: enum ComAtprotoAdminDisableInviteCodes has been changed to a struct
+API breakage: enum ComAtprotoAdminEnableAccountInvites has been changed to a struct
+API breakage: enum ComAtprotoAdminGetAccountInfos has been changed to a struct
+API breakage: enum ComAtprotoAdminGetInviteCodes has been changed to a struct
+API breakage: enum ComAtprotoAdminGetSubjectStatus has been changed to a struct
+API breakage: enumelement ComAtprotoAdminGetSubjectStatus.OutputSubjectUnion.unexpected has declared type change from (Petrel.ComAtprotoAdminGetSubjectStatus.OutputSubjectUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ComAtprotoAdminGetSubjectStatus.OutputSubjectUnion to (Petrel.ComAtprotoAdminGetSubjectStatus.OutputSubjectUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ComAtprotoAdminGetSubjectStatus.OutputSubjectUnion
+API breakage: enum ComAtprotoAdminSearchAccounts has been changed to a struct
+API breakage: enum ComAtprotoAdminSendEmail has been changed to a struct
+API breakage: enum ComAtprotoAdminUpdateAccountEmail has been changed to a struct
+API breakage: enum ComAtprotoAdminUpdateAccountHandle has been changed to a struct
+API breakage: enum ComAtprotoAdminUpdateAccountPassword has been changed to a struct
+API breakage: enum ComAtprotoAdminUpdateAccountSigningKey has been changed to a struct
+API breakage: enum ComAtprotoAdminUpdateSubjectStatus has been changed to a struct
+API breakage: enumelement ComAtprotoAdminUpdateSubjectStatus.InputSubjectUnion.unexpected has declared type change from (Petrel.ComAtprotoAdminUpdateSubjectStatus.InputSubjectUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ComAtprotoAdminUpdateSubjectStatus.InputSubjectUnion to (Petrel.ComAtprotoAdminUpdateSubjectStatus.InputSubjectUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ComAtprotoAdminUpdateSubjectStatus.InputSubjectUnion
+API breakage: enumelement ComAtprotoAdminUpdateSubjectStatus.OutputSubjectUnion.unexpected has declared type change from (Petrel.ComAtprotoAdminUpdateSubjectStatus.OutputSubjectUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ComAtprotoAdminUpdateSubjectStatus.OutputSubjectUnion to (Petrel.ComAtprotoAdminUpdateSubjectStatus.OutputSubjectUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ComAtprotoAdminUpdateSubjectStatus.OutputSubjectUnion
+API breakage: enum ComAtprotoIdentityDefs has been changed to a struct
+API breakage: enum ComAtprotoIdentityGetRecommendedDidCredentials has been changed to a struct
+API breakage: var ComAtprotoIdentityGetRecommendedDidCredentials.Output.verificationMethods has declared type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: accessor ComAtprotoIdentityGetRecommendedDidCredentials.Output.verificationMethods.Get() has return type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: var ComAtprotoIdentityGetRecommendedDidCredentials.Output.services has declared type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: accessor ComAtprotoIdentityGetRecommendedDidCredentials.Output.services.Get() has return type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: constructor ComAtprotoIdentityGetRecommendedDidCredentials.Output.init(rotationKeys:alsoKnownAs:verificationMethods:services:) has parameter 2 type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: constructor ComAtprotoIdentityGetRecommendedDidCredentials.Output.init(rotationKeys:alsoKnownAs:verificationMethods:services:) has parameter 3 type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: enum ComAtprotoIdentityRefreshIdentity has been changed to a struct
+API breakage: enum ComAtprotoIdentityResolveDid has been changed to a struct
+API breakage: enum ComAtprotoIdentityResolveHandle has been changed to a struct
+API breakage: enum ComAtprotoIdentitySignPlcOperation has been changed to a struct
+API breakage: var ComAtprotoIdentitySignPlcOperation.Input.verificationMethods has declared type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: accessor ComAtprotoIdentitySignPlcOperation.Input.verificationMethods.Get() has return type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: var ComAtprotoIdentitySignPlcOperation.Input.services has declared type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: accessor ComAtprotoIdentitySignPlcOperation.Input.services.Get() has return type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: constructor ComAtprotoIdentitySignPlcOperation.Input.init(token:rotationKeys:alsoKnownAs:verificationMethods:services:) has parameter 3 type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: constructor ComAtprotoIdentitySignPlcOperation.Input.init(token:rotationKeys:alsoKnownAs:verificationMethods:services:) has parameter 4 type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: var ComAtprotoIdentitySignPlcOperation.Output.operation has declared type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: accessor ComAtprotoIdentitySignPlcOperation.Output.operation.Get() has return type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: constructor ComAtprotoIdentitySignPlcOperation.Output.init(operation:) has parameter 0 type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: enum ComAtprotoIdentitySubmitPlcOperation has been changed to a struct
+API breakage: var ComAtprotoIdentitySubmitPlcOperation.Input.operation has declared type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: accessor ComAtprotoIdentitySubmitPlcOperation.Input.operation.Get() has return type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: constructor ComAtprotoIdentitySubmitPlcOperation.Input.init(operation:) has parameter 0 type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: enum ComAtprotoIdentityUpdateHandle has been changed to a struct
+API breakage: enum ComAtprotoLabelDefs has been changed to a struct
+API breakage: enum ComAtprotoLabelQueryLabels has been changed to a struct
+API breakage: enum ComAtprotoLabelSubscribeLabels has been changed to a struct
+API breakage: enum ComAtprotoLexiconResolveLexicon has been changed to a struct
+API breakage: enum ComAtprotoModerationCreateReport has been changed to a struct
+API breakage: var ComAtprotoModerationCreateReport.ModTool.meta has declared type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: accessor ComAtprotoModerationCreateReport.ModTool.meta.Get() has return type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: enumelement ComAtprotoModerationCreateReport.InputSubjectUnion.unexpected has declared type change from (Petrel.ComAtprotoModerationCreateReport.InputSubjectUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ComAtprotoModerationCreateReport.InputSubjectUnion to (Petrel.ComAtprotoModerationCreateReport.InputSubjectUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ComAtprotoModerationCreateReport.InputSubjectUnion
+API breakage: enumelement ComAtprotoModerationCreateReport.OutputSubjectUnion.unexpected has declared type change from (Petrel.ComAtprotoModerationCreateReport.OutputSubjectUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ComAtprotoModerationCreateReport.OutputSubjectUnion to (Petrel.ComAtprotoModerationCreateReport.OutputSubjectUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ComAtprotoModerationCreateReport.OutputSubjectUnion
+API breakage: enum ComAtprotoRepoApplyWrites has been changed to a struct
+API breakage: var ComAtprotoRepoApplyWrites.Create.value has declared type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: accessor ComAtprotoRepoApplyWrites.Create.value.Get() has return type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: var ComAtprotoRepoApplyWrites.Update.value has declared type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: accessor ComAtprotoRepoApplyWrites.Update.value.Get() has return type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: enum ComAtprotoRepoCreateRecord has been changed to a struct
+API breakage: var ComAtprotoRepoCreateRecord.Input.record has declared type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: accessor ComAtprotoRepoCreateRecord.Input.record.Get() has return type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: constructor ComAtprotoRepoCreateRecord.Input.init(repo:collection:rkey:validate:record:swapCommit:) has parameter 4 type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: enum ComAtprotoRepoDefs has been changed to a struct
+API breakage: enum ComAtprotoRepoDeleteRecord has been changed to a struct
+API breakage: enum ComAtprotoRepoDescribeRepo has been changed to a struct
+API breakage: enum ComAtprotoRepoGetRecord has been changed to a struct
+API breakage: var ComAtprotoRepoGetRecord.Output.value has declared type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: accessor ComAtprotoRepoGetRecord.Output.value.Get() has return type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: constructor ComAtprotoRepoGetRecord.Output.init(uri:cid:value:) has parameter 2 type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: enum ComAtprotoRepoImportRepo has been changed to a struct
+API breakage: enum ComAtprotoRepoListMissingBlobs has been changed to a struct
+API breakage: enum ComAtprotoRepoListRecords has been changed to a struct
+API breakage: var ComAtprotoRepoListRecords.Record.value has declared type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: accessor ComAtprotoRepoListRecords.Record.value.Get() has return type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: enum ComAtprotoRepoPutRecord has been changed to a struct
+API breakage: var ComAtprotoRepoPutRecord.Input.record has declared type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: accessor ComAtprotoRepoPutRecord.Input.record.Get() has return type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: constructor ComAtprotoRepoPutRecord.Input.init(repo:collection:rkey:validate:record:swapRecord:swapCommit:) has parameter 4 type change from Petrel.ATProtocolValueContainer to Petrel.ATProtocolUnknown
+API breakage: enum ComAtprotoRepoUploadBlob has been changed to a struct
+API breakage: enum ComAtprotoServerCheckAccountStatus has been changed to a struct
+API breakage: enum ComAtprotoServerConfirmEmail has been changed to a struct
+API breakage: enum ComAtprotoServerCreateAccount has been changed to a struct
+API breakage: var ComAtprotoServerCreateAccount.Input.plcOp has declared type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: accessor ComAtprotoServerCreateAccount.Input.plcOp.Get() has return type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: constructor ComAtprotoServerCreateAccount.Input.init(email:handle:did:inviteCode:verificationCode:verificationPhone:password:recoveryKey:plcOp:) has parameter 8 type change from Petrel.ATProtocolValueContainer? to Petrel.ATProtocolUnknown?
+API breakage: enum ComAtprotoServerCreateAppPassword has been changed to a struct
+API breakage: enum ComAtprotoServerCreateInviteCode has been changed to a struct
+API breakage: enum ComAtprotoServerCreateInviteCodes has been changed to a struct
+API breakage: enum ComAtprotoServerCreateSession has been changed to a struct
+API breakage: enum ComAtprotoServerDeactivateAccount has been changed to a struct
+API breakage: enum ComAtprotoServerDefs has been changed to a struct
+API breakage: enum ComAtprotoServerDeleteAccount has been changed to a struct
+API breakage: enum ComAtprotoServerDescribeServer has been changed to a struct
+API breakage: enum ComAtprotoServerGetAccountInviteCodes has been changed to a struct
+API breakage: enum ComAtprotoServerGetServiceAuth has been changed to a struct
+API breakage: enum ComAtprotoServerGetSession has been changed to a struct
+API breakage: enum ComAtprotoServerListAppPasswords has been changed to a struct
+API breakage: enum ComAtprotoServerRefreshSession has been changed to a struct
+API breakage: enum ComAtprotoServerRequestEmailUpdate has been changed to a struct
+API breakage: enum ComAtprotoServerRequestPasswordReset has been changed to a struct
+API breakage: enum ComAtprotoServerReserveSigningKey has been changed to a struct
+API breakage: enum ComAtprotoServerResetPassword has been changed to a struct
+API breakage: enum ComAtprotoServerRevokeAppPassword has been changed to a struct
+API breakage: enum ComAtprotoServerUpdateEmail has been changed to a struct
+API breakage: enum ComAtprotoSyncGetHead has been changed to a struct
+API breakage: enum ComAtprotoSyncGetHostStatus has been changed to a struct
+API breakage: enum ComAtprotoSyncGetLatestCommit has been changed to a struct
+API breakage: enum ComAtprotoSyncGetRepoStatus has been changed to a struct
+API breakage: enum ComAtprotoSyncListBlobs has been changed to a struct
+API breakage: enum ComAtprotoSyncListHosts has been changed to a struct
+API breakage: enum ComAtprotoSyncListRepos has been changed to a struct
+API breakage: enum ComAtprotoSyncListReposByCollection has been changed to a struct
+API breakage: enum ComAtprotoSyncNotifyOfUpdate has been changed to a struct
+API breakage: enum ComAtprotoSyncRequestCrawl has been changed to a struct
+API breakage: enum ComAtprotoSyncSubscribeRepos has been changed to a struct
+API breakage: enum ComAtprotoTempAddReservedHandle has been changed to a struct
+API breakage: enum ComAtprotoTempCheckHandleAvailability has been changed to a struct
+API breakage: enumelement ComAtprotoTempCheckHandleAvailability.OutputResultUnion.unexpected has declared type change from (Petrel.ComAtprotoTempCheckHandleAvailability.OutputResultUnion.Type) -> (Petrel.ATProtocolValueContainer) -> Petrel.ComAtprotoTempCheckHandleAvailability.OutputResultUnion to (Petrel.ComAtprotoTempCheckHandleAvailability.OutputResultUnion.Type) -> (Petrel.ATProtocolUnknown) -> Petrel.ComAtprotoTempCheckHandleAvailability.OutputResultUnion
+API breakage: enum ComAtprotoTempCheckSignupQueue has been changed to a struct
+API breakage: enum ComAtprotoTempDereferenceScope has been changed to a struct
+API breakage: enum ComAtprotoTempFetchLabels has been changed to a struct
+API breakage: enum ComAtprotoTempRequestPhoneVerification has been changed to a struct
+API breakage: enum ComAtprotoTempRevokeAccountCredentials has been changed to a struct
+API breakage: enum ATProtocolValueContainer has been removed
