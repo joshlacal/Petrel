@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "generator": "Benchmarks/SwiftSerialization/Scripts/make_valid_cid_fixtures.py",
+  "fixtures": [
+    {
+      "path": "Benchmarks/SwiftSerialization/Sources/SerializationBench/Fixtures/timeline-valid-50.json",
+      "role": "canonical-valid-cid-pretty",
+      "bytes": 122312,
+      "sha256": "70c1a7e1b0ead0337aab837155e9bbd240f969c7b51496e6fca4396163207477",
+      "notes": "Canonical 50-post synthetic timeline with all 99 CIDs replaced by deterministic blessed CIDv1 (dag-cbor, sha2-256, RFC 4648 base32); pretty-printed (2-space indent).",
+      "cidCount": 99,
+      "validBinaryCIDs": true
+    },
+    {
+      "path": "Benchmarks/SwiftSerialization/Sources/SerializationBench/Fixtures/timeline-valid-50.min.json",
+      "role": "canonical-valid-cid-minified",
+      "bytes": 84042,
+      "sha256": "acfb1b0605ae760bf3999eb5bc20ccc72856e19d6d6c713a71bcfb3c63b1f4de",
+      "notes": "Canonical 50-post synthetic timeline with identical valid blessed CIDv1 values, compact/minified for apples-to-apples cross-SDK runs against minified TS/Rust harnesses.",
+      "cidCount": 99,
+      "validBinaryCIDs": true
+    },
+    {
+      "path": "Benchmarks/SwiftSerialization/Sources/SerializationBench/Fixtures/timeline-real.json",
+      "role": "real-appview-timeline",
+      "bytes": 90955,
+      "sha256": "7ca926c4e9ce1a09c291428748f9181e6a93c97dce3cc333ed25066d3a60ae65",
+      "notes": "Real Bluesky AppView getTimeline response (29 feed items, $type last in objects).",
+      "cidCount": 116,
+      "validBinaryCIDs": true
+    },
+    {
+      "path": "Benchmarks/SwiftSerialization/Sources/SerializationBench/Fixtures/timeline-real-type-first.json",
+      "role": "real-appview-timeline-type-first",
+      "bytes": 90955,
+      "sha256": "f227c7492257ff7526176fb72764368a69e530f9a66ffc8d99ba6ddc21ead8f3",
+      "notes": "Exact semantic copy of timeline-real.json with $type moved to first key in every object.",
+      "cidCount": 116,
+      "validBinaryCIDs": true
+    },
+    {
+      "path": "Benchmarks/SwiftSerialization/Sources/SerializationBench/Fixtures/feed-discover-real.json",
+      "role": "real-appview-discover-feed",
+      "bytes": 59283,
+      "sha256": "34d6e7ce187019fb4f0978063e7104f26ff5d0c7f0b3335d63a22fb202b9e200",
+      "notes": "Real Bluesky AppView Discover getFeed response.",
+      "cidCount": 74,
+      "validBinaryCIDs": true
+    },
+    {
+      "path": "Benchmarks/SwiftSerialization/Sources/SerializationBench/Fixtures/profile-real.json",
+      "role": "real-appview-profile",
+      "bytes": 1054,
+      "sha256": "318d52814406e464976d740207f7ed509c1a917325035e2882ab344c9c10a3b7",
+      "notes": "Real Bluesky AppView getProfile (ProfileViewDetailed) response.",
+      "cidCount": 1,
+      "validBinaryCIDs": true
+    },
+    {
+      "path": "Benchmarks/SwiftSerialization/Sources/SerializationBench/Fixtures/timeline-synthetic-50.json",
+      "role": "placeholder-only",
+      "bytes": 120630,
+      "sha256": "b1b7455e46ea2bc4bb3784061329c69b951e0d834a08b6be8844ac63eb0e37fe",
+      "notes": "Legacy synthetic 50-post timeline (copy of kotlin/src/benchmark/resources/sample_timeline_50_posts.json). Contains 99 non-base32 placeholder CIDs; kept untouched solely for permissive-vs-strict validation testing, NOT for strict cross-SDK leaderboards.",
+      "cidCount": 99,
+      "validBinaryCIDs": false
+    },
+    {
+      "path": "Tests/PetrelRepoTests/Vectors/real-repo/repo.car",
+      "role": "real-pds-car-export",
+      "bytes": 860266,
+      "sha256": "5e9dd87b6c418da73b877554b48be999d74505aaba071b6e08fb72fc5012a799",
+      "notes": "Unmodified com.atproto.sync.getRepo CAR export of did:plc:ewvi7nxzyoun6zhxrhs64oiz (2,388 blocks, 1,868 records, secp256k1-signed)."
+    }
+  ]
+}
