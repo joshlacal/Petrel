@@ -67,37 +67,6 @@ public struct ChatBskyNotificationPutPreferences {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_chat: ChatBskyNotificationDefs.ChatPreference?
-                var _nc_chatRequest: ChatBskyNotificationDefs.ChatPreference?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .chat:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_chat = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ChatBskyNotificationDefs.ChatPreference.self, name: "chat", from: &valueDecoder, strict: strict)
-                    case .chatRequest:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_chatRequest = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ChatBskyNotificationDefs.ChatPreference.self, name: "chatRequest", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -146,17 +115,38 @@ public struct ChatBskyNotificationPutPreferences {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_chat: ChatBskyNotificationDefs.ChatPreference?
+                var _nc_chatRequest: ChatBskyNotificationDefs.ChatPreference?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .chat:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_chat = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ChatBskyNotificationDefs.ChatPreference.self, name: "chat", from: &valueDecoder, strict: strict)
+                    case .chatRequest:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_chatRequest = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ChatBskyNotificationDefs.ChatPreference.self, name: "chatRequest", from: &valueDecoder, strict: strict)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                return Self(
+                    chat: _nc_chat,
+                    chatRequest: _nc_chatRequest
+                )
             }
-            return Self(
-                chat: _s._nc_chat,
-                chatRequest: _s._nc_chatRequest
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -166,27 +156,6 @@ public struct ChatBskyNotificationPutPreferences {
                 var _nc_chat: ChatBskyNotificationDefs.ChatPreference?
                 var _nc_chatRequest: ChatBskyNotificationDefs.ChatPreference?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"chat\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_chat = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ChatBskyNotificationDefs.ChatPreference.self, name: "chat", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"chatRequest\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_chatRequest = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ChatBskyNotificationDefs.ChatPreference.self, name: "chatRequest", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .chat:
@@ -223,7 +192,6 @@ public struct ChatBskyNotificationPutPreferences {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(51)
                 if let value = self.chat {
                     try d.encode(field: _NewCodableFields.chat, value: value)
                 }
@@ -304,31 +272,6 @@ public struct ChatBskyNotificationPutPreferences {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_preferences: ChatBskyNotificationDefs.Preferences?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .preferences:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_preferences = try valueDecoder.decode(ChatBskyNotificationDefs.Preferences.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -371,19 +314,35 @@ public struct ChatBskyNotificationPutPreferences {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_preferences: ChatBskyNotificationDefs.Preferences?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .preferences:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_preferences = try valueDecoder.decode(ChatBskyNotificationDefs.Preferences.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_preferences else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("preferences", at: structDecoder.codingPath)
+                }
+                return Self(
+                    preferences: _nc_preferences
+                )
             }
-            guard let _nc_preferences = _s._nc_preferences else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("preferences", at: decoder.codingPath)
-            }
-            return Self(
-                preferences: _nc_preferences
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -391,23 +350,6 @@ public struct ChatBskyNotificationPutPreferences {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_preferences: ChatBskyNotificationDefs.Preferences?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"preferences\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_preferences = try _d.decode(ChatBskyNotificationDefs.Preferences.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .preferences:
@@ -439,8 +381,7 @@ public struct ChatBskyNotificationPutPreferences {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(31)
-                try d._encodePreformatted("\"preferences\":", value: self.preferences)
+                try d.encode(field: _NewCodableFields.preferences, value: self.preferences)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }

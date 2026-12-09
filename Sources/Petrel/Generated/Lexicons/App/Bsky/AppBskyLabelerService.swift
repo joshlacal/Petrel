@@ -139,65 +139,6 @@ public struct AppBskyLabelerService: ATProtocolCodable, ATProtocolValue, _Lexico
         case _petrelDollarType
         case _petrelUnknown
 
-        struct _ColdState {
-            var _nc_policies: AppBskyLabelerDefs.LabelerPolicies?
-            var _nc_labels: AppBskyLabelerServiceLabelsUnion?
-            var _nc_createdAt: ATProtocolDate?
-            var _nc_reasonTypes: [ComAtprotoModerationDefs.ReasonType]?
-            var _nc_subjectTypes: [ComAtprotoModerationDefs.SubjectType]?
-            var _nc_subjectCollections: [NSID]?
-            var _ncExtraFields: [String: ATProtoData] = [:]
-            var _ncSeen: UInt32 = 0
-
-            init() {}
-
-            @inline(never)
-            @_optimize(size)
-            mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                _ _field: _NewCodableFields,
-                _ _ncUnknownKey: String?,
-                _ valueDecoder: inout VD,
-                _ strict: Bool
-            ) throws(CodingError.Decoding) {
-                switch _field {
-                case .policies:
-                    if (_ncSeen & (1 << 0)) != 0 { return }
-                    _ncSeen |= 1 << 0
-                    _nc_policies = try valueDecoder.decode(AppBskyLabelerDefs.LabelerPolicies.self)
-                case .labels:
-                    if (_ncSeen & (1 << 1)) != 0 { return }
-                    _ncSeen |= 1 << 1
-                    _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyLabelerServiceLabelsUnion.self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                case .createdAt:
-                    if (_ncSeen & (1 << 2)) != 0 { return }
-                    _ncSeen |= 1 << 2
-                    _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                case .reasonTypes:
-                    if (_ncSeen & (1 << 3)) != 0 { return }
-                    _ncSeen |= 1 << 3
-                    _nc_reasonTypes = try _LexiconNewCodableHelpers.decodeOptionalLenient([ComAtprotoModerationDefs.ReasonType].self, name: "reasonTypes", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                case .subjectTypes:
-                    if (_ncSeen & (1 << 4)) != 0 { return }
-                    _ncSeen |= 1 << 4
-                    _nc_subjectTypes = try _LexiconNewCodableHelpers.decodeOptionalLenient([ComAtprotoModerationDefs.SubjectType].self, name: "subjectTypes", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                case .subjectCollections:
-                    if (_ncSeen & (1 << 5)) != 0 { return }
-                    _ncSeen |= 1 << 5
-                    _nc_subjectCollections = try _LexiconNewCodableHelpers.decodeOptionalLenient([NSID].self, name: "subjectCollections", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                case ._petrelDollarType:
-                    break
-                case ._petrelUnknown:
-                    guard let _ncKey = _ncUnknownKey else {
-                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                    }
-                    if _ncExtraFields.index(forKey: _ncKey) == nil {
-                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                        _PetrelPureDecodeScope.markImpure()
-                    }
-                }
-            }
-        }
-
         @_transparent
         var staticString: StaticString {
             switch self {
@@ -267,7 +208,14 @@ public struct AppBskyLabelerService: ATProtocolCodable, ATProtocolValue, _Lexico
     ) throws(CodingError.Decoding) -> Self {
         let strict = _PetrelNewCodableStrictScope.isStrict
         return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var _s = _NewCodableFields._ColdState()
+            var _nc_policies: AppBskyLabelerDefs.LabelerPolicies?
+            var _nc_labels: AppBskyLabelerServiceLabelsUnion?
+            var _nc_createdAt: ATProtocolDate?
+            var _nc_reasonTypes: [ComAtprotoModerationDefs.ReasonType]?
+            var _nc_subjectTypes: [ComAtprotoModerationDefs.SubjectType]?
+            var _nc_subjectCollections: [NSID]?
+            var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncSeen: UInt32 = 0
             var _field: _NewCodableFields = ._petrelUnknown
             var _ncUnknownKey: String?
             try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -276,22 +224,57 @@ public struct AppBskyLabelerService: ATProtocolCodable, ATProtocolValue, _Lexico
                     _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                 }
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict)
+                switch _field {
+                case .policies:
+                    if (_ncSeen & (1 << 0)) != 0 { return }
+                    _ncSeen |= 1 << 0
+                    _nc_policies = try valueDecoder.decode(AppBskyLabelerDefs.LabelerPolicies.self)
+                case .labels:
+                    if (_ncSeen & (1 << 1)) != 0 { return }
+                    _ncSeen |= 1 << 1
+                    _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyLabelerServiceLabelsUnion.self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case .createdAt:
+                    if (_ncSeen & (1 << 2)) != 0 { return }
+                    _ncSeen |= 1 << 2
+                    _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
+                case .reasonTypes:
+                    if (_ncSeen & (1 << 3)) != 0 { return }
+                    _ncSeen |= 1 << 3
+                    _nc_reasonTypes = try _LexiconNewCodableHelpers.decodeOptionalLenient([ComAtprotoModerationDefs.ReasonType].self, name: "reasonTypes", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case .subjectTypes:
+                    if (_ncSeen & (1 << 4)) != 0 { return }
+                    _ncSeen |= 1 << 4
+                    _nc_subjectTypes = try _LexiconNewCodableHelpers.decodeOptionalLenient([ComAtprotoModerationDefs.SubjectType].self, name: "subjectTypes", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case .subjectCollections:
+                    if (_ncSeen & (1 << 5)) != 0 { return }
+                    _ncSeen |= 1 << 5
+                    _nc_subjectCollections = try _LexiconNewCodableHelpers.decodeOptionalLenient([NSID].self, name: "subjectCollections", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case ._petrelDollarType:
+                    break
+                case ._petrelUnknown:
+                    guard let _ncKey = _ncUnknownKey else {
+                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                    }
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
             }
-            guard let _nc_policies = _s._nc_policies else {
+            guard let _nc_policies else {
                 try _LexiconNewCodableHelpers.throwMissingRequiredField("policies", at: structDecoder.codingPath)
             }
-            guard let _nc_createdAt = _s._nc_createdAt else {
+            guard let _nc_createdAt else {
                 try _LexiconNewCodableHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
             }
             return Self(
                 policies: _nc_policies,
-                labels: _s._nc_labels,
+                labels: _nc_labels,
                 createdAt: _nc_createdAt,
-                reasonTypes: _s._nc_reasonTypes,
-                subjectTypes: _s._nc_subjectTypes,
-                subjectCollections: _s._nc_subjectCollections,
-                extraFields: _s._ncExtraFields
+                reasonTypes: _nc_reasonTypes,
+                subjectTypes: _nc_subjectTypes,
+                subjectCollections: _nc_subjectCollections,
+                extraFields: _ncExtraFields
             )
         }
     }
@@ -430,19 +413,19 @@ public struct AppBskyLabelerService: ATProtocolCodable, ATProtocolValue, _Lexico
         try encoder.encodeDictionary { d throws(CodingError.Encoding) in
             d._reserveCompactCapacity(204)
             try d._encodePreformatted("\"$type\":", value: Self.typeIdentifier)
-            try d._encodePreformatted(",\"policies\":", value: self.policies)
+            try d.encode(field: _NewCodableFields.policies, value: self.policies)
             if let value = self.labels {
-                try d._encodePreformatted(",\"labels\":", value: value)
+                try d.encode(field: _NewCodableFields.labels, value: value)
             }
-            try d._encodePreformatted(",\"createdAt\":", value: self.createdAt)
+            try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
             if let value = self.reasonTypes {
-                try d._encodePreformatted(",\"reasonTypes\":", value: value)
+                try d.encode(field: _NewCodableFields.reasonTypes, value: value)
             }
             if let value = self.subjectTypes {
-                try d._encodePreformatted(",\"subjectTypes\":", value: value)
+                try d.encode(field: _NewCodableFields.subjectTypes, value: value)
             }
             if let value = self.subjectCollections {
-                try d._encodePreformatted(",\"subjectCollections\":", value: value)
+                try d.encode(field: _NewCodableFields.subjectCollections, value: value)
             }
             if !extraFields.isEmpty {
                 for (key, value) in extraFields {

@@ -220,81 +220,6 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_id: String?
-                var _nc_title: String?
-                var _nc_description: String?
-                var _nc_logo: URI?
-                var _nc_banner: URI?
-                var _nc_url: URI?
-                var _nc_category: String?
-                var _nc_profile: IndirectBox<AppBskyActorDefs.ProfileViewDetailed>?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .id:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_id = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "id", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .title:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_title = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "title", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .description:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_description = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "description", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .logo:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_logo = try _LexiconNewCodableHelpers.decodeOptionalLenient(URI.self, name: "logo", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .banner:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_banner = try _LexiconNewCodableHelpers.decodeOptionalLenient(URI.self, name: "banner", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .url:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_url = try _LexiconNewCodableHelpers.decodeOptionalLenient(URI.self, name: "url", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .category:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_category = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "category", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .profile:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_profile = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyActorDefs.ProfileViewDetailed.self, name: "profile", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 8)) != 0 { return }
-                            _ncSeen |= 1 << 8
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -375,7 +300,17 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_id: String?
+                var _nc_title: String?
+                var _nc_description: String?
+                var _nc_logo: URI?
+                var _nc_banner: URI?
+                var _nc_url: URI?
+                var _nc_category: String?
+                var _nc_profile: IndirectBox<AppBskyActorDefs.ProfileViewDetailed>?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -384,24 +319,72 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
+                    switch _field {
+                    case .id:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_id = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "id", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .title:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_title = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "title", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .description:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_description = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "description", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .logo:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_logo = try _LexiconNewCodableHelpers.decodeOptionalLenient(URI.self, name: "logo", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .banner:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_banner = try _LexiconNewCodableHelpers.decodeOptionalLenient(URI.self, name: "banner", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .url:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_url = try _LexiconNewCodableHelpers.decodeOptionalLenient(URI.self, name: "url", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .category:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_category = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "category", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .profile:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_profile = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyActorDefs.ProfileViewDetailed.self, name: "profile", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 8)) != 0 { return }
+                            _ncSeen |= 1 << 8
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
                 return Self(
-                    id: _s._nc_id,
-                    title: _s._nc_title,
-                    description: _s._nc_description,
-                    logo: _s._nc_logo,
-                    banner: _s._nc_banner,
-                    url: _s._nc_url,
-                    category: _s._nc_category,
-                    profile: _s._nc_profile,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    id: _nc_id,
+                    title: _nc_title,
+                    description: _nc_description,
+                    logo: _nc_logo,
+                    banner: _nc_banner,
+                    url: _nc_url,
+                    category: _nc_category,
+                    profile: _nc_profile,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -419,54 +402,6 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 8
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"id\":", String.self, name: "id", into: &_nc_id, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"title\":", String.self, name: "title", into: &_nc_title, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"description\":", String.self, name: "description", into: &_nc_description, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"logo\":", URI.self, name: "logo", into: &_nc_logo, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 3
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"banner\":", URI.self, name: "banner", into: &_nc_banner, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 4
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"url\":", URI.self, name: "url", into: &_nc_url, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 5
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"category\":", String.self, name: "category", into: &_nc_category, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 6
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"profile\":", cursor: _c) {
-                            _ncSeen |= 1 << 7
-                            _nc_profile = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(AppBskyActorDefs.ProfileViewDetailed.self, name: "profile", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .id:
@@ -808,31 +743,6 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_apps: [AppCard]?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .apps:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_apps = try valueDecoder.decode([AppCard].self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -875,19 +785,35 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_apps: [AppCard]?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .apps:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_apps = try valueDecoder.decode([AppCard].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_apps else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("apps", at: structDecoder.codingPath)
+                }
+                return Self(
+                    apps: _nc_apps
+                )
             }
-            guard let _nc_apps = _s._nc_apps else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("apps", at: decoder.codingPath)
-            }
-            return Self(
-                apps: _nc_apps
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -895,23 +821,6 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_apps: [AppCard]?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"apps\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_apps = try _d.decode([AppCard].self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .apps:
@@ -943,8 +852,7 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(24)
-                try d._encodePreformatted("\"apps\":", value: self.apps)
+                try d.encode(field: _NewCodableFields.apps, value: self.apps)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }

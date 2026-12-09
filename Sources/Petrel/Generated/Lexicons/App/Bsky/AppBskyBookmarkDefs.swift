@@ -85,45 +85,6 @@ public struct AppBskyBookmarkDefs {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_subject: ComAtprotoRepoStrongRef?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .subject:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_subject = try valueDecoder.decode(ComAtprotoRepoStrongRef.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 1)) != 0 { return }
-                            _ncSeen |= 1 << 1
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -167,7 +128,10 @@ public struct AppBskyBookmarkDefs {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_subject: ComAtprotoRepoStrongRef?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -176,20 +140,40 @@ public struct AppBskyBookmarkDefs {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .subject:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_subject = try valueDecoder.decode(ComAtprotoRepoStrongRef.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 1)) != 0 { return }
+                            _ncSeen |= 1 << 1
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_subject = _s._nc_subject else {
+                guard let _nc_subject else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("subject", at: structDecoder.codingPath)
                 }
                 return Self(
                     subject: _nc_subject,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -199,28 +183,6 @@ public struct AppBskyBookmarkDefs {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 1
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"subject\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_subject = try _d.decode(ComAtprotoRepoStrongRef.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .subject:
@@ -259,8 +221,7 @@ public struct AppBskyBookmarkDefs {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(67)
-                try d._encodePreformatted("\"subject\":", value: self.subject)
+                try d.encode(field: _NewCodableFields.subject, value: self.subject)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
                         try d.encode(key: key, value: value)
@@ -410,56 +371,6 @@ public struct AppBskyBookmarkDefs {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_subject: ComAtprotoRepoStrongRef?
-                var _nc_createdAt: ATProtocolDate?
-                var _nc_item: BookmarkViewItemUnion?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .subject:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_subject = try valueDecoder.decode(ComAtprotoRepoStrongRef.self)
-                    case .createdAt:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_createdAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "createdAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .item:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_item = try valueDecoder.decode(BookmarkViewItemUnion.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 3)) != 0 { return }
-                            _ncSeen |= 1 << 3
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -514,7 +425,12 @@ public struct AppBskyBookmarkDefs {
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_subject: ComAtprotoRepoStrongRef?
+                var _nc_createdAt: ATProtocolDate?
+                var _nc_item: BookmarkViewItemUnion?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -523,25 +439,53 @@ public struct AppBskyBookmarkDefs {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
+                    switch _field {
+                    case .subject:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_subject = try valueDecoder.decode(ComAtprotoRepoStrongRef.self)
+                    case .createdAt:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_createdAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "createdAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .item:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_item = try valueDecoder.decode(BookmarkViewItemUnion.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 3)) != 0 { return }
+                            _ncSeen |= 1 << 3
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_subject = _s._nc_subject else {
+                guard let _nc_subject else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("subject", at: structDecoder.codingPath)
                 }
-                guard let _nc_item = _s._nc_item else {
+                guard let _nc_item else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("item", at: structDecoder.codingPath)
                 }
                 return Self(
                     subject: _nc_subject,
-                    createdAt: _s._nc_createdAt,
+                    createdAt: _nc_createdAt,
                     item: _nc_item,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -554,40 +498,6 @@ public struct AppBskyBookmarkDefs {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 3
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"subject\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_subject = try _d.decode(ComAtprotoRepoStrongRef.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"createdAt\":", ATProtocolDate.self, name: "createdAt", into: &_nc_createdAt, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"item\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_item = try _d.decode(BookmarkViewItemUnion.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .subject:
@@ -647,11 +557,11 @@ public struct AppBskyBookmarkDefs {
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(112)
-                try d._encodePreformatted("\"subject\":", value: self.subject)
+                try d.encode(field: _NewCodableFields.subject, value: self.subject)
                 if let value = self.createdAt {
-                    try d._encodePreformatted(",\"createdAt\":", value: value)
+                    try d.encode(field: _NewCodableFields.createdAt, value: value)
                 }
-                try d._encodePreformatted(",\"item\":", value: self.item)
+                try d.encode(field: _NewCodableFields.item, value: self.item)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
                         if hasValue(forField: key) { continue }
@@ -863,6 +773,7 @@ public struct AppBskyBookmarkDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> BookmarkViewItemUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in

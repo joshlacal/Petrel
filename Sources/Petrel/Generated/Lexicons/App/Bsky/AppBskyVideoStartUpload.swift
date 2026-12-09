@@ -101,57 +101,6 @@ public struct AppBskyVideoStartUpload {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_sizeBytes: Int?
-                var _nc_mimeType: String?
-                var _nc_name: String?
-                var _nc_durationMs: Int?
-                var _nc_width: Int?
-                var _nc_height: Int?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .sizeBytes:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_sizeBytes = try valueDecoder.decode(Int.self)
-                    case .mimeType:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_mimeType = try valueDecoder.decode(String.self)
-                    case .name:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_name = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "name", from: &valueDecoder, strict: strict)
-                    case .durationMs:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_durationMs = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "durationMs", from: &valueDecoder, strict: strict)
-                    case .width:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_width = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "width", from: &valueDecoder, strict: strict)
-                    case .height:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_height = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "height", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -221,27 +170,68 @@ public struct AppBskyVideoStartUpload {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_sizeBytes: Int?
+                var _nc_mimeType: String?
+                var _nc_name: String?
+                var _nc_durationMs: Int?
+                var _nc_width: Int?
+                var _nc_height: Int?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .sizeBytes:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_sizeBytes = try valueDecoder.decode(Int.self)
+                    case .mimeType:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_mimeType = try valueDecoder.decode(String.self)
+                    case .name:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_name = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "name", from: &valueDecoder, strict: strict)
+                    case .durationMs:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_durationMs = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "durationMs", from: &valueDecoder, strict: strict)
+                    case .width:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_width = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "width", from: &valueDecoder, strict: strict)
+                    case .height:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_height = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "height", from: &valueDecoder, strict: strict)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_sizeBytes else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("sizeBytes", at: structDecoder.codingPath)
+                }
+                guard let _nc_mimeType else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("mimeType", at: structDecoder.codingPath)
+                }
+                return Self(
+                    sizeBytes: _nc_sizeBytes,
+                    mimeType: _nc_mimeType,
+                    name: _nc_name,
+                    durationMs: _nc_durationMs,
+                    width: _nc_width,
+                    height: _nc_height
+                )
             }
-            guard let _nc_sizeBytes = _s._nc_sizeBytes else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("sizeBytes", at: decoder.codingPath)
-            }
-            guard let _nc_mimeType = _s._nc_mimeType else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("mimeType", at: decoder.codingPath)
-            }
-            return Self(
-                sizeBytes: _nc_sizeBytes,
-                mimeType: _nc_mimeType,
-                name: _s._nc_name,
-                durationMs: _s._nc_durationMs,
-                width: _s._nc_width,
-                height: _s._nc_height
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -255,51 +245,6 @@ public struct AppBskyVideoStartUpload {
                 var _nc_width: Int?
                 var _nc_height: Int?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _d._trySpecField("\"sizeBytes\":", into: &_nc_sizeBytes, cursor: &_c) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"mimeType\":", into: &_nc_mimeType, cursor: &_c) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"name\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_name = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "name", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"durationMs\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_durationMs = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "durationMs", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"width\":", cursor: _c) {
-                            _ncSeen |= 1 << 4
-                            _nc_width = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "width", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"height\":", cursor: _c) {
-                            _ncSeen |= 1 << 5
-                            _nc_height = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "height", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .sizeBytes:
@@ -498,46 +443,6 @@ public struct AppBskyVideoStartUpload {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_jobId: String?
-                var _nc_partSizeBytes: Int?
-                var _nc_partCount: Int?
-                var _nc_expiresAt: ATProtocolDate?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .jobId:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_jobId = try valueDecoder.decode(String.self)
-                    case .partSizeBytes:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_partSizeBytes = try valueDecoder.decode(Int.self)
-                    case .partCount:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_partCount = try valueDecoder.decode(Int.self)
-                    case .expiresAt:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_expiresAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -599,31 +504,62 @@ public struct AppBskyVideoStartUpload {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_jobId: String?
+                var _nc_partSizeBytes: Int?
+                var _nc_partCount: Int?
+                var _nc_expiresAt: ATProtocolDate?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .jobId:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_jobId = try valueDecoder.decode(String.self)
+                    case .partSizeBytes:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_partSizeBytes = try valueDecoder.decode(Int.self)
+                    case .partCount:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_partCount = try valueDecoder.decode(Int.self)
+                    case .expiresAt:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_expiresAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_jobId else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("jobId", at: structDecoder.codingPath)
+                }
+                guard let _nc_partSizeBytes else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("partSizeBytes", at: structDecoder.codingPath)
+                }
+                guard let _nc_partCount else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("partCount", at: structDecoder.codingPath)
+                }
+                guard let _nc_expiresAt else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("expiresAt", at: structDecoder.codingPath)
+                }
+                return Self(
+                    jobId: _nc_jobId,
+                    partSizeBytes: _nc_partSizeBytes,
+                    partCount: _nc_partCount,
+                    expiresAt: _nc_expiresAt
+                )
             }
-            guard let _nc_jobId = _s._nc_jobId else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("jobId", at: decoder.codingPath)
-            }
-            guard let _nc_partSizeBytes = _s._nc_partSizeBytes else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("partSizeBytes", at: decoder.codingPath)
-            }
-            guard let _nc_partCount = _s._nc_partCount else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("partCount", at: decoder.codingPath)
-            }
-            guard let _nc_expiresAt = _s._nc_expiresAt else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("expiresAt", at: decoder.codingPath)
-            }
-            return Self(
-                jobId: _nc_jobId,
-                partSizeBytes: _nc_partSizeBytes,
-                partCount: _nc_partCount,
-                expiresAt: _nc_expiresAt
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -634,41 +570,6 @@ public struct AppBskyVideoStartUpload {
                 var _nc_partCount: Int?
                 var _nc_expiresAt: ATProtocolDate?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _d._trySpecField("\"jobId\":", into: &_nc_jobId, cursor: &_c) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"partSizeBytes\":", into: &_nc_partSizeBytes, cursor: &_c) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"partCount\":", into: &_nc_partCount, cursor: &_c) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"expiresAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_expiresAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .jobId:
@@ -732,7 +633,7 @@ public struct AppBskyVideoStartUpload {
                 try d._encodePreformatted("\"jobId\":", value: self.jobId)
                 try d._encodePreformatted(",\"partSizeBytes\":", value: self.partSizeBytes)
                 try d._encodePreformatted(",\"partCount\":", value: self.partCount)
-                try d._encodePreformatted(",\"expiresAt\":", value: self.expiresAt)
+                try d.encode(field: _NewCodableFields.expiresAt, value: self.expiresAt)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }

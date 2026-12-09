@@ -75,40 +75,6 @@ public struct AppBskyNotificationDefs {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 0)) != 0 { return }
-                            _ncSeen |= 1 << 0
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -147,7 +113,9 @@ public struct AppBskyNotificationDefs {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -156,16 +124,32 @@ public struct AppBskyNotificationDefs {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 0)) != 0 { return }
+                            _ncSeen |= 1 << 0
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
                 return Self(
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -325,50 +309,6 @@ public struct AppBskyNotificationDefs {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_include: String?
-                var _nc_push: Bool?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .include:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_include = try valueDecoder.decode(String.self)
-                    case .push:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_push = try valueDecoder.decode(Bool.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 2)) != 0 { return }
-                            _ncSeen |= 1 << 2
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -417,7 +357,11 @@ public struct AppBskyNotificationDefs {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_include: String?
+                var _nc_push: Bool?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -426,19 +370,42 @@ public struct AppBskyNotificationDefs {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .include:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_include = try valueDecoder.decode(String.self)
+                    case .push:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_push = try valueDecoder.decode(Bool.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 2)) != 0 { return }
+                            _ncSeen |= 1 << 2
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_include = _s._nc_include else {
+                guard let _nc_include else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("include", at: structDecoder.codingPath)
                 }
-                guard let _nc_push = _s._nc_push else {
+                guard let _nc_push else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("push", at: structDecoder.codingPath)
                 }
                 return Self(
                     include: _nc_include,
                     push: _nc_push,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
@@ -530,7 +497,6 @@ public struct AppBskyNotificationDefs {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(87)
                 try d._encodePreformatted("\"include\":", value: self.include)
                 try d._encodePreformatted(",\"push\":", value: self.push)
                 if !extraFields.isEmpty {
@@ -678,55 +644,6 @@ public struct AppBskyNotificationDefs {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_include: String?
-                var _nc_list: Bool?
-                var _nc_push: Bool?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .include:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_include = try valueDecoder.decode(String.self)
-                    case .list:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_list = try valueDecoder.decode(Bool.self)
-                    case .push:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_push = try valueDecoder.decode(Bool.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 3)) != 0 { return }
-                            _ncSeen |= 1 << 3
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -781,7 +698,12 @@ public struct AppBskyNotificationDefs {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_include: String?
+                var _nc_list: Bool?
+                var _nc_push: Bool?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -790,23 +712,50 @@ public struct AppBskyNotificationDefs {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .include:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_include = try valueDecoder.decode(String.self)
+                    case .list:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_list = try valueDecoder.decode(Bool.self)
+                    case .push:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_push = try valueDecoder.decode(Bool.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 3)) != 0 { return }
+                            _ncSeen |= 1 << 3
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_include = _s._nc_include else {
+                guard let _nc_include else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("include", at: structDecoder.codingPath)
                 }
-                guard let _nc_list = _s._nc_list else {
+                guard let _nc_list else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("list", at: structDecoder.codingPath)
                 }
-                guard let _nc_push = _s._nc_push else {
+                guard let _nc_push else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("push", at: structDecoder.codingPath)
                 }
                 return Self(
                     include: _nc_include,
                     list: _nc_list,
                     push: _nc_push,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
@@ -1061,50 +1010,6 @@ public struct AppBskyNotificationDefs {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_list: Bool?
-                var _nc_push: Bool?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .list:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_list = try valueDecoder.decode(Bool.self)
-                    case .push:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_push = try valueDecoder.decode(Bool.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 2)) != 0 { return }
-                            _ncSeen |= 1 << 2
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -1154,7 +1059,11 @@ public struct AppBskyNotificationDefs {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_list: Bool?
+                var _nc_push: Bool?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -1163,19 +1072,42 @@ public struct AppBskyNotificationDefs {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .list:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_list = try valueDecoder.decode(Bool.self)
+                    case .push:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_push = try valueDecoder.decode(Bool.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 2)) != 0 { return }
+                            _ncSeen |= 1 << 2
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_list = _s._nc_list else {
+                guard let _nc_list else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("list", at: structDecoder.codingPath)
                 }
-                guard let _nc_push = _s._nc_push else {
+                guard let _nc_push else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("push", at: structDecoder.codingPath)
                 }
                 return Self(
                     list: _nc_list,
                     push: _nc_push,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
@@ -1267,7 +1199,6 @@ public struct AppBskyNotificationDefs {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(84)
                 try d._encodePreformatted("\"list\":", value: self.list)
                 try d._encodePreformatted(",\"push\":", value: self.push)
                 if !extraFields.isEmpty {
@@ -1496,105 +1427,6 @@ public struct AppBskyNotificationDefs {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_chat: ChatPreference?
-                var _nc_follow: FilterablePreference?
-                var _nc_like: FilterablePreference?
-                var _nc_likeViaRepost: FilterablePreference?
-                var _nc_mention: FilterablePreference?
-                var _nc_quote: FilterablePreference?
-                var _nc_reply: FilterablePreference?
-                var _nc_repost: FilterablePreference?
-                var _nc_repostViaRepost: FilterablePreference?
-                var _nc_starterpackJoined: Preference?
-                var _nc_subscribedPost: Preference?
-                var _nc_unverified: Preference?
-                var _nc_verified: Preference?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .chat:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_chat = try valueDecoder.decode(ChatPreference.self)
-                    case .follow:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_follow = try valueDecoder.decode(FilterablePreference.self)
-                    case .like:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_like = try valueDecoder.decode(FilterablePreference.self)
-                    case .likeViaRepost:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_likeViaRepost = try valueDecoder.decode(FilterablePreference.self)
-                    case .mention:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_mention = try valueDecoder.decode(FilterablePreference.self)
-                    case .quote:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_quote = try valueDecoder.decode(FilterablePreference.self)
-                    case .reply:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_reply = try valueDecoder.decode(FilterablePreference.self)
-                    case .repost:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_repost = try valueDecoder.decode(FilterablePreference.self)
-                    case .repostViaRepost:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_repostViaRepost = try valueDecoder.decode(FilterablePreference.self)
-                    case .starterpackJoined:
-                        if (_ncSeen & (1 << 9)) != 0 { return }
-                        _ncSeen |= 1 << 9
-                        _nc_starterpackJoined = try valueDecoder.decode(Preference.self)
-                    case .subscribedPost:
-                        if (_ncSeen & (1 << 10)) != 0 { return }
-                        _ncSeen |= 1 << 10
-                        _nc_subscribedPost = try valueDecoder.decode(Preference.self)
-                    case .unverified:
-                        if (_ncSeen & (1 << 11)) != 0 { return }
-                        _ncSeen |= 1 << 11
-                        _nc_unverified = try valueDecoder.decode(Preference.self)
-                    case .verified:
-                        if (_ncSeen & (1 << 12)) != 0 { return }
-                        _ncSeen |= 1 << 12
-                        _nc_verified = try valueDecoder.decode(Preference.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 13)) != 0 { return }
-                            _ncSeen |= 1 << 13
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -1699,7 +1531,22 @@ public struct AppBskyNotificationDefs {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_chat: ChatPreference?
+                var _nc_follow: FilterablePreference?
+                var _nc_like: FilterablePreference?
+                var _nc_likeViaRepost: FilterablePreference?
+                var _nc_mention: FilterablePreference?
+                var _nc_quote: FilterablePreference?
+                var _nc_reply: FilterablePreference?
+                var _nc_repost: FilterablePreference?
+                var _nc_repostViaRepost: FilterablePreference?
+                var _nc_starterpackJoined: Preference?
+                var _nc_subscribedPost: Preference?
+                var _nc_unverified: Preference?
+                var _nc_verified: Preference?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -1708,45 +1555,112 @@ public struct AppBskyNotificationDefs {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .chat:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_chat = try valueDecoder.decode(ChatPreference.self)
+                    case .follow:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_follow = try valueDecoder.decode(FilterablePreference.self)
+                    case .like:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_like = try valueDecoder.decode(FilterablePreference.self)
+                    case .likeViaRepost:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_likeViaRepost = try valueDecoder.decode(FilterablePreference.self)
+                    case .mention:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_mention = try valueDecoder.decode(FilterablePreference.self)
+                    case .quote:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_quote = try valueDecoder.decode(FilterablePreference.self)
+                    case .reply:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_reply = try valueDecoder.decode(FilterablePreference.self)
+                    case .repost:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_repost = try valueDecoder.decode(FilterablePreference.self)
+                    case .repostViaRepost:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
+                        _nc_repostViaRepost = try valueDecoder.decode(FilterablePreference.self)
+                    case .starterpackJoined:
+                        if (_ncSeen & (1 << 9)) != 0 { return }
+                        _ncSeen |= 1 << 9
+                        _nc_starterpackJoined = try valueDecoder.decode(Preference.self)
+                    case .subscribedPost:
+                        if (_ncSeen & (1 << 10)) != 0 { return }
+                        _ncSeen |= 1 << 10
+                        _nc_subscribedPost = try valueDecoder.decode(Preference.self)
+                    case .unverified:
+                        if (_ncSeen & (1 << 11)) != 0 { return }
+                        _ncSeen |= 1 << 11
+                        _nc_unverified = try valueDecoder.decode(Preference.self)
+                    case .verified:
+                        if (_ncSeen & (1 << 12)) != 0 { return }
+                        _ncSeen |= 1 << 12
+                        _nc_verified = try valueDecoder.decode(Preference.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 13)) != 0 { return }
+                            _ncSeen |= 1 << 13
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_chat = _s._nc_chat else {
+                guard let _nc_chat else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("chat", at: structDecoder.codingPath)
                 }
-                guard let _nc_follow = _s._nc_follow else {
+                guard let _nc_follow else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("follow", at: structDecoder.codingPath)
                 }
-                guard let _nc_like = _s._nc_like else {
+                guard let _nc_like else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("like", at: structDecoder.codingPath)
                 }
-                guard let _nc_likeViaRepost = _s._nc_likeViaRepost else {
+                guard let _nc_likeViaRepost else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("likeViaRepost", at: structDecoder.codingPath)
                 }
-                guard let _nc_mention = _s._nc_mention else {
+                guard let _nc_mention else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("mention", at: structDecoder.codingPath)
                 }
-                guard let _nc_quote = _s._nc_quote else {
+                guard let _nc_quote else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("quote", at: structDecoder.codingPath)
                 }
-                guard let _nc_reply = _s._nc_reply else {
+                guard let _nc_reply else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("reply", at: structDecoder.codingPath)
                 }
-                guard let _nc_repost = _s._nc_repost else {
+                guard let _nc_repost else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("repost", at: structDecoder.codingPath)
                 }
-                guard let _nc_repostViaRepost = _s._nc_repostViaRepost else {
+                guard let _nc_repostViaRepost else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("repostViaRepost", at: structDecoder.codingPath)
                 }
-                guard let _nc_starterpackJoined = _s._nc_starterpackJoined else {
+                guard let _nc_starterpackJoined else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("starterpackJoined", at: structDecoder.codingPath)
                 }
-                guard let _nc_subscribedPost = _s._nc_subscribedPost else {
+                guard let _nc_subscribedPost else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("subscribedPost", at: structDecoder.codingPath)
                 }
-                guard let _nc_unverified = _s._nc_unverified else {
+                guard let _nc_unverified else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("unverified", at: structDecoder.codingPath)
                 }
-                guard let _nc_verified = _s._nc_verified else {
+                guard let _nc_verified else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("verified", at: structDecoder.codingPath)
                 }
                 return Self(
@@ -1763,8 +1677,8 @@ public struct AppBskyNotificationDefs {
                     subscribedPost: _nc_subscribedPost,
                     unverified: _nc_unverified,
                     verified: _nc_verified,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
@@ -2048,19 +1962,19 @@ public struct AppBskyNotificationDefs {
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(366)
-                try d._encodePreformatted("\"chat\":", value: self.chat)
-                try d._encodePreformatted(",\"follow\":", value: self.follow)
-                try d._encodePreformatted(",\"like\":", value: self.like)
-                try d._encodePreformatted(",\"likeViaRepost\":", value: self.likeViaRepost)
-                try d._encodePreformatted(",\"mention\":", value: self.mention)
-                try d._encodePreformatted(",\"quote\":", value: self.quote)
-                try d._encodePreformatted(",\"reply\":", value: self.reply)
-                try d._encodePreformatted(",\"repost\":", value: self.repost)
-                try d._encodePreformatted(",\"repostViaRepost\":", value: self.repostViaRepost)
-                try d._encodePreformatted(",\"starterpackJoined\":", value: self.starterpackJoined)
-                try d._encodePreformatted(",\"subscribedPost\":", value: self.subscribedPost)
-                try d._encodePreformatted(",\"unverified\":", value: self.unverified)
-                try d._encodePreformatted(",\"verified\":", value: self.verified)
+                try d.encode(field: _NewCodableFields.chat, value: self.chat)
+                try d.encode(field: _NewCodableFields.follow, value: self.follow)
+                try d.encode(field: _NewCodableFields.like, value: self.like)
+                try d.encode(field: _NewCodableFields.likeViaRepost, value: self.likeViaRepost)
+                try d.encode(field: _NewCodableFields.mention, value: self.mention)
+                try d.encode(field: _NewCodableFields.quote, value: self.quote)
+                try d.encode(field: _NewCodableFields.reply, value: self.reply)
+                try d.encode(field: _NewCodableFields.repost, value: self.repost)
+                try d.encode(field: _NewCodableFields.repostViaRepost, value: self.repostViaRepost)
+                try d.encode(field: _NewCodableFields.starterpackJoined, value: self.starterpackJoined)
+                try d.encode(field: _NewCodableFields.subscribedPost, value: self.subscribedPost)
+                try d.encode(field: _NewCodableFields.unverified, value: self.unverified)
+                try d.encode(field: _NewCodableFields.verified, value: self.verified)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
                         try d.encode(key: key, value: value)
@@ -2275,50 +2189,6 @@ public struct AppBskyNotificationDefs {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_post: Bool?
-                var _nc_reply: Bool?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .post:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_post = try valueDecoder.decode(Bool.self)
-                    case .reply:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_reply = try valueDecoder.decode(Bool.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 2)) != 0 { return }
-                            _ncSeen |= 1 << 2
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -2368,7 +2238,11 @@ public struct AppBskyNotificationDefs {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_post: Bool?
+                var _nc_reply: Bool?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -2377,19 +2251,42 @@ public struct AppBskyNotificationDefs {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .post:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_post = try valueDecoder.decode(Bool.self)
+                    case .reply:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_reply = try valueDecoder.decode(Bool.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 2)) != 0 { return }
+                            _ncSeen |= 1 << 2
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_post = _s._nc_post else {
+                guard let _nc_post else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("post", at: structDecoder.codingPath)
                 }
-                guard let _nc_reply = _s._nc_reply else {
+                guard let _nc_reply else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("reply", at: structDecoder.codingPath)
                 }
                 return Self(
                     post: _nc_post,
                     reply: _nc_reply,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
@@ -2481,7 +2378,6 @@ public struct AppBskyNotificationDefs {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(85)
                 try d._encodePreformatted("\"post\":", value: self.post)
                 try d._encodePreformatted(",\"reply\":", value: self.reply)
                 if !extraFields.isEmpty {
@@ -2622,50 +2518,6 @@ public struct AppBskyNotificationDefs {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_subject: DID?
-                var _nc_activitySubscription: ActivitySubscription?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .subject:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_subject = try valueDecoder.decode(DID.self)
-                    case .activitySubscription:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_activitySubscription = try valueDecoder.decode(ActivitySubscription.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 2)) != 0 { return }
-                            _ncSeen |= 1 << 2
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -2714,7 +2566,11 @@ public struct AppBskyNotificationDefs {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_subject: DID?
+                var _nc_activitySubscription: ActivitySubscription?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -2723,19 +2579,42 @@ public struct AppBskyNotificationDefs {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .subject:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_subject = try valueDecoder.decode(DID.self)
+                    case .activitySubscription:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_activitySubscription = try valueDecoder.decode(ActivitySubscription.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 2)) != 0 { return }
+                            _ncSeen |= 1 << 2
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_subject = _s._nc_subject else {
+                guard let _nc_subject else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("subject", at: structDecoder.codingPath)
                 }
-                guard let _nc_activitySubscription = _s._nc_activitySubscription else {
+                guard let _nc_activitySubscription else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("activitySubscription", at: structDecoder.codingPath)
                 }
                 return Self(
                     subject: _nc_subject,
                     activitySubscription: _nc_activitySubscription,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
@@ -2831,9 +2710,8 @@ public struct AppBskyNotificationDefs {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(103)
                 try d._encodePreformatted("\"subject\":", value: self.subject)
-                try d._encodePreformatted(",\"activitySubscription\":", value: self.activitySubscription)
+                try d.encode(field: _NewCodableFields.activitySubscription, value: self.activitySubscription)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
                         try d.encode(key: key, value: value)

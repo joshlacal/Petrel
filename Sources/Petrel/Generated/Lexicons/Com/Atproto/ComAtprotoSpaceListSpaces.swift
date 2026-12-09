@@ -139,61 +139,6 @@ public struct ComAtprotoSpaceListSpaces {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_space: SpaceRef?
-                var _nc_repoRev: TID?
-                var _nc_data: Bytes?
-                var _nc_spaceRev: TID?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .space:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_space = try valueDecoder.decode(SpaceRef.self)
-                    case .repoRev:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_repoRev = try _LexiconNewCodableHelpers.decodeOptionalLenient(TID.self, name: "repoRev", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .data:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_data = try _LexiconNewCodableHelpers.decodeOptionalLenient(Bytes.self, name: "data", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .spaceRev:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_spaceRev = try _LexiconNewCodableHelpers.decodeOptionalLenient(TID.self, name: "spaceRev", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 4)) != 0 { return }
-                            _ncSeen |= 1 << 4
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -254,7 +199,13 @@ public struct ComAtprotoSpaceListSpaces {
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_space: SpaceRef?
+                var _nc_repoRev: TID?
+                var _nc_data: Bytes?
+                var _nc_spaceRev: TID?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -263,23 +214,55 @@ public struct ComAtprotoSpaceListSpaces {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
+                    switch _field {
+                    case .space:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_space = try valueDecoder.decode(SpaceRef.self)
+                    case .repoRev:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_repoRev = try _LexiconNewCodableHelpers.decodeOptionalLenient(TID.self, name: "repoRev", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .data:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_data = try _LexiconNewCodableHelpers.decodeOptionalLenient(Bytes.self, name: "data", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .spaceRev:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_spaceRev = try _LexiconNewCodableHelpers.decodeOptionalLenient(TID.self, name: "spaceRev", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 4)) != 0 { return }
+                            _ncSeen |= 1 << 4
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_space = _s._nc_space else {
+                guard let _nc_space else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("space", at: structDecoder.codingPath)
                 }
                 return Self(
                     space: _nc_space,
-                    repoRev: _s._nc_repoRev,
-                    data: _s._nc_data,
-                    spaceRev: _s._nc_spaceRev,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    repoRev: _nc_repoRev,
+                    data: _nc_data,
+                    spaceRev: _nc_spaceRev,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -293,40 +276,6 @@ public struct ComAtprotoSpaceListSpaces {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 4
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"space\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_space = try _d.decode(SpaceRef.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"repoRev\":", TID.self, name: "repoRev", into: &_nc_repoRev, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"data\":", Bytes.self, name: "data", into: &_nc_data, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"spaceRev\":", TID.self, name: "spaceRev", into: &_nc_spaceRev, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 3
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .space:
@@ -395,7 +344,7 @@ public struct ComAtprotoSpaceListSpaces {
                     try d._encodePreformatted(",\"repoRev\":", value: value)
                 }
                 if let value = self.data {
-                    try d._encodePreformatted(",\"data\":", value: value)
+                    try d.encode(field: _NewCodableFields.data, value: value)
                 }
                 if let value = self.spaceRev {
                     try d._encodePreformatted(",\"spaceRev\":", value: value)
@@ -589,37 +538,6 @@ public struct ComAtprotoSpaceListSpaces {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_cursor: String?
-                var _nc_spaces: [SpaceView]?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .cursor:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .spaces:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_spaces = try valueDecoder.decode([SpaceView].self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -669,20 +587,41 @@ public struct ComAtprotoSpaceListSpaces {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_cursor: String?
+                var _nc_spaces: [SpaceView]?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .cursor:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .spaces:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_spaces = try valueDecoder.decode([SpaceView].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_spaces else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("spaces", at: structDecoder.codingPath)
+                }
+                return Self(
+                    cursor: _nc_cursor,
+                    spaces: _nc_spaces
+                )
             }
-            guard let _nc_spaces = _s._nc_spaces else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("spaces", at: decoder.codingPath)
-            }
-            return Self(
-                cursor: _s._nc_cursor,
-                spaces: _nc_spaces
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -692,27 +631,6 @@ public struct ComAtprotoSpaceListSpaces {
                 var _nc_cursor: String?
                 var _nc_spaces: [SpaceView]?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"cursor\":", String.self, name: "cursor", into: &_nc_cursor, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"spaces\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_spaces = try _d.decode([SpaceView].self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .cursor:
@@ -752,7 +670,6 @@ public struct ComAtprotoSpaceListSpaces {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(48)
                 if let value = self.cursor {
                     try d.encode(field: _NewCodableFields.cursor, value: value)
                 }

@@ -318,126 +318,6 @@ public struct ToolsOzoneQueueDefs {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_id: Int?
-                var _nc_name: String?
-                var _nc_subjectTypes: [String]?
-                var _nc_collection: NSID?
-                var _nc_reportTypes: [String]?
-                var _nc_reporterTags: [String]?
-                var _nc_accountTags: [String]?
-                var _nc_description: String?
-                var _nc_recommendedPolicies: [String]?
-                var _nc_recommendedLabels: [String]?
-                var _nc_createdBy: DID?
-                var _nc_createdAt: ATProtocolDate?
-                var _nc_updatedAt: ATProtocolDate?
-                var _nc_enabled: Bool?
-                var _nc_deletedAt: ATProtocolDate?
-                var _nc_stats: QueueStats?
-                var _nc_strictAccess: Bool?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .id:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_id = try valueDecoder.decode(Int.self)
-                    case .name:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_name = try valueDecoder.decode(String.self)
-                    case .subjectTypes:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_subjectTypes = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "subjectTypes", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .collection:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_collection = try _LexiconNewCodableHelpers.decodeOptionalLenient(NSID.self, name: "collection", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .reportTypes:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_reportTypes = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "reportTypes", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .reporterTags:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_reporterTags = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "reporterTags", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .accountTags:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_accountTags = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "accountTags", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .description:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_description = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "description", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .recommendedPolicies:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_recommendedPolicies = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "recommendedPolicies", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .recommendedLabels:
-                        if (_ncSeen & (1 << 9)) != 0 { return }
-                        _ncSeen |= 1 << 9
-                        _nc_recommendedLabels = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "recommendedLabels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .createdBy:
-                        if (_ncSeen & (1 << 10)) != 0 { return }
-                        _ncSeen |= 1 << 10
-                        _nc_createdBy = try valueDecoder.decode(DID.self)
-                    case .createdAt:
-                        if (_ncSeen & (1 << 11)) != 0 { return }
-                        _ncSeen |= 1 << 11
-                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .updatedAt:
-                        if (_ncSeen & (1 << 12)) != 0 { return }
-                        _ncSeen |= 1 << 12
-                        _nc_updatedAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .enabled:
-                        if (_ncSeen & (1 << 13)) != 0 { return }
-                        _ncSeen |= 1 << 13
-                        _nc_enabled = try valueDecoder.decode(Bool.self)
-                    case .deletedAt:
-                        if (_ncSeen & (1 << 14)) != 0 { return }
-                        _ncSeen |= 1 << 14
-                        _nc_deletedAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "deletedAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .stats:
-                        if (_ncSeen & (1 << 15)) != 0 { return }
-                        _ncSeen |= 1 << 15
-                        _nc_stats = try valueDecoder.decode(QueueStats.self)
-                    case .strictAccess:
-                        if (_ncSeen & (1 << 16)) != 0 { return }
-                        _ncSeen |= 1 << 16
-                        _nc_strictAccess = try _LexiconNewCodableHelpers.decodeOptionalLenient(Bool.self, name: "strictAccess", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 17)) != 0 { return }
-                            _ncSeen |= 1 << 17
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -568,7 +448,26 @@ public struct ToolsOzoneQueueDefs {
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_id: Int?
+                var _nc_name: String?
+                var _nc_subjectTypes: [String]?
+                var _nc_collection: NSID?
+                var _nc_reportTypes: [String]?
+                var _nc_reporterTags: [String]?
+                var _nc_accountTags: [String]?
+                var _nc_description: String?
+                var _nc_recommendedPolicies: [String]?
+                var _nc_recommendedLabels: [String]?
+                var _nc_createdBy: DID?
+                var _nc_createdAt: ATProtocolDate?
+                var _nc_updatedAt: ATProtocolDate?
+                var _nc_enabled: Bool?
+                var _nc_deletedAt: ATProtocolDate?
+                var _nc_stats: QueueStats?
+                var _nc_strictAccess: Bool?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -577,49 +476,132 @@ public struct ToolsOzoneQueueDefs {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
+                    switch _field {
+                    case .id:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_id = try valueDecoder.decode(Int.self)
+                    case .name:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_name = try valueDecoder.decode(String.self)
+                    case .subjectTypes:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_subjectTypes = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "subjectTypes", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .collection:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_collection = try _LexiconNewCodableHelpers.decodeOptionalLenient(NSID.self, name: "collection", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .reportTypes:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_reportTypes = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "reportTypes", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .reporterTags:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_reporterTags = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "reporterTags", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .accountTags:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_accountTags = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "accountTags", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .description:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_description = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "description", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .recommendedPolicies:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
+                        _nc_recommendedPolicies = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "recommendedPolicies", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .recommendedLabels:
+                        if (_ncSeen & (1 << 9)) != 0 { return }
+                        _ncSeen |= 1 << 9
+                        _nc_recommendedLabels = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "recommendedLabels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .createdBy:
+                        if (_ncSeen & (1 << 10)) != 0 { return }
+                        _ncSeen |= 1 << 10
+                        _nc_createdBy = try valueDecoder.decode(DID.self)
+                    case .createdAt:
+                        if (_ncSeen & (1 << 11)) != 0 { return }
+                        _ncSeen |= 1 << 11
+                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .updatedAt:
+                        if (_ncSeen & (1 << 12)) != 0 { return }
+                        _ncSeen |= 1 << 12
+                        _nc_updatedAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .enabled:
+                        if (_ncSeen & (1 << 13)) != 0 { return }
+                        _ncSeen |= 1 << 13
+                        _nc_enabled = try valueDecoder.decode(Bool.self)
+                    case .deletedAt:
+                        if (_ncSeen & (1 << 14)) != 0 { return }
+                        _ncSeen |= 1 << 14
+                        _nc_deletedAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "deletedAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .stats:
+                        if (_ncSeen & (1 << 15)) != 0 { return }
+                        _ncSeen |= 1 << 15
+                        _nc_stats = try valueDecoder.decode(QueueStats.self)
+                    case .strictAccess:
+                        if (_ncSeen & (1 << 16)) != 0 { return }
+                        _ncSeen |= 1 << 16
+                        _nc_strictAccess = try _LexiconNewCodableHelpers.decodeOptionalLenient(Bool.self, name: "strictAccess", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 17)) != 0 { return }
+                            _ncSeen |= 1 << 17
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_id = _s._nc_id else {
+                guard let _nc_id else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("id", at: structDecoder.codingPath)
                 }
-                guard let _nc_name = _s._nc_name else {
+                guard let _nc_name else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("name", at: structDecoder.codingPath)
                 }
-                guard let _nc_createdBy = _s._nc_createdBy else {
+                guard let _nc_createdBy else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("createdBy", at: structDecoder.codingPath)
                 }
-                guard let _nc_createdAt = _s._nc_createdAt else {
+                guard let _nc_createdAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_updatedAt = _s._nc_updatedAt else {
+                guard let _nc_updatedAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("updatedAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_enabled = _s._nc_enabled else {
+                guard let _nc_enabled else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("enabled", at: structDecoder.codingPath)
                 }
-                guard let _nc_stats = _s._nc_stats else {
+                guard let _nc_stats else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("stats", at: structDecoder.codingPath)
                 }
                 return Self(
                     id: _nc_id,
                     name: _nc_name,
-                    subjectTypes: _s._nc_subjectTypes,
-                    collection: _s._nc_collection,
-                    reportTypes: _s._nc_reportTypes,
-                    reporterTags: _s._nc_reporterTags,
-                    accountTags: _s._nc_accountTags,
-                    description: _s._nc_description,
-                    recommendedPolicies: _s._nc_recommendedPolicies,
-                    recommendedLabels: _s._nc_recommendedLabels,
+                    subjectTypes: _nc_subjectTypes,
+                    collection: _nc_collection,
+                    reportTypes: _nc_reportTypes,
+                    reporterTags: _nc_reporterTags,
+                    accountTags: _nc_accountTags,
+                    description: _nc_description,
+                    recommendedPolicies: _nc_recommendedPolicies,
+                    recommendedLabels: _nc_recommendedLabels,
                     createdBy: _nc_createdBy,
                     createdAt: _nc_createdAt,
                     updatedAt: _nc_updatedAt,
                     enabled: _nc_enabled,
-                    deletedAt: _s._nc_deletedAt,
+                    deletedAt: _nc_deletedAt,
                     stats: _nc_stats,
-                    strictAccess: _s._nc_strictAccess,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    strictAccess: _nc_strictAccess,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
@@ -658,13 +640,13 @@ public struct ToolsOzoneQueueDefs {
                     try d._encodePreformatted(",\"recommendedLabels\":", value: value)
                 }
                 try d._encodePreformatted(",\"createdBy\":", value: self.createdBy)
-                try d._encodePreformatted(",\"createdAt\":", value: self.createdAt)
-                try d._encodePreformatted(",\"updatedAt\":", value: self.updatedAt)
+                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
+                try d.encode(field: _NewCodableFields.updatedAt, value: self.updatedAt)
                 try d._encodePreformatted(",\"enabled\":", value: self.enabled)
                 if let value = self.deletedAt {
-                    try d._encodePreformatted(",\"deletedAt\":", value: value)
+                    try d.encode(field: _NewCodableFields.deletedAt, value: value)
                 }
-                try d._encodePreformatted(",\"stats\":", value: self.stats)
+                try d.encode(field: _NewCodableFields.stats, value: self.stats)
                 if let value = self.strictAccess {
                     try d._encodePreformatted(",\"strictAccess\":", value: value)
                 }
@@ -1359,146 +1341,6 @@ public struct ToolsOzoneQueueDefs {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_pendingCount: Int?
-                var _nc_closureTargetOverdueCount: Int?
-                var _nc_closureTargetMetCount: Int?
-                var _nc_closureTargetMissedCount: Int?
-                var _nc_closureTargetMetRate: Int?
-                var _nc_closedCount: Int?
-                var _nc_actionedCount: Int?
-                var _nc_acknowledgedCount: Int?
-                var _nc_escalatedCount: Int?
-                var _nc_inboundCount: Int?
-                var _nc_labelActionCount: Int?
-                var _nc_tagActionCount: Int?
-                var _nc_takedownActionCount: Int?
-                var _nc_ahtDurationSec: Int?
-                var _nc_ahtSampleCount: Int?
-                var _nc_resolutionDurationSec: Int?
-                var _nc_resolutionSampleCount: Int?
-                var _nc_actionRate: Int?
-                var _nc_avgHandlingTimeSec: Int?
-                var _nc_avgResolutionTimeSec: Int?
-                var _nc_lastUpdated: ATProtocolDate?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .pendingCount:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_pendingCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "pendingCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .closureTargetOverdueCount:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_closureTargetOverdueCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "closureTargetOverdueCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .closureTargetMetCount:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_closureTargetMetCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "closureTargetMetCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .closureTargetMissedCount:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_closureTargetMissedCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "closureTargetMissedCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .closureTargetMetRate:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_closureTargetMetRate = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "closureTargetMetRate", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .closedCount:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_closedCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "closedCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .actionedCount:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_actionedCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "actionedCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .acknowledgedCount:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_acknowledgedCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "acknowledgedCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .escalatedCount:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_escalatedCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "escalatedCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .inboundCount:
-                        if (_ncSeen & (1 << 9)) != 0 { return }
-                        _ncSeen |= 1 << 9
-                        _nc_inboundCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "inboundCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .labelActionCount:
-                        if (_ncSeen & (1 << 10)) != 0 { return }
-                        _ncSeen |= 1 << 10
-                        _nc_labelActionCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "labelActionCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .tagActionCount:
-                        if (_ncSeen & (1 << 11)) != 0 { return }
-                        _ncSeen |= 1 << 11
-                        _nc_tagActionCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "tagActionCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .takedownActionCount:
-                        if (_ncSeen & (1 << 12)) != 0 { return }
-                        _ncSeen |= 1 << 12
-                        _nc_takedownActionCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "takedownActionCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .ahtDurationSec:
-                        if (_ncSeen & (1 << 13)) != 0 { return }
-                        _ncSeen |= 1 << 13
-                        _nc_ahtDurationSec = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "ahtDurationSec", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .ahtSampleCount:
-                        if (_ncSeen & (1 << 14)) != 0 { return }
-                        _ncSeen |= 1 << 14
-                        _nc_ahtSampleCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "ahtSampleCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .resolutionDurationSec:
-                        if (_ncSeen & (1 << 15)) != 0 { return }
-                        _ncSeen |= 1 << 15
-                        _nc_resolutionDurationSec = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "resolutionDurationSec", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .resolutionSampleCount:
-                        if (_ncSeen & (1 << 16)) != 0 { return }
-                        _ncSeen |= 1 << 16
-                        _nc_resolutionSampleCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "resolutionSampleCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .actionRate:
-                        if (_ncSeen & (1 << 17)) != 0 { return }
-                        _ncSeen |= 1 << 17
-                        _nc_actionRate = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "actionRate", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .avgHandlingTimeSec:
-                        if (_ncSeen & (1 << 18)) != 0 { return }
-                        _ncSeen |= 1 << 18
-                        _nc_avgHandlingTimeSec = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "avgHandlingTimeSec", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .avgResolutionTimeSec:
-                        if (_ncSeen & (1 << 19)) != 0 { return }
-                        _ncSeen |= 1 << 19
-                        _nc_avgResolutionTimeSec = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "avgResolutionTimeSec", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .lastUpdated:
-                        if (_ncSeen & (1 << 20)) != 0 { return }
-                        _ncSeen |= 1 << 20
-                        _nc_lastUpdated = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "lastUpdated", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 21)) != 0 { return }
-                            _ncSeen |= 1 << 21
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -1655,7 +1497,30 @@ public struct ToolsOzoneQueueDefs {
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_pendingCount: Int?
+                var _nc_closureTargetOverdueCount: Int?
+                var _nc_closureTargetMetCount: Int?
+                var _nc_closureTargetMissedCount: Int?
+                var _nc_closureTargetMetRate: Int?
+                var _nc_closedCount: Int?
+                var _nc_actionedCount: Int?
+                var _nc_acknowledgedCount: Int?
+                var _nc_escalatedCount: Int?
+                var _nc_inboundCount: Int?
+                var _nc_labelActionCount: Int?
+                var _nc_tagActionCount: Int?
+                var _nc_takedownActionCount: Int?
+                var _nc_ahtDurationSec: Int?
+                var _nc_ahtSampleCount: Int?
+                var _nc_resolutionDurationSec: Int?
+                var _nc_resolutionSampleCount: Int?
+                var _nc_actionRate: Int?
+                var _nc_avgHandlingTimeSec: Int?
+                var _nc_avgResolutionTimeSec: Int?
+                var _nc_lastUpdated: ATProtocolDate?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -1664,32 +1529,131 @@ public struct ToolsOzoneQueueDefs {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
+                    switch _field {
+                    case .pendingCount:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_pendingCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "pendingCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .closureTargetOverdueCount:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_closureTargetOverdueCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "closureTargetOverdueCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .closureTargetMetCount:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_closureTargetMetCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "closureTargetMetCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .closureTargetMissedCount:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_closureTargetMissedCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "closureTargetMissedCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .closureTargetMetRate:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_closureTargetMetRate = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "closureTargetMetRate", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .closedCount:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_closedCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "closedCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .actionedCount:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_actionedCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "actionedCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .acknowledgedCount:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_acknowledgedCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "acknowledgedCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .escalatedCount:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
+                        _nc_escalatedCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "escalatedCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .inboundCount:
+                        if (_ncSeen & (1 << 9)) != 0 { return }
+                        _ncSeen |= 1 << 9
+                        _nc_inboundCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "inboundCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .labelActionCount:
+                        if (_ncSeen & (1 << 10)) != 0 { return }
+                        _ncSeen |= 1 << 10
+                        _nc_labelActionCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "labelActionCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .tagActionCount:
+                        if (_ncSeen & (1 << 11)) != 0 { return }
+                        _ncSeen |= 1 << 11
+                        _nc_tagActionCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "tagActionCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .takedownActionCount:
+                        if (_ncSeen & (1 << 12)) != 0 { return }
+                        _ncSeen |= 1 << 12
+                        _nc_takedownActionCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "takedownActionCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .ahtDurationSec:
+                        if (_ncSeen & (1 << 13)) != 0 { return }
+                        _ncSeen |= 1 << 13
+                        _nc_ahtDurationSec = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "ahtDurationSec", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .ahtSampleCount:
+                        if (_ncSeen & (1 << 14)) != 0 { return }
+                        _ncSeen |= 1 << 14
+                        _nc_ahtSampleCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "ahtSampleCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .resolutionDurationSec:
+                        if (_ncSeen & (1 << 15)) != 0 { return }
+                        _ncSeen |= 1 << 15
+                        _nc_resolutionDurationSec = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "resolutionDurationSec", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .resolutionSampleCount:
+                        if (_ncSeen & (1 << 16)) != 0 { return }
+                        _ncSeen |= 1 << 16
+                        _nc_resolutionSampleCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "resolutionSampleCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .actionRate:
+                        if (_ncSeen & (1 << 17)) != 0 { return }
+                        _ncSeen |= 1 << 17
+                        _nc_actionRate = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "actionRate", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .avgHandlingTimeSec:
+                        if (_ncSeen & (1 << 18)) != 0 { return }
+                        _ncSeen |= 1 << 18
+                        _nc_avgHandlingTimeSec = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "avgHandlingTimeSec", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .avgResolutionTimeSec:
+                        if (_ncSeen & (1 << 19)) != 0 { return }
+                        _ncSeen |= 1 << 19
+                        _nc_avgResolutionTimeSec = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "avgResolutionTimeSec", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .lastUpdated:
+                        if (_ncSeen & (1 << 20)) != 0 { return }
+                        _ncSeen |= 1 << 20
+                        _nc_lastUpdated = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "lastUpdated", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 21)) != 0 { return }
+                            _ncSeen |= 1 << 21
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
                 return Self(
-                    pendingCount: _s._nc_pendingCount,
-                    closureTargetOverdueCount: _s._nc_closureTargetOverdueCount,
-                    closureTargetMetCount: _s._nc_closureTargetMetCount,
-                    closureTargetMissedCount: _s._nc_closureTargetMissedCount,
-                    closureTargetMetRate: _s._nc_closureTargetMetRate,
-                    closedCount: _s._nc_closedCount,
-                    actionedCount: _s._nc_actionedCount,
-                    acknowledgedCount: _s._nc_acknowledgedCount,
-                    escalatedCount: _s._nc_escalatedCount,
-                    inboundCount: _s._nc_inboundCount,
-                    labelActionCount: _s._nc_labelActionCount,
-                    tagActionCount: _s._nc_tagActionCount,
-                    takedownActionCount: _s._nc_takedownActionCount,
-                    ahtDurationSec: _s._nc_ahtDurationSec,
-                    ahtSampleCount: _s._nc_ahtSampleCount,
-                    resolutionDurationSec: _s._nc_resolutionDurationSec,
-                    resolutionSampleCount: _s._nc_resolutionSampleCount,
-                    actionRate: _s._nc_actionRate,
-                    avgHandlingTimeSec: _s._nc_avgHandlingTimeSec,
-                    avgResolutionTimeSec: _s._nc_avgResolutionTimeSec,
-                    lastUpdated: _s._nc_lastUpdated,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    pendingCount: _nc_pendingCount,
+                    closureTargetOverdueCount: _nc_closureTargetOverdueCount,
+                    closureTargetMetCount: _nc_closureTargetMetCount,
+                    closureTargetMissedCount: _nc_closureTargetMissedCount,
+                    closureTargetMetRate: _nc_closureTargetMetRate,
+                    closedCount: _nc_closedCount,
+                    actionedCount: _nc_actionedCount,
+                    acknowledgedCount: _nc_acknowledgedCount,
+                    escalatedCount: _nc_escalatedCount,
+                    inboundCount: _nc_inboundCount,
+                    labelActionCount: _nc_labelActionCount,
+                    tagActionCount: _nc_tagActionCount,
+                    takedownActionCount: _nc_takedownActionCount,
+                    ahtDurationSec: _nc_ahtDurationSec,
+                    ahtSampleCount: _nc_ahtSampleCount,
+                    resolutionDurationSec: _nc_resolutionDurationSec,
+                    resolutionSampleCount: _nc_resolutionSampleCount,
+                    actionRate: _nc_actionRate,
+                    avgHandlingTimeSec: _nc_avgHandlingTimeSec,
+                    avgResolutionTimeSec: _nc_avgResolutionTimeSec,
+                    lastUpdated: _nc_lastUpdated,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
@@ -2242,71 +2206,6 @@ public struct ToolsOzoneQueueDefs {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_id: Int?
-                var _nc_did: DID?
-                var _nc_moderator: ToolsOzoneTeamDefs.Member?
-                var _nc_queue: QueueView?
-                var _nc_startAt: ATProtocolDate?
-                var _nc_endAt: ATProtocolDate?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .id:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_id = try valueDecoder.decode(Int.self)
-                    case .did:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_did = try valueDecoder.decode(DID.self)
-                    case .moderator:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_moderator = try _LexiconNewCodableHelpers.decodeOptionalLenient(ToolsOzoneTeamDefs.Member.self, name: "moderator", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .queue:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_queue = try valueDecoder.decode(QueueView.self)
-                    case .startAt:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_startAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .endAt:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_endAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "endAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 6)) != 0 { return }
-                            _ncSeen |= 1 << 6
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -2375,7 +2274,15 @@ public struct ToolsOzoneQueueDefs {
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_id: Int?
+                var _nc_did: DID?
+                var _nc_moderator: ToolsOzoneTeamDefs.Member?
+                var _nc_queue: QueueView?
+                var _nc_startAt: ATProtocolDate?
+                var _nc_endAt: ATProtocolDate?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -2384,29 +2291,68 @@ public struct ToolsOzoneQueueDefs {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
+                    switch _field {
+                    case .id:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_id = try valueDecoder.decode(Int.self)
+                    case .did:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_did = try valueDecoder.decode(DID.self)
+                    case .moderator:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_moderator = try _LexiconNewCodableHelpers.decodeOptionalLenient(ToolsOzoneTeamDefs.Member.self, name: "moderator", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .queue:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_queue = try valueDecoder.decode(QueueView.self)
+                    case .startAt:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_startAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .endAt:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_endAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "endAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 6)) != 0 { return }
+                            _ncSeen |= 1 << 6
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_id = _s._nc_id else {
+                guard let _nc_id else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("id", at: structDecoder.codingPath)
                 }
-                guard let _nc_did = _s._nc_did else {
+                guard let _nc_did else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("did", at: structDecoder.codingPath)
                 }
-                guard let _nc_queue = _s._nc_queue else {
+                guard let _nc_queue else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("queue", at: structDecoder.codingPath)
                 }
-                guard let _nc_startAt = _s._nc_startAt else {
+                guard let _nc_startAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("startAt", at: structDecoder.codingPath)
                 }
                 return Self(
                     id: _nc_id,
                     did: _nc_did,
-                    moderator: _s._nc_moderator,
+                    moderator: _nc_moderator,
                     queue: _nc_queue,
                     startAt: _nc_startAt,
-                    endAt: _s._nc_endAt,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    endAt: _nc_endAt,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
@@ -2421,12 +2367,12 @@ public struct ToolsOzoneQueueDefs {
                 try d._encodePreformatted("\"id\":", value: self.id)
                 try d._encodePreformatted(",\"did\":", value: self.did)
                 if let value = self.moderator {
-                    try d._encodePreformatted(",\"moderator\":", value: value)
+                    try d.encode(field: _NewCodableFields.moderator, value: value)
                 }
-                try d._encodePreformatted(",\"queue\":", value: self.queue)
-                try d._encodePreformatted(",\"startAt\":", value: self.startAt)
+                try d.encode(field: _NewCodableFields.queue, value: self.queue)
+                try d.encode(field: _NewCodableFields.startAt, value: self.startAt)
                 if let value = self.endAt {
-                    try d._encodePreformatted(",\"endAt\":", value: value)
+                    try d.encode(field: _NewCodableFields.endAt, value: value)
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {

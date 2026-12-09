@@ -160,77 +160,6 @@ public struct ComAtprotoServerRefreshSession {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_accessJwt: String?
-                var _nc_refreshJwt: String?
-                var _nc_handle: Handle?
-                var _nc_did: DID?
-                var _nc_didDoc: DIDDocument?
-                var _nc_email: String?
-                var _nc_emailConfirmed: Bool?
-                var _nc_emailAuthFactor: Bool?
-                var _nc_active: Bool?
-                var _nc_status: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .accessJwt:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_accessJwt = try valueDecoder.decode(String.self)
-                    case .refreshJwt:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_refreshJwt = try valueDecoder.decode(String.self)
-                    case .handle:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_handle = try valueDecoder.decode(Handle.self)
-                    case .did:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_did = try valueDecoder.decode(DID.self)
-                    case .didDoc:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_didDoc = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(DIDDocument.self, name: "didDoc", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .email:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_email = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "email", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .emailConfirmed:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_emailConfirmed = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "emailConfirmed", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .emailAuthFactor:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_emailAuthFactor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "emailAuthFactor", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .active:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_active = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "active", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .status:
-                        if (_ncSeen & (1 << 9)) != 0 { return }
-                        _ncSeen |= 1 << 9
-                        _nc_status = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "status", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -317,37 +246,98 @@ public struct ComAtprotoServerRefreshSession {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_accessJwt: String?
+                var _nc_refreshJwt: String?
+                var _nc_handle: Handle?
+                var _nc_did: DID?
+                var _nc_didDoc: DIDDocument?
+                var _nc_email: String?
+                var _nc_emailConfirmed: Bool?
+                var _nc_emailAuthFactor: Bool?
+                var _nc_active: Bool?
+                var _nc_status: String?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .accessJwt:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_accessJwt = try valueDecoder.decode(String.self)
+                    case .refreshJwt:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_refreshJwt = try valueDecoder.decode(String.self)
+                    case .handle:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_handle = try valueDecoder.decode(Handle.self)
+                    case .did:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_did = try valueDecoder.decode(DID.self)
+                    case .didDoc:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_didDoc = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(DIDDocument.self, name: "didDoc", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .email:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_email = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "email", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .emailConfirmed:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_emailConfirmed = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "emailConfirmed", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .emailAuthFactor:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_emailAuthFactor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "emailAuthFactor", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .active:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
+                        _nc_active = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "active", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .status:
+                        if (_ncSeen & (1 << 9)) != 0 { return }
+                        _ncSeen |= 1 << 9
+                        _nc_status = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "status", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_accessJwt else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("accessJwt", at: structDecoder.codingPath)
+                }
+                guard let _nc_refreshJwt else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("refreshJwt", at: structDecoder.codingPath)
+                }
+                guard let _nc_handle else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("handle", at: structDecoder.codingPath)
+                }
+                guard let _nc_did else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("did", at: structDecoder.codingPath)
+                }
+                return Self(
+                    accessJwt: _nc_accessJwt,
+                    refreshJwt: _nc_refreshJwt,
+                    handle: _nc_handle,
+                    did: _nc_did,
+                    didDoc: _nc_didDoc,
+                    email: _nc_email,
+                    emailConfirmed: _nc_emailConfirmed,
+                    emailAuthFactor: _nc_emailAuthFactor,
+                    active: _nc_active,
+                    status: _nc_status
+                )
             }
-            guard let _nc_accessJwt = _s._nc_accessJwt else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("accessJwt", at: decoder.codingPath)
-            }
-            guard let _nc_refreshJwt = _s._nc_refreshJwt else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("refreshJwt", at: decoder.codingPath)
-            }
-            guard let _nc_handle = _s._nc_handle else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("handle", at: decoder.codingPath)
-            }
-            guard let _nc_did = _s._nc_did else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("did", at: decoder.codingPath)
-            }
-            return Self(
-                accessJwt: _nc_accessJwt,
-                refreshJwt: _nc_refreshJwt,
-                handle: _nc_handle,
-                did: _nc_did,
-                didDoc: _s._nc_didDoc,
-                email: _s._nc_email,
-                emailConfirmed: _s._nc_emailConfirmed,
-                emailAuthFactor: _s._nc_emailAuthFactor,
-                active: _s._nc_active,
-                status: _s._nc_status
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -365,67 +355,6 @@ public struct ComAtprotoServerRefreshSession {
                 var _nc_active: Bool?
                 var _nc_status: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _d._trySpecField("\"accessJwt\":", into: &_nc_accessJwt, cursor: &_c) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"refreshJwt\":", into: &_nc_refreshJwt, cursor: &_c) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"handle\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_handle = try _d.decode(Handle.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"did\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_did = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"didDoc\":", DIDDocument.self, name: "didDoc", into: &_nc_didDoc, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 4
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"email\":", String.self, name: "email", into: &_nc_email, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 5
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"emailConfirmed\":", Bool.self, name: "emailConfirmed", into: &_nc_emailConfirmed, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 6
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"emailAuthFactor\":", Bool.self, name: "emailAuthFactor", into: &_nc_emailAuthFactor, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 7
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"active\":", Bool.self, name: "active", into: &_nc_active, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 8
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"status\":", String.self, name: "status", into: &_nc_status, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 9
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .accessJwt:
@@ -539,7 +468,7 @@ public struct ComAtprotoServerRefreshSession {
                 try d._encodePreformatted(",\"handle\":", value: self.handle)
                 try d._encodePreformatted(",\"did\":", value: self.did)
                 if let value = self.didDoc {
-                    try d._encodePreformatted(",\"didDoc\":", value: value)
+                    try d.encode(field: _NewCodableFields.didDoc, value: value)
                 }
                 if let value = self.email {
                     try d._encodePreformatted(",\"email\":", value: value)

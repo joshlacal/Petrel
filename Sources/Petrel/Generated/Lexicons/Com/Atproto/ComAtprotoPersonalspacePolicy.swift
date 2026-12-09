@@ -73,40 +73,6 @@ public struct ComAtprotoPersonalspacePolicy: ATProtocolCodable, ATProtocolValue,
         case _petrelDollarType
         case _petrelUnknown
 
-        struct _ColdState {
-            var _ncExtraFields: [String: ATProtoData] = [:]
-            var _ncWireTypeTag: String?
-            var _ncSeen: UInt32 = 0
-
-            init() {}
-
-            @inline(never)
-            @_optimize(size)
-            mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                _ _field: _NewCodableFields,
-                _ _ncUnknownKey: String?,
-                _ valueDecoder: inout VD,
-                _ hidingTypeTag: Bool
-            ) throws(CodingError.Decoding) {
-                switch _field {
-                case ._petrelDollarType:
-                    if !hidingTypeTag {
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                    }
-                case ._petrelUnknown:
-                    guard let _ncKey = _ncUnknownKey else {
-                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                    }
-                    if _ncExtraFields.index(forKey: _ncKey) == nil {
-                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                        _PetrelPureDecodeScope.markImpure()
-                    }
-                }
-            }
-        }
-
         @_transparent
         var staticString: StaticString {
             switch self {
@@ -145,7 +111,9 @@ public struct ComAtprotoPersonalspacePolicy: ATProtocolCodable, ATProtocolValue,
         hidingTypeTag: Bool
     ) throws(CodingError.Decoding) -> Self {
         return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var _s = _NewCodableFields._ColdState()
+            var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncWireTypeTag: String?
+            var _ncSeen: UInt32 = 0
             var _field: _NewCodableFields = ._petrelUnknown
             var _ncUnknownKey: String?
             try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -154,16 +122,32 @@ public struct ComAtprotoPersonalspacePolicy: ATProtocolCodable, ATProtocolValue,
                     _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                 }
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                switch _field {
+                case ._petrelDollarType:
+                    if !hidingTypeTag {
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                    }
+                case ._petrelUnknown:
+                    guard let _ncKey = _ncUnknownKey else {
+                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                    }
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
             }
             return Self(
-                extraFields: _s._ncExtraFields,
-                _wireTypeTag: _s._ncWireTypeTag
+                extraFields: _ncExtraFields,
+                _wireTypeTag: _ncWireTypeTag
             )
         }
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     public static func _decodeNewCodable(
         from decoder: inout JSONParserDecoder,
         hidingTypeTag: Bool

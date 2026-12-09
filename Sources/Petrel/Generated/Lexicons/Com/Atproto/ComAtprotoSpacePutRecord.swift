@@ -103,62 +103,6 @@ public struct ComAtprotoSpacePutRecord {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_space: SpaceRef?
-                var _nc_repo: DID?
-                var _nc_collection: NSID?
-                var _nc_rkey: RecordKey?
-                var _nc_validate: Bool?
-                var _nc_record: ATProtocolUnknown?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .space:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_space = try valueDecoder.decode(SpaceRef.self)
-                    case .repo:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_repo = try valueDecoder.decode(DID.self)
-                    case .collection:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_collection = try valueDecoder.decode(NSID.self)
-                    case .rkey:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_rkey = try valueDecoder.decode(RecordKey.self)
-                    case .validate:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        if try valueDecoder.decodeNil() {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'validate' must not be null"
-                            )
-                        }
-                        _nc_validate = try valueDecoder.decode(Bool.self)
-                    case .record:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_record = try valueDecoder.decode(ATProtocolUnknown.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -228,36 +172,83 @@ public struct ComAtprotoSpacePutRecord {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_space: SpaceRef?
+                var _nc_repo: DID?
+                var _nc_collection: NSID?
+                var _nc_rkey: RecordKey?
+                var _nc_validate: Bool?
+                var _nc_record: ATProtocolUnknown?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .space:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_space = try valueDecoder.decode(SpaceRef.self)
+                    case .repo:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_repo = try valueDecoder.decode(DID.self)
+                    case .collection:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_collection = try valueDecoder.decode(NSID.self)
+                    case .rkey:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_rkey = try valueDecoder.decode(RecordKey.self)
+                    case .validate:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        if try valueDecoder.decodeNil() {
+                            throw CodingError.dataCorrupted(
+                                at: valueDecoder.codingPath,
+                                debugDescription: "Property 'validate' must not be null"
+                            )
+                        }
+                        _nc_validate = try valueDecoder.decode(Bool.self)
+                    case .record:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_record = try valueDecoder.decode(ATProtocolUnknown.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_space else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("space", at: structDecoder.codingPath)
+                }
+                guard let _nc_repo else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("repo", at: structDecoder.codingPath)
+                }
+                guard let _nc_collection else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("collection", at: structDecoder.codingPath)
+                }
+                guard let _nc_rkey else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("rkey", at: structDecoder.codingPath)
+                }
+                guard let _nc_record else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("record", at: structDecoder.codingPath)
+                }
+                return Self(
+                    space: _nc_space,
+                    repo: _nc_repo,
+                    collection: _nc_collection,
+                    rkey: _nc_rkey,
+                    validate: _nc_validate,
+                    record: _nc_record
+                )
             }
-            guard let _nc_space = _s._nc_space else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("space", at: decoder.codingPath)
-            }
-            guard let _nc_repo = _s._nc_repo else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("repo", at: decoder.codingPath)
-            }
-            guard let _nc_collection = _s._nc_collection else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("collection", at: decoder.codingPath)
-            }
-            guard let _nc_rkey = _s._nc_rkey else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("rkey", at: decoder.codingPath)
-            }
-            guard let _nc_record = _s._nc_record else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("record", at: decoder.codingPath)
-            }
-            return Self(
-                space: _nc_space,
-                repo: _nc_repo,
-                collection: _nc_collection,
-                rkey: _nc_rkey,
-                validate: _s._nc_validate,
-                record: _nc_record
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -270,67 +261,6 @@ public struct ComAtprotoSpacePutRecord {
                 var _nc_validate: Bool?
                 var _nc_record: ATProtocolUnknown?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"space\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_space = try _d.decode(SpaceRef.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"repo\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_repo = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"collection\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_collection = try _d.decode(NSID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"rkey\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_rkey = try _d.decode(RecordKey.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"validate\":", cursor: _c) {
-                            _ncSeen |= 1 << 4
-                            if try _d.decodeNil() {
-                                throw CodingError.dataCorrupted(
-                                    at: _d.codingPath,
-                                    debugDescription: "Property 'validate' must not be null"
-                                )
-                            }
-                            _nc_validate = try _d.decode(Bool.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"record\":", cursor: _c) {
-                            _ncSeen |= 1 << 5
-                            _nc_record = try _d.decode(ATProtocolUnknown.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .space:
@@ -420,7 +350,7 @@ public struct ComAtprotoSpacePutRecord {
                 if let value = self.validate {
                     try d._encodePreformatted(",\"validate\":", value: value)
                 }
-                try d._encodePreformatted(",\"record\":", value: self.record)
+                try d.encode(field: _NewCodableFields.record, value: self.record)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
@@ -525,42 +455,6 @@ public struct ComAtprotoSpacePutRecord {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_uri: ATProtocolURI?
-                var _nc_cid: CIDString?
-                var _nc_validationStatus: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .uri:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_uri = try valueDecoder.decode(ATProtocolURI.self)
-                    case .cid:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_cid = try valueDecoder.decode(CIDString.self)
-                    case .validationStatus:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_validationStatus = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "validationStatus", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -615,24 +509,50 @@ public struct ComAtprotoSpacePutRecord {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_uri: ATProtocolURI?
+                var _nc_cid: CIDString?
+                var _nc_validationStatus: String?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .uri:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_uri = try valueDecoder.decode(ATProtocolURI.self)
+                    case .cid:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_cid = try valueDecoder.decode(CIDString.self)
+                    case .validationStatus:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_validationStatus = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "validationStatus", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_uri else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("uri", at: structDecoder.codingPath)
+                }
+                guard let _nc_cid else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("cid", at: structDecoder.codingPath)
+                }
+                return Self(
+                    uri: _nc_uri,
+                    cid: _nc_cid,
+                    validationStatus: _nc_validationStatus
+                )
             }
-            guard let _nc_uri = _s._nc_uri else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("uri", at: decoder.codingPath)
-            }
-            guard let _nc_cid = _s._nc_cid else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("cid", at: decoder.codingPath)
-            }
-            return Self(
-                uri: _nc_uri,
-                cid: _nc_cid,
-                validationStatus: _s._nc_validationStatus
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -643,35 +563,6 @@ public struct ComAtprotoSpacePutRecord {
                 var _nc_cid: CIDString?
                 var _nc_validationStatus: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"uri\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_uri = try _d.decode(ATProtocolURI.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"cid\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_cid = try _d.decode(CIDString.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"validationStatus\":", String.self, name: "validationStatus", into: &_nc_validationStatus, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .uri:

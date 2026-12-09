@@ -75,44 +75,6 @@ public struct ComAtprotoMemberspaceMember: ATProtocolCodable, ATProtocolValue, _
         case _petrelDollarType
         case _petrelUnknown
 
-        struct _ColdState {
-            var _nc_read: Bool?
-            var _nc_write: Bool?
-            var _ncExtraFields: [String: ATProtoData] = [:]
-            var _ncSeen: UInt32 = 0
-
-            init() {}
-
-            @inline(never)
-            @_optimize(size)
-            mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                _ _field: _NewCodableFields,
-                _ _ncUnknownKey: String?,
-                _ valueDecoder: inout VD
-            ) throws(CodingError.Decoding) {
-                switch _field {
-                case .read:
-                    if (_ncSeen & (1 << 0)) != 0 { return }
-                    _ncSeen |= 1 << 0
-                    _nc_read = try valueDecoder.decode(Bool.self)
-                case .write:
-                    if (_ncSeen & (1 << 1)) != 0 { return }
-                    _ncSeen |= 1 << 1
-                    _nc_write = try valueDecoder.decode(Bool.self)
-                case ._petrelDollarType:
-                    break
-                case ._petrelUnknown:
-                    guard let _ncKey = _ncUnknownKey else {
-                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                    }
-                    if _ncExtraFields.index(forKey: _ncKey) == nil {
-                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                        _PetrelPureDecodeScope.markImpure()
-                    }
-                }
-            }
-        }
-
         @_transparent
         var staticString: StaticString {
             switch self {
@@ -162,7 +124,10 @@ public struct ComAtprotoMemberspaceMember: ATProtocolCodable, ATProtocolValue, _
         hidingTypeTag _: Bool
     ) throws(CodingError.Decoding) -> Self {
         return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var _s = _NewCodableFields._ColdState()
+            var _nc_read: Bool?
+            var _nc_write: Bool?
+            var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncSeen: UInt32 = 0
             var _field: _NewCodableFields = ._petrelUnknown
             var _ncUnknownKey: String?
             try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -171,23 +136,43 @@ public struct ComAtprotoMemberspaceMember: ATProtocolCodable, ATProtocolValue, _
                     _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                 }
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder)
+                switch _field {
+                case .read:
+                    if (_ncSeen & (1 << 0)) != 0 { return }
+                    _ncSeen |= 1 << 0
+                    _nc_read = try valueDecoder.decode(Bool.self)
+                case .write:
+                    if (_ncSeen & (1 << 1)) != 0 { return }
+                    _ncSeen |= 1 << 1
+                    _nc_write = try valueDecoder.decode(Bool.self)
+                case ._petrelDollarType:
+                    break
+                case ._petrelUnknown:
+                    guard let _ncKey = _ncUnknownKey else {
+                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                    }
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
             }
-            guard let _nc_read = _s._nc_read else {
+            guard let _nc_read else {
                 try _LexiconNewCodableHelpers.throwMissingRequiredField("read", at: structDecoder.codingPath)
             }
-            guard let _nc_write = _s._nc_write else {
+            guard let _nc_write else {
                 try _LexiconNewCodableHelpers.throwMissingRequiredField("write", at: structDecoder.codingPath)
             }
             return Self(
                 read: _nc_read,
                 write: _nc_write,
-                extraFields: _s._ncExtraFields
+                extraFields: _ncExtraFields
             )
         }
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     public static func _decodeNewCodable(
         from decoder: inout JSONParserDecoder,
         hidingTypeTag: Bool
@@ -197,27 +182,6 @@ public struct ComAtprotoMemberspaceMember: ATProtocolCodable, ATProtocolValue, _
             var _nc_write: Bool?
             var _ncExtraFields: [String: ATProtoData] = [:]
             var _ncSeen: UInt32 = 0
-            if _c.hasMore {
-                spec: do {
-                    if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                        try _d._skipUnknownValue(&_c)
-                        _c.hasMore = try _d._advanceObjectField(&_c)
-                        if !_c.hasMore { break spec }
-                    }
-                    if try _d._trySpecField("\"read\":", into: &_nc_read, cursor: &_c) {
-                        _ncSeen |= 1 << 0
-                        if !_c.hasMore { break spec }
-                    } else {
-                        break spec
-                    }
-                    if try _d._trySpecField("\"write\":", into: &_nc_write, cursor: &_c) {
-                        _ncSeen |= 1 << 1
-                        if !_c.hasMore { break spec }
-                    } else {
-                        break spec
-                    }
-                }
-            }
             while _c.hasMore {
                 switch try _d._readFieldKey(_NewCodableFields.self) {
                 case .read:

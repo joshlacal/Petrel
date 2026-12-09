@@ -63,36 +63,6 @@ public struct ChatBskyConvoSendMessage {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_convoId: String?
-                var _nc_message: ChatBskyConvoDefs.MessageInput?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .convoId:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_convoId = try valueDecoder.decode(String.self)
-                    case .message:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_message = try valueDecoder.decode(ChatBskyConvoDefs.MessageInput.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -141,20 +111,40 @@ public struct ChatBskyConvoSendMessage {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_convoId: String?
+                var _nc_message: ChatBskyConvoDefs.MessageInput?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .convoId:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_convoId = try valueDecoder.decode(String.self)
+                    case .message:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_message = try valueDecoder.decode(ChatBskyConvoDefs.MessageInput.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_convoId else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("convoId", at: structDecoder.codingPath)
+                }
+                guard let _nc_message else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("message", at: structDecoder.codingPath)
+                }
+                return Self(
+                    convoId: _nc_convoId,
+                    message: _nc_message
+                )
             }
-            guard let _nc_convoId = _s._nc_convoId else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("convoId", at: decoder.codingPath)
-            }
-            guard let _nc_message = _s._nc_message else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("message", at: decoder.codingPath)
-            }
-            return Self(
-                convoId: _nc_convoId,
-                message: _nc_message
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -232,9 +222,8 @@ public struct ChatBskyConvoSendMessage {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(50)
                 try d._encodePreformatted("\"convoId\":", value: self.convoId)
-                try d._encodePreformatted(",\"message\":", value: self.message)
+                try d.encode(field: _NewCodableFields.message, value: self.message)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }

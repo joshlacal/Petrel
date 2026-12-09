@@ -231,47 +231,6 @@ public struct AppBskyFeedSearchPostsV2 {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_cursor: String?
-                var _nc_hitsTotal: Int?
-                var _nc_posts: [AppBskyFeedDefs.PostView]?
-                var _nc_detectedQueryLanguages: [String]?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .cursor:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .hitsTotal:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_hitsTotal = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "hitsTotal", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .posts:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_posts = try valueDecoder.decode([AppBskyFeedDefs.PostView].self)
-                    case .detectedQueryLanguages:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_detectedQueryLanguages = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([String].self, name: "detectedQueryLanguages", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -331,19 +290,49 @@ public struct AppBskyFeedSearchPostsV2 {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_cursor: String?
+                var _nc_hitsTotal: Int?
+                var _nc_posts: [AppBskyFeedDefs.PostView]?
+                var _nc_detectedQueryLanguages: [String]?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .cursor:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .hitsTotal:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_hitsTotal = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "hitsTotal", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .posts:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_posts = try valueDecoder.decode([AppBskyFeedDefs.PostView].self)
+                    case .detectedQueryLanguages:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_detectedQueryLanguages = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([String].self, name: "detectedQueryLanguages", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_posts else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("posts", at: structDecoder.codingPath)
+                }
+                return Self(
+                    cursor: _nc_cursor,
+                    hitsTotal: _nc_hitsTotal,
+                    posts: _nc_posts,
+                    detectedQueryLanguages: _nc_detectedQueryLanguages
+                )
             }
-            guard let _nc_posts = _s._nc_posts else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("posts", at: decoder.codingPath)
-            }
-            return Self(
-                cursor: _s._nc_cursor,
-                hitsTotal: _s._nc_hitsTotal,
-                posts: _nc_posts,
-                detectedQueryLanguages: _s._nc_detectedQueryLanguages
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)

@@ -95,50 +95,6 @@ public struct ToolsOzoneReportGetStatGroupDetails {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_reportType: String?
-                var _nc_inboundCount: Int?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .reportType:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_reportType = try valueDecoder.decode(String.self)
-                    case .inboundCount:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_inboundCount = try valueDecoder.decode(Int.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 2)) != 0 { return }
-                            _ncSeen |= 1 << 2
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -187,7 +143,11 @@ public struct ToolsOzoneReportGetStatGroupDetails {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_reportType: String?
+                var _nc_inboundCount: Int?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -196,19 +156,42 @@ public struct ToolsOzoneReportGetStatGroupDetails {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .reportType:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_reportType = try valueDecoder.decode(String.self)
+                    case .inboundCount:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_inboundCount = try valueDecoder.decode(Int.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 2)) != 0 { return }
+                            _ncSeen |= 1 << 2
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_reportType = _s._nc_reportType else {
+                guard let _nc_reportType else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("reportType", at: structDecoder.codingPath)
                 }
-                guard let _nc_inboundCount = _s._nc_inboundCount else {
+                guard let _nc_inboundCount else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("inboundCount", at: structDecoder.codingPath)
                 }
                 return Self(
                     reportType: _nc_reportType,
                     inboundCount: _nc_inboundCount,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
@@ -219,7 +202,6 @@ public struct ToolsOzoneReportGetStatGroupDetails {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(98)
                 try d._encodePreformatted("\"reportType\":", value: self.reportType)
                 try d._encodePreformatted(",\"inboundCount\":", value: self.inboundCount)
                 if !extraFields.isEmpty {
@@ -361,50 +343,6 @@ public struct ToolsOzoneReportGetStatGroupDetails {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_totalCount: Int?
-                var _nc_stats: [ReportTypeStats]?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .totalCount:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_totalCount = try valueDecoder.decode(Int.self)
-                    case .stats:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_stats = try valueDecoder.decode([ReportTypeStats].self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 2)) != 0 { return }
-                            _ncSeen |= 1 << 2
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -454,7 +392,11 @@ public struct ToolsOzoneReportGetStatGroupDetails {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_totalCount: Int?
+                var _nc_stats: [ReportTypeStats]?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -463,19 +405,42 @@ public struct ToolsOzoneReportGetStatGroupDetails {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .totalCount:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_totalCount = try valueDecoder.decode(Int.self)
+                    case .stats:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_stats = try valueDecoder.decode([ReportTypeStats].self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 2)) != 0 { return }
+                            _ncSeen |= 1 << 2
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_totalCount = _s._nc_totalCount else {
+                guard let _nc_totalCount else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("totalCount", at: structDecoder.codingPath)
                 }
-                guard let _nc_stats = _s._nc_stats else {
+                guard let _nc_stats else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("stats", at: structDecoder.codingPath)
                 }
                 return Self(
                     totalCount: _nc_totalCount,
                     stats: _nc_stats,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
@@ -486,9 +451,8 @@ public struct ToolsOzoneReportGetStatGroupDetails {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(91)
                 try d._encodePreformatted("\"totalCount\":", value: self.totalCount)
-                try d._encodePreformatted(",\"stats\":", value: self.stats)
+                try d.encode(field: _NewCodableFields.stats, value: self.stats)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
                         try d.encode(key: key, value: value)
@@ -644,46 +608,6 @@ public struct ToolsOzoneReportGetStatGroupDetails {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_computedAt: ATProtocolDate?
-                var _nc_startDate: ATProtocolDate?
-                var _nc_endDate: ATProtocolDate?
-                var _nc_reportTypeBreakdown: ReportTypeBreakdown?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .computedAt:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_computedAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .startDate:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_startDate = try valueDecoder.decode(ATProtocolDate.self)
-                    case .endDate:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_endDate = try valueDecoder.decode(ATProtocolDate.self)
-                    case .reportTypeBreakdown:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_reportTypeBreakdown = try valueDecoder.decode(ReportTypeBreakdown.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -741,28 +665,58 @@ public struct ToolsOzoneReportGetStatGroupDetails {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_computedAt: ATProtocolDate?
+                var _nc_startDate: ATProtocolDate?
+                var _nc_endDate: ATProtocolDate?
+                var _nc_reportTypeBreakdown: ReportTypeBreakdown?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .computedAt:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_computedAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .startDate:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_startDate = try valueDecoder.decode(ATProtocolDate.self)
+                    case .endDate:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_endDate = try valueDecoder.decode(ATProtocolDate.self)
+                    case .reportTypeBreakdown:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_reportTypeBreakdown = try valueDecoder.decode(ReportTypeBreakdown.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_computedAt else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("computedAt", at: structDecoder.codingPath)
+                }
+                guard let _nc_startDate else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("startDate", at: structDecoder.codingPath)
+                }
+                guard let _nc_endDate else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("endDate", at: structDecoder.codingPath)
+                }
+                guard let _nc_reportTypeBreakdown else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("reportTypeBreakdown", at: structDecoder.codingPath)
+                }
+                return Self(
+                    computedAt: _nc_computedAt,
+                    startDate: _nc_startDate,
+                    endDate: _nc_endDate,
+                    reportTypeBreakdown: _nc_reportTypeBreakdown
+                )
             }
-            guard let _nc_computedAt = _s._nc_computedAt else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("computedAt", at: decoder.codingPath)
-            }
-            guard let _nc_startDate = _s._nc_startDate else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("startDate", at: decoder.codingPath)
-            }
-            guard let _nc_endDate = _s._nc_endDate else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("endDate", at: decoder.codingPath)
-            }
-            guard let _nc_reportTypeBreakdown = _s._nc_reportTypeBreakdown else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("reportTypeBreakdown", at: decoder.codingPath)
-            }
-            return Self(
-                computedAt: _nc_computedAt,
-                startDate: _nc_startDate,
-                endDate: _nc_endDate,
-                reportTypeBreakdown: _nc_reportTypeBreakdown
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -772,10 +726,10 @@ public struct ToolsOzoneReportGetStatGroupDetails {
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(113)
-                try d._encodePreformatted("\"computedAt\":", value: self.computedAt)
-                try d._encodePreformatted(",\"startDate\":", value: self.startDate)
-                try d._encodePreformatted(",\"endDate\":", value: self.endDate)
-                try d._encodePreformatted(",\"reportTypeBreakdown\":", value: self.reportTypeBreakdown)
+                try d.encode(field: _NewCodableFields.computedAt, value: self.computedAt)
+                try d.encode(field: _NewCodableFields.startDate, value: self.startDate)
+                try d.encode(field: _NewCodableFields.endDate, value: self.endDate)
+                try d.encode(field: _NewCodableFields.reportTypeBreakdown, value: self.reportTypeBreakdown)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }

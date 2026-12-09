@@ -190,91 +190,6 @@ public struct AppBskyNotificationListNotifications {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_uri: ATProtocolURI?
-                var _nc_cid: CIDString?
-                var _nc_author: AppBskyActorDefs.ProfileView?
-                var _nc_reason: String?
-                var _nc_reasonSubject: ATProtocolURI?
-                var _nc_record: ATProtocolUnknown?
-                var _nc_starterPack: IndirectBox<AppBskyGraphDefs.StarterPackViewBasic>?
-                var _nc_isRead: Bool?
-                var _nc_indexedAt: ATProtocolDate?
-                var _nc_labels: [ComAtprotoLabelDefs.Label]?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .uri:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_uri = try valueDecoder.decode(ATProtocolURI.self)
-                    case .cid:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_cid = try valueDecoder.decode(CIDString.self)
-                    case .author:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_author = try valueDecoder.decode(AppBskyActorDefs.ProfileView.self)
-                    case .reason:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_reason = try valueDecoder.decode(String.self)
-                    case .reasonSubject:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_reasonSubject = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolURI.self, name: "reasonSubject", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .record:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_record = try valueDecoder.decode(ATProtocolUnknown.self)
-                    case .starterPack:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_starterPack = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyGraphDefs.StarterPackViewBasic.self, name: "starterPack", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
-                    case .isRead:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_isRead = try valueDecoder.decode(Bool.self)
-                    case .indexedAt:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_indexedAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .labels:
-                        if (_ncSeen & (1 << 9)) != 0 { return }
-                        _ncSeen |= 1 << 9
-                        _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenient([ComAtprotoLabelDefs.Label].self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 10)) != 0 { return }
-                            _ncSeen |= 1 << 10
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -360,7 +275,19 @@ public struct AppBskyNotificationListNotifications {
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_uri: ATProtocolURI?
+                var _nc_cid: CIDString?
+                var _nc_author: AppBskyActorDefs.ProfileView?
+                var _nc_reason: String?
+                var _nc_reasonSubject: ATProtocolURI?
+                var _nc_record: ATProtocolUnknown?
+                var _nc_starterPack: IndirectBox<AppBskyGraphDefs.StarterPackViewBasic>?
+                var _nc_isRead: Bool?
+                var _nc_indexedAt: ATProtocolDate?
+                var _nc_labels: [ComAtprotoLabelDefs.Label]?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -369,27 +296,82 @@ public struct AppBskyNotificationListNotifications {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
+                    switch _field {
+                    case .uri:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_uri = try valueDecoder.decode(ATProtocolURI.self)
+                    case .cid:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_cid = try valueDecoder.decode(CIDString.self)
+                    case .author:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_author = try valueDecoder.decode(AppBskyActorDefs.ProfileView.self)
+                    case .reason:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_reason = try valueDecoder.decode(String.self)
+                    case .reasonSubject:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_reasonSubject = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolURI.self, name: "reasonSubject", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .record:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_record = try valueDecoder.decode(ATProtocolUnknown.self)
+                    case .starterPack:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_starterPack = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyGraphDefs.StarterPackViewBasic.self, name: "starterPack", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                    case .isRead:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_isRead = try valueDecoder.decode(Bool.self)
+                    case .indexedAt:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
+                        _nc_indexedAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .labels:
+                        if (_ncSeen & (1 << 9)) != 0 { return }
+                        _ncSeen |= 1 << 9
+                        _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenient([ComAtprotoLabelDefs.Label].self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 10)) != 0 { return }
+                            _ncSeen |= 1 << 10
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_uri = _s._nc_uri else {
+                guard let _nc_uri else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("uri", at: structDecoder.codingPath)
                 }
-                guard let _nc_cid = _s._nc_cid else {
+                guard let _nc_cid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("cid", at: structDecoder.codingPath)
                 }
-                guard let _nc_author = _s._nc_author else {
+                guard let _nc_author else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("author", at: structDecoder.codingPath)
                 }
-                guard let _nc_reason = _s._nc_reason else {
+                guard let _nc_reason else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("reason", at: structDecoder.codingPath)
                 }
-                guard let _nc_record = _s._nc_record else {
+                guard let _nc_record else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("record", at: structDecoder.codingPath)
                 }
-                guard let _nc_isRead = _s._nc_isRead else {
+                guard let _nc_isRead else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("isRead", at: structDecoder.codingPath)
                 }
-                guard let _nc_indexedAt = _s._nc_indexedAt else {
+                guard let _nc_indexedAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("indexedAt", at: structDecoder.codingPath)
                 }
                 return Self(
@@ -397,14 +379,14 @@ public struct AppBskyNotificationListNotifications {
                     cid: _nc_cid,
                     author: _nc_author,
                     reason: _nc_reason,
-                    reasonSubject: _s._nc_reasonSubject,
+                    reasonSubject: _nc_reasonSubject,
                     record: _nc_record,
-                    starterPack: _s._nc_starterPack,
+                    starterPack: _nc_starterPack,
                     isRead: _nc_isRead,
                     indexedAt: _nc_indexedAt,
-                    labels: _s._nc_labels,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    labels: _nc_labels,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
@@ -626,19 +608,19 @@ public struct AppBskyNotificationListNotifications {
                 d._reserveCompactCapacity(273)
                 try d._encodePreformatted("\"uri\":", value: self.uri)
                 try d._encodePreformatted(",\"cid\":", value: self.cid)
-                try d._encodePreformatted(",\"author\":", value: self.author)
+                try d.encode(field: _NewCodableFields.author, value: self.author)
                 try d._encodePreformatted(",\"reason\":", value: self.reason)
                 if let value = self.reasonSubject {
                     try d._encodePreformatted(",\"reasonSubject\":", value: value)
                 }
-                try d._encodePreformatted(",\"record\":", value: self.record)
+                try d.encode(field: _NewCodableFields.record, value: self.record)
                 if let value = self._starterPack?.value {
-                    try d._encodePreformatted(",\"starterPack\":", value: value)
+                    try d.encode(field: _NewCodableFields.starterPack, value: value)
                 }
                 try d._encodePreformatted(",\"isRead\":", value: self.isRead)
-                try d._encodePreformatted(",\"indexedAt\":", value: self.indexedAt)
+                try d.encode(field: _NewCodableFields.indexedAt, value: self.indexedAt)
                 if let value = self.labels {
-                    try d._encodePreformatted(",\"labels\":", value: value)
+                    try d.encode(field: _NewCodableFields.labels, value: value)
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
@@ -910,47 +892,6 @@ public struct AppBskyNotificationListNotifications {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_cursor: String?
-                var _nc_notifications: [Notification]?
-                var _nc_priority: Bool?
-                var _nc_seenAt: ATProtocolDate?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .cursor:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .notifications:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_notifications = try valueDecoder.decode([Notification].self)
-                    case .priority:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_priority = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "priority", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .seenAt:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_seenAt = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ATProtocolDate.self, name: "seenAt", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -1010,19 +951,49 @@ public struct AppBskyNotificationListNotifications {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_cursor: String?
+                var _nc_notifications: [Notification]?
+                var _nc_priority: Bool?
+                var _nc_seenAt: ATProtocolDate?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .cursor:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .notifications:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_notifications = try valueDecoder.decode([Notification].self)
+                    case .priority:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_priority = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "priority", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .seenAt:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_seenAt = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ATProtocolDate.self, name: "seenAt", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_notifications else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("notifications", at: structDecoder.codingPath)
+                }
+                return Self(
+                    cursor: _nc_cursor,
+                    notifications: _nc_notifications,
+                    priority: _nc_priority,
+                    seenAt: _nc_seenAt
+                )
             }
-            guard let _nc_notifications = _s._nc_notifications else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("notifications", at: decoder.codingPath)
-            }
-            return Self(
-                cursor: _s._nc_cursor,
-                notifications: _nc_notifications,
-                priority: _s._nc_priority,
-                seenAt: _s._nc_seenAt
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -1130,7 +1101,7 @@ public struct AppBskyNotificationListNotifications {
                     try d._encodePreformatted(",\"priority\":", value: value)
                 }
                 if let value = self.seenAt {
-                    try d._encodePreformatted(",\"seenAt\":", value: value)
+                    try d.encode(field: _NewCodableFields.seenAt, value: value)
                 }
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)

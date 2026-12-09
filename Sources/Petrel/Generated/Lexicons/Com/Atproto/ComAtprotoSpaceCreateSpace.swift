@@ -86,47 +86,6 @@ public struct ComAtprotoSpaceCreateSpace {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_spaceType: NSID?
-                var _nc_skey: RecordKey?
-                var _nc_policy: InputPolicyUnion?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .spaceType:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_spaceType = try valueDecoder.decode(NSID.self)
-                    case .skey:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        if try valueDecoder.decodeNil() {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'skey' must not be null"
-                            )
-                        }
-                        _nc_skey = try valueDecoder.decode(RecordKey.self)
-                    case .policy:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_policy = try valueDecoder.decode(InputPolicyUnion.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -179,24 +138,56 @@ public struct ComAtprotoSpaceCreateSpace {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_spaceType: NSID?
+                var _nc_skey: RecordKey?
+                var _nc_policy: InputPolicyUnion?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .spaceType:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_spaceType = try valueDecoder.decode(NSID.self)
+                    case .skey:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        if try valueDecoder.decodeNil() {
+                            throw CodingError.dataCorrupted(
+                                at: valueDecoder.codingPath,
+                                debugDescription: "Property 'skey' must not be null"
+                            )
+                        }
+                        _nc_skey = try valueDecoder.decode(RecordKey.self)
+                    case .policy:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_policy = try valueDecoder.decode(InputPolicyUnion.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_spaceType else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("spaceType", at: structDecoder.codingPath)
+                }
+                guard let _nc_policy else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("policy", at: structDecoder.codingPath)
+                }
+                return Self(
+                    spaceType: _nc_spaceType,
+                    skey: _nc_skey,
+                    policy: _nc_policy
+                )
             }
-            guard let _nc_spaceType = _s._nc_spaceType else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("spaceType", at: decoder.codingPath)
-            }
-            guard let _nc_policy = _s._nc_policy else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("policy", at: decoder.codingPath)
-            }
-            return Self(
-                spaceType: _nc_spaceType,
-                skey: _s._nc_skey,
-                policy: _nc_policy
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -206,43 +197,6 @@ public struct ComAtprotoSpaceCreateSpace {
                 var _nc_skey: RecordKey?
                 var _nc_policy: InputPolicyUnion?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"spaceType\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_spaceType = try _d.decode(NSID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"skey\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            if try _d.decodeNil() {
-                                throw CodingError.dataCorrupted(
-                                    at: _d.codingPath,
-                                    debugDescription: "Property 'skey' must not be null"
-                                )
-                            }
-                            _nc_skey = try _d.decode(RecordKey.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"policy\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_policy = try _d.decode(InputPolicyUnion.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .spaceType:
@@ -305,7 +259,7 @@ public struct ComAtprotoSpaceCreateSpace {
                 if let value = self.skey {
                     try d._encodePreformatted(",\"skey\":", value: value)
                 }
-                try d._encodePreformatted(",\"policy\":", value: self.policy)
+                try d.encode(field: _NewCodableFields.policy, value: self.policy)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
@@ -381,31 +335,6 @@ public struct ComAtprotoSpaceCreateSpace {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_space: SpaceRef?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .space:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_space = try valueDecoder.decode(SpaceRef.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -449,19 +378,35 @@ public struct ComAtprotoSpaceCreateSpace {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_space: SpaceRef?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .space:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_space = try valueDecoder.decode(SpaceRef.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_space else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("space", at: structDecoder.codingPath)
+                }
+                return Self(
+                    space: _nc_space
+                )
             }
-            guard let _nc_space = _s._nc_space else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("space", at: decoder.codingPath)
-            }
-            return Self(
-                space: _nc_space
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -469,23 +414,6 @@ public struct ComAtprotoSpaceCreateSpace {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_space: SpaceRef?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"space\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_space = try _d.decode(SpaceRef.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .space:
@@ -517,7 +445,6 @@ public struct ComAtprotoSpaceCreateSpace {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(25)
                 try d._encodePreformatted("\"space\":", value: self.space)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
@@ -703,6 +630,7 @@ public struct ComAtprotoSpaceCreateSpace {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> InputPolicyUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in

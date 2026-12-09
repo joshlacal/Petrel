@@ -124,66 +124,6 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue, _LexiconObj
         case _petrelDollarType
         case _petrelUnknown
 
-        struct _ColdState {
-            var _nc_video: Blob?
-            var _nc_captions: [Caption]?
-            var _nc_alt: String?
-            var _nc_aspectRatio: AppBskyEmbedDefs.AspectRatio?
-            var _nc_presentation: String?
-            var _ncExtraFields: [String: ATProtoData] = [:]
-            var _ncWireTypeTag: String?
-            var _ncSeen: UInt32 = 0
-
-            init() {}
-
-            @inline(never)
-            @_optimize(size)
-            mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                _ _field: _NewCodableFields,
-                _ _ncUnknownKey: String?,
-                _ valueDecoder: inout VD,
-                _ strict: Bool,
-                _ hidingTypeTag: Bool
-            ) throws(CodingError.Decoding) {
-                switch _field {
-                case .video:
-                    if (_ncSeen & (1 << 0)) != 0 { return }
-                    _ncSeen |= 1 << 0
-                    _nc_video = try valueDecoder.decode(Blob.self)
-                case .captions:
-                    if (_ncSeen & (1 << 1)) != 0 { return }
-                    _ncSeen |= 1 << 1
-                    _nc_captions = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([Caption].self, name: "captions", from: &valueDecoder, strict: strict)
-                case .alt:
-                    if (_ncSeen & (1 << 2)) != 0 { return }
-                    _ncSeen |= 1 << 2
-                    _nc_alt = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "alt", from: &valueDecoder, strict: strict)
-                case .aspectRatio:
-                    if (_ncSeen & (1 << 3)) != 0 { return }
-                    _ncSeen |= 1 << 3
-                    _nc_aspectRatio = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyEmbedDefs.AspectRatio.self, name: "aspectRatio", from: &valueDecoder, strict: strict)
-                case .presentation:
-                    if (_ncSeen & (1 << 4)) != 0 { return }
-                    _ncSeen |= 1 << 4
-                    _nc_presentation = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "presentation", from: &valueDecoder, strict: strict)
-                case ._petrelDollarType:
-                    if !hidingTypeTag {
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                    }
-                case ._petrelUnknown:
-                    guard let _ncKey = _ncUnknownKey else {
-                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                    }
-                    if _ncExtraFields.index(forKey: _ncKey) == nil {
-                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                        _PetrelPureDecodeScope.markImpure()
-                    }
-                }
-            }
-        }
-
         @_transparent
         var staticString: StaticString {
             switch self {
@@ -249,7 +189,14 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue, _LexiconObj
     ) throws(CodingError.Decoding) -> Self {
         let strict = _PetrelNewCodableStrictScope.isStrict
         return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var _s = _NewCodableFields._ColdState()
+            var _nc_video: Blob?
+            var _nc_captions: [Caption]?
+            var _nc_alt: String?
+            var _nc_aspectRatio: AppBskyEmbedDefs.AspectRatio?
+            var _nc_presentation: String?
+            var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncWireTypeTag: String?
+            var _ncSeen: UInt32 = 0
             var _field: _NewCodableFields = ._petrelUnknown
             var _ncUnknownKey: String?
             try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -258,19 +205,54 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue, _LexiconObj
                     _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                 }
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
+                switch _field {
+                case .video:
+                    if (_ncSeen & (1 << 0)) != 0 { return }
+                    _ncSeen |= 1 << 0
+                    _nc_video = try valueDecoder.decode(Blob.self)
+                case .captions:
+                    if (_ncSeen & (1 << 1)) != 0 { return }
+                    _ncSeen |= 1 << 1
+                    _nc_captions = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([Caption].self, name: "captions", from: &valueDecoder, strict: strict)
+                case .alt:
+                    if (_ncSeen & (1 << 2)) != 0 { return }
+                    _ncSeen |= 1 << 2
+                    _nc_alt = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "alt", from: &valueDecoder, strict: strict)
+                case .aspectRatio:
+                    if (_ncSeen & (1 << 3)) != 0 { return }
+                    _ncSeen |= 1 << 3
+                    _nc_aspectRatio = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyEmbedDefs.AspectRatio.self, name: "aspectRatio", from: &valueDecoder, strict: strict)
+                case .presentation:
+                    if (_ncSeen & (1 << 4)) != 0 { return }
+                    _ncSeen |= 1 << 4
+                    _nc_presentation = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "presentation", from: &valueDecoder, strict: strict)
+                case ._petrelDollarType:
+                    if !hidingTypeTag {
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                    }
+                case ._petrelUnknown:
+                    guard let _ncKey = _ncUnknownKey else {
+                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                    }
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
             }
-            guard let _nc_video = _s._nc_video else {
+            guard let _nc_video else {
                 try _LexiconNewCodableHelpers.throwMissingRequiredField("video", at: structDecoder.codingPath)
             }
             return Self(
                 video: _nc_video,
-                captions: _s._nc_captions,
-                alt: _s._nc_alt,
-                aspectRatio: _s._nc_aspectRatio,
-                presentation: _s._nc_presentation,
-                extraFields: _s._ncExtraFields,
-                _wireTypeTag: _s._ncWireTypeTag
+                captions: _nc_captions,
+                alt: _nc_alt,
+                aspectRatio: _nc_aspectRatio,
+                presentation: _nc_presentation,
+                extraFields: _ncExtraFields,
+                _wireTypeTag: _ncWireTypeTag
             )
         }
     }
@@ -407,15 +389,15 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue, _LexiconObj
     ) throws(CodingError.Encoding) {
         try encoder.encodeDictionary { d throws(CodingError.Encoding) in
             d._reserveCompactCapacity(163)
-            try d._encodePreformatted("\"video\":", value: self.video)
+            try d.encode(field: _NewCodableFields.video, value: self.video)
             if let value = self.captions {
-                try d._encodePreformatted(",\"captions\":", value: value)
+                try d.encode(field: _NewCodableFields.captions, value: value)
             }
             if let value = self.alt {
                 try d._encodePreformatted(",\"alt\":", value: value)
             }
             if let value = self.aspectRatio {
-                try d._encodePreformatted(",\"aspectRatio\":", value: value)
+                try d.encode(field: _NewCodableFields.aspectRatio, value: value)
             }
             if let value = self.presentation {
                 try d._encodePreformatted(",\"presentation\":", value: value)
@@ -601,50 +583,6 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue, _LexiconObj
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_lang: LanguageCodeContainer?
-                var _nc_file: Blob?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .lang:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_lang = try valueDecoder.decode(LanguageCodeContainer.self)
-                    case .file:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_file = try valueDecoder.decode(Blob.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 2)) != 0 { return }
-                            _ncSeen |= 1 << 2
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -694,7 +632,11 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue, _LexiconObj
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_lang: LanguageCodeContainer?
+                var _nc_file: Blob?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -703,19 +645,42 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue, _LexiconObj
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .lang:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_lang = try valueDecoder.decode(LanguageCodeContainer.self)
+                    case .file:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_file = try valueDecoder.decode(Blob.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 2)) != 0 { return }
+                            _ncSeen |= 1 << 2
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_lang = _s._nc_lang else {
+                guard let _nc_lang else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("lang", at: structDecoder.codingPath)
                 }
-                guard let _nc_file = _s._nc_file else {
+                guard let _nc_file else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("file", at: structDecoder.codingPath)
                 }
                 return Self(
                     lang: _nc_lang,
                     file: _nc_file,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
@@ -811,9 +776,8 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue, _LexiconObj
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(84)
                 try d._encodePreformatted("\"lang\":", value: self.lang)
-                try d._encodePreformatted(",\"file\":", value: self.file)
+                try d.encode(field: _NewCodableFields.file, value: self.file)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
                         try d.encode(key: key, value: value)
@@ -1021,71 +985,6 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue, _LexiconObj
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_cid: CIDString?
-                var _nc_playlist: URI?
-                var _nc_thumbnail: URI?
-                var _nc_alt: String?
-                var _nc_aspectRatio: AppBskyEmbedDefs.AspectRatio?
-                var _nc_presentation: String?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .cid:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_cid = try valueDecoder.decode(CIDString.self)
-                    case .playlist:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_playlist = try valueDecoder.decode(URI.self)
-                    case .thumbnail:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_thumbnail = try _LexiconNewCodableHelpers.decodeOptionalLenient(URI.self, name: "thumbnail", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .alt:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_alt = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "alt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .aspectRatio:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_aspectRatio = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyEmbedDefs.AspectRatio.self, name: "aspectRatio", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .presentation:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_presentation = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "presentation", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 6)) != 0 { return }
-                            _ncSeen |= 1 << 6
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -1156,7 +1055,15 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue, _LexiconObj
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_cid: CIDString?
+                var _nc_playlist: URI?
+                var _nc_thumbnail: URI?
+                var _nc_alt: String?
+                var _nc_aspectRatio: AppBskyEmbedDefs.AspectRatio?
+                var _nc_presentation: String?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -1165,23 +1072,62 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue, _LexiconObj
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
+                    switch _field {
+                    case .cid:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_cid = try valueDecoder.decode(CIDString.self)
+                    case .playlist:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_playlist = try valueDecoder.decode(URI.self)
+                    case .thumbnail:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_thumbnail = try _LexiconNewCodableHelpers.decodeOptionalLenient(URI.self, name: "thumbnail", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .alt:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_alt = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "alt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .aspectRatio:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_aspectRatio = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyEmbedDefs.AspectRatio.self, name: "aspectRatio", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .presentation:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_presentation = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "presentation", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 6)) != 0 { return }
+                            _ncSeen |= 1 << 6
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_cid = _s._nc_cid else {
+                guard let _nc_cid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("cid", at: structDecoder.codingPath)
                 }
-                guard let _nc_playlist = _s._nc_playlist else {
+                guard let _nc_playlist else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("playlist", at: structDecoder.codingPath)
                 }
                 return Self(
                     cid: _nc_cid,
                     playlist: _nc_playlist,
-                    thumbnail: _s._nc_thumbnail,
-                    alt: _s._nc_alt,
-                    aspectRatio: _s._nc_aspectRatio,
-                    presentation: _s._nc_presentation,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    thumbnail: _nc_thumbnail,
+                    alt: _nc_alt,
+                    aspectRatio: _nc_aspectRatio,
+                    presentation: _nc_presentation,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
@@ -1340,7 +1286,7 @@ public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue, _LexiconObj
                     try d._encodePreformatted(",\"alt\":", value: value)
                 }
                 if let value = self.aspectRatio {
-                    try d._encodePreformatted(",\"aspectRatio\":", value: value)
+                    try d.encode(field: _NewCodableFields.aspectRatio, value: value)
                 }
                 if let value = self.presentation {
                     try d._encodePreformatted(",\"presentation\":", value: value)

@@ -65,36 +65,6 @@ public struct AppBskyContactImportContacts {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_token: String?
-                var _nc_contacts: [String]?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .token:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_token = try valueDecoder.decode(String.self)
-                    case .contacts:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_contacts = try valueDecoder.decode([String].self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -143,23 +113,44 @@ public struct AppBskyContactImportContacts {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_token: String?
+                var _nc_contacts: [String]?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .token:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_token = try valueDecoder.decode(String.self)
+                    case .contacts:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_contacts = try valueDecoder.decode([String].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_token else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("token", at: structDecoder.codingPath)
+                }
+                guard let _nc_contacts else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("contacts", at: structDecoder.codingPath)
+                }
+                return Self(
+                    token: _nc_token,
+                    contacts: _nc_contacts
+                )
             }
-            guard let _nc_token = _s._nc_token else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("token", at: decoder.codingPath)
-            }
-            guard let _nc_contacts = _s._nc_contacts else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("contacts", at: decoder.codingPath)
-            }
-            return Self(
-                token: _nc_token,
-                contacts: _nc_contacts
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -168,29 +159,6 @@ public struct AppBskyContactImportContacts {
                 var _nc_token: String?
                 var _nc_contacts: [String]?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _d._trySpecField("\"token\":", into: &_nc_token, cursor: &_c) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"contacts\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_contacts = try _d.decode([String].self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .token:
@@ -234,7 +202,6 @@ public struct AppBskyContactImportContacts {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(49)
                 try d._encodePreformatted("\"token\":", value: self.token)
                 try d._encodePreformatted(",\"contacts\":", value: self.contacts)
                 if let typeTag {
@@ -308,31 +275,6 @@ public struct AppBskyContactImportContacts {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_matchesAndContactIndexes: [AppBskyContactDefs.MatchAndContactIndex]?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .matchesAndContactIndexes:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_matchesAndContactIndexes = try valueDecoder.decode([AppBskyContactDefs.MatchAndContactIndex].self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -375,19 +317,35 @@ public struct AppBskyContactImportContacts {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_matchesAndContactIndexes: [AppBskyContactDefs.MatchAndContactIndex]?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .matchesAndContactIndexes:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_matchesAndContactIndexes = try valueDecoder.decode([AppBskyContactDefs.MatchAndContactIndex].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_matchesAndContactIndexes else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("matchesAndContactIndexes", at: structDecoder.codingPath)
+                }
+                return Self(
+                    matchesAndContactIndexes: _nc_matchesAndContactIndexes
+                )
             }
-            guard let _nc_matchesAndContactIndexes = _s._nc_matchesAndContactIndexes else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("matchesAndContactIndexes", at: decoder.codingPath)
-            }
-            return Self(
-                matchesAndContactIndexes: _nc_matchesAndContactIndexes
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -395,23 +353,6 @@ public struct AppBskyContactImportContacts {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_matchesAndContactIndexes: [AppBskyContactDefs.MatchAndContactIndex]?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"matchesAndContactIndexes\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_matchesAndContactIndexes = try _d.decode([AppBskyContactDefs.MatchAndContactIndex].self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .matchesAndContactIndexes:
@@ -443,8 +384,7 @@ public struct AppBskyContactImportContacts {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(44)
-                try d._encodePreformatted("\"matchesAndContactIndexes\":", value: self.matchesAndContactIndexes)
+                try d.encode(field: _NewCodableFields.matchesAndContactIndexes, value: self.matchesAndContactIndexes)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }

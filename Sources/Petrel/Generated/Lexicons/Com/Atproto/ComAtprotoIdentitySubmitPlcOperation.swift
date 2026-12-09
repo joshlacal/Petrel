@@ -57,31 +57,6 @@ public struct ComAtprotoIdentitySubmitPlcOperation {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_operation: ATProtocolUnknown?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .operation:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_operation = try valueDecoder.decode(ATProtocolUnknown.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -124,19 +99,35 @@ public struct ComAtprotoIdentitySubmitPlcOperation {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_operation: ATProtocolUnknown?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .operation:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_operation = try valueDecoder.decode(ATProtocolUnknown.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_operation else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("operation", at: structDecoder.codingPath)
+                }
+                return Self(
+                    operation: _nc_operation
+                )
             }
-            guard let _nc_operation = _s._nc_operation else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("operation", at: decoder.codingPath)
-            }
-            return Self(
-                operation: _nc_operation
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -144,23 +135,6 @@ public struct ComAtprotoIdentitySubmitPlcOperation {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_operation: ATProtocolUnknown?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"operation\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_operation = try _d.decode(ATProtocolUnknown.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .operation:
@@ -192,8 +166,7 @@ public struct ComAtprotoIdentitySubmitPlcOperation {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(29)
-                try d._encodePreformatted("\"operation\":", value: self.operation)
+                try d.encode(field: _NewCodableFields.operation, value: self.operation)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }

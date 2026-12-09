@@ -102,42 +102,6 @@ public struct AppBskyGraphGetList {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_cursor: String?
-                var _nc_list: AppBskyGraphDefs.ListView?
-                var _nc_items: [AppBskyGraphDefs.ListItemView]?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .cursor:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .list:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_list = try valueDecoder.decode(AppBskyGraphDefs.ListView.self)
-                    case .items:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_items = try valueDecoder.decode([AppBskyGraphDefs.ListItemView].self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -192,21 +156,46 @@ public struct AppBskyGraphGetList {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_cursor: String?
+                var _nc_list: AppBskyGraphDefs.ListView?
+                var _nc_items: [AppBskyGraphDefs.ListItemView]?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .cursor:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .list:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_list = try valueDecoder.decode(AppBskyGraphDefs.ListView.self)
+                    case .items:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_items = try valueDecoder.decode([AppBskyGraphDefs.ListItemView].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_list else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("list", at: structDecoder.codingPath)
+                }
+                guard let _nc_items else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("items", at: structDecoder.codingPath)
+                }
+                return Self(
+                    cursor: _nc_cursor,
+                    list: _nc_list,
+                    items: _nc_items
+                )
             }
-            guard let _nc_list = _s._nc_list else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("list", at: decoder.codingPath)
-            }
-            guard let _nc_items = _s._nc_items else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("items", at: decoder.codingPath)
-            }
-            return Self(
-                cursor: _s._nc_cursor,
-                list: _nc_list,
-                items: _nc_items
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -305,7 +294,7 @@ public struct AppBskyGraphGetList {
                     try d.encode(field: _NewCodableFields.cursor, value: value)
                 }
                 try d.encode(field: _NewCodableFields.list, value: self.list)
-                try d._encodePreformatted(",\"items\":", value: self.items)
+                try d.encode(field: _NewCodableFields.items, value: self.items)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }

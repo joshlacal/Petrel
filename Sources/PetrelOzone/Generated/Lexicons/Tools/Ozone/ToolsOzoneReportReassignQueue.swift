@@ -75,42 +75,6 @@ public struct ToolsOzoneReportReassignQueue {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_reportId: Int?
-                var _nc_queueId: Int?
-                var _nc_comment: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .reportId:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_reportId = try valueDecoder.decode(Int.self)
-                    case .queueId:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_queueId = try valueDecoder.decode(Int.self)
-                    case .comment:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_comment = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "comment", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -165,21 +129,46 @@ public struct ToolsOzoneReportReassignQueue {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_reportId: Int?
+                var _nc_queueId: Int?
+                var _nc_comment: String?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .reportId:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_reportId = try valueDecoder.decode(Int.self)
+                    case .queueId:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_queueId = try valueDecoder.decode(Int.self)
+                    case .comment:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_comment = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "comment", from: &valueDecoder, strict: strict)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_reportId else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("reportId", at: structDecoder.codingPath)
+                }
+                guard let _nc_queueId else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("queueId", at: structDecoder.codingPath)
+                }
+                return Self(
+                    reportId: _nc_reportId,
+                    queueId: _nc_queueId,
+                    comment: _nc_comment
+                )
             }
-            guard let _nc_reportId = _s._nc_reportId else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("reportId", at: decoder.codingPath)
-            }
-            guard let _nc_queueId = _s._nc_queueId else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("queueId", at: decoder.codingPath)
-            }
-            return Self(
-                reportId: _nc_reportId,
-                queueId: _nc_queueId,
-                comment: _s._nc_comment
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -269,31 +258,6 @@ public struct ToolsOzoneReportReassignQueue {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_report: ToolsOzoneReportDefs.ReportView?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .report:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_report = try valueDecoder.decode(ToolsOzoneReportDefs.ReportView.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -336,16 +300,31 @@ public struct ToolsOzoneReportReassignQueue {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_report: ToolsOzoneReportDefs.ReportView?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .report:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_report = try valueDecoder.decode(ToolsOzoneReportDefs.ReportView.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_report else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("report", at: structDecoder.codingPath)
+                }
+                return Self(
+                    report: _nc_report
+                )
             }
-            guard let _nc_report = _s._nc_report else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("report", at: decoder.codingPath)
-            }
-            return Self(
-                report: _nc_report
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -354,8 +333,7 @@ public struct ToolsOzoneReportReassignQueue {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(26)
-                try d._encodePreformatted("\"report\":", value: self.report)
+                try d.encode(field: _NewCodableFields.report, value: self.report)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }

@@ -115,42 +115,6 @@ public struct AppBskyUnspeccedSearchStarterPacksSkeleton {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_cursor: String?
-                var _nc_hitsTotal: Int?
-                var _nc_starterPacks: [AppBskyUnspeccedDefs.SkeletonSearchStarterPack]?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .cursor:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .hitsTotal:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_hitsTotal = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "hitsTotal", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .starterPacks:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_starterPacks = try valueDecoder.decode([AppBskyUnspeccedDefs.SkeletonSearchStarterPack].self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -204,21 +168,47 @@ public struct AppBskyUnspeccedSearchStarterPacksSkeleton {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_cursor: String?
+                var _nc_hitsTotal: Int?
+                var _nc_starterPacks: [AppBskyUnspeccedDefs.SkeletonSearchStarterPack]?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .cursor:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .hitsTotal:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_hitsTotal = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "hitsTotal", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .starterPacks:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_starterPacks = try valueDecoder.decode([AppBskyUnspeccedDefs.SkeletonSearchStarterPack].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_starterPacks else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("starterPacks", at: structDecoder.codingPath)
+                }
+                return Self(
+                    cursor: _nc_cursor,
+                    hitsTotal: _nc_hitsTotal,
+                    starterPacks: _nc_starterPacks
+                )
             }
-            guard let _nc_starterPacks = _s._nc_starterPacks else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("starterPacks", at: decoder.codingPath)
-            }
-            return Self(
-                cursor: _s._nc_cursor,
-                hitsTotal: _s._nc_hitsTotal,
-                starterPacks: _nc_starterPacks
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -229,31 +219,6 @@ public struct AppBskyUnspeccedSearchStarterPacksSkeleton {
                 var _nc_hitsTotal: Int?
                 var _nc_starterPacks: [AppBskyUnspeccedDefs.SkeletonSearchStarterPack]?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"cursor\":", String.self, name: "cursor", into: &_nc_cursor, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"hitsTotal\":", Int.self, name: "hitsTotal", into: &_nc_hitsTotal, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"starterPacks\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_starterPacks = try _d.decode([AppBskyUnspeccedDefs.SkeletonSearchStarterPack].self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .cursor:

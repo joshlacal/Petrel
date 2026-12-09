@@ -75,46 +75,6 @@ public struct ComAtprotoSpaceNotifyRepoUpdate {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_space: SpaceRef?
-                var _nc_repo: DID?
-                var _nc_repoRev: TID?
-                var _nc_data: Bytes?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .space:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_space = try valueDecoder.decode(SpaceRef.self)
-                    case .repo:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_repo = try valueDecoder.decode(DID.self)
-                    case .repoRev:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_repoRev = try valueDecoder.decode(TID.self)
-                    case .data:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_data = try valueDecoder.decode(Bytes.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -174,31 +134,62 @@ public struct ComAtprotoSpaceNotifyRepoUpdate {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_space: SpaceRef?
+                var _nc_repo: DID?
+                var _nc_repoRev: TID?
+                var _nc_data: Bytes?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .space:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_space = try valueDecoder.decode(SpaceRef.self)
+                    case .repo:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_repo = try valueDecoder.decode(DID.self)
+                    case .repoRev:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_repoRev = try valueDecoder.decode(TID.self)
+                    case .data:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_data = try valueDecoder.decode(Bytes.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_space else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("space", at: structDecoder.codingPath)
+                }
+                guard let _nc_repo else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("repo", at: structDecoder.codingPath)
+                }
+                guard let _nc_repoRev else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("repoRev", at: structDecoder.codingPath)
+                }
+                guard let _nc_data else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("data", at: structDecoder.codingPath)
+                }
+                return Self(
+                    space: _nc_space,
+                    repo: _nc_repo,
+                    repoRev: _nc_repoRev,
+                    data: _nc_data
+                )
             }
-            guard let _nc_space = _s._nc_space else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("space", at: decoder.codingPath)
-            }
-            guard let _nc_repo = _s._nc_repo else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("repo", at: decoder.codingPath)
-            }
-            guard let _nc_repoRev = _s._nc_repoRev else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("repoRev", at: decoder.codingPath)
-            }
-            guard let _nc_data = _s._nc_data else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("data", at: decoder.codingPath)
-            }
-            return Self(
-                space: _nc_space,
-                repo: _nc_repo,
-                repoRev: _nc_repoRev,
-                data: _nc_data
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -209,47 +200,6 @@ public struct ComAtprotoSpaceNotifyRepoUpdate {
                 var _nc_repoRev: TID?
                 var _nc_data: Bytes?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"space\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_space = try _d.decode(SpaceRef.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"repo\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_repo = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"repoRev\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_repoRev = try _d.decode(TID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"data\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_data = try _d.decode(Bytes.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .space:
@@ -313,7 +263,7 @@ public struct ComAtprotoSpaceNotifyRepoUpdate {
                 try d._encodePreformatted("\"space\":", value: self.space)
                 try d._encodePreformatted(",\"repo\":", value: self.repo)
                 try d._encodePreformatted(",\"repoRev\":", value: self.repoRev)
-                try d._encodePreformatted(",\"data\":", value: self.data)
+                try d.encode(field: _NewCodableFields.data, value: self.data)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }

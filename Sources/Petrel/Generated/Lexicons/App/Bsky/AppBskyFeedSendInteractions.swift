@@ -65,37 +65,6 @@ public struct AppBskyFeedSendInteractions {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_feed: ATProtocolURI?
-                var _nc_interactions: [AppBskyFeedDefs.Interaction]?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .feed:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_feed = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolURI.self, name: "feed", from: &valueDecoder, strict: strict)
-                    case .interactions:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_interactions = try valueDecoder.decode([AppBskyFeedDefs.Interaction].self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -144,17 +113,37 @@ public struct AppBskyFeedSendInteractions {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_feed: ATProtocolURI?
+                var _nc_interactions: [AppBskyFeedDefs.Interaction]?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .feed:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_feed = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolURI.self, name: "feed", from: &valueDecoder, strict: strict)
+                    case .interactions:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_interactions = try valueDecoder.decode([AppBskyFeedDefs.Interaction].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_interactions else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("interactions", at: structDecoder.codingPath)
+                }
+                return Self(
+                    feed: _nc_feed,
+                    interactions: _nc_interactions
+                )
             }
-            guard let _nc_interactions = _s._nc_interactions else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("interactions", at: decoder.codingPath)
-            }
-            return Self(
-                feed: _s._nc_feed,
-                interactions: _nc_interactions
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -229,7 +218,6 @@ public struct AppBskyFeedSendInteractions {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(52)
                 if let value = self.feed {
                     try d.encode(field: _NewCodableFields.feed, value: value)
                 }
@@ -301,24 +289,6 @@ public struct AppBskyFeedSendInteractions {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -356,15 +326,25 @@ public struct AppBskyFeedSendInteractions {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { _ throws(CodingError.Decoding) in
+                    switch _field {
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                return Self(
+                )
             }
-            return Self(
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool

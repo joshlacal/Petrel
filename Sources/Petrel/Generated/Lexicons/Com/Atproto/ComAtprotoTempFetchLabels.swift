@@ -77,31 +77,6 @@ public struct ComAtprotoTempFetchLabels {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_labels: [ComAtprotoLabelDefs.Label]?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .labels:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_labels = try valueDecoder.decode([ComAtprotoLabelDefs.Label].self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -144,19 +119,35 @@ public struct ComAtprotoTempFetchLabels {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_labels: [ComAtprotoLabelDefs.Label]?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .labels:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_labels = try valueDecoder.decode([ComAtprotoLabelDefs.Label].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_labels else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("labels", at: structDecoder.codingPath)
+                }
+                return Self(
+                    labels: _nc_labels
+                )
             }
-            guard let _nc_labels = _s._nc_labels else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("labels", at: decoder.codingPath)
-            }
-            return Self(
-                labels: _nc_labels
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -164,23 +155,6 @@ public struct ComAtprotoTempFetchLabels {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_labels: [ComAtprotoLabelDefs.Label]?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"labels\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_labels = try _d.decode([ComAtprotoLabelDefs.Label].self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .labels:
@@ -212,8 +186,7 @@ public struct ComAtprotoTempFetchLabels {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(26)
-                try d._encodePreformatted("\"labels\":", value: self.labels)
+                try d.encode(field: _NewCodableFields.labels, value: self.labels)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }

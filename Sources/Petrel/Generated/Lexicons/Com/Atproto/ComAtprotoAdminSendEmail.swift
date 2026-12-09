@@ -86,52 +86,6 @@ public struct ComAtprotoAdminSendEmail {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_recipientDid: DID?
-                var _nc_content: String?
-                var _nc_subject: String?
-                var _nc_senderDid: DID?
-                var _nc_comment: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .recipientDid:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_recipientDid = try valueDecoder.decode(DID.self)
-                    case .content:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_content = try valueDecoder.decode(String.self)
-                    case .subject:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_subject = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "subject", from: &valueDecoder, strict: strict)
-                    case .senderDid:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_senderDid = try valueDecoder.decode(DID.self)
-                    case .comment:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_comment = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "comment", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -194,29 +148,65 @@ public struct ComAtprotoAdminSendEmail {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_recipientDid: DID?
+                var _nc_content: String?
+                var _nc_subject: String?
+                var _nc_senderDid: DID?
+                var _nc_comment: String?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .recipientDid:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_recipientDid = try valueDecoder.decode(DID.self)
+                    case .content:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_content = try valueDecoder.decode(String.self)
+                    case .subject:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_subject = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "subject", from: &valueDecoder, strict: strict)
+                    case .senderDid:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_senderDid = try valueDecoder.decode(DID.self)
+                    case .comment:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_comment = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "comment", from: &valueDecoder, strict: strict)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_recipientDid else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("recipientDid", at: structDecoder.codingPath)
+                }
+                guard let _nc_content else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("content", at: structDecoder.codingPath)
+                }
+                guard let _nc_senderDid else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("senderDid", at: structDecoder.codingPath)
+                }
+                return Self(
+                    recipientDid: _nc_recipientDid,
+                    content: _nc_content,
+                    subject: _nc_subject,
+                    senderDid: _nc_senderDid,
+                    comment: _nc_comment
+                )
             }
-            guard let _nc_recipientDid = _s._nc_recipientDid else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("recipientDid", at: decoder.codingPath)
-            }
-            guard let _nc_content = _s._nc_content else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("content", at: decoder.codingPath)
-            }
-            guard let _nc_senderDid = _s._nc_senderDid else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("senderDid", at: decoder.codingPath)
-            }
-            return Self(
-                recipientDid: _nc_recipientDid,
-                content: _nc_content,
-                subject: _s._nc_subject,
-                senderDid: _nc_senderDid,
-                comment: _s._nc_comment
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -229,49 +219,6 @@ public struct ComAtprotoAdminSendEmail {
                 var _nc_senderDid: DID?
                 var _nc_comment: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"recipientDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_recipientDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"content\":", into: &_nc_content, cursor: &_c) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"subject\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_subject = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "subject", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"senderDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_senderDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"comment\":", cursor: _c) {
-                            _ncSeen |= 1 << 4
-                            _nc_comment = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "comment", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .recipientDid:
@@ -432,31 +379,6 @@ public struct ComAtprotoAdminSendEmail {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_sent: Bool?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .sent:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_sent = try valueDecoder.decode(Bool.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -499,19 +421,35 @@ public struct ComAtprotoAdminSendEmail {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_sent: Bool?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .sent:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_sent = try valueDecoder.decode(Bool.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_sent else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("sent", at: structDecoder.codingPath)
+                }
+                return Self(
+                    sent: _nc_sent
+                )
             }
-            guard let _nc_sent = _s._nc_sent else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("sent", at: decoder.codingPath)
-            }
-            return Self(
-                sent: _nc_sent
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -519,21 +457,6 @@ public struct ComAtprotoAdminSendEmail {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_sent: Bool?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _d._trySpecField("\"sent\":", into: &_nc_sent, cursor: &_c) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .sent:
@@ -565,7 +488,6 @@ public struct ComAtprotoAdminSendEmail {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(24)
                 try d._encodePreformatted("\"sent\":", value: self.sent)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)

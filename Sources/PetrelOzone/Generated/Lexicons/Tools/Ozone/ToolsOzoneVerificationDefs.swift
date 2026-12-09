@@ -254,106 +254,6 @@ public struct ToolsOzoneVerificationDefs {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_issuer: DID?
-                var _nc_uri: ATProtocolURI?
-                var _nc_subject: DID?
-                var _nc_handle: Handle?
-                var _nc_displayName: String?
-                var _nc_createdAt: ATProtocolDate?
-                var _nc_revokeReason: String?
-                var _nc_revokedAt: ATProtocolDate?
-                var _nc_revokedBy: DID?
-                var _nc_subjectProfile: VerificationViewSubjectProfileUnion?
-                var _nc_issuerProfile: VerificationViewIssuerProfileUnion?
-                var _nc_subjectRepo: VerificationViewSubjectRepoUnion?
-                var _nc_issuerRepo: VerificationViewIssuerRepoUnion?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .issuer:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_issuer = try valueDecoder.decode(DID.self)
-                    case .uri:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_uri = try valueDecoder.decode(ATProtocolURI.self)
-                    case .subject:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_subject = try valueDecoder.decode(DID.self)
-                    case .handle:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_handle = try valueDecoder.decode(Handle.self)
-                    case .displayName:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_displayName = try valueDecoder.decode(String.self)
-                    case .createdAt:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .revokeReason:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_revokeReason = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "revokeReason", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .revokedAt:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_revokedAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "revokedAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .revokedBy:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_revokedBy = try _LexiconNewCodableHelpers.decodeOptionalLenient(DID.self, name: "revokedBy", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .subjectProfile:
-                        if (_ncSeen & (1 << 9)) != 0 { return }
-                        _ncSeen |= 1 << 9
-                        _nc_subjectProfile = try _LexiconNewCodableHelpers.decodeOptionalLenient(VerificationViewSubjectProfileUnion.self, name: "subjectProfile", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .issuerProfile:
-                        if (_ncSeen & (1 << 10)) != 0 { return }
-                        _ncSeen |= 1 << 10
-                        _nc_issuerProfile = try _LexiconNewCodableHelpers.decodeOptionalLenient(VerificationViewIssuerProfileUnion.self, name: "issuerProfile", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .subjectRepo:
-                        if (_ncSeen & (1 << 11)) != 0 { return }
-                        _ncSeen |= 1 << 11
-                        _nc_subjectRepo = try _LexiconNewCodableHelpers.decodeOptionalLenient(VerificationViewSubjectRepoUnion.self, name: "subjectRepo", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .issuerRepo:
-                        if (_ncSeen & (1 << 12)) != 0 { return }
-                        _ncSeen |= 1 << 12
-                        _nc_issuerRepo = try _LexiconNewCodableHelpers.decodeOptionalLenient(VerificationViewIssuerRepoUnion.self, name: "issuerRepo", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 13)) != 0 { return }
-                            _ncSeen |= 1 << 13
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -464,7 +364,22 @@ public struct ToolsOzoneVerificationDefs {
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_issuer: DID?
+                var _nc_uri: ATProtocolURI?
+                var _nc_subject: DID?
+                var _nc_handle: Handle?
+                var _nc_displayName: String?
+                var _nc_createdAt: ATProtocolDate?
+                var _nc_revokeReason: String?
+                var _nc_revokedAt: ATProtocolDate?
+                var _nc_revokedBy: DID?
+                var _nc_subjectProfile: VerificationViewSubjectProfileUnion?
+                var _nc_issuerProfile: VerificationViewIssuerProfileUnion?
+                var _nc_subjectRepo: VerificationViewSubjectRepoUnion?
+                var _nc_issuerRepo: VerificationViewIssuerRepoUnion?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -473,24 +388,91 @@ public struct ToolsOzoneVerificationDefs {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
+                    switch _field {
+                    case .issuer:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_issuer = try valueDecoder.decode(DID.self)
+                    case .uri:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_uri = try valueDecoder.decode(ATProtocolURI.self)
+                    case .subject:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_subject = try valueDecoder.decode(DID.self)
+                    case .handle:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_handle = try valueDecoder.decode(Handle.self)
+                    case .displayName:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_displayName = try valueDecoder.decode(String.self)
+                    case .createdAt:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .revokeReason:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_revokeReason = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "revokeReason", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .revokedAt:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_revokedAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "revokedAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .revokedBy:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
+                        _nc_revokedBy = try _LexiconNewCodableHelpers.decodeOptionalLenient(DID.self, name: "revokedBy", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .subjectProfile:
+                        if (_ncSeen & (1 << 9)) != 0 { return }
+                        _ncSeen |= 1 << 9
+                        _nc_subjectProfile = try _LexiconNewCodableHelpers.decodeOptionalLenient(VerificationViewSubjectProfileUnion.self, name: "subjectProfile", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .issuerProfile:
+                        if (_ncSeen & (1 << 10)) != 0 { return }
+                        _ncSeen |= 1 << 10
+                        _nc_issuerProfile = try _LexiconNewCodableHelpers.decodeOptionalLenient(VerificationViewIssuerProfileUnion.self, name: "issuerProfile", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .subjectRepo:
+                        if (_ncSeen & (1 << 11)) != 0 { return }
+                        _ncSeen |= 1 << 11
+                        _nc_subjectRepo = try _LexiconNewCodableHelpers.decodeOptionalLenient(VerificationViewSubjectRepoUnion.self, name: "subjectRepo", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .issuerRepo:
+                        if (_ncSeen & (1 << 12)) != 0 { return }
+                        _ncSeen |= 1 << 12
+                        _nc_issuerRepo = try _LexiconNewCodableHelpers.decodeOptionalLenient(VerificationViewIssuerRepoUnion.self, name: "issuerRepo", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 13)) != 0 { return }
+                            _ncSeen |= 1 << 13
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_issuer = _s._nc_issuer else {
+                guard let _nc_issuer else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("issuer", at: structDecoder.codingPath)
                 }
-                guard let _nc_uri = _s._nc_uri else {
+                guard let _nc_uri else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("uri", at: structDecoder.codingPath)
                 }
-                guard let _nc_subject = _s._nc_subject else {
+                guard let _nc_subject else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("subject", at: structDecoder.codingPath)
                 }
-                guard let _nc_handle = _s._nc_handle else {
+                guard let _nc_handle else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("handle", at: structDecoder.codingPath)
                 }
-                guard let _nc_displayName = _s._nc_displayName else {
+                guard let _nc_displayName else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("displayName", at: structDecoder.codingPath)
                 }
-                guard let _nc_createdAt = _s._nc_createdAt else {
+                guard let _nc_createdAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
                 }
                 return Self(
@@ -500,15 +482,15 @@ public struct ToolsOzoneVerificationDefs {
                     handle: _nc_handle,
                     displayName: _nc_displayName,
                     createdAt: _nc_createdAt,
-                    revokeReason: _s._nc_revokeReason,
-                    revokedAt: _s._nc_revokedAt,
-                    revokedBy: _s._nc_revokedBy,
-                    subjectProfile: _s._nc_subjectProfile,
-                    issuerProfile: _s._nc_issuerProfile,
-                    subjectRepo: _s._nc_subjectRepo,
-                    issuerRepo: _s._nc_issuerRepo,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    revokeReason: _nc_revokeReason,
+                    revokedAt: _nc_revokedAt,
+                    revokedBy: _nc_revokedBy,
+                    subjectProfile: _nc_subjectProfile,
+                    issuerProfile: _nc_issuerProfile,
+                    subjectRepo: _nc_subjectRepo,
+                    issuerRepo: _nc_issuerRepo,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
@@ -525,27 +507,27 @@ public struct ToolsOzoneVerificationDefs {
                 try d._encodePreformatted(",\"subject\":", value: self.subject)
                 try d._encodePreformatted(",\"handle\":", value: self.handle)
                 try d._encodePreformatted(",\"displayName\":", value: self.displayName)
-                try d._encodePreformatted(",\"createdAt\":", value: self.createdAt)
+                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
                 if let value = self.revokeReason {
                     try d._encodePreformatted(",\"revokeReason\":", value: value)
                 }
                 if let value = self.revokedAt {
-                    try d._encodePreformatted(",\"revokedAt\":", value: value)
+                    try d.encode(field: _NewCodableFields.revokedAt, value: value)
                 }
                 if let value = self.revokedBy {
                     try d._encodePreformatted(",\"revokedBy\":", value: value)
                 }
                 if let value = self.subjectProfile {
-                    try d._encodePreformatted(",\"subjectProfile\":", value: value)
+                    try d.encode(field: _NewCodableFields.subjectProfile, value: value)
                 }
                 if let value = self.issuerProfile {
-                    try d._encodePreformatted(",\"issuerProfile\":", value: value)
+                    try d.encode(field: _NewCodableFields.issuerProfile, value: value)
                 }
                 if let value = self.subjectRepo {
-                    try d._encodePreformatted(",\"subjectRepo\":", value: value)
+                    try d.encode(field: _NewCodableFields.subjectRepo, value: value)
                 }
                 if let value = self.issuerRepo {
-                    try d._encodePreformatted(",\"issuerRepo\":", value: value)
+                    try d.encode(field: _NewCodableFields.issuerRepo, value: value)
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {

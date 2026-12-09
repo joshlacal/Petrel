@@ -138,71 +138,6 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_ref: ComAtprotoRepoStrongRef?
-                var _nc_collection: NSID?
-                var _nc_indexedAt: ATProtocolDate?
-                var _nc_actor: DID?
-                var _nc_subject: ActivitySubject?
-                var _nc_relatedActivity: [ActivityItemRelatedActivity]?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .ref:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_ref = try valueDecoder.decode(ComAtprotoRepoStrongRef.self)
-                    case .collection:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_collection = try valueDecoder.decode(NSID.self)
-                    case .indexedAt:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_indexedAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .actor:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_actor = try valueDecoder.decode(DID.self)
-                    case .subject:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_subject = try valueDecoder.decode(ActivitySubject.self)
-                    case .relatedActivity:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_relatedActivity = try _LexiconNewCodableHelpers.decodeOptionalLenient([ActivityItemRelatedActivity].self, name: "relatedActivity", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 6)) != 0 { return }
-                            _ncSeen |= 1 << 6
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -273,7 +208,15 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_ref: ComAtprotoRepoStrongRef?
+                var _nc_collection: NSID?
+                var _nc_indexedAt: ATProtocolDate?
+                var _nc_actor: DID?
+                var _nc_subject: ActivitySubject?
+                var _nc_relatedActivity: [ActivityItemRelatedActivity]?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -282,21 +225,60 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
+                    switch _field {
+                    case .ref:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_ref = try valueDecoder.decode(ComAtprotoRepoStrongRef.self)
+                    case .collection:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_collection = try valueDecoder.decode(NSID.self)
+                    case .indexedAt:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_indexedAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .actor:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_actor = try valueDecoder.decode(DID.self)
+                    case .subject:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_subject = try valueDecoder.decode(ActivitySubject.self)
+                    case .relatedActivity:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_relatedActivity = try _LexiconNewCodableHelpers.decodeOptionalLenient([ActivityItemRelatedActivity].self, name: "relatedActivity", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 6)) != 0 { return }
+                            _ncSeen |= 1 << 6
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_ref = _s._nc_ref else {
+                guard let _nc_ref else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("ref", at: structDecoder.codingPath)
                 }
-                guard let _nc_collection = _s._nc_collection else {
+                guard let _nc_collection else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("collection", at: structDecoder.codingPath)
                 }
-                guard let _nc_indexedAt = _s._nc_indexedAt else {
+                guard let _nc_indexedAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("indexedAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_actor = _s._nc_actor else {
+                guard let _nc_actor else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("actor", at: structDecoder.codingPath)
                 }
-                guard let _nc_subject = _s._nc_subject else {
+                guard let _nc_subject else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("subject", at: structDecoder.codingPath)
                 }
                 return Self(
@@ -305,14 +287,15 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
                     indexedAt: _nc_indexedAt,
                     actor: _nc_actor,
                     subject: _nc_subject,
-                    relatedActivity: _s._nc_relatedActivity,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    relatedActivity: _nc_relatedActivity,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -328,64 +311,6 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 6
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"ref\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_ref = try _d.decode(ComAtprotoRepoStrongRef.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"collection\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_collection = try _d.decode(NSID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"indexedAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_indexedAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"actor\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_actor = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"subject\":", cursor: _c) {
-                            _ncSeen |= 1 << 4
-                            _nc_subject = try _d.decode(ActivitySubject.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"relatedActivity\":", [ActivityItemRelatedActivity].self, name: "relatedActivity", into: &_nc_relatedActivity, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 5
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .ref:
@@ -469,13 +394,13 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(189)
-                try d._encodePreformatted("\"ref\":", value: self.ref)
+                try d.encode(field: _NewCodableFields.ref, value: self.ref)
                 try d._encodePreformatted(",\"collection\":", value: self.collection)
-                try d._encodePreformatted(",\"indexedAt\":", value: self.indexedAt)
+                try d.encode(field: _NewCodableFields.indexedAt, value: self.indexedAt)
                 try d._encodePreformatted(",\"actor\":", value: self.actor)
-                try d._encodePreformatted(",\"subject\":", value: self.subject)
+                try d.encode(field: _NewCodableFields.subject, value: self.subject)
                 if let value = self.relatedActivity {
-                    try d._encodePreformatted(",\"relatedActivity\":", value: value)
+                    try d.encode(field: _NewCodableFields.relatedActivity, value: value)
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
@@ -679,60 +604,6 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_ref: ComAtprotoRepoStrongRef?
-                var _nc_collection: NSID?
-                var _nc_indexedAt: ATProtocolDate?
-                var _nc_actor: DID?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .ref:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_ref = try valueDecoder.decode(ComAtprotoRepoStrongRef.self)
-                    case .collection:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_collection = try valueDecoder.decode(NSID.self)
-                    case .indexedAt:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_indexedAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .actor:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_actor = try valueDecoder.decode(DID.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 4)) != 0 { return }
-                            _ncSeen |= 1 << 4
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -792,7 +663,13 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_ref: ComAtprotoRepoStrongRef?
+                var _nc_collection: NSID?
+                var _nc_indexedAt: ATProtocolDate?
+                var _nc_actor: DID?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -801,18 +678,49 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .ref:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_ref = try valueDecoder.decode(ComAtprotoRepoStrongRef.self)
+                    case .collection:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_collection = try valueDecoder.decode(NSID.self)
+                    case .indexedAt:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_indexedAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .actor:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_actor = try valueDecoder.decode(DID.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 4)) != 0 { return }
+                            _ncSeen |= 1 << 4
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_ref = _s._nc_ref else {
+                guard let _nc_ref else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("ref", at: structDecoder.codingPath)
                 }
-                guard let _nc_collection = _s._nc_collection else {
+                guard let _nc_collection else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("collection", at: structDecoder.codingPath)
                 }
-                guard let _nc_indexedAt = _s._nc_indexedAt else {
+                guard let _nc_indexedAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("indexedAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_actor = _s._nc_actor else {
+                guard let _nc_actor else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("actor", at: structDecoder.codingPath)
                 }
                 return Self(
@@ -820,13 +728,14 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
                     collection: _nc_collection,
                     indexedAt: _nc_indexedAt,
                     actor: _nc_actor,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -839,52 +748,6 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 4
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"ref\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_ref = try _d.decode(ComAtprotoRepoStrongRef.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"collection\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_collection = try _d.decode(NSID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"indexedAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_indexedAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"actor\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_actor = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .ref:
@@ -952,9 +815,9 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(135)
-                try d._encodePreformatted("\"ref\":", value: self.ref)
+                try d.encode(field: _NewCodableFields.ref, value: self.ref)
                 try d._encodePreformatted(",\"collection\":", value: self.collection)
-                try d._encodePreformatted(",\"indexedAt\":", value: self.indexedAt)
+                try d.encode(field: _NewCodableFields.indexedAt, value: self.indexedAt)
                 try d._encodePreformatted(",\"actor\":", value: self.actor)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
@@ -1150,61 +1013,6 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_ref: ComAtprotoRepoStrongRef?
-                var _nc_view: ActivitySubjectViewUnion?
-                var _nc_bskyPostRef: ComAtprotoRepoStrongRef?
-                var _nc_bskyPostView: IndirectBox<AppBskyFeedDefs.PostView>?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .ref:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_ref = try valueDecoder.decode(ComAtprotoRepoStrongRef.self)
-                    case .view:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_view = try valueDecoder.decode(ActivitySubjectViewUnion.self)
-                    case .bskyPostRef:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_bskyPostRef = try _LexiconNewCodableHelpers.decodeOptionalLenient(ComAtprotoRepoStrongRef.self, name: "bskyPostRef", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .bskyPostView:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_bskyPostView = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyFeedDefs.PostView.self, name: "bskyPostView", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 4)) != 0 { return }
-                            _ncSeen |= 1 << 4
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -1264,7 +1072,13 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_ref: ComAtprotoRepoStrongRef?
+                var _nc_view: ActivitySubjectViewUnion?
+                var _nc_bskyPostRef: ComAtprotoRepoStrongRef?
+                var _nc_bskyPostView: IndirectBox<AppBskyFeedDefs.PostView>?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -1273,26 +1087,58 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
+                    switch _field {
+                    case .ref:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_ref = try valueDecoder.decode(ComAtprotoRepoStrongRef.self)
+                    case .view:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_view = try valueDecoder.decode(ActivitySubjectViewUnion.self)
+                    case .bskyPostRef:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_bskyPostRef = try _LexiconNewCodableHelpers.decodeOptionalLenient(ComAtprotoRepoStrongRef.self, name: "bskyPostRef", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .bskyPostView:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_bskyPostView = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyFeedDefs.PostView.self, name: "bskyPostView", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 4)) != 0 { return }
+                            _ncSeen |= 1 << 4
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_ref = _s._nc_ref else {
+                guard let _nc_ref else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("ref", at: structDecoder.codingPath)
                 }
-                guard let _nc_view = _s._nc_view else {
+                guard let _nc_view else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("view", at: structDecoder.codingPath)
                 }
                 return Self(
                     ref: _nc_ref,
                     view: _nc_view,
-                    bskyPostRef: _s._nc_bskyPostRef,
-                    bskyPostView: _s._nc_bskyPostView,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    bskyPostRef: _nc_bskyPostRef,
+                    bskyPostView: _nc_bskyPostView,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -1306,46 +1152,6 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 4
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"ref\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_ref = try _d.decode(ComAtprotoRepoStrongRef.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"view\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_view = try _d.decode(ActivitySubjectViewUnion.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"bskyPostRef\":", ComAtprotoRepoStrongRef.self, name: "bskyPostRef", into: &_nc_bskyPostRef, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"bskyPostView\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_bskyPostView = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(AppBskyFeedDefs.PostView.self, name: "bskyPostView", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .ref:
@@ -1413,13 +1219,13 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(138)
-                try d._encodePreformatted("\"ref\":", value: self.ref)
-                try d._encodePreformatted(",\"view\":", value: self.view)
+                try d.encode(field: _NewCodableFields.ref, value: self.ref)
+                try d.encode(field: _NewCodableFields.view, value: self.view)
                 if let value = self.bskyPostRef {
-                    try d._encodePreformatted(",\"bskyPostRef\":", value: value)
+                    try d.encode(field: _NewCodableFields.bskyPostRef, value: value)
                 }
                 if let value = self._bskyPostView?.value {
-                    try d._encodePreformatted(",\"bskyPostView\":", value: value)
+                    try d.encode(field: _NewCodableFields.bskyPostView, value: value)
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
@@ -1625,65 +1431,6 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_collection: NSID?
-                var _nc_indexedAt: ATProtocolDate?
-                var _nc_actor: DID?
-                var _nc_subjects: [ActivitySubject]?
-                var _nc_activities: [ActivityActorGroupItem]?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .collection:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_collection = try valueDecoder.decode(NSID.self)
-                    case .indexedAt:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_indexedAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .actor:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_actor = try valueDecoder.decode(DID.self)
-                    case .subjects:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_subjects = try valueDecoder.decode([ActivitySubject].self)
-                    case .activities:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_activities = try valueDecoder.decode([ActivityActorGroupItem].self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 5)) != 0 { return }
-                            _ncSeen |= 1 << 5
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -1751,7 +1498,14 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_collection: NSID?
+                var _nc_indexedAt: ATProtocolDate?
+                var _nc_actor: DID?
+                var _nc_subjects: [ActivitySubject]?
+                var _nc_activities: [ActivityActorGroupItem]?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -1760,21 +1514,56 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .collection:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_collection = try valueDecoder.decode(NSID.self)
+                    case .indexedAt:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_indexedAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .actor:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_actor = try valueDecoder.decode(DID.self)
+                    case .subjects:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_subjects = try valueDecoder.decode([ActivitySubject].self)
+                    case .activities:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_activities = try valueDecoder.decode([ActivityActorGroupItem].self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 5)) != 0 { return }
+                            _ncSeen |= 1 << 5
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_collection = _s._nc_collection else {
+                guard let _nc_collection else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("collection", at: structDecoder.codingPath)
                 }
-                guard let _nc_indexedAt = _s._nc_indexedAt else {
+                guard let _nc_indexedAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("indexedAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_actor = _s._nc_actor else {
+                guard let _nc_actor else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("actor", at: structDecoder.codingPath)
                 }
-                guard let _nc_subjects = _s._nc_subjects else {
+                guard let _nc_subjects else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("subjects", at: structDecoder.codingPath)
                 }
-                guard let _nc_activities = _s._nc_activities else {
+                guard let _nc_activities else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("activities", at: structDecoder.codingPath)
                 }
                 return Self(
@@ -1783,13 +1572,14 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
                     actor: _nc_actor,
                     subjects: _nc_subjects,
                     activities: _nc_activities,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -1803,60 +1593,6 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 5
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"collection\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_collection = try _d.decode(NSID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"indexedAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_indexedAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"actor\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_actor = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"subjects\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_subjects = try _d.decode([ActivitySubject].self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"activities\":", cursor: _c) {
-                            _ncSeen |= 1 << 4
-                            _nc_activities = try _d.decode([ActivityActorGroupItem].self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .collection:
@@ -1933,10 +1669,10 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(166)
                 try d._encodePreformatted("\"collection\":", value: self.collection)
-                try d._encodePreformatted(",\"indexedAt\":", value: self.indexedAt)
+                try d.encode(field: _NewCodableFields.indexedAt, value: self.indexedAt)
                 try d._encodePreformatted(",\"actor\":", value: self.actor)
-                try d._encodePreformatted(",\"subjects\":", value: self.subjects)
-                try d._encodePreformatted(",\"activities\":", value: self.activities)
+                try d.encode(field: _NewCodableFields.subjects, value: self.subjects)
+                try d.encode(field: _NewCodableFields.activities, value: self.activities)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
                         try d.encode(key: key, value: value)
@@ -2104,55 +1840,6 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_ref: ComAtprotoRepoStrongRef?
-                var _nc_indexedAt: ATProtocolDate?
-                var _nc_subject: ATProtocolURI?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .ref:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_ref = try valueDecoder.decode(ComAtprotoRepoStrongRef.self)
-                    case .indexedAt:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_indexedAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .subject:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_subject = try valueDecoder.decode(ATProtocolURI.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 3)) != 0 { return }
-                            _ncSeen |= 1 << 3
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -2206,7 +1893,12 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_ref: ComAtprotoRepoStrongRef?
+                var _nc_indexedAt: ATProtocolDate?
+                var _nc_subject: ATProtocolURI?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -2215,28 +1907,56 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .ref:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_ref = try valueDecoder.decode(ComAtprotoRepoStrongRef.self)
+                    case .indexedAt:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_indexedAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .subject:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_subject = try valueDecoder.decode(ATProtocolURI.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 3)) != 0 { return }
+                            _ncSeen |= 1 << 3
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_ref = _s._nc_ref else {
+                guard let _nc_ref else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("ref", at: structDecoder.codingPath)
                 }
-                guard let _nc_indexedAt = _s._nc_indexedAt else {
+                guard let _nc_indexedAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("indexedAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_subject = _s._nc_subject else {
+                guard let _nc_subject else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("subject", at: structDecoder.codingPath)
                 }
                 return Self(
                     ref: _nc_ref,
                     indexedAt: _nc_indexedAt,
                     subject: _nc_subject,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -2248,44 +1968,6 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 3
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"ref\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_ref = try _d.decode(ComAtprotoRepoStrongRef.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"indexedAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_indexedAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"subject\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_subject = try _d.decode(ATProtocolURI.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .ref:
@@ -2345,8 +2027,8 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(111)
-                try d._encodePreformatted("\"ref\":", value: self.ref)
-                try d._encodePreformatted(",\"indexedAt\":", value: self.indexedAt)
+                try d.encode(field: _NewCodableFields.ref, value: self.ref)
+                try d.encode(field: _NewCodableFields.indexedAt, value: self.indexedAt)
                 try d._encodePreformatted(",\"subject\":", value: self.subject)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
@@ -2511,60 +2193,6 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_collection: NSID?
-                var _nc_indexedAt: ATProtocolDate?
-                var _nc_subject: ActivitySubject?
-                var _nc_activities: [ActivitySubjectGroupItem]?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .collection:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_collection = try valueDecoder.decode(NSID.self)
-                    case .indexedAt:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_indexedAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .subject:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_subject = try valueDecoder.decode(ActivitySubject.self)
-                    case .activities:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_activities = try valueDecoder.decode([ActivitySubjectGroupItem].self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 4)) != 0 { return }
-                            _ncSeen |= 1 << 4
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -2626,7 +2254,13 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_collection: NSID?
+                var _nc_indexedAt: ATProtocolDate?
+                var _nc_subject: ActivitySubject?
+                var _nc_activities: [ActivitySubjectGroupItem]?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -2635,18 +2269,49 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .collection:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_collection = try valueDecoder.decode(NSID.self)
+                    case .indexedAt:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_indexedAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .subject:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_subject = try valueDecoder.decode(ActivitySubject.self)
+                    case .activities:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_activities = try valueDecoder.decode([ActivitySubjectGroupItem].self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 4)) != 0 { return }
+                            _ncSeen |= 1 << 4
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_collection = _s._nc_collection else {
+                guard let _nc_collection else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("collection", at: structDecoder.codingPath)
                 }
-                guard let _nc_indexedAt = _s._nc_indexedAt else {
+                guard let _nc_indexedAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("indexedAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_subject = _s._nc_subject else {
+                guard let _nc_subject else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("subject", at: structDecoder.codingPath)
                 }
-                guard let _nc_activities = _s._nc_activities else {
+                guard let _nc_activities else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("activities", at: structDecoder.codingPath)
                 }
                 return Self(
@@ -2654,13 +2319,14 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
                     indexedAt: _nc_indexedAt,
                     subject: _nc_subject,
                     activities: _nc_activities,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -2673,52 +2339,6 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 4
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"collection\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_collection = try _d.decode(NSID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"indexedAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_indexedAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"subject\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_subject = try _d.decode(ActivitySubject.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"activities\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_activities = try _d.decode([ActivitySubjectGroupItem].self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .collection:
@@ -2787,9 +2407,9 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(144)
                 try d._encodePreformatted("\"collection\":", value: self.collection)
-                try d._encodePreformatted(",\"indexedAt\":", value: self.indexedAt)
-                try d._encodePreformatted(",\"subject\":", value: self.subject)
-                try d._encodePreformatted(",\"activities\":", value: self.activities)
+                try d.encode(field: _NewCodableFields.indexedAt, value: self.indexedAt)
+                try d.encode(field: _NewCodableFields.subject, value: self.subject)
+                try d.encode(field: _NewCodableFields.activities, value: self.activities)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
                         try d.encode(key: key, value: value)
@@ -2949,55 +2569,6 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_ref: ComAtprotoRepoStrongRef?
-                var _nc_indexedAt: ATProtocolDate?
-                var _nc_actor: DID?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .ref:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_ref = try valueDecoder.decode(ComAtprotoRepoStrongRef.self)
-                    case .indexedAt:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_indexedAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .actor:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_actor = try valueDecoder.decode(DID.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 3)) != 0 { return }
-                            _ncSeen |= 1 << 3
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -3052,7 +2623,12 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_ref: ComAtprotoRepoStrongRef?
+                var _nc_indexedAt: ATProtocolDate?
+                var _nc_actor: DID?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -3061,28 +2637,56 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .ref:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_ref = try valueDecoder.decode(ComAtprotoRepoStrongRef.self)
+                    case .indexedAt:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_indexedAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .actor:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_actor = try valueDecoder.decode(DID.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 3)) != 0 { return }
+                            _ncSeen |= 1 << 3
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_ref = _s._nc_ref else {
+                guard let _nc_ref else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("ref", at: structDecoder.codingPath)
                 }
-                guard let _nc_indexedAt = _s._nc_indexedAt else {
+                guard let _nc_indexedAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("indexedAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_actor = _s._nc_actor else {
+                guard let _nc_actor else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("actor", at: structDecoder.codingPath)
                 }
                 return Self(
                     ref: _nc_ref,
                     indexedAt: _nc_indexedAt,
                     actor: _nc_actor,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -3094,44 +2698,6 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 3
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"ref\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_ref = try _d.decode(ComAtprotoRepoStrongRef.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"indexedAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_indexedAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"actor\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_actor = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .ref:
@@ -3191,8 +2757,8 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(109)
-                try d._encodePreformatted("\"ref\":", value: self.ref)
-                try d._encodePreformatted(",\"indexedAt\":", value: self.indexedAt)
+                try d.encode(field: _NewCodableFields.ref, value: self.ref)
+                try d.encode(field: _NewCodableFields.indexedAt, value: self.indexedAt)
                 try d._encodePreformatted(",\"actor\":", value: self.actor)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
@@ -3341,42 +2907,6 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_cursor: String?
-                var _nc_feed: [OutputFeedUnion]?
-                var _nc_relatedViews: [OutputRelatedViewsUnion]?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .cursor:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .feed:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_feed = try valueDecoder.decode([OutputFeedUnion].self)
-                    case .relatedViews:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_relatedViews = try valueDecoder.decode([OutputRelatedViewsUnion].self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -3430,24 +2960,50 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_cursor: String?
+                var _nc_feed: [OutputFeedUnion]?
+                var _nc_relatedViews: [OutputRelatedViewsUnion]?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .cursor:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .feed:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_feed = try valueDecoder.decode([OutputFeedUnion].self)
+                    case .relatedViews:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_relatedViews = try valueDecoder.decode([OutputRelatedViewsUnion].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_feed else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("feed", at: structDecoder.codingPath)
+                }
+                guard let _nc_relatedViews else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("relatedViews", at: structDecoder.codingPath)
+                }
+                return Self(
+                    cursor: _nc_cursor,
+                    feed: _nc_feed,
+                    relatedViews: _nc_relatedViews
+                )
             }
-            guard let _nc_feed = _s._nc_feed else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("feed", at: decoder.codingPath)
-            }
-            guard let _nc_relatedViews = _s._nc_relatedViews else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("relatedViews", at: decoder.codingPath)
-            }
-            return Self(
-                cursor: _s._nc_cursor,
-                feed: _nc_feed,
-                relatedViews: _nc_relatedViews
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -3458,35 +3014,6 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
                 var _nc_feed: [OutputFeedUnion]?
                 var _nc_relatedViews: [OutputRelatedViewsUnion]?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"cursor\":", String.self, name: "cursor", into: &_nc_cursor, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"feed\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_feed = try _d.decode([OutputFeedUnion].self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"relatedViews\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_relatedViews = try _d.decode([OutputRelatedViewsUnion].self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .cursor:
@@ -3543,7 +3070,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
                     try d.encode(field: _NewCodableFields.cursor, value: value)
                 }
                 try d.encode(field: _NewCodableFields.feed, value: self.feed)
-                try d._encodePreformatted(",\"relatedViews\":", value: self.relatedViews)
+                try d.encode(field: _NewCodableFields.relatedViews, value: self.relatedViews)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
@@ -3703,6 +3230,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> OutputFeedUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -3916,6 +3444,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> OutputRelatedViewsUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -4151,6 +3680,7 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> ActivitySubjectViewUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in

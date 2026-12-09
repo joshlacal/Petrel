@@ -73,42 +73,6 @@ public struct ChatBskyGroupEditJoinLink {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_convoId: String?
-                var _nc_requireApproval: Bool?
-                var _nc_joinRule: ChatBskyGroupDefs.JoinRule?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .convoId:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_convoId = try valueDecoder.decode(String.self)
-                    case .requireApproval:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_requireApproval = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "requireApproval", from: &valueDecoder, strict: strict)
-                    case .joinRule:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_joinRule = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ChatBskyGroupDefs.JoinRule.self, name: "joinRule", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -162,21 +126,47 @@ public struct ChatBskyGroupEditJoinLink {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_convoId: String?
+                var _nc_requireApproval: Bool?
+                var _nc_joinRule: ChatBskyGroupDefs.JoinRule?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .convoId:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_convoId = try valueDecoder.decode(String.self)
+                    case .requireApproval:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_requireApproval = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "requireApproval", from: &valueDecoder, strict: strict)
+                    case .joinRule:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_joinRule = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ChatBskyGroupDefs.JoinRule.self, name: "joinRule", from: &valueDecoder, strict: strict)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_convoId else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("convoId", at: structDecoder.codingPath)
+                }
+                return Self(
+                    convoId: _nc_convoId,
+                    requireApproval: _nc_requireApproval,
+                    joinRule: _nc_joinRule
+                )
             }
-            guard let _nc_convoId = _s._nc_convoId else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("convoId", at: decoder.codingPath)
-            }
-            return Self(
-                convoId: _nc_convoId,
-                requireApproval: _s._nc_requireApproval,
-                joinRule: _s._nc_joinRule
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -187,33 +177,6 @@ public struct ChatBskyGroupEditJoinLink {
                 var _nc_requireApproval: Bool?
                 var _nc_joinRule: ChatBskyGroupDefs.JoinRule?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _d._trySpecField("\"convoId\":", into: &_nc_convoId, cursor: &_c) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"requireApproval\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_requireApproval = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "requireApproval", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"joinRule\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_joinRule = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ChatBskyGroupDefs.JoinRule.self, name: "joinRule", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .convoId:
@@ -267,7 +230,7 @@ public struct ChatBskyGroupEditJoinLink {
                     try d._encodePreformatted(",\"requireApproval\":", value: value)
                 }
                 if let value = self.joinRule {
-                    try d._encodePreformatted(",\"joinRule\":", value: value)
+                    try d.encode(field: _NewCodableFields.joinRule, value: value)
                 }
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
@@ -346,31 +309,6 @@ public struct ChatBskyGroupEditJoinLink {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_joinLink: ChatBskyGroupDefs.JoinLinkView?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .joinLink:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_joinLink = try valueDecoder.decode(ChatBskyGroupDefs.JoinLinkView.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -413,19 +351,35 @@ public struct ChatBskyGroupEditJoinLink {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_joinLink: ChatBskyGroupDefs.JoinLinkView?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .joinLink:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_joinLink = try valueDecoder.decode(ChatBskyGroupDefs.JoinLinkView.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_joinLink else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("joinLink", at: structDecoder.codingPath)
+                }
+                return Self(
+                    joinLink: _nc_joinLink
+                )
             }
-            guard let _nc_joinLink = _s._nc_joinLink else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("joinLink", at: decoder.codingPath)
-            }
-            return Self(
-                joinLink: _nc_joinLink
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -433,23 +387,6 @@ public struct ChatBskyGroupEditJoinLink {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_joinLink: ChatBskyGroupDefs.JoinLinkView?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"joinLink\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_joinLink = try _d.decode(ChatBskyGroupDefs.JoinLinkView.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .joinLink:
@@ -481,8 +418,7 @@ public struct ChatBskyGroupEditJoinLink {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(28)
-                try d._encodePreformatted("\"joinLink\":", value: self.joinLink)
+                try d.encode(field: _NewCodableFields.joinLink, value: self.joinLink)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }

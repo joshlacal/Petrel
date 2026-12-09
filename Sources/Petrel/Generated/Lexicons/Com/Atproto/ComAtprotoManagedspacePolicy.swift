@@ -93,51 +93,6 @@ public struct ComAtprotoManagedspacePolicy: ATProtocolCodable, ATProtocolValue, 
         case _petrelDollarType
         case _petrelUnknown
 
-        struct _ColdState {
-            var _nc_managingApp: String?
-            var _nc_publishPolicy: Bool?
-            var _ncExtraFields: [String: ATProtoData] = [:]
-            var _ncWireTypeTag: String?
-            var _ncSeen: UInt32 = 0
-
-            init() {}
-
-            @inline(never)
-            @_optimize(size)
-            mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                _ _field: _NewCodableFields,
-                _ _ncUnknownKey: String?,
-                _ valueDecoder: inout VD,
-                _ strict: Bool,
-                _ hidingTypeTag: Bool
-            ) throws(CodingError.Decoding) {
-                switch _field {
-                case .managingApp:
-                    if (_ncSeen & (1 << 0)) != 0 { return }
-                    _ncSeen |= 1 << 0
-                    _nc_managingApp = try valueDecoder.decode(String.self)
-                case .publishPolicy:
-                    if (_ncSeen & (1 << 1)) != 0 { return }
-                    _ncSeen |= 1 << 1
-                    _nc_publishPolicy = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "publishPolicy", from: &valueDecoder, strict: strict)
-                case ._petrelDollarType:
-                    if !hidingTypeTag {
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                    }
-                case ._petrelUnknown:
-                    guard let _ncKey = _ncUnknownKey else {
-                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                    }
-                    if _ncExtraFields.index(forKey: _ncKey) == nil {
-                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                        _PetrelPureDecodeScope.markImpure()
-                    }
-                }
-            }
-        }
-
         @_transparent
         var staticString: StaticString {
             switch self {
@@ -187,7 +142,11 @@ public struct ComAtprotoManagedspacePolicy: ATProtocolCodable, ATProtocolValue, 
     ) throws(CodingError.Decoding) -> Self {
         let strict = _PetrelNewCodableStrictScope.isStrict
         return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var _s = _NewCodableFields._ColdState()
+            var _nc_managingApp: String?
+            var _nc_publishPolicy: Bool?
+            var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncWireTypeTag: String?
+            var _ncSeen: UInt32 = 0
             var _field: _NewCodableFields = ._petrelUnknown
             var _ncUnknownKey: String?
             try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -196,21 +155,45 @@ public struct ComAtprotoManagedspacePolicy: ATProtocolCodable, ATProtocolValue, 
                     _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                 }
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
+                switch _field {
+                case .managingApp:
+                    if (_ncSeen & (1 << 0)) != 0 { return }
+                    _ncSeen |= 1 << 0
+                    _nc_managingApp = try valueDecoder.decode(String.self)
+                case .publishPolicy:
+                    if (_ncSeen & (1 << 1)) != 0 { return }
+                    _ncSeen |= 1 << 1
+                    _nc_publishPolicy = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "publishPolicy", from: &valueDecoder, strict: strict)
+                case ._petrelDollarType:
+                    if !hidingTypeTag {
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                    }
+                case ._petrelUnknown:
+                    guard let _ncKey = _ncUnknownKey else {
+                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                    }
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
             }
-            guard let _nc_managingApp = _s._nc_managingApp else {
+            guard let _nc_managingApp else {
                 try _LexiconNewCodableHelpers.throwMissingRequiredField("managingApp", at: structDecoder.codingPath)
             }
             return Self(
                 managingApp: _nc_managingApp,
-                publishPolicy: _s._nc_publishPolicy,
-                extraFields: _s._ncExtraFields,
-                _wireTypeTag: _s._ncWireTypeTag
+                publishPolicy: _nc_publishPolicy,
+                extraFields: _ncExtraFields,
+                _wireTypeTag: _ncWireTypeTag
             )
         }
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     public static func _decodeNewCodable(
         from decoder: inout JSONParserDecoder,
         hidingTypeTag: Bool
@@ -222,32 +205,6 @@ public struct ComAtprotoManagedspacePolicy: ATProtocolCodable, ATProtocolValue, 
             var _ncExtraFields: [String: ATProtoData] = [:]
             var _ncWireTypeTag: String?
             var _ncSeen: UInt32 = 0
-            if _c.hasMore {
-                spec: do {
-                    if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                        if !hidingTypeTag {
-                            _ncSeen |= 1 << 2
-                            _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                        } else {
-                            try _d._skipUnknownValue(&_c)
-                        }
-                        _c.hasMore = try _d._advanceObjectField(&_c)
-                        if !_c.hasMore { break spec }
-                    }
-                    if try _d._trySpecField("\"managingApp\":", into: &_nc_managingApp, cursor: &_c) {
-                        _ncSeen |= 1 << 0
-                        if !_c.hasMore { break spec }
-                    } else {
-                        break spec
-                    }
-                    if _d._tryMatchSpecKey("\"publishPolicy\":", cursor: _c) {
-                        _ncSeen |= 1 << 1
-                        _nc_publishPolicy = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "publishPolicy", from: &_d, strict: strict)
-                        _c.hasMore = try _d._advanceObjectField(&_c)
-                        if !_c.hasMore { break spec }
-                    }
-                }
-            }
             while _c.hasMore {
                 switch try _d._readFieldKey(_NewCodableFields.self) {
                 case .managingApp:
@@ -294,7 +251,6 @@ public struct ComAtprotoManagedspacePolicy: ATProtocolCodable, ATProtocolValue, 
         withTypeTag typeTag: String?
     ) throws(CodingError.Encoding) {
         try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-            d._reserveCompactCapacity(100)
             try d._encodePreformatted("\"managingApp\":", value: self.managingApp)
             if let value = self.publishPolicy {
                 try d._encodePreformatted(",\"publishPolicy\":", value: value)

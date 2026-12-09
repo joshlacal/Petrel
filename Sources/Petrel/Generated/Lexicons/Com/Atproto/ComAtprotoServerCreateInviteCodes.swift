@@ -92,50 +92,6 @@ public struct ComAtprotoServerCreateInviteCodes {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_account: String?
-                var _nc_codes: [String]?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .account:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_account = try valueDecoder.decode(String.self)
-                    case .codes:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_codes = try valueDecoder.decode([String].self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 2)) != 0 { return }
-                            _ncSeen |= 1 << 2
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -185,7 +141,11 @@ public struct ComAtprotoServerCreateInviteCodes {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_account: String?
+                var _nc_codes: [String]?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -194,24 +154,48 @@ public struct ComAtprotoServerCreateInviteCodes {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .account:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_account = try valueDecoder.decode(String.self)
+                    case .codes:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_codes = try valueDecoder.decode([String].self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 2)) != 0 { return }
+                            _ncSeen |= 1 << 2
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_account = _s._nc_account else {
+                guard let _nc_account else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("account", at: structDecoder.codingPath)
                 }
-                guard let _nc_codes = _s._nc_codes else {
+                guard let _nc_codes else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("codes", at: structDecoder.codingPath)
                 }
                 return Self(
                     account: _nc_account,
                     codes: _nc_codes,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -222,34 +206,6 @@ public struct ComAtprotoServerCreateInviteCodes {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 2
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _d._trySpecField("\"account\":", into: &_nc_account, cursor: &_c) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"codes\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_codes = try _d.decode([String].self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .account:
@@ -300,7 +256,6 @@ public struct ComAtprotoServerCreateInviteCodes {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(88)
                 try d._encodePreformatted("\"account\":", value: self.account)
                 try d._encodePreformatted(",\"codes\":", value: self.codes)
                 if !extraFields.isEmpty {
@@ -419,42 +374,6 @@ public struct ComAtprotoServerCreateInviteCodes {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_codeCount: Int?
-                var _nc_useCount: Int?
-                var _nc_forAccounts: [DID]?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .codeCount:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_codeCount = try valueDecoder.decode(Int.self)
-                    case .useCount:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_useCount = try valueDecoder.decode(Int.self)
-                    case .forAccounts:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_forAccounts = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([DID].self, name: "forAccounts", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -508,24 +427,50 @@ public struct ComAtprotoServerCreateInviteCodes {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_codeCount: Int?
+                var _nc_useCount: Int?
+                var _nc_forAccounts: [DID]?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .codeCount:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_codeCount = try valueDecoder.decode(Int.self)
+                    case .useCount:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_useCount = try valueDecoder.decode(Int.self)
+                    case .forAccounts:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_forAccounts = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([DID].self, name: "forAccounts", from: &valueDecoder, strict: strict)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_codeCount else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("codeCount", at: structDecoder.codingPath)
+                }
+                guard let _nc_useCount else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("useCount", at: structDecoder.codingPath)
+                }
+                return Self(
+                    codeCount: _nc_codeCount,
+                    useCount: _nc_useCount,
+                    forAccounts: _nc_forAccounts
+                )
             }
-            guard let _nc_codeCount = _s._nc_codeCount else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("codeCount", at: decoder.codingPath)
-            }
-            guard let _nc_useCount = _s._nc_useCount else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("useCount", at: decoder.codingPath)
-            }
-            return Self(
-                codeCount: _nc_codeCount,
-                useCount: _nc_useCount,
-                forAccounts: _s._nc_forAccounts
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -536,33 +481,6 @@ public struct ComAtprotoServerCreateInviteCodes {
                 var _nc_useCount: Int?
                 var _nc_forAccounts: [DID]?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _d._trySpecField("\"codeCount\":", into: &_nc_codeCount, cursor: &_c) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"useCount\":", into: &_nc_useCount, cursor: &_c) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"forAccounts\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_forAccounts = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([DID].self, name: "forAccounts", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .codeCount:
@@ -618,7 +536,7 @@ public struct ComAtprotoServerCreateInviteCodes {
                 try d._encodePreformatted("\"codeCount\":", value: self.codeCount)
                 try d._encodePreformatted(",\"useCount\":", value: self.useCount)
                 if let value = self.forAccounts {
-                    try d._encodePreformatted(",\"forAccounts\":", value: value)
+                    try d.encode(field: _NewCodableFields.forAccounts, value: value)
                 }
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
@@ -695,31 +613,6 @@ public struct ComAtprotoServerCreateInviteCodes {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_codes: [AccountCodes]?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .codes:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_codes = try valueDecoder.decode([AccountCodes].self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -763,19 +656,35 @@ public struct ComAtprotoServerCreateInviteCodes {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_codes: [AccountCodes]?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .codes:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_codes = try valueDecoder.decode([AccountCodes].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_codes else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("codes", at: structDecoder.codingPath)
+                }
+                return Self(
+                    codes: _nc_codes
+                )
             }
-            guard let _nc_codes = _s._nc_codes else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("codes", at: decoder.codingPath)
-            }
-            return Self(
-                codes: _nc_codes
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -783,23 +692,6 @@ public struct ComAtprotoServerCreateInviteCodes {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_codes: [AccountCodes]?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"codes\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_codes = try _d.decode([AccountCodes].self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .codes:
@@ -831,8 +723,7 @@ public struct ComAtprotoServerCreateInviteCodes {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(25)
-                try d._encodePreformatted("\"codes\":", value: self.codes)
+                try d.encode(field: _NewCodableFields.codes, value: self.codes)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }

@@ -91,52 +91,6 @@ public struct ToolsOzoneCommunicationCreateTemplate {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_name: String?
-                var _nc_contentMarkdown: String?
-                var _nc_subject: String?
-                var _nc_lang: LanguageCodeContainer?
-                var _nc_createdBy: DID?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .name:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_name = try valueDecoder.decode(String.self)
-                    case .contentMarkdown:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_contentMarkdown = try valueDecoder.decode(String.self)
-                    case .subject:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_subject = try valueDecoder.decode(String.self)
-                    case .lang:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_lang = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(LanguageCodeContainer.self, name: "lang", from: &valueDecoder, strict: strict)
-                    case .createdBy:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_createdBy = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(DID.self, name: "createdBy", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -201,26 +155,61 @@ public struct ToolsOzoneCommunicationCreateTemplate {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_name: String?
+                var _nc_contentMarkdown: String?
+                var _nc_subject: String?
+                var _nc_lang: LanguageCodeContainer?
+                var _nc_createdBy: DID?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .name:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_name = try valueDecoder.decode(String.self)
+                    case .contentMarkdown:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_contentMarkdown = try valueDecoder.decode(String.self)
+                    case .subject:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_subject = try valueDecoder.decode(String.self)
+                    case .lang:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_lang = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(LanguageCodeContainer.self, name: "lang", from: &valueDecoder, strict: strict)
+                    case .createdBy:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_createdBy = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(DID.self, name: "createdBy", from: &valueDecoder, strict: strict)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_name else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("name", at: structDecoder.codingPath)
+                }
+                guard let _nc_contentMarkdown else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("contentMarkdown", at: structDecoder.codingPath)
+                }
+                guard let _nc_subject else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("subject", at: structDecoder.codingPath)
+                }
+                return Self(
+                    name: _nc_name,
+                    contentMarkdown: _nc_contentMarkdown,
+                    subject: _nc_subject,
+                    lang: _nc_lang,
+                    createdBy: _nc_createdBy
+                )
             }
-            guard let _nc_name = _s._nc_name else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("name", at: decoder.codingPath)
-            }
-            guard let _nc_contentMarkdown = _s._nc_contentMarkdown else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("contentMarkdown", at: decoder.codingPath)
-            }
-            guard let _nc_subject = _s._nc_subject else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("subject", at: decoder.codingPath)
-            }
-            return Self(
-                name: _nc_name,
-                contentMarkdown: _nc_contentMarkdown,
-                subject: _nc_subject,
-                lang: _s._nc_lang,
-                createdBy: _s._nc_createdBy
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)

@@ -89,50 +89,6 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
         case _petrelDollarType
         case _petrelUnknown
 
-        struct _ColdState {
-            var _nc_record: AppBskyEmbedRecord?
-            var _nc_media: AppBskyEmbedRecordWithMediaMediaUnion?
-            var _ncExtraFields: [String: ATProtoData] = [:]
-            var _ncWireTypeTag: String?
-            var _ncSeen: UInt32 = 0
-
-            init() {}
-
-            @inline(never)
-            @_optimize(size)
-            mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                _ _field: _NewCodableFields,
-                _ _ncUnknownKey: String?,
-                _ valueDecoder: inout VD,
-                _ hidingTypeTag: Bool
-            ) throws(CodingError.Decoding) {
-                switch _field {
-                case .record:
-                    if (_ncSeen & (1 << 0)) != 0 { return }
-                    _ncSeen |= 1 << 0
-                    _nc_record = try valueDecoder.decode(AppBskyEmbedRecord.self)
-                case .media:
-                    if (_ncSeen & (1 << 1)) != 0 { return }
-                    _ncSeen |= 1 << 1
-                    _nc_media = try valueDecoder.decode(AppBskyEmbedRecordWithMediaMediaUnion.self)
-                case ._petrelDollarType:
-                    if !hidingTypeTag {
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                    }
-                case ._petrelUnknown:
-                    guard let _ncKey = _ncUnknownKey else {
-                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                    }
-                    if _ncExtraFields.index(forKey: _ncKey) == nil {
-                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                        _PetrelPureDecodeScope.markImpure()
-                    }
-                }
-            }
-        }
-
         @_transparent
         var staticString: StaticString {
             switch self {
@@ -182,7 +138,11 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
         hidingTypeTag: Bool
     ) throws(CodingError.Decoding) -> Self {
         return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var _s = _NewCodableFields._ColdState()
+            var _nc_record: AppBskyEmbedRecord?
+            var _nc_media: AppBskyEmbedRecordWithMediaMediaUnion?
+            var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncWireTypeTag: String?
+            var _ncSeen: UInt32 = 0
             var _field: _NewCodableFields = ._petrelUnknown
             var _ncUnknownKey: String?
             try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -191,19 +151,42 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
                     _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                 }
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                switch _field {
+                case .record:
+                    if (_ncSeen & (1 << 0)) != 0 { return }
+                    _ncSeen |= 1 << 0
+                    _nc_record = try valueDecoder.decode(AppBskyEmbedRecord.self)
+                case .media:
+                    if (_ncSeen & (1 << 1)) != 0 { return }
+                    _ncSeen |= 1 << 1
+                    _nc_media = try valueDecoder.decode(AppBskyEmbedRecordWithMediaMediaUnion.self)
+                case ._petrelDollarType:
+                    if !hidingTypeTag {
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                    }
+                case ._petrelUnknown:
+                    guard let _ncKey = _ncUnknownKey else {
+                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                    }
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
             }
-            guard let _nc_record = _s._nc_record else {
+            guard let _nc_record else {
                 try _LexiconNewCodableHelpers.throwMissingRequiredField("record", at: structDecoder.codingPath)
             }
-            guard let _nc_media = _s._nc_media else {
+            guard let _nc_media else {
                 try _LexiconNewCodableHelpers.throwMissingRequiredField("media", at: structDecoder.codingPath)
             }
             return Self(
                 record: _nc_record,
                 media: _nc_media,
-                extraFields: _s._ncExtraFields,
-                _wireTypeTag: _s._ncWireTypeTag
+                extraFields: _ncExtraFields,
+                _wireTypeTag: _ncWireTypeTag
             )
         }
     }
@@ -299,9 +282,8 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
         withTypeTag typeTag: String?
     ) throws(CodingError.Encoding) {
         try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-            d._reserveCompactCapacity(87)
-            try d._encodePreformatted("\"record\":", value: self.record)
-            try d._encodePreformatted(",\"media\":", value: self.media)
+            try d.encode(field: _NewCodableFields.record, value: self.record)
+            try d.encode(field: _NewCodableFields.media, value: self.media)
             if !extraFields.isEmpty {
                 for (key, value) in extraFields {
                     try d.encode(key: key, value: value)
@@ -438,50 +420,6 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_record: AppBskyEmbedRecord.View?
-                var _nc_media: ViewMediaUnion?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .record:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_record = try valueDecoder.decode(AppBskyEmbedRecord.View.self)
-                    case .media:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_media = try valueDecoder.decode(ViewMediaUnion.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 2)) != 0 { return }
-                            _ncSeen |= 1 << 2
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -531,7 +469,11 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_record: AppBskyEmbedRecord.View?
+                var _nc_media: ViewMediaUnion?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -540,19 +482,42 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .record:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_record = try valueDecoder.decode(AppBskyEmbedRecord.View.self)
+                    case .media:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_media = try valueDecoder.decode(ViewMediaUnion.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 2)) != 0 { return }
+                            _ncSeen |= 1 << 2
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_record = _s._nc_record else {
+                guard let _nc_record else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("record", at: structDecoder.codingPath)
                 }
-                guard let _nc_media = _s._nc_media else {
+                guard let _nc_media else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("media", at: structDecoder.codingPath)
                 }
                 return Self(
                     record: _nc_record,
                     media: _nc_media,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
@@ -648,9 +613,8 @@ public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(87)
-                try d._encodePreformatted("\"record\":", value: self.record)
-                try d._encodePreformatted(",\"media\":", value: self.media)
+                try d.encode(field: _NewCodableFields.record, value: self.record)
+                try d.encode(field: _NewCodableFields.media, value: self.media)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
                         try d.encode(key: key, value: value)

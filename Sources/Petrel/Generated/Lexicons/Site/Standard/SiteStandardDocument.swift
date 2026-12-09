@@ -260,105 +260,6 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue, _Lexicon
         case _petrelDollarType
         case _petrelUnknown
 
-        struct _ColdState {
-            var _nc_bskyPostRef: ComAtprotoRepoStrongRef?
-            var _nc_content: SiteStandardDocumentContentUnion?
-            var _nc_contributors: [Contributor]?
-            var _nc_coverImage: Blob?
-            var _nc_description: String?
-            var _nc_labels: SiteStandardDocumentLabelsUnion?
-            var _nc_links: SiteStandardDocumentLinksUnion?
-            var _nc_path: String?
-            var _nc_publishedAt: ATProtocolDate?
-            var _nc_site: URI?
-            var _nc_tags: [String]?
-            var _nc_textContent: String?
-            var _nc_title: String?
-            var _nc_updatedAt: ATProtocolDate?
-            var _ncExtraFields: [String: ATProtoData] = [:]
-            var _ncSeen: UInt32 = 0
-
-            init() {}
-
-            @inline(never)
-            @_optimize(size)
-            mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                _ _field: _NewCodableFields,
-                _ _ncUnknownKey: String?,
-                _ valueDecoder: inout VD,
-                _ strict: Bool
-            ) throws(CodingError.Decoding) {
-                switch _field {
-                case .bskyPostRef:
-                    if (_ncSeen & (1 << 0)) != 0 { return }
-                    _ncSeen |= 1 << 0
-                    _nc_bskyPostRef = try _LexiconNewCodableHelpers.decodeOptionalLenient(ComAtprotoRepoStrongRef.self, name: "bskyPostRef", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                case .content:
-                    if (_ncSeen & (1 << 1)) != 0 { return }
-                    _ncSeen |= 1 << 1
-                    _nc_content = try _LexiconNewCodableHelpers.decodeOptionalLenient(SiteStandardDocumentContentUnion.self, name: "content", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                case .contributors:
-                    if (_ncSeen & (1 << 2)) != 0 { return }
-                    _ncSeen |= 1 << 2
-                    _nc_contributors = try _LexiconNewCodableHelpers.decodeOptionalLenient([Contributor].self, name: "contributors", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                case .coverImage:
-                    if (_ncSeen & (1 << 3)) != 0 { return }
-                    _ncSeen |= 1 << 3
-                    _nc_coverImage = try _LexiconNewCodableHelpers.decodeOptionalLenient(Blob.self, name: "coverImage", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                case .description:
-                    if (_ncSeen & (1 << 4)) != 0 { return }
-                    _ncSeen |= 1 << 4
-                    _nc_description = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "description", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                case .labels:
-                    if (_ncSeen & (1 << 5)) != 0 { return }
-                    _ncSeen |= 1 << 5
-                    _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenient(SiteStandardDocumentLabelsUnion.self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                case .links:
-                    if (_ncSeen & (1 << 6)) != 0 { return }
-                    _ncSeen |= 1 << 6
-                    _nc_links = try _LexiconNewCodableHelpers.decodeOptionalLenient(SiteStandardDocumentLinksUnion.self, name: "links", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                case .path:
-                    if (_ncSeen & (1 << 7)) != 0 { return }
-                    _ncSeen |= 1 << 7
-                    _nc_path = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "path", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                case .publishedAt:
-                    if (_ncSeen & (1 << 8)) != 0 { return }
-                    _ncSeen |= 1 << 8
-                    _nc_publishedAt = try valueDecoder.decode(ATProtocolDate.self)
-                case .site:
-                    if (_ncSeen & (1 << 9)) != 0 { return }
-                    _ncSeen |= 1 << 9
-                    _nc_site = try valueDecoder.decode(URI.self)
-                case .tags:
-                    if (_ncSeen & (1 << 10)) != 0 { return }
-                    _ncSeen |= 1 << 10
-                    _nc_tags = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "tags", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                case .textContent:
-                    if (_ncSeen & (1 << 11)) != 0 { return }
-                    _ncSeen |= 1 << 11
-                    _nc_textContent = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "textContent", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                case .title:
-                    if (_ncSeen & (1 << 12)) != 0 { return }
-                    _ncSeen |= 1 << 12
-                    _nc_title = try valueDecoder.decode(String.self)
-                case .updatedAt:
-                    if (_ncSeen & (1 << 13)) != 0 { return }
-                    _ncSeen |= 1 << 13
-                    _nc_updatedAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "updatedAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                case ._petrelDollarType:
-                    break
-                case ._petrelUnknown:
-                    guard let _ncKey = _ncUnknownKey else {
-                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                    }
-                    if _ncExtraFields.index(forKey: _ncKey) == nil {
-                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                        _PetrelPureDecodeScope.markImpure()
-                    }
-                }
-            }
-        }
-
         @_transparent
         var staticString: StaticString {
             switch self {
@@ -467,7 +368,22 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue, _Lexicon
     ) throws(CodingError.Decoding) -> Self {
         let strict = _PetrelNewCodableStrictScope.isStrict
         return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var _s = _NewCodableFields._ColdState()
+            var _nc_bskyPostRef: ComAtprotoRepoStrongRef?
+            var _nc_content: SiteStandardDocumentContentUnion?
+            var _nc_contributors: [Contributor]?
+            var _nc_coverImage: Blob?
+            var _nc_description: String?
+            var _nc_labels: SiteStandardDocumentLabelsUnion?
+            var _nc_links: SiteStandardDocumentLinksUnion?
+            var _nc_path: String?
+            var _nc_publishedAt: ATProtocolDate?
+            var _nc_site: URI?
+            var _nc_tags: [String]?
+            var _nc_textContent: String?
+            var _nc_title: String?
+            var _nc_updatedAt: ATProtocolDate?
+            var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncSeen: UInt32 = 0
             var _field: _NewCodableFields = ._petrelUnknown
             var _ncUnknownKey: String?
             try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -476,38 +392,106 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue, _Lexicon
                     _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                 }
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict)
+                switch _field {
+                case .bskyPostRef:
+                    if (_ncSeen & (1 << 0)) != 0 { return }
+                    _ncSeen |= 1 << 0
+                    _nc_bskyPostRef = try _LexiconNewCodableHelpers.decodeOptionalLenient(ComAtprotoRepoStrongRef.self, name: "bskyPostRef", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case .content:
+                    if (_ncSeen & (1 << 1)) != 0 { return }
+                    _ncSeen |= 1 << 1
+                    _nc_content = try _LexiconNewCodableHelpers.decodeOptionalLenient(SiteStandardDocumentContentUnion.self, name: "content", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case .contributors:
+                    if (_ncSeen & (1 << 2)) != 0 { return }
+                    _ncSeen |= 1 << 2
+                    _nc_contributors = try _LexiconNewCodableHelpers.decodeOptionalLenient([Contributor].self, name: "contributors", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case .coverImage:
+                    if (_ncSeen & (1 << 3)) != 0 { return }
+                    _ncSeen |= 1 << 3
+                    _nc_coverImage = try _LexiconNewCodableHelpers.decodeOptionalLenient(Blob.self, name: "coverImage", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case .description:
+                    if (_ncSeen & (1 << 4)) != 0 { return }
+                    _ncSeen |= 1 << 4
+                    _nc_description = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "description", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case .labels:
+                    if (_ncSeen & (1 << 5)) != 0 { return }
+                    _ncSeen |= 1 << 5
+                    _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenient(SiteStandardDocumentLabelsUnion.self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case .links:
+                    if (_ncSeen & (1 << 6)) != 0 { return }
+                    _ncSeen |= 1 << 6
+                    _nc_links = try _LexiconNewCodableHelpers.decodeOptionalLenient(SiteStandardDocumentLinksUnion.self, name: "links", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case .path:
+                    if (_ncSeen & (1 << 7)) != 0 { return }
+                    _ncSeen |= 1 << 7
+                    _nc_path = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "path", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case .publishedAt:
+                    if (_ncSeen & (1 << 8)) != 0 { return }
+                    _ncSeen |= 1 << 8
+                    _nc_publishedAt = try valueDecoder.decode(ATProtocolDate.self)
+                case .site:
+                    if (_ncSeen & (1 << 9)) != 0 { return }
+                    _ncSeen |= 1 << 9
+                    _nc_site = try valueDecoder.decode(URI.self)
+                case .tags:
+                    if (_ncSeen & (1 << 10)) != 0 { return }
+                    _ncSeen |= 1 << 10
+                    _nc_tags = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "tags", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case .textContent:
+                    if (_ncSeen & (1 << 11)) != 0 { return }
+                    _ncSeen |= 1 << 11
+                    _nc_textContent = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "textContent", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case .title:
+                    if (_ncSeen & (1 << 12)) != 0 { return }
+                    _ncSeen |= 1 << 12
+                    _nc_title = try valueDecoder.decode(String.self)
+                case .updatedAt:
+                    if (_ncSeen & (1 << 13)) != 0 { return }
+                    _ncSeen |= 1 << 13
+                    _nc_updatedAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "updatedAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case ._petrelDollarType:
+                    break
+                case ._petrelUnknown:
+                    guard let _ncKey = _ncUnknownKey else {
+                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                    }
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
             }
-            guard let _nc_publishedAt = _s._nc_publishedAt else {
+            guard let _nc_publishedAt else {
                 try _LexiconNewCodableHelpers.throwMissingRequiredField("publishedAt", at: structDecoder.codingPath)
             }
-            guard let _nc_site = _s._nc_site else {
+            guard let _nc_site else {
                 try _LexiconNewCodableHelpers.throwMissingRequiredField("site", at: structDecoder.codingPath)
             }
-            guard let _nc_title = _s._nc_title else {
+            guard let _nc_title else {
                 try _LexiconNewCodableHelpers.throwMissingRequiredField("title", at: structDecoder.codingPath)
             }
             return Self(
-                bskyPostRef: _s._nc_bskyPostRef,
-                content: _s._nc_content,
-                contributors: _s._nc_contributors,
-                coverImage: _s._nc_coverImage,
-                description: _s._nc_description,
-                labels: _s._nc_labels,
-                links: _s._nc_links,
-                path: _s._nc_path,
+                bskyPostRef: _nc_bskyPostRef,
+                content: _nc_content,
+                contributors: _nc_contributors,
+                coverImage: _nc_coverImage,
+                description: _nc_description,
+                labels: _nc_labels,
+                links: _nc_links,
+                path: _nc_path,
                 publishedAt: _nc_publishedAt,
                 site: _nc_site,
-                tags: _s._nc_tags,
-                textContent: _s._nc_textContent,
+                tags: _nc_tags,
+                textContent: _nc_textContent,
                 title: _nc_title,
-                updatedAt: _s._nc_updatedAt,
-                extraFields: _s._ncExtraFields
+                updatedAt: _nc_updatedAt,
+                extraFields: _ncExtraFields
             )
         }
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     public static func _decodeNewCodable(
         from decoder: inout JSONParserDecoder,
         hidingTypeTag: Bool
@@ -530,81 +514,6 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue, _Lexicon
             var _nc_updatedAt: ATProtocolDate?
             var _ncExtraFields: [String: ATProtoData] = [:]
             var _ncSeen: UInt32 = 0
-            if _c.hasMore {
-                spec: do {
-                    if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                        try _d._skipUnknownValue(&_c)
-                        _c.hasMore = try _d._advanceObjectField(&_c)
-                        if !_c.hasMore { break spec }
-                    }
-                    if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"bskyPostRef\":", ComAtprotoRepoStrongRef.self, name: "bskyPostRef", into: &_nc_bskyPostRef, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                        _ncSeen |= 1 << 0
-                        if !_c.hasMore { break spec }
-                    }
-                    if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"content\":", SiteStandardDocumentContentUnion.self, name: "content", into: &_nc_content, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                        _ncSeen |= 1 << 1
-                        if !_c.hasMore { break spec }
-                    }
-                    if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"contributors\":", [Contributor].self, name: "contributors", into: &_nc_contributors, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                        _ncSeen |= 1 << 2
-                        if !_c.hasMore { break spec }
-                    }
-                    if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"coverImage\":", Blob.self, name: "coverImage", into: &_nc_coverImage, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                        _ncSeen |= 1 << 3
-                        if !_c.hasMore { break spec }
-                    }
-                    if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"description\":", String.self, name: "description", into: &_nc_description, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                        _ncSeen |= 1 << 4
-                        if !_c.hasMore { break spec }
-                    }
-                    if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"labels\":", SiteStandardDocumentLabelsUnion.self, name: "labels", into: &_nc_labels, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                        _ncSeen |= 1 << 5
-                        if !_c.hasMore { break spec }
-                    }
-                    if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"links\":", SiteStandardDocumentLinksUnion.self, name: "links", into: &_nc_links, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                        _ncSeen |= 1 << 6
-                        if !_c.hasMore { break spec }
-                    }
-                    if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"path\":", String.self, name: "path", into: &_nc_path, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                        _ncSeen |= 1 << 7
-                        if !_c.hasMore { break spec }
-                    }
-                    if _d._tryMatchSpecKey("\"publishedAt\":", cursor: _c) {
-                        _ncSeen |= 1 << 8
-                        _nc_publishedAt = try _d.decode(ATProtocolDate.self)
-                        _c.hasMore = try _d._advanceObjectField(&_c)
-                        if !_c.hasMore { break spec }
-                    } else {
-                        break spec
-                    }
-                    if _d._tryMatchSpecKey("\"site\":", cursor: _c) {
-                        _ncSeen |= 1 << 9
-                        _nc_site = try _d.decode(URI.self)
-                        _c.hasMore = try _d._advanceObjectField(&_c)
-                        if !_c.hasMore { break spec }
-                    } else {
-                        break spec
-                    }
-                    if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"tags\":", [String].self, name: "tags", into: &_nc_tags, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                        _ncSeen |= 1 << 10
-                        if !_c.hasMore { break spec }
-                    }
-                    if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"textContent\":", String.self, name: "textContent", into: &_nc_textContent, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                        _ncSeen |= 1 << 11
-                        if !_c.hasMore { break spec }
-                    }
-                    if try _d._trySpecField("\"title\":", into: &_nc_title, cursor: &_c) {
-                        _ncSeen |= 1 << 12
-                        if !_c.hasMore { break spec }
-                    } else {
-                        break spec
-                    }
-                    if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"updatedAt\":", ATProtocolDate.self, name: "updatedAt", into: &_nc_updatedAt, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                        _ncSeen |= 1 << 13
-                        if !_c.hasMore { break spec }
-                    }
-                }
-            }
             while _c.hasMore {
                 switch try _d._readFieldKey(_NewCodableFields.self) {
                 case .bskyPostRef:
@@ -748,30 +657,30 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue, _Lexicon
             d._reserveCompactCapacity(378)
             try d._encodePreformatted("\"$type\":", value: Self.typeIdentifier)
             if let value = self.bskyPostRef {
-                try d._encodePreformatted(",\"bskyPostRef\":", value: value)
+                try d.encode(field: _NewCodableFields.bskyPostRef, value: value)
             }
             if let value = self.content {
-                try d._encodePreformatted(",\"content\":", value: value)
+                try d.encode(field: _NewCodableFields.content, value: value)
             }
             if let value = self.contributors {
-                try d._encodePreformatted(",\"contributors\":", value: value)
+                try d.encode(field: _NewCodableFields.contributors, value: value)
             }
             if let value = self.coverImage {
-                try d._encodePreformatted(",\"coverImage\":", value: value)
+                try d.encode(field: _NewCodableFields.coverImage, value: value)
             }
             if let value = self.description {
                 try d._encodePreformatted(",\"description\":", value: value)
             }
             if let value = self.labels {
-                try d._encodePreformatted(",\"labels\":", value: value)
+                try d.encode(field: _NewCodableFields.labels, value: value)
             }
             if let value = self.links {
-                try d._encodePreformatted(",\"links\":", value: value)
+                try d.encode(field: _NewCodableFields.links, value: value)
             }
             if let value = self.path {
                 try d._encodePreformatted(",\"path\":", value: value)
             }
-            try d._encodePreformatted(",\"publishedAt\":", value: self.publishedAt)
+            try d.encode(field: _NewCodableFields.publishedAt, value: self.publishedAt)
             try d._encodePreformatted(",\"site\":", value: self.site)
             if let value = self.tags {
                 try d._encodePreformatted(",\"tags\":", value: value)
@@ -781,7 +690,7 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue, _Lexicon
             }
             try d._encodePreformatted(",\"title\":", value: self.title)
             if let value = self.updatedAt {
-                try d._encodePreformatted(",\"updatedAt\":", value: value)
+                try d.encode(field: _NewCodableFields.updatedAt, value: value)
             }
             if !extraFields.isEmpty {
                 for (key, value) in extraFields {
@@ -1118,56 +1027,6 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue, _Lexicon
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_did: DID?
-                var _nc_displayName: String?
-                var _nc_role: String?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .did:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_did = try valueDecoder.decode(DID.self)
-                    case .displayName:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_displayName = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "displayName", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .role:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_role = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "role", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 3)) != 0 { return }
-                            _ncSeen |= 1 << 3
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -1222,7 +1081,12 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue, _Lexicon
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_did: DID?
+                var _nc_displayName: String?
+                var _nc_role: String?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -1231,22 +1095,50 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue, _Lexicon
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
+                    switch _field {
+                    case .did:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_did = try valueDecoder.decode(DID.self)
+                    case .displayName:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_displayName = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "displayName", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .role:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_role = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "role", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 3)) != 0 { return }
+                            _ncSeen |= 1 << 3
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_did = _s._nc_did else {
+                guard let _nc_did else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("did", at: structDecoder.codingPath)
                 }
                 return Self(
                     did: _nc_did,
-                    displayName: _s._nc_displayName,
-                    role: _s._nc_role,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    displayName: _nc_displayName,
+                    role: _nc_role,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -1259,36 +1151,6 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue, _Lexicon
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 3
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"did\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_did = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"displayName\":", String.self, name: "displayName", into: &_nc_displayName, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"role\":", String.self, name: "role", into: &_nc_role, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .did:
@@ -1493,6 +1355,7 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue, _Lexicon
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> SiteStandardDocumentContentUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -1642,6 +1505,7 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue, _Lexicon
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> SiteStandardDocumentLabelsUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -1780,6 +1644,7 @@ public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue, _Lexicon
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> SiteStandardDocumentLinksUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in

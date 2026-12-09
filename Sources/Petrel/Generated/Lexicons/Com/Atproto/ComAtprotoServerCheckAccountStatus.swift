@@ -105,71 +105,6 @@ public struct ComAtprotoServerCheckAccountStatus {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_activated: Bool?
-                var _nc_validDid: Bool?
-                var _nc_repoCommit: CIDString?
-                var _nc_repoRev: String?
-                var _nc_repoBlocks: Int?
-                var _nc_indexedRecords: Int?
-                var _nc_privateStateValues: Int?
-                var _nc_expectedBlobs: Int?
-                var _nc_importedBlobs: Int?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .activated:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_activated = try valueDecoder.decode(Bool.self)
-                    case .validDid:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_validDid = try valueDecoder.decode(Bool.self)
-                    case .repoCommit:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_repoCommit = try valueDecoder.decode(CIDString.self)
-                    case .repoRev:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_repoRev = try valueDecoder.decode(String.self)
-                    case .repoBlocks:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_repoBlocks = try valueDecoder.decode(Int.self)
-                    case .indexedRecords:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_indexedRecords = try valueDecoder.decode(Int.self)
-                    case .privateStateValues:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_privateStateValues = try valueDecoder.decode(Int.self)
-                    case .expectedBlobs:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_expectedBlobs = try valueDecoder.decode(Int.self)
-                    case .importedBlobs:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_importedBlobs = try valueDecoder.decode(Int.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -258,51 +193,107 @@ public struct ComAtprotoServerCheckAccountStatus {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_activated: Bool?
+                var _nc_validDid: Bool?
+                var _nc_repoCommit: CIDString?
+                var _nc_repoRev: String?
+                var _nc_repoBlocks: Int?
+                var _nc_indexedRecords: Int?
+                var _nc_privateStateValues: Int?
+                var _nc_expectedBlobs: Int?
+                var _nc_importedBlobs: Int?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .activated:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_activated = try valueDecoder.decode(Bool.self)
+                    case .validDid:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_validDid = try valueDecoder.decode(Bool.self)
+                    case .repoCommit:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_repoCommit = try valueDecoder.decode(CIDString.self)
+                    case .repoRev:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_repoRev = try valueDecoder.decode(String.self)
+                    case .repoBlocks:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_repoBlocks = try valueDecoder.decode(Int.self)
+                    case .indexedRecords:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_indexedRecords = try valueDecoder.decode(Int.self)
+                    case .privateStateValues:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_privateStateValues = try valueDecoder.decode(Int.self)
+                    case .expectedBlobs:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_expectedBlobs = try valueDecoder.decode(Int.self)
+                    case .importedBlobs:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
+                        _nc_importedBlobs = try valueDecoder.decode(Int.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_activated else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("activated", at: structDecoder.codingPath)
+                }
+                guard let _nc_validDid else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("validDid", at: structDecoder.codingPath)
+                }
+                guard let _nc_repoCommit else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("repoCommit", at: structDecoder.codingPath)
+                }
+                guard let _nc_repoRev else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("repoRev", at: structDecoder.codingPath)
+                }
+                guard let _nc_repoBlocks else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("repoBlocks", at: structDecoder.codingPath)
+                }
+                guard let _nc_indexedRecords else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("indexedRecords", at: structDecoder.codingPath)
+                }
+                guard let _nc_privateStateValues else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("privateStateValues", at: structDecoder.codingPath)
+                }
+                guard let _nc_expectedBlobs else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("expectedBlobs", at: structDecoder.codingPath)
+                }
+                guard let _nc_importedBlobs else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("importedBlobs", at: structDecoder.codingPath)
+                }
+                return Self(
+                    activated: _nc_activated,
+                    validDid: _nc_validDid,
+                    repoCommit: _nc_repoCommit,
+                    repoRev: _nc_repoRev,
+                    repoBlocks: _nc_repoBlocks,
+                    indexedRecords: _nc_indexedRecords,
+                    privateStateValues: _nc_privateStateValues,
+                    expectedBlobs: _nc_expectedBlobs,
+                    importedBlobs: _nc_importedBlobs
+                )
             }
-            guard let _nc_activated = _s._nc_activated else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("activated", at: decoder.codingPath)
-            }
-            guard let _nc_validDid = _s._nc_validDid else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("validDid", at: decoder.codingPath)
-            }
-            guard let _nc_repoCommit = _s._nc_repoCommit else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("repoCommit", at: decoder.codingPath)
-            }
-            guard let _nc_repoRev = _s._nc_repoRev else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("repoRev", at: decoder.codingPath)
-            }
-            guard let _nc_repoBlocks = _s._nc_repoBlocks else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("repoBlocks", at: decoder.codingPath)
-            }
-            guard let _nc_indexedRecords = _s._nc_indexedRecords else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("indexedRecords", at: decoder.codingPath)
-            }
-            guard let _nc_privateStateValues = _s._nc_privateStateValues else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("privateStateValues", at: decoder.codingPath)
-            }
-            guard let _nc_expectedBlobs = _s._nc_expectedBlobs else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("expectedBlobs", at: decoder.codingPath)
-            }
-            guard let _nc_importedBlobs = _s._nc_importedBlobs else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("importedBlobs", at: decoder.codingPath)
-            }
-            return Self(
-                activated: _nc_activated,
-                validDid: _nc_validDid,
-                repoCommit: _nc_repoCommit,
-                repoRev: _nc_repoRev,
-                repoBlocks: _nc_repoBlocks,
-                indexedRecords: _nc_indexedRecords,
-                privateStateValues: _nc_privateStateValues,
-                expectedBlobs: _nc_expectedBlobs,
-                importedBlobs: _nc_importedBlobs
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -318,71 +309,6 @@ public struct ComAtprotoServerCheckAccountStatus {
                 var _nc_expectedBlobs: Int?
                 var _nc_importedBlobs: Int?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _d._trySpecField("\"activated\":", into: &_nc_activated, cursor: &_c) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"validDid\":", into: &_nc_validDid, cursor: &_c) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"repoCommit\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_repoCommit = try _d.decode(CIDString.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"repoRev\":", into: &_nc_repoRev, cursor: &_c) {
-                            _ncSeen |= 1 << 3
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"repoBlocks\":", into: &_nc_repoBlocks, cursor: &_c) {
-                            _ncSeen |= 1 << 4
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"indexedRecords\":", into: &_nc_indexedRecords, cursor: &_c) {
-                            _ncSeen |= 1 << 5
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"privateStateValues\":", into: &_nc_privateStateValues, cursor: &_c) {
-                            _ncSeen |= 1 << 6
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"expectedBlobs\":", into: &_nc_expectedBlobs, cursor: &_c) {
-                            _ncSeen |= 1 << 7
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"importedBlobs\":", into: &_nc_importedBlobs, cursor: &_c) {
-                            _ncSeen |= 1 << 8
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .activated:

@@ -117,60 +117,6 @@ public struct ComAtprotoLabelRecord: ATProtocolCodable, ATProtocolValue, _Lexico
         case _petrelDollarType
         case _petrelUnknown
 
-        struct _ColdState {
-            var _nc_uri: URI?
-            var _nc_cid: CIDString?
-            var _nc_val: String?
-            var _nc_cts: ATProtocolDate?
-            var _nc_exp: ATProtocolDate?
-            var _ncExtraFields: [String: ATProtoData] = [:]
-            var _ncSeen: UInt32 = 0
-
-            init() {}
-
-            @inline(never)
-            @_optimize(size)
-            mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                _ _field: _NewCodableFields,
-                _ _ncUnknownKey: String?,
-                _ valueDecoder: inout VD,
-                _ strict: Bool
-            ) throws(CodingError.Decoding) {
-                switch _field {
-                case .uri:
-                    if (_ncSeen & (1 << 0)) != 0 { return }
-                    _ncSeen |= 1 << 0
-                    _nc_uri = try valueDecoder.decode(URI.self)
-                case .cid:
-                    if (_ncSeen & (1 << 1)) != 0 { return }
-                    _ncSeen |= 1 << 1
-                    _nc_cid = try _LexiconNewCodableHelpers.decodeOptionalLenient(CIDString.self, name: "cid", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                case .val:
-                    if (_ncSeen & (1 << 2)) != 0 { return }
-                    _ncSeen |= 1 << 2
-                    _nc_val = try valueDecoder.decode(String.self)
-                case .cts:
-                    if (_ncSeen & (1 << 3)) != 0 { return }
-                    _ncSeen |= 1 << 3
-                    _nc_cts = try valueDecoder.decode(ATProtocolDate.self)
-                case .exp:
-                    if (_ncSeen & (1 << 4)) != 0 { return }
-                    _ncSeen |= 1 << 4
-                    _nc_exp = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "exp", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                case ._petrelDollarType:
-                    break
-                case ._petrelUnknown:
-                    guard let _ncKey = _ncUnknownKey else {
-                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                    }
-                    if _ncExtraFields.index(forKey: _ncKey) == nil {
-                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                        _PetrelPureDecodeScope.markImpure()
-                    }
-                }
-            }
-        }
-
         @_transparent
         var staticString: StaticString {
             switch self {
@@ -230,7 +176,13 @@ public struct ComAtprotoLabelRecord: ATProtocolCodable, ATProtocolValue, _Lexico
     ) throws(CodingError.Decoding) -> Self {
         let strict = _PetrelNewCodableStrictScope.isStrict
         return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var _s = _NewCodableFields._ColdState()
+            var _nc_uri: URI?
+            var _nc_cid: CIDString?
+            var _nc_val: String?
+            var _nc_cts: ATProtocolDate?
+            var _nc_exp: ATProtocolDate?
+            var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncSeen: UInt32 = 0
             var _field: _NewCodableFields = ._petrelUnknown
             var _ncUnknownKey: String?
             try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -239,24 +191,55 @@ public struct ComAtprotoLabelRecord: ATProtocolCodable, ATProtocolValue, _Lexico
                     _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                 }
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict)
+                switch _field {
+                case .uri:
+                    if (_ncSeen & (1 << 0)) != 0 { return }
+                    _ncSeen |= 1 << 0
+                    _nc_uri = try valueDecoder.decode(URI.self)
+                case .cid:
+                    if (_ncSeen & (1 << 1)) != 0 { return }
+                    _ncSeen |= 1 << 1
+                    _nc_cid = try _LexiconNewCodableHelpers.decodeOptionalLenient(CIDString.self, name: "cid", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case .val:
+                    if (_ncSeen & (1 << 2)) != 0 { return }
+                    _ncSeen |= 1 << 2
+                    _nc_val = try valueDecoder.decode(String.self)
+                case .cts:
+                    if (_ncSeen & (1 << 3)) != 0 { return }
+                    _ncSeen |= 1 << 3
+                    _nc_cts = try valueDecoder.decode(ATProtocolDate.self)
+                case .exp:
+                    if (_ncSeen & (1 << 4)) != 0 { return }
+                    _ncSeen |= 1 << 4
+                    _nc_exp = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "exp", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case ._petrelDollarType:
+                    break
+                case ._petrelUnknown:
+                    guard let _ncKey = _ncUnknownKey else {
+                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                    }
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
             }
-            guard let _nc_uri = _s._nc_uri else {
+            guard let _nc_uri else {
                 try _LexiconNewCodableHelpers.throwMissingRequiredField("uri", at: structDecoder.codingPath)
             }
-            guard let _nc_val = _s._nc_val else {
+            guard let _nc_val else {
                 try _LexiconNewCodableHelpers.throwMissingRequiredField("val", at: structDecoder.codingPath)
             }
-            guard let _nc_cts = _s._nc_cts else {
+            guard let _nc_cts else {
                 try _LexiconNewCodableHelpers.throwMissingRequiredField("cts", at: structDecoder.codingPath)
             }
             return Self(
                 uri: _nc_uri,
-                cid: _s._nc_cid,
+                cid: _nc_cid,
                 val: _nc_val,
                 cts: _nc_cts,
-                exp: _s._nc_exp,
-                extraFields: _s._ncExtraFields
+                exp: _nc_exp,
+                extraFields: _ncExtraFields
             )
         }
     }
@@ -389,9 +372,9 @@ public struct ComAtprotoLabelRecord: ATProtocolCodable, ATProtocolValue, _Lexico
                 try d._encodePreformatted(",\"cid\":", value: value)
             }
             try d._encodePreformatted(",\"val\":", value: self.val)
-            try d._encodePreformatted(",\"cts\":", value: self.cts)
+            try d.encode(field: _NewCodableFields.cts, value: self.cts)
             if let value = self.exp {
-                try d._encodePreformatted(",\"exp\":", value: value)
+                try d.encode(field: _NewCodableFields.exp, value: value)
             }
             if !extraFields.isEmpty {
                 for (key, value) in extraFields {

@@ -75,42 +75,6 @@ public struct ToolsOzoneReportRefreshStats {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_startDate: String?
-                var _nc_endDate: String?
-                var _nc_queueIds: [Int]?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .startDate:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_startDate = try valueDecoder.decode(String.self)
-                    case .endDate:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_endDate = try valueDecoder.decode(String.self)
-                    case .queueIds:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_queueIds = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([Int].self, name: "queueIds", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -164,21 +128,46 @@ public struct ToolsOzoneReportRefreshStats {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_startDate: String?
+                var _nc_endDate: String?
+                var _nc_queueIds: [Int]?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .startDate:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_startDate = try valueDecoder.decode(String.self)
+                    case .endDate:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_endDate = try valueDecoder.decode(String.self)
+                    case .queueIds:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_queueIds = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([Int].self, name: "queueIds", from: &valueDecoder, strict: strict)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_startDate else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("startDate", at: structDecoder.codingPath)
+                }
+                guard let _nc_endDate else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("endDate", at: structDecoder.codingPath)
+                }
+                return Self(
+                    startDate: _nc_startDate,
+                    endDate: _nc_endDate,
+                    queueIds: _nc_queueIds
+                )
             }
-            guard let _nc_startDate = _s._nc_startDate else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("startDate", at: decoder.codingPath)
-            }
-            guard let _nc_endDate = _s._nc_endDate else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("endDate", at: decoder.codingPath)
-            }
-            return Self(
-                startDate: _nc_startDate,
-                endDate: _nc_endDate,
-                queueIds: _s._nc_queueIds
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -263,24 +252,6 @@ public struct ToolsOzoneReportRefreshStats {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -318,12 +289,21 @@ public struct ToolsOzoneReportRefreshStats {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { _ throws(CodingError.Decoding) in
+                    switch _field {
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                return Self(
+                )
             }
-            return Self(
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)

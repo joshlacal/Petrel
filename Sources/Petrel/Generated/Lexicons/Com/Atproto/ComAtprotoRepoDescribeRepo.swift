@@ -101,51 +101,6 @@ public struct ComAtprotoRepoDescribeRepo {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_handle: Handle?
-                var _nc_did: DID?
-                var _nc_didDoc: DIDDocument?
-                var _nc_collections: [NSID]?
-                var _nc_handleIsCorrect: Bool?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .handle:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_handle = try valueDecoder.decode(Handle.self)
-                    case .did:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_did = try valueDecoder.decode(DID.self)
-                    case .didDoc:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_didDoc = try valueDecoder.decode(DIDDocument.self)
-                    case .collections:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_collections = try valueDecoder.decode([NSID].self)
-                    case .handleIsCorrect:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_handleIsCorrect = try valueDecoder.decode(Bool.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -209,32 +164,67 @@ public struct ComAtprotoRepoDescribeRepo {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_handle: Handle?
+                var _nc_did: DID?
+                var _nc_didDoc: DIDDocument?
+                var _nc_collections: [NSID]?
+                var _nc_handleIsCorrect: Bool?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .handle:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_handle = try valueDecoder.decode(Handle.self)
+                    case .did:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_did = try valueDecoder.decode(DID.self)
+                    case .didDoc:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_didDoc = try valueDecoder.decode(DIDDocument.self)
+                    case .collections:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_collections = try valueDecoder.decode([NSID].self)
+                    case .handleIsCorrect:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_handleIsCorrect = try valueDecoder.decode(Bool.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_handle else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("handle", at: structDecoder.codingPath)
+                }
+                guard let _nc_did else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("did", at: structDecoder.codingPath)
+                }
+                guard let _nc_didDoc else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("didDoc", at: structDecoder.codingPath)
+                }
+                guard let _nc_collections else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("collections", at: structDecoder.codingPath)
+                }
+                guard let _nc_handleIsCorrect else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("handleIsCorrect", at: structDecoder.codingPath)
+                }
+                return Self(
+                    handle: _nc_handle,
+                    did: _nc_did,
+                    didDoc: _nc_didDoc,
+                    collections: _nc_collections,
+                    handleIsCorrect: _nc_handleIsCorrect
+                )
             }
-            guard let _nc_handle = _s._nc_handle else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("handle", at: decoder.codingPath)
-            }
-            guard let _nc_did = _s._nc_did else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("did", at: decoder.codingPath)
-            }
-            guard let _nc_didDoc = _s._nc_didDoc else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("didDoc", at: decoder.codingPath)
-            }
-            guard let _nc_collections = _s._nc_collections else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("collections", at: decoder.codingPath)
-            }
-            guard let _nc_handleIsCorrect = _s._nc_handleIsCorrect else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("handleIsCorrect", at: decoder.codingPath)
-            }
-            return Self(
-                handle: _nc_handle,
-                did: _nc_did,
-                didDoc: _nc_didDoc,
-                collections: _nc_collections,
-                handleIsCorrect: _nc_handleIsCorrect
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -366,8 +356,8 @@ public struct ComAtprotoRepoDescribeRepo {
                 d._reserveCompactCapacity(125)
                 try d._encodePreformatted("\"handle\":", value: self.handle)
                 try d._encodePreformatted(",\"did\":", value: self.did)
-                try d._encodePreformatted(",\"didDoc\":", value: self.didDoc)
-                try d._encodePreformatted(",\"collections\":", value: self.collections)
+                try d.encode(field: _NewCodableFields.didDoc, value: self.didDoc)
+                try d.encode(field: _NewCodableFields.collections, value: self.collections)
                 try d._encodePreformatted(",\"handleIsCorrect\":", value: self.handleIsCorrect)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)

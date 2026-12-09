@@ -156,92 +156,6 @@ public struct AppBskyNotificationPutPreferencesV2 {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_chat: AppBskyNotificationDefs.ChatPreference?
-                var _nc_follow: AppBskyNotificationDefs.FilterablePreference?
-                var _nc_like: AppBskyNotificationDefs.FilterablePreference?
-                var _nc_likeViaRepost: AppBskyNotificationDefs.FilterablePreference?
-                var _nc_mention: AppBskyNotificationDefs.FilterablePreference?
-                var _nc_quote: AppBskyNotificationDefs.FilterablePreference?
-                var _nc_reply: AppBskyNotificationDefs.FilterablePreference?
-                var _nc_repost: AppBskyNotificationDefs.FilterablePreference?
-                var _nc_repostViaRepost: AppBskyNotificationDefs.FilterablePreference?
-                var _nc_starterpackJoined: AppBskyNotificationDefs.Preference?
-                var _nc_subscribedPost: AppBskyNotificationDefs.Preference?
-                var _nc_unverified: AppBskyNotificationDefs.Preference?
-                var _nc_verified: AppBskyNotificationDefs.Preference?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .chat:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_chat = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.ChatPreference.self, name: "chat", from: &valueDecoder, strict: strict)
-                    case .follow:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_follow = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "follow", from: &valueDecoder, strict: strict)
-                    case .like:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_like = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "like", from: &valueDecoder, strict: strict)
-                    case .likeViaRepost:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_likeViaRepost = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "likeViaRepost", from: &valueDecoder, strict: strict)
-                    case .mention:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_mention = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "mention", from: &valueDecoder, strict: strict)
-                    case .quote:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_quote = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "quote", from: &valueDecoder, strict: strict)
-                    case .reply:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_reply = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "reply", from: &valueDecoder, strict: strict)
-                    case .repost:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_repost = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "repost", from: &valueDecoder, strict: strict)
-                    case .repostViaRepost:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_repostViaRepost = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "repostViaRepost", from: &valueDecoder, strict: strict)
-                    case .starterpackJoined:
-                        if (_ncSeen & (1 << 9)) != 0 { return }
-                        _ncSeen |= 1 << 9
-                        _nc_starterpackJoined = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.Preference.self, name: "starterpackJoined", from: &valueDecoder, strict: strict)
-                    case .subscribedPost:
-                        if (_ncSeen & (1 << 10)) != 0 { return }
-                        _ncSeen |= 1 << 10
-                        _nc_subscribedPost = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.Preference.self, name: "subscribedPost", from: &valueDecoder, strict: strict)
-                    case .unverified:
-                        if (_ncSeen & (1 << 11)) != 0 { return }
-                        _ncSeen |= 1 << 11
-                        _nc_unverified = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.Preference.self, name: "unverified", from: &valueDecoder, strict: strict)
-                    case .verified:
-                        if (_ncSeen & (1 << 12)) != 0 { return }
-                        _ncSeen |= 1 << 12
-                        _nc_verified = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.Preference.self, name: "verified", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -346,25 +260,100 @@ public struct AppBskyNotificationPutPreferencesV2 {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_chat: AppBskyNotificationDefs.ChatPreference?
+                var _nc_follow: AppBskyNotificationDefs.FilterablePreference?
+                var _nc_like: AppBskyNotificationDefs.FilterablePreference?
+                var _nc_likeViaRepost: AppBskyNotificationDefs.FilterablePreference?
+                var _nc_mention: AppBskyNotificationDefs.FilterablePreference?
+                var _nc_quote: AppBskyNotificationDefs.FilterablePreference?
+                var _nc_reply: AppBskyNotificationDefs.FilterablePreference?
+                var _nc_repost: AppBskyNotificationDefs.FilterablePreference?
+                var _nc_repostViaRepost: AppBskyNotificationDefs.FilterablePreference?
+                var _nc_starterpackJoined: AppBskyNotificationDefs.Preference?
+                var _nc_subscribedPost: AppBskyNotificationDefs.Preference?
+                var _nc_unverified: AppBskyNotificationDefs.Preference?
+                var _nc_verified: AppBskyNotificationDefs.Preference?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .chat:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_chat = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.ChatPreference.self, name: "chat", from: &valueDecoder, strict: strict)
+                    case .follow:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_follow = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "follow", from: &valueDecoder, strict: strict)
+                    case .like:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_like = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "like", from: &valueDecoder, strict: strict)
+                    case .likeViaRepost:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_likeViaRepost = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "likeViaRepost", from: &valueDecoder, strict: strict)
+                    case .mention:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_mention = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "mention", from: &valueDecoder, strict: strict)
+                    case .quote:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_quote = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "quote", from: &valueDecoder, strict: strict)
+                    case .reply:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_reply = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "reply", from: &valueDecoder, strict: strict)
+                    case .repost:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_repost = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "repost", from: &valueDecoder, strict: strict)
+                    case .repostViaRepost:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
+                        _nc_repostViaRepost = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.FilterablePreference.self, name: "repostViaRepost", from: &valueDecoder, strict: strict)
+                    case .starterpackJoined:
+                        if (_ncSeen & (1 << 9)) != 0 { return }
+                        _ncSeen |= 1 << 9
+                        _nc_starterpackJoined = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.Preference.self, name: "starterpackJoined", from: &valueDecoder, strict: strict)
+                    case .subscribedPost:
+                        if (_ncSeen & (1 << 10)) != 0 { return }
+                        _ncSeen |= 1 << 10
+                        _nc_subscribedPost = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.Preference.self, name: "subscribedPost", from: &valueDecoder, strict: strict)
+                    case .unverified:
+                        if (_ncSeen & (1 << 11)) != 0 { return }
+                        _ncSeen |= 1 << 11
+                        _nc_unverified = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.Preference.self, name: "unverified", from: &valueDecoder, strict: strict)
+                    case .verified:
+                        if (_ncSeen & (1 << 12)) != 0 { return }
+                        _ncSeen |= 1 << 12
+                        _nc_verified = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(AppBskyNotificationDefs.Preference.self, name: "verified", from: &valueDecoder, strict: strict)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                return Self(
+                    chat: _nc_chat,
+                    follow: _nc_follow,
+                    like: _nc_like,
+                    likeViaRepost: _nc_likeViaRepost,
+                    mention: _nc_mention,
+                    quote: _nc_quote,
+                    reply: _nc_reply,
+                    repost: _nc_repost,
+                    repostViaRepost: _nc_repostViaRepost,
+                    starterpackJoined: _nc_starterpackJoined,
+                    subscribedPost: _nc_subscribedPost,
+                    unverified: _nc_unverified,
+                    verified: _nc_verified
+                )
             }
-            return Self(
-                chat: _s._nc_chat,
-                follow: _s._nc_follow,
-                like: _s._nc_like,
-                likeViaRepost: _s._nc_likeViaRepost,
-                mention: _s._nc_mention,
-                quote: _s._nc_quote,
-                reply: _s._nc_reply,
-                repost: _s._nc_repost,
-                repostViaRepost: _s._nc_repostViaRepost,
-                starterpackJoined: _s._nc_starterpackJoined,
-                subscribedPost: _s._nc_subscribedPost,
-                unverified: _s._nc_unverified,
-                verified: _s._nc_verified
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -768,31 +757,6 @@ public struct AppBskyNotificationPutPreferencesV2 {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_preferences: AppBskyNotificationDefs.Preferences?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .preferences:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_preferences = try valueDecoder.decode(AppBskyNotificationDefs.Preferences.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -835,16 +799,31 @@ public struct AppBskyNotificationPutPreferencesV2 {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_preferences: AppBskyNotificationDefs.Preferences?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .preferences:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_preferences = try valueDecoder.decode(AppBskyNotificationDefs.Preferences.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_preferences else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("preferences", at: structDecoder.codingPath)
+                }
+                return Self(
+                    preferences: _nc_preferences
+                )
             }
-            guard let _nc_preferences = _s._nc_preferences else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("preferences", at: decoder.codingPath)
-            }
-            return Self(
-                preferences: _nc_preferences
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -903,8 +882,7 @@ public struct AppBskyNotificationPutPreferencesV2 {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(31)
-                try d._encodePreformatted("\"preferences\":", value: self.preferences)
+                try d.encode(field: _NewCodableFields.preferences, value: self.preferences)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }

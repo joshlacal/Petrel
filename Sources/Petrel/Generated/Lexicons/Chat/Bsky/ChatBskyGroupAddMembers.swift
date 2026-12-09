@@ -63,36 +63,6 @@ public struct ChatBskyGroupAddMembers {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_convoId: String?
-                var _nc_members: [DID]?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .convoId:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_convoId = try valueDecoder.decode(String.self)
-                    case .members:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_members = try valueDecoder.decode([DID].self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -141,23 +111,44 @@ public struct ChatBskyGroupAddMembers {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_convoId: String?
+                var _nc_members: [DID]?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .convoId:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_convoId = try valueDecoder.decode(String.self)
+                    case .members:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_members = try valueDecoder.decode([DID].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_convoId else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("convoId", at: structDecoder.codingPath)
+                }
+                guard let _nc_members else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("members", at: structDecoder.codingPath)
+                }
+                return Self(
+                    convoId: _nc_convoId,
+                    members: _nc_members
+                )
             }
-            guard let _nc_convoId = _s._nc_convoId else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("convoId", at: decoder.codingPath)
-            }
-            guard let _nc_members = _s._nc_members else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("members", at: decoder.codingPath)
-            }
-            return Self(
-                convoId: _nc_convoId,
-                members: _nc_members
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -166,29 +157,6 @@ public struct ChatBskyGroupAddMembers {
                 var _nc_convoId: String?
                 var _nc_members: [DID]?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _d._trySpecField("\"convoId\":", into: &_nc_convoId, cursor: &_c) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"members\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_members = try _d.decode([DID].self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .convoId:
@@ -232,9 +200,8 @@ public struct ChatBskyGroupAddMembers {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(50)
                 try d._encodePreformatted("\"convoId\":", value: self.convoId)
-                try d._encodePreformatted(",\"members\":", value: self.members)
+                try d.encode(field: _NewCodableFields.members, value: self.members)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
@@ -319,37 +286,6 @@ public struct ChatBskyGroupAddMembers {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_convo: ChatBskyConvoDefs.ConvoView?
-                var _nc_addedMembers: [ChatBskyActorDefs.ProfileViewBasic]?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .convo:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_convo = try valueDecoder.decode(ChatBskyConvoDefs.ConvoView.self)
-                    case .addedMembers:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_addedMembers = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ChatBskyActorDefs.ProfileViewBasic].self, name: "addedMembers", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -399,20 +335,41 @@ public struct ChatBskyGroupAddMembers {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_convo: ChatBskyConvoDefs.ConvoView?
+                var _nc_addedMembers: [ChatBskyActorDefs.ProfileViewBasic]?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .convo:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_convo = try valueDecoder.decode(ChatBskyConvoDefs.ConvoView.self)
+                    case .addedMembers:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_addedMembers = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ChatBskyActorDefs.ProfileViewBasic].self, name: "addedMembers", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_convo else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("convo", at: structDecoder.codingPath)
+                }
+                return Self(
+                    convo: _nc_convo,
+                    addedMembers: _nc_addedMembers
+                )
             }
-            guard let _nc_convo = _s._nc_convo else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("convo", at: decoder.codingPath)
-            }
-            return Self(
-                convo: _nc_convo,
-                addedMembers: _s._nc_addedMembers
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -422,27 +379,6 @@ public struct ChatBskyGroupAddMembers {
                 var _nc_convo: ChatBskyConvoDefs.ConvoView?
                 var _nc_addedMembers: [ChatBskyActorDefs.ProfileViewBasic]?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"convo\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_convo = try _d.decode(ChatBskyConvoDefs.ConvoView.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"addedMembers\":", [ChatBskyActorDefs.ProfileViewBasic].self, name: "addedMembers", into: &_nc_addedMembers, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .convo:
@@ -482,10 +418,9 @@ public struct ChatBskyGroupAddMembers {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(53)
-                try d._encodePreformatted("\"convo\":", value: self.convo)
+                try d.encode(field: _NewCodableFields.convo, value: self.convo)
                 if let value = self.addedMembers {
-                    try d._encodePreformatted(",\"addedMembers\":", value: value)
+                    try d.encode(field: _NewCodableFields.addedMembers, value: value)
                 }
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)

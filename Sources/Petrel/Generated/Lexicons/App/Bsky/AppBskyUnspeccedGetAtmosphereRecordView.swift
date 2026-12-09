@@ -116,42 +116,6 @@ public struct AppBskyUnspeccedGetAtmosphereRecordView {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_view: OutputViewUnion?
-                var _nc_associatedRefs: [ComAtprotoRepoStrongRef]?
-                var _nc_associatedRecords: [ATProtocolUnknown]?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .view:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_view = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(OutputViewUnion.self, name: "view", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .associatedRefs:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_associatedRefs = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ComAtprotoRepoStrongRef].self, name: "associatedRefs", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .associatedRecords:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_associatedRecords = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ATProtocolUnknown].self, name: "associatedRecords", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -205,18 +169,44 @@ public struct AppBskyUnspeccedGetAtmosphereRecordView {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_view: OutputViewUnion?
+                var _nc_associatedRefs: [ComAtprotoRepoStrongRef]?
+                var _nc_associatedRecords: [ATProtocolUnknown]?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .view:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_view = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(OutputViewUnion.self, name: "view", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .associatedRefs:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_associatedRefs = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ComAtprotoRepoStrongRef].self, name: "associatedRefs", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .associatedRecords:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_associatedRecords = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ATProtocolUnknown].self, name: "associatedRecords", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                return Self(
+                    view: _nc_view,
+                    associatedRefs: _nc_associatedRefs,
+                    associatedRecords: _nc_associatedRecords
+                )
             }
-            return Self(
-                view: _s._nc_view,
-                associatedRefs: _s._nc_associatedRefs,
-                associatedRecords: _s._nc_associatedRecords
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -227,27 +217,6 @@ public struct AppBskyUnspeccedGetAtmosphereRecordView {
                 var _nc_associatedRefs: [ComAtprotoRepoStrongRef]?
                 var _nc_associatedRecords: [ATProtocolUnknown]?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"view\":", OutputViewUnion.self, name: "view", into: &_nc_view, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"associatedRefs\":", [ComAtprotoRepoStrongRef].self, name: "associatedRefs", into: &_nc_associatedRefs, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"associatedRecords\":", [ATProtocolUnknown].self, name: "associatedRecords", into: &_nc_associatedRecords, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .view:
@@ -487,6 +456,7 @@ public struct AppBskyUnspeccedGetAtmosphereRecordView {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> OutputViewUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in

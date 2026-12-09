@@ -94,50 +94,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_endpoint: URI?
-                var _nc_token: String?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .endpoint:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_endpoint = try valueDecoder.decode(URI.self)
-                    case .token:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_token = try valueDecoder.decode(String.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 2)) != 0 { return }
-                            _ncSeen |= 1 << 2
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -187,7 +143,11 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_endpoint: URI?
+                var _nc_token: String?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -196,24 +156,48 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .endpoint:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_endpoint = try valueDecoder.decode(URI.self)
+                    case .token:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_token = try valueDecoder.decode(String.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 2)) != 0 { return }
+                            _ncSeen |= 1 << 2
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_endpoint = _s._nc_endpoint else {
+                guard let _nc_endpoint else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("endpoint", at: structDecoder.codingPath)
                 }
-                guard let _nc_token = _s._nc_token else {
+                guard let _nc_token else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("token", at: structDecoder.codingPath)
                 }
                 return Self(
                     endpoint: _nc_endpoint,
                     token: _nc_token,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -224,34 +208,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 2
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"endpoint\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_endpoint = try _d.decode(URI.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"token\":", into: &_nc_token, cursor: &_c) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .endpoint:
@@ -302,7 +258,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(89)
                 try d._encodePreformatted("\"endpoint\":", value: self.endpoint)
                 try d._encodePreformatted(",\"token\":", value: self.token)
                 if !extraFields.isEmpty {
@@ -479,69 +434,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_space: SpaceRef?
-                var _nc_credentialKey: String?
-                var _nc_delegationToken: String?
-                var _nc_clientAttestation: String?
-                var _nc_notify: Notify?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .space:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_space = try valueDecoder.decode(SpaceRef.self)
-                    case .credentialKey:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_credentialKey = try valueDecoder.decode(String.self)
-                    case .delegationToken:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        if try valueDecoder.decodeNil() {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'delegationToken' must not be null"
-                            )
-                        }
-                        _nc_delegationToken = try valueDecoder.decode(String.self)
-                    case .clientAttestation:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        if try valueDecoder.decodeNil() {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'clientAttestation' must not be null"
-                            )
-                        }
-                        _nc_clientAttestation = try valueDecoder.decode(String.self)
-                    case .notify:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        if try valueDecoder.decodeNil() {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'notify' must not be null"
-                            )
-                        }
-                        _nc_notify = try valueDecoder.decode(Notify.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -605,26 +497,80 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_space: SpaceRef?
+                var _nc_credentialKey: String?
+                var _nc_delegationToken: String?
+                var _nc_clientAttestation: String?
+                var _nc_notify: Notify?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .space:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_space = try valueDecoder.decode(SpaceRef.self)
+                    case .credentialKey:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_credentialKey = try valueDecoder.decode(String.self)
+                    case .delegationToken:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        if try valueDecoder.decodeNil() {
+                            throw CodingError.dataCorrupted(
+                                at: valueDecoder.codingPath,
+                                debugDescription: "Property 'delegationToken' must not be null"
+                            )
+                        }
+                        _nc_delegationToken = try valueDecoder.decode(String.self)
+                    case .clientAttestation:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        if try valueDecoder.decodeNil() {
+                            throw CodingError.dataCorrupted(
+                                at: valueDecoder.codingPath,
+                                debugDescription: "Property 'clientAttestation' must not be null"
+                            )
+                        }
+                        _nc_clientAttestation = try valueDecoder.decode(String.self)
+                    case .notify:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        if try valueDecoder.decodeNil() {
+                            throw CodingError.dataCorrupted(
+                                at: valueDecoder.codingPath,
+                                debugDescription: "Property 'notify' must not be null"
+                            )
+                        }
+                        _nc_notify = try valueDecoder.decode(Notify.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_space else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("space", at: structDecoder.codingPath)
+                }
+                guard let _nc_credentialKey else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("credentialKey", at: structDecoder.codingPath)
+                }
+                return Self(
+                    space: _nc_space,
+                    credentialKey: _nc_credentialKey,
+                    delegationToken: _nc_delegationToken,
+                    clientAttestation: _nc_clientAttestation,
+                    notify: _nc_notify
+                )
             }
-            guard let _nc_space = _s._nc_space else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("space", at: decoder.codingPath)
-            }
-            guard let _nc_credentialKey = _s._nc_credentialKey else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("credentialKey", at: decoder.codingPath)
-            }
-            return Self(
-                space: _nc_space,
-                credentialKey: _nc_credentialKey,
-                delegationToken: _s._nc_delegationToken,
-                clientAttestation: _s._nc_clientAttestation,
-                notify: _s._nc_notify
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -636,65 +582,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
                 var _nc_clientAttestation: String?
                 var _nc_notify: Notify?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"space\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_space = try _d.decode(SpaceRef.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"credentialKey\":", into: &_nc_credentialKey, cursor: &_c) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"delegationToken\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            if try _d.decodeNil() {
-                                throw CodingError.dataCorrupted(
-                                    at: _d.codingPath,
-                                    debugDescription: "Property 'delegationToken' must not be null"
-                                )
-                            }
-                            _nc_delegationToken = try _d.decode(String.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"clientAttestation\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            if try _d.decodeNil() {
-                                throw CodingError.dataCorrupted(
-                                    at: _d.codingPath,
-                                    debugDescription: "Property 'clientAttestation' must not be null"
-                                )
-                            }
-                            _nc_clientAttestation = try _d.decode(String.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"notify\":", cursor: _c) {
-                            _ncSeen |= 1 << 4
-                            if try _d.decodeNil() {
-                                throw CodingError.dataCorrupted(
-                                    at: _d.codingPath,
-                                    debugDescription: "Property 'notify' must not be null"
-                                )
-                            }
-                            _nc_notify = try _d.decode(Notify.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .space:
@@ -790,7 +677,7 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
                     try d._encodePreformatted(",\"clientAttestation\":", value: value)
                 }
                 if let value = self.notify {
-                    try d._encodePreformatted(",\"notify\":", value: value)
+                    try d.encode(field: _NewCodableFields.notify, value: value)
                 }
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
@@ -892,37 +779,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_credential: String?
-                var _nc_spaceRev: TID?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .credential:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_credential = try valueDecoder.decode(String.self)
-                    case .spaceRev:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_spaceRev = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(TID.self, name: "spaceRev", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -971,20 +827,41 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_credential: String?
+                var _nc_spaceRev: TID?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .credential:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_credential = try valueDecoder.decode(String.self)
+                    case .spaceRev:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_spaceRev = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(TID.self, name: "spaceRev", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_credential else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("credential", at: structDecoder.codingPath)
+                }
+                return Self(
+                    credential: _nc_credential,
+                    spaceRev: _nc_spaceRev
+                )
             }
-            guard let _nc_credential = _s._nc_credential else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("credential", at: decoder.codingPath)
-            }
-            return Self(
-                credential: _nc_credential,
-                spaceRev: _s._nc_spaceRev
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -994,25 +871,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
                 var _nc_credential: String?
                 var _nc_spaceRev: TID?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _d._trySpecField("\"credential\":", into: &_nc_credential, cursor: &_c) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"spaceRev\":", TID.self, name: "spaceRev", into: &_nc_spaceRev, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .credential:
@@ -1052,7 +910,6 @@ public struct ComAtprotoSpaceAuthorizeSpaceSync {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(54)
                 try d._encodePreformatted("\"credential\":", value: self.credential)
                 if let value = self.spaceRev {
                     try d._encodePreformatted(",\"spaceRev\":", value: value)

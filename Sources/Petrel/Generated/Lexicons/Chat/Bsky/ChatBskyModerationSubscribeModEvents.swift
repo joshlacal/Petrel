@@ -137,71 +137,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_convoId: String?
-                var _nc_createdAt: ATProtocolDate?
-                var _nc_messageId: String?
-                var _nc_recipients: [DID]?
-                var _nc_rev: String?
-                var _nc_user: DID?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .convoId:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_convoId = try valueDecoder.decode(String.self)
-                    case .createdAt:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .messageId:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_messageId = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "messageId", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .recipients:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_recipients = try valueDecoder.decode([DID].self)
-                    case .rev:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_rev = try valueDecoder.decode(String.self)
-                    case .user:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_user = try valueDecoder.decode(DID.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 6)) != 0 { return }
-                            _ncSeen |= 1 << 6
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -274,7 +209,15 @@ public struct ChatBskyModerationSubscribeModEvents {
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_convoId: String?
+                var _nc_createdAt: ATProtocolDate?
+                var _nc_messageId: String?
+                var _nc_recipients: [DID]?
+                var _nc_rev: String?
+                var _nc_user: DID?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -283,37 +226,77 @@ public struct ChatBskyModerationSubscribeModEvents {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
+                    switch _field {
+                    case .convoId:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_convoId = try valueDecoder.decode(String.self)
+                    case .createdAt:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .messageId:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_messageId = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "messageId", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .recipients:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_recipients = try valueDecoder.decode([DID].self)
+                    case .rev:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_rev = try valueDecoder.decode(String.self)
+                    case .user:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_user = try valueDecoder.decode(DID.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 6)) != 0 { return }
+                            _ncSeen |= 1 << 6
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_convoId = _s._nc_convoId else {
+                guard let _nc_convoId else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("convoId", at: structDecoder.codingPath)
                 }
-                guard let _nc_createdAt = _s._nc_createdAt else {
+                guard let _nc_createdAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_recipients = _s._nc_recipients else {
+                guard let _nc_recipients else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("recipients", at: structDecoder.codingPath)
                 }
-                guard let _nc_rev = _s._nc_rev else {
+                guard let _nc_rev else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("rev", at: structDecoder.codingPath)
                 }
-                guard let _nc_user = _s._nc_user else {
+                guard let _nc_user else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("user", at: structDecoder.codingPath)
                 }
                 return Self(
                     convoId: _nc_convoId,
                     createdAt: _nc_createdAt,
-                    messageId: _s._nc_messageId,
+                    messageId: _nc_messageId,
                     recipients: _nc_recipients,
                     rev: _nc_rev,
                     user: _nc_user,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -329,60 +312,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 6
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _d._trySpecField("\"convoId\":", into: &_nc_convoId, cursor: &_c) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"createdAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_createdAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"messageId\":", String.self, name: "messageId", into: &_nc_messageId, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"recipients\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_recipients = try _d.decode([DID].self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"rev\":", into: &_nc_rev, cursor: &_c) {
-                            _ncSeen |= 1 << 4
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"user\":", cursor: _c) {
-                            _ncSeen |= 1 << 5
-                            _nc_user = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .convoId:
@@ -467,11 +396,11 @@ public struct ChatBskyModerationSubscribeModEvents {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(182)
                 try d._encodePreformatted("\"convoId\":", value: self.convoId)
-                try d._encodePreformatted(",\"createdAt\":", value: self.createdAt)
+                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
                 if let value = self.messageId {
                     try d._encodePreformatted(",\"messageId\":", value: value)
                 }
-                try d._encodePreformatted(",\"recipients\":", value: self.recipients)
+                try d.encode(field: _NewCodableFields.recipients, value: self.recipients)
                 try d._encodePreformatted(",\"rev\":", value: self.rev)
                 try d._encodePreformatted(",\"user\":", value: self.user)
                 if !extraFields.isEmpty {
@@ -723,85 +652,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_actorDid: DID?
-                var _nc_convoCreatedAt: ATProtocolDate?
-                var _nc_convoId: String?
-                var _nc_createdAt: ATProtocolDate?
-                var _nc_groupMemberCount: Int?
-                var _nc_groupName: String?
-                var _nc_initialMemberDids: [DID]?
-                var _nc_ownerDid: DID?
-                var _nc_rev: String?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .actorDid:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_actorDid = try valueDecoder.decode(DID.self)
-                    case .convoCreatedAt:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_convoCreatedAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .convoId:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_convoId = try valueDecoder.decode(String.self)
-                    case .createdAt:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .groupMemberCount:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_groupMemberCount = try valueDecoder.decode(Int.self)
-                    case .groupName:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_groupName = try valueDecoder.decode(String.self)
-                    case .initialMemberDids:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_initialMemberDids = try valueDecoder.decode([DID].self)
-                    case .ownerDid:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_ownerDid = try valueDecoder.decode(DID.self)
-                    case .rev:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_rev = try valueDecoder.decode(String.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 9)) != 0 { return }
-                            _ncSeen |= 1 << 9
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -889,7 +739,18 @@ public struct ChatBskyModerationSubscribeModEvents {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_actorDid: DID?
+                var _nc_convoCreatedAt: ATProtocolDate?
+                var _nc_convoId: String?
+                var _nc_createdAt: ATProtocolDate?
+                var _nc_groupMemberCount: Int?
+                var _nc_groupName: String?
+                var _nc_initialMemberDids: [DID]?
+                var _nc_ownerDid: DID?
+                var _nc_rev: String?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -898,33 +759,84 @@ public struct ChatBskyModerationSubscribeModEvents {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .actorDid:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_actorDid = try valueDecoder.decode(DID.self)
+                    case .convoCreatedAt:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_convoCreatedAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .convoId:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_convoId = try valueDecoder.decode(String.self)
+                    case .createdAt:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .groupMemberCount:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_groupMemberCount = try valueDecoder.decode(Int.self)
+                    case .groupName:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_groupName = try valueDecoder.decode(String.self)
+                    case .initialMemberDids:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_initialMemberDids = try valueDecoder.decode([DID].self)
+                    case .ownerDid:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_ownerDid = try valueDecoder.decode(DID.self)
+                    case .rev:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
+                        _nc_rev = try valueDecoder.decode(String.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 9)) != 0 { return }
+                            _ncSeen |= 1 << 9
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_actorDid = _s._nc_actorDid else {
+                guard let _nc_actorDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("actorDid", at: structDecoder.codingPath)
                 }
-                guard let _nc_convoCreatedAt = _s._nc_convoCreatedAt else {
+                guard let _nc_convoCreatedAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("convoCreatedAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_convoId = _s._nc_convoId else {
+                guard let _nc_convoId else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("convoId", at: structDecoder.codingPath)
                 }
-                guard let _nc_createdAt = _s._nc_createdAt else {
+                guard let _nc_createdAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_groupMemberCount = _s._nc_groupMemberCount else {
+                guard let _nc_groupMemberCount else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("groupMemberCount", at: structDecoder.codingPath)
                 }
-                guard let _nc_groupName = _s._nc_groupName else {
+                guard let _nc_groupName else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("groupName", at: structDecoder.codingPath)
                 }
-                guard let _nc_initialMemberDids = _s._nc_initialMemberDids else {
+                guard let _nc_initialMemberDids else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("initialMemberDids", at: structDecoder.codingPath)
                 }
-                guard let _nc_ownerDid = _s._nc_ownerDid else {
+                guard let _nc_ownerDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("ownerDid", at: structDecoder.codingPath)
                 }
-                guard let _nc_rev = _s._nc_rev else {
+                guard let _nc_rev else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("rev", at: structDecoder.codingPath)
                 }
                 return Self(
@@ -937,13 +849,14 @@ public struct ChatBskyModerationSubscribeModEvents {
                     initialMemberDids: _nc_initialMemberDids,
                     ownerDid: _nc_ownerDid,
                     rev: _nc_rev,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -961,84 +874,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 9
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"actorDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_actorDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"convoCreatedAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_convoCreatedAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"convoId\":", into: &_nc_convoId, cursor: &_c) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"createdAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_createdAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"groupMemberCount\":", into: &_nc_groupMemberCount, cursor: &_c) {
-                            _ncSeen |= 1 << 4
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"groupName\":", into: &_nc_groupName, cursor: &_c) {
-                            _ncSeen |= 1 << 5
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"initialMemberDids\":", cursor: _c) {
-                            _ncSeen |= 1 << 6
-                            _nc_initialMemberDids = try _d.decode([DID].self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"ownerDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 7
-                            _nc_ownerDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"rev\":", into: &_nc_rev, cursor: &_c) {
-                            _ncSeen |= 1 << 8
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .actorDid:
@@ -1147,12 +982,12 @@ public struct ChatBskyModerationSubscribeModEvents {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(279)
                 try d._encodePreformatted("\"actorDid\":", value: self.actorDid)
-                try d._encodePreformatted(",\"convoCreatedAt\":", value: self.convoCreatedAt)
+                try d.encode(field: _NewCodableFields.convoCreatedAt, value: self.convoCreatedAt)
                 try d._encodePreformatted(",\"convoId\":", value: self.convoId)
-                try d._encodePreformatted(",\"createdAt\":", value: self.createdAt)
+                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
                 try d._encodePreformatted(",\"groupMemberCount\":", value: self.groupMemberCount)
                 try d._encodePreformatted(",\"groupName\":", value: self.groupName)
-                try d._encodePreformatted(",\"initialMemberDids\":", value: self.initialMemberDids)
+                try d.encode(field: _NewCodableFields.initialMemberDids, value: self.initialMemberDids)
                 try d._encodePreformatted(",\"ownerDid\":", value: self.ownerDid)
                 try d._encodePreformatted(",\"rev\":", value: self.rev)
                 if !extraFields.isEmpty {
@@ -1421,95 +1256,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_actorDid: DID?
-                var _nc_convoCreatedAt: ATProtocolDate?
-                var _nc_convoId: String?
-                var _nc_createdAt: ATProtocolDate?
-                var _nc_groupMemberCount: Int?
-                var _nc_groupName: String?
-                var _nc_ownerDid: DID?
-                var _nc_requestMembersCount: Int?
-                var _nc_rev: String?
-                var _nc_subjectDid: DID?
-                var _nc_subjectFollowsOwner: Bool?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .actorDid:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_actorDid = try valueDecoder.decode(DID.self)
-                    case .convoCreatedAt:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_convoCreatedAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .convoId:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_convoId = try valueDecoder.decode(String.self)
-                    case .createdAt:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .groupMemberCount:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_groupMemberCount = try valueDecoder.decode(Int.self)
-                    case .groupName:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_groupName = try valueDecoder.decode(String.self)
-                    case .ownerDid:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_ownerDid = try valueDecoder.decode(DID.self)
-                    case .requestMembersCount:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_requestMembersCount = try valueDecoder.decode(Int.self)
-                    case .rev:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_rev = try valueDecoder.decode(String.self)
-                    case .subjectDid:
-                        if (_ncSeen & (1 << 9)) != 0 { return }
-                        _ncSeen |= 1 << 9
-                        _nc_subjectDid = try valueDecoder.decode(DID.self)
-                    case .subjectFollowsOwner:
-                        if (_ncSeen & (1 << 10)) != 0 { return }
-                        _ncSeen |= 1 << 10
-                        _nc_subjectFollowsOwner = try valueDecoder.decode(Bool.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 11)) != 0 { return }
-                            _ncSeen |= 1 << 11
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -1610,7 +1356,20 @@ public struct ChatBskyModerationSubscribeModEvents {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_actorDid: DID?
+                var _nc_convoCreatedAt: ATProtocolDate?
+                var _nc_convoId: String?
+                var _nc_createdAt: ATProtocolDate?
+                var _nc_groupMemberCount: Int?
+                var _nc_groupName: String?
+                var _nc_ownerDid: DID?
+                var _nc_requestMembersCount: Int?
+                var _nc_rev: String?
+                var _nc_subjectDid: DID?
+                var _nc_subjectFollowsOwner: Bool?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -1619,39 +1378,98 @@ public struct ChatBskyModerationSubscribeModEvents {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .actorDid:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_actorDid = try valueDecoder.decode(DID.self)
+                    case .convoCreatedAt:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_convoCreatedAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .convoId:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_convoId = try valueDecoder.decode(String.self)
+                    case .createdAt:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .groupMemberCount:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_groupMemberCount = try valueDecoder.decode(Int.self)
+                    case .groupName:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_groupName = try valueDecoder.decode(String.self)
+                    case .ownerDid:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_ownerDid = try valueDecoder.decode(DID.self)
+                    case .requestMembersCount:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_requestMembersCount = try valueDecoder.decode(Int.self)
+                    case .rev:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
+                        _nc_rev = try valueDecoder.decode(String.self)
+                    case .subjectDid:
+                        if (_ncSeen & (1 << 9)) != 0 { return }
+                        _ncSeen |= 1 << 9
+                        _nc_subjectDid = try valueDecoder.decode(DID.self)
+                    case .subjectFollowsOwner:
+                        if (_ncSeen & (1 << 10)) != 0 { return }
+                        _ncSeen |= 1 << 10
+                        _nc_subjectFollowsOwner = try valueDecoder.decode(Bool.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 11)) != 0 { return }
+                            _ncSeen |= 1 << 11
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_actorDid = _s._nc_actorDid else {
+                guard let _nc_actorDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("actorDid", at: structDecoder.codingPath)
                 }
-                guard let _nc_convoCreatedAt = _s._nc_convoCreatedAt else {
+                guard let _nc_convoCreatedAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("convoCreatedAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_convoId = _s._nc_convoId else {
+                guard let _nc_convoId else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("convoId", at: structDecoder.codingPath)
                 }
-                guard let _nc_createdAt = _s._nc_createdAt else {
+                guard let _nc_createdAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_groupMemberCount = _s._nc_groupMemberCount else {
+                guard let _nc_groupMemberCount else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("groupMemberCount", at: structDecoder.codingPath)
                 }
-                guard let _nc_groupName = _s._nc_groupName else {
+                guard let _nc_groupName else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("groupName", at: structDecoder.codingPath)
                 }
-                guard let _nc_ownerDid = _s._nc_ownerDid else {
+                guard let _nc_ownerDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("ownerDid", at: structDecoder.codingPath)
                 }
-                guard let _nc_requestMembersCount = _s._nc_requestMembersCount else {
+                guard let _nc_requestMembersCount else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("requestMembersCount", at: structDecoder.codingPath)
                 }
-                guard let _nc_rev = _s._nc_rev else {
+                guard let _nc_rev else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("rev", at: structDecoder.codingPath)
                 }
-                guard let _nc_subjectDid = _s._nc_subjectDid else {
+                guard let _nc_subjectDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("subjectDid", at: structDecoder.codingPath)
                 }
-                guard let _nc_subjectFollowsOwner = _s._nc_subjectFollowsOwner else {
+                guard let _nc_subjectFollowsOwner else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("subjectFollowsOwner", at: structDecoder.codingPath)
                 }
                 return Self(
@@ -1666,13 +1484,14 @@ public struct ChatBskyModerationSubscribeModEvents {
                     rev: _nc_rev,
                     subjectDid: _nc_subjectDid,
                     subjectFollowsOwner: _nc_subjectFollowsOwner,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -1692,96 +1511,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 11
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"actorDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_actorDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"convoCreatedAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_convoCreatedAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"convoId\":", into: &_nc_convoId, cursor: &_c) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"createdAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_createdAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"groupMemberCount\":", into: &_nc_groupMemberCount, cursor: &_c) {
-                            _ncSeen |= 1 << 4
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"groupName\":", into: &_nc_groupName, cursor: &_c) {
-                            _ncSeen |= 1 << 5
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"ownerDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 6
-                            _nc_ownerDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"requestMembersCount\":", into: &_nc_requestMembersCount, cursor: &_c) {
-                            _ncSeen |= 1 << 7
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"rev\":", into: &_nc_rev, cursor: &_c) {
-                            _ncSeen |= 1 << 8
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"subjectDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 9
-                            _nc_subjectDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"subjectFollowsOwner\":", into: &_nc_subjectFollowsOwner, cursor: &_c) {
-                            _ncSeen |= 1 << 10
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .actorDid:
@@ -1906,9 +1635,9 @@ public struct ChatBskyModerationSubscribeModEvents {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(342)
                 try d._encodePreformatted("\"actorDid\":", value: self.actorDid)
-                try d._encodePreformatted(",\"convoCreatedAt\":", value: self.convoCreatedAt)
+                try d.encode(field: _NewCodableFields.convoCreatedAt, value: self.convoCreatedAt)
                 try d._encodePreformatted(",\"convoId\":", value: self.convoId)
-                try d._encodePreformatted(",\"createdAt\":", value: self.createdAt)
+                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
                 try d._encodePreformatted(",\"groupMemberCount\":", value: self.groupMemberCount)
                 try d._encodePreformatted(",\"groupName\":", value: self.groupName)
                 try d._encodePreformatted(",\"ownerDid\":", value: self.ownerDid)
@@ -2187,90 +1916,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_actorDid: DID?
-                var _nc_convoCreatedAt: ATProtocolDate?
-                var _nc_convoId: String?
-                var _nc_createdAt: ATProtocolDate?
-                var _nc_groupMemberCount: Int?
-                var _nc_groupName: String?
-                var _nc_joinLinkCode: String?
-                var _nc_ownerDid: DID?
-                var _nc_rev: String?
-                var _nc_subjectFollowsOwner: Bool?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .actorDid:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_actorDid = try valueDecoder.decode(DID.self)
-                    case .convoCreatedAt:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_convoCreatedAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .convoId:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_convoId = try valueDecoder.decode(String.self)
-                    case .createdAt:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .groupMemberCount:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_groupMemberCount = try valueDecoder.decode(Int.self)
-                    case .groupName:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_groupName = try valueDecoder.decode(String.self)
-                    case .joinLinkCode:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_joinLinkCode = try valueDecoder.decode(String.self)
-                    case .ownerDid:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_ownerDid = try valueDecoder.decode(DID.self)
-                    case .rev:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_rev = try valueDecoder.decode(String.self)
-                    case .subjectFollowsOwner:
-                        if (_ncSeen & (1 << 9)) != 0 { return }
-                        _ncSeen |= 1 << 9
-                        _nc_subjectFollowsOwner = try valueDecoder.decode(Bool.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 10)) != 0 { return }
-                            _ncSeen |= 1 << 10
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -2363,7 +2008,19 @@ public struct ChatBskyModerationSubscribeModEvents {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_actorDid: DID?
+                var _nc_convoCreatedAt: ATProtocolDate?
+                var _nc_convoId: String?
+                var _nc_createdAt: ATProtocolDate?
+                var _nc_groupMemberCount: Int?
+                var _nc_groupName: String?
+                var _nc_joinLinkCode: String?
+                var _nc_ownerDid: DID?
+                var _nc_rev: String?
+                var _nc_subjectFollowsOwner: Bool?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -2372,36 +2029,91 @@ public struct ChatBskyModerationSubscribeModEvents {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .actorDid:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_actorDid = try valueDecoder.decode(DID.self)
+                    case .convoCreatedAt:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_convoCreatedAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .convoId:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_convoId = try valueDecoder.decode(String.self)
+                    case .createdAt:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .groupMemberCount:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_groupMemberCount = try valueDecoder.decode(Int.self)
+                    case .groupName:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_groupName = try valueDecoder.decode(String.self)
+                    case .joinLinkCode:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_joinLinkCode = try valueDecoder.decode(String.self)
+                    case .ownerDid:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_ownerDid = try valueDecoder.decode(DID.self)
+                    case .rev:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
+                        _nc_rev = try valueDecoder.decode(String.self)
+                    case .subjectFollowsOwner:
+                        if (_ncSeen & (1 << 9)) != 0 { return }
+                        _ncSeen |= 1 << 9
+                        _nc_subjectFollowsOwner = try valueDecoder.decode(Bool.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 10)) != 0 { return }
+                            _ncSeen |= 1 << 10
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_actorDid = _s._nc_actorDid else {
+                guard let _nc_actorDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("actorDid", at: structDecoder.codingPath)
                 }
-                guard let _nc_convoCreatedAt = _s._nc_convoCreatedAt else {
+                guard let _nc_convoCreatedAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("convoCreatedAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_convoId = _s._nc_convoId else {
+                guard let _nc_convoId else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("convoId", at: structDecoder.codingPath)
                 }
-                guard let _nc_createdAt = _s._nc_createdAt else {
+                guard let _nc_createdAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_groupMemberCount = _s._nc_groupMemberCount else {
+                guard let _nc_groupMemberCount else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("groupMemberCount", at: structDecoder.codingPath)
                 }
-                guard let _nc_groupName = _s._nc_groupName else {
+                guard let _nc_groupName else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("groupName", at: structDecoder.codingPath)
                 }
-                guard let _nc_joinLinkCode = _s._nc_joinLinkCode else {
+                guard let _nc_joinLinkCode else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("joinLinkCode", at: structDecoder.codingPath)
                 }
-                guard let _nc_ownerDid = _s._nc_ownerDid else {
+                guard let _nc_ownerDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("ownerDid", at: structDecoder.codingPath)
                 }
-                guard let _nc_rev = _s._nc_rev else {
+                guard let _nc_rev else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("rev", at: structDecoder.codingPath)
                 }
-                guard let _nc_subjectFollowsOwner = _s._nc_subjectFollowsOwner else {
+                guard let _nc_subjectFollowsOwner else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("subjectFollowsOwner", at: structDecoder.codingPath)
                 }
                 return Self(
@@ -2415,13 +2127,14 @@ public struct ChatBskyModerationSubscribeModEvents {
                     ownerDid: _nc_ownerDid,
                     rev: _nc_rev,
                     subjectFollowsOwner: _nc_subjectFollowsOwner,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -2440,88 +2153,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 10
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"actorDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_actorDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"convoCreatedAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_convoCreatedAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"convoId\":", into: &_nc_convoId, cursor: &_c) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"createdAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_createdAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"groupMemberCount\":", into: &_nc_groupMemberCount, cursor: &_c) {
-                            _ncSeen |= 1 << 4
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"groupName\":", into: &_nc_groupName, cursor: &_c) {
-                            _ncSeen |= 1 << 5
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"joinLinkCode\":", into: &_nc_joinLinkCode, cursor: &_c) {
-                            _ncSeen |= 1 << 6
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"ownerDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 7
-                            _nc_ownerDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"rev\":", into: &_nc_rev, cursor: &_c) {
-                            _ncSeen |= 1 << 8
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"subjectFollowsOwner\":", into: &_nc_subjectFollowsOwner, cursor: &_c) {
-                            _ncSeen |= 1 << 9
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .actorDid:
@@ -2638,9 +2269,9 @@ public struct ChatBskyModerationSubscribeModEvents {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(309)
                 try d._encodePreformatted("\"actorDid\":", value: self.actorDid)
-                try d._encodePreformatted(",\"convoCreatedAt\":", value: self.convoCreatedAt)
+                try d.encode(field: _NewCodableFields.convoCreatedAt, value: self.convoCreatedAt)
                 try d._encodePreformatted(",\"convoId\":", value: self.convoId)
-                try d._encodePreformatted(",\"createdAt\":", value: self.createdAt)
+                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
                 try d._encodePreformatted(",\"groupMemberCount\":", value: self.groupMemberCount)
                 try d._encodePreformatted(",\"groupName\":", value: self.groupName)
                 try d._encodePreformatted(",\"joinLinkCode\":", value: self.joinLinkCode)
@@ -2911,90 +2542,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_actorDid: DID?
-                var _nc_convoCreatedAt: ATProtocolDate?
-                var _nc_convoId: String?
-                var _nc_createdAt: ATProtocolDate?
-                var _nc_groupMemberCount: Int?
-                var _nc_groupName: String?
-                var _nc_joinLinkCode: String?
-                var _nc_ownerDid: DID?
-                var _nc_rev: String?
-                var _nc_subjectFollowsOwner: Bool?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .actorDid:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_actorDid = try valueDecoder.decode(DID.self)
-                    case .convoCreatedAt:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_convoCreatedAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .convoId:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_convoId = try valueDecoder.decode(String.self)
-                    case .createdAt:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .groupMemberCount:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_groupMemberCount = try valueDecoder.decode(Int.self)
-                    case .groupName:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_groupName = try valueDecoder.decode(String.self)
-                    case .joinLinkCode:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_joinLinkCode = try valueDecoder.decode(String.self)
-                    case .ownerDid:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_ownerDid = try valueDecoder.decode(DID.self)
-                    case .rev:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_rev = try valueDecoder.decode(String.self)
-                    case .subjectFollowsOwner:
-                        if (_ncSeen & (1 << 9)) != 0 { return }
-                        _ncSeen |= 1 << 9
-                        _nc_subjectFollowsOwner = try valueDecoder.decode(Bool.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 10)) != 0 { return }
-                            _ncSeen |= 1 << 10
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -3087,7 +2634,19 @@ public struct ChatBskyModerationSubscribeModEvents {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_actorDid: DID?
+                var _nc_convoCreatedAt: ATProtocolDate?
+                var _nc_convoId: String?
+                var _nc_createdAt: ATProtocolDate?
+                var _nc_groupMemberCount: Int?
+                var _nc_groupName: String?
+                var _nc_joinLinkCode: String?
+                var _nc_ownerDid: DID?
+                var _nc_rev: String?
+                var _nc_subjectFollowsOwner: Bool?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -3096,36 +2655,91 @@ public struct ChatBskyModerationSubscribeModEvents {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .actorDid:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_actorDid = try valueDecoder.decode(DID.self)
+                    case .convoCreatedAt:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_convoCreatedAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .convoId:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_convoId = try valueDecoder.decode(String.self)
+                    case .createdAt:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .groupMemberCount:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_groupMemberCount = try valueDecoder.decode(Int.self)
+                    case .groupName:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_groupName = try valueDecoder.decode(String.self)
+                    case .joinLinkCode:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_joinLinkCode = try valueDecoder.decode(String.self)
+                    case .ownerDid:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_ownerDid = try valueDecoder.decode(DID.self)
+                    case .rev:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
+                        _nc_rev = try valueDecoder.decode(String.self)
+                    case .subjectFollowsOwner:
+                        if (_ncSeen & (1 << 9)) != 0 { return }
+                        _ncSeen |= 1 << 9
+                        _nc_subjectFollowsOwner = try valueDecoder.decode(Bool.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 10)) != 0 { return }
+                            _ncSeen |= 1 << 10
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_actorDid = _s._nc_actorDid else {
+                guard let _nc_actorDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("actorDid", at: structDecoder.codingPath)
                 }
-                guard let _nc_convoCreatedAt = _s._nc_convoCreatedAt else {
+                guard let _nc_convoCreatedAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("convoCreatedAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_convoId = _s._nc_convoId else {
+                guard let _nc_convoId else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("convoId", at: structDecoder.codingPath)
                 }
-                guard let _nc_createdAt = _s._nc_createdAt else {
+                guard let _nc_createdAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_groupMemberCount = _s._nc_groupMemberCount else {
+                guard let _nc_groupMemberCount else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("groupMemberCount", at: structDecoder.codingPath)
                 }
-                guard let _nc_groupName = _s._nc_groupName else {
+                guard let _nc_groupName else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("groupName", at: structDecoder.codingPath)
                 }
-                guard let _nc_joinLinkCode = _s._nc_joinLinkCode else {
+                guard let _nc_joinLinkCode else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("joinLinkCode", at: structDecoder.codingPath)
                 }
-                guard let _nc_ownerDid = _s._nc_ownerDid else {
+                guard let _nc_ownerDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("ownerDid", at: structDecoder.codingPath)
                 }
-                guard let _nc_rev = _s._nc_rev else {
+                guard let _nc_rev else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("rev", at: structDecoder.codingPath)
                 }
-                guard let _nc_subjectFollowsOwner = _s._nc_subjectFollowsOwner else {
+                guard let _nc_subjectFollowsOwner else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("subjectFollowsOwner", at: structDecoder.codingPath)
                 }
                 return Self(
@@ -3139,13 +2753,14 @@ public struct ChatBskyModerationSubscribeModEvents {
                     ownerDid: _nc_ownerDid,
                     rev: _nc_rev,
                     subjectFollowsOwner: _nc_subjectFollowsOwner,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -3164,88 +2779,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 10
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"actorDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_actorDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"convoCreatedAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_convoCreatedAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"convoId\":", into: &_nc_convoId, cursor: &_c) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"createdAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_createdAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"groupMemberCount\":", into: &_nc_groupMemberCount, cursor: &_c) {
-                            _ncSeen |= 1 << 4
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"groupName\":", into: &_nc_groupName, cursor: &_c) {
-                            _ncSeen |= 1 << 5
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"joinLinkCode\":", into: &_nc_joinLinkCode, cursor: &_c) {
-                            _ncSeen |= 1 << 6
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"ownerDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 7
-                            _nc_ownerDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"rev\":", into: &_nc_rev, cursor: &_c) {
-                            _ncSeen |= 1 << 8
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"subjectFollowsOwner\":", into: &_nc_subjectFollowsOwner, cursor: &_c) {
-                            _ncSeen |= 1 << 9
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .actorDid:
@@ -3362,9 +2895,9 @@ public struct ChatBskyModerationSubscribeModEvents {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(309)
                 try d._encodePreformatted("\"actorDid\":", value: self.actorDid)
-                try d._encodePreformatted(",\"convoCreatedAt\":", value: self.convoCreatedAt)
+                try d.encode(field: _NewCodableFields.convoCreatedAt, value: self.convoCreatedAt)
                 try d._encodePreformatted(",\"convoId\":", value: self.convoId)
-                try d._encodePreformatted(",\"createdAt\":", value: self.createdAt)
+                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
                 try d._encodePreformatted(",\"groupMemberCount\":", value: self.groupMemberCount)
                 try d._encodePreformatted(",\"groupName\":", value: self.groupName)
                 try d._encodePreformatted(",\"joinLinkCode\":", value: self.joinLinkCode)
@@ -3626,85 +3159,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_actorDid: DID?
-                var _nc_convoCreatedAt: ATProtocolDate?
-                var _nc_convoId: String?
-                var _nc_createdAt: ATProtocolDate?
-                var _nc_groupMemberCount: Int?
-                var _nc_groupName: String?
-                var _nc_ownerDid: DID?
-                var _nc_rev: String?
-                var _nc_subjectDid: DID?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .actorDid:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_actorDid = try valueDecoder.decode(DID.self)
-                    case .convoCreatedAt:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_convoCreatedAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .convoId:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_convoId = try valueDecoder.decode(String.self)
-                    case .createdAt:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .groupMemberCount:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_groupMemberCount = try valueDecoder.decode(Int.self)
-                    case .groupName:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_groupName = try valueDecoder.decode(String.self)
-                    case .ownerDid:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_ownerDid = try valueDecoder.decode(DID.self)
-                    case .rev:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_rev = try valueDecoder.decode(String.self)
-                    case .subjectDid:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_subjectDid = try valueDecoder.decode(DID.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 9)) != 0 { return }
-                            _ncSeen |= 1 << 9
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -3792,7 +3246,18 @@ public struct ChatBskyModerationSubscribeModEvents {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_actorDid: DID?
+                var _nc_convoCreatedAt: ATProtocolDate?
+                var _nc_convoId: String?
+                var _nc_createdAt: ATProtocolDate?
+                var _nc_groupMemberCount: Int?
+                var _nc_groupName: String?
+                var _nc_ownerDid: DID?
+                var _nc_rev: String?
+                var _nc_subjectDid: DID?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -3801,33 +3266,84 @@ public struct ChatBskyModerationSubscribeModEvents {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .actorDid:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_actorDid = try valueDecoder.decode(DID.self)
+                    case .convoCreatedAt:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_convoCreatedAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .convoId:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_convoId = try valueDecoder.decode(String.self)
+                    case .createdAt:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .groupMemberCount:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_groupMemberCount = try valueDecoder.decode(Int.self)
+                    case .groupName:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_groupName = try valueDecoder.decode(String.self)
+                    case .ownerDid:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_ownerDid = try valueDecoder.decode(DID.self)
+                    case .rev:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_rev = try valueDecoder.decode(String.self)
+                    case .subjectDid:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
+                        _nc_subjectDid = try valueDecoder.decode(DID.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 9)) != 0 { return }
+                            _ncSeen |= 1 << 9
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_actorDid = _s._nc_actorDid else {
+                guard let _nc_actorDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("actorDid", at: structDecoder.codingPath)
                 }
-                guard let _nc_convoCreatedAt = _s._nc_convoCreatedAt else {
+                guard let _nc_convoCreatedAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("convoCreatedAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_convoId = _s._nc_convoId else {
+                guard let _nc_convoId else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("convoId", at: structDecoder.codingPath)
                 }
-                guard let _nc_createdAt = _s._nc_createdAt else {
+                guard let _nc_createdAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_groupMemberCount = _s._nc_groupMemberCount else {
+                guard let _nc_groupMemberCount else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("groupMemberCount", at: structDecoder.codingPath)
                 }
-                guard let _nc_groupName = _s._nc_groupName else {
+                guard let _nc_groupName else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("groupName", at: structDecoder.codingPath)
                 }
-                guard let _nc_ownerDid = _s._nc_ownerDid else {
+                guard let _nc_ownerDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("ownerDid", at: structDecoder.codingPath)
                 }
-                guard let _nc_rev = _s._nc_rev else {
+                guard let _nc_rev else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("rev", at: structDecoder.codingPath)
                 }
-                guard let _nc_subjectDid = _s._nc_subjectDid else {
+                guard let _nc_subjectDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("subjectDid", at: structDecoder.codingPath)
                 }
                 return Self(
@@ -3840,13 +3356,14 @@ public struct ChatBskyModerationSubscribeModEvents {
                     ownerDid: _nc_ownerDid,
                     rev: _nc_rev,
                     subjectDid: _nc_subjectDid,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -3864,84 +3381,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 9
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"actorDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_actorDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"convoCreatedAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_convoCreatedAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"convoId\":", into: &_nc_convoId, cursor: &_c) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"createdAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_createdAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"groupMemberCount\":", into: &_nc_groupMemberCount, cursor: &_c) {
-                            _ncSeen |= 1 << 4
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"groupName\":", into: &_nc_groupName, cursor: &_c) {
-                            _ncSeen |= 1 << 5
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"ownerDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 6
-                            _nc_ownerDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"rev\":", into: &_nc_rev, cursor: &_c) {
-                            _ncSeen |= 1 << 7
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"subjectDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 8
-                            _nc_subjectDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .actorDid:
@@ -4050,9 +3489,9 @@ public struct ChatBskyModerationSubscribeModEvents {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(272)
                 try d._encodePreformatted("\"actorDid\":", value: self.actorDid)
-                try d._encodePreformatted(",\"convoCreatedAt\":", value: self.convoCreatedAt)
+                try d.encode(field: _NewCodableFields.convoCreatedAt, value: self.convoCreatedAt)
                 try d._encodePreformatted(",\"convoId\":", value: self.convoId)
-                try d._encodePreformatted(",\"createdAt\":", value: self.createdAt)
+                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
                 try d._encodePreformatted(",\"groupMemberCount\":", value: self.groupMemberCount)
                 try d._encodePreformatted(",\"groupName\":", value: self.groupName)
                 try d._encodePreformatted(",\"ownerDid\":", value: self.ownerDid)
@@ -4306,85 +3745,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_actorDid: DID?
-                var _nc_convoCreatedAt: ATProtocolDate?
-                var _nc_convoId: String?
-                var _nc_createdAt: ATProtocolDate?
-                var _nc_groupMemberCount: Int?
-                var _nc_groupName: String?
-                var _nc_ownerDid: DID?
-                var _nc_rev: String?
-                var _nc_subjectDid: DID?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .actorDid:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_actorDid = try valueDecoder.decode(DID.self)
-                    case .convoCreatedAt:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_convoCreatedAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .convoId:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_convoId = try valueDecoder.decode(String.self)
-                    case .createdAt:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .groupMemberCount:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_groupMemberCount = try valueDecoder.decode(Int.self)
-                    case .groupName:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_groupName = try valueDecoder.decode(String.self)
-                    case .ownerDid:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_ownerDid = try valueDecoder.decode(DID.self)
-                    case .rev:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_rev = try valueDecoder.decode(String.self)
-                    case .subjectDid:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_subjectDid = try valueDecoder.decode(DID.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 9)) != 0 { return }
-                            _ncSeen |= 1 << 9
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -4472,7 +3832,18 @@ public struct ChatBskyModerationSubscribeModEvents {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_actorDid: DID?
+                var _nc_convoCreatedAt: ATProtocolDate?
+                var _nc_convoId: String?
+                var _nc_createdAt: ATProtocolDate?
+                var _nc_groupMemberCount: Int?
+                var _nc_groupName: String?
+                var _nc_ownerDid: DID?
+                var _nc_rev: String?
+                var _nc_subjectDid: DID?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -4481,33 +3852,84 @@ public struct ChatBskyModerationSubscribeModEvents {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .actorDid:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_actorDid = try valueDecoder.decode(DID.self)
+                    case .convoCreatedAt:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_convoCreatedAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .convoId:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_convoId = try valueDecoder.decode(String.self)
+                    case .createdAt:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .groupMemberCount:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_groupMemberCount = try valueDecoder.decode(Int.self)
+                    case .groupName:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_groupName = try valueDecoder.decode(String.self)
+                    case .ownerDid:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_ownerDid = try valueDecoder.decode(DID.self)
+                    case .rev:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_rev = try valueDecoder.decode(String.self)
+                    case .subjectDid:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
+                        _nc_subjectDid = try valueDecoder.decode(DID.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 9)) != 0 { return }
+                            _ncSeen |= 1 << 9
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_actorDid = _s._nc_actorDid else {
+                guard let _nc_actorDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("actorDid", at: structDecoder.codingPath)
                 }
-                guard let _nc_convoCreatedAt = _s._nc_convoCreatedAt else {
+                guard let _nc_convoCreatedAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("convoCreatedAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_convoId = _s._nc_convoId else {
+                guard let _nc_convoId else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("convoId", at: structDecoder.codingPath)
                 }
-                guard let _nc_createdAt = _s._nc_createdAt else {
+                guard let _nc_createdAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_groupMemberCount = _s._nc_groupMemberCount else {
+                guard let _nc_groupMemberCount else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("groupMemberCount", at: structDecoder.codingPath)
                 }
-                guard let _nc_groupName = _s._nc_groupName else {
+                guard let _nc_groupName else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("groupName", at: structDecoder.codingPath)
                 }
-                guard let _nc_ownerDid = _s._nc_ownerDid else {
+                guard let _nc_ownerDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("ownerDid", at: structDecoder.codingPath)
                 }
-                guard let _nc_rev = _s._nc_rev else {
+                guard let _nc_rev else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("rev", at: structDecoder.codingPath)
                 }
-                guard let _nc_subjectDid = _s._nc_subjectDid else {
+                guard let _nc_subjectDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("subjectDid", at: structDecoder.codingPath)
                 }
                 return Self(
@@ -4520,13 +3942,14 @@ public struct ChatBskyModerationSubscribeModEvents {
                     ownerDid: _nc_ownerDid,
                     rev: _nc_rev,
                     subjectDid: _nc_subjectDid,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -4544,84 +3967,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 9
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"actorDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_actorDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"convoCreatedAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_convoCreatedAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"convoId\":", into: &_nc_convoId, cursor: &_c) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"createdAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_createdAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"groupMemberCount\":", into: &_nc_groupMemberCount, cursor: &_c) {
-                            _ncSeen |= 1 << 4
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"groupName\":", into: &_nc_groupName, cursor: &_c) {
-                            _ncSeen |= 1 << 5
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"ownerDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 6
-                            _nc_ownerDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"rev\":", into: &_nc_rev, cursor: &_c) {
-                            _ncSeen |= 1 << 7
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"subjectDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 8
-                            _nc_subjectDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .actorDid:
@@ -4730,9 +4075,9 @@ public struct ChatBskyModerationSubscribeModEvents {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(272)
                 try d._encodePreformatted("\"actorDid\":", value: self.actorDid)
-                try d._encodePreformatted(",\"convoCreatedAt\":", value: self.convoCreatedAt)
+                try d.encode(field: _NewCodableFields.convoCreatedAt, value: self.convoCreatedAt)
                 try d._encodePreformatted(",\"convoId\":", value: self.convoId)
-                try d._encodePreformatted(",\"createdAt\":", value: self.createdAt)
+                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
                 try d._encodePreformatted(",\"groupMemberCount\":", value: self.groupMemberCount)
                 try d._encodePreformatted(",\"groupName\":", value: self.groupName)
                 try d._encodePreformatted(",\"ownerDid\":", value: self.ownerDid)
@@ -5015,86 +4360,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_actorDid: DID?
-                var _nc_convoCreatedAt: ATProtocolDate?
-                var _nc_convoId: String?
-                var _nc_createdAt: ATProtocolDate?
-                var _nc_groupMemberCount: Int?
-                var _nc_groupName: String?
-                var _nc_method: String?
-                var _nc_ownerDid: DID?
-                var _nc_rev: String?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .actorDid:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_actorDid = try valueDecoder.decode(DID.self)
-                    case .convoCreatedAt:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_convoCreatedAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .convoId:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_convoId = try valueDecoder.decode(String.self)
-                    case .createdAt:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .groupMemberCount:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_groupMemberCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "groupMemberCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .groupName:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_groupName = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "groupName", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .method:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_method = try valueDecoder.decode(String.self)
-                    case .ownerDid:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_ownerDid = try _LexiconNewCodableHelpers.decodeOptionalLenient(DID.self, name: "ownerDid", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .rev:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_rev = try valueDecoder.decode(String.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 9)) != 0 { return }
-                            _ncSeen |= 1 << 9
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -5183,7 +4448,18 @@ public struct ChatBskyModerationSubscribeModEvents {
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_actorDid: DID?
+                var _nc_convoCreatedAt: ATProtocolDate?
+                var _nc_convoId: String?
+                var _nc_createdAt: ATProtocolDate?
+                var _nc_groupMemberCount: Int?
+                var _nc_groupName: String?
+                var _nc_method: String?
+                var _nc_ownerDid: DID?
+                var _nc_rev: String?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -5192,24 +4468,75 @@ public struct ChatBskyModerationSubscribeModEvents {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
+                    switch _field {
+                    case .actorDid:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_actorDid = try valueDecoder.decode(DID.self)
+                    case .convoCreatedAt:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_convoCreatedAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .convoId:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_convoId = try valueDecoder.decode(String.self)
+                    case .createdAt:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .groupMemberCount:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_groupMemberCount = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "groupMemberCount", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .groupName:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_groupName = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "groupName", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .method:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_method = try valueDecoder.decode(String.self)
+                    case .ownerDid:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_ownerDid = try _LexiconNewCodableHelpers.decodeOptionalLenient(DID.self, name: "ownerDid", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .rev:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
+                        _nc_rev = try valueDecoder.decode(String.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 9)) != 0 { return }
+                            _ncSeen |= 1 << 9
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_actorDid = _s._nc_actorDid else {
+                guard let _nc_actorDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("actorDid", at: structDecoder.codingPath)
                 }
-                guard let _nc_convoCreatedAt = _s._nc_convoCreatedAt else {
+                guard let _nc_convoCreatedAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("convoCreatedAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_convoId = _s._nc_convoId else {
+                guard let _nc_convoId else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("convoId", at: structDecoder.codingPath)
                 }
-                guard let _nc_createdAt = _s._nc_createdAt else {
+                guard let _nc_createdAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_method = _s._nc_method else {
+                guard let _nc_method else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("method", at: structDecoder.codingPath)
                 }
-                guard let _nc_rev = _s._nc_rev else {
+                guard let _nc_rev else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("rev", at: structDecoder.codingPath)
                 }
                 return Self(
@@ -5217,18 +4544,19 @@ public struct ChatBskyModerationSubscribeModEvents {
                     convoCreatedAt: _nc_convoCreatedAt,
                     convoId: _nc_convoId,
                     createdAt: _nc_createdAt,
-                    groupMemberCount: _s._nc_groupMemberCount,
-                    groupName: _s._nc_groupName,
+                    groupMemberCount: _nc_groupMemberCount,
+                    groupName: _nc_groupName,
                     method: _nc_method,
-                    ownerDid: _s._nc_ownerDid,
+                    ownerDid: _nc_ownerDid,
                     rev: _nc_rev,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -5247,74 +4575,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 9
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"actorDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_actorDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"convoCreatedAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_convoCreatedAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"convoId\":", into: &_nc_convoId, cursor: &_c) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"createdAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_createdAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"groupMemberCount\":", Int.self, name: "groupMemberCount", into: &_nc_groupMemberCount, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 4
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"groupName\":", String.self, name: "groupName", into: &_nc_groupName, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 5
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _d._trySpecField("\"method\":", into: &_nc_method, cursor: &_c) {
-                            _ncSeen |= 1 << 6
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"ownerDid\":", DID.self, name: "ownerDid", into: &_nc_ownerDid, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 7
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _d._trySpecField("\"rev\":", into: &_nc_rev, cursor: &_c) {
-                            _ncSeen |= 1 << 8
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .actorDid:
@@ -5423,9 +4683,9 @@ public struct ChatBskyModerationSubscribeModEvents {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(268)
                 try d._encodePreformatted("\"actorDid\":", value: self.actorDid)
-                try d._encodePreformatted(",\"convoCreatedAt\":", value: self.convoCreatedAt)
+                try d.encode(field: _NewCodableFields.convoCreatedAt, value: self.convoCreatedAt)
                 try d._encodePreformatted(",\"convoId\":", value: self.convoId)
-                try d._encodePreformatted(",\"createdAt\":", value: self.createdAt)
+                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
                 if let value = self.groupMemberCount {
                     try d._encodePreformatted(",\"groupMemberCount\":", value: value)
                 }
@@ -5730,90 +4990,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_actorDid: DID?
-                var _nc_convoCreatedAt: ATProtocolDate?
-                var _nc_convoId: String?
-                var _nc_createdAt: ATProtocolDate?
-                var _nc_groupMemberCount: Int?
-                var _nc_groupName: String?
-                var _nc_leaveMethod: String?
-                var _nc_ownerDid: DID?
-                var _nc_rev: String?
-                var _nc_subjectDid: DID?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .actorDid:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_actorDid = try valueDecoder.decode(DID.self)
-                    case .convoCreatedAt:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_convoCreatedAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .convoId:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_convoId = try valueDecoder.decode(String.self)
-                    case .createdAt:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .groupMemberCount:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_groupMemberCount = try valueDecoder.decode(Int.self)
-                    case .groupName:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_groupName = try valueDecoder.decode(String.self)
-                    case .leaveMethod:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_leaveMethod = try valueDecoder.decode(String.self)
-                    case .ownerDid:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_ownerDid = try valueDecoder.decode(DID.self)
-                    case .rev:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_rev = try valueDecoder.decode(String.self)
-                    case .subjectDid:
-                        if (_ncSeen & (1 << 9)) != 0 { return }
-                        _ncSeen |= 1 << 9
-                        _nc_subjectDid = try valueDecoder.decode(DID.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 10)) != 0 { return }
-                            _ncSeen |= 1 << 10
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -5906,7 +5082,19 @@ public struct ChatBskyModerationSubscribeModEvents {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_actorDid: DID?
+                var _nc_convoCreatedAt: ATProtocolDate?
+                var _nc_convoId: String?
+                var _nc_createdAt: ATProtocolDate?
+                var _nc_groupMemberCount: Int?
+                var _nc_groupName: String?
+                var _nc_leaveMethod: String?
+                var _nc_ownerDid: DID?
+                var _nc_rev: String?
+                var _nc_subjectDid: DID?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -5915,36 +5103,91 @@ public struct ChatBskyModerationSubscribeModEvents {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .actorDid:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_actorDid = try valueDecoder.decode(DID.self)
+                    case .convoCreatedAt:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_convoCreatedAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .convoId:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_convoId = try valueDecoder.decode(String.self)
+                    case .createdAt:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .groupMemberCount:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_groupMemberCount = try valueDecoder.decode(Int.self)
+                    case .groupName:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_groupName = try valueDecoder.decode(String.self)
+                    case .leaveMethod:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_leaveMethod = try valueDecoder.decode(String.self)
+                    case .ownerDid:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_ownerDid = try valueDecoder.decode(DID.self)
+                    case .rev:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
+                        _nc_rev = try valueDecoder.decode(String.self)
+                    case .subjectDid:
+                        if (_ncSeen & (1 << 9)) != 0 { return }
+                        _ncSeen |= 1 << 9
+                        _nc_subjectDid = try valueDecoder.decode(DID.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 10)) != 0 { return }
+                            _ncSeen |= 1 << 10
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_actorDid = _s._nc_actorDid else {
+                guard let _nc_actorDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("actorDid", at: structDecoder.codingPath)
                 }
-                guard let _nc_convoCreatedAt = _s._nc_convoCreatedAt else {
+                guard let _nc_convoCreatedAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("convoCreatedAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_convoId = _s._nc_convoId else {
+                guard let _nc_convoId else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("convoId", at: structDecoder.codingPath)
                 }
-                guard let _nc_createdAt = _s._nc_createdAt else {
+                guard let _nc_createdAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_groupMemberCount = _s._nc_groupMemberCount else {
+                guard let _nc_groupMemberCount else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("groupMemberCount", at: structDecoder.codingPath)
                 }
-                guard let _nc_groupName = _s._nc_groupName else {
+                guard let _nc_groupName else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("groupName", at: structDecoder.codingPath)
                 }
-                guard let _nc_leaveMethod = _s._nc_leaveMethod else {
+                guard let _nc_leaveMethod else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("leaveMethod", at: structDecoder.codingPath)
                 }
-                guard let _nc_ownerDid = _s._nc_ownerDid else {
+                guard let _nc_ownerDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("ownerDid", at: structDecoder.codingPath)
                 }
-                guard let _nc_rev = _s._nc_rev else {
+                guard let _nc_rev else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("rev", at: structDecoder.codingPath)
                 }
-                guard let _nc_subjectDid = _s._nc_subjectDid else {
+                guard let _nc_subjectDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("subjectDid", at: structDecoder.codingPath)
                 }
                 return Self(
@@ -5958,13 +5201,14 @@ public struct ChatBskyModerationSubscribeModEvents {
                     ownerDid: _nc_ownerDid,
                     rev: _nc_rev,
                     subjectDid: _nc_subjectDid,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -5983,90 +5227,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 10
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"actorDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_actorDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"convoCreatedAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_convoCreatedAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"convoId\":", into: &_nc_convoId, cursor: &_c) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"createdAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_createdAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"groupMemberCount\":", into: &_nc_groupMemberCount, cursor: &_c) {
-                            _ncSeen |= 1 << 4
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"groupName\":", into: &_nc_groupName, cursor: &_c) {
-                            _ncSeen |= 1 << 5
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"leaveMethod\":", into: &_nc_leaveMethod, cursor: &_c) {
-                            _ncSeen |= 1 << 6
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"ownerDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 7
-                            _nc_ownerDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"rev\":", into: &_nc_rev, cursor: &_c) {
-                            _ncSeen |= 1 << 8
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"subjectDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 9
-                            _nc_subjectDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .actorDid:
@@ -6183,9 +5343,9 @@ public struct ChatBskyModerationSubscribeModEvents {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(299)
                 try d._encodePreformatted("\"actorDid\":", value: self.actorDid)
-                try d._encodePreformatted(",\"convoCreatedAt\":", value: self.convoCreatedAt)
+                try d.encode(field: _NewCodableFields.convoCreatedAt, value: self.convoCreatedAt)
                 try d._encodePreformatted(",\"convoId\":", value: self.convoId)
-                try d._encodePreformatted(",\"createdAt\":", value: self.createdAt)
+                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
                 try d._encodePreformatted(",\"groupMemberCount\":", value: self.groupMemberCount)
                 try d._encodePreformatted(",\"groupName\":", value: self.groupName)
                 try d._encodePreformatted(",\"leaveMethod\":", value: self.leaveMethod)
@@ -6557,116 +5717,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_actorDid: DID?
-                var _nc_convoCreatedAt: ATProtocolDate?
-                var _nc_convoId: String?
-                var _nc_createdAt: ATProtocolDate?
-                var _nc_groupMemberCount: Int?
-                var _nc_groupName: String?
-                var _nc_joinLinkCode: String?
-                var _nc_joinLinkFollowersOnly: Bool?
-                var _nc_joinLinkRequiresApproval: Bool?
-                var _nc_lockReason: String?
-                var _nc_newName: String?
-                var _nc_oldName: String?
-                var _nc_ownerDid: DID?
-                var _nc_rev: String?
-                var _nc_updateType: String?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .actorDid:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_actorDid = try valueDecoder.decode(DID.self)
-                    case .convoCreatedAt:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_convoCreatedAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .convoId:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_convoId = try valueDecoder.decode(String.self)
-                    case .createdAt:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .groupMemberCount:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_groupMemberCount = try valueDecoder.decode(Int.self)
-                    case .groupName:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_groupName = try valueDecoder.decode(String.self)
-                    case .joinLinkCode:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_joinLinkCode = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "joinLinkCode", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .joinLinkFollowersOnly:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_joinLinkFollowersOnly = try _LexiconNewCodableHelpers.decodeOptionalLenient(Bool.self, name: "joinLinkFollowersOnly", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .joinLinkRequiresApproval:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_joinLinkRequiresApproval = try _LexiconNewCodableHelpers.decodeOptionalLenient(Bool.self, name: "joinLinkRequiresApproval", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .lockReason:
-                        if (_ncSeen & (1 << 9)) != 0 { return }
-                        _ncSeen |= 1 << 9
-                        _nc_lockReason = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "lockReason", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .newName:
-                        if (_ncSeen & (1 << 10)) != 0 { return }
-                        _ncSeen |= 1 << 10
-                        _nc_newName = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "newName", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .oldName:
-                        if (_ncSeen & (1 << 11)) != 0 { return }
-                        _ncSeen |= 1 << 11
-                        _nc_oldName = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "oldName", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .ownerDid:
-                        if (_ncSeen & (1 << 12)) != 0 { return }
-                        _ncSeen |= 1 << 12
-                        _nc_ownerDid = try valueDecoder.decode(DID.self)
-                    case .rev:
-                        if (_ncSeen & (1 << 13)) != 0 { return }
-                        _ncSeen |= 1 << 13
-                        _nc_rev = try valueDecoder.decode(String.self)
-                    case .updateType:
-                        if (_ncSeen & (1 << 14)) != 0 { return }
-                        _ncSeen |= 1 << 14
-                        _nc_updateType = try valueDecoder.decode(String.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 15)) != 0 { return }
-                            _ncSeen |= 1 << 15
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -6787,7 +5837,24 @@ public struct ChatBskyModerationSubscribeModEvents {
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_actorDid: DID?
+                var _nc_convoCreatedAt: ATProtocolDate?
+                var _nc_convoId: String?
+                var _nc_createdAt: ATProtocolDate?
+                var _nc_groupMemberCount: Int?
+                var _nc_groupName: String?
+                var _nc_joinLinkCode: String?
+                var _nc_joinLinkFollowersOnly: Bool?
+                var _nc_joinLinkRequiresApproval: Bool?
+                var _nc_lockReason: String?
+                var _nc_newName: String?
+                var _nc_oldName: String?
+                var _nc_ownerDid: DID?
+                var _nc_rev: String?
+                var _nc_updateType: String?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -6796,33 +5863,108 @@ public struct ChatBskyModerationSubscribeModEvents {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
+                    switch _field {
+                    case .actorDid:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_actorDid = try valueDecoder.decode(DID.self)
+                    case .convoCreatedAt:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_convoCreatedAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .convoId:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_convoId = try valueDecoder.decode(String.self)
+                    case .createdAt:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .groupMemberCount:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_groupMemberCount = try valueDecoder.decode(Int.self)
+                    case .groupName:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_groupName = try valueDecoder.decode(String.self)
+                    case .joinLinkCode:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_joinLinkCode = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "joinLinkCode", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .joinLinkFollowersOnly:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_joinLinkFollowersOnly = try _LexiconNewCodableHelpers.decodeOptionalLenient(Bool.self, name: "joinLinkFollowersOnly", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .joinLinkRequiresApproval:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
+                        _nc_joinLinkRequiresApproval = try _LexiconNewCodableHelpers.decodeOptionalLenient(Bool.self, name: "joinLinkRequiresApproval", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .lockReason:
+                        if (_ncSeen & (1 << 9)) != 0 { return }
+                        _ncSeen |= 1 << 9
+                        _nc_lockReason = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "lockReason", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .newName:
+                        if (_ncSeen & (1 << 10)) != 0 { return }
+                        _ncSeen |= 1 << 10
+                        _nc_newName = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "newName", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .oldName:
+                        if (_ncSeen & (1 << 11)) != 0 { return }
+                        _ncSeen |= 1 << 11
+                        _nc_oldName = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "oldName", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .ownerDid:
+                        if (_ncSeen & (1 << 12)) != 0 { return }
+                        _ncSeen |= 1 << 12
+                        _nc_ownerDid = try valueDecoder.decode(DID.self)
+                    case .rev:
+                        if (_ncSeen & (1 << 13)) != 0 { return }
+                        _ncSeen |= 1 << 13
+                        _nc_rev = try valueDecoder.decode(String.self)
+                    case .updateType:
+                        if (_ncSeen & (1 << 14)) != 0 { return }
+                        _ncSeen |= 1 << 14
+                        _nc_updateType = try valueDecoder.decode(String.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 15)) != 0 { return }
+                            _ncSeen |= 1 << 15
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_actorDid = _s._nc_actorDid else {
+                guard let _nc_actorDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("actorDid", at: structDecoder.codingPath)
                 }
-                guard let _nc_convoCreatedAt = _s._nc_convoCreatedAt else {
+                guard let _nc_convoCreatedAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("convoCreatedAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_convoId = _s._nc_convoId else {
+                guard let _nc_convoId else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("convoId", at: structDecoder.codingPath)
                 }
-                guard let _nc_createdAt = _s._nc_createdAt else {
+                guard let _nc_createdAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_groupMemberCount = _s._nc_groupMemberCount else {
+                guard let _nc_groupMemberCount else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("groupMemberCount", at: structDecoder.codingPath)
                 }
-                guard let _nc_groupName = _s._nc_groupName else {
+                guard let _nc_groupName else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("groupName", at: structDecoder.codingPath)
                 }
-                guard let _nc_ownerDid = _s._nc_ownerDid else {
+                guard let _nc_ownerDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("ownerDid", at: structDecoder.codingPath)
                 }
-                guard let _nc_rev = _s._nc_rev else {
+                guard let _nc_rev else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("rev", at: structDecoder.codingPath)
                 }
-                guard let _nc_updateType = _s._nc_updateType else {
+                guard let _nc_updateType else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("updateType", at: structDecoder.codingPath)
                 }
                 return Self(
@@ -6832,22 +5974,23 @@ public struct ChatBskyModerationSubscribeModEvents {
                     createdAt: _nc_createdAt,
                     groupMemberCount: _nc_groupMemberCount,
                     groupName: _nc_groupName,
-                    joinLinkCode: _s._nc_joinLinkCode,
-                    joinLinkFollowersOnly: _s._nc_joinLinkFollowersOnly,
-                    joinLinkRequiresApproval: _s._nc_joinLinkRequiresApproval,
-                    lockReason: _s._nc_lockReason,
-                    newName: _s._nc_newName,
-                    oldName: _s._nc_oldName,
+                    joinLinkCode: _nc_joinLinkCode,
+                    joinLinkFollowersOnly: _nc_joinLinkFollowersOnly,
+                    joinLinkRequiresApproval: _nc_joinLinkRequiresApproval,
+                    lockReason: _nc_lockReason,
+                    newName: _nc_newName,
+                    oldName: _nc_oldName,
                     ownerDid: _nc_ownerDid,
                     rev: _nc_rev,
                     updateType: _nc_updateType,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -6872,106 +6015,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 15
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"actorDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_actorDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"convoCreatedAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_convoCreatedAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"convoId\":", into: &_nc_convoId, cursor: &_c) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"createdAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_createdAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"groupMemberCount\":", into: &_nc_groupMemberCount, cursor: &_c) {
-                            _ncSeen |= 1 << 4
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"groupName\":", into: &_nc_groupName, cursor: &_c) {
-                            _ncSeen |= 1 << 5
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"joinLinkCode\":", String.self, name: "joinLinkCode", into: &_nc_joinLinkCode, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 6
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"joinLinkFollowersOnly\":", Bool.self, name: "joinLinkFollowersOnly", into: &_nc_joinLinkFollowersOnly, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 7
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"joinLinkRequiresApproval\":", Bool.self, name: "joinLinkRequiresApproval", into: &_nc_joinLinkRequiresApproval, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 8
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"lockReason\":", String.self, name: "lockReason", into: &_nc_lockReason, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 9
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"newName\":", String.self, name: "newName", into: &_nc_newName, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 10
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"oldName\":", String.self, name: "oldName", into: &_nc_oldName, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 11
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"ownerDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 12
-                            _nc_ownerDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"rev\":", into: &_nc_rev, cursor: &_c) {
-                            _ncSeen |= 1 << 13
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"updateType\":", into: &_nc_updateType, cursor: &_c) {
-                            _ncSeen |= 1 << 14
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .actorDid:
@@ -7128,9 +6171,9 @@ public struct ChatBskyModerationSubscribeModEvents {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(449)
                 try d._encodePreformatted("\"actorDid\":", value: self.actorDid)
-                try d._encodePreformatted(",\"convoCreatedAt\":", value: self.convoCreatedAt)
+                try d.encode(field: _NewCodableFields.convoCreatedAt, value: self.convoCreatedAt)
                 try d._encodePreformatted(",\"convoId\":", value: self.convoId)
-                try d._encodePreformatted(",\"createdAt\":", value: self.createdAt)
+                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
                 try d._encodePreformatted(",\"groupMemberCount\":", value: self.groupMemberCount)
                 try d._encodePreformatted(",\"groupName\":", value: self.groupName)
                 if let value = self.joinLinkCode {
@@ -7461,60 +6504,6 @@ public struct ChatBskyModerationSubscribeModEvents {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_actorDid: DID?
-                var _nc_createdAt: ATProtocolDate?
-                var _nc_endpoint: String?
-                var _nc_rev: String?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .actorDid:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_actorDid = try valueDecoder.decode(DID.self)
-                    case .createdAt:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .endpoint:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_endpoint = try valueDecoder.decode(String.self)
-                    case .rev:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_rev = try valueDecoder.decode(String.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 4)) != 0 { return }
-                            _ncSeen |= 1 << 4
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -7574,7 +6563,13 @@ public struct ChatBskyModerationSubscribeModEvents {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_actorDid: DID?
+                var _nc_createdAt: ATProtocolDate?
+                var _nc_endpoint: String?
+                var _nc_rev: String?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -7583,18 +6578,49 @@ public struct ChatBskyModerationSubscribeModEvents {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .actorDid:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_actorDid = try valueDecoder.decode(DID.self)
+                    case .createdAt:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
+                    case .endpoint:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_endpoint = try valueDecoder.decode(String.self)
+                    case .rev:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_rev = try valueDecoder.decode(String.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 4)) != 0 { return }
+                            _ncSeen |= 1 << 4
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_actorDid = _s._nc_actorDid else {
+                guard let _nc_actorDid else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("actorDid", at: structDecoder.codingPath)
                 }
-                guard let _nc_createdAt = _s._nc_createdAt else {
+                guard let _nc_createdAt else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
                 }
-                guard let _nc_endpoint = _s._nc_endpoint else {
+                guard let _nc_endpoint else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("endpoint", at: structDecoder.codingPath)
                 }
-                guard let _nc_rev = _s._nc_rev else {
+                guard let _nc_rev else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("rev", at: structDecoder.codingPath)
                 }
                 return Self(
@@ -7602,13 +6628,14 @@ public struct ChatBskyModerationSubscribeModEvents {
                     createdAt: _nc_createdAt,
                     endpoint: _nc_endpoint,
                     rev: _nc_rev,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -7621,48 +6648,6 @@ public struct ChatBskyModerationSubscribeModEvents {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 4
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"actorDid\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_actorDid = try _d.decode(DID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"createdAt\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_createdAt = try _d.decode(ATProtocolDate.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"endpoint\":", into: &_nc_endpoint, cursor: &_c) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"rev\":", into: &_nc_rev, cursor: &_c) {
-                            _ncSeen |= 1 << 3
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .actorDid:
@@ -7731,7 +6716,7 @@ public struct ChatBskyModerationSubscribeModEvents {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(136)
                 try d._encodePreformatted("\"actorDid\":", value: self.actorDid)
-                try d._encodePreformatted(",\"createdAt\":", value: self.createdAt)
+                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
                 try d._encodePreformatted(",\"endpoint\":", value: self.endpoint)
                 try d._encodePreformatted(",\"rev\":", value: self.rev)
                 if !extraFields.isEmpty {

@@ -97,37 +97,6 @@ public struct ToolsOzoneReportListActivities {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_activities: [ToolsOzoneReportDefs.ReportActivityView]?
-                var _nc_cursor: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .activities:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_activities = try valueDecoder.decode([ToolsOzoneReportDefs.ReportActivityView].self)
-                    case .cursor:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -176,17 +145,37 @@ public struct ToolsOzoneReportListActivities {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_activities: [ToolsOzoneReportDefs.ReportActivityView]?
+                var _nc_cursor: String?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .activities:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_activities = try valueDecoder.decode([ToolsOzoneReportDefs.ReportActivityView].self)
+                    case .cursor:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_activities else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("activities", at: structDecoder.codingPath)
+                }
+                return Self(
+                    activities: _nc_activities,
+                    cursor: _nc_cursor
+                )
             }
-            guard let _nc_activities = _s._nc_activities else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("activities", at: decoder.codingPath)
-            }
-            return Self(
-                activities: _nc_activities,
-                cursor: _s._nc_cursor
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -195,8 +184,7 @@ public struct ToolsOzoneReportListActivities {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(52)
-                try d._encodePreformatted("\"activities\":", value: self.activities)
+                try d.encode(field: _NewCodableFields.activities, value: self.activities)
                 if let value = self.cursor {
                     try d._encodePreformatted(",\"cursor\":", value: value)
                 }

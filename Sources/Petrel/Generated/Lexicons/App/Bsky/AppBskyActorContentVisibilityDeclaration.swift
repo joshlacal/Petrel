@@ -70,39 +70,6 @@ public struct AppBskyActorContentVisibilityDeclaration: ATProtocolCodable, ATPro
         case _petrelDollarType
         case _petrelUnknown
 
-        struct _ColdState {
-            var _nc_hideFromAlgorithmicRecommendations: Bool?
-            var _ncExtraFields: [String: ATProtoData] = [:]
-            var _ncSeen: UInt32 = 0
-
-            init() {}
-
-            @inline(never)
-            @_optimize(size)
-            mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                _ _field: _NewCodableFields,
-                _ _ncUnknownKey: String?,
-                _ valueDecoder: inout VD
-            ) throws(CodingError.Decoding) {
-                switch _field {
-                case .hideFromAlgorithmicRecommendations:
-                    if (_ncSeen & (1 << 0)) != 0 { return }
-                    _ncSeen |= 1 << 0
-                    _nc_hideFromAlgorithmicRecommendations = try valueDecoder.decode(Bool.self)
-                case ._petrelDollarType:
-                    break
-                case ._petrelUnknown:
-                    guard let _ncKey = _ncUnknownKey else {
-                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                    }
-                    if _ncExtraFields.index(forKey: _ncKey) == nil {
-                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                        _PetrelPureDecodeScope.markImpure()
-                    }
-                }
-            }
-        }
-
         @_transparent
         var staticString: StaticString {
             switch self {
@@ -146,7 +113,9 @@ public struct AppBskyActorContentVisibilityDeclaration: ATProtocolCodable, ATPro
         hidingTypeTag _: Bool
     ) throws(CodingError.Decoding) -> Self {
         return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var _s = _NewCodableFields._ColdState()
+            var _nc_hideFromAlgorithmicRecommendations: Bool?
+            var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncSeen: UInt32 = 0
             var _field: _NewCodableFields = ._petrelUnknown
             var _ncUnknownKey: String?
             try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -155,14 +124,29 @@ public struct AppBskyActorContentVisibilityDeclaration: ATProtocolCodable, ATPro
                     _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                 }
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder)
+                switch _field {
+                case .hideFromAlgorithmicRecommendations:
+                    if (_ncSeen & (1 << 0)) != 0 { return }
+                    _ncSeen |= 1 << 0
+                    _nc_hideFromAlgorithmicRecommendations = try valueDecoder.decode(Bool.self)
+                case ._petrelDollarType:
+                    break
+                case ._petrelUnknown:
+                    guard let _ncKey = _ncUnknownKey else {
+                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                    }
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
             }
-            guard let _nc_hideFromAlgorithmicRecommendations = _s._nc_hideFromAlgorithmicRecommendations else {
+            guard let _nc_hideFromAlgorithmicRecommendations else {
                 try _LexiconNewCodableHelpers.throwMissingRequiredField("hideFromAlgorithmicRecommendations", at: structDecoder.codingPath)
             }
             return Self(
                 hideFromAlgorithmicRecommendations: _nc_hideFromAlgorithmicRecommendations,
-                extraFields: _s._ncExtraFields
+                extraFields: _ncExtraFields
             )
         }
     }

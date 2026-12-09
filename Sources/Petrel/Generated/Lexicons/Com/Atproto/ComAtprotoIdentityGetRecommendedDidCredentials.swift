@@ -108,47 +108,6 @@ public struct ComAtprotoIdentityGetRecommendedDidCredentials {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_rotationKeys: [String]?
-                var _nc_alsoKnownAs: [String]?
-                var _nc_verificationMethods: ATProtocolUnknown?
-                var _nc_services: ATProtocolUnknown?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .rotationKeys:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_rotationKeys = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([String].self, name: "rotationKeys", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .alsoKnownAs:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_alsoKnownAs = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([String].self, name: "alsoKnownAs", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .verificationMethods:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_verificationMethods = try _LexiconNewCodableHelpers.decodeOptionalNullAwareNoExtra(ATProtocolUnknown.self, name: "verificationMethods", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .services:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_services = try _LexiconNewCodableHelpers.decodeOptionalNullAwareNoExtra(ATProtocolUnknown.self, name: "services", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -207,19 +166,50 @@ public struct ComAtprotoIdentityGetRecommendedDidCredentials {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_rotationKeys: [String]?
+                var _nc_alsoKnownAs: [String]?
+                var _nc_verificationMethods: ATProtocolUnknown?
+                var _nc_services: ATProtocolUnknown?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .rotationKeys:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_rotationKeys = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([String].self, name: "rotationKeys", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .alsoKnownAs:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_alsoKnownAs = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([String].self, name: "alsoKnownAs", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .verificationMethods:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_verificationMethods = try _LexiconNewCodableHelpers.decodeOptionalNullAwareNoExtra(ATProtocolUnknown.self, name: "verificationMethods", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .services:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_services = try _LexiconNewCodableHelpers.decodeOptionalNullAwareNoExtra(ATProtocolUnknown.self, name: "services", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                return Self(
+                    rotationKeys: _nc_rotationKeys,
+                    alsoKnownAs: _nc_alsoKnownAs,
+                    verificationMethods: _nc_verificationMethods,
+                    services: _nc_services
+                )
             }
-            return Self(
-                rotationKeys: _s._nc_rotationKeys,
-                alsoKnownAs: _s._nc_alsoKnownAs,
-                verificationMethods: _s._nc_verificationMethods,
-                services: _s._nc_services
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -231,35 +221,6 @@ public struct ComAtprotoIdentityGetRecommendedDidCredentials {
                 var _nc_verificationMethods: ATProtocolUnknown?
                 var _nc_services: ATProtocolUnknown?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"rotationKeys\":", [String].self, name: "rotationKeys", into: &_nc_rotationKeys, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"alsoKnownAs\":", [String].self, name: "alsoKnownAs", into: &_nc_alsoKnownAs, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"verificationMethods\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_verificationMethods = try _LexiconNewCodableHelpers.decodeOptionalNullAwareNoExtraFast(ATProtocolUnknown.self, name: "verificationMethods", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"services\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_services = try _LexiconNewCodableHelpers.decodeOptionalNullAwareNoExtraFast(ATProtocolUnknown.self, name: "services", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .rotationKeys:

@@ -113,52 +113,6 @@ public struct AppBskyVideoGetUploadLimits {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_canUpload: Bool?
-                var _nc_remainingDailyVideos: Int?
-                var _nc_remainingDailyBytes: Int?
-                var _nc_message: String?
-                var _nc_error: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .canUpload:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_canUpload = try valueDecoder.decode(Bool.self)
-                    case .remainingDailyVideos:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_remainingDailyVideos = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "remainingDailyVideos", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .remainingDailyBytes:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_remainingDailyBytes = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "remainingDailyBytes", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .message:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_message = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "message", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .error:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_error = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "error", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -223,23 +177,59 @@ public struct AppBskyVideoGetUploadLimits {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_canUpload: Bool?
+                var _nc_remainingDailyVideos: Int?
+                var _nc_remainingDailyBytes: Int?
+                var _nc_message: String?
+                var _nc_error: String?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .canUpload:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_canUpload = try valueDecoder.decode(Bool.self)
+                    case .remainingDailyVideos:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_remainingDailyVideos = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "remainingDailyVideos", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .remainingDailyBytes:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_remainingDailyBytes = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "remainingDailyBytes", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .message:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_message = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "message", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .error:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_error = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "error", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_canUpload else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("canUpload", at: structDecoder.codingPath)
+                }
+                return Self(
+                    canUpload: _nc_canUpload,
+                    remainingDailyVideos: _nc_remainingDailyVideos,
+                    remainingDailyBytes: _nc_remainingDailyBytes,
+                    message: _nc_message,
+                    error: _nc_error
+                )
             }
-            guard let _nc_canUpload = _s._nc_canUpload else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("canUpload", at: decoder.codingPath)
-            }
-            return Self(
-                canUpload: _nc_canUpload,
-                remainingDailyVideos: _s._nc_remainingDailyVideos,
-                remainingDailyBytes: _s._nc_remainingDailyBytes,
-                message: _s._nc_message,
-                error: _s._nc_error
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -252,37 +242,6 @@ public struct AppBskyVideoGetUploadLimits {
                 var _nc_message: String?
                 var _nc_error: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _d._trySpecField("\"canUpload\":", into: &_nc_canUpload, cursor: &_c) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"remainingDailyVideos\":", Int.self, name: "remainingDailyVideos", into: &_nc_remainingDailyVideos, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"remainingDailyBytes\":", Int.self, name: "remainingDailyBytes", into: &_nc_remainingDailyBytes, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"message\":", String.self, name: "message", into: &_nc_message, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 3
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"error\":", String.self, name: "error", into: &_nc_error, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 4
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .canUpload:

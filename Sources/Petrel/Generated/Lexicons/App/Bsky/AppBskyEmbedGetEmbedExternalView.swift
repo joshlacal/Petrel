@@ -164,57 +164,6 @@ public struct AppBskyEmbedGetEmbedExternalView {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_view: AppBskyEmbedExternal.View?
-                var _nc_data: OutputDataUnion?
-                var _nc_associatedRefs: [ComAtprotoRepoStrongRef]?
-                var _nc_associatedRecords: [ATProtocolUnknown]?
-                var _nc_unverifiedAssociatedRefs: [ComAtprotoRepoStrongRef]?
-                var _nc_unverifiedAssociatedRecords: [ATProtocolUnknown]?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .view:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_view = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(AppBskyEmbedExternal.View.self, name: "view", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .data:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_data = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(OutputDataUnion.self, name: "data", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .associatedRefs:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_associatedRefs = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ComAtprotoRepoStrongRef].self, name: "associatedRefs", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .associatedRecords:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_associatedRecords = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ATProtocolUnknown].self, name: "associatedRecords", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .unverifiedAssociatedRefs:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_unverifiedAssociatedRefs = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ComAtprotoRepoStrongRef].self, name: "unverifiedAssociatedRefs", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .unverifiedAssociatedRecords:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_unverifiedAssociatedRecords = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ATProtocolUnknown].self, name: "unverifiedAssociatedRecords", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -284,18 +233,58 @@ public struct AppBskyEmbedGetEmbedExternalView {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_view: AppBskyEmbedExternal.View?
+                var _nc_data: OutputDataUnion?
+                var _nc_associatedRefs: [ComAtprotoRepoStrongRef]?
+                var _nc_associatedRecords: [ATProtocolUnknown]?
+                var _nc_unverifiedAssociatedRefs: [ComAtprotoRepoStrongRef]?
+                var _nc_unverifiedAssociatedRecords: [ATProtocolUnknown]?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .view:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_view = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(AppBskyEmbedExternal.View.self, name: "view", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .data:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_data = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(OutputDataUnion.self, name: "data", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .associatedRefs:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_associatedRefs = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ComAtprotoRepoStrongRef].self, name: "associatedRefs", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .associatedRecords:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_associatedRecords = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ATProtocolUnknown].self, name: "associatedRecords", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .unverifiedAssociatedRefs:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_unverifiedAssociatedRefs = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ComAtprotoRepoStrongRef].self, name: "unverifiedAssociatedRefs", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .unverifiedAssociatedRecords:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_unverifiedAssociatedRecords = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ATProtocolUnknown].self, name: "unverifiedAssociatedRecords", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                return Self(
+                    view: _nc_view,
+                    data: _nc_data,
+                    associatedRefs: _nc_associatedRefs,
+                    associatedRecords: _nc_associatedRecords,
+                    unverifiedAssociatedRefs: _nc_unverifiedAssociatedRefs,
+                    unverifiedAssociatedRecords: _nc_unverifiedAssociatedRecords
+                )
             }
-            return Self(
-                view: _s._nc_view,
-                data: _s._nc_data,
-                associatedRefs: _s._nc_associatedRefs,
-                associatedRecords: _s._nc_associatedRecords,
-                unverifiedAssociatedRefs: _s._nc_unverifiedAssociatedRefs,
-                unverifiedAssociatedRecords: _s._nc_unverifiedAssociatedRecords
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)

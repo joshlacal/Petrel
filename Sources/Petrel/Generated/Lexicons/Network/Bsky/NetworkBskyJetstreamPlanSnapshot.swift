@@ -147,76 +147,6 @@ public struct NetworkBskyJetstreamPlanSnapshot {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_name: String?
-                var _nc_index: Int?
-                var _nc_checksum: String?
-                var _nc_minSeq: Int?
-                var _nc_maxSeq: Int?
-                var _nc_mode: String?
-                var _nc_blocks: [BlockRange]?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .name:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_name = try valueDecoder.decode(String.self)
-                    case .index:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_index = try valueDecoder.decode(Int.self)
-                    case .checksum:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_checksum = try valueDecoder.decode(String.self)
-                    case .minSeq:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_minSeq = try valueDecoder.decode(Int.self)
-                    case .maxSeq:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_maxSeq = try valueDecoder.decode(Int.self)
-                    case .mode:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_mode = try valueDecoder.decode(String.self)
-                    case .blocks:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_blocks = try _LexiconNewCodableHelpers.decodeOptionalLenient([BlockRange].self, name: "blocks", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 7)) != 0 { return }
-                            _ncSeen |= 1 << 7
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -292,7 +222,16 @@ public struct NetworkBskyJetstreamPlanSnapshot {
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_name: String?
+                var _nc_index: Int?
+                var _nc_checksum: String?
+                var _nc_minSeq: Int?
+                var _nc_maxSeq: Int?
+                var _nc_mode: String?
+                var _nc_blocks: [BlockRange]?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -301,24 +240,67 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
+                    switch _field {
+                    case .name:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_name = try valueDecoder.decode(String.self)
+                    case .index:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_index = try valueDecoder.decode(Int.self)
+                    case .checksum:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_checksum = try valueDecoder.decode(String.self)
+                    case .minSeq:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_minSeq = try valueDecoder.decode(Int.self)
+                    case .maxSeq:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_maxSeq = try valueDecoder.decode(Int.self)
+                    case .mode:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_mode = try valueDecoder.decode(String.self)
+                    case .blocks:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_blocks = try _LexiconNewCodableHelpers.decodeOptionalLenient([BlockRange].self, name: "blocks", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 7)) != 0 { return }
+                            _ncSeen |= 1 << 7
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_name = _s._nc_name else {
+                guard let _nc_name else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("name", at: structDecoder.codingPath)
                 }
-                guard let _nc_index = _s._nc_index else {
+                guard let _nc_index else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("index", at: structDecoder.codingPath)
                 }
-                guard let _nc_checksum = _s._nc_checksum else {
+                guard let _nc_checksum else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("checksum", at: structDecoder.codingPath)
                 }
-                guard let _nc_minSeq = _s._nc_minSeq else {
+                guard let _nc_minSeq else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("minSeq", at: structDecoder.codingPath)
                 }
-                guard let _nc_maxSeq = _s._nc_maxSeq else {
+                guard let _nc_maxSeq else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("maxSeq", at: structDecoder.codingPath)
                 }
-                guard let _nc_mode = _s._nc_mode else {
+                guard let _nc_mode else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("mode", at: structDecoder.codingPath)
                 }
                 return Self(
@@ -328,14 +310,15 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                     minSeq: _nc_minSeq,
                     maxSeq: _nc_maxSeq,
                     mode: _nc_mode,
-                    blocks: _s._nc_blocks,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    blocks: _nc_blocks,
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -352,60 +335,6 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 7
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _d._trySpecField("\"name\":", into: &_nc_name, cursor: &_c) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"index\":", into: &_nc_index, cursor: &_c) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"checksum\":", into: &_nc_checksum, cursor: &_c) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"minSeq\":", into: &_nc_minSeq, cursor: &_c) {
-                            _ncSeen |= 1 << 3
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"maxSeq\":", into: &_nc_maxSeq, cursor: &_c) {
-                            _ncSeen |= 1 << 4
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"mode\":", into: &_nc_mode, cursor: &_c) {
-                            _ncSeen |= 1 << 5
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"blocks\":", [BlockRange].self, name: "blocks", into: &_nc_blocks, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 6
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .name:
@@ -504,7 +433,7 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                 try d._encodePreformatted(",\"maxSeq\":", value: self.maxSeq)
                 try d._encodePreformatted(",\"mode\":", value: self.mode)
                 if let value = self.blocks {
-                    try d._encodePreformatted(",\"blocks\":", value: value)
+                    try d.encode(field: _NewCodableFields.blocks, value: value)
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
@@ -702,50 +631,6 @@ public struct NetworkBskyJetstreamPlanSnapshot {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_first: Int?
-                var _nc_last: Int?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .first:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_first = try valueDecoder.decode(Int.self)
-                    case .last:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_last = try valueDecoder.decode(Int.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 2)) != 0 { return }
-                            _ncSeen |= 1 << 2
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -795,7 +680,11 @@ public struct NetworkBskyJetstreamPlanSnapshot {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_first: Int?
+                var _nc_last: Int?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -804,24 +693,48 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .first:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_first = try valueDecoder.decode(Int.self)
+                    case .last:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_last = try valueDecoder.decode(Int.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 2)) != 0 { return }
+                            _ncSeen |= 1 << 2
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_first = _s._nc_first else {
+                guard let _nc_first else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("first", at: structDecoder.codingPath)
                 }
-                guard let _nc_last = _s._nc_last else {
+                guard let _nc_last else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("last", at: structDecoder.codingPath)
                 }
                 return Self(
                     first: _nc_first,
                     last: _nc_last,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -832,32 +745,6 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 2
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _d._trySpecField("\"first\":", into: &_nc_first, cursor: &_c) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"last\":", into: &_nc_last, cursor: &_c) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .first:
@@ -908,7 +795,6 @@ public struct NetworkBskyJetstreamPlanSnapshot {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(85)
                 try d._encodePreformatted("\"first\":", value: self.first)
                 try d._encodePreformatted(",\"last\":", value: self.last)
                 if !extraFields.isEmpty {
@@ -1065,60 +951,6 @@ public struct NetworkBskyJetstreamPlanSnapshot {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_segmentsExamined: Int?
-                var _nc_segmentsMatched: Int?
-                var _nc_blocksMatched: Int?
-                var _nc_entries: Int?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ _ncUnknownKey: String?,
-                    _ valueDecoder: inout VD,
-                    _ hidingTypeTag: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .segmentsExamined:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_segmentsExamined = try valueDecoder.decode(Int.self)
-                    case .segmentsMatched:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_segmentsMatched = try valueDecoder.decode(Int.self)
-                    case .blocksMatched:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_blocksMatched = try valueDecoder.decode(Int.self)
-                    case .entries:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_entries = try valueDecoder.decode(Int.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 4)) != 0 { return }
-                            _ncSeen |= 1 << 4
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -1177,7 +1009,13 @@ public struct NetworkBskyJetstreamPlanSnapshot {
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
+                var _nc_segmentsExamined: Int?
+                var _nc_segmentsMatched: Int?
+                var _nc_blocksMatched: Int?
+                var _nc_entries: Int?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 var _ncUnknownKey: String?
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -1186,18 +1024,49 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                         _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                     }
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                    switch _field {
+                    case .segmentsExamined:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_segmentsExamined = try valueDecoder.decode(Int.self)
+                    case .segmentsMatched:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_segmentsMatched = try valueDecoder.decode(Int.self)
+                    case .blocksMatched:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_blocksMatched = try valueDecoder.decode(Int.self)
+                    case .entries:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_entries = try valueDecoder.decode(Int.self)
+                    case ._petrelDollarType:
+                        if !hidingTypeTag {
+                            if (_ncSeen & (1 << 4)) != 0 { return }
+                            _ncSeen |= 1 << 4
+                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    }
                 }
-                guard let _nc_segmentsExamined = _s._nc_segmentsExamined else {
+                guard let _nc_segmentsExamined else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("segmentsExamined", at: structDecoder.codingPath)
                 }
-                guard let _nc_segmentsMatched = _s._nc_segmentsMatched else {
+                guard let _nc_segmentsMatched else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("segmentsMatched", at: structDecoder.codingPath)
                 }
-                guard let _nc_blocksMatched = _s._nc_blocksMatched else {
+                guard let _nc_blocksMatched else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("blocksMatched", at: structDecoder.codingPath)
                 }
-                guard let _nc_entries = _s._nc_entries else {
+                guard let _nc_entries else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("entries", at: structDecoder.codingPath)
                 }
                 return Self(
@@ -1205,13 +1074,14 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                     segmentsMatched: _nc_segmentsMatched,
                     blocksMatched: _nc_blocksMatched,
                     entries: _nc_entries,
-                    extraFields: _s._ncExtraFields,
-                    _wireTypeTag: _s._ncWireTypeTag
+                    extraFields: _ncExtraFields,
+                    _wireTypeTag: _ncWireTypeTag
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -1224,44 +1094,6 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            if !hidingTypeTag {
-                                _ncSeen |= 1 << 4
-                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
-                            } else {
-                                try _d._skipUnknownValue(&_c)
-                            }
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _d._trySpecField("\"segmentsExamined\":", into: &_nc_segmentsExamined, cursor: &_c) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"segmentsMatched\":", into: &_nc_segmentsMatched, cursor: &_c) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"blocksMatched\":", into: &_nc_blocksMatched, cursor: &_c) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"entries\":", into: &_nc_entries, cursor: &_c) {
-                            _ncSeen |= 1 << 3
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .segmentsExamined:
@@ -1488,52 +1320,6 @@ public struct NetworkBskyJetstreamPlanSnapshot {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_kinds: [InputKinds]?
-                var _nc_dids: [DID]?
-                var _nc_collections: [String]?
-                var _nc_afterSeq: Int?
-                var _nc_beforeSeq: Int?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .kinds:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_kinds = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([InputKinds].self, name: "kinds", from: &valueDecoder, strict: strict)
-                    case .dids:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_dids = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([DID].self, name: "dids", from: &valueDecoder, strict: strict)
-                    case .collections:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_collections = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "collections", from: &valueDecoder, strict: strict)
-                    case .afterSeq:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_afterSeq = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "afterSeq", from: &valueDecoder, strict: strict)
-                    case .beforeSeq:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_beforeSeq = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "beforeSeq", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -1598,20 +1384,56 @@ public struct NetworkBskyJetstreamPlanSnapshot {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_kinds: [InputKinds]?
+                var _nc_dids: [DID]?
+                var _nc_collections: [String]?
+                var _nc_afterSeq: Int?
+                var _nc_beforeSeq: Int?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .kinds:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_kinds = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([InputKinds].self, name: "kinds", from: &valueDecoder, strict: strict)
+                    case .dids:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_dids = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([DID].self, name: "dids", from: &valueDecoder, strict: strict)
+                    case .collections:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_collections = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "collections", from: &valueDecoder, strict: strict)
+                    case .afterSeq:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_afterSeq = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "afterSeq", from: &valueDecoder, strict: strict)
+                    case .beforeSeq:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_beforeSeq = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "beforeSeq", from: &valueDecoder, strict: strict)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                return Self(
+                    kinds: _nc_kinds,
+                    dids: _nc_dids,
+                    collections: _nc_collections,
+                    afterSeq: _nc_afterSeq,
+                    beforeSeq: _nc_beforeSeq
+                )
             }
-            return Self(
-                kinds: _s._nc_kinds,
-                dids: _s._nc_dids,
-                collections: _s._nc_collections,
-                afterSeq: _s._nc_afterSeq,
-                beforeSeq: _s._nc_beforeSeq
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -1624,45 +1446,6 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                 var _nc_afterSeq: Int?
                 var _nc_beforeSeq: Int?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"kinds\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_kinds = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([InputKinds].self, name: "kinds", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"dids\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_dids = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([DID].self, name: "dids", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"collections\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_collections = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "collections", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"afterSeq\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_afterSeq = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "afterSeq", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"beforeSeq\":", cursor: _c) {
-                            _ncSeen |= 1 << 4
-                            _nc_beforeSeq = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "beforeSeq", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .kinds:
@@ -1848,46 +1631,6 @@ public struct NetworkBskyJetstreamPlanSnapshot {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_plannedThroughSeq: Int?
-                var _nc_sealedTipSeq: Int?
-                var _nc_segments: [Segment]?
-                var _nc_stats: Stats?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .plannedThroughSeq:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_plannedThroughSeq = try valueDecoder.decode(Int.self)
-                    case .sealedTipSeq:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_sealedTipSeq = try valueDecoder.decode(Int.self)
-                    case .segments:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_segments = try valueDecoder.decode([Segment].self)
-                    case .stats:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_stats = try valueDecoder.decode(Stats.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -1946,31 +1689,62 @@ public struct NetworkBskyJetstreamPlanSnapshot {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_plannedThroughSeq: Int?
+                var _nc_sealedTipSeq: Int?
+                var _nc_segments: [Segment]?
+                var _nc_stats: Stats?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .plannedThroughSeq:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_plannedThroughSeq = try valueDecoder.decode(Int.self)
+                    case .sealedTipSeq:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_sealedTipSeq = try valueDecoder.decode(Int.self)
+                    case .segments:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_segments = try valueDecoder.decode([Segment].self)
+                    case .stats:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_stats = try valueDecoder.decode(Stats.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_plannedThroughSeq else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("plannedThroughSeq", at: structDecoder.codingPath)
+                }
+                guard let _nc_sealedTipSeq else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("sealedTipSeq", at: structDecoder.codingPath)
+                }
+                guard let _nc_segments else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("segments", at: structDecoder.codingPath)
+                }
+                guard let _nc_stats else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("stats", at: structDecoder.codingPath)
+                }
+                return Self(
+                    plannedThroughSeq: _nc_plannedThroughSeq,
+                    sealedTipSeq: _nc_sealedTipSeq,
+                    segments: _nc_segments,
+                    stats: _nc_stats
+                )
             }
-            guard let _nc_plannedThroughSeq = _s._nc_plannedThroughSeq else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("plannedThroughSeq", at: decoder.codingPath)
-            }
-            guard let _nc_sealedTipSeq = _s._nc_sealedTipSeq else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("sealedTipSeq", at: decoder.codingPath)
-            }
-            guard let _nc_segments = _s._nc_segments else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("segments", at: decoder.codingPath)
-            }
-            guard let _nc_stats = _s._nc_stats else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("stats", at: decoder.codingPath)
-            }
-            return Self(
-                plannedThroughSeq: _nc_plannedThroughSeq,
-                sealedTipSeq: _nc_sealedTipSeq,
-                segments: _nc_segments,
-                stats: _nc_stats
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -1981,43 +1755,6 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                 var _nc_segments: [Segment]?
                 var _nc_stats: Stats?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _d._trySpecField("\"plannedThroughSeq\":", into: &_nc_plannedThroughSeq, cursor: &_c) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"sealedTipSeq\":", into: &_nc_sealedTipSeq, cursor: &_c) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"segments\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_segments = try _d.decode([Segment].self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"stats\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_stats = try _d.decode(Stats.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .plannedThroughSeq:
@@ -2080,8 +1817,8 @@ public struct NetworkBskyJetstreamPlanSnapshot {
                 d._reserveCompactCapacity(110)
                 try d._encodePreformatted("\"plannedThroughSeq\":", value: self.plannedThroughSeq)
                 try d._encodePreformatted(",\"sealedTipSeq\":", value: self.sealedTipSeq)
-                try d._encodePreformatted(",\"segments\":", value: self.segments)
-                try d._encodePreformatted(",\"stats\":", value: self.stats)
+                try d.encode(field: _NewCodableFields.segments, value: self.segments)
+                try d.encode(field: _NewCodableFields.stats, value: self.stats)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }

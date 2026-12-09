@@ -79,42 +79,6 @@ public struct ToolsOzoneInboxPutNotificationPreferences {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_reports: Bool?
-                var _nc_account: Bool?
-                var _nc_labels: Bool?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .reports:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_reports = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "reports", from: &valueDecoder, strict: strict)
-                    case .account:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_account = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "account", from: &valueDecoder, strict: strict)
-                    case .labels:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "labels", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -169,15 +133,40 @@ public struct ToolsOzoneInboxPutNotificationPreferences {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_reports: Bool?
+                var _nc_account: Bool?
+                var _nc_labels: Bool?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .reports:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_reports = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "reports", from: &valueDecoder, strict: strict)
+                    case .account:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_account = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "account", from: &valueDecoder, strict: strict)
+                    case .labels:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "labels", from: &valueDecoder, strict: strict)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                return Self(
+                    reports: _nc_reports,
+                    account: _nc_account,
+                    labels: _nc_labels
+                )
             }
-            return Self(
-                reports: _s._nc_reports,
-                account: _s._nc_account,
-                labels: _s._nc_labels
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -275,31 +264,6 @@ public struct ToolsOzoneInboxPutNotificationPreferences {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_preferences: ToolsOzoneInboxDefs.NotificationPreferences?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .preferences:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_preferences = try valueDecoder.decode(ToolsOzoneInboxDefs.NotificationPreferences.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -342,16 +306,31 @@ public struct ToolsOzoneInboxPutNotificationPreferences {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_preferences: ToolsOzoneInboxDefs.NotificationPreferences?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .preferences:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_preferences = try valueDecoder.decode(ToolsOzoneInboxDefs.NotificationPreferences.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_preferences else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("preferences", at: structDecoder.codingPath)
+                }
+                return Self(
+                    preferences: _nc_preferences
+                )
             }
-            guard let _nc_preferences = _s._nc_preferences else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("preferences", at: decoder.codingPath)
-            }
-            return Self(
-                preferences: _nc_preferences
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -360,8 +339,7 @@ public struct ToolsOzoneInboxPutNotificationPreferences {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(31)
-                try d._encodePreformatted("\"preferences\":", value: self.preferences)
+                try d.encode(field: _NewCodableFields.preferences, value: self.preferences)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }

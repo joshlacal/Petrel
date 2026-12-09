@@ -76,44 +76,6 @@ public struct SiteStandardGraphRecommend: ATProtocolCodable, ATProtocolValue, _L
         case _petrelDollarType
         case _petrelUnknown
 
-        struct _ColdState {
-            var _nc_createdAt: ATProtocolDate?
-            var _nc_document: ATProtocolURI?
-            var _ncExtraFields: [String: ATProtoData] = [:]
-            var _ncSeen: UInt32 = 0
-
-            init() {}
-
-            @inline(never)
-            @_optimize(size)
-            mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                _ _field: _NewCodableFields,
-                _ _ncUnknownKey: String?,
-                _ valueDecoder: inout VD
-            ) throws(CodingError.Decoding) {
-                switch _field {
-                case .createdAt:
-                    if (_ncSeen & (1 << 0)) != 0 { return }
-                    _ncSeen |= 1 << 0
-                    _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                case .document:
-                    if (_ncSeen & (1 << 1)) != 0 { return }
-                    _ncSeen |= 1 << 1
-                    _nc_document = try valueDecoder.decode(ATProtocolURI.self)
-                case ._petrelDollarType:
-                    break
-                case ._petrelUnknown:
-                    guard let _ncKey = _ncUnknownKey else {
-                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                    }
-                    if _ncExtraFields.index(forKey: _ncKey) == nil {
-                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
-                        _PetrelPureDecodeScope.markImpure()
-                    }
-                }
-            }
-        }
-
         @_transparent
         var staticString: StaticString {
             switch self {
@@ -162,7 +124,10 @@ public struct SiteStandardGraphRecommend: ATProtocolCodable, ATProtocolValue, _L
         hidingTypeTag _: Bool
     ) throws(CodingError.Decoding) -> Self {
         return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var _s = _NewCodableFields._ColdState()
+            var _nc_createdAt: ATProtocolDate?
+            var _nc_document: ATProtocolURI?
+            var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncSeen: UInt32 = 0
             var _field: _NewCodableFields = ._petrelUnknown
             var _ncUnknownKey: String?
             try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -171,23 +136,43 @@ public struct SiteStandardGraphRecommend: ATProtocolCodable, ATProtocolValue, _L
                     _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
                 }
             } andValue: { valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder)
+                switch _field {
+                case .createdAt:
+                    if (_ncSeen & (1 << 0)) != 0 { return }
+                    _ncSeen |= 1 << 0
+                    _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
+                case .document:
+                    if (_ncSeen & (1 << 1)) != 0 { return }
+                    _ncSeen |= 1 << 1
+                    _nc_document = try valueDecoder.decode(ATProtocolURI.self)
+                case ._petrelDollarType:
+                    break
+                case ._petrelUnknown:
+                    guard let _ncKey = _ncUnknownKey else {
+                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                    }
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData.decode(from: &valueDecoder)
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
             }
-            guard let _nc_createdAt = _s._nc_createdAt else {
+            guard let _nc_createdAt else {
                 try _LexiconNewCodableHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
             }
-            guard let _nc_document = _s._nc_document else {
+            guard let _nc_document else {
                 try _LexiconNewCodableHelpers.throwMissingRequiredField("document", at: structDecoder.codingPath)
             }
             return Self(
                 createdAt: _nc_createdAt,
                 document: _nc_document,
-                extraFields: _s._ncExtraFields
+                extraFields: _ncExtraFields
             )
         }
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     public static func _decodeNewCodable(
         from decoder: inout JSONParserDecoder,
         hidingTypeTag: Bool
@@ -197,31 +182,6 @@ public struct SiteStandardGraphRecommend: ATProtocolCodable, ATProtocolValue, _L
             var _nc_document: ATProtocolURI?
             var _ncExtraFields: [String: ATProtoData] = [:]
             var _ncSeen: UInt32 = 0
-            if _c.hasMore {
-                spec: do {
-                    if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                        try _d._skipUnknownValue(&_c)
-                        _c.hasMore = try _d._advanceObjectField(&_c)
-                        if !_c.hasMore { break spec }
-                    }
-                    if _d._tryMatchSpecKey("\"createdAt\":", cursor: _c) {
-                        _ncSeen |= 1 << 0
-                        _nc_createdAt = try _d.decode(ATProtocolDate.self)
-                        _c.hasMore = try _d._advanceObjectField(&_c)
-                        if !_c.hasMore { break spec }
-                    } else {
-                        break spec
-                    }
-                    if _d._tryMatchSpecKey("\"document\":", cursor: _c) {
-                        _ncSeen |= 1 << 1
-                        _nc_document = try _d.decode(ATProtocolURI.self)
-                        _c.hasMore = try _d._advanceObjectField(&_c)
-                        if !_c.hasMore { break spec }
-                    } else {
-                        break spec
-                    }
-                }
-            }
             while _c.hasMore {
                 switch try _d._readFieldKey(_NewCodableFields.self) {
                 case .createdAt:
@@ -268,7 +228,7 @@ public struct SiteStandardGraphRecommend: ATProtocolCodable, ATProtocolValue, _L
         try encoder.encodeDictionary { d throws(CodingError.Encoding) in
             d._reserveCompactCapacity(93)
             try d._encodePreformatted("\"$type\":", value: Self.typeIdentifier)
-            try d._encodePreformatted(",\"createdAt\":", value: self.createdAt)
+            try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
             try d._encodePreformatted(",\"document\":", value: self.document)
             if !extraFields.isEmpty {
                 for (key, value) in extraFields {

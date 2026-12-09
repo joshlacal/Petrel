@@ -92,52 +92,6 @@ public struct ComAtprotoIdentitySignPlcOperation {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_token: String?
-                var _nc_rotationKeys: [String]?
-                var _nc_alsoKnownAs: [String]?
-                var _nc_verificationMethods: ATProtocolUnknown?
-                var _nc_services: ATProtocolUnknown?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .token:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_token = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "token", from: &valueDecoder, strict: strict)
-                    case .rotationKeys:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_rotationKeys = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "rotationKeys", from: &valueDecoder, strict: strict)
-                    case .alsoKnownAs:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_alsoKnownAs = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "alsoKnownAs", from: &valueDecoder, strict: strict)
-                    case .verificationMethods:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_verificationMethods = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolUnknown.self, name: "verificationMethods", from: &valueDecoder, strict: strict)
-                    case .services:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_services = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolUnknown.self, name: "services", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -202,20 +156,56 @@ public struct ComAtprotoIdentitySignPlcOperation {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_token: String?
+                var _nc_rotationKeys: [String]?
+                var _nc_alsoKnownAs: [String]?
+                var _nc_verificationMethods: ATProtocolUnknown?
+                var _nc_services: ATProtocolUnknown?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .token:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_token = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "token", from: &valueDecoder, strict: strict)
+                    case .rotationKeys:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_rotationKeys = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "rotationKeys", from: &valueDecoder, strict: strict)
+                    case .alsoKnownAs:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_alsoKnownAs = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "alsoKnownAs", from: &valueDecoder, strict: strict)
+                    case .verificationMethods:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_verificationMethods = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolUnknown.self, name: "verificationMethods", from: &valueDecoder, strict: strict)
+                    case .services:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_services = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolUnknown.self, name: "services", from: &valueDecoder, strict: strict)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                return Self(
+                    token: _nc_token,
+                    rotationKeys: _nc_rotationKeys,
+                    alsoKnownAs: _nc_alsoKnownAs,
+                    verificationMethods: _nc_verificationMethods,
+                    services: _nc_services
+                )
             }
-            return Self(
-                token: _s._nc_token,
-                rotationKeys: _s._nc_rotationKeys,
-                alsoKnownAs: _s._nc_alsoKnownAs,
-                verificationMethods: _s._nc_verificationMethods,
-                services: _s._nc_services
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -228,45 +218,6 @@ public struct ComAtprotoIdentitySignPlcOperation {
                 var _nc_verificationMethods: ATProtocolUnknown?
                 var _nc_services: ATProtocolUnknown?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"token\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_token = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "token", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"rotationKeys\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_rotationKeys = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "rotationKeys", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"alsoKnownAs\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_alsoKnownAs = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "alsoKnownAs", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"verificationMethods\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_verificationMethods = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolUnknown.self, name: "verificationMethods", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"services\":", cursor: _c) {
-                            _ncSeen |= 1 << 4
-                            _nc_services = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolUnknown.self, name: "services", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .token:
@@ -433,31 +384,6 @@ public struct ComAtprotoIdentitySignPlcOperation {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_operation: ATProtocolUnknown?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .operation:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_operation = try valueDecoder.decode(ATProtocolUnknown.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -500,19 +426,35 @@ public struct ComAtprotoIdentitySignPlcOperation {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_operation: ATProtocolUnknown?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .operation:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_operation = try valueDecoder.decode(ATProtocolUnknown.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_operation else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("operation", at: structDecoder.codingPath)
+                }
+                return Self(
+                    operation: _nc_operation
+                )
             }
-            guard let _nc_operation = _s._nc_operation else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("operation", at: decoder.codingPath)
-            }
-            return Self(
-                operation: _nc_operation
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -520,23 +462,6 @@ public struct ComAtprotoIdentitySignPlcOperation {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_operation: ATProtocolUnknown?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"operation\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_operation = try _d.decode(ATProtocolUnknown.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .operation:
@@ -568,8 +493,7 @@ public struct ComAtprotoIdentitySignPlcOperation {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(29)
-                try d._encodePreformatted("\"operation\":", value: self.operation)
+                try d.encode(field: _NewCodableFields.operation, value: self.operation)
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }

@@ -104,62 +104,6 @@ public struct ToolsOzoneSafelinkAddRule {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_url: String?
-                var _nc_pattern: ToolsOzoneSafelinkDefs.PatternType?
-                var _nc_action: ToolsOzoneSafelinkDefs.ActionType?
-                var _nc_reason: ToolsOzoneSafelinkDefs.ReasonType?
-                var _nc_source: String?
-                var _nc_comment: String?
-                var _nc_createdBy: DID?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .url:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_url = try valueDecoder.decode(String.self)
-                    case .pattern:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_pattern = try valueDecoder.decode(ToolsOzoneSafelinkDefs.PatternType.self)
-                    case .action:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_action = try valueDecoder.decode(ToolsOzoneSafelinkDefs.ActionType.self)
-                    case .reason:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_reason = try valueDecoder.decode(ToolsOzoneSafelinkDefs.ReasonType.self)
-                    case .source:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_source = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "source", from: &valueDecoder, strict: strict)
-                    case .comment:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_comment = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "comment", from: &valueDecoder, strict: strict)
-                    case .createdBy:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_createdBy = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(DID.self, name: "createdBy", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -233,31 +177,76 @@ public struct ToolsOzoneSafelinkAddRule {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_url: String?
+                var _nc_pattern: ToolsOzoneSafelinkDefs.PatternType?
+                var _nc_action: ToolsOzoneSafelinkDefs.ActionType?
+                var _nc_reason: ToolsOzoneSafelinkDefs.ReasonType?
+                var _nc_source: String?
+                var _nc_comment: String?
+                var _nc_createdBy: DID?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .url:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_url = try valueDecoder.decode(String.self)
+                    case .pattern:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_pattern = try valueDecoder.decode(ToolsOzoneSafelinkDefs.PatternType.self)
+                    case .action:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_action = try valueDecoder.decode(ToolsOzoneSafelinkDefs.ActionType.self)
+                    case .reason:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_reason = try valueDecoder.decode(ToolsOzoneSafelinkDefs.ReasonType.self)
+                    case .source:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_source = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "source", from: &valueDecoder, strict: strict)
+                    case .comment:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_comment = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "comment", from: &valueDecoder, strict: strict)
+                    case .createdBy:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_createdBy = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(DID.self, name: "createdBy", from: &valueDecoder, strict: strict)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_url else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("url", at: structDecoder.codingPath)
+                }
+                guard let _nc_pattern else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("pattern", at: structDecoder.codingPath)
+                }
+                guard let _nc_action else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("action", at: structDecoder.codingPath)
+                }
+                guard let _nc_reason else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("reason", at: structDecoder.codingPath)
+                }
+                return Self(
+                    url: _nc_url,
+                    pattern: _nc_pattern,
+                    action: _nc_action,
+                    reason: _nc_reason,
+                    source: _nc_source,
+                    comment: _nc_comment,
+                    createdBy: _nc_createdBy
+                )
             }
-            guard let _nc_url = _s._nc_url else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("url", at: decoder.codingPath)
-            }
-            guard let _nc_pattern = _s._nc_pattern else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("pattern", at: decoder.codingPath)
-            }
-            guard let _nc_action = _s._nc_action else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("action", at: decoder.codingPath)
-            }
-            guard let _nc_reason = _s._nc_reason else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("reason", at: decoder.codingPath)
-            }
-            return Self(
-                url: _nc_url,
-                pattern: _nc_pattern,
-                action: _nc_action,
-                reason: _nc_reason,
-                source: _s._nc_source,
-                comment: _s._nc_comment,
-                createdBy: _s._nc_createdBy
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -268,9 +257,9 @@ public struct ToolsOzoneSafelinkAddRule {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 d._reserveCompactCapacity(160)
                 try d._encodePreformatted("\"url\":", value: self.url)
-                try d._encodePreformatted(",\"pattern\":", value: self.pattern)
-                try d._encodePreformatted(",\"action\":", value: self.action)
-                try d._encodePreformatted(",\"reason\":", value: self.reason)
+                try d.encode(field: _NewCodableFields.pattern, value: self.pattern)
+                try d.encode(field: _NewCodableFields.action, value: self.action)
+                try d.encode(field: _NewCodableFields.reason, value: self.reason)
                 if let value = self.source {
                     try d._encodePreformatted(",\"source\":", value: value)
                 }

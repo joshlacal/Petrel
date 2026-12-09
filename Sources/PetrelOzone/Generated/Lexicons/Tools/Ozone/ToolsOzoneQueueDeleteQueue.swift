@@ -68,37 +68,6 @@ public struct ToolsOzoneQueueDeleteQueue {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_queueId: Int?
-                var _nc_migrateToQueueId: Int?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .queueId:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_queueId = try valueDecoder.decode(Int.self)
-                    case .migrateToQueueId:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_migrateToQueueId = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "migrateToQueueId", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -147,17 +116,37 @@ public struct ToolsOzoneQueueDeleteQueue {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_queueId: Int?
+                var _nc_migrateToQueueId: Int?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .queueId:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_queueId = try valueDecoder.decode(Int.self)
+                    case .migrateToQueueId:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_migrateToQueueId = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "migrateToQueueId", from: &valueDecoder, strict: strict)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_queueId else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("queueId", at: structDecoder.codingPath)
+                }
+                return Self(
+                    queueId: _nc_queueId,
+                    migrateToQueueId: _nc_migrateToQueueId
+                )
             }
-            guard let _nc_queueId = _s._nc_queueId else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("queueId", at: decoder.codingPath)
-            }
-            return Self(
-                queueId: _nc_queueId,
-                migrateToQueueId: _s._nc_migrateToQueueId
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -166,7 +155,6 @@ public struct ToolsOzoneQueueDeleteQueue {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(59)
                 try d._encodePreformatted("\"queueId\":", value: self.queueId)
                 if let value = self.migrateToQueueId {
                     try d._encodePreformatted(",\"migrateToQueueId\":", value: value)
@@ -258,37 +246,6 @@ public struct ToolsOzoneQueueDeleteQueue {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_deleted: Bool?
-                var _nc_reportsMigrated: Int?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .deleted:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_deleted = try valueDecoder.decode(Bool.self)
-                    case .reportsMigrated:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_reportsMigrated = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "reportsMigrated", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -337,17 +294,37 @@ public struct ToolsOzoneQueueDeleteQueue {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_deleted: Bool?
+                var _nc_reportsMigrated: Int?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .deleted:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_deleted = try valueDecoder.decode(Bool.self)
+                    case .reportsMigrated:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_reportsMigrated = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "reportsMigrated", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_deleted else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("deleted", at: structDecoder.codingPath)
+                }
+                return Self(
+                    deleted: _nc_deleted,
+                    reportsMigrated: _nc_reportsMigrated
+                )
             }
-            guard let _nc_deleted = _s._nc_deleted else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("deleted", at: decoder.codingPath)
-            }
-            return Self(
-                deleted: _nc_deleted,
-                reportsMigrated: _s._nc_reportsMigrated
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -356,7 +333,6 @@ public struct ToolsOzoneQueueDeleteQueue {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(58)
                 try d._encodePreformatted("\"deleted\":", value: self.deleted)
                 if let value = self.reportsMigrated {
                     try d._encodePreformatted(",\"reportsMigrated\":", value: value)

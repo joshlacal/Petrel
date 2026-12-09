@@ -131,72 +131,6 @@ public struct ToolsOzoneReportCloseReports {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_subject: URI?
-                var _nc_includeAllOwned: Bool?
-                var _nc_reportId: Int?
-                var _nc_reportTypes: [String]?
-                var _nc_excludedReportTypes: [String]?
-                var _nc_actionEventId: Int?
-                var _nc_internalNote: String?
-                var _nc_isAutomated: Bool?
-                var _nc_meta: ATProtocolUnknown?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD,
-                    _ strict: Bool
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .subject:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_subject = try valueDecoder.decode(URI.self)
-                    case .includeAllOwned:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_includeAllOwned = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "includeAllOwned", from: &valueDecoder, strict: strict)
-                    case .reportId:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_reportId = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "reportId", from: &valueDecoder, strict: strict)
-                    case .reportTypes:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_reportTypes = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "reportTypes", from: &valueDecoder, strict: strict)
-                    case .excludedReportTypes:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_excludedReportTypes = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "excludedReportTypes", from: &valueDecoder, strict: strict)
-                    case .actionEventId:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_actionEventId = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "actionEventId", from: &valueDecoder, strict: strict)
-                    case .internalNote:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_internalNote = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "internalNote", from: &valueDecoder, strict: strict)
-                    case .isAutomated:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_isAutomated = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "isAutomated", from: &valueDecoder, strict: strict)
-                    case .meta:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_meta = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolUnknown.self, name: "meta", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -283,24 +217,79 @@ public struct ToolsOzoneReportCloseReports {
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_subject: URI?
+                var _nc_includeAllOwned: Bool?
+                var _nc_reportId: Int?
+                var _nc_reportTypes: [String]?
+                var _nc_excludedReportTypes: [String]?
+                var _nc_actionEventId: Int?
+                var _nc_internalNote: String?
+                var _nc_isAutomated: Bool?
+                var _nc_meta: ATProtocolUnknown?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .subject:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_subject = try valueDecoder.decode(URI.self)
+                    case .includeAllOwned:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_includeAllOwned = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "includeAllOwned", from: &valueDecoder, strict: strict)
+                    case .reportId:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_reportId = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "reportId", from: &valueDecoder, strict: strict)
+                    case .reportTypes:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_reportTypes = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "reportTypes", from: &valueDecoder, strict: strict)
+                    case .excludedReportTypes:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_excludedReportTypes = try _LexiconNewCodableHelpers.decodeOptionalNonNullable([String].self, name: "excludedReportTypes", from: &valueDecoder, strict: strict)
+                    case .actionEventId:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_actionEventId = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "actionEventId", from: &valueDecoder, strict: strict)
+                    case .internalNote:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_internalNote = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "internalNote", from: &valueDecoder, strict: strict)
+                    case .isAutomated:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_isAutomated = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "isAutomated", from: &valueDecoder, strict: strict)
+                    case .meta:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
+                        _nc_meta = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(ATProtocolUnknown.self, name: "meta", from: &valueDecoder, strict: strict)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_subject else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("subject", at: structDecoder.codingPath)
+                }
+                return Self(
+                    subject: _nc_subject,
+                    includeAllOwned: _nc_includeAllOwned,
+                    reportId: _nc_reportId,
+                    reportTypes: _nc_reportTypes,
+                    excludedReportTypes: _nc_excludedReportTypes,
+                    actionEventId: _nc_actionEventId,
+                    internalNote: _nc_internalNote,
+                    isAutomated: _nc_isAutomated,
+                    meta: _nc_meta
+                )
             }
-            guard let _nc_subject = _s._nc_subject else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("subject", at: decoder.codingPath)
-            }
-            return Self(
-                subject: _nc_subject,
-                includeAllOwned: _s._nc_includeAllOwned,
-                reportId: _s._nc_reportId,
-                reportTypes: _s._nc_reportTypes,
-                excludedReportTypes: _s._nc_excludedReportTypes,
-                actionEventId: _s._nc_actionEventId,
-                internalNote: _s._nc_internalNote,
-                isAutomated: _s._nc_isAutomated,
-                meta: _s._nc_meta
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -333,7 +322,7 @@ public struct ToolsOzoneReportCloseReports {
                     try d._encodePreformatted(",\"isAutomated\":", value: value)
                 }
                 if let value = self.meta {
-                    try d._encodePreformatted(",\"meta\":", value: value)
+                    try d.encode(field: _NewCodableFields.meta, value: value)
                 }
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
@@ -450,36 +439,6 @@ public struct ToolsOzoneReportCloseReports {
             case _petrelDollarType
             case _petrelUnknown
 
-            struct _ColdState {
-                var _nc_closedCount: Int?
-                var _nc_reportIds: [Int]?
-                var _ncSeen: UInt32 = 0
-
-                init() {}
-
-                @inline(never)
-                @_optimize(size)
-                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields,
-                    _ valueDecoder: inout VD
-                ) throws(CodingError.Decoding) {
-                    switch _field {
-                    case .closedCount:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_closedCount = try valueDecoder.decode(Int.self)
-                    case .reportIds:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_reportIds = try valueDecoder.decode([Int].self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-            }
-
             @_transparent
             var staticString: StaticString {
                 switch self {
@@ -527,20 +486,40 @@ public struct ToolsOzoneReportCloseReports {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder)
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_closedCount: Int?
+                var _nc_reportIds: [Int]?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .closedCount:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_closedCount = try valueDecoder.decode(Int.self)
+                    case .reportIds:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_reportIds = try valueDecoder.decode([Int].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_closedCount else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("closedCount", at: structDecoder.codingPath)
+                }
+                guard let _nc_reportIds else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("reportIds", at: structDecoder.codingPath)
+                }
+                return Self(
+                    closedCount: _nc_closedCount,
+                    reportIds: _nc_reportIds
+                )
             }
-            guard let _nc_closedCount = _s._nc_closedCount else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("closedCount", at: decoder.codingPath)
-            }
-            guard let _nc_reportIds = _s._nc_reportIds else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("reportIds", at: decoder.codingPath)
-            }
-            return Self(
-                closedCount: _nc_closedCount,
-                reportIds: _nc_reportIds
-            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -549,7 +528,6 @@ public struct ToolsOzoneReportCloseReports {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(56)
                 try d._encodePreformatted("\"closedCount\":", value: self.closedCount)
                 try d._encodePreformatted(",\"reportIds\":", value: self.reportIds)
                 if let typeTag {
