@@ -635,7 +635,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
     typealias BoxDecoderFunction = @Sendable (Decoder) throws -> _ATProtocolUnknownBox
 
     /// Lock-free static dispatch table for core Lexicon types, plus a `Mutex`-guarded
-    /// override map for overlay namespaces (`PetrelOzone`, `PetrelCatbird`, custom apps).
+    /// override map for overlay namespaces (`PetrelOzone` and overlay packages for custom apps).
     @usableFromInline
     final class Registry: Sendable {
         @usableFromInline
@@ -852,7 +852,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         }
 
         /// Resolves a `$type` identifier without acquiring any lock on the common core path.
-        /// Even after overlay packages register custom namespaces (e.g. `blue.catbird.*`),
+        /// Even after overlay packages register custom namespaces (e.g. `com.example.*`),
         /// core lookups remain lock-free unless an overlay explicitly overrides a core ID.
         func resolve(for type: String) -> ResolvedEntry? {
             if hasCoreOverride.load(ordering: .acquiring) {
