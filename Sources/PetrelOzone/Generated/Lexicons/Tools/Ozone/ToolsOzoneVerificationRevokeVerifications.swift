@@ -7,6 +7,7 @@ import Petrel
 /// Revoke previously granted verifications in batches of up to 100.
 public struct ToolsOzoneVerificationRevokeVerifications {
     public static let typeIdentifier = "tools.ozone.verification.revokeVerifications"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.verification.revokeVerifications", authority: "tools.ozone.verification", name: "revokeVerifications")
 
     /// Error object for failed revocations
     public struct RevokeError: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

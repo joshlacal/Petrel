@@ -6,6 +6,7 @@ import Foundation
 /// Get a list of starter packs created by the actor.
 public struct AppBskyGraphGetActorStarterPacks {
     public static let typeIdentifier = "app.bsky.graph.getActorStarterPacks"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.getActorStarterPacks", authority: "app.bsky.graph", name: "getActorStarterPacks")
 
     public struct Parameters: Parametrizable {
         public let actor: ATIdentifier
@@ -20,6 +21,15 @@ public struct AppBskyGraphGetActorStarterPacks {
             self.actor = actor
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(actor, name: "actor", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

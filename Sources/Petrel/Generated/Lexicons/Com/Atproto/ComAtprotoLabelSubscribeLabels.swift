@@ -6,6 +6,7 @@ import Foundation
 /// Subscribe to stream of labels (and negations). Public endpoint implemented by mod services. Uses same sequencing scheme as repo event stream.
 public struct ComAtprotoLabelSubscribeLabels {
     public static let typeIdentifier = "com.atproto.label.subscribeLabels"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.label.subscribeLabels", authority: "com.atproto.label", name: "subscribeLabels")
 
     public struct Labels: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.label.subscribeLabels#labels"
@@ -502,6 +503,12 @@ public struct ComAtprotoLabelSubscribeLabels {
             cursor: Int? = nil
         ) {
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

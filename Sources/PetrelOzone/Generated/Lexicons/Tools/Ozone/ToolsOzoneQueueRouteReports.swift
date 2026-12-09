@@ -7,6 +7,7 @@ import Petrel
 /// Route reports within an ID range to matching queues based.
 public struct ToolsOzoneQueueRouteReports {
     public static let typeIdentifier = "tools.ozone.queue.routeReports"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.queue.routeReports", authority: "tools.ozone.queue", name: "routeReports")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Start of report ID range (inclusive).

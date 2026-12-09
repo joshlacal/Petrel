@@ -6,6 +6,7 @@ import Foundation
 /// Write a record in a space repo, creating or updating it as needed. Requires auth, implemented by PDS.
 public struct ComAtprotoSpacePutRecord {
     public static let typeIdentifier = "com.atproto.space.putRecord"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.putRecord", authority: "com.atproto.space", name: "putRecord")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let space: SpaceRef

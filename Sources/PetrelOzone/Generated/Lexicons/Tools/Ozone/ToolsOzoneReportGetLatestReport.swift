@@ -7,9 +7,14 @@ import Petrel
 /// Get the most recent report.
 public struct ToolsOzoneReportGetLatestReport {
     public static let typeIdentifier = "tools.ozone.report.getLatestReport"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.report.getLatestReport", authority: "tools.ozone.report", name: "getLatestReport")
 
     public struct Parameters: Parametrizable {
         public init() {}
+
+        public func asQueryItems() -> [URLQueryItem] {
+            []
+        }
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {

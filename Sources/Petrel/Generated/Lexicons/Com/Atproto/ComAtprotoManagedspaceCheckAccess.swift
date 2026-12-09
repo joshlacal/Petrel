@@ -6,6 +6,7 @@ import Foundation
 /// Check an account's read and write access to a managed space. Called by the space host, implemented by the space's managing app. Requires service auth.
 public struct ComAtprotoManagedspaceCheckAccess {
     public static let typeIdentifier = "com.atproto.managedspace.checkAccess"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.managedspace.checkAccess", authority: "com.atproto.managedspace", name: "checkAccess")
 
     public struct Parameters: Parametrizable {
         public let space: SpaceRef
@@ -20,6 +21,15 @@ public struct ComAtprotoManagedspaceCheckAccess {
             self.space = space
             self.repo = repo
             self.clientId = clientId
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(space, name: "space", to: &queryItems)
+            QueryParameterEncoder.append(repo, name: "repo", to: &queryItems)
+            QueryParameterEncoder.append(clientId, name: "clientId", to: &queryItems)
+            return queryItems
         }
     }
 

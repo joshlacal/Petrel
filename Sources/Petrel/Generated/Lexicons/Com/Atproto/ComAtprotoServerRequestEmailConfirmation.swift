@@ -6,6 +6,7 @@ import Foundation
 /// Request an email with a code to confirm ownership of email.
 public enum ComAtprotoServerRequestEmailConfirmation {
     public static let typeIdentifier = "com.atproto.server.requestEmailConfirmation"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.requestEmailConfirmation", authority: "com.atproto.server", name: "requestEmailConfirmation")
 }
 
 public extension ATProtoClient.Com.Atproto.Server {

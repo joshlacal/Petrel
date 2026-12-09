@@ -6,6 +6,7 @@ import Foundation
 /// Get the requesting account's Atmosphere activity timeline, pre-grouped for rendering. Requires auth.
 public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
     public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereTimelineV2"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getAtmosphereTimelineV2", authority: "app.bsky.unspecced", name: "getAtmosphereTimelineV2")
 
     /// A single activity with its hydrated subject. An activity that creates content, such as publishing an article, is always a standalone item when other activities on the same page target that content; those activities are attached as relatedActivity. Activities whose subject is unavailable to the viewer are omitted from the timeline.
     public struct ActivityItem: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
@@ -2275,6 +2276,12 @@ public struct AppBskyUnspeccedGetAtmosphereTimelineV2 {
             cursor: String? = nil
         ) {
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

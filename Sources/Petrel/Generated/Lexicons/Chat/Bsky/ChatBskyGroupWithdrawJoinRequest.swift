@@ -6,6 +6,7 @@ import Foundation
 /// Withdraws a pending request to join a group. Action taken by the prospective member who originally requested to join.
 public struct ChatBskyGroupWithdrawJoinRequest {
     public static let typeIdentifier = "chat.bsky.group.withdrawJoinRequest"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.group.withdrawJoinRequest", authority: "chat.bsky.group", name: "withdrawJoinRequest")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

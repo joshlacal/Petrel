@@ -6,6 +6,7 @@ import Foundation
 /// Export a space's state, such as its policy and member list, as a STAR file for account migration. Requires auth as the space authority, implemented by PDS.
 public enum ComAtprotoSpaceExportSpaceMeta {
     public static let typeIdentifier = "com.atproto.space.exportSpaceMeta"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.exportSpaceMeta", authority: "com.atproto.space", name: "exportSpaceMeta")
 
     public struct Parameters: Parametrizable {
         public let space: SpaceRef
@@ -14,6 +15,13 @@ public enum ComAtprotoSpaceExportSpaceMeta {
             space: SpaceRef
         ) {
             self.space = space
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(space, name: "space", to: &queryItems)
+            return queryItems
         }
     }
 

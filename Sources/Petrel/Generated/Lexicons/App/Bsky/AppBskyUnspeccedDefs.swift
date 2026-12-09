@@ -5,6 +5,7 @@ import Foundation
 
 public struct AppBskyUnspeccedDefs {
     public static let typeIdentifier = "app.bsky.unspecced.defs"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.defs", authority: "app.bsky.unspecced", name: "defs")
 
     public struct SkeletonSearchPost: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.defs#skeletonSearchPost"

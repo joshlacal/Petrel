@@ -6,6 +6,7 @@ import Foundation
 /// Gets a view of a starter pack.
 public struct AppBskyGraphGetStarterPack {
     public static let typeIdentifier = "app.bsky.graph.getStarterPack"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.getStarterPack", authority: "app.bsky.graph", name: "getStarterPack")
 
     public struct Parameters: Parametrizable {
         public let starterPack: ATProtocolURI
@@ -14,6 +15,13 @@ public struct AppBskyGraphGetStarterPack {
             starterPack: ATProtocolURI
         ) {
             self.starterPack = starterPack
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(starterPack, name: "starterPack", to: &queryItems)
+            return queryItems
         }
     }
 

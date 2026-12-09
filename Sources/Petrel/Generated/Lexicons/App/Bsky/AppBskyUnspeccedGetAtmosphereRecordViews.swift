@@ -6,6 +6,7 @@ import Foundation
 /// Get hydrated views and raw associations for multiple Atmosphere records. Requires authentication. Roots may be latest or pinned to exact CIDs; dependencies are always latest.
 public struct AppBskyUnspeccedGetAtmosphereRecordViews {
     public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereRecordViews"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getAtmosphereRecordViews", authority: "app.bsky.unspecced", name: "getAtmosphereRecordViews")
 
     public struct RecordRef: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereRecordViews#recordRef"

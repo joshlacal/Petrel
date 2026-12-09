@@ -6,6 +6,7 @@ import Foundation
 /// Get the authenticated viewer's chat status: whether their account is chat-disabled and whether their group-membership additions are restricted to accounts they follow.
 public struct ChatBskyActorGetStatus {
     public static let typeIdentifier = "chat.bsky.actor.getStatus"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.actor.getStatus", authority: "chat.bsky.actor", name: "getStatus")
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         /// True when the viewer's account is disabled and cannot actively participate in chat.

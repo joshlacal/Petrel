@@ -7,6 +7,7 @@ import Petrel
 /// Grant verifications to multiple subjects. Allows batch processing of up to 100 verifications at once.
 public struct ToolsOzoneVerificationGrantVerifications {
     public static let typeIdentifier = "tools.ozone.verification.grantVerifications"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.verification.grantVerifications", authority: "tools.ozone.verification", name: "grantVerifications")
 
     public struct VerificationInput: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.verification.grantVerifications#verificationInput"

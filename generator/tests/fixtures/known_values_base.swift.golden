@@ -6,6 +6,7 @@ import Foundation
 public struct BlueCatbirdGoldenDefs {
 
     public static let typeIdentifier = "blue.catbird.golden.defs"
+    public static let typeNSID = NSID(_validatedNSID: "blue.catbird.golden.defs", authority: "blue.catbird.golden", name: "defs")
 
 
 

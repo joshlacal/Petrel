@@ -6,6 +6,7 @@ import Foundation
 /// Record defining interaction rules for a post. The record key (rkey) of the postgate record must match the record key of the post, and that record must be in the same repository.
 public struct AppBskyFeedPostgate: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.feed.postgate"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.postgate", authority: "app.bsky.feed", name: "postgate")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

@@ -6,6 +6,7 @@ import Foundation
 /// Download a space repo as a STAR file. Responses are authenticated with a MAC. Requires auth as the repo's account or with a space credential; implemented by PDS.
 public enum ComAtprotoSpaceGetRepo {
     public static let typeIdentifier = "com.atproto.space.getRepo"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.getRepo", authority: "com.atproto.space", name: "getRepo")
 
     public struct Parameters: Parametrizable {
         public let space: SpaceRef
@@ -17,6 +18,14 @@ public enum ComAtprotoSpaceGetRepo {
         ) {
             self.space = space
             self.repo = repo
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(2)
+            QueryParameterEncoder.append(space, name: "space", to: &queryItems)
+            QueryParameterEncoder.append(repo, name: "repo", to: &queryItems)
+            return queryItems
         }
     }
 

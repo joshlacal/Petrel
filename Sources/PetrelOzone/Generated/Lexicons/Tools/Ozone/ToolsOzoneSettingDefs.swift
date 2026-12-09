@@ -6,6 +6,7 @@ import Petrel
 
 public struct ToolsOzoneSettingDefs {
     public static let typeIdentifier = "tools.ozone.setting.defs"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.setting.defs", authority: "tools.ozone.setting", name: "defs")
 
     public struct Option: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.setting.defs#option"

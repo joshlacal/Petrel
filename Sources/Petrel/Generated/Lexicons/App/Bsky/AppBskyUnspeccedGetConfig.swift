@@ -6,6 +6,7 @@ import Foundation
 /// Get miscellaneous runtime configuration.
 public struct AppBskyUnspeccedGetConfig {
     public static let typeIdentifier = "app.bsky.unspecced.getConfig"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getConfig", authority: "app.bsky.unspecced", name: "getConfig")
 
     public struct LiveNowConfig: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getConfig#liveNowConfig"

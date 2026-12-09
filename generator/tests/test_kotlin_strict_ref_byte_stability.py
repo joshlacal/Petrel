@@ -175,18 +175,20 @@ class KotlinStrictRefByteStabilityTests(unittest.TestCase):
         # duplicating decode graphs into every client `.o`.
         # Re-pinned for first-occurrence-wins duplicate-key bitmasks (`_ncSeen`) and
         # first-wins `_ncExtraFields` insertion in generated NewCodable decoders.
+        # Re-pinned for static `Parameters.asQueryItems()`, `typeNSID`, and
+        # `QueryParameterConvertible` conformance on generated closed string enums.
         expected = {
             "blue.catbird.test.ordinaryObject": (
-                "eb729bb1f666e43ac6fdb30b77af47f09915cfe73e592ae6fb9a0770112b390f"
+                "02af437f91baec0b370e973ed0d95062cf071155272b607bf2696bac0d3f482d"
             ),
             "blue.catbird.test.ordinaryProcedure": (
-                "6d55a142bec3c52c9841b53a08b5078605e67e17321597671f10aca293ddab1b"
+                "a7afbcb3177a6292662ea5322a2687f59b7e9e427f9fec11ad6d4f778673046c"
             ),
             "blue.catbird.test.ordinaryRecord": (
-                "e9757a25e64fff4ffce643d9fe8320423618ee3d0ea9a8b7acb309e043f23526"
+                "8d4cbe998bc65200ae2b82c1f48f11f3d8925b9a19bd57aa34064f2a6ec9fcd4"
             ),
             "blue.catbird.test.ordinarySubscription": (
-                "06efa9a41009e1d42b484778bed694ca25a04b92f6cde649b4e4b20c9664bd19"
+                "82254478538d73507df2d126f9b192ee9e7e1e3a2908fc8ab834fadacd402377"
             ),
         }
         for lexicon in ordinary_lexicons():

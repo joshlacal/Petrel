@@ -6,6 +6,7 @@ import Foundation
 /// Returns information about a specified upstream host, as consumed by the server. Implemented by relays.
 public struct ComAtprotoSyncGetHostStatus {
     public static let typeIdentifier = "com.atproto.sync.getHostStatus"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.sync.getHostStatus", authority: "com.atproto.sync", name: "getHostStatus")
 
     public struct Parameters: Parametrizable {
         public let hostname: String
@@ -14,6 +15,13 @@ public struct ComAtprotoSyncGetHostStatus {
             hostname: String
         ) {
             self.hostname = hostname
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(hostname, name: "hostname", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -6,6 +6,7 @@ import Foundation
 /// Checks whether the provided handle is available. If the handle is not available, available suggestions will be returned. Optional inputs will be used to generate suggestions.
 public struct ComAtprotoTempCheckHandleAvailability {
     public static let typeIdentifier = "com.atproto.temp.checkHandleAvailability"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.temp.checkHandleAvailability", authority: "com.atproto.temp", name: "checkHandleAvailability")
 
     /// Indicates the provided handle is available.
     public struct ResultAvailable: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
@@ -630,6 +631,15 @@ public struct ComAtprotoTempCheckHandleAvailability {
             self.handle = handle
             self.email = email
             self.birthDate = birthDate
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(handle, name: "handle", to: &queryItems)
+            QueryParameterEncoder.append(email, name: "email", to: &queryItems)
+            QueryParameterEncoder.append(birthDate, name: "birthDate", to: &queryItems)
+            return queryItems
         }
     }
 

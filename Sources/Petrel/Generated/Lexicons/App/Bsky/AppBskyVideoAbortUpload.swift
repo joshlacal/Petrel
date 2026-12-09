@@ -6,6 +6,7 @@ import Foundation
 /// Abort an upload only while it is created, releasing its quota reservation immediately. Terminal sessions are unchanged and return their terminal outcome. A finishing session returns UploadNotReady.
 public struct AppBskyVideoAbortUpload {
     public static let typeIdentifier = "app.bsky.video.abortUpload"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.video.abortUpload", authority: "app.bsky.video", name: "abortUpload")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let jobId: String

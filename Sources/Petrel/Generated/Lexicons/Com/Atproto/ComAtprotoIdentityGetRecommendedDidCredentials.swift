@@ -6,6 +6,7 @@ import Foundation
 /// Describe the credentials that should be included in the DID doc of an account that is migrating to this service.
 public struct ComAtprotoIdentityGetRecommendedDidCredentials {
     public static let typeIdentifier = "com.atproto.identity.getRecommendedDidCredentials"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.identity.getRecommendedDidCredentials", authority: "com.atproto.identity", name: "getRecommendedDidCredentials")
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         /// Recommended rotation keys for PLC dids. Should be undefined (or ignored) for did:webs.

@@ -6,6 +6,7 @@ import Foundation
 /// Initiate age assurance for an account. This is a one-time action that will start the process of verifying the user's age.
 public struct AppBskyUnspeccedInitAgeAssurance {
     public static let typeIdentifier = "app.bsky.unspecced.initAgeAssurance"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.initAgeAssurance", authority: "app.bsky.unspecced", name: "initAgeAssurance")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The user's email address to receive assurance instructions.

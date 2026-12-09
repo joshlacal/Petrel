@@ -6,6 +6,7 @@ import Foundation
 /// Disable some set of codes and/or all codes associated with a set of users.
 public struct ComAtprotoAdminDisableInviteCodes {
     public static let typeIdentifier = "com.atproto.admin.disableInviteCodes"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.admin.disableInviteCodes", authority: "com.atproto.admin", name: "disableInviteCodes")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let codes: [String]?

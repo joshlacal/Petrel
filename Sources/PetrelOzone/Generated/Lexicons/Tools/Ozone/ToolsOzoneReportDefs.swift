@@ -6,6 +6,7 @@ import Petrel
 
 public struct ToolsOzoneReportDefs {
     public static let typeIdentifier = "tools.ozone.report.defs"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.report.defs", authority: "tools.ozone.report", name: "defs")
 
     /// Information about the moderator currently assigned to a report.
     public struct ReportAssignment: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

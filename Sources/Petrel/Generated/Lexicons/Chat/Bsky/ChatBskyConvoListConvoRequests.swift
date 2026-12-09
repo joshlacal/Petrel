@@ -6,6 +6,7 @@ import Foundation
 /// Returns a page of incoming conversation requests for the user. Direct convo requests are returned as convoView; group join requests made by the user are returned as joinRequestConvoView.
 public struct ChatBskyConvoListConvoRequests {
     public static let typeIdentifier = "chat.bsky.convo.listConvoRequests"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.listConvoRequests", authority: "chat.bsky.convo", name: "listConvoRequests")
 
     public struct Parameters: Parametrizable {
         public let limit: Int?
@@ -17,6 +18,13 @@ public struct ChatBskyConvoListConvoRequests {
         ) {
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

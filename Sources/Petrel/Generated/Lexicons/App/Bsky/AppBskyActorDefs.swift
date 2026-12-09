@@ -5,6 +5,7 @@ import Foundation
 
 public struct AppBskyActorDefs {
     public static let typeIdentifier = "app.bsky.actor.defs"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.actor.defs", authority: "app.bsky.actor", name: "defs")
 
     public struct ProfileViewBasic: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.actor.defs#profileViewBasic"

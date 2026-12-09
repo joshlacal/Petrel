@@ -6,6 +6,7 @@ import Foundation
 /// Enumerates upstream hosts (eg, PDS or relay instances) that this service consumes from. Implemented by relays.
 public struct ComAtprotoSyncListHosts {
     public static let typeIdentifier = "com.atproto.sync.listHosts"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.sync.listHosts", authority: "com.atproto.sync", name: "listHosts")
 
     public struct Host: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.sync.listHosts#host"
@@ -381,6 +382,13 @@ public struct ComAtprotoSyncListHosts {
         ) {
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

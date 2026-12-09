@@ -6,6 +6,7 @@ import Foundation
 /// Deletes a draft by ID. Requires authentication.
 public struct AppBskyDraftDeleteDraft {
     public static let typeIdentifier = "app.bsky.draft.deleteDraft"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.draft.deleteDraft", authority: "app.bsky.draft", name: "deleteDraft")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let id: TID

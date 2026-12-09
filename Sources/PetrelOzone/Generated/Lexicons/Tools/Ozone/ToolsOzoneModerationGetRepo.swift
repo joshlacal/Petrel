@@ -7,6 +7,7 @@ import Petrel
 /// Get details about a repository.
 public enum ToolsOzoneModerationGetRepo {
     public static let typeIdentifier = "tools.ozone.moderation.getRepo"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.moderation.getRepo", authority: "tools.ozone.moderation", name: "getRepo")
 
     public struct Parameters: Parametrizable {
         public let did: DID
@@ -15,6 +16,13 @@ public enum ToolsOzoneModerationGetRepo {
             did: DID
         ) {
             self.did = did
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            return queryItems
         }
     }
 

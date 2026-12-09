@@ -5,6 +5,7 @@ import Foundation
 
 public struct ChatBskyConvoDefs {
     public static let typeIdentifier = "chat.bsky.convo.defs"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.defs", authority: "chat.bsky.convo", name: "defs")
 
     public struct ConvoRef: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "chat.bsky.convo.defs#convoRef"

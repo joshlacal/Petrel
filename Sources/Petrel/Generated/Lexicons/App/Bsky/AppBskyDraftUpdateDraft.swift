@@ -6,6 +6,7 @@ import Foundation
 /// Updates a draft using private storage (stash). If the draft ID points to a non-existing ID, the update will be silently ignored. This is done because updates don't enforce draft limit, so it accepts all writes, but will ignore invalid ones. Requires authentication.
 public struct AppBskyDraftUpdateDraft {
     public static let typeIdentifier = "app.bsky.draft.updateDraft"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.draft.updateDraft", authority: "app.bsky.draft", name: "updateDraft")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let draft: AppBskyDraftDefs.DraftWithId

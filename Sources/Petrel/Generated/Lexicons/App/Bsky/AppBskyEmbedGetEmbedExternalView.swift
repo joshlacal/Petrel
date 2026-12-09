@@ -6,6 +6,7 @@ import Foundation
 /// Resolve one AT-URI record into the data needed to render an enhanced external embed. The records are validated against the requested `url` before any view is built. When validation passes, returns `data`, `associatedRefs` (strongRefs to embed into a post's external.associatedRefs) and the raw `associatedRecords`, plus a legacy `view` for Standard.site records only. When validation fails, only `unverifiedAssociatedRefs` and `unverifiedAssociatedRecords` are returned and no view or data is built. The response is empty (`{}`) when no record URI was usable or the record could not be resolved; clients should fall back to their own link-card rendering in that case and skip writing strongRefs to the post.
 public struct AppBskyEmbedGetEmbedExternalView {
     public static let typeIdentifier = "app.bsky.embed.getEmbedExternalView"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.embed.getEmbedExternalView", authority: "app.bsky.embed", name: "getEmbedExternalView")
 
     public struct Parameters: Parametrizable {
         public let url: URI
@@ -20,6 +21,15 @@ public struct AppBskyEmbedGetEmbedExternalView {
             self.url = url
             self.canonicalUri = canonicalUri
             self.uris = uris
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(url, name: "url", to: &queryItems)
+            QueryParameterEncoder.append(canonicalUri, name: "canonicalUri", to: &queryItems)
+            QueryParameterEncoder.append(uris, name: "uris", to: &queryItems)
+            return queryItems
         }
     }
 

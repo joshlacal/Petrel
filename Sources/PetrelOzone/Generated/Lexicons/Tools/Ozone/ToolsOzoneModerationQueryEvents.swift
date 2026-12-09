@@ -7,6 +7,7 @@ import Petrel
 /// List moderation events related to a subject.
 public struct ToolsOzoneModerationQueryEvents {
     public static let typeIdentifier = "tools.ozone.moderation.queryEvents"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.moderation.queryEvents", authority: "tools.ozone.moderation", name: "queryEvents")
 
     public struct Parameters: Parametrizable {
         public let types: [String]?
@@ -81,6 +82,34 @@ public struct ToolsOzoneModerationQueryEvents {
             self.ageAssuranceState = ageAssuranceState
             self.withStrike = withStrike
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(types, name: "types", to: &queryItems)
+            QueryParameterEncoder.append(createdBy, name: "createdBy", to: &queryItems)
+            QueryParameterEncoder.append(sortDirection, name: "sortDirection", to: &queryItems)
+            QueryParameterEncoder.append(createdAfter, name: "createdAfter", to: &queryItems)
+            QueryParameterEncoder.append(createdBefore, name: "createdBefore", to: &queryItems)
+            QueryParameterEncoder.append(subject, name: "subject", to: &queryItems)
+            QueryParameterEncoder.append(collections, name: "collections", to: &queryItems)
+            QueryParameterEncoder.append(subjectType, name: "subjectType", to: &queryItems)
+            QueryParameterEncoder.append(includeAllUserRecords, name: "includeAllUserRecords", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(hasComment, name: "hasComment", to: &queryItems)
+            QueryParameterEncoder.append(comment, name: "comment", to: &queryItems)
+            QueryParameterEncoder.append(addedLabels, name: "addedLabels", to: &queryItems)
+            QueryParameterEncoder.append(removedLabels, name: "removedLabels", to: &queryItems)
+            QueryParameterEncoder.append(addedTags, name: "addedTags", to: &queryItems)
+            QueryParameterEncoder.append(removedTags, name: "removedTags", to: &queryItems)
+            QueryParameterEncoder.append(reportTypes, name: "reportTypes", to: &queryItems)
+            QueryParameterEncoder.append(policies, name: "policies", to: &queryItems)
+            QueryParameterEncoder.append(modTool, name: "modTool", to: &queryItems)
+            QueryParameterEncoder.append(batchId, name: "batchId", to: &queryItems)
+            QueryParameterEncoder.append(ageAssuranceState, name: "ageAssuranceState", to: &queryItems)
+            QueryParameterEncoder.append(withStrike, name: "withStrike", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 
@@ -247,7 +276,7 @@ public struct ToolsOzoneModerationQueryEvents {
     /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
     /// before this build knows it: such a value decodes as `.unknown` and is written back
     /// unchanged, instead of failing the object that holds it.
-    public enum ParametersSortDirection: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    public enum ParametersSortDirection: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, QueryParameterConvertible, Sendable {
         case value_asc
         case value_desc
         /// A value this build does not know (a newer peer added it), kept verbatim.

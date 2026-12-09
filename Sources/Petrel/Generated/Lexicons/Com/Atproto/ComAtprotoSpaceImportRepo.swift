@@ -6,6 +6,7 @@ import Foundation
 /// Import the authenticated account's space repo from a STAR file, for account migration. If the account is the space's authority, the space must first be imported with importSpaceMeta. Requires auth, implemented by PDS.
 public struct ComAtprotoSpaceImportRepo {
     public static let typeIdentifier = "com.atproto.space.importRepo"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.importRepo", authority: "com.atproto.space", name: "importRepo")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let data: Data

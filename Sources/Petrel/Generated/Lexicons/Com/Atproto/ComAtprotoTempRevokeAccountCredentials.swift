@@ -6,6 +6,7 @@ import Foundation
 /// Revoke sessions, password, and app passwords associated with account. May be resolved by a password reset.
 public struct ComAtprotoTempRevokeAccountCredentials {
     public static let typeIdentifier = "com.atproto.temp.revokeAccountCredentials"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.temp.revokeAccountCredentials", authority: "com.atproto.temp", name: "revokeAccountCredentials")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let account: ATIdentifier

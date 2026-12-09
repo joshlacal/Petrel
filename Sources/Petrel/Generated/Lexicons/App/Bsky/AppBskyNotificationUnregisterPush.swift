@@ -6,6 +6,7 @@ import Foundation
 /// The inverse of registerPush - inform a specified service that push notifications should no longer be sent to the given token for the requesting account. Requires auth.
 public struct AppBskyNotificationUnregisterPush {
     public static let typeIdentifier = "app.bsky.notification.unregisterPush"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.notification.unregisterPush", authority: "app.bsky.notification", name: "unregisterPush")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let serviceDid: DID

@@ -6,6 +6,7 @@ import Foundation
 /// Backend Posts search, returns only skeleton
 public struct AppBskyUnspeccedSearchPostsSkeleton {
     public static let typeIdentifier = "app.bsky.unspecced.searchPostsSkeleton"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.searchPostsSkeleton", authority: "app.bsky.unspecced", name: "searchPostsSkeleton")
 
     public struct Parameters: Parametrizable {
         public let q: String
@@ -50,6 +51,25 @@ public struct AppBskyUnspeccedSearchPostsSkeleton {
             self.viewer = viewer
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(q, name: "q", to: &queryItems)
+            QueryParameterEncoder.append(sort, name: "sort", to: &queryItems)
+            QueryParameterEncoder.append(since, name: "since", to: &queryItems)
+            QueryParameterEncoder.append(until, name: "until", to: &queryItems)
+            QueryParameterEncoder.append(mentions, name: "mentions", to: &queryItems)
+            QueryParameterEncoder.append(author, name: "author", to: &queryItems)
+            QueryParameterEncoder.append(lang, name: "lang", to: &queryItems)
+            QueryParameterEncoder.append(domain, name: "domain", to: &queryItems)
+            QueryParameterEncoder.append(url, name: "url", to: &queryItems)
+            QueryParameterEncoder.append(tag, name: "tag", to: &queryItems)
+            QueryParameterEncoder.append(viewer, name: "viewer", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

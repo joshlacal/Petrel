@@ -6,6 +6,7 @@ import Foundation
 /// List spaces that the authenticated account has written to or is the authority for. Requires auth, implemented by PDS.
 public struct ComAtprotoSpaceListSpaces {
     public static let typeIdentifier = "com.atproto.space.listSpaces"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.listSpaces", authority: "com.atproto.space", name: "listSpaces")
 
     public struct SpaceView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.space.listSpaces#spaceView"
@@ -384,6 +385,15 @@ public struct ComAtprotoSpaceListSpaces {
             self.spaceType = spaceType
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(spaceDid, name: "spaceDid", to: &queryItems)
+            QueryParameterEncoder.append(spaceType, name: "spaceType", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

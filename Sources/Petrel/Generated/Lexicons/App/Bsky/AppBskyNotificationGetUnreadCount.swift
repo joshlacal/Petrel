@@ -6,6 +6,7 @@ import Foundation
 /// Count the number of unread notifications for the requesting account. Requires auth.
 public struct AppBskyNotificationGetUnreadCount {
     public static let typeIdentifier = "app.bsky.notification.getUnreadCount"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.notification.getUnreadCount", authority: "app.bsky.notification", name: "getUnreadCount")
 
     public struct Parameters: Parametrizable {
         public let priority: Bool?
@@ -17,6 +18,13 @@ public struct AppBskyNotificationGetUnreadCount {
         ) {
             self.priority = priority
             self.seenAt = seenAt
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(priority, name: "priority", to: &queryItems)
+            QueryParameterEncoder.append(seenAt, name: "seenAt", to: &queryItems)
+            return queryItems
         }
     }
 

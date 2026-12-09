@@ -6,6 +6,7 @@ import Foundation
 /// Reset a user account password using a token.
 public struct ComAtprotoServerResetPassword {
     public static let typeIdentifier = "com.atproto.server.resetPassword"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.resetPassword", authority: "com.atproto.server", name: "resetPassword")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let token: String

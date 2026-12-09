@@ -6,6 +6,7 @@ import Foundation
 /// Get a view of the requesting account's home timeline. This is expected to be some form of reverse-chronological feed.
 public struct AppBskyFeedGetTimeline {
     public static let typeIdentifier = "app.bsky.feed.getTimeline"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.getTimeline", authority: "app.bsky.feed", name: "getTimeline")
 
     public struct Parameters: Parametrizable {
         public let algorithm: String?
@@ -23,6 +24,15 @@ public struct AppBskyFeedGetTimeline {
             self.limit = limit
             self.cursor = cursor
             self.since = since
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(algorithm, name: "algorithm", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(since, name: "since", to: &queryItems)
+            return queryItems
         }
     }
 

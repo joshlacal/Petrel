@@ -339,10 +339,11 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         # payload-free 1-byte `_NewCodableFields`, length-bucketed key dispatch, and
         # `_LexiconNewCodableHelpers`); re-pinned for trap-free `_petrelUnknown` handling;
         # re-pinned for Wave 2 Stream J non-`@inlinable` concrete `_petrelFast*` hooks;
-        # re-pinned for first-occurrence-wins duplicate-key bitmasks (`_ncSeen`).
+        # re-pinned for first-occurrence-wins duplicate-key bitmasks (`_ncSeen`);
+        # re-pinned for static `Parameters.asQueryItems()` and `typeNSID`.
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "1b29867a137a2e69509bf39b1ab3a73b41578822f3294d2c983f8058cfb23175",
+            "14e550607e221774c79dc0f1fb17450093307b167673d5b9d853bbff5c3101d4",
         )
 
     def test_server_contract_flag_false_preserves_direct_input_bytes(self):
@@ -357,10 +358,11 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         # payload-free 1-byte `_NewCodableFields`, length-bucketed key dispatch, and
         # `_LexiconNewCodableHelpers`); re-pinned for trap-free `_petrelUnknown` handling;
         # re-pinned for Wave 2 Stream J non-`@inlinable` concrete `_petrelFast*` hooks;
-        # re-pinned for first-occurrence-wins duplicate-key bitmasks (`_ncSeen`).
+        # re-pinned for first-occurrence-wins duplicate-key bitmasks (`_ncSeen`);
+        # re-pinned for static `Parameters.asQueryItems()` and `typeNSID`.
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "270c48d4f5e5090096d169aa36aaed614fbce38966f546c796beb680d152fb3b",
+            "865d75d33328f903533c80a036c33e54e2d4adc5607a78d83257b744ee20f542",
         )
 
     def test_server_contract_presence_aware_decoders_compile_and_reject_malformed_values(self):
@@ -401,17 +403,6 @@ class PermissionedDataGenerationTests(unittest.TestCase):
                 public static func logWarning(_ message: String) {{}}
             }}
             {CONTAINER_STUB}
-            public struct NSID: Codable, Equatable, Hashable {{
-                public let value: String
-                public init(from decoder: Decoder) throws {{
-                    value = try decoder.singleValueContainer().decode(String.self)
-                }}
-                public func encode(to encoder: Encoder) throws {{
-                    var container = encoder.singleValueContainer()
-                    try container.encode(value)
-                }}
-                public func toCBORValue() throws -> Any {{ value }}
-            }}
             public struct RecordKey: Codable, Equatable, Hashable {{
                 public let value: String
                 public init(from decoder: Decoder) throws {{

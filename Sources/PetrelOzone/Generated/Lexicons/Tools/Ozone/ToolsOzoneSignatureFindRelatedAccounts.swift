@@ -7,6 +7,7 @@ import Petrel
 /// Get accounts that share some matching threat signatures with the root account.
 public struct ToolsOzoneSignatureFindRelatedAccounts {
     public static let typeIdentifier = "tools.ozone.signature.findRelatedAccounts"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.signature.findRelatedAccounts", authority: "tools.ozone.signature", name: "findRelatedAccounts")
 
     public struct RelatedAccount: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.signature.findRelatedAccounts#relatedAccount"
@@ -277,6 +278,15 @@ public struct ToolsOzoneSignatureFindRelatedAccounts {
             self.did = did
             self.cursor = cursor
             self.limit = limit
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            return queryItems
         }
     }
 

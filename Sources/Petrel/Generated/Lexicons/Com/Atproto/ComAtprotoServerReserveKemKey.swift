@@ -6,6 +6,7 @@ import Foundation
 /// Reserve a KEM key, for use with account creation. Its public key is published as the account's #atproto_kem verification method, which is used to establish shared secrets for spaces. Necessary so that a DID PLC operation can be constructed before the account exists. Counterpart to com.atproto.server.reserveSigningKey. Implemented by PDS.
 public struct ComAtprotoServerReserveKemKey {
     public static let typeIdentifier = "com.atproto.server.reserveKemKey"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.reserveKemKey", authority: "com.atproto.server", name: "reserveKemKey")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The DID to reserve a key for.

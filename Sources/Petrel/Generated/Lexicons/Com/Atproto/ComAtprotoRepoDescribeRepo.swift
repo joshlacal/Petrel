@@ -6,6 +6,7 @@ import Foundation
 /// Get information about an account and repository, including the list of collections. Does not require auth.
 public struct ComAtprotoRepoDescribeRepo {
     public static let typeIdentifier = "com.atproto.repo.describeRepo"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.repo.describeRepo", authority: "com.atproto.repo", name: "describeRepo")
 
     public struct Parameters: Parametrizable {
         public let repo: ATIdentifier
@@ -14,6 +15,13 @@ public struct ComAtprotoRepoDescribeRepo {
             repo: ATIdentifier
         ) {
             self.repo = repo
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(repo, name: "repo", to: &queryItems)
+            return queryItems
         }
     }
 

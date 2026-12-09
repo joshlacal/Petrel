@@ -6,6 +6,7 @@ import Foundation
 /// Get information about a list of feed generators.
 public struct AppBskyFeedGetFeedGenerators {
     public static let typeIdentifier = "app.bsky.feed.getFeedGenerators"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.getFeedGenerators", authority: "app.bsky.feed", name: "getFeedGenerators")
 
     public struct Parameters: Parametrizable {
         public let feeds: [ATProtocolURI]
@@ -14,6 +15,13 @@ public struct AppBskyFeedGetFeedGenerators {
             feeds: [ATProtocolURI]
         ) {
             self.feeds = feeds
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(feeds, name: "feeds", to: &queryItems)
+            return queryItems
         }
     }
 

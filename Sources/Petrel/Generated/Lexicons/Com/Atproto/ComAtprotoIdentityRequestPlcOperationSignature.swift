@@ -6,6 +6,7 @@ import Foundation
 /// Request an email with a code to in order to request a signed PLC operation. Requires Auth.
 public enum ComAtprotoIdentityRequestPlcOperationSignature {
     public static let typeIdentifier = "com.atproto.identity.requestPlcOperationSignature"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.identity.requestPlcOperationSignature", authority: "com.atproto.identity", name: "requestPlcOperationSignature")
 }
 
 public extension ATProtoClient.Com.Atproto.Identity {

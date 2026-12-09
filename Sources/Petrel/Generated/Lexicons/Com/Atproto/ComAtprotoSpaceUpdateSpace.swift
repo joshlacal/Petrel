@@ -6,6 +6,7 @@ import Foundation
 /// Replace the policy of a space. Changing to a different policy type discards state held by the previous policy, such as a member list. Requires auth as the space authority, implemented by PDS.
 public struct ComAtprotoSpaceUpdateSpace {
     public static let typeIdentifier = "com.atproto.space.updateSpace"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.updateSpace", authority: "com.atproto.space", name: "updateSpace")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let space: SpaceRef

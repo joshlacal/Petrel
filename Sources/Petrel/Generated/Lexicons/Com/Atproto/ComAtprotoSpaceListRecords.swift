@@ -6,6 +6,7 @@ import Foundation
 /// List records in a space repo, optionally filtered by collection. Requires auth as the repo's account or with a space credential; implemented by PDS.
 public struct ComAtprotoSpaceListRecords {
     public static let typeIdentifier = "com.atproto.space.listRecords"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.listRecords", authority: "com.atproto.space", name: "listRecords")
 
     public struct Record: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.space.listRecords#record"
@@ -365,6 +366,18 @@ public struct ComAtprotoSpaceListRecords {
             self.limit = limit
             self.cursor = cursor
             self.excludeValues = excludeValues
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(2)
+            QueryParameterEncoder.append(space, name: "space", to: &queryItems)
+            QueryParameterEncoder.append(repo, name: "repo", to: &queryItems)
+            QueryParameterEncoder.append(collection, name: "collection", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(excludeValues, name: "excludeValues", to: &queryItems)
+            return queryItems
         }
     }
 

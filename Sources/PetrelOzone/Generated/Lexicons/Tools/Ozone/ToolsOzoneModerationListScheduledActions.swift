@@ -7,6 +7,7 @@ import Petrel
 /// List scheduled moderation actions with optional filtering
 public struct ToolsOzoneModerationListScheduledActions {
     public static let typeIdentifier = "tools.ozone.moderation.listScheduledActions"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.moderation.listScheduledActions", authority: "tools.ozone.moderation", name: "listScheduledActions")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Filter actions scheduled to execute after this time

@@ -6,6 +6,7 @@ import Foundation
 /// Sends a batch of messages to a conversation.
 public struct ChatBskyConvoSendMessageBatch {
     public static let typeIdentifier = "chat.bsky.convo.sendMessageBatch"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.sendMessageBatch", authority: "chat.bsky.convo", name: "sendMessageBatch")
 
     public struct BatchItem: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "chat.bsky.convo.sendMessageBatch#batchItem"

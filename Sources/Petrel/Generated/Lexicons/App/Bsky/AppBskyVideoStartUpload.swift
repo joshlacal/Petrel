@@ -6,6 +6,7 @@ import Foundation
 /// Start a multipart video upload. The declared size is exact, while optional media properties are advisory and used only for early failure; the authoritative probe runs asynchronously after upload.
 public struct AppBskyVideoStartUpload {
     public static let typeIdentifier = "app.bsky.video.startUpload"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.video.startUpload", authority: "app.bsky.video", name: "startUpload")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Exact byte size of the complete upload-ready video file before it is split into parts.

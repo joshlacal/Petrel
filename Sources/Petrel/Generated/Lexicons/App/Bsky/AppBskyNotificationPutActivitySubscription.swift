@@ -6,6 +6,7 @@ import Foundation
 /// Puts an activity subscription entry. The key should be omitted for creation and provided for updates. Requires auth.
 public struct AppBskyNotificationPutActivitySubscription {
     public static let typeIdentifier = "app.bsky.notification.putActivitySubscription"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.notification.putActivitySubscription", authority: "app.bsky.notification", name: "putActivitySubscription")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let subject: DID

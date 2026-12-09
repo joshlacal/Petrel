@@ -6,6 +6,7 @@ import Foundation
 /// List blob CIDs for an account, since some repo revision. Does not require auth; implemented by PDS.
 public struct ComAtprotoSyncListBlobs {
     public static let typeIdentifier = "com.atproto.sync.listBlobs"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.sync.listBlobs", authority: "com.atproto.sync", name: "listBlobs")
 
     public struct Parameters: Parametrizable {
         public let did: DID
@@ -23,6 +24,16 @@ public struct ComAtprotoSyncListBlobs {
             self.since = since
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            QueryParameterEncoder.append(since, name: "since", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

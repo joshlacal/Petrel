@@ -6,6 +6,7 @@ import Foundation
 /// Adds an emoji reaction to a message. Requires authentication. It is idempotent, so multiple calls from the same user with the same emoji result in a single reaction.
 public struct ChatBskyConvoAddReaction {
     public static let typeIdentifier = "chat.bsky.convo.addReaction"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.addReaction", authority: "chat.bsky.convo", name: "addReaction")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

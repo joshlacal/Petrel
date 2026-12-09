@@ -6,6 +6,7 @@ import Foundation
 /// Repository event stream, aka Firehose endpoint. Outputs repo commits with diff data, and identity update events, for all repositories on the current server. See the atproto specifications for details around stream sequencing, repo versioning, CAR diff format, and more. Public and does not require auth; implemented by PDS and Relay.
 public struct ComAtprotoSyncSubscribeRepos {
     public static let typeIdentifier = "com.atproto.sync.subscribeRepos"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.sync.subscribeRepos", authority: "com.atproto.sync", name: "subscribeRepos")
 
     /// Represents an update of repository state. Note that empty commits are allowed, which include no repo data changes, but an update to rev and signature.
     public struct Commit: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
@@ -2296,6 +2297,12 @@ public struct ComAtprotoSyncSubscribeRepos {
             cursor: Int? = nil
         ) {
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

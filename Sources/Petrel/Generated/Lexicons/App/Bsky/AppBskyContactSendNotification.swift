@@ -6,6 +6,7 @@ import Foundation
 /// System endpoint to send notifications related to contact imports. Requires role authentication.
 public struct AppBskyContactSendNotification {
     public static let typeIdentifier = "app.bsky.contact.sendNotification"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.contact.sendNotification", authority: "app.bsky.contact", name: "sendNotification")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The DID of who this notification comes from.

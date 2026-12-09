@@ -6,6 +6,7 @@ import Foundation
 /// Apply a batch transaction of creates, updates, and deletes to a space repo. Requires auth, implemented by PDS.
 public struct ComAtprotoSpaceApplyWrites {
     public static let typeIdentifier = "com.atproto.space.applyWrites"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.applyWrites", authority: "com.atproto.space", name: "applyWrites")
 
     /// Operation which creates a new record.
     public struct Create: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

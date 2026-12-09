@@ -6,6 +6,7 @@ import Foundation
 /// Enumerates all the DIDs which have records with the given collection NSID.
 public struct ComAtprotoSyncListReposByCollection {
     public static let typeIdentifier = "com.atproto.sync.listReposByCollection"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.sync.listReposByCollection", authority: "com.atproto.sync", name: "listReposByCollection")
 
     public struct Repo: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.sync.listReposByCollection#repo"
@@ -222,6 +223,15 @@ public struct ComAtprotoSyncListReposByCollection {
             self.collection = collection
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(collection, name: "collection", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

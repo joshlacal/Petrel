@@ -6,6 +6,7 @@ import Foundation
 /// Delete an actor's account with a token and password. Can only be called after requesting a deletion token. Requires auth.
 public struct ComAtprotoServerDeleteAccount {
     public static let typeIdentifier = "com.atproto.server.deleteAccount"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.deleteAccount", authority: "com.atproto.server", name: "deleteAccount")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let did: DID

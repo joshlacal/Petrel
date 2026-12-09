@@ -6,6 +6,7 @@ import Foundation
 /// Returns a paginated list of members from a conversation, for moderation purposes. Does not require the requester to be a member of the conversation.
 public struct ChatBskyModerationGetConvoMembers {
     public static let typeIdentifier = "chat.bsky.moderation.getConvoMembers"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.moderation.getConvoMembers", authority: "chat.bsky.moderation", name: "getConvoMembers")
 
     public struct Parameters: Parametrizable {
         public let convoId: String
@@ -20,6 +21,15 @@ public struct ChatBskyModerationGetConvoMembers {
             self.convoId = convoId
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(convoId, name: "convoId", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

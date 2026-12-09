@@ -6,6 +6,7 @@ import Foundation
 /// Delete the current session. Requires auth using the 'refreshJwt' (not the 'accessJwt').
 public enum ComAtprotoServerDeleteSession {
     public static let typeIdentifier = "com.atproto.server.deleteSession"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.deleteSession", authority: "com.atproto.server", name: "deleteSession")
 
     public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
         case invalidToken = "InvalidToken"

@@ -6,6 +6,7 @@ import Foundation
 /// Leaves a conversation (direct or group). For group, this effectively removes membership. For direct, membership is never removed, only changed to remove from enumerations by the user who left.
 public struct ChatBskyConvoLeaveConvo {
     public static let typeIdentifier = "chat.bsky.convo.leaveConvo"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.leaveConvo", authority: "chat.bsky.convo", name: "leaveConvo")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

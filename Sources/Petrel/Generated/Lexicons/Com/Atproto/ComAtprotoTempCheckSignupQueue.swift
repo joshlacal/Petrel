@@ -6,6 +6,7 @@ import Foundation
 /// Check accounts location in signup queue.
 public struct ComAtprotoTempCheckSignupQueue {
     public static let typeIdentifier = "com.atproto.temp.checkSignupQueue"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.temp.checkSignupQueue", authority: "com.atproto.temp", name: "checkSignupQueue")
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let activated: Bool

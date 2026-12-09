@@ -6,6 +6,7 @@ import Petrel
 
 public struct ToolsOzoneInboxClaimPushNotifications {
     public static let typeIdentifier = "tools.ozone.inbox.claimPushNotifications"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.inbox.claimPushNotifications", authority: "tools.ozone.inbox", name: "claimPushNotifications")
 
     public struct Item: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.inbox.claimPushNotifications#item"

@@ -6,6 +6,7 @@ import Foundation
 /// Initiate a user account deletion via email.
 public enum ComAtprotoServerRequestAccountDelete {
     public static let typeIdentifier = "com.atproto.server.requestAccountDelete"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.requestAccountDelete", authority: "com.atproto.server", name: "requestAccountDelete")
 }
 
 public extension ATProtoClient.Com.Atproto.Server {

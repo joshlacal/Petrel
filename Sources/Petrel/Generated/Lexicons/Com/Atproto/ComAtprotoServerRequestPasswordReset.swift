@@ -6,6 +6,7 @@ import Foundation
 /// Initiate a user account password reset via email.
 public struct ComAtprotoServerRequestPasswordReset {
     public static let typeIdentifier = "com.atproto.server.requestPasswordReset"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.requestPasswordReset", authority: "com.atproto.server", name: "requestPasswordReset")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let email: String

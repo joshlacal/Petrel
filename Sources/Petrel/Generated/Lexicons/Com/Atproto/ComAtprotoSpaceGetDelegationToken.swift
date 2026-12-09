@@ -6,6 +6,7 @@ import Foundation
 /// Get a delegation token for a space, to exchange with the space host for a space credential. Requires auth, implemented by PDS.
 public struct ComAtprotoSpaceGetDelegationToken {
     public static let typeIdentifier = "com.atproto.space.getDelegationToken"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.getDelegationToken", authority: "com.atproto.space", name: "getDelegationToken")
 
     public struct Parameters: Parametrizable {
         public let space: SpaceRef
@@ -14,6 +15,13 @@ public struct ComAtprotoSpaceGetDelegationToken {
             space: SpaceRef
         ) {
             self.space = space
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(space, name: "space", to: &queryItems)
+            return queryItems
         }
     }
 

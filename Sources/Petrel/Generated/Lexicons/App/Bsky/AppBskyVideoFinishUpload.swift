@@ -6,6 +6,7 @@ import Foundation
 /// Finish an upload. This call is idempotent and safe to retry. On deduplication completedJobId may differ from the input jobId; poll getJobStatus with completedJobId. Probe-based validation failures surface later as JOB_STATE_FAILED from getJobStatus, not as errors from this call.
 public struct AppBskyVideoFinishUpload {
     public static let typeIdentifier = "app.bsky.video.finishUpload"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.video.finishUpload", authority: "app.bsky.video", name: "finishUpload")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let jobId: String

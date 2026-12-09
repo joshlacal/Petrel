@@ -7,6 +7,7 @@ import Petrel
 /// Find all correlated threat signatures between 2 or more accounts.
 public struct ToolsOzoneSignatureFindCorrelation {
     public static let typeIdentifier = "tools.ozone.signature.findCorrelation"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.signature.findCorrelation", authority: "tools.ozone.signature", name: "findCorrelation")
 
     public struct Parameters: Parametrizable {
         public let dids: [DID]
@@ -15,6 +16,13 @@ public struct ToolsOzoneSignatureFindCorrelation {
             dids: [DID]
         ) {
             self.dids = dids
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(dids, name: "dids", to: &queryItems)
+            return queryItems
         }
     }
 

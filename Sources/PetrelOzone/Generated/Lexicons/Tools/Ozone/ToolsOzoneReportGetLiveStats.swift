@@ -7,6 +7,7 @@ import Petrel
 /// Get live report statistics for the current UTC calendar day. Filter by queue, moderator, or report type. Omit all parameters for aggregate stats.
 public struct ToolsOzoneReportGetLiveStats {
     public static let typeIdentifier = "tools.ozone.report.getLiveStats"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.report.getLiveStats", authority: "tools.ozone.report", name: "getLiveStats")
 
     public struct Parameters: Parametrizable {
         public let queueId: Int?
@@ -21,6 +22,14 @@ public struct ToolsOzoneReportGetLiveStats {
             self.queueId = queueId
             self.moderatorDid = moderatorDid
             self.reportTypes = reportTypes
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(queueId, name: "queueId", to: &queryItems)
+            QueryParameterEncoder.append(moderatorDid, name: "moderatorDid", to: &queryItems)
+            QueryParameterEncoder.append(reportTypes, name: "reportTypes", to: &queryItems)
+            return queryItems
         }
     }
 

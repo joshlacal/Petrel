@@ -7,6 +7,7 @@ import Petrel
 /// Query available sets
 public struct ToolsOzoneSetQuerySets {
     public static let typeIdentifier = "tools.ozone.set.querySets"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.set.querySets", authority: "tools.ozone.set", name: "querySets")
 
     public struct Parameters: Parametrizable {
         public let limit: Int?
@@ -27,6 +28,16 @@ public struct ToolsOzoneSetQuerySets {
             self.namePrefix = namePrefix
             self.sortBy = sortBy
             self.sortDirection = sortDirection
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(namePrefix, name: "namePrefix", to: &queryItems)
+            QueryParameterEncoder.append(sortBy, name: "sortBy", to: &queryItems)
+            QueryParameterEncoder.append(sortDirection, name: "sortDirection", to: &queryItems)
+            return queryItems
         }
     }
 
@@ -193,7 +204,7 @@ public struct ToolsOzoneSetQuerySets {
     /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
     /// before this build knows it: such a value decodes as `.unknown` and is written back
     /// unchanged, instead of failing the object that holds it.
-    public enum ParametersSortBy: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    public enum ParametersSortBy: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, QueryParameterConvertible, Sendable {
         case value_name
         case value_createdAt
         case value_updatedAt
@@ -267,7 +278,7 @@ public struct ToolsOzoneSetQuerySets {
     /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
     /// before this build knows it: such a value decodes as `.unknown` and is written back
     /// unchanged, instead of failing the object that holds it.
-    public enum ParametersSortDirection: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    public enum ParametersSortDirection: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, QueryParameterConvertible, Sendable {
         case value_asc
         case value_desc
         /// A value this build does not know (a newer peer added it), kept verbatim.

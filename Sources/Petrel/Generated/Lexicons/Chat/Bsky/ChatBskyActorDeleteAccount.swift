@@ -5,6 +5,7 @@ import Foundation
 
 public struct ChatBskyActorDeleteAccount {
     public static let typeIdentifier = "chat.bsky.actor.deleteAccount"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.actor.deleteAccount", authority: "chat.bsky.actor", name: "deleteAccount")
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public init() {}

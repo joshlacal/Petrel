@@ -6,6 +6,7 @@ import Foundation
 /// Get a blob referenced by a record in a space repo. Returns the full blob as originally uploaded. Requires auth as the repo's account or with a space credential; implemented by PDS.
 public enum ComAtprotoSpaceGetBlob {
     public static let typeIdentifier = "com.atproto.space.getBlob"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.getBlob", authority: "com.atproto.space", name: "getBlob")
 
     public struct Parameters: Parametrizable {
         public let space: SpaceRef
@@ -20,6 +21,15 @@ public enum ComAtprotoSpaceGetBlob {
             self.space = space
             self.repo = repo
             self.cid = cid
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(3)
+            QueryParameterEncoder.append(space, name: "space", to: &queryItems)
+            QueryParameterEncoder.append(repo, name: "repo", to: &queryItems)
+            QueryParameterEncoder.append(cid, name: "cid", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -6,6 +6,7 @@ import Foundation
 /// Get a space and its policy. Requires auth as the space authority, implemented by PDS.
 public struct ComAtprotoSpaceGetSpace {
     public static let typeIdentifier = "com.atproto.space.getSpace"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.getSpace", authority: "com.atproto.space", name: "getSpace")
 
     public struct Parameters: Parametrizable {
         public let space: SpaceRef
@@ -14,6 +15,13 @@ public struct ComAtprotoSpaceGetSpace {
             space: SpaceRef
         ) {
             self.space = space
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(space, name: "space", to: &queryItems)
+            return queryItems
         }
     }
 

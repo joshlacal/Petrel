@@ -6,6 +6,7 @@ import Foundation
 /// Space policy that grants access based on a member list.
 public struct ComAtprotoMemberspacePolicy: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "com.atproto.memberspace.policy"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.memberspace.policy", authority: "com.atproto.memberspace", name: "policy")
 
     /// If true, anyone may read the space. Otherwise, only members with read access.
     public let publicRead: Bool?

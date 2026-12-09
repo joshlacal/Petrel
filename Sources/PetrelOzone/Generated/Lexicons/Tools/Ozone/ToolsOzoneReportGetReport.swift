@@ -7,6 +7,7 @@ import Petrel
 /// Get details about a single moderation report by ID.
 public enum ToolsOzoneReportGetReport {
     public static let typeIdentifier = "tools.ozone.report.getReport"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.report.getReport", authority: "tools.ozone.report", name: "getReport")
 
     public struct Parameters: Parametrizable {
         public let id: Int
@@ -15,6 +16,13 @@ public enum ToolsOzoneReportGetReport {
             id: Int
         ) {
             self.id = id
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(id, name: "id", to: &queryItems)
+            return queryItems
         }
     }
 

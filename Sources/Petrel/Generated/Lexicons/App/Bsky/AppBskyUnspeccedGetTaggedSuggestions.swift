@@ -6,6 +6,7 @@ import Foundation
 /// Get a list of suggestions (feeds and users) tagged with categories
 public struct AppBskyUnspeccedGetTaggedSuggestions {
     public static let typeIdentifier = "app.bsky.unspecced.getTaggedSuggestions"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getTaggedSuggestions", authority: "app.bsky.unspecced", name: "getTaggedSuggestions")
 
     public struct Suggestion: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getTaggedSuggestions#suggestion"
@@ -271,6 +272,10 @@ public struct AppBskyUnspeccedGetTaggedSuggestions {
 
     public struct Parameters: Parametrizable {
         public init() {}
+
+        public func asQueryItems() -> [URLQueryItem] {
+            []
+        }
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {

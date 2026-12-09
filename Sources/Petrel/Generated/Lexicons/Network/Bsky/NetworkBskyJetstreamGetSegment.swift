@@ -6,6 +6,7 @@ import Foundation
 /// Download a sealed segment file by name.
 public enum NetworkBskyJetstreamGetSegment {
     public static let typeIdentifier = "network.bsky.jetstream.getSegment"
+    public static let typeNSID = NSID(_validatedNSID: "network.bsky.jetstream.getSegment", authority: "network.bsky.jetstream", name: "getSegment")
 
     public struct Parameters: Parametrizable {
         public let name: String
@@ -14,6 +15,13 @@ public enum NetworkBskyJetstreamGetSegment {
             name: String
         ) {
             self.name = name
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(name, name: "name", to: &queryItems)
+            return queryItems
         }
     }
 

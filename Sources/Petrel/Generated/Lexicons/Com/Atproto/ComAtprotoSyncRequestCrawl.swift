@@ -6,6 +6,7 @@ import Foundation
 /// Request a service to persistently crawl hosted repos. Expected use is new PDS instances declaring their existence to Relays. Does not require auth.
 public struct ComAtprotoSyncRequestCrawl {
     public static let typeIdentifier = "com.atproto.sync.requestCrawl"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.sync.requestCrawl", authority: "com.atproto.sync", name: "requestCrawl")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Hostname of the current service (eg, PDS) that is requesting to be crawled.

@@ -7,6 +7,7 @@ import Petrel
 /// A three-segment NSID: authority com.example, name getRoot.
 public struct ComExampleGetRoot {
     public static let typeIdentifier = "com.example.getRoot"
+    public static let typeNSID = NSID(_validatedNSID: "com.example.getRoot", authority: "com.example", name: "getRoot")
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let ok: Bool

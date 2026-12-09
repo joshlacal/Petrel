@@ -7,6 +7,7 @@ import Petrel
 /// List recent active team members, ordered by latest activity.
 public struct ToolsOzoneTeamListOnlineMembers {
     public static let typeIdentifier = "tools.ozone.team.listOnlineMembers"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.team.listOnlineMembers", authority: "tools.ozone.team", name: "listOnlineMembers")
 
     public struct OnlineMember: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.team.listOnlineMembers#onlineMember"
@@ -247,6 +248,12 @@ public struct ToolsOzoneTeamListOnlineMembers {
             limit: Int? = 50
         ) {
             self.limit = limit
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            return queryItems
         }
     }
 

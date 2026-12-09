@@ -473,4 +473,183 @@ struct ATProtoTypesTests {
             #expect(didLabel.uri.isValid())
         }
     }
+
+    @Suite("RecordKey.selfKey and generated typeNSID")
+    struct StaticIdentifiersTests {
+        @Test("RecordKey.selfKey matches parsed 'self' key")
+        func recordKeySelfKey() throws {
+            let parsed = try RecordKey(keyString: "self")
+            #expect(RecordKey.selfKey == parsed)
+            #expect(RecordKey.selfKey.value == "self")
+            #expect(RecordKey.selfKey.description == "self")
+            #expect(RecordKey.selfKey.asQueryItem(name: "rkey") == URLQueryItem(name: "rkey", value: "self"))
+            #expect(try String(decoding: JSONEncoder().encode(RecordKey.selfKey), as: UTF8.self) == "\"self\"")
+        }
+
+        @Test("Generated lexicon structs expose pre-validated typeNSID matching typeIdentifier")
+        func generatedTypeNSID() throws {
+            let pairs: [(NSID, String, String, String)] = [
+                (AppBskyFeedPost.typeNSID, AppBskyFeedPost.typeIdentifier, "app.bsky.feed", "post"),
+                (AppBskyFeedLike.typeNSID, AppBskyFeedLike.typeIdentifier, "app.bsky.feed", "like"),
+                (AppBskyActorProfile.typeNSID, AppBskyActorProfile.typeIdentifier, "app.bsky.actor", "profile"),
+                (AppBskyFeedDefs.typeNSID, AppBskyFeedDefs.typeIdentifier, "app.bsky.feed", "defs"),
+                (ComAtprotoRepoCreateRecord.typeNSID, ComAtprotoRepoCreateRecord.typeIdentifier, "com.atproto.repo", "createRecord"),
+                (ComAtprotoSyncSubscribeRepos.typeNSID, ComAtprotoSyncSubscribeRepos.typeIdentifier, "com.atproto.sync", "subscribeRepos"),
+            ]
+
+            for (nsid, typeIdentifier, authority, name) in pairs {
+                #expect(nsid.nsidString() == typeIdentifier)
+                #expect(nsid.authority == authority)
+                #expect(nsid.name == name)
+                #expect(try nsid == NSID(nsidString: typeIdentifier))
+            }
+        }
+    }
+
+    @Suite("ATProtocolValue default isEqual(to:) and preserved custom overrides")
+    struct ATProtocolValueIsEqualTests {
+        struct CustomValue: ATProtocolValue {
+            let label: String
+            func toCBORValue() throws -> Any { label }
+        }
+
+        @Test("Custom ATProtocolValue gets default isEqual(to:) from protocol extension")
+        func defaultIsEqualForCustomConformer() {
+            let a = CustomValue(label: "alpha")
+            let b = CustomValue(label: "alpha")
+            let c = CustomValue(label: "beta")
+            let otherType: any ATProtocolValue = ATProtoData.string("alpha")
+
+            #expect(a.isEqual(to: b))
+            #expect(!a.isEqual(to: c))
+            #expect(!a.isEqual(to: otherType))
+            #expect((a as any ATProtocolValue).isEqual(to: b))
+        }
+
+        @Test("Core value types preserve equality semantics via default isEqual(to:)")
+        func coreValueTypesDefaultIsEqual() throws {
+            let cidText = "bafyreigcxd76a5xqjzw2l6fq3u7d26hjtybdslqj2kxlzpvfyrvhycbr2a"
+            let cid = try CID.parse(cidText)
+            let cidString = try CIDString(cidString: cidText)
+            let did = try DID(didString: "did:plc:asdf123")
+            let handleUpper = try Handle(handleString: "Alice.Bsky.Social")
+            let handleLower = try Handle(handleString: "alice.bsky.social")
+            let atId1 = try ATIdentifier(string: "Alice.Bsky.Social")
+            let atId2 = try ATIdentifier(string: "alice.bsky.social")
+            let atURI = try ATProtocolURI(uriString: "at://did:plc:asdf123/app.bsky.feed.post/3jzfcijpj2z2a")
+            let spaceRef = try SpaceRef(uriString: "at:space/did:plc:asdf123/com.example.group/default")
+            let tid = try TID(tidString: "3jzfcijpj2z2a")
+            let date1 = try ATProtocolDate(datetimeString: "2026-10-01T12:34:56.000Z")
+            let date2 = try ATProtocolDate(datetimeString: "2026-10-01T12:34:56Z")
+            let dataVal: ATProtoData = ["k": "v"]
+            let unknown = ATProtocolUnknown(data: dataVal)
+            let service = Service(id: "#atproto_pds", type: "AtprotoPersonalDataServer", serviceEndpoint: "https://pds.example")
+            let vm = VerificationMethod(id: "did:plc:asdf123#atproto", type: "Multikey", controller: "did:plc:asdf123", publicKeyMultibase: "zQ3sh")
+
+            #expect(CIDCodec.dagCBOR.isEqual(to: CIDCodec.dagCBOR))
+            #expect(!CIDCodec.dagCBOR.isEqual(to: CIDCodec.raw))
+            #expect(cid.multihash.isEqual(to: cid.multihash))
+            #expect(cid.isEqual(to: try CID.parse(cidText)))
+            #expect(cidString.isEqual(to: CIDString(cid)))
+            #expect(!cidString.isEqual(to: cid))
+            #expect(did.isEqual(to: try DID(didString: "did:plc:asdf123")))
+            #expect(!did.isEqual(to: try DID(didString: "did:plc:other")))
+            #expect(handleUpper.isEqual(to: handleLower))
+            #expect(atId1.isEqual(to: atId2))
+            #expect(!atId1.isEqual(to: try ATIdentifier(string: "did:plc:asdf123")))
+            #expect(atURI.isEqual(to: try ATProtocolURI(uriString: "at://did:plc:asdf123/app.bsky.feed.post/3jzfcijpj2z2a")))
+            #expect(spaceRef.isEqual(to: try SpaceRef(uriString: "at:space/did:plc:asdf123/com.example.group/default")))
+            #expect(RecordKey.selfKey.isEqual(to: try RecordKey(keyString: "self")))
+            #expect(tid.isEqual(to: try TID(tidString: "3jzfcijpj2z2a")))
+            #expect(date1.isEqual(to: date2))
+            #expect(dataVal.isEqual(to: ATProtoData.object(["k": .string("v")])))
+            #expect(unknown.isEqual(to: ATProtocolUnknown(data: dataVal)))
+            #expect(service.isEqual(to: Service(id: "#atproto_pds", type: "AtprotoPersonalDataServer", serviceEndpoint: "https://pds.example")))
+            #expect(vm.isEqual(to: VerificationMethod(id: "did:plc:asdf123#atproto", type: "Multikey", controller: "did:plc:asdf123", publicKeyMultibase: "zQ3sh")))
+        }
+
+        @Test("NSID.isEqual(to:) preserves case-insensitive authority comparison while == stays exact")
+        func nsidCustomIsEqualPreserved() throws {
+            let mixed = try NSID(nsidString: "APP.BSKY.feed.post")
+            let lower = try NSID(nsidString: "app.bsky.feed.post")
+            let differentNameCase = try NSID(nsidString: "app.bsky.feed.Post")
+
+            #expect(mixed != lower)
+            #expect(mixed.isEqual(to: lower))
+            #expect((mixed as any ATProtocolValue).isEqual(to: lower))
+            #expect(!lower.isEqual(to: differentNameCase))
+            #expect(!(lower as any ATProtocolValue).isEqual(to: differentNameCase))
+        }
+
+        @Test("DIDDocument.isEqual(to:) preserves ignoring unreadableServices while == compares them")
+        func didDocumentCustomIsEqualPreserved() throws {
+            let json = Data("""
+            {
+              "@context": ["https://www.w3.org/ns/did/v1"],
+              "id": "did:plc:ewvi7nxzyoun6zhxrhs64oiz",
+              "alsoKnownAs": ["at://alice.bsky.social"],
+              "verificationMethod": [
+                {
+                  "id": "did:plc:ewvi7nxzyoun6zhxrhs64oiz#atproto",
+                  "type": "Multikey",
+                  "controller": "did:plc:ewvi7nxzyoun6zhxrhs64oiz",
+                  "publicKeyMultibase": "zQ3shXjHeiBuRCKmM36cuYnm7YNXXuvqpKhHgDvC1hm3d6b2n"
+                }
+              ],
+              "service": [
+                {
+                  "id": "#custom_map_service",
+                  "type": "CustomService",
+                  "serviceEndpoint": {"nested": "map"}
+                },
+                {
+                  "id": "#atproto_pds",
+                  "type": "AtprotoPersonalDataServer",
+                  "serviceEndpoint": "https://pds.example.com"
+                }
+              ]
+            }
+            """.utf8)
+
+            let decoded = try JSONDecoder().decode(DIDDocument.self, from: json)
+            let constructed = DIDDocument(
+                context: ["https://www.w3.org/ns/did/v1"],
+                id: "did:plc:ewvi7nxzyoun6zhxrhs64oiz",
+                alsoKnownAs: ["at://alice.bsky.social"],
+                verificationMethod: [
+                    VerificationMethod(
+                        id: "did:plc:ewvi7nxzyoun6zhxrhs64oiz#atproto",
+                        type: "Multikey",
+                        controller: "did:plc:ewvi7nxzyoun6zhxrhs64oiz",
+                        publicKeyMultibase: "zQ3shXjHeiBuRCKmM36cuYnm7YNXXuvqpKhHgDvC1hm3d6b2n"
+                    ),
+                ],
+                service: [
+                    Service(
+                        id: "#atproto_pds",
+                        type: "AtprotoPersonalDataServer",
+                        serviceEndpoint: "https://pds.example.com"
+                    ),
+                ]
+            )
+
+            #expect(!decoded.unreadableServices.isEmpty)
+            #expect(decoded != constructed)
+            #expect(decoded.isEqual(to: constructed))
+            #expect((decoded as any ATProtocolValue).isEqual(to: constructed))
+
+            let differentID = DIDDocument(id: "did:plc:other")
+            #expect(!decoded.isEqual(to: differentID))
+        }
+
+        @Test("URI.isEqual(to:) preserves parsedComponents fallback when original strings differ")
+        func uriCustomIsEqualPreserved() {
+            let withPort = URI(uriString: "https://example.com:443/path")
+            let withoutPort = URI(uriString: "https://example.com/path")
+
+            #expect(withPort != withoutPort)
+            #expect(withPort.isEqual(to: withoutPort))
+            #expect((withPort as any ATProtocolValue).isEqual(to: withoutPort))
+        }
+    }
 }

@@ -6,6 +6,7 @@ import Foundation
 /// Sends a message to a conversation.
 public struct ChatBskyConvoSendMessage {
     public static let typeIdentifier = "chat.bsky.convo.sendMessage"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.sendMessage", authority: "chat.bsky.convo", name: "sendMessage")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

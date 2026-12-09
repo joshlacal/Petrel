@@ -220,12 +220,6 @@ public struct Service: ATProtocolCodable, ATProtocolValue {
         case id, type, serviceEndpoint
     }
 
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let otherService = other as? Service else { return false }
-        return id == otherService.id && type == otherService.type
-            && serviceEndpoint == otherService.serviceEndpoint
-    }
-
     public func toCBORValue() throws -> Any {
         var map = OrderedCBORMap()
         map.append(key: "id", value: id)
@@ -264,13 +258,6 @@ public struct VerificationMethod: ATProtocolCodable, ATProtocolValue {
 
     enum CodingKeys: String, CodingKey {
         case id, type, controller, publicKeyMultibase
-    }
-
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let otherVerificationMethod = other as? VerificationMethod else { return false }
-        return id == otherVerificationMethod.id && type == otherVerificationMethod.type
-            && controller == otherVerificationMethod.controller
-            && publicKeyMultibase == otherVerificationMethod.publicKeyMultibase
     }
 
     public func toCBORValue() throws -> Any {

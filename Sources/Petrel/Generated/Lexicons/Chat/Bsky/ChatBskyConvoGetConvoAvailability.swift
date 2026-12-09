@@ -6,6 +6,7 @@ import Foundation
 /// Check whether the requester and the other members can start a 1-1 chat. Only applicable to direct (non-group) conversations. If an existing convo is found for these members, it is returned. Does not create a new convo if it doesn't exist.
 public struct ChatBskyConvoGetConvoAvailability {
     public static let typeIdentifier = "chat.bsky.convo.getConvoAvailability"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.getConvoAvailability", authority: "chat.bsky.convo", name: "getConvoAvailability")
 
     public struct Parameters: Parametrizable {
         public let members: [DID]
@@ -14,6 +15,13 @@ public struct ChatBskyConvoGetConvoAvailability {
             members: [DID]
         ) {
             self.members = members
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(members, name: "members", to: &queryItems)
+            return queryItems
         }
     }
 

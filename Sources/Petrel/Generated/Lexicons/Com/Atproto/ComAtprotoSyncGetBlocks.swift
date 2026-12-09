@@ -6,6 +6,7 @@ import Foundation
 /// Get data blocks from a given repo, by CID. For example, intermediate MST nodes, or records. Does not require auth; implemented by PDS.
 public enum ComAtprotoSyncGetBlocks {
     public static let typeIdentifier = "com.atproto.sync.getBlocks"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.sync.getBlocks", authority: "com.atproto.sync", name: "getBlocks")
 
     public struct Parameters: Parametrizable {
         public let did: DID
@@ -17,6 +18,14 @@ public enum ComAtprotoSyncGetBlocks {
         ) {
             self.did = did
             self.cids = cids
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(2)
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            QueryParameterEncoder.append(cids, name: "cids", to: &queryItems)
+            return queryItems
         }
     }
 

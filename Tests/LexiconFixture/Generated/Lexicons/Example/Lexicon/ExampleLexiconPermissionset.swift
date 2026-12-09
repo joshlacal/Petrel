@@ -7,6 +7,7 @@ import Petrel
 /// exercises many lexicon features for the permission-set type
 public enum ExampleLexiconPermissionset {
     public static let typeIdentifier = "example.lexicon.permissionset"
+    public static let typeNSID = NSID(_validatedNSID: "example.lexicon.permissionset", authority: "example.lexicon", name: "permissionset")
 
     /// The permission set this lexicon declares. Request it as an OAuth scope with
     /// `permissionSet.includeScope(audience:)`.

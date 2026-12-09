@@ -6,6 +6,7 @@ import Foundation
 /// Get data blocks needed to prove the existence or non-existence of record in the current version of repo. Does not require auth.
 public enum ComAtprotoSyncGetRecord {
     public static let typeIdentifier = "com.atproto.sync.getRecord"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.sync.getRecord", authority: "com.atproto.sync", name: "getRecord")
 
     public struct Parameters: Parametrizable {
         public let did: DID
@@ -20,6 +21,15 @@ public enum ComAtprotoSyncGetRecord {
             self.did = did
             self.collection = collection
             self.rkey = rkey
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(3)
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            QueryParameterEncoder.append(collection, name: "collection", to: &queryItems)
+            QueryParameterEncoder.append(rkey, name: "rkey", to: &queryItems)
+            return queryItems
         }
     }
 

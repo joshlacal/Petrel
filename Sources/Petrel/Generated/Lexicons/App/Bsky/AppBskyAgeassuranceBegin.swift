@@ -6,6 +6,7 @@ import Foundation
 /// Initiate Age Assurance for an account.
 public struct AppBskyAgeassuranceBegin {
     public static let typeIdentifier = "app.bsky.ageassurance.begin"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.ageassurance.begin", authority: "app.bsky.ageassurance", name: "begin")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The user's email address to receive Age Assurance instructions.

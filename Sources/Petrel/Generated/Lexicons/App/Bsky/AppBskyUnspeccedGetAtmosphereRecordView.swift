@@ -6,6 +6,7 @@ import Foundation
 /// Get a hydrated view of one Atmosphere record. Requires authentication. Without `cid` the latest version of the record is returned; with `cid` exactly that version is returned, never another. Dependencies of the record are always latest. Returns an empty object when the record is missing or not visible. When the record is visible but cannot produce a view, only the associations are returned.
 public struct AppBskyUnspeccedGetAtmosphereRecordView {
     public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereRecordView"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getAtmosphereRecordView", authority: "app.bsky.unspecced", name: "getAtmosphereRecordView")
 
     public struct Parameters: Parametrizable {
         public let uri: ATProtocolURI
@@ -17,6 +18,14 @@ public struct AppBskyUnspeccedGetAtmosphereRecordView {
         ) {
             self.uri = uri
             self.cid = cid
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(uri, name: "uri", to: &queryItems)
+            QueryParameterEncoder.append(cid, name: "cid", to: &queryItems)
+            return queryItems
         }
     }
 

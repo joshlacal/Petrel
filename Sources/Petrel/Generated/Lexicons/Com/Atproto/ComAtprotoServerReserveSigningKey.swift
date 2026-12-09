@@ -6,6 +6,7 @@ import Foundation
 /// Reserve a repo signing key, for use with account creation. Necessary so that a DID PLC update operation can be constructed during an account migraiton. Public and does not require auth; implemented by PDS. NOTE: this endpoint may change when full account migration is implemented.
 public struct ComAtprotoServerReserveSigningKey {
     public static let typeIdentifier = "com.atproto.server.reserveSigningKey"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.reserveSigningKey", authority: "com.atproto.server", name: "reserveSigningKey")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The DID to reserve a key for.

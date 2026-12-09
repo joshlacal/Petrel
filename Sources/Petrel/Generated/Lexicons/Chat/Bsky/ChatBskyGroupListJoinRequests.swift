@@ -6,6 +6,7 @@ import Foundation
 /// Lists a page of request to join a group (via join link) the user owns. Shows the data from the owner's point of view.
 public struct ChatBskyGroupListJoinRequests {
     public static let typeIdentifier = "chat.bsky.group.listJoinRequests"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.group.listJoinRequests", authority: "chat.bsky.group", name: "listJoinRequests")
 
     public struct Parameters: Parametrizable {
         public let convoId: String
@@ -20,6 +21,15 @@ public struct ChatBskyGroupListJoinRequests {
             self.convoId = convoId
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(convoId, name: "convoId", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

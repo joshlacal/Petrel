@@ -6,6 +6,7 @@ import Foundation
 /// Notify the space host that a space repo has been updated. Sent by repo hosts, with service auth.
 public struct ComAtprotoSpaceNotifyRepoUpdate {
     public static let typeIdentifier = "com.atproto.space.notifyRepoUpdate"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.notifyRepoUpdate", authority: "com.atproto.space", name: "notifyRepoUpdate")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let space: SpaceRef

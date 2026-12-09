@@ -6,6 +6,7 @@ import Foundation
 /// Approves a request to join a group (via join link) the user owns. Action taken by the group owner.
 public struct ChatBskyGroupApproveJoinRequest {
     public static let typeIdentifier = "chat.bsky.group.approveJoinRequest"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.group.approveJoinRequest", authority: "chat.bsky.group", name: "approveJoinRequest")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

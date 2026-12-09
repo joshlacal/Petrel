@@ -6,6 +6,7 @@ import Foundation
 /// [UNSTABLE - DO NOT USE THIS ENDPOINT WHILE THIS NOTE IS HERE] Enumerate notifications for the requesting account, pre-grouped for rendering. Supersedes listNotifications. Requires auth.
 public struct AppBskyNotificationGetGroupedNotifications {
     public static let typeIdentifier = "app.bsky.notification.getGroupedNotifications"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.notification.getGroupedNotifications", authority: "app.bsky.notification", name: "getGroupedNotifications")
 
     /// Contains common metadata and kind-specific data for a notification group or individual notification.
     public struct Group: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
@@ -7207,6 +7208,14 @@ public struct AppBskyNotificationGetGroupedNotifications {
             self.feed = feed
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(feed, name: "feed", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

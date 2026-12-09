@@ -7,6 +7,7 @@ import Petrel
 /// Schedule a moderation action to be executed at a future time
 public struct ToolsOzoneModerationScheduleAction {
     public static let typeIdentifier = "tools.ozone.moderation.scheduleAction"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.moderation.scheduleAction", authority: "tools.ozone.moderation", name: "scheduleAction")
 
     /// Schedule a takedown action
     public struct Takedown: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

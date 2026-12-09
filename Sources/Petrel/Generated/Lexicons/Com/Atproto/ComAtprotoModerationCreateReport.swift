@@ -6,6 +6,7 @@ import Foundation
 /// Submit a moderation report regarding an atproto account or record. Implemented by moderation services (with PDS proxying), and requires auth.
 public struct ComAtprotoModerationCreateReport {
     public static let typeIdentifier = "com.atproto.moderation.createReport"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.moderation.createReport", authority: "com.atproto.moderation", name: "createReport")
 
     /// Moderation tool information for tracing the source of the action
     public struct ModTool: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

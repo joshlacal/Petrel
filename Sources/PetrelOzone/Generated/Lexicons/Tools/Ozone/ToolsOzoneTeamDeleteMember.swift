@@ -7,6 +7,7 @@ import Petrel
 /// Delete a member from ozone team. Requires admin role.
 public struct ToolsOzoneTeamDeleteMember {
     public static let typeIdentifier = "tools.ozone.team.deleteMember"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.team.deleteMember", authority: "tools.ozone.team", name: "deleteMember")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let did: DID

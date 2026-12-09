@@ -6,6 +6,7 @@ import Foundation
 /// Enumerates mod lists that the requesting account (actor) currently has muted. Requires auth.
 public struct AppBskyGraphGetListMutes {
     public static let typeIdentifier = "app.bsky.graph.getListMutes"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.getListMutes", authority: "app.bsky.graph", name: "getListMutes")
 
     public struct Parameters: Parametrizable {
         public let limit: Int?
@@ -17,6 +18,13 @@ public struct AppBskyGraphGetListMutes {
         ) {
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

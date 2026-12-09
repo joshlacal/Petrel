@@ -6,6 +6,7 @@ import Foundation
 /// Add a handle to the set of reserved handles.
 public struct ComAtprotoTempAddReservedHandle {
     public static let typeIdentifier = "com.atproto.temp.addReservedHandle"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.temp.addReservedHandle", authority: "com.atproto.temp", name: "addReservedHandle")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let handle: String

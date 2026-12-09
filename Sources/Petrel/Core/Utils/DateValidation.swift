@@ -25,13 +25,6 @@ import Foundation
 /// try ATProtocolDate.normalizeDatetime("1985-04-12 23:20:50") // "1985-04-12T23:20:50.000Z"
 /// ```
 public struct ATProtocolDate: Codable, Hashable, Equatable, Sendable, ATProtocolValue {
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let otherDate = other as? ATProtocolDate else {
-            return false
-        }
-        return date == otherDate.date
-    }
-
     public func toCBORValue() throws -> Any {
         try checkedString()
     }

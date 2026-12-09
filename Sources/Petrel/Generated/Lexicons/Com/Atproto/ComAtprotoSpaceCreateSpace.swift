@@ -6,6 +6,7 @@ import Foundation
 /// Create a new space, with the authenticated account as its authority. Requires auth, implemented by PDS.
 public struct ComAtprotoSpaceCreateSpace {
     public static let typeIdentifier = "com.atproto.space.createSpace"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.createSpace", authority: "com.atproto.space", name: "createSpace")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let spaceType: NSID

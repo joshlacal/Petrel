@@ -6,6 +6,7 @@ import Foundation
 /// Get a signed token on behalf of the requesting DID for the requested service.
 public struct ComAtprotoServerGetServiceAuth {
     public static let typeIdentifier = "com.atproto.server.getServiceAuth"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.getServiceAuth", authority: "com.atproto.server", name: "getServiceAuth")
 
     public struct Parameters: Parametrizable {
         public let aud: String
@@ -20,6 +21,15 @@ public struct ComAtprotoServerGetServiceAuth {
             self.aud = aud
             self.exp = exp
             self.lxm = lxm
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(aud, name: "aud", to: &queryItems)
+            QueryParameterEncoder.append(exp, name: "exp", to: &queryItems)
+            QueryParameterEncoder.append(lxm, name: "lxm", to: &queryItems)
+            return queryItems
         }
     }
 

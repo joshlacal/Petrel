@@ -6,6 +6,7 @@ import Foundation
 /// Delete all records in the authenticated account's space repo. In the space authority's repo, records published from the space's configuration (such as its policy) are kept. Requires auth, implemented by PDS.
 public struct ComAtprotoSpaceClearRecords {
     public static let typeIdentifier = "com.atproto.space.clearRecords"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.clearRecords", authority: "com.atproto.space", name: "clearRecords")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let space: SpaceRef

@@ -6,6 +6,7 @@ import Foundation
 /// Update an account's email.
 public struct ComAtprotoServerUpdateEmail {
     public static let typeIdentifier = "com.atproto.server.updateEmail"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.updateEmail", authority: "com.atproto.server", name: "updateEmail")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let email: String

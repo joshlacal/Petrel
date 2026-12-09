@@ -6,6 +6,7 @@ import Foundation
 /// Re-enables a previously disabled join link for the group convo.
 public struct ChatBskyGroupEnableJoinLink {
     public static let typeIdentifier = "chat.bsky.group.enableJoinLink"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.group.enableJoinLink", authority: "chat.bsky.group", name: "enableJoinLink")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

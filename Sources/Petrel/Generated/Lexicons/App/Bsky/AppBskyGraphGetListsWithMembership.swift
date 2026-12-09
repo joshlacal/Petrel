@@ -6,6 +6,7 @@ import Foundation
 /// Enumerates the lists created by the session user, and includes membership information about `actor` in those lists. Only supports curation and moderation lists (no reference lists, used in starter packs). Requires auth.
 public struct AppBskyGraphGetListsWithMembership {
     public static let typeIdentifier = "app.bsky.graph.getListsWithMembership"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.getListsWithMembership", authority: "app.bsky.graph", name: "getListsWithMembership")
 
     /// A list and an optional list item indicating membership of a target user to that list.
     public struct ListWithMembership: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
@@ -284,6 +285,16 @@ public struct AppBskyGraphGetListsWithMembership {
             self.limit = limit
             self.cursor = cursor
             self.purposes = purposes
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(actor, name: "actor", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(purposes, name: "purposes", to: &queryItems)
+            return queryItems
         }
     }
 

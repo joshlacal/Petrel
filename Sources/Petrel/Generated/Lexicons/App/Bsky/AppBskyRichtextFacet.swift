@@ -6,6 +6,7 @@ import Foundation
 /// Annotation of a sub-string within rich text.
 public struct AppBskyRichtextFacet: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.richtext.facet"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.richtext.facet", authority: "app.bsky.richtext", name: "facet")
 
     public let index: ByteSlice
     public let features: [AppBskyRichtextFacetFeaturesUnion]

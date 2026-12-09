@@ -7,6 +7,7 @@ import Petrel
 /// List all activities for a report, sorted most-recent-first.
 public struct ToolsOzoneReportListActivities {
     public static let typeIdentifier = "tools.ozone.report.listActivities"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.report.listActivities", authority: "tools.ozone.report", name: "listActivities")
 
     public struct Parameters: Parametrizable {
         public let reportId: Int
@@ -21,6 +22,15 @@ public struct ToolsOzoneReportListActivities {
             self.reportId = reportId
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(reportId, name: "reportId", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

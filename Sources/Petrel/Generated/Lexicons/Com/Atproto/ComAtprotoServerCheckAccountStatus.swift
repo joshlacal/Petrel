@@ -6,6 +6,7 @@ import Foundation
 /// Returns the status of an account, especially as pertaining to import or recovery. Can be called many times over the course of an account migration. Requires auth and can only be called pertaining to oneself.
 public struct ComAtprotoServerCheckAccountStatus {
     public static let typeIdentifier = "com.atproto.server.checkAccountStatus"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.checkAccountStatus", authority: "com.atproto.server", name: "checkAccountStatus")
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let activated: Bool

@@ -7,6 +7,7 @@ import Petrel
 /// List moderation reports submitted by the authenticated account to this moderation service.
 public struct ToolsOzoneInboxListReports {
     public static let typeIdentifier = "tools.ozone.inbox.listReports"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.inbox.listReports", authority: "tools.ozone.inbox", name: "listReports")
 
     public struct ReportView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.inbox.listReports#reportView"
@@ -626,6 +627,17 @@ public struct ToolsOzoneInboxListReports {
             self.limit = limit
             self.cursor = cursor
         }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            QueryParameterEncoder.append(filter, name: "filter", to: &queryItems)
+            QueryParameterEncoder.append(sortField, name: "sortField", to: &queryItems)
+            QueryParameterEncoder.append(sortDirection, name: "sortDirection", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
+        }
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
@@ -791,7 +803,7 @@ public struct ToolsOzoneInboxListReports {
     /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
     /// before this build knows it: such a value decodes as `.unknown` and is written back
     /// unchanged, instead of failing the object that holds it.
-    public enum ParametersFilter: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    public enum ParametersFilter: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, QueryParameterConvertible, Sendable {
         case value_all
         case value_pending
         case value_resolved
@@ -868,7 +880,7 @@ public struct ToolsOzoneInboxListReports {
     /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
     /// before this build knows it: such a value decodes as `.unknown` and is written back
     /// unchanged, instead of failing the object that holds it.
-    public enum ParametersSortField: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    public enum ParametersSortField: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, QueryParameterConvertible, Sendable {
         case value_createdAt
         case value_updatedAt
         /// A value this build does not know (a newer peer added it), kept verbatim.
@@ -939,7 +951,7 @@ public struct ToolsOzoneInboxListReports {
     /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
     /// before this build knows it: such a value decodes as `.unknown` and is written back
     /// unchanged, instead of failing the object that holds it.
-    public enum ParametersSortDirection: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    public enum ParametersSortDirection: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, QueryParameterConvertible, Sendable {
         case value_asc
         case value_desc
         /// A value this build does not know (a newer peer added it), kept verbatim.

@@ -7,6 +7,7 @@ import Petrel
 /// Get timeline of all available events of an account. This includes moderation events, account history and did history.
 public struct ToolsOzoneModerationGetAccountTimeline {
     public static let typeIdentifier = "tools.ozone.moderation.getAccountTimeline"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.moderation.getAccountTimeline", authority: "tools.ozone.moderation", name: "getAccountTimeline")
 
     public struct TimelineItem: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.moderation.getAccountTimeline#timelineItem"
@@ -509,6 +510,13 @@ public struct ToolsOzoneModerationGetAccountTimeline {
             did: DID
         ) {
             self.did = did
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            return queryItems
         }
     }
 

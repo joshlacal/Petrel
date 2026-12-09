@@ -6,6 +6,7 @@ import Foundation
 /// Marks all join requests as read for the group owner.
 public struct ChatBskyGroupUpdateJoinRequestsRead {
     public static let typeIdentifier = "chat.bsky.group.updateJoinRequestsRead"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.group.updateJoinRequestsRead", authority: "chat.bsky.group", name: "updateJoinRequestsRead")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

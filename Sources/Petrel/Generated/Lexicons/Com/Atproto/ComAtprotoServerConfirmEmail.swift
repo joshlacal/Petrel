@@ -6,6 +6,7 @@ import Foundation
 /// Confirm an email using a token from com.atproto.server.requestEmailConfirmation.
 public struct ComAtprotoServerConfirmEmail {
     public static let typeIdentifier = "com.atproto.server.confirmEmail"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.confirmEmail", authority: "com.atproto.server", name: "confirmEmail")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let email: String

@@ -6,6 +6,7 @@ import Foundation
 /// Returns a list of missing blobs for the requesting account. Intended to be used in the account migration flow.
 public struct ComAtprotoRepoListMissingBlobs {
     public static let typeIdentifier = "com.atproto.repo.listMissingBlobs"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.repo.listMissingBlobs", authority: "com.atproto.repo", name: "listMissingBlobs")
 
     public struct RecordBlob: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.repo.listMissingBlobs#recordBlob"
@@ -249,6 +250,13 @@ public struct ComAtprotoRepoListMissingBlobs {
         ) {
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

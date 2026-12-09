@@ -6,6 +6,7 @@ import Foundation
 /// Get a list of suggested users for the Discover page
 public struct AppBskyUnspeccedGetSuggestedUsersForDiscover {
     public static let typeIdentifier = "app.bsky.unspecced.getSuggestedUsersForDiscover"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getSuggestedUsersForDiscover", authority: "app.bsky.unspecced", name: "getSuggestedUsersForDiscover")
 
     public struct Parameters: Parametrizable {
         public let limit: Int?
@@ -14,6 +15,12 @@ public struct AppBskyUnspeccedGetSuggestedUsersForDiscover {
             limit: Int? = 25
         ) {
             self.limit = limit
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            return queryItems
         }
     }
 

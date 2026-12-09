@@ -6,6 +6,7 @@ import Foundation
 /// Get a skeleton of suggested users for the See More page. Intended to be called and hydrated by app.bsky.unspecced.getSuggestedUsersForSeeMore
 public struct AppBskyUnspeccedGetSuggestedUsersForSeeMoreSkeleton {
     public static let typeIdentifier = "app.bsky.unspecced.getSuggestedUsersForSeeMoreSkeleton"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getSuggestedUsersForSeeMoreSkeleton", authority: "app.bsky.unspecced", name: "getSuggestedUsersForSeeMoreSkeleton")
 
     public struct Parameters: Parametrizable {
         public let viewer: DID?
@@ -20,6 +21,14 @@ public struct AppBskyUnspeccedGetSuggestedUsersForSeeMoreSkeleton {
             self.viewer = viewer
             self.category = category
             self.limit = limit
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(viewer, name: "viewer", to: &queryItems)
+            QueryParameterEncoder.append(category, name: "category", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            return queryItems
         }
     }
 

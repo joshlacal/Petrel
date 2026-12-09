@@ -7,6 +7,7 @@ import Petrel
 /// demonstrates lexicon features for the subscription type an example event stream
 public struct ExampleLexiconSubscription {
     public static let typeIdentifier = "example.lexicon.subscription"
+    public static let typeNSID = NSID(_validatedNSID: "example.lexicon.subscription", authority: "example.lexicon", name: "subscription")
 
     public struct Yo: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "example.lexicon.subscription#yo"
@@ -503,6 +504,12 @@ public struct ExampleLexiconSubscription {
             cursor: Int? = nil
         ) {
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

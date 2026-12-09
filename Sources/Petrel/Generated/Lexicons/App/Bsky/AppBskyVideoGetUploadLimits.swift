@@ -6,6 +6,7 @@ import Foundation
 /// Get video upload limits for the authenticated user.
 public struct AppBskyVideoGetUploadLimits {
     public static let typeIdentifier = "app.bsky.video.getUploadLimits"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.video.getUploadLimits", authority: "app.bsky.video", name: "getUploadLimits")
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let canUpload: Bool

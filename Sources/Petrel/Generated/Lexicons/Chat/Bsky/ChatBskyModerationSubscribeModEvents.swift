@@ -6,6 +6,7 @@ import Foundation
 /// Subscribe to stream of chat events targeted to moderation. Private endpoint.
 public struct ChatBskyModerationSubscribeModEvents {
     public static let typeIdentifier = "chat.bsky.moderation.subscribeModEvents"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.moderation.subscribeModEvents", authority: "chat.bsky.moderation", name: "subscribeModEvents")
 
     /// Fired when the first message was sent on a convo.
     public struct EventConvoFirstMessage: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
@@ -5591,6 +5592,12 @@ public struct ChatBskyModerationSubscribeModEvents {
             cursor: String? = nil
         ) {
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

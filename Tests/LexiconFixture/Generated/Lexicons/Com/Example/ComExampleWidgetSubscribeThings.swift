@@ -7,6 +7,7 @@ import Petrel
 /// An event stream.
 public struct ComExampleWidgetSubscribeThings {
     public static let typeIdentifier = "com.example.widget.subscribeThings"
+    public static let typeNSID = NSID(_validatedNSID: "com.example.widget.subscribeThings", authority: "com.example.widget", name: "subscribeThings")
 
     public struct Created: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.example.widget.subscribeThings#created"
@@ -449,6 +450,12 @@ public struct ComExampleWidgetSubscribeThings {
             cursor: Int? = nil
         ) {
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

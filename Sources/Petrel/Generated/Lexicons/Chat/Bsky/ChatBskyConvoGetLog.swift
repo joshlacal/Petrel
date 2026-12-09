@@ -5,6 +5,7 @@ import Foundation
 
 public struct ChatBskyConvoGetLog {
     public static let typeIdentifier = "chat.bsky.convo.getLog"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.getLog", authority: "chat.bsky.convo", name: "getLog")
 
     public struct Parameters: Parametrizable {
         public let cursor: String?
@@ -13,6 +14,12 @@ public struct ChatBskyConvoGetLog {
             cursor: String? = nil
         ) {
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

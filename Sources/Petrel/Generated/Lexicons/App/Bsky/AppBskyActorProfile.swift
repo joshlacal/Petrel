@@ -6,6 +6,7 @@ import Foundation
 /// A declaration of a Bluesky account profile.
 public struct AppBskyActorProfile: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.actor.profile"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.actor.profile", authority: "app.bsky.actor", name: "profile")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "literal:self")

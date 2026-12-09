@@ -7,6 +7,7 @@ import Petrel
 /// Get details about ozone's server configuration.
 public struct ToolsOzoneServerGetConfig {
     public static let typeIdentifier = "tools.ozone.server.getConfig"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.server.getConfig", authority: "tools.ozone.server", name: "getConfig")
 
     public struct ServiceConfig: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.server.getConfig#serviceConfig"

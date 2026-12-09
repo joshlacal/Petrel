@@ -6,6 +6,7 @@ import Foundation
 /// Record containing a Bluesky post.
 public struct AppBskyFeedPost: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.feed.post"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.post", authority: "app.bsky.feed", name: "post")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

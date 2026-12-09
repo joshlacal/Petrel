@@ -7,6 +7,7 @@ import Petrel
 /// View moderation statuses of subjects (record or repo).
 public struct ToolsOzoneModerationQueryStatuses {
     public static let typeIdentifier = "tools.ozone.moderation.queryStatuses"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.moderation.queryStatuses", authority: "tools.ozone.moderation", name: "queryStatuses")
 
     public struct Parameters: Parametrizable {
         public let queueCount: Int?
@@ -111,6 +112,44 @@ public struct ToolsOzoneModerationQueryStatuses {
             self.minPriorityScore = minPriorityScore
             self.minStrikeCount = minStrikeCount
             self.ageAssuranceState = ageAssuranceState
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(queueCount, name: "queueCount", to: &queryItems)
+            QueryParameterEncoder.append(queueIndex, name: "queueIndex", to: &queryItems)
+            QueryParameterEncoder.append(queueSeed, name: "queueSeed", to: &queryItems)
+            QueryParameterEncoder.append(includeAllUserRecords, name: "includeAllUserRecords", to: &queryItems)
+            QueryParameterEncoder.append(subject, name: "subject", to: &queryItems)
+            QueryParameterEncoder.append(comment, name: "comment", to: &queryItems)
+            QueryParameterEncoder.append(reportedAfter, name: "reportedAfter", to: &queryItems)
+            QueryParameterEncoder.append(reportedBefore, name: "reportedBefore", to: &queryItems)
+            QueryParameterEncoder.append(reviewedAfter, name: "reviewedAfter", to: &queryItems)
+            QueryParameterEncoder.append(hostingDeletedAfter, name: "hostingDeletedAfter", to: &queryItems)
+            QueryParameterEncoder.append(hostingDeletedBefore, name: "hostingDeletedBefore", to: &queryItems)
+            QueryParameterEncoder.append(hostingUpdatedAfter, name: "hostingUpdatedAfter", to: &queryItems)
+            QueryParameterEncoder.append(hostingUpdatedBefore, name: "hostingUpdatedBefore", to: &queryItems)
+            QueryParameterEncoder.append(hostingStatuses, name: "hostingStatuses", to: &queryItems)
+            QueryParameterEncoder.append(reviewedBefore, name: "reviewedBefore", to: &queryItems)
+            QueryParameterEncoder.append(includeMuted, name: "includeMuted", to: &queryItems)
+            QueryParameterEncoder.append(onlyMuted, name: "onlyMuted", to: &queryItems)
+            QueryParameterEncoder.append(reviewState, name: "reviewState", to: &queryItems)
+            QueryParameterEncoder.append(ignoreSubjects, name: "ignoreSubjects", to: &queryItems)
+            QueryParameterEncoder.append(lastReviewedBy, name: "lastReviewedBy", to: &queryItems)
+            QueryParameterEncoder.append(sortField, name: "sortField", to: &queryItems)
+            QueryParameterEncoder.append(sortDirection, name: "sortDirection", to: &queryItems)
+            QueryParameterEncoder.append(takendown, name: "takendown", to: &queryItems)
+            QueryParameterEncoder.append(appealed, name: "appealed", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(tags, name: "tags", to: &queryItems)
+            QueryParameterEncoder.append(excludeTags, name: "excludeTags", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(collections, name: "collections", to: &queryItems)
+            QueryParameterEncoder.append(subjectType, name: "subjectType", to: &queryItems)
+            QueryParameterEncoder.append(minPriorityScore, name: "minPriorityScore", to: &queryItems)
+            QueryParameterEncoder.append(minStrikeCount, name: "minStrikeCount", to: &queryItems)
+            QueryParameterEncoder.append(ageAssuranceState, name: "ageAssuranceState", to: &queryItems)
+            return queryItems
         }
     }
 
@@ -277,7 +316,7 @@ public struct ToolsOzoneModerationQueryStatuses {
     /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
     /// before this build knows it: such a value decodes as `.unknown` and is written back
     /// unchanged, instead of failing the object that holds it.
-    public enum ParametersSortField: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    public enum ParametersSortField: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, QueryParameterConvertible, Sendable {
         case value_lastReviewedAt
         case value_lastReportedAt
         case value_priorityScore
@@ -357,7 +396,7 @@ public struct ToolsOzoneModerationQueryStatuses {
     /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
     /// before this build knows it: such a value decodes as `.unknown` and is written back
     /// unchanged, instead of failing the object that holds it.
-    public enum ParametersSortDirection: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    public enum ParametersSortDirection: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, QueryParameterConvertible, Sendable {
         case value_asc
         case value_desc
         /// A value this build does not know (a newer peer added it), kept verbatim.

@@ -6,6 +6,7 @@ import Foundation
 /// Get a list of suggested starterpacks for onboarding
 public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacks {
     public static let typeIdentifier = "app.bsky.unspecced.getOnboardingSuggestedStarterPacks"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getOnboardingSuggestedStarterPacks", authority: "app.bsky.unspecced", name: "getOnboardingSuggestedStarterPacks")
 
     public struct Parameters: Parametrizable {
         public let limit: Int?
@@ -14,6 +15,12 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacks {
             limit: Int? = 10
         ) {
             self.limit = limit
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            return queryItems
         }
     }
 

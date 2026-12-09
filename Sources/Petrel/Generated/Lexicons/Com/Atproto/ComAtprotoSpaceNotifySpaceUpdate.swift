@@ -6,6 +6,7 @@ import Foundation
 /// Notify a syncing service of an update to a space. Sent by the space host to the notification endpoint registered through authorizeSpaceSync.
 public struct ComAtprotoSpaceNotifySpaceUpdate {
     public static let typeIdentifier = "com.atproto.space.notifySpaceUpdate"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.notifySpaceUpdate", authority: "com.atproto.space", name: "notifySpaceUpdate")
 
     /// The space has been deleted. Confirm with authorizeSpaceSync before dropping its data.
     public struct SpaceDeleted: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

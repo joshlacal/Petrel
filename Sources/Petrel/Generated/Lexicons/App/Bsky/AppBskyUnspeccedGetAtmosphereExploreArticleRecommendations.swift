@@ -6,6 +6,7 @@ import Foundation
 /// Get a skeleton of recommended Atmosphere Explore articles. Intended to be called and hydrated by app.bsky.unspecced.getAtmosphereExploreTab
 public struct AppBskyUnspeccedGetAtmosphereExploreArticleRecommendations {
     public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreArticleRecommendations"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getAtmosphereExploreArticleRecommendations", authority: "app.bsky.unspecced", name: "getAtmosphereExploreArticleRecommendations")
 
     public struct Article: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreArticleRecommendations#article"
@@ -219,6 +220,13 @@ public struct AppBskyUnspeccedGetAtmosphereExploreArticleRecommendations {
         ) {
             self.viewer = viewer
             self.limit = limit
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(viewer, name: "viewer", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            return queryItems
         }
     }
 

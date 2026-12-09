@@ -6,6 +6,7 @@ import Foundation
 /// Unmutes the specified thread. Requires auth.
 public struct AppBskyGraphUnmuteThread {
     public static let typeIdentifier = "app.bsky.graph.unmuteThread"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.unmuteThread", authority: "app.bsky.graph", name: "unmuteThread")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let root: ATProtocolURI

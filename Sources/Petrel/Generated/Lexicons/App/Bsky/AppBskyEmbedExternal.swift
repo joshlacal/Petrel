@@ -6,6 +6,7 @@ import Foundation
 /// A representation of some externally linked content (eg, a URL and 'card'), embedded in a Bluesky record (eg, a post).
 public struct AppBskyEmbedExternal: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.embed.external"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.embed.external", authority: "app.bsky.embed", name: "external")
 
     public let external: External
     /// Wire fields this Lexicon revision does not declare. They are kept on decode and

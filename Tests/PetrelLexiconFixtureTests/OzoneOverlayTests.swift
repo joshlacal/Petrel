@@ -191,4 +191,53 @@ final class OzoneOverlayTests: XCTestCase {
             }
         }
     }
+
+    func testOzoneOverlayTypeNSIDAndStaticQueryParameters() throws {
+        XCTAssertEqual(ToolsOzoneModerationDefs.typeNSID.nsidString(), ToolsOzoneModerationDefs.typeIdentifier)
+        XCTAssertEqual(ToolsOzoneModerationDefs.typeNSID.authority, "tools.ozone.moderation")
+        XCTAssertEqual(ToolsOzoneModerationDefs.typeNSID.name, "defs")
+        XCTAssertEqual(ToolsOzoneReportQueryReports.typeNSID, try NSID(nsidString: "tools.ozone.report.queryReports"))
+        XCTAssertEqual(ToolsOzoneReportGetLatestReport.typeNSID, try NSID(nsidString: "tools.ozone.report.getLatestReport"))
+
+        let date = try XCTUnwrap(ATProtocolDate(iso8601String: "2026-10-01T12:34:56.789Z"))
+        let did = try DID(didString: "did:plc:asdf123")
+        let params = ToolsOzoneReportQueryReports.Parameters(
+            queueId: 7,
+            reportTypes: ["com.atproto.moderation.defs#reasonSpam"],
+            status: "open",
+            subject: try URI(validating: "at://did:plc:asdf123/app.bsky.feed.post/3jzfcijpj2z2a"),
+            did: did,
+            subjectType: "record",
+            collections: [AppBskyFeedPost.typeNSID, AppBskyFeedLike.typeNSID],
+            reportedAfter: date,
+            reportedBefore: nil,
+            isMuted: true,
+            assignedTo: did,
+            sortField: .value_updatedAt,
+            sortDirection: .unknown("custom"),
+            limit: 25,
+            cursor: nil
+        )
+        XCTAssertEqual(params.asQueryItems(), params._mirrorAsQueryItems())
+        XCTAssertEqual(params.asQueryItems(), [
+            URLQueryItem(name: "queueId", value: "7"),
+            URLQueryItem(name: "reportTypes", value: "com.atproto.moderation.defs#reasonSpam"),
+            URLQueryItem(name: "status", value: "open"),
+            URLQueryItem(name: "subject", value: "at://did:plc:asdf123/app.bsky.feed.post/3jzfcijpj2z2a"),
+            URLQueryItem(name: "did", value: "did:plc:asdf123"),
+            URLQueryItem(name: "subjectType", value: "record"),
+            URLQueryItem(name: "collections", value: "app.bsky.feed.post"),
+            URLQueryItem(name: "collections", value: "app.bsky.feed.like"),
+            URLQueryItem(name: "reportedAfter", value: "2026-10-01T12:34:56.789Z"),
+            URLQueryItem(name: "isMuted", value: "true"),
+            URLQueryItem(name: "assignedTo", value: "did:plc:asdf123"),
+            URLQueryItem(name: "sortField", value: "updatedAt"),
+            URLQueryItem(name: "sortDirection", value: "custom"),
+            URLQueryItem(name: "limit", value: "25"),
+        ])
+
+        let emptyParams = ToolsOzoneReportGetLatestReport.Parameters()
+        XCTAssertEqual(emptyParams.asQueryItems(), [])
+        XCTAssertEqual(emptyParams.asQueryItems(), emptyParams._mirrorAsQueryItems())
+    }
 }

@@ -6,6 +6,7 @@ import Foundation
 /// DEPRECATED: use queryLabels or subscribeLabels instead -- Fetch all labels from a labeler created after a certain date.
 public struct ComAtprotoTempFetchLabels {
     public static let typeIdentifier = "com.atproto.temp.fetchLabels"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.temp.fetchLabels", authority: "com.atproto.temp", name: "fetchLabels")
 
     public struct Parameters: Parametrizable {
         public let since: Int?
@@ -17,6 +18,13 @@ public struct ComAtprotoTempFetchLabels {
         ) {
             self.since = since
             self.limit = limit
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(since, name: "since", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            return queryItems
         }
     }
 

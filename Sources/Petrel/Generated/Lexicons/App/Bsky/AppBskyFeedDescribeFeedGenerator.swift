@@ -6,6 +6,7 @@ import Foundation
 /// Get information about a feed generator, including policies and offered feed URIs. Does not require auth; implemented by Feed Generator services (not App View).
 public struct AppBskyFeedDescribeFeedGenerator {
     public static let typeIdentifier = "app.bsky.feed.describeFeedGenerator"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.describeFeedGenerator", authority: "app.bsky.feed", name: "describeFeedGenerator")
 
     public struct Feed: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.feed.describeFeedGenerator#feed"

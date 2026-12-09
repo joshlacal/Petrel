@@ -6,6 +6,7 @@ import Foundation
 /// Get a list of suggested actors. Expected use is discovery of accounts to follow during new account onboarding.
 public struct AppBskyActorGetSuggestions {
     public static let typeIdentifier = "app.bsky.actor.getSuggestions"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.actor.getSuggestions", authority: "app.bsky.actor", name: "getSuggestions")
 
     public struct Parameters: Parametrizable {
         public let limit: Int?
@@ -17,6 +18,13 @@ public struct AppBskyActorGetSuggestions {
         ) {
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

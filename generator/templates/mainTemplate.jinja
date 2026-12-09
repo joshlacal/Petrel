@@ -7,6 +7,9 @@ import Foundation
 {% endif %}public struct {{ struct_name }}{{ conformance }} {
 
     public static let typeIdentifier = "{{ lexicon_id | escapeStringLiteral }}"
+{%- if lexicon_nsid_authority is not none %}
+    public static let typeNSID = NSID(_validatedNSID: "{{ lexicon_id | escapeStringLiteral }}", authority: "{{ lexicon_nsid_authority | escapeStringLiteral }}", name: "{{ lexicon_nsid_name | escapeStringLiteral }}")
+{%- endif %}
 
 {{ main_properties }}
 {{ record_struct }}

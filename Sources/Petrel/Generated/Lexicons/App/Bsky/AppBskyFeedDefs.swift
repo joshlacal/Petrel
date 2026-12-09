@@ -5,6 +5,7 @@ import Foundation
 
 public struct AppBskyFeedDefs {
     public static let typeIdentifier = "app.bsky.feed.defs"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.defs", authority: "app.bsky.feed", name: "defs")
 
     public struct PostView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.feed.defs#postView"

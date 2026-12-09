@@ -6,6 +6,7 @@ import Foundation
 /// Request that the server re-resolve an identity (DID and handle). The server may ignore this request, or require authentication, depending on the role, implementation, and policy of the server.
 public struct ComAtprotoIdentityRefreshIdentity {
     public static let typeIdentifier = "com.atproto.identity.refreshIdentity"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.identity.refreshIdentity", authority: "com.atproto.identity", name: "refreshIdentity")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let identifier: ATIdentifier

@@ -6,6 +6,7 @@ import Foundation
 /// Resolves DID to DID document. Does not bi-directionally verify handle.
 public struct ComAtprotoIdentityResolveDid {
     public static let typeIdentifier = "com.atproto.identity.resolveDid"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.identity.resolveDid", authority: "com.atproto.identity", name: "resolveDid")
 
     public struct Parameters: Parametrizable {
         public let did: DID
@@ -14,6 +15,13 @@ public struct ComAtprotoIdentityResolveDid {
             did: DID
         ) {
             self.did = did
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            return queryItems
         }
     }
 

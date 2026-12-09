@@ -6,6 +6,7 @@ import Foundation
 /// Get a list of quotes for a given post.
 public struct AppBskyFeedGetQuotes {
     public static let typeIdentifier = "app.bsky.feed.getQuotes"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.getQuotes", authority: "app.bsky.feed", name: "getQuotes")
 
     public struct Parameters: Parametrizable {
         public let uri: ATProtocolURI
@@ -26,6 +27,17 @@ public struct AppBskyFeedGetQuotes {
             self.limit = limit
             self.cursor = cursor
             self.sort = sort
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(uri, name: "uri", to: &queryItems)
+            QueryParameterEncoder.append(cid, name: "cid", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(sort, name: "sort", to: &queryItems)
+            return queryItems
         }
     }
 

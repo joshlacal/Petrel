@@ -6,6 +6,7 @@ import Foundation
 /// Set notification-related preferences for an account. Requires auth.
 public struct AppBskyNotificationPutPreferencesV2 {
     public static let typeIdentifier = "app.bsky.notification.putPreferencesV2"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.notification.putPreferencesV2", authority: "app.bsky.notification", name: "putPreferencesV2")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Deprecated: use chat.bsky.notification preferences instead. Setting this won't stick and the default values will be returned.

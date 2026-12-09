@@ -6,6 +6,7 @@ import Foundation
 /// Upload a new blob, to be referenced from a repository record. The blob will be deleted if it is not referenced within a time window (eg, minutes). Blob restrictions (mimetype, size, etc) are enforced when the reference is created. Requires auth, implemented by PDS.
 public struct ComAtprotoRepoUploadBlob {
     public static let typeIdentifier = "com.atproto.repo.uploadBlob"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.repo.uploadBlob", authority: "com.atproto.repo", name: "uploadBlob")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let data: Data

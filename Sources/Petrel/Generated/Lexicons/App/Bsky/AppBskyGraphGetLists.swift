@@ -6,6 +6,7 @@ import Foundation
 /// Enumerates the lists created by a specified account (actor).
 public struct AppBskyGraphGetLists {
     public static let typeIdentifier = "app.bsky.graph.getLists"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.getLists", authority: "app.bsky.graph", name: "getLists")
 
     public struct Parameters: Parametrizable {
         public let actor: ATIdentifier
@@ -23,6 +24,16 @@ public struct AppBskyGraphGetLists {
             self.limit = limit
             self.cursor = cursor
             self.purposes = purposes
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(actor, name: "actor", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(purposes, name: "purposes", to: &queryItems)
+            return queryItems
         }
     }
 

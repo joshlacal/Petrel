@@ -5,6 +5,7 @@ import Foundation
 
 public struct AppBskyGraphDefs {
     public static let typeIdentifier = "app.bsky.graph.defs"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.defs", authority: "app.bsky.graph", name: "defs")
 
     public struct ListViewBasic: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.graph.defs#listViewBasic"

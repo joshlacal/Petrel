@@ -6,6 +6,7 @@ import Foundation
 /// Get a single record from a repository. Does not require auth.
 public struct ComAtprotoRepoGetRecord {
     public static let typeIdentifier = "com.atproto.repo.getRecord"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.repo.getRecord", authority: "com.atproto.repo", name: "getRecord")
 
     public struct Parameters: Parametrizable {
         public let repo: ATIdentifier
@@ -23,6 +24,16 @@ public struct ComAtprotoRepoGetRecord {
             self.collection = collection
             self.rkey = rkey
             self.cid = cid
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(3)
+            QueryParameterEncoder.append(repo, name: "repo", to: &queryItems)
+            QueryParameterEncoder.append(collection, name: "collection", to: &queryItems)
+            QueryParameterEncoder.append(rkey, name: "rkey", to: &queryItems)
+            QueryParameterEncoder.append(cid, name: "cid", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -27,9 +27,27 @@ QUERY_ENCODABLE_SWIFT_TYPES = frozenset({
 # Static members every generated lexicon container may declare. A token constant
 # with one of these names gets a `Token` suffix instead of redeclaring the member.
 RESERVED_CONTAINER_MEMBERS = frozenset({
-    "typeIdentifier", "recordKeyType", "permissionSet", "spaceDeclaration",
+    "typeIdentifier", "typeNSID", "recordKeyType", "permissionSet", "spaceDeclaration",
     "endpointDescriptor", "knownMessageTypes",
 })
+
+# Matches ATProtoSyntax.validateNSIDBytes (Sources/Petrel/Core/Utils/ATProtoSyntax.swift):
+# at least three dot-separated ASCII segments (1..63 chars each, <= 317 total), first
+# segment starts with a letter, authority segments allow letters/digits/internal hyphens,
+# final name segment starts with a letter and allows letters/digits only.
+_NSID_RE = re.compile(
+    r'^[a-zA-Z](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?'
+    r'(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+'
+    r'\.[a-zA-Z][a-zA-Z0-9]{0,62}$'
+)
+
+
+def _split_valid_nsid(value: str) -> Optional[tuple[str, str]]:
+    """Return `(authority, name)` when `value` is a valid NSID, otherwise `None`."""
+    if len(value) > 317 or not _NSID_RE.match(value):
+        return None
+    authority, name = value.rsplit('.', 1)
+    return authority, name
 
 # Name of the property that keeps undeclared wire fields, and its fallbacks for an
 # object whose Lexicon already declares a property with that name.
@@ -467,7 +485,14 @@ class SwiftCodeGenerator(BaseCodeGenerator):
             self.check_query_parameter_encodable(prop, schema)
             prop['default_literal'] = self.parameter_default_literal(prop, schema)
         self.parameter_properties = properties
-        return self.template_manager.query_parameters_template.render(properties=properties)
+        taken = {prop['ident_bare'] for prop in properties}
+        query_items_var = "_queryItems" if "queryItems" in taken else "queryItems"
+        required_count = sum(1 for prop in properties if not prop['optional'])
+        return self.template_manager.query_parameters_template.render(
+            properties=properties,
+            query_items_var=query_items_var,
+            required_count=required_count,
+        )
 
     def parameter_default_literal(self, prop: Dict[str, Any], schema: Dict[str, Any]) -> Optional[str]:
         """The Swift literal for a parameter's Lexicon `default`, or None.
@@ -970,10 +995,16 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 f"{sorted(unused_overrides)}"
             )
 
+        nsid_parts = _split_valid_nsid(self.lexicon_id)
+        lexicon_nsid_authority = nsid_parts[0] if nsid_parts else None
+        lexicon_nsid_name = nsid_parts[1] if nsid_parts else None
+
         swift_code = self.template_manager.main_template.render(
             enums=self.enums,
             lexicon_version=self.lexicon_version,
             lexicon_id=self.lexicon_id,
+            lexicon_nsid_authority=lexicon_nsid_authority,
+            lexicon_nsid_name=lexicon_nsid_name,
             description=self.description,
             struct_name=self.struct_name,
             query_parameters=query_parameters,

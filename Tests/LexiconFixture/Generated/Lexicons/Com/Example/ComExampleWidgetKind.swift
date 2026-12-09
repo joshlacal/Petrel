@@ -7,6 +7,7 @@ import Petrel
 /// A lexicon whose main definition is a string.
 public struct ComExampleWidgetKind {
     public static let typeIdentifier = "com.example.widget.kind"
+    public static let typeNSID = NSID(_validatedNSID: "com.example.widget.kind", authority: "com.example.widget", name: "kind")
 
     /// A sibling of a non-object main.
     public struct Detail: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

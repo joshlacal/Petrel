@@ -6,6 +6,7 @@ import Foundation
 /// Find actor suggestions for a prefix search term. Expected use is for auto-completion during text field entry. Does not require auth.
 public struct AppBskyActorSearchActorsTypeahead {
     public static let typeIdentifier = "app.bsky.actor.searchActorsTypeahead"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.actor.searchActorsTypeahead", authority: "app.bsky.actor", name: "searchActorsTypeahead")
 
     public struct Parameters: Parametrizable {
         public let term: String?
@@ -20,6 +21,14 @@ public struct AppBskyActorSearchActorsTypeahead {
             self.term = term
             self.q = q
             self.limit = limit
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(term, name: "term", to: &queryItems)
+            QueryParameterEncoder.append(q, name: "q", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            return queryItems
         }
     }
 

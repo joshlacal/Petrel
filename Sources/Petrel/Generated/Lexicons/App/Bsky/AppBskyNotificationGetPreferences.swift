@@ -6,9 +6,14 @@ import Foundation
 /// Get notification-related preferences for an account. Requires auth.
 public struct AppBskyNotificationGetPreferences {
     public static let typeIdentifier = "app.bsky.notification.getPreferences"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.notification.getPreferences", authority: "app.bsky.notification", name: "getPreferences")
 
     public struct Parameters: Parametrizable {
         public init() {}
+
+        public func asQueryItems() -> [URLQueryItem] {
+            []
+        }
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {

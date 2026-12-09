@@ -6,6 +6,7 @@ import Foundation
 /// Get posts in a thread. Does not require auth, but additional metadata and filtering will be applied for authed requests.
 public struct AppBskyFeedGetPostThread {
     public static let typeIdentifier = "app.bsky.feed.getPostThread"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.getPostThread", authority: "app.bsky.feed", name: "getPostThread")
 
     public struct Parameters: Parametrizable {
         public let uri: ATProtocolURI
@@ -20,6 +21,15 @@ public struct AppBskyFeedGetPostThread {
             self.uri = uri
             self.depth = depth
             self.parentHeight = parentHeight
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(uri, name: "uri", to: &queryItems)
+            QueryParameterEncoder.append(depth, name: "depth", to: &queryItems)
+            QueryParameterEncoder.append(parentHeight, name: "parentHeight", to: &queryItems)
+            return queryItems
         }
     }
 

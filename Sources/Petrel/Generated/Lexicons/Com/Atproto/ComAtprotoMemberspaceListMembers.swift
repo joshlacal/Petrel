@@ -6,6 +6,7 @@ import Foundation
 /// List the members of a space with a memberspace policy. Requires auth as the space authority, implemented by PDS.
 public struct ComAtprotoMemberspaceListMembers {
     public static let typeIdentifier = "com.atproto.memberspace.listMembers"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.memberspace.listMembers", authority: "com.atproto.memberspace", name: "listMembers")
 
     public struct Parameters: Parametrizable {
         public let space: SpaceRef
@@ -20,6 +21,15 @@ public struct ComAtprotoMemberspaceListMembers {
             self.space = space
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(space, name: "space", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

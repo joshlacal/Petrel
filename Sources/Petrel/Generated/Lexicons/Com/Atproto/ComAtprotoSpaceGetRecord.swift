@@ -6,6 +6,7 @@ import Foundation
 /// Get a single record from a space repo. Responses are authenticated with a MAC. Requires auth as the repo's account or with a space credential; implemented by PDS.
 public struct ComAtprotoSpaceGetRecord {
     public static let typeIdentifier = "com.atproto.space.getRecord"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.getRecord", authority: "com.atproto.space", name: "getRecord")
 
     public struct Parameters: Parametrizable {
         public let space: SpaceRef
@@ -23,6 +24,16 @@ public struct ComAtprotoSpaceGetRecord {
             self.repo = repo
             self.collection = collection
             self.rkey = rkey
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(4)
+            QueryParameterEncoder.append(space, name: "space", to: &queryItems)
+            QueryParameterEncoder.append(repo, name: "repo", to: &queryItems)
+            QueryParameterEncoder.append(collection, name: "collection", to: &queryItems)
+            QueryParameterEncoder.append(rkey, name: "rkey", to: &queryItems)
+            return queryItems
         }
     }
 

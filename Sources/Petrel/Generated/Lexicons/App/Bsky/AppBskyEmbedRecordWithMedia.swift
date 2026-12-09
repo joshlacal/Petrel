@@ -6,6 +6,7 @@ import Foundation
 /// A representation of a record embedded in a Bluesky record (eg, a post), alongside other compatible embeds. For example, a quote post and image, or a quote post and external URL card.
 public struct AppBskyEmbedRecordWithMedia: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.embed.recordWithMedia"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.embed.recordWithMedia", authority: "app.bsky.embed", name: "recordWithMedia")
 
     public let record: AppBskyEmbedRecord
     public let media: AppBskyEmbedRecordWithMediaMediaUnion

@@ -6,6 +6,7 @@ import Foundation
 /// Disables the active join link for the group convo.
 public struct ChatBskyGroupDisableJoinLink {
     public static let typeIdentifier = "chat.bsky.group.disableJoinLink"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.group.disableJoinLink", authority: "chat.bsky.group", name: "disableJoinLink")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

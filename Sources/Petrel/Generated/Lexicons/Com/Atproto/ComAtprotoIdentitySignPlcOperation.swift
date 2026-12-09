@@ -6,6 +6,7 @@ import Foundation
 /// Signs a PLC operation to update some value(s) in the requesting DID's document.
 public struct ComAtprotoIdentitySignPlcOperation {
     public static let typeIdentifier = "com.atproto.identity.signPlcOperation"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.identity.signPlcOperation", authority: "com.atproto.identity", name: "signPlcOperation")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// A token received through com.atproto.identity.requestPlcOperationSignature

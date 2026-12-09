@@ -6,6 +6,7 @@ import Foundation
 /// List the repos in a space's writer set, with the latest known state of each: its current revision, or its removal from the writer set. Requires a space credential, implemented by the space host.
 public struct ComAtprotoSpaceListWriters {
     public static let typeIdentifier = "com.atproto.space.listWriters"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.listWriters", authority: "com.atproto.space", name: "listWriters")
 
     public struct Parameters: Parametrizable {
         public let space: SpaceRef
@@ -20,6 +21,15 @@ public struct ComAtprotoSpaceListWriters {
             self.space = space
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(space, name: "space", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

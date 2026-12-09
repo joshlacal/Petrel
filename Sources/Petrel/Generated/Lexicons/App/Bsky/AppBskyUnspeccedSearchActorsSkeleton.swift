@@ -6,6 +6,7 @@ import Foundation
 /// Backend Actors (profile) search, returns only skeleton.
 public struct AppBskyUnspeccedSearchActorsSkeleton {
     public static let typeIdentifier = "app.bsky.unspecced.searchActorsSkeleton"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.searchActorsSkeleton", authority: "app.bsky.unspecced", name: "searchActorsSkeleton")
 
     public struct Parameters: Parametrizable {
         public let q: String
@@ -26,6 +27,17 @@ public struct AppBskyUnspeccedSearchActorsSkeleton {
             self.typeahead = typeahead
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(q, name: "q", to: &queryItems)
+            QueryParameterEncoder.append(viewer, name: "viewer", to: &queryItems)
+            QueryParameterEncoder.append(typeahead, name: "typeahead", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

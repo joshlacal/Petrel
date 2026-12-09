@@ -6,6 +6,7 @@ import Foundation
 /// Record representing a list of accounts (actors). Scope includes both moderation-oriented lists and curration-oriented lists.
 public struct AppBskyGraphList: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.graph.list"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.list", authority: "app.bsky.graph", name: "list")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

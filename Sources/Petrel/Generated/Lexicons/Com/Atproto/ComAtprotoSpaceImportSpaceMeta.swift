@@ -6,6 +6,7 @@ import Foundation
 /// Import a space's state from an archive produced by exportSpaceMeta, for account migration. Must be called before importing the authority's space repo with importRepo. Requires auth as the space authority, implemented by PDS.
 public struct ComAtprotoSpaceImportSpaceMeta {
     public static let typeIdentifier = "com.atproto.space.importSpaceMeta"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.importSpaceMeta", authority: "com.atproto.space", name: "importSpaceMeta")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let data: Data

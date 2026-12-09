@@ -6,6 +6,7 @@ import Foundation
 /// Get a skeleton of recommended Atmosphere Explore Grain galleries. Intended to be called and hydrated by app.bsky.unspecced.getAtmosphereExploreTab.
 public struct AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations {
     public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreGalleryRecommendations"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getAtmosphereExploreGalleryRecommendations", authority: "app.bsky.unspecced", name: "getAtmosphereExploreGalleryRecommendations")
 
     public struct Gallery: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreGalleryRecommendations#gallery"
@@ -219,6 +220,13 @@ public struct AppBskyUnspeccedGetAtmosphereExploreGalleryRecommendations {
         ) {
             self.viewer = viewer
             self.limit = limit
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(viewer, name: "viewer", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            return queryItems
         }
     }
 

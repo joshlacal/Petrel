@@ -6,6 +6,7 @@ import Foundation
 /// Unmutes the specified account. Requires auth.
 public struct AppBskyGraphUnmuteActor {
     public static let typeIdentifier = "app.bsky.graph.unmuteActor"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.unmuteActor", authority: "app.bsky.graph", name: "unmuteActor")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let actor: ATIdentifier

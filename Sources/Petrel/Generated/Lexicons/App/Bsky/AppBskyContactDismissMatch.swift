@@ -6,6 +6,7 @@ import Foundation
 /// Removes a match that was found via contact import. It shouldn't appear again if the same contact is re-imported. Requires authentication.
 public struct AppBskyContactDismissMatch {
     public static let typeIdentifier = "app.bsky.contact.dismissMatch"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.contact.dismissMatch", authority: "app.bsky.contact", name: "dismissMatch")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The subject's DID to dismiss the match with.

@@ -6,6 +6,7 @@ import Foundation
 /// Record representing a 'repost' of an existing Bluesky post.
 public struct AppBskyFeedRepost: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.feed.repost"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.repost", authority: "app.bsky.feed", name: "repost")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

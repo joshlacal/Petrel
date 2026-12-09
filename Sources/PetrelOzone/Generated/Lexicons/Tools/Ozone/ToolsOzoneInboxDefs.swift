@@ -6,6 +6,7 @@ import Petrel
 
 public struct ToolsOzoneInboxDefs {
     public static let typeIdentifier = "tools.ozone.inbox.defs"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.inbox.defs", authority: "tools.ozone.inbox", name: "defs")
 
     /// A subject belonging to the viewer that has moderation actions against it.
     public struct SubjectView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

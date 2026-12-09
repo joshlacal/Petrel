@@ -6,6 +6,7 @@ import Foundation
 /// Starts a phone verification flow. The phone passed will receive a code via SMS that should be passed to `app.bsky.contact.verifyPhone`. Requires authentication.
 public struct AppBskyContactStartPhoneVerification {
     public static let typeIdentifier = "app.bsky.contact.startPhoneVerification"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.contact.startPhoneVerification", authority: "app.bsky.contact", name: "startPhoneVerification")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The phone number to receive the code via SMS.

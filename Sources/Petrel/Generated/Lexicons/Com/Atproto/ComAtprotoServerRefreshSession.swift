@@ -6,6 +6,7 @@ import Foundation
 /// Refresh an authentication session. Requires auth using the 'refreshJwt' (not the 'accessJwt').
 public struct ComAtprotoServerRefreshSession {
     public static let typeIdentifier = "com.atproto.server.refreshSession"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.refreshSession", authority: "com.atproto.server", name: "refreshSession")
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let accessJwt: String

@@ -7,6 +7,7 @@ import Petrel
 /// Create or update setting option
 public struct ToolsOzoneSettingUpsertOption {
     public static let typeIdentifier = "tools.ozone.setting.upsertOption"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.setting.upsertOption", authority: "tools.ozone.setting", name: "upsertOption")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let key: NSID

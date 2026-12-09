@@ -7,6 +7,7 @@ import Petrel
 /// Delete a moderation queue. Optionally migrate reports to another queue.
 public struct ToolsOzoneQueueDeleteQueue {
     public static let typeIdentifier = "tools.ozone.queue.deleteQueue"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.queue.deleteQueue", authority: "tools.ozone.queue", name: "deleteQueue")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// ID of the queue to delete

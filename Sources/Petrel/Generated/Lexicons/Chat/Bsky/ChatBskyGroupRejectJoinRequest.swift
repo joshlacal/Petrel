@@ -6,6 +6,7 @@ import Foundation
 /// Rejects a request to join a group (via join link) the user owns. Action taken by the group owner.
 public struct ChatBskyGroupRejectJoinRequest {
     public static let typeIdentifier = "chat.bsky.group.rejectJoinRequest"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.group.rejectJoinRequest", authority: "chat.bsky.group", name: "rejectJoinRequest")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

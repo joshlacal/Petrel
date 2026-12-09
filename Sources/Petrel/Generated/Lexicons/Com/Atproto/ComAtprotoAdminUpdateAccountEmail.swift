@@ -6,6 +6,7 @@ import Foundation
 /// Administrative action to update an account's email.
 public struct ComAtprotoAdminUpdateAccountEmail {
     public static let typeIdentifier = "com.atproto.admin.updateAccountEmail"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.admin.updateAccountEmail", authority: "com.atproto.admin", name: "updateAccountEmail")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The handle or DID of the repo.

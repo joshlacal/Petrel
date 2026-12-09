@@ -5,6 +5,7 @@ import Foundation
 
 public struct ChatBskyGroupDefs {
     public static let typeIdentifier = "chat.bsky.group.defs"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.group.defs", authority: "chat.bsky.group", name: "defs")
 
     /// Join link view to be used within a group view, so the convo is surrounding, not specified inside this view.
     public struct JoinLinkView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

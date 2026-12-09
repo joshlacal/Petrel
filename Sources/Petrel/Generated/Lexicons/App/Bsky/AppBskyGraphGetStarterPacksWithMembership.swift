@@ -6,6 +6,7 @@ import Foundation
 /// Enumerates the starter packs created by the session user, and includes membership information about `actor` in those starter packs. Requires auth.
 public struct AppBskyGraphGetStarterPacksWithMembership {
     public static let typeIdentifier = "app.bsky.graph.getStarterPacksWithMembership"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.getStarterPacksWithMembership", authority: "app.bsky.graph", name: "getStarterPacksWithMembership")
 
     /// A starter pack and an optional list item indicating membership of a target user to that starter pack.
     public struct StarterPackWithMembership: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
@@ -281,6 +282,15 @@ public struct AppBskyGraphGetStarterPacksWithMembership {
             self.actor = actor
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(actor, name: "actor", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

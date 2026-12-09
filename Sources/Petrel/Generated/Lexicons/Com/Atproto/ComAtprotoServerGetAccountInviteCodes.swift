@@ -6,6 +6,7 @@ import Foundation
 /// Get all invite codes for the current account. Requires auth.
 public struct ComAtprotoServerGetAccountInviteCodes {
     public static let typeIdentifier = "com.atproto.server.getAccountInviteCodes"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.getAccountInviteCodes", authority: "com.atproto.server", name: "getAccountInviteCodes")
 
     public struct Parameters: Parametrizable {
         public let includeUsed: Bool?
@@ -17,6 +18,13 @@ public struct ComAtprotoServerGetAccountInviteCodes {
         ) {
             self.includeUsed = includeUsed
             self.createAvailable = createAvailable
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(includeUsed, name: "includeUsed", to: &queryItems)
+            QueryParameterEncoder.append(createAvailable, name: "createAvailable", to: &queryItems)
+            return queryItems
         }
     }
 

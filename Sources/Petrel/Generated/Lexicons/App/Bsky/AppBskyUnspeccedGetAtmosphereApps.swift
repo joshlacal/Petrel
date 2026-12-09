@@ -6,6 +6,7 @@ import Foundation
 /// Get curated Atmosphere apps. Authentication is optional; authenticated requests include viewer-specific profile state and known followers.
 public struct AppBskyUnspeccedGetAtmosphereApps {
     public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereApps"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getAtmosphereApps", authority: "app.bsky.unspecced", name: "getAtmosphereApps")
 
     public struct AppCard: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereApps#appCard"
@@ -574,6 +575,12 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
             category: String? = nil
         ) {
             self.category = category
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(category, name: "category", to: &queryItems)
+            return queryItems
         }
     }
 

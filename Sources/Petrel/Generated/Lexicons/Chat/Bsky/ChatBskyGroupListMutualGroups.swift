@@ -6,6 +6,7 @@ import Foundation
 /// Returns a page of group conversations that both the requester and the specified actor are members of.
 public struct ChatBskyGroupListMutualGroups {
     public static let typeIdentifier = "chat.bsky.group.listMutualGroups"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.group.listMutualGroups", authority: "chat.bsky.group", name: "listMutualGroups")
 
     public struct Parameters: Parametrizable {
         public let subject: DID
@@ -20,6 +21,15 @@ public struct ChatBskyGroupListMutualGroups {
             self.subject = subject
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(subject, name: "subject", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -5,6 +5,7 @@ import Foundation
 
 public struct ChatBskyNotificationDefs {
     public static let typeIdentifier = "chat.bsky.notification.defs"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.notification.defs", authority: "chat.bsky.notification", name: "defs")
 
     public struct Preferences: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "chat.bsky.notification.defs#preferences"

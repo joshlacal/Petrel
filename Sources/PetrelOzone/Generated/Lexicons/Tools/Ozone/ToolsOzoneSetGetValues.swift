@@ -7,6 +7,7 @@ import Petrel
 /// Get a specific set and its values
 public struct ToolsOzoneSetGetValues {
     public static let typeIdentifier = "tools.ozone.set.getValues"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.set.getValues", authority: "tools.ozone.set", name: "getValues")
 
     public struct Parameters: Parametrizable {
         public let name: String
@@ -21,6 +22,15 @@ public struct ToolsOzoneSetGetValues {
             self.name = name
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(name, name: "name", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

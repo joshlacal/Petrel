@@ -6,6 +6,7 @@ import Foundation
 /// Remove an account from a space's writer set, as returned by listWriters. The removal is sent to registered syncers. The account is added back if it makes another authorized write to the space. Does nothing if the account is not in the writer set. Requires auth as the space authority, implemented by PDS.
 public struct ComAtprotoSpaceRemoveWriter {
     public static let typeIdentifier = "com.atproto.space.removeWriter"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.removeWriter", authority: "com.atproto.space", name: "removeWriter")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let space: SpaceRef

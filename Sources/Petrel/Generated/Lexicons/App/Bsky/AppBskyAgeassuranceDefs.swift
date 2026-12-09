@@ -5,6 +5,7 @@ import Foundation
 
 public struct AppBskyAgeassuranceDefs {
     public static let typeIdentifier = "app.bsky.ageassurance.defs"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.ageassurance.defs", authority: "app.bsky.ageassurance", name: "defs")
 
     /// The user's computed Age Assurance state.
     public struct State: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

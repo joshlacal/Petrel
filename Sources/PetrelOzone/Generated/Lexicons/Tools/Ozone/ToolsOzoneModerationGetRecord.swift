@@ -7,6 +7,7 @@ import Petrel
 /// Get details about a record.
 public enum ToolsOzoneModerationGetRecord {
     public static let typeIdentifier = "tools.ozone.moderation.getRecord"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.moderation.getRecord", authority: "tools.ozone.moderation", name: "getRecord")
 
     public struct Parameters: Parametrizable {
         public let uri: ATProtocolURI
@@ -18,6 +19,14 @@ public enum ToolsOzoneModerationGetRecord {
         ) {
             self.uri = uri
             self.cid = cid
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(uri, name: "uri", to: &queryItems)
+            QueryParameterEncoder.append(cid, name: "cid", to: &queryItems)
+            return queryItems
         }
     }
 

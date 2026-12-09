@@ -6,6 +6,7 @@ import Foundation
 /// Deletes a private bookmark for the specified record. Currently, only `app.bsky.feed.post` records are supported. Requires authentication.
 public struct AppBskyBookmarkDeleteBookmark {
     public static let typeIdentifier = "app.bsky.bookmark.deleteBookmark"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.bookmark.deleteBookmark", authority: "app.bsky.bookmark", name: "deleteBookmark")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let uri: ATProtocolURI

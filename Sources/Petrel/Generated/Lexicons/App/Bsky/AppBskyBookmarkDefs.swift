@@ -5,6 +5,7 @@ import Foundation
 
 public struct AppBskyBookmarkDefs {
     public static let typeIdentifier = "app.bsky.bookmark.defs"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.bookmark.defs", authority: "app.bsky.bookmark", name: "defs")
 
     /// Object used to store bookmark data in stash.
     public struct Bookmark: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

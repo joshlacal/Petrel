@@ -7,6 +7,7 @@ import Petrel
 /// A * / * body with query parameters.
 public struct ComExampleWidgetUploadThing {
     public static let typeIdentifier = "com.example.widget.uploadThing"
+    public static let typeNSID = NSID(_validatedNSID: "com.example.widget.uploadThing", authority: "com.example.widget", name: "uploadThing")
 
     public struct Parameters: Parametrizable {
         public let name: String
@@ -15,6 +16,13 @@ public struct ComExampleWidgetUploadThing {
             name: String
         ) {
             self.name = name
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(name, name: "name", to: &queryItems)
+            return queryItems
         }
     }
 

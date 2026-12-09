@@ -7,6 +7,7 @@ import Petrel
 /// Cancel all pending scheduled moderation actions for specified subjects
 public struct ToolsOzoneModerationCancelScheduledActions {
     public static let typeIdentifier = "tools.ozone.moderation.cancelScheduledActions"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.moderation.cancelScheduledActions", authority: "tools.ozone.moderation", name: "cancelScheduledActions")
 
     public struct CancellationResults: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.moderation.cancelScheduledActions#cancellationResults"

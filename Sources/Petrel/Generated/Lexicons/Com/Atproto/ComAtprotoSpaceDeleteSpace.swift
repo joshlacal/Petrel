@@ -6,6 +6,7 @@ import Foundation
 /// Delete a space, along with the authority's space repo. Requires auth as the space authority, implemented by PDS.
 public struct ComAtprotoSpaceDeleteSpace {
     public static let typeIdentifier = "com.atproto.space.deleteSpace"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.deleteSpace", authority: "com.atproto.space", name: "deleteSpace")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let space: SpaceRef

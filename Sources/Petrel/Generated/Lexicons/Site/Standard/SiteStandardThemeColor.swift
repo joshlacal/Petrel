@@ -5,6 +5,7 @@ import Foundation
 
 public struct SiteStandardThemeColor {
     public static let typeIdentifier = "site.standard.theme.color"
+    public static let typeNSID = NSID(_validatedNSID: "site.standard.theme.color", authority: "site.standard.theme", name: "color")
 
     public struct Rgb: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "site.standard.theme.color#rgb"

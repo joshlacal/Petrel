@@ -7,6 +7,7 @@ import Petrel
 /// Remove a user's assignment from a queue.
 public struct ToolsOzoneQueueUnassignModerator {
     public static let typeIdentifier = "tools.ozone.queue.unassignModerator"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.queue.unassignModerator", authority: "tools.ozone.queue", name: "unassignModerator")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The ID of the queue to unassign the user from.

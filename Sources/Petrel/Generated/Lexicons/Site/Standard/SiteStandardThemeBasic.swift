@@ -6,6 +6,7 @@ import Foundation
 /// A simplified theme definition for publications, providing basic color customization for content display across different platforms and applications.
 public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "site.standard.theme.basic"
+    public static let typeNSID = NSID(_validatedNSID: "site.standard.theme.basic", authority: "site.standard.theme", name: "basic")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

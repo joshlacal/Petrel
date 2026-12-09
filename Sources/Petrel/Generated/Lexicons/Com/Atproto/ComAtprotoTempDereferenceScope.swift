@@ -6,6 +6,7 @@ import Foundation
 /// Allows finding the oauth permission scope from a reference
 public struct ComAtprotoTempDereferenceScope {
     public static let typeIdentifier = "com.atproto.temp.dereferenceScope"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.temp.dereferenceScope", authority: "com.atproto.temp", name: "dereferenceScope")
 
     public struct Parameters: Parametrizable {
         public let scope: String
@@ -14,6 +15,13 @@ public struct ComAtprotoTempDereferenceScope {
             scope: String
         ) {
             self.scope = scope
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(scope, name: "scope", to: &queryItems)
+            return queryItems
         }
     }
 

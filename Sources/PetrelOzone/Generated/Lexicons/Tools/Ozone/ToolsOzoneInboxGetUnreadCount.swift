@@ -6,6 +6,7 @@ import Petrel
 
 public struct ToolsOzoneInboxGetUnreadCount {
     public static let typeIdentifier = "tools.ozone.inbox.getUnreadCount"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.inbox.getUnreadCount", authority: "tools.ozone.inbox", name: "getUnreadCount")
 
     public struct UnreadCounts: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.inbox.getUnreadCount#unreadCounts"
@@ -375,6 +376,13 @@ public struct ToolsOzoneInboxGetUnreadCount {
         ) {
             self.section = section
             self.did = did
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(section, name: "section", to: &queryItems)
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            return queryItems
         }
     }
 

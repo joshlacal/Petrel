@@ -6,6 +6,7 @@ import Foundation
 /// A link shown on the account's profile. The profile record's links field sets which links are shown, and in what order.
 public struct AppBskyActorLink: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.actor.link"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.actor.link", authority: "app.bsky.actor", name: "link")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

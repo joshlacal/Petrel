@@ -6,6 +6,7 @@ import Foundation
 /// Update the service-specific admin status of a subject (account, record, or blob).
 public struct ComAtprotoAdminUpdateSubjectStatus {
     public static let typeIdentifier = "com.atproto.admin.updateSubjectStatus"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.admin.updateSubjectStatus", authority: "com.atproto.admin", name: "updateSubjectStatus")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let subject: InputSubjectUnion

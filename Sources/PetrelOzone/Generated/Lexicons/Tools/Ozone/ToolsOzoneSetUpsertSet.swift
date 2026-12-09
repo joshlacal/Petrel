@@ -7,6 +7,7 @@ import Petrel
 /// Create or update set metadata
 public enum ToolsOzoneSetUpsertSet {
     public static let typeIdentifier = "tools.ozone.set.upsertSet"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.set.upsertSet", authority: "tools.ozone.set", name: "upsertSet")
 
     public typealias Input = ToolsOzoneSetDefs.Set
 

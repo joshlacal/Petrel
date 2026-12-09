@@ -6,6 +6,7 @@ import Foundation
 /// Returns the matched contacts (contacts that were mutually imported). Excludes dismissed matches. Requires authentication.
 public struct AppBskyContactGetMatches {
     public static let typeIdentifier = "app.bsky.contact.getMatches"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.contact.getMatches", authority: "app.bsky.contact", name: "getMatches")
 
     public struct Parameters: Parametrizable {
         public let limit: Int?
@@ -17,6 +18,13 @@ public struct AppBskyContactGetMatches {
         ) {
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -5,6 +5,7 @@ import Foundation
 
 public struct ChatBskyModerationUpdateActorAccess {
     public static let typeIdentifier = "chat.bsky.moderation.updateActorAccess"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.moderation.updateActorAccess", authority: "chat.bsky.moderation", name: "updateActorAccess")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let actor: DID

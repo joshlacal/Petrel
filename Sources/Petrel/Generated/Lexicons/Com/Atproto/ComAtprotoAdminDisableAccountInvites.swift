@@ -6,6 +6,7 @@ import Foundation
 /// Disable an account from receiving new invite codes, but does not invalidate existing codes.
 public struct ComAtprotoAdminDisableAccountInvites {
     public static let typeIdentifier = "com.atproto.admin.disableAccountInvites"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.admin.disableAccountInvites", authority: "com.atproto.admin", name: "disableAccountInvites")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let account: DID

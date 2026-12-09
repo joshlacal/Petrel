@@ -6,6 +6,7 @@ import Foundation
 /// Report the status of a timestamp-import job: lifecycle state, current phase, per-phase progress, and (on completion) the parse/mutation totals. With no job parameter, reports the current or most recent job. Bearer-token gated: without a configured token the endpoint always returns 401.
 public struct NetworkBskyJetstreamGetImportStatus {
     public static let typeIdentifier = "network.bsky.jetstream.getImportStatus"
+    public static let typeNSID = NSID(_validatedNSID: "network.bsky.jetstream.getImportStatus", authority: "network.bsky.jetstream", name: "getImportStatus")
 
     public struct Parameters: Parametrizable {
         public let job: String?
@@ -14,6 +15,12 @@ public struct NetworkBskyJetstreamGetImportStatus {
             job: String? = nil
         ) {
             self.job = job
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(job, name: "job", to: &queryItems)
+            return queryItems
         }
     }
 

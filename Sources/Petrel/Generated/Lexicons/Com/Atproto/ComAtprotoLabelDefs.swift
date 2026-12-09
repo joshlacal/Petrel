@@ -5,6 +5,7 @@ import Foundation
 
 public struct ComAtprotoLabelDefs {
     public static let typeIdentifier = "com.atproto.label.defs"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.label.defs", authority: "com.atproto.label", name: "defs")
 
     /// Metadata tag on an atproto resource (eg, repo or record).
     public struct Label: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

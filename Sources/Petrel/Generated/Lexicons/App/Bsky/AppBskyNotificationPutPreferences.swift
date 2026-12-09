@@ -6,6 +6,7 @@ import Foundation
 /// Set notification-related preferences for an account. Requires auth.
 public struct AppBskyNotificationPutPreferences {
     public static let typeIdentifier = "app.bsky.notification.putPreferences"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.notification.putPreferences", authority: "app.bsky.notification", name: "putPreferences")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let priority: Bool

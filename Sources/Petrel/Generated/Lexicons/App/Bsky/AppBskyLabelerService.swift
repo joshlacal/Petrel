@@ -6,6 +6,7 @@ import Foundation
 /// A declaration of the existence of labeler service.
 public struct AppBskyLabelerService: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.labeler.service"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.labeler.service", authority: "app.bsky.labeler", name: "service")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "literal:self")

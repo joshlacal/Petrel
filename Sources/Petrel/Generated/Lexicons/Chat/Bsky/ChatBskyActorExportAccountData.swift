@@ -5,6 +5,7 @@ import Foundation
 
 public enum ChatBskyActorExportAccountData {
     public static let typeIdentifier = "chat.bsky.actor.exportAccountData"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.actor.exportAccountData", authority: "chat.bsky.actor", name: "exportAccountData")
 
     public struct Output: ATProtocolCodable {
         public let data: Data

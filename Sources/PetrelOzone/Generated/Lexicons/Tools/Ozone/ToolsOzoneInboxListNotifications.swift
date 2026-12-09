@@ -6,6 +6,7 @@ import Petrel
 
 public struct ToolsOzoneInboxListNotifications {
     public static let typeIdentifier = "tools.ozone.inbox.listNotifications"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.inbox.listNotifications", authority: "tools.ozone.inbox", name: "listNotifications")
 
     public struct Parameters: Parametrizable {
         public let section: String?
@@ -29,6 +30,17 @@ public struct ToolsOzoneInboxListNotifications {
             self.limit = limit
             self.cursor = cursor
             self.did = did
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(section, name: "section", to: &queryItems)
+            QueryParameterEncoder.append(reasons, name: "reasons", to: &queryItems)
+            QueryParameterEncoder.append(unreadOnly, name: "unreadOnly", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            return queryItems
         }
     }
 

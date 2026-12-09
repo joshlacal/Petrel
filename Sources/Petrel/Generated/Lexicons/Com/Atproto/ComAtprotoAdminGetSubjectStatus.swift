@@ -6,6 +6,7 @@ import Foundation
 /// Get the service-specific admin status of a subject (account, record, or blob).
 public struct ComAtprotoAdminGetSubjectStatus {
     public static let typeIdentifier = "com.atproto.admin.getSubjectStatus"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.admin.getSubjectStatus", authority: "com.atproto.admin", name: "getSubjectStatus")
 
     public struct Parameters: Parametrizable {
         public let did: DID?
@@ -20,6 +21,14 @@ public struct ComAtprotoAdminGetSubjectStatus {
             self.did = did
             self.uri = uri
             self.blob = blob
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            QueryParameterEncoder.append(uri, name: "uri", to: &queryItems)
+            QueryParameterEncoder.append(blob, name: "blob", to: &queryItems)
+            return queryItems
         }
     }
 

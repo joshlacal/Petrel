@@ -6,6 +6,7 @@ import Foundation
 /// Record declaring a recommendation of a document.
 public struct SiteStandardGraphRecommend: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "site.standard.graph.recommend"
+    public static let typeNSID = NSID(_validatedNSID: "site.standard.graph.recommend", authority: "site.standard.graph", name: "recommend")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

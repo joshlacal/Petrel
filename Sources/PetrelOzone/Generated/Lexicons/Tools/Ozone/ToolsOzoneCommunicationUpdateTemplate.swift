@@ -7,6 +7,7 @@ import Petrel
 /// Administrative action to update an existing communication template. Allows passing partial fields to patch specific fields only.
 public struct ToolsOzoneCommunicationUpdateTemplate {
     public static let typeIdentifier = "tools.ozone.communication.updateTemplate"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.communication.updateTemplate", authority: "tools.ozone.communication", name: "updateTemplate")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// ID of the template to be updated.

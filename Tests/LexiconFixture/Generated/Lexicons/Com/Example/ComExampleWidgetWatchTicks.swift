@@ -7,6 +7,7 @@ import Petrel
 /// A query answered as a text/event-stream: each event's data is one tick.
 public struct ComExampleWidgetWatchTicks {
     public static let typeIdentifier = "com.example.widget.watchTicks"
+    public static let typeNSID = NSID(_validatedNSID: "com.example.widget.watchTicks", authority: "com.example.widget", name: "watchTicks")
 
     public struct Parameters: Parametrizable {
         public let since: Int?
@@ -15,6 +16,12 @@ public struct ComExampleWidgetWatchTicks {
             since: Int? = 0
         ) {
             self.since = since
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(since, name: "since", to: &queryItems)
+            return queryItems
         }
     }
 

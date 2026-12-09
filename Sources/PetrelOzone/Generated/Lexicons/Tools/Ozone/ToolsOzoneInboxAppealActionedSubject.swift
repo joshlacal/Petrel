@@ -7,6 +7,7 @@ import Petrel
 /// Appeal a moderation action affecting the user's account or content.
 public struct ToolsOzoneInboxAppealActionedSubject {
     public static let typeIdentifier = "tools.ozone.inbox.appealActionedSubject"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.inbox.appealActionedSubject", authority: "tools.ozone.inbox", name: "appealActionedSubject")
 
     public struct ActionRef: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.inbox.appealActionedSubject#actionRef"

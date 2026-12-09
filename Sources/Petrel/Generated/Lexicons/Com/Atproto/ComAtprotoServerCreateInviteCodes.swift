@@ -6,6 +6,7 @@ import Foundation
 /// Create invite codes.
 public struct ComAtprotoServerCreateInviteCodes {
     public static let typeIdentifier = "com.atproto.server.createInviteCodes"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.createInviteCodes", authority: "com.atproto.server", name: "createInviteCodes")
 
     public struct AccountCodes: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.server.createInviteCodes#accountCodes"

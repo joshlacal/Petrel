@@ -6,6 +6,7 @@ import Foundation
 /// Creates a join link for the group convo.
 public struct ChatBskyGroupCreateJoinLink {
     public static let typeIdentifier = "chat.bsky.group.createJoinLink"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.group.createJoinLink", authority: "chat.bsky.group", name: "createJoinLink")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

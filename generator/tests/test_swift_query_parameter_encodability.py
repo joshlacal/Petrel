@@ -56,6 +56,34 @@ class SwiftQueryParameterEncodabilityTests(unittest.TestCase):
         self.assertIn("public let cid: CIDString?", generated)
         self.assertIn("public let datetime: ATProtocolDate?", generated)
         self.assertIn("public let space_ref_list: [SpaceRef]?", generated)
+        self.assertIn("public func asQueryItems() -> [URLQueryItem]", generated)
+        self.assertIn('QueryParameterEncoder.append(cid, name: "cid", to: &queryItems)', generated)
+        self.assertIn('QueryParameterEncoder.append(sort, name: "sort", to: &queryItems)', generated)
+        self.assertIn('QueryParameterEncoder.append(sorts, name: "sorts", to: &queryItems)', generated)
+        self.assertIn(
+            'public static let typeNSID = NSID(_validatedNSID: "blue.catbird.test.query", '
+            'authority: "blue.catbird.test", name: "query")',
+            generated,
+        )
+
+    def test_wire_renamed_and_keyword_parameters_emit_exact_wire_names(self):
+        lexicon = query_lexicon({
+            "max-age": {"type": "integer"},
+            "default": {"type": "boolean"},
+            "queryItems": {"type": "string"},
+        })
+        generated = SwiftCodeGenerator(lexicon).convert()
+        self.assertIn("var _queryItems: [URLQueryItem] = []", generated)
+        self.assertIn('QueryParameterEncoder.append(maxAge, name: "max-age", to: &_queryItems)', generated)
+        self.assertIn('QueryParameterEncoder.append(`default`, name: "default", to: &_queryItems)', generated)
+        self.assertIn('QueryParameterEncoder.append(queryItems, name: "queryItems", to: &_queryItems)', generated)
+
+    def test_empty_parameters_emits_empty_as_query_items(self):
+        lexicon = query_lexicon({})
+        generated = SwiftCodeGenerator(lexicon).convert()
+        self.assertIn("public func asQueryItems() -> [URLQueryItem]", generated)
+        self.assertIn("[]", generated)
+        self.assertNotIn("QueryParameterEncoder.append", generated)
 
     def test_unknown_parameter_is_rejected(self):
         lexicon = query_lexicon({"filter": {"type": "unknown"}})

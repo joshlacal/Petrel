@@ -6,6 +6,7 @@ import Foundation
 /// Unmutes a conversation, allowing notifications related to it.
 public struct ChatBskyConvoUnmuteConvo {
     public static let typeIdentifier = "chat.bsky.convo.unmuteConvo"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.unmuteConvo", authority: "chat.bsky.convo", name: "unmuteConvo")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

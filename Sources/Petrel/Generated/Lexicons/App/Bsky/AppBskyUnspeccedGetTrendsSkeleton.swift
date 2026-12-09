@@ -6,6 +6,7 @@ import Foundation
 /// Get the skeleton of trends on the network. Intended to be called and then hydrated through app.bsky.unspecced.getTrends
 public struct AppBskyUnspeccedGetTrendsSkeleton {
     public static let typeIdentifier = "app.bsky.unspecced.getTrendsSkeleton"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getTrendsSkeleton", authority: "app.bsky.unspecced", name: "getTrendsSkeleton")
 
     public struct Parameters: Parametrizable {
         public let viewer: DID?
@@ -17,6 +18,13 @@ public struct AppBskyUnspeccedGetTrendsSkeleton {
         ) {
             self.viewer = viewer
             self.limit = limit
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(viewer, name: "viewer", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            return queryItems
         }
     }
 

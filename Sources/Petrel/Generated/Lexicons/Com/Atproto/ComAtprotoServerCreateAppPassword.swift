@@ -6,6 +6,7 @@ import Foundation
 /// Create an App Password.
 public struct ComAtprotoServerCreateAppPassword {
     public static let typeIdentifier = "com.atproto.server.createAppPassword"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.createAppPassword", authority: "com.atproto.server", name: "createAppPassword")
 
     public struct AppPassword: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.server.createAppPassword#appPassword"

@@ -6,6 +6,7 @@ import Foundation
 /// Describes the server's account creation requirements and capabilities. Implemented by PDS.
 public struct ComAtprotoServerDescribeServer {
     public static let typeIdentifier = "com.atproto.server.describeServer"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.describeServer", authority: "com.atproto.server", name: "describeServer")
 
     public struct Links: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.server.describeServer#links"

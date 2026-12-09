@@ -6,6 +6,7 @@ import Foundation
 /// Find actors (profiles) matching search criteria. Does not require auth.
 public struct AppBskyActorSearchActors {
     public static let typeIdentifier = "app.bsky.actor.searchActors"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.actor.searchActors", authority: "app.bsky.actor", name: "searchActors")
 
     public struct Parameters: Parametrizable {
         public let term: String?
@@ -23,6 +24,15 @@ public struct AppBskyActorSearchActors {
             self.q = q
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(term, name: "term", to: &queryItems)
+            QueryParameterEncoder.append(q, name: "q", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

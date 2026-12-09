@@ -6,6 +6,7 @@ import Foundation
 /// Enumerate notifications for the requesting account. Requires auth.
 public struct AppBskyNotificationListNotifications {
     public static let typeIdentifier = "app.bsky.notification.listNotifications"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.notification.listNotifications", authority: "app.bsky.notification", name: "listNotifications")
 
     public struct Notification: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.notification.listNotifications#notification"
@@ -584,6 +585,16 @@ public struct AppBskyNotificationListNotifications {
             self.priority = priority
             self.cursor = cursor
             self.seenAt = seenAt
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(reasons, name: "reasons", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(priority, name: "priority", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(seenAt, name: "seenAt", to: &queryItems)
+            return queryItems
         }
     }
 

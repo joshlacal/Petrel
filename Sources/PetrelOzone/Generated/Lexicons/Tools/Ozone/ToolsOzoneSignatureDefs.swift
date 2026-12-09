@@ -6,6 +6,7 @@ import Petrel
 
 public struct ToolsOzoneSignatureDefs {
     public static let typeIdentifier = "tools.ozone.signature.defs"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.signature.defs", authority: "tools.ozone.signature", name: "defs")
 
     public struct SigDetail: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.signature.defs#sigDetail"

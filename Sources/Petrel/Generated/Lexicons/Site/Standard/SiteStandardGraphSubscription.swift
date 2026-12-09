@@ -6,6 +6,7 @@ import Foundation
 /// Record declaring a subscription to a publication.
 public struct SiteStandardGraphSubscription: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "site.standard.graph.subscription"
+    public static let typeNSID = NSID(_validatedNSID: "site.standard.graph.subscription", authority: "site.standard.graph", name: "subscription")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

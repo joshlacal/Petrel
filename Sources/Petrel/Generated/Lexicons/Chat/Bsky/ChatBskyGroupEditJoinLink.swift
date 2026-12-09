@@ -6,6 +6,7 @@ import Foundation
 /// Edits the existing join link settings for the group convo.
 public struct ChatBskyGroupEditJoinLink {
     public static let typeIdentifier = "chat.bsky.group.editJoinLink"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.group.editJoinLink", authority: "chat.bsky.group", name: "editJoinLink")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

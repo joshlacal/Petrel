@@ -6,6 +6,7 @@ import Foundation
 /// List blob CIDs referenced by records in a space repo. Requires auth as the repo's account or with a space credential; implemented by PDS.
 public struct ComAtprotoSpaceListBlobs {
     public static let typeIdentifier = "com.atproto.space.listBlobs"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.listBlobs", authority: "com.atproto.space", name: "listBlobs")
 
     public struct Parameters: Parametrizable {
         public let space: SpaceRef
@@ -23,6 +24,16 @@ public struct ComAtprotoSpaceListBlobs {
             self.repo = repo
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(2)
+            QueryParameterEncoder.append(space, name: "space", to: &queryItems)
+            QueryParameterEncoder.append(repo, name: "repo", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

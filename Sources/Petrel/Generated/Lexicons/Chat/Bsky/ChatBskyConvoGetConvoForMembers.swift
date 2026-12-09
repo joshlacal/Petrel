@@ -6,6 +6,7 @@ import Foundation
 /// Get or create a 1-1 conversation for the given members. Always returns the same direct (non-group) conversation. To create a group conversation, use createGroup.
 public struct ChatBskyConvoGetConvoForMembers {
     public static let typeIdentifier = "chat.bsky.convo.getConvoForMembers"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.getConvoForMembers", authority: "chat.bsky.convo", name: "getConvoForMembers")
 
     public struct Parameters: Parametrizable {
         public let members: [DID]
@@ -14,6 +15,13 @@ public struct ChatBskyConvoGetConvoForMembers {
             members: [DID]
         ) {
             self.members = members
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(members, name: "members", to: &queryItems)
+            return queryItems
         }
     }
 

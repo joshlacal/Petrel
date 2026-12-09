@@ -6,6 +6,7 @@ import Foundation
 /// Mutes a conversation, preventing notifications related to it.
 public struct ChatBskyConvoMuteConvo {
     public static let typeIdentifier = "chat.bsky.convo.muteConvo"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.muteConvo", authority: "chat.bsky.convo", name: "muteConvo")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

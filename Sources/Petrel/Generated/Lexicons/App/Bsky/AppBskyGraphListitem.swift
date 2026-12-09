@@ -6,6 +6,7 @@ import Foundation
 /// Record representing an account's inclusion on a specific list. The AppView will ignore duplicate listitem records.
 public struct AppBskyGraphListitem: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.graph.listitem"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.listitem", authority: "app.bsky.graph", name: "listitem")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

@@ -6,6 +6,7 @@ import Foundation
 /// Record requesting that its author be omitted from the public presentation of a reference list. This record is only enforced when the subject list's current purpose is app.bsky.graph.defs#referencelist. AppView indexes at most one record per actor and list pair, and ignores duplicate records.
 public struct AppBskyGraphReferencelistoptout: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.graph.referencelistoptout"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.referencelistoptout", authority: "app.bsky.graph", name: "referencelistoptout")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

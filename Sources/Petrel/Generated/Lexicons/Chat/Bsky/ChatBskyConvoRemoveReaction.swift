@@ -6,6 +6,7 @@ import Foundation
 /// Removes an emoji reaction from a message. Requires authentication. It is idempotent, so multiple calls from the same user with the same emoji result in that reaction not being present, even if it already wasn't.
 public struct ChatBskyConvoRemoveReaction {
     public static let typeIdentifier = "chat.bsky.convo.removeReaction"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.removeReaction", authority: "chat.bsky.convo", name: "removeReaction")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

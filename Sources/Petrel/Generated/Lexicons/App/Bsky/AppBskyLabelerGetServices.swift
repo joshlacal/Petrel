@@ -6,6 +6,7 @@ import Foundation
 /// Get information about a list of labeler services.
 public struct AppBskyLabelerGetServices {
     public static let typeIdentifier = "app.bsky.labeler.getServices"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.labeler.getServices", authority: "app.bsky.labeler", name: "getServices")
 
     public struct Parameters: Parametrizable {
         public let dids: [DID]
@@ -17,6 +18,14 @@ public struct AppBskyLabelerGetServices {
         ) {
             self.dids = dids
             self.detailed = detailed
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(dids, name: "dids", to: &queryItems)
+            QueryParameterEncoder.append(detailed, name: "detailed", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -6,6 +6,7 @@ import Foundation
 /// Marks a message as deleted for the viewer, so they won't see that message in future enumerations.
 public struct ChatBskyConvoDeleteMessageForSelf {
     public static let typeIdentifier = "chat.bsky.convo.deleteMessageForSelf"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.deleteMessageForSelf", authority: "chat.bsky.convo", name: "deleteMessageForSelf")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

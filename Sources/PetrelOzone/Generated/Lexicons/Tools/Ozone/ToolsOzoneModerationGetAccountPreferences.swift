@@ -7,6 +7,7 @@ import Petrel
 /// Get private preferences for an account. Requires moderator or admin auth.
 public struct ToolsOzoneModerationGetAccountPreferences {
     public static let typeIdentifier = "tools.ozone.moderation.getAccountPreferences"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.moderation.getAccountPreferences", authority: "tools.ozone.moderation", name: "getAccountPreferences")
 
     public struct Parameters: Parametrizable {
         public let did: DID
@@ -15,6 +16,13 @@ public struct ToolsOzoneModerationGetAccountPreferences {
             did: DID
         ) {
             self.did = did
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            return queryItems
         }
     }
 

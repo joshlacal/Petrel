@@ -7,6 +7,7 @@ import Petrel
 /// Update the authenticated account's moderation push notification preferences. Only provided categories are updated; omitted categories retain their values. At least one category must be provided. Returns all three preferences. These preferences do not hide in-app inbox activity.
 public struct ToolsOzoneInboxPutNotificationPreferences {
     public static let typeIdentifier = "tools.ozone.inbox.putNotificationPreferences"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.inbox.putNotificationPreferences", authority: "tools.ozone.inbox", name: "putNotificationPreferences")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Notify about outcomes of reports filed by the account.

@@ -6,6 +6,7 @@ import Foundation
 /// Inserts a draft using private storage (stash). An upper limit of drafts might be enforced. Requires authentication.
 public struct AppBskyDraftCreateDraft {
     public static let typeIdentifier = "app.bsky.draft.createDraft"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.draft.createDraft", authority: "app.bsky.draft", name: "createDraft")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let draft: AppBskyDraftDefs.Draft

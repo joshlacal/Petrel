@@ -6,6 +6,7 @@ import Foundation
 /// An assortment of media embedded in a Bluesky record (eg, a post).
 public struct AppBskyEmbedGallery: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.embed.gallery"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.embed.gallery", authority: "app.bsky.embed", name: "gallery")
 
     /// The schema-level maxLength of 20 is a future-proof ceiling. Clients should currently enforce a soft limit of 10 items in authoring UIs.
     public let items: [AppBskyEmbedGalleryItemsUnion]

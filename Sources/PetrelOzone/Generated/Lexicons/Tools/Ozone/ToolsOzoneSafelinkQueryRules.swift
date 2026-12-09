@@ -7,6 +7,7 @@ import Petrel
 /// Query URL safety rules
 public struct ToolsOzoneSafelinkQueryRules {
     public static let typeIdentifier = "tools.ozone.safelink.queryRules"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.safelink.queryRules", authority: "tools.ozone.safelink", name: "queryRules")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Cursor for pagination

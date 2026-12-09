@@ -6,6 +6,7 @@ import Foundation
 /// Get status details for a video processing job.
 public struct AppBskyVideoGetJobStatus {
     public static let typeIdentifier = "app.bsky.video.getJobStatus"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.video.getJobStatus", authority: "app.bsky.video", name: "getJobStatus")
 
     public struct Parameters: Parametrizable {
         public let jobId: String
@@ -14,6 +15,13 @@ public struct AppBskyVideoGetJobStatus {
             jobId: String
         ) {
             self.jobId = jobId
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(jobId, name: "jobId", to: &queryItems)
+            return queryItems
         }
     }
 

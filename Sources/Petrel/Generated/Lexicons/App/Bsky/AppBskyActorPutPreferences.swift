@@ -6,6 +6,7 @@ import Foundation
 /// Set the private preferences attached to the account.
 public struct AppBskyActorPutPreferences {
     public static let typeIdentifier = "app.bsky.actor.putPreferences"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.actor.putPreferences", authority: "app.bsky.actor", name: "putPreferences")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let preferences: AppBskyActorDefs.Preferences

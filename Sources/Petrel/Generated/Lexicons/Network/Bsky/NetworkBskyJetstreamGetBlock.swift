@@ -6,6 +6,7 @@ import Foundation
 /// Download a single block within a sealed segment file by index. Returns the raw zstd-compressed block frame exactly as stored on disk.
 public enum NetworkBskyJetstreamGetBlock {
     public static let typeIdentifier = "network.bsky.jetstream.getBlock"
+    public static let typeNSID = NSID(_validatedNSID: "network.bsky.jetstream.getBlock", authority: "network.bsky.jetstream", name: "getBlock")
 
     public struct Parameters: Parametrizable {
         public let segment: String
@@ -17,6 +18,14 @@ public enum NetworkBskyJetstreamGetBlock {
         ) {
             self.segment = segment
             self.blockIndex = blockIndex
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(2)
+            QueryParameterEncoder.append(segment, name: "segment", to: &queryItems)
+            QueryParameterEncoder.append(blockIndex, name: "blockIndex", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -6,6 +6,7 @@ import Foundation
 /// (NOTE: this endpoint is under development and WILL change without notice. Don't use it until it is moved out of `unspecced` or your application WILL break) Get posts in a thread. It is based in an anchor post at any depth of the tree, and returns posts above it (recursively resolving the parent, without further branching to their replies) and below it (recursive replies, with branching to their replies). Does not require auth, but additional metadata and filtering will be applied for authed requests.
 public struct AppBskyUnspeccedGetPostThreadV2 {
     public static let typeIdentifier = "app.bsky.unspecced.getPostThreadV2"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getPostThreadV2", authority: "app.bsky.unspecced", name: "getPostThreadV2")
 
     public struct ThreadItem: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getPostThreadV2#threadItem"
@@ -289,6 +290,17 @@ public struct AppBskyUnspeccedGetPostThreadV2 {
             self.below = below
             self.branchingFactor = branchingFactor
             self.sort = sort
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(anchor, name: "anchor", to: &queryItems)
+            QueryParameterEncoder.append(above, name: "above", to: &queryItems)
+            QueryParameterEncoder.append(below, name: "below", to: &queryItems)
+            QueryParameterEncoder.append(branchingFactor, name: "branchingFactor", to: &queryItems)
+            QueryParameterEncoder.append(sort, name: "sort", to: &queryItems)
+            return queryItems
         }
     }
 

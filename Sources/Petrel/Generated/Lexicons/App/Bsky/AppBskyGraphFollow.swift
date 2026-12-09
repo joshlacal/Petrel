@@ -6,6 +6,7 @@ import Foundation
 /// Record declaring a social 'follow' relationship of another account. Duplicate follows will be ignored by the AppView.
 public struct AppBskyGraphFollow: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.graph.follow"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.follow", authority: "app.bsky.graph", name: "follow")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

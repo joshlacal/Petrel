@@ -7,6 +7,7 @@ import Petrel
 /// Get account history, e.g. log of updated email addresses or other identity information.
 public struct ToolsOzoneHostingGetAccountHistory {
     public static let typeIdentifier = "tools.ozone.hosting.getAccountHistory"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.hosting.getAccountHistory", authority: "tools.ozone.hosting", name: "getAccountHistory")
 
     public struct Event: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.hosting.getAccountHistory#event"
@@ -1331,6 +1332,16 @@ public struct ToolsOzoneHostingGetAccountHistory {
             self.events = events
             self.cursor = cursor
             self.limit = limit
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            QueryParameterEncoder.append(events, name: "events", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            return queryItems
         }
     }
 

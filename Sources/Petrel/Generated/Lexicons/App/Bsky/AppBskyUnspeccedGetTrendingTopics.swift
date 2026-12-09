@@ -6,6 +6,7 @@ import Foundation
 /// Get a list of trending topics
 public struct AppBskyUnspeccedGetTrendingTopics {
     public static let typeIdentifier = "app.bsky.unspecced.getTrendingTopics"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getTrendingTopics", authority: "app.bsky.unspecced", name: "getTrendingTopics")
 
     public struct Parameters: Parametrizable {
         public let viewer: DID?
@@ -17,6 +18,13 @@ public struct AppBskyUnspeccedGetTrendingTopics {
         ) {
             self.viewer = viewer
             self.limit = limit
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(viewer, name: "viewer", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            return queryItems
         }
     }
 

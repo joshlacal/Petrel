@@ -6,6 +6,7 @@ import Foundation
 /// Get a skeleton of a feed provided by a feed generator. Auth is optional, depending on provider requirements, and provides the DID of the requester. Implemented by Feed Generator Service.
 public struct AppBskyFeedGetFeedSkeleton {
     public static let typeIdentifier = "app.bsky.feed.getFeedSkeleton"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.getFeedSkeleton", authority: "app.bsky.feed", name: "getFeedSkeleton")
 
     public struct Parameters: Parametrizable {
         public let feed: ATProtocolURI
@@ -20,6 +21,15 @@ public struct AppBskyFeedGetFeedSkeleton {
             self.feed = feed
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(feed, name: "feed", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

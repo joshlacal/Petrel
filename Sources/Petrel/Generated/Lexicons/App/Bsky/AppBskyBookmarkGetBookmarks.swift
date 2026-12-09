@@ -6,6 +6,7 @@ import Foundation
 /// Gets views of records bookmarked by the authenticated user. Requires authentication.
 public struct AppBskyBookmarkGetBookmarks {
     public static let typeIdentifier = "app.bsky.bookmark.getBookmarks"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.bookmark.getBookmarks", authority: "app.bsky.bookmark", name: "getBookmarks")
 
     public struct Parameters: Parametrizable {
         public let limit: Int?
@@ -17,6 +18,13 @@ public struct AppBskyBookmarkGetBookmarks {
         ) {
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

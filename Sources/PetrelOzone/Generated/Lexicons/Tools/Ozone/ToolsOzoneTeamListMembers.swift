@@ -7,6 +7,7 @@ import Petrel
 /// List all members with access to the ozone service.
 public struct ToolsOzoneTeamListMembers {
     public static let typeIdentifier = "tools.ozone.team.listMembers"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.team.listMembers", authority: "tools.ozone.team", name: "listMembers")
 
     public struct Parameters: Parametrizable {
         public let q: String?
@@ -27,6 +28,16 @@ public struct ToolsOzoneTeamListMembers {
             self.roles = roles
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(q, name: "q", to: &queryItems)
+            QueryParameterEncoder.append(disabled, name: "disabled", to: &queryItems)
+            QueryParameterEncoder.append(roles, name: "roles", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

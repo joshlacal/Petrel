@@ -6,6 +6,7 @@ import Foundation
 /// A document record representing a published article, blog post, or other content. Documents can belong to a publication or exist independently.
 public struct SiteStandardDocument: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "site.standard.document"
+    public static let typeNSID = NSID(_validatedNSID: "site.standard.document", authority: "site.standard", name: "document")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

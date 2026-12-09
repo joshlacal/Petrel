@@ -6,6 +6,7 @@ import Foundation
 /// Revoke an App Password by name.
 public struct ComAtprotoServerRevokeAppPassword {
     public static let typeIdentifier = "com.atproto.server.revokeAppPassword"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.revokeAppPassword", authority: "com.atproto.server", name: "revokeAppPassword")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let name: String

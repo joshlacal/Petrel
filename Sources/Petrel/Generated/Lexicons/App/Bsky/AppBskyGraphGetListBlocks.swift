@@ -6,6 +6,7 @@ import Foundation
 /// Get mod lists that the requesting account (actor) is blocking. Requires auth.
 public struct AppBskyGraphGetListBlocks {
     public static let typeIdentifier = "app.bsky.graph.getListBlocks"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.getListBlocks", authority: "app.bsky.graph", name: "getListBlocks")
 
     public struct Parameters: Parametrizable {
         public let limit: Int?
@@ -17,6 +18,13 @@ public struct AppBskyGraphGetListBlocks {
         ) {
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

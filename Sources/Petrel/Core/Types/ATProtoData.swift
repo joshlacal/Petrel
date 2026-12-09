@@ -125,11 +125,6 @@ public enum ATProtoData: ATProtocolCodable, ATProtocolValue, Sendable, Hashable 
         return try T(from: decoder)
     }
 
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let other = other as? ATProtoData else { return false }
-        return self == other
-    }
-
     // MARK: - Foundation Codable
 
     public init(from decoder: Decoder) throws {

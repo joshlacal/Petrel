@@ -6,6 +6,7 @@ import Foundation
 /// Enumerate sealed segment files available for download, in ascending index order.
 public struct NetworkBskyJetstreamListSegments {
     public static let typeIdentifier = "network.bsky.jetstream.listSegments"
+    public static let typeNSID = NSID(_validatedNSID: "network.bsky.jetstream.listSegments", authority: "network.bsky.jetstream", name: "listSegments")
 
     public struct Segment: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "network.bsky.jetstream.listSegments#segment"
@@ -496,6 +497,13 @@ public struct NetworkBskyJetstreamListSegments {
         ) {
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

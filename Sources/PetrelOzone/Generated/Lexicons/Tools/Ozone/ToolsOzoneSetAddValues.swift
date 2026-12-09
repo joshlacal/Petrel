@@ -7,6 +7,7 @@ import Petrel
 /// Add values to a specific set. Attempting to add values to a set that does not exist will result in an error.
 public struct ToolsOzoneSetAddValues {
     public static let typeIdentifier = "tools.ozone.set.addValues"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.set.addValues", authority: "tools.ozone.set", name: "addValues")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Name of the set to add values to

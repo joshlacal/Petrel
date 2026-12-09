@@ -5,6 +5,7 @@ import Foundation
 
 public struct ComAtprotoAdminDefs {
     public static let typeIdentifier = "com.atproto.admin.defs"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.admin.defs", authority: "com.atproto.admin", name: "defs")
 
     public struct StatusAttr: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.admin.defs#statusAttr"

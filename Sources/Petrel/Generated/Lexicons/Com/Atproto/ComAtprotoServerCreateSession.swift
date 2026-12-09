@@ -6,6 +6,7 @@ import Foundation
 /// Create an authentication session.
 public struct ComAtprotoServerCreateSession {
     public static let typeIdentifier = "com.atproto.server.createSession"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.createSession", authority: "com.atproto.server", name: "createSession")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Handle or other identifier supported by the server for the authenticating user.

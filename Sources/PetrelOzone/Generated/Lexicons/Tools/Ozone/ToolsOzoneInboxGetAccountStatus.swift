@@ -7,6 +7,7 @@ import Petrel
 /// Get the authenticated account's current standing with this moderation service.
 public struct ToolsOzoneInboxGetAccountStatus {
     public static let typeIdentifier = "tools.ozone.inbox.getAccountStatus"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.inbox.getAccountStatus", authority: "tools.ozone.inbox", name: "getAccountStatus")
 
     public struct Parameters: Parametrizable {
         public let did: DID?
@@ -15,6 +16,12 @@ public struct ToolsOzoneInboxGetAccountStatus {
             did: DID? = nil
         ) {
             self.did = did
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            return queryItems
         }
     }
 

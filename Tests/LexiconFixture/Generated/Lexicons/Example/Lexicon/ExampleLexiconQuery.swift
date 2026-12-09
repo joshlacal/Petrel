@@ -7,6 +7,7 @@ import Petrel
 /// exercises many lexicon features for the query type a query type
 public struct ExampleLexiconQuery {
     public static let typeIdentifier = "example.lexicon.query"
+    public static let typeNSID = NSID(_validatedNSID: "example.lexicon.query", authority: "example.lexicon", name: "query")
 
     public struct Parameters: Parametrizable {
         public let boolean: Bool?
@@ -27,6 +28,17 @@ public struct ExampleLexiconQuery {
             self.stringField = stringField
             self.handle = handle
             self.array = array
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(boolean, name: "boolean", to: &queryItems)
+            QueryParameterEncoder.append(integer, name: "integer", to: &queryItems)
+            QueryParameterEncoder.append(stringField, name: "stringField", to: &queryItems)
+            QueryParameterEncoder.append(handle, name: "handle", to: &queryItems)
+            QueryParameterEncoder.append(array, name: "array", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -7,6 +7,7 @@ import Petrel
 /// Delete settings by key
 public struct ToolsOzoneSettingRemoveOptions {
     public static let typeIdentifier = "tools.ozone.setting.removeOptions"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.setting.removeOptions", authority: "tools.ozone.setting", name: "removeOptions")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let keys: [NSID]

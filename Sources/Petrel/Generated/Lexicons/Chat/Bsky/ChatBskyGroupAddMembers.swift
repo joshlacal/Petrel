@@ -6,6 +6,7 @@ import Foundation
 /// Adds members to a group. The members are added in 'request' status, so they have to accept it. This creates convo memberships.
 public struct ChatBskyGroupAddMembers {
     public static let typeIdentifier = "chat.bsky.group.addMembers"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.group.addMembers", authority: "chat.bsky.group", name: "addMembers")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

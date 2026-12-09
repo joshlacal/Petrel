@@ -6,6 +6,7 @@ import Foundation
 /// Enumerates follows similar to a given account (actor). Expected use is to recommend additional accounts immediately after following one account.
 public struct AppBskyGraphGetSuggestedFollowsByActor {
     public static let typeIdentifier = "app.bsky.graph.getSuggestedFollowsByActor"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.getSuggestedFollowsByActor", authority: "app.bsky.graph", name: "getSuggestedFollowsByActor")
 
     public struct Parameters: Parametrizable {
         public let actor: ATIdentifier
@@ -14,6 +15,13 @@ public struct AppBskyGraphGetSuggestedFollowsByActor {
             actor: ATIdentifier
         ) {
             self.actor = actor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(actor, name: "actor", to: &queryItems)
+            return queryItems
         }
     }
 

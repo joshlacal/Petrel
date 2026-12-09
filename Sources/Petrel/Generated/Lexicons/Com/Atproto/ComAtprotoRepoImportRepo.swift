@@ -6,6 +6,7 @@ import Foundation
 /// Import a repo in the form of a CAR file. Requires Content-Length HTTP header to be set.
 public struct ComAtprotoRepoImportRepo {
     public static let typeIdentifier = "com.atproto.repo.importRepo"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.repo.importRepo", authority: "com.atproto.repo", name: "importRepo")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let data: Data

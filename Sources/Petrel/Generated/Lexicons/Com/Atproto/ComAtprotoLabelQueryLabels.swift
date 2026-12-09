@@ -6,6 +6,7 @@ import Foundation
 /// Find labels relevant to the provided AT-URI patterns. Public endpoint for moderation services, though may return different or additional results with auth.
 public struct ComAtprotoLabelQueryLabels {
     public static let typeIdentifier = "com.atproto.label.queryLabels"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.label.queryLabels", authority: "com.atproto.label", name: "queryLabels")
 
     public struct Parameters: Parametrizable {
         public let uriPatterns: [String]
@@ -23,6 +24,16 @@ public struct ComAtprotoLabelQueryLabels {
             self.sources = sources
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(uriPatterns, name: "uriPatterns", to: &queryItems)
+            QueryParameterEncoder.append(sources, name: "sources", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

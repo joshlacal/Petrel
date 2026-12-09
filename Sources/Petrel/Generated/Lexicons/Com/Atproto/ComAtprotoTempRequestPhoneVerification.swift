@@ -6,6 +6,7 @@ import Foundation
 /// Request a verification code to be sent to the supplied phone number
 public struct ComAtprotoTempRequestPhoneVerification {
     public static let typeIdentifier = "com.atproto.temp.requestPhoneVerification"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.temp.requestPhoneVerification", authority: "com.atproto.temp", name: "requestPhoneVerification")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let phoneNumber: String

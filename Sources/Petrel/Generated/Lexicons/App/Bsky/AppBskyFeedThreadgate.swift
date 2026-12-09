@@ -6,6 +6,7 @@ import Foundation
 /// Record defining interaction gating rules for a thread (aka, reply controls). The record key (rkey) of the threadgate record must match the record key of the thread's root post, and that record must be in the same repository.
 public struct AppBskyFeedThreadgate: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.feed.threadgate"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.threadgate", authority: "app.bsky.feed", name: "threadgate")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

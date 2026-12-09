@@ -7,6 +7,7 @@ import Petrel
 /// Get historical daily report statistics. Returns a paginated list of daily stat snapshots, newest first. Filter by queue, moderator, or report type.
 public struct ToolsOzoneReportGetHistoricalStats {
     public static let typeIdentifier = "tools.ozone.report.getHistoricalStats"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.report.getHistoricalStats", authority: "tools.ozone.report", name: "getHistoricalStats")
 
     public struct Parameters: Parametrizable {
         public let queueId: Int?
@@ -33,6 +34,18 @@ public struct ToolsOzoneReportGetHistoricalStats {
             self.endDate = endDate
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(queueId, name: "queueId", to: &queryItems)
+            QueryParameterEncoder.append(moderatorDid, name: "moderatorDid", to: &queryItems)
+            QueryParameterEncoder.append(reportTypes, name: "reportTypes", to: &queryItems)
+            QueryParameterEncoder.append(startDate, name: "startDate", to: &queryItems)
+            QueryParameterEncoder.append(endDate, name: "endDate", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

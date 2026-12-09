@@ -6,6 +6,7 @@ import Foundation
 /// List a range of records in a repository, matching a specific collection. Does not require auth.
 public struct ComAtprotoRepoListRecords {
     public static let typeIdentifier = "com.atproto.repo.listRecords"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.repo.listRecords", authority: "com.atproto.repo", name: "listRecords")
 
     public struct Record: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.repo.listRecords#record"
@@ -288,6 +289,17 @@ public struct ComAtprotoRepoListRecords {
             self.limit = limit
             self.cursor = cursor
             self.reverse = reverse
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(2)
+            QueryParameterEncoder.append(repo, name: "repo", to: &queryItems)
+            QueryParameterEncoder.append(collection, name: "collection", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(reverse, name: "reverse", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -6,6 +6,7 @@ import Foundation
 /// Backend Starter Pack search, returns only skeleton.
 public struct AppBskyUnspeccedSearchStarterPacksSkeleton {
     public static let typeIdentifier = "app.bsky.unspecced.searchStarterPacksSkeleton"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.searchStarterPacksSkeleton", authority: "app.bsky.unspecced", name: "searchStarterPacksSkeleton")
 
     public struct Parameters: Parametrizable {
         public let q: String
@@ -23,6 +24,16 @@ public struct AppBskyUnspeccedSearchStarterPacksSkeleton {
             self.viewer = viewer
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(q, name: "q", to: &queryItems)
+            QueryParameterEncoder.append(viewer, name: "viewer", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

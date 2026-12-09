@@ -6,6 +6,7 @@ import Foundation
 /// Get details about some accounts.
 public struct ComAtprotoAdminGetAccountInfos {
     public static let typeIdentifier = "com.atproto.admin.getAccountInfos"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.admin.getAccountInfos", authority: "com.atproto.admin", name: "getAccountInfos")
 
     public struct Parameters: Parametrizable {
         public let dids: [DID]
@@ -14,6 +15,13 @@ public struct ComAtprotoAdminGetAccountInfos {
             dids: [DID]
         ) {
             self.dids = dids
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(dids, name: "dids", to: &queryItems)
+            return queryItems
         }
     }
 

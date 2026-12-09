@@ -7,6 +7,7 @@ import Petrel
 /// Read authorized moderator events and report activity in one chronological history.
 public struct ToolsOzoneReportQueryModeratorActivity {
     public static let typeIdentifier = "tools.ozone.report.queryModeratorActivity"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.report.queryModeratorActivity", authority: "tools.ozone.report", name: "queryModeratorActivity")
 
     public struct ActivityRow: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.report.queryModeratorActivity#activityRow"
@@ -621,6 +622,18 @@ public struct ToolsOzoneReportQueryModeratorActivity {
             self.limit = limit
             self.cursor = cursor
         }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(3)
+            QueryParameterEncoder.append(moderator, name: "moderator", to: &queryItems)
+            QueryParameterEncoder.append(createdAfter, name: "createdAfter", to: &queryItems)
+            QueryParameterEncoder.append(createdBefore, name: "createdBefore", to: &queryItems)
+            QueryParameterEncoder.append(types, name: "types", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
+        }
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
@@ -786,7 +799,7 @@ public struct ToolsOzoneReportQueryModeratorActivity {
     /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
     /// before this build knows it: such a value decodes as `.unknown` and is written back
     /// unchanged, instead of failing the object that holds it.
-    public enum ActivityRowSource: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    public enum ActivityRowSource: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, QueryParameterConvertible, Sendable {
         case value_event
         case value_activity
         /// A value this build does not know (a newer peer added it), kept verbatim.

@@ -7,6 +7,7 @@ import Petrel
 /// Take a moderation action on an actor.
 public struct ToolsOzoneModerationEmitEvent {
     public static let typeIdentifier = "tools.ozone.moderation.emitEvent"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.moderation.emitEvent", authority: "tools.ozone.moderation", name: "emitEvent")
 
     /// Target specific reports when emitting a moderation event
     public struct ReportAction: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
@@ -2130,7 +2131,7 @@ public struct ToolsOzoneModerationEmitEvent {
     /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
     /// before this build knows it: such a value decodes as `.unknown` and is written back
     /// unchanged, instead of failing the object that holds it.
-    public enum ReportActionSubjectTypes: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    public enum ReportActionSubjectTypes: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, QueryParameterConvertible, Sendable {
         case value_account
         case value_record
         case value_message

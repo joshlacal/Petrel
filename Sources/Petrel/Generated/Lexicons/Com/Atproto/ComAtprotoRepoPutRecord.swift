@@ -6,6 +6,7 @@ import Foundation
 /// Write a repository record, creating or updating it as needed. Requires auth, implemented by PDS.
 public struct ComAtprotoRepoPutRecord {
     public static let typeIdentifier = "com.atproto.repo.putRecord"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.repo.putRecord", authority: "com.atproto.repo", name: "putRecord")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The handle or DID of the repo (aka, current account).

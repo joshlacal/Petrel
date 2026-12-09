@@ -7,6 +7,7 @@ import Petrel
 /// Find repositories based on a search term.
 public struct ToolsOzoneModerationSearchRepos {
     public static let typeIdentifier = "tools.ozone.moderation.searchRepos"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.moderation.searchRepos", authority: "tools.ozone.moderation", name: "searchRepos")
 
     public struct Parameters: Parametrizable {
         public let term: String?
@@ -24,6 +25,15 @@ public struct ToolsOzoneModerationSearchRepos {
             self.q = q
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(term, name: "term", to: &queryItems)
+            QueryParameterEncoder.append(q, name: "q", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -288,6 +288,41 @@ final class FixtureXRPCCallTests: XCTestCase {
             XCTFail("a declared message that does not match its schema must throw")
         } catch is DecodingError {}
     }
+
+    func testOverlayTypeNSIDAndWireRenamedQueryParametersMatchMirrorParity() throws {
+        XCTAssertEqual(ComExampleWidgetNote.typeNSID, try NSID(nsidString: "com.example.widget.note"))
+        XCTAssertEqual(ComExampleWidgetNote.typeNSID.authority, "com.example.widget")
+        XCTAssertEqual(ComExampleWidgetNote.typeNSID.name, "note")
+        XCTAssertEqual(FmExampleAlphaFeedGetPlay.typeNSID, try NSID(nsidString: "fm.example.alpha.feed.getPlay"))
+        XCTAssertEqual(
+            IoMySite4everDeepNestedNsSubmitThing.typeNSID,
+            try NSID(nsidString: "io.my-site.4ever.deep.nested.ns.submitThing")
+        )
+
+        let playURI = try ATProtocolURI(
+            uriString: "at://did:plc:ewvi7nxzyoun6zhxrhs64oiz/com.example.widget.note/3jwdwj2ctlk26"
+        )
+        let full = FmExampleAlphaFeedGetPlay.Parameters(
+            play: playURI,
+            maxAge: 5,
+            default: true,
+            tags: ["a+b", "c"]
+        )
+        XCTAssertEqual(full.asQueryItems(), full._mirrorAsQueryItems())
+        XCTAssertEqual(full.asQueryItems(), [
+            URLQueryItem(name: "play", value: playURI.uriString()),
+            URLQueryItem(name: "max-age", value: "5"),
+            URLQueryItem(name: "default", value: "true"),
+            URLQueryItem(name: "tags", value: "a+b"),
+            URLQueryItem(name: "tags", value: "c"),
+        ])
+
+        let minimal = FmExampleAlphaFeedGetPlay.Parameters(play: playURI)
+        XCTAssertEqual(minimal.asQueryItems(), minimal._mirrorAsQueryItems())
+        XCTAssertEqual(minimal.asQueryItems(), [
+            URLQueryItem(name: "play", value: playURI.uriString()),
+        ])
+    }
 }
 
 /// Answers every request with one canned response and records what was sent.

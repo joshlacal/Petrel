@@ -6,6 +6,7 @@ import Foundation
 /// Get a skeleton of suggested feeds. Intended to be called and hydrated by app.bsky.unspecced.getSuggestedFeeds
 public struct AppBskyUnspeccedGetSuggestedFeedsSkeleton {
     public static let typeIdentifier = "app.bsky.unspecced.getSuggestedFeedsSkeleton"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getSuggestedFeedsSkeleton", authority: "app.bsky.unspecced", name: "getSuggestedFeedsSkeleton")
 
     public struct Parameters: Parametrizable {
         public let viewer: DID?
@@ -17,6 +18,13 @@ public struct AppBskyUnspeccedGetSuggestedFeedsSkeleton {
         ) {
             self.viewer = viewer
             self.limit = limit
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(viewer, name: "viewer", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            return queryItems
         }
     }
 

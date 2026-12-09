@@ -6,6 +6,7 @@ import Foundation
 /// Add members to a space, or update existing members' access, in a single commit. Requires auth as the space authority, implemented by PDS.
 public struct ComAtprotoMemberspacePutMembers {
     public static let typeIdentifier = "com.atproto.memberspace.putMembers"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.memberspace.putMembers", authority: "com.atproto.memberspace", name: "putMembers")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let space: SpaceRef

@@ -6,6 +6,7 @@ import Foundation
 /// Resolves an identity (DID or Handle) to a full identity (DID document and verified handle).
 public enum ComAtprotoIdentityResolveIdentity {
     public static let typeIdentifier = "com.atproto.identity.resolveIdentity"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.identity.resolveIdentity", authority: "com.atproto.identity", name: "resolveIdentity")
 
     public struct Parameters: Parametrizable {
         public let identifier: ATIdentifier
@@ -14,6 +15,13 @@ public enum ComAtprotoIdentityResolveIdentity {
             identifier: ATIdentifier
         ) {
             self.identifier = identifier
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(identifier, name: "identifier", to: &queryItems)
+            return queryItems
         }
     }
 

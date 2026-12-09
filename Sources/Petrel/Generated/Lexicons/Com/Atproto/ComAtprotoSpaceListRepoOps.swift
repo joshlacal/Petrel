@@ -6,6 +6,7 @@ import Foundation
 /// List operations on a space repo after a given revision. Used for incremental sync. Hosts may truncate the log, so use getRepo for a full sync. Responses are authenticated with a MAC. Requires auth as the repo's account or with a space credential; implemented by PDS.
 public struct ComAtprotoSpaceListRepoOps {
     public static let typeIdentifier = "com.atproto.space.listRepoOps"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.listRepoOps", authority: "com.atproto.space", name: "listRepoOps")
 
     /// Operations that share a rev were applied in the same commit.
     public struct OpEntry: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
@@ -465,6 +466,18 @@ public struct ComAtprotoSpaceListRepoOps {
             self.limit = limit
             self.cursor = cursor
             self.excludeValues = excludeValues
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(2)
+            QueryParameterEncoder.append(space, name: "space", to: &queryItems)
+            QueryParameterEncoder.append(repo, name: "repo", to: &queryItems)
+            QueryParameterEncoder.append(since, name: "since", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(excludeValues, name: "excludeValues", to: &queryItems)
+            return queryItems
         }
     }
 

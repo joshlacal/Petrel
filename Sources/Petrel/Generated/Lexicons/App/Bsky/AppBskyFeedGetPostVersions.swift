@@ -6,6 +6,7 @@ import Foundation
 /// Get the version history of a post. Only versions the AppView accepted as valid edits are included.
 public struct AppBskyFeedGetPostVersions {
     public static let typeIdentifier = "app.bsky.feed.getPostVersions"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.getPostVersions", authority: "app.bsky.feed", name: "getPostVersions")
 
     public struct Parameters: Parametrizable {
         public let uri: ATProtocolURI
@@ -14,6 +15,13 @@ public struct AppBskyFeedGetPostVersions {
             uri: ATProtocolURI
         ) {
             self.uri = uri
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(uri, name: "uri", to: &queryItems)
+            return queryItems
         }
     }
 

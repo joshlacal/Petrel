@@ -7,6 +7,7 @@ import Petrel
 /// Search for accounts that match one or more threat signature values.
 public struct ToolsOzoneSignatureSearchAccounts {
     public static let typeIdentifier = "tools.ozone.signature.searchAccounts"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.signature.searchAccounts", authority: "tools.ozone.signature", name: "searchAccounts")
 
     public struct Parameters: Parametrizable {
         public let values: [String]
@@ -21,6 +22,15 @@ public struct ToolsOzoneSignatureSearchAccounts {
             self.values = values
             self.cursor = cursor
             self.limit = limit
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(values, name: "values", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -7,6 +7,7 @@ import Petrel
 /// demonstrates lexicon features for the procedure type
 public struct ExampleLexiconProcedure {
     public static let typeIdentifier = "example.lexicon.procedure"
+    public static let typeNSID = NSID(_validatedNSID: "example.lexicon.procedure", authority: "example.lexicon", name: "procedure")
 
     public struct Parameters: Parametrizable {
         public let boolean: Bool?
@@ -21,6 +22,14 @@ public struct ExampleLexiconProcedure {
             self.boolean = boolean
             self.integer = integer
             self.stringField = stringField
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(boolean, name: "boolean", to: &queryItems)
+            QueryParameterEncoder.append(integer, name: "integer", to: &queryItems)
+            QueryParameterEncoder.append(stringField, name: "stringField", to: &queryItems)
+            return queryItems
         }
     }
 

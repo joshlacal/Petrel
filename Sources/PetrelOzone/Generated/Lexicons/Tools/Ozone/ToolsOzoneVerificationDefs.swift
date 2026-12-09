@@ -6,6 +6,7 @@ import Petrel
 
 public struct ToolsOzoneVerificationDefs {
     public static let typeIdentifier = "tools.ozone.verification.defs"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.verification.defs", authority: "tools.ozone.verification", name: "defs")
 
     /// Verification data for the associated subject.
     public struct VerificationView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

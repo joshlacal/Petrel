@@ -7,6 +7,7 @@ import Petrel
 /// Remove an existing URL safety rule
 public struct ToolsOzoneSafelinkRemoveRule {
     public static let typeIdentifier = "tools.ozone.safelink.removeRule"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.safelink.removeRule", authority: "tools.ozone.safelink", name: "removeRule")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The URL or domain to remove the rule for

@@ -6,6 +6,7 @@ import Foundation
 /// Get detailed profile views of multiple actors.
 public struct AppBskyActorGetProfiles {
     public static let typeIdentifier = "app.bsky.actor.getProfiles"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.actor.getProfiles", authority: "app.bsky.actor", name: "getProfiles")
 
     public struct Parameters: Parametrizable {
         public let actors: [ATIdentifier]
@@ -14,6 +15,13 @@ public struct AppBskyActorGetProfiles {
             actors: [ATIdentifier]
         ) {
             self.actors = actors
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(actors, name: "actors", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -6,6 +6,7 @@ import Petrel
 
 public struct ToolsOzoneModerationDefs {
     public static let typeIdentifier = "tools.ozone.moderation.defs"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.moderation.defs", authority: "tools.ozone.moderation", name: "defs")
 
     public struct ModEventView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.moderation.defs#modEventView"

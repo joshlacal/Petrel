@@ -6,6 +6,7 @@ import Foundation
 /// Record declaring of the existence of a feed generator, and containing metadata about it. The record can exist in any repository.
 public struct AppBskyFeedGenerator: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.feed.generator"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.generator", authority: "app.bsky.feed", name: "generator")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "any")

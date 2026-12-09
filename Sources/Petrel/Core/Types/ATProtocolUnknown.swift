@@ -629,11 +629,6 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         }
     }
 
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let other = other as? ATProtocolUnknown else { return false }
-        return self == other
-    }
-
     // MARK: - Registry API
 
     public typealias DecoderFunction = @Sendable (Decoder) throws -> ATProtocolUnknown

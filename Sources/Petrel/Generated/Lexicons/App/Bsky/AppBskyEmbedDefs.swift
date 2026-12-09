@@ -5,6 +5,7 @@ import Foundation
 
 public struct AppBskyEmbedDefs {
     public static let typeIdentifier = "app.bsky.embed.defs"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.embed.defs", authority: "app.bsky.embed", name: "defs")
 
     /// width:height represents an aspect ratio. It may be approximate, and may not correspond to absolute dimensions in any given unit.
     public struct AspectRatio: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

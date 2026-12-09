@@ -6,6 +6,7 @@ import Foundation
 /// A declaration of a Bluesky chat account.
 public struct ChatBskyActorDeclaration: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "chat.bsky.actor.declaration"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.actor.declaration", authority: "chat.bsky.actor", name: "declaration")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "literal:self")

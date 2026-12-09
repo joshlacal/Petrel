@@ -6,6 +6,7 @@ import Foundation
 /// Administrative action to update an account's handle.
 public struct ComAtprotoAdminUpdateAccountHandle {
     public static let typeIdentifier = "com.atproto.admin.updateAccountHandle"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.admin.updateAccountHandle", authority: "com.atproto.admin", name: "updateAccountHandle")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let did: DID

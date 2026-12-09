@@ -5,6 +5,7 @@ import Foundation
 
 public enum AppBskyAuthDeleteContent {
     public static let typeIdentifier = "app.bsky.authDeleteContent"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.authDeleteContent", authority: "app.bsky", name: "authDeleteContent")
 
     /// The permission set this lexicon declares. Request it as an OAuth scope with
     /// `permissionSet.includeScope(audience:)`.

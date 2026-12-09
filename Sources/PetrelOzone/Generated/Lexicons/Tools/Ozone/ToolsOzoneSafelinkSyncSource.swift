@@ -7,6 +7,7 @@ import Petrel
 /// Replace stored rules for one source from a complete snapshot. Existing rules owned by another source remain unchanged.
 public struct ToolsOzoneSafelinkSyncSource {
     public static let typeIdentifier = "tools.ozone.safelink.syncSource"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.safelink.syncSource", authority: "tools.ozone.safelink", name: "syncSource")
 
     public struct SourceRule: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.safelink.syncSource#sourceRule"

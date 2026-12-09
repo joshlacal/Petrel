@@ -6,6 +6,7 @@ import Foundation
 /// Get information about the current auth session. Requires auth.
 public struct ComAtprotoServerGetSession {
     public static let typeIdentifier = "com.atproto.server.getSession"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.getSession", authority: "com.atproto.server", name: "getSession")
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let handle: Handle

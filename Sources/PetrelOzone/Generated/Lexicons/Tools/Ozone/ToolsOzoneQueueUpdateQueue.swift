@@ -7,6 +7,7 @@ import Petrel
 /// Update queue properties.
 public struct ToolsOzoneQueueUpdateQueue {
     public static let typeIdentifier = "tools.ozone.queue.updateQueue"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.queue.updateQueue", authority: "tools.ozone.queue", name: "updateQueue")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// ID of the queue to update

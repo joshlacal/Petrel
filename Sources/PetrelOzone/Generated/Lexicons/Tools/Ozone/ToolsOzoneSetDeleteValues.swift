@@ -7,6 +7,7 @@ import Petrel
 /// Delete values from a specific set. Attempting to delete values that are not in the set will not result in an error
 public struct ToolsOzoneSetDeleteValues {
     public static let typeIdentifier = "tools.ozone.set.deleteValues"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.set.deleteValues", authority: "tools.ozone.set", name: "deleteValues")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Name of the set to delete values from

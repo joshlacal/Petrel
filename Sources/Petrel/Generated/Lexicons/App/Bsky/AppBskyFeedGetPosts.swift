@@ -6,6 +6,7 @@ import Foundation
 /// Gets post views for a specified list of posts (by AT-URI). This is sometimes referred to as 'hydrating' a 'feed skeleton'.
 public struct AppBskyFeedGetPosts {
     public static let typeIdentifier = "app.bsky.feed.getPosts"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.getPosts", authority: "app.bsky.feed", name: "getPosts")
 
     public struct Parameters: Parametrizable {
         public let uris: [ATProtocolURI]
@@ -14,6 +15,13 @@ public struct AppBskyFeedGetPosts {
             uris: [ATProtocolURI]
         ) {
             self.uris = uris
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(uris, name: "uris", to: &queryItems)
+            return queryItems
         }
     }
 

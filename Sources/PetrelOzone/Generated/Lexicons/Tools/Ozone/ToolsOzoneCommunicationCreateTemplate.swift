@@ -7,6 +7,7 @@ import Petrel
 /// Administrative action to create a new, re-usable communication (email for now) template.
 public struct ToolsOzoneCommunicationCreateTemplate {
     public static let typeIdentifier = "tools.ozone.communication.createTemplate"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.communication.createTemplate", authority: "tools.ozone.communication", name: "createTemplate")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Name of the template.

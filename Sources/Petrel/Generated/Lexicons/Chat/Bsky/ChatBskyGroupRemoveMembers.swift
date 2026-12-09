@@ -6,6 +6,7 @@ import Foundation
 /// Removes members from a group. This deletes convo memberships, doesn't just set a status.
 public struct ChatBskyGroupRemoveMembers {
     public static let typeIdentifier = "chat.bsky.group.removeMembers"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.group.removeMembers", authority: "chat.bsky.group", name: "removeMembers")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

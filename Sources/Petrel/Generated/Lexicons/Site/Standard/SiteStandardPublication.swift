@@ -6,6 +6,7 @@ import Foundation
 /// A publication record representing a blog, website, or content platform. Publications serve as containers for documents and define the overall branding and settings.
 public struct SiteStandardPublication: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "site.standard.publication"
+    public static let typeNSID = NSID(_validatedNSID: "site.standard.publication", authority: "site.standard", name: "publication")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

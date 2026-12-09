@@ -190,6 +190,157 @@ struct QueryParametersTests {
         ])
     }
 
+    @Test("Generated Parameters.asQueryItems() matches Mirror parity across scalar, optional, array, date, DID, CID, URI, and bool types")
+    func generatedParametersMatchMirrorParity() throws {
+        let did = try DID(didString: "did:plc:asdf123")
+        let handle = try Handle(handleString: "Alice.Bsky.Social")
+        let actorHandle = try ATIdentifier(string: "Alice.Bsky.Social")
+        let actorDID = try ATIdentifier(string: "did:plc:asdf123")
+        let cid = try CIDString(cidString: Self.cidString)
+        let date = try #require(ATProtocolDate(iso8601String: "2026-10-01T12:34:56.789Z"))
+        let uri = try ATProtocolURI(uriString: "at://did:plc:asdf123/app.bsky.feed.post/3jzfcijpj2z2a")
+        let legacySpaceURI = try JSONDecoder().decode(
+            ATProtocolURI.self,
+            from: Data(#""at://did:plc:asdf123/space/com.example.group/default""#.utf8)
+        )
+        let validURL = try URI(validating: "https://example.com/path?x=1")
+        let invalidURL = URI(uriString: "not a valid uri")
+
+        let searchPosts = AppBskyFeedSearchPosts.Parameters(
+            q: "swift",
+            sort: "top",
+            since: "2026-01-01T00:00:00Z",
+            until: nil,
+            mentions: actorDID,
+            author: actorHandle,
+            lang: LanguageCodeContainer(languageCode: "en-US"),
+            domain: "example.com",
+            url: validURL,
+            tag: ["swift", "atproto"],
+            limit: 10,
+            cursor: nil
+        )
+        #expect(searchPosts.asQueryItems() == searchPosts._mirrorAsQueryItems())
+        #expect(searchPosts.asQueryItems() == [
+            URLQueryItem(name: "q", value: "swift"),
+            URLQueryItem(name: "sort", value: "top"),
+            URLQueryItem(name: "since", value: "2026-01-01T00:00:00Z"),
+            URLQueryItem(name: "mentions", value: "did:plc:asdf123"),
+            URLQueryItem(name: "author", value: "alice.bsky.social"),
+            URLQueryItem(name: "lang", value: "en-US"),
+            URLQueryItem(name: "domain", value: "example.com"),
+            URLQueryItem(name: "url", value: "https://example.com/path?x=1"),
+            URLQueryItem(name: "tag", value: "swift"),
+            URLQueryItem(name: "tag", value: "atproto"),
+            URLQueryItem(name: "limit", value: "10"),
+        ])
+
+        let searchPostsInvalidURL = AppBskyFeedSearchPosts.Parameters(
+            q: "swift",
+            url: invalidURL
+        )
+        #expect(searchPostsInvalidURL.asQueryItems() == searchPostsInvalidURL._mirrorAsQueryItems())
+        #expect(!searchPostsInvalidURL.asQueryItems().contains { $0.name == "url" })
+
+        let searchPostsV2 = AppBskyFeedSearchPostsV2.Parameters(
+            cursor: nil,
+            limit: 25,
+            query: "macros",
+            sort: nil,
+            authors: [actorDID, actorHandle],
+            mentions: [],
+            domains: ["bsky.app"],
+            urls: [validURL, invalidURL],
+            embeddedAtUris: [uri, legacySpaceURI],
+            hashtags: ["swift"],
+            allTime: true,
+            languages: [
+                LanguageCodeContainer(languageCode: "en"),
+                LanguageCodeContainer(languageCode: "ja"),
+            ],
+            hasMedia: false,
+            hasVideo: true,
+            replyParentUri: uri,
+            excludeReplies: false
+        )
+        #expect(searchPostsV2.asQueryItems() == searchPostsV2._mirrorAsQueryItems())
+        #expect(searchPostsV2.asQueryItems().first(where: { $0.name == "allTime" })?.value == "true")
+        #expect(searchPostsV2.asQueryItems().first(where: { $0.name == "hasMedia" })?.value == "false")
+        #expect(
+            searchPostsV2.asQueryItems().filter { $0.name == "embeddedAtUris" }.map(\.value) == [
+                "at://did:plc:asdf123/app.bsky.feed.post/3jzfcijpj2z2a",
+                "at:space/did:plc:asdf123/com.example.group/default",
+            ]
+        )
+        #expect(searchPostsV2.asQueryItems().filter { $0.name == "urls" }.map(\.value) == ["https://example.com/path?x=1"])
+
+        let getRecord = ComAtprotoRepoGetRecord.Parameters(
+            repo: actorDID,
+            collection: AppBskyActorProfile.typeNSID,
+            rkey: .selfKey,
+            cid: cid
+        )
+        #expect(getRecord.asQueryItems() == getRecord._mirrorAsQueryItems())
+        #expect(getRecord.asQueryItems() == [
+            URLQueryItem(name: "repo", value: "did:plc:asdf123"),
+            URLQueryItem(name: "collection", value: "app.bsky.actor.profile"),
+            URLQueryItem(name: "rkey", value: "self"),
+            URLQueryItem(name: "cid", value: Self.cidString),
+        ])
+
+        let checkHandle = ComAtprotoTempCheckHandleAvailability.Parameters(
+            handle: handle,
+            birthDate: date
+        )
+        #expect(checkHandle.asQueryItems() == checkHandle._mirrorAsQueryItems())
+        #expect(checkHandle.asQueryItems() == [
+            URLQueryItem(name: "handle", value: "alice.bsky.social"),
+            URLQueryItem(name: "birthDate", value: "2026-10-01T12:34:56.789Z"),
+        ])
+
+        let getBlob = try ComAtprotoSpaceGetBlob.Parameters(
+            space: SpaceRef(uriString: "at:space/did:plc:asdf123/com.example.group/default"),
+            repo: did,
+            cid: cid
+        )
+        #expect(getBlob.asQueryItems() == getBlob._mirrorAsQueryItems())
+
+        let timelineEmpty = AppBskyFeedGetTimeline.Parameters(algorithm: nil, limit: nil, cursor: nil)
+        #expect(timelineEmpty.asQueryItems().isEmpty)
+        #expect(timelineEmpty.asQueryItems() == timelineEmpty._mirrorAsQueryItems())
+
+        // Existential dispatch (`any Parametrizable`) matches concrete dispatch.
+        let erased: any Parametrizable = getRecord
+        #expect(erased.asQueryItems() == getRecord.asQueryItems())
+    }
+
+    struct ThirdPartyRenamedParameters: Parametrizable {
+        let maxAge: Int?
+        let enabled: Bool
+        let versions: [ProtocolVersion]?
+
+        static var queryParameterNames: [String: String] {
+            ["maxAge": "max-age"]
+        }
+    }
+
+    @Test("Third-party Parametrizable conformers keep working via Mirror default extension")
+    func thirdPartyMirrorDefaultStillWorks() {
+        let params = ThirdPartyRenamedParameters(maxAge: 60, enabled: true, versions: [.one, .two])
+        let items = params.asQueryItems()
+        #expect(items == [
+            URLQueryItem(name: "max-age", value: "60"),
+            URLQueryItem(name: "enabled", value: "true"),
+            URLQueryItem(name: "versions", value: "1"),
+            URLQueryItem(name: "versions", value: "2"),
+        ])
+
+        let omitted = ThirdPartyRenamedParameters(maxAge: nil, enabled: false, versions: nil)
+        #expect(omitted.asQueryItems() == [
+            URLQueryItem(name: "enabled", value: "false"),
+        ])
+    }
+
     // Exit tests (`processExitsWith:`) arrived in Swift 6.2; the minimum CI lanes run 6.1.
     #if compiler(>=6.2) && DEBUG && (os(macOS) || os(Linux))
         @Test("An unencodable leaf stops a debug build instead of leaving the request")

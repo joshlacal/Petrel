@@ -7,6 +7,7 @@ import Petrel
 /// A record with awkward property names.
 public struct ComExampleWidgetNote: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "com.example.widget.note"
+    public static let typeNSID = NSID(_validatedNSID: "com.example.widget.note", authority: "com.example.widget", name: "note")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

@@ -6,6 +6,7 @@ import Foundation
 /// Re-enable an account's ability to receive invite codes.
 public struct ComAtprotoAdminEnableAccountInvites {
     public static let typeIdentifier = "com.atproto.admin.enableAccountInvites"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.admin.enableAccountInvites", authority: "com.atproto.admin", name: "enableAccountInvites")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let account: DID

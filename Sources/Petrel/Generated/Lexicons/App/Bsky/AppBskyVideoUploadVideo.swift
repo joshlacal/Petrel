@@ -6,6 +6,7 @@ import Foundation
 /// Upload a video to be processed then stored on the PDS.
 public struct AppBskyVideoUploadVideo {
     public static let typeIdentifier = "app.bsky.video.uploadVideo"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.video.uploadVideo", authority: "app.bsky.video", name: "uploadVideo")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let data: Data

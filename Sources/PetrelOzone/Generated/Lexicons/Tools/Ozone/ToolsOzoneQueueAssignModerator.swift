@@ -7,6 +7,7 @@ import Petrel
 /// Assign a user to a queue.
 public struct ToolsOzoneQueueAssignModerator {
     public static let typeIdentifier = "tools.ozone.queue.assignModerator"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.queue.assignModerator", authority: "tools.ozone.queue", name: "assignModerator")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The ID of the queue to assign the user to.

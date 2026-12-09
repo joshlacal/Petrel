@@ -6,6 +6,7 @@ import Foundation
 /// DEPRECATED - please use com.atproto.sync.getRepo instead
 public enum ComAtprotoSyncGetCheckout {
     public static let typeIdentifier = "com.atproto.sync.getCheckout"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.sync.getCheckout", authority: "com.atproto.sync", name: "getCheckout")
 
     public struct Parameters: Parametrizable {
         public let did: DID
@@ -14,6 +15,13 @@ public enum ComAtprotoSyncGetCheckout {
             did: DID
         ) {
             self.did = did
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            return queryItems
         }
     }
 

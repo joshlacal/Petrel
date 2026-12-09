@@ -6,6 +6,7 @@ import Foundation
 /// Record representing a block relationship against an entire an entire list of accounts (actors).
 public struct AppBskyGraphListblock: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.graph.listblock"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.listblock", authority: "app.bsky.graph", name: "listblock")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

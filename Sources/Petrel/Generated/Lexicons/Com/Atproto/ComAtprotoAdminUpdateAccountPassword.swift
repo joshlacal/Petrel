@@ -6,6 +6,7 @@ import Foundation
 /// Update the password for a user account as an administrator.
 public struct ComAtprotoAdminUpdateAccountPassword {
     public static let typeIdentifier = "com.atproto.admin.updateAccountPassword"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.admin.updateAccountPassword", authority: "com.atproto.admin", name: "updateAccountPassword")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let did: DID

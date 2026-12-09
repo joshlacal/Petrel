@@ -6,6 +6,7 @@ import Foundation
 /// Get the authoritative status of the upload phase. Terminal states remain readable. completedJobId and jobStatus are present only for completed sessions; failureReason is present only for failed sessions.
 public struct AppBskyVideoGetUploadStatus {
     public static let typeIdentifier = "app.bsky.video.getUploadStatus"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.video.getUploadStatus", authority: "app.bsky.video", name: "getUploadStatus")
 
     public struct Parameters: Parametrizable {
         public let jobId: String
@@ -14,6 +15,13 @@ public struct AppBskyVideoGetUploadStatus {
             jobId: String
         ) {
             self.jobId = jobId
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(jobId, name: "jobId", to: &queryItems)
+            return queryItems
         }
     }
 

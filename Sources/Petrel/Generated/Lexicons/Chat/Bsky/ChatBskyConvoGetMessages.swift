@@ -6,6 +6,7 @@ import Foundation
 /// Returns a page of messages from a conversation.
 public struct ChatBskyConvoGetMessages {
     public static let typeIdentifier = "chat.bsky.convo.getMessages"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.getMessages", authority: "chat.bsky.convo", name: "getMessages")
 
     public struct Parameters: Parametrizable {
         public let convoId: String
@@ -20,6 +21,15 @@ public struct ChatBskyConvoGetMessages {
             self.convoId = convoId
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(convoId, name: "convoId", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

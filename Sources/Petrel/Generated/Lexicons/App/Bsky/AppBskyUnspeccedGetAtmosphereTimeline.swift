@@ -6,6 +6,7 @@ import Foundation
 /// Get the authenticated viewer's Atmosphere activity timeline. Groups contain visible activities from the returned page.
 public struct AppBskyUnspeccedGetAtmosphereTimeline {
     public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereTimeline"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getAtmosphereTimeline", authority: "app.bsky.unspecced", name: "getAtmosphereTimeline")
 
     public struct ActivityRecord: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereTimeline#activityRecord"
@@ -2603,6 +2604,12 @@ public struct AppBskyUnspeccedGetAtmosphereTimeline {
             cursor: String? = nil
         ) {
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

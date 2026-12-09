@@ -6,6 +6,7 @@ import Foundation
 /// Get a skeleton of suggested users for onboarding. Intended to be called and hydrated by app.bsky.unspecced.getSuggestedOnboardingUsers
 public struct AppBskyUnspeccedGetOnboardingSuggestedUsersSkeleton {
     public static let typeIdentifier = "app.bsky.unspecced.getOnboardingSuggestedUsersSkeleton"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getOnboardingSuggestedUsersSkeleton", authority: "app.bsky.unspecced", name: "getOnboardingSuggestedUsersSkeleton")
 
     public struct Parameters: Parametrizable {
         public let viewer: DID?
@@ -20,6 +21,14 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedUsersSkeleton {
             self.viewer = viewer
             self.category = category
             self.limit = limit
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(viewer, name: "viewer", to: &queryItems)
+            QueryParameterEncoder.append(category, name: "category", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            return queryItems
         }
     }
 

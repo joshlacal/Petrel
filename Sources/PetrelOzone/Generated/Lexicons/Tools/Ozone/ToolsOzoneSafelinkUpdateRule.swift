@@ -7,6 +7,7 @@ import Petrel
 /// Update an existing URL safety rule
 public struct ToolsOzoneSafelinkUpdateRule {
     public static let typeIdentifier = "tools.ozone.safelink.updateRule"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.safelink.updateRule", authority: "tools.ozone.safelink", name: "updateRule")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The URL or domain to update the rule for

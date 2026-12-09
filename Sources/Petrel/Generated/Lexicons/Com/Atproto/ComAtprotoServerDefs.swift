@@ -5,6 +5,7 @@ import Foundation
 
 public struct ComAtprotoServerDefs {
     public static let typeIdentifier = "com.atproto.server.defs"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.defs", authority: "com.atproto.server", name: "defs")
 
     public struct InviteCode: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.server.defs#inviteCode"

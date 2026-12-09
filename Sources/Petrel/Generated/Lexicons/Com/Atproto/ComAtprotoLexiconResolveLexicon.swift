@@ -6,6 +6,7 @@ import Foundation
 /// Resolves an atproto lexicon (NSID) to a schema.
 public struct ComAtprotoLexiconResolveLexicon {
     public static let typeIdentifier = "com.atproto.lexicon.resolveLexicon"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.lexicon.resolveLexicon", authority: "com.atproto.lexicon", name: "resolveLexicon")
 
     public struct Parameters: Parametrizable {
         public let nsid: NSID
@@ -14,6 +15,13 @@ public struct ComAtprotoLexiconResolveLexicon {
             nsid: NSID
         ) {
             self.nsid = nsid
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(nsid, name: "nsid", to: &queryItems)
+            return queryItems
         }
     }
 

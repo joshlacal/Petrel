@@ -7,6 +7,7 @@ import Petrel
 /// Delete a communication template.
 public struct ToolsOzoneCommunicationDeleteTemplate {
     public static let typeIdentifier = "tools.ozone.communication.deleteTemplate"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.communication.deleteTemplate", authority: "tools.ozone.communication", name: "deleteTemplate")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let id: String

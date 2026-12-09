@@ -6,6 +6,7 @@ import Foundation
 /// Enumerates accounts that the requesting account (actor) currently has fully muted. Mutes scoped to specific kinds of content (only reposts, only quote posts) are not included. Responses may contain more items than the requested limit. Requires auth.
 public struct AppBskyGraphGetMutes {
     public static let typeIdentifier = "app.bsky.graph.getMutes"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.getMutes", authority: "app.bsky.graph", name: "getMutes")
 
     public struct Parameters: Parametrizable {
         public let limit: Int?
@@ -17,6 +18,13 @@ public struct AppBskyGraphGetMutes {
         ) {
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

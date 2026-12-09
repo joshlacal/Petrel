@@ -5,6 +5,7 @@ import Foundation
 
 public enum AppBskyAuthFullApp {
     public static let typeIdentifier = "app.bsky.authFullApp"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.authFullApp", authority: "app.bsky", name: "authFullApp")
 
     /// The permission set this lexicon declares. Request it as an OAuth scope with
     /// `permissionSet.includeScope(audience:)`.

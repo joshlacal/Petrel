@@ -6,6 +6,7 @@ import Foundation
 /// Returns Age Assurance configuration for use on the client.
 public enum AppBskyAgeassuranceGetConfig {
     public static let typeIdentifier = "app.bsky.ageassurance.getConfig"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.ageassurance.getConfig", authority: "app.bsky.ageassurance", name: "getConfig")
 
     public typealias Output = AppBskyAgeassuranceDefs.Config
 }

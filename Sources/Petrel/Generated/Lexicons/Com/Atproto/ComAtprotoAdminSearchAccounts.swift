@@ -6,6 +6,7 @@ import Foundation
 /// Get list of accounts that matches your search query.
 public struct ComAtprotoAdminSearchAccounts {
     public static let typeIdentifier = "com.atproto.admin.searchAccounts"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.admin.searchAccounts", authority: "com.atproto.admin", name: "searchAccounts")
 
     public struct Parameters: Parametrizable {
         public let email: String?
@@ -20,6 +21,14 @@ public struct ComAtprotoAdminSearchAccounts {
             self.email = email
             self.cursor = cursor
             self.limit = limit
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(email, name: "email", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            return queryItems
         }
     }
 

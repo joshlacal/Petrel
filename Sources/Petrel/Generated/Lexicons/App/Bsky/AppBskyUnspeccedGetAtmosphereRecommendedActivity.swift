@@ -6,6 +6,7 @@ import Foundation
 /// Get recommended Standard.site articles and Grain galleries for Atmosphere Activity in recommendation order. Authentication is optional. Unavailable items are omitted, so the response may contain fewer than the requested limit.
 public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
     public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereRecommendedActivity"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getAtmosphereRecommendedActivity", authority: "app.bsky.unspecced", name: "getAtmosphereRecommendedActivity")
 
     public struct Item: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereRecommendedActivity#item"
@@ -219,6 +220,13 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
         ) {
             self.limit = limit
             self.langs = langs
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(langs, name: "langs", to: &queryItems)
+            return queryItems
         }
     }
 

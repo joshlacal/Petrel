@@ -6,6 +6,7 @@ import Foundation
 /// Download a repository export as CAR file. Optionally only a 'diff' since a previous revision. Does not require auth; implemented by PDS.
 public enum ComAtprotoSyncGetRepo {
     public static let typeIdentifier = "com.atproto.sync.getRepo"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.sync.getRepo", authority: "com.atproto.sync", name: "getRepo")
 
     public struct Parameters: Parametrizable {
         public let did: DID
@@ -17,6 +18,14 @@ public enum ComAtprotoSyncGetRepo {
         ) {
             self.did = did
             self.since = since
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            QueryParameterEncoder.append(since, name: "since", to: &queryItems)
+            return queryItems
         }
     }
 

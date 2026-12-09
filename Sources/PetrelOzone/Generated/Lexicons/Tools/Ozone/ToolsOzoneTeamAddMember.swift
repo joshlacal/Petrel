@@ -7,6 +7,7 @@ import Petrel
 /// Add a member to the ozone team. Requires admin role.
 public struct ToolsOzoneTeamAddMember {
     public static let typeIdentifier = "tools.ozone.team.addMember"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.team.addMember", authority: "tools.ozone.team", name: "addMember")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let did: DID

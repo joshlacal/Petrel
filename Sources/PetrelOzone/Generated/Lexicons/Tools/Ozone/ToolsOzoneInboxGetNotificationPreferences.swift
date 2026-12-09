@@ -7,6 +7,7 @@ import Petrel
 /// Get moderation push notification preferences for report outcomes, account actions, and labeling. Returns all three categories, defaulting to enabled for an account without saved preferences.
 public struct ToolsOzoneInboxGetNotificationPreferences {
     public static let typeIdentifier = "tools.ozone.inbox.getNotificationPreferences"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.inbox.getNotificationPreferences", authority: "tools.ozone.inbox", name: "getNotificationPreferences")
 
     public struct Parameters: Parametrizable {
         public let did: DID?
@@ -15,6 +16,12 @@ public struct ToolsOzoneInboxGetNotificationPreferences {
             did: DID? = nil
         ) {
             self.did = did
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            return queryItems
         }
     }
 

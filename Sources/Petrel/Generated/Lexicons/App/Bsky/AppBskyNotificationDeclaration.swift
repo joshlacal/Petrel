@@ -6,6 +6,7 @@ import Foundation
 /// A declaration of the user's choices related to notifications that can be produced by them.
 public struct AppBskyNotificationDeclaration: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.notification.declaration"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.notification.declaration", authority: "app.bsky.notification", name: "declaration")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "literal:self")

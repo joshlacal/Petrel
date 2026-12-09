@@ -6,6 +6,7 @@ import Foundation
 /// Get an ordered skeleton of recommended Standard.site articles and Grain galleries. Intended to be called and hydrated by app.bsky.unspecced.getAtmosphereRecommendedActivity.
 public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
     public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereActivityRecommendations"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getAtmosphereActivityRecommendations", authority: "app.bsky.unspecced", name: "getAtmosphereActivityRecommendations")
 
     public struct Item: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereActivityRecommendations#item"
@@ -219,6 +220,13 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
         ) {
             self.viewer = viewer
             self.limit = limit
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(viewer, name: "viewer", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            return queryItems
         }
     }
 

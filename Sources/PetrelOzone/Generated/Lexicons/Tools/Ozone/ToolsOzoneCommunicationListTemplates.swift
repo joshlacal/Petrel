@@ -7,6 +7,7 @@ import Petrel
 /// Get list of all communication templates.
 public struct ToolsOzoneCommunicationListTemplates {
     public static let typeIdentifier = "tools.ozone.communication.listTemplates"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.communication.listTemplates", authority: "tools.ozone.communication", name: "listTemplates")
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let communicationTemplates: [ToolsOzoneCommunicationDefs.TemplateView]

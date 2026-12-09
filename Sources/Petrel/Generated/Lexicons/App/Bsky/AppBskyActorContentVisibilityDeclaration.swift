@@ -6,6 +6,7 @@ import Foundation
 /// A declaration of an account's preferences for appearing in content discovery surfaces.
 public struct AppBskyActorContentVisibilityDeclaration: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.actor.contentVisibilityDeclaration"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.actor.contentVisibilityDeclaration", authority: "app.bsky.actor", name: "contentVisibilityDeclaration")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "literal:self")

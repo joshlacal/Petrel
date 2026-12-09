@@ -6,6 +6,7 @@ import Foundation
 /// Sends a request to join a group (via join link) to the group owner. Action taken by the prospective group member.
 public struct ChatBskyGroupRequestJoin {
     public static let typeIdentifier = "chat.bsky.group.requestJoin"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.group.requestJoin", authority: "chat.bsky.group", name: "requestJoin")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let code: String

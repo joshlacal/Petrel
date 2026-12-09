@@ -6,6 +6,7 @@ import Foundation
 /// Get a feed of recent posts from a list (posts and reposts from any actors on the list). Does not require auth.
 public struct AppBskyFeedGetListFeed {
     public static let typeIdentifier = "app.bsky.feed.getListFeed"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.getListFeed", authority: "app.bsky.feed", name: "getListFeed")
 
     public struct Parameters: Parametrizable {
         public let list: ATProtocolURI
@@ -23,6 +24,16 @@ public struct AppBskyFeedGetListFeed {
             self.limit = limit
             self.cursor = cursor
             self.since = since
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(list, name: "list", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(since, name: "since", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -6,6 +6,7 @@ import Foundation
 /// Activates a currently deactivated account. Used to finalize account migration after the account's repo is imported and identity is setup.
 public enum ComAtprotoServerActivateAccount {
     public static let typeIdentifier = "com.atproto.server.activateAccount"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.activateAccount", authority: "com.atproto.server", name: "activateAccount")
 }
 
 public extension ATProtoClient.Com.Atproto.Server {

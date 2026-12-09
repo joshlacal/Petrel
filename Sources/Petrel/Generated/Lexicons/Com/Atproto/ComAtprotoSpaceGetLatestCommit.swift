@@ -6,6 +6,7 @@ import Foundation
 /// Get the current commit of a space repo. Responses are authenticated with a MAC. Requires auth as the repo's account or with a space credential; implemented by PDS.
 public struct ComAtprotoSpaceGetLatestCommit {
     public static let typeIdentifier = "com.atproto.space.getLatestCommit"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.getLatestCommit", authority: "com.atproto.space", name: "getLatestCommit")
 
     public struct Parameters: Parametrizable {
         public let space: SpaceRef
@@ -17,6 +18,14 @@ public struct ComAtprotoSpaceGetLatestCommit {
         ) {
             self.space = space
             self.repo = repo
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(2)
+            QueryParameterEncoder.append(space, name: "space", to: &queryItems)
+            QueryParameterEncoder.append(repo, name: "repo", to: &queryItems)
+            return queryItems
         }
     }
 

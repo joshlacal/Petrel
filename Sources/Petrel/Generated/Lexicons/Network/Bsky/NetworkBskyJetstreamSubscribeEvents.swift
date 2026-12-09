@@ -6,6 +6,7 @@ import Foundation
 /// Stream every archived and live Jetstream event in seq order, framed per the xrpc.v1.json subprotocol. The kinds, dids, and collections filters are independent predicates ANDed together; each is match-all when omitted. See the parameter and error descriptions for cursor, filtering, and compression semantics.
 public struct NetworkBskyJetstreamSubscribeEvents {
     public static let typeIdentifier = "network.bsky.jetstream.subscribeEvents"
+    public static let typeNSID = NSID(_validatedNSID: "network.bsky.jetstream.subscribeEvents", authority: "network.bsky.jetstream", name: "subscribeEvents")
 
     /// A single record mutation (create, update, or delete).
     public struct Commit: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
@@ -1740,6 +1741,17 @@ public struct NetworkBskyJetstreamSubscribeEvents {
             self.maxMessageSizeBytes = maxMessageSizeBytes
             self.zstdDictionary = zstdDictionary
         }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(kinds, name: "kinds", to: &queryItems)
+            QueryParameterEncoder.append(dids, name: "dids", to: &queryItems)
+            QueryParameterEncoder.append(collections, name: "collections", to: &queryItems)
+            QueryParameterEncoder.append(maxMessageSizeBytes, name: "maxMessageSizeBytes", to: &queryItems)
+            QueryParameterEncoder.append(zstdDictionary, name: "zstdDictionary", to: &queryItems)
+            return queryItems
+        }
     }
 
     public enum Message: Codable, Sendable, XRPCSubscriptionMessage {
@@ -1933,7 +1945,7 @@ public struct NetworkBskyJetstreamSubscribeEvents {
     /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
     /// before this build knows it: such a value decodes as `.unknown` and is written back
     /// unchanged, instead of failing the object that holds it.
-    public enum ParametersKinds: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    public enum ParametersKinds: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, QueryParameterConvertible, Sendable {
         case value_commit
         case value_identity
         case value_account

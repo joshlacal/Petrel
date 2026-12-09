@@ -6,6 +6,7 @@ import Foundation
 /// Gets a 'view' (with additional context) of a specified list.
 public struct AppBskyGraphGetList {
     public static let typeIdentifier = "app.bsky.graph.getList"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.getList", authority: "app.bsky.graph", name: "getList")
 
     public struct Parameters: Parametrizable {
         public let list: ATProtocolURI
@@ -20,6 +21,15 @@ public struct AppBskyGraphGetList {
             self.list = list
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(list, name: "list", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -5,6 +5,7 @@ import Foundation
 
 public enum AppBskyAuthCreatePosts {
     public static let typeIdentifier = "app.bsky.authCreatePosts"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.authCreatePosts", authority: "app.bsky", name: "authCreatePosts")
 
     /// The permission set this lexicon declares. Request it as an OAuth scope with
     /// `permissionSet.includeScope(audience:)`.

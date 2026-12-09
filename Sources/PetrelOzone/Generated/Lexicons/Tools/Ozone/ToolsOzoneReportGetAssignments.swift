@@ -7,6 +7,7 @@ import Petrel
 /// Get assignments for reports.
 public struct ToolsOzoneReportGetAssignments {
     public static let typeIdentifier = "tools.ozone.report.getAssignments"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.report.getAssignments", authority: "tools.ozone.report", name: "getAssignments")
 
     public struct Parameters: Parametrizable {
         public let onlyActive: Bool?
@@ -27,6 +28,16 @@ public struct ToolsOzoneReportGetAssignments {
             self.dids = dids
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(onlyActive, name: "onlyActive", to: &queryItems)
+            QueryParameterEncoder.append(reportIds, name: "reportIds", to: &queryItems)
+            QueryParameterEncoder.append(dids, name: "dids", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

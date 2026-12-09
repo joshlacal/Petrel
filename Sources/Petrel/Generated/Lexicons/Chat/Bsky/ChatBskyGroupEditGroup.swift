@@ -6,6 +6,7 @@ import Foundation
 /// Edits group settings.
 public struct ChatBskyGroupEditGroup {
     public static let typeIdentifier = "chat.bsky.group.editGroup"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.group.editGroup", authority: "chat.bsky.group", name: "editGroup")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

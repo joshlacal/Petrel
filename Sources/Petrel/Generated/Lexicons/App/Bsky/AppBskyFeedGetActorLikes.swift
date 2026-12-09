@@ -6,6 +6,7 @@ import Foundation
 /// Get a list of posts liked by an actor. Requires auth, actor must be the requesting account.
 public struct AppBskyFeedGetActorLikes {
     public static let typeIdentifier = "app.bsky.feed.getActorLikes"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.getActorLikes", authority: "app.bsky.feed", name: "getActorLikes")
 
     public struct Parameters: Parametrizable {
         public let actor: ATIdentifier
@@ -20,6 +21,15 @@ public struct AppBskyFeedGetActorLikes {
             self.actor = actor
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(actor, name: "actor", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -7,6 +7,7 @@ import Petrel
 /// Get a subject belonging to the authenticated account, including its moderation action history from this moderation service.
 public enum ToolsOzoneInboxGetActionedSubject {
     public static let typeIdentifier = "tools.ozone.inbox.getActionedSubject"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.inbox.getActionedSubject", authority: "tools.ozone.inbox", name: "getActionedSubject")
 
     public struct Parameters: Parametrizable {
         public let did: DID?
@@ -24,6 +25,16 @@ public enum ToolsOzoneInboxGetActionedSubject {
             self.subject = subject
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            QueryParameterEncoder.append(subject, name: "subject", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

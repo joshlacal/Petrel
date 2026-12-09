@@ -6,6 +6,7 @@ import Foundation
 /// Get views for a list of starter packs.
 public struct AppBskyGraphGetStarterPacks {
     public static let typeIdentifier = "app.bsky.graph.getStarterPacks"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.getStarterPacks", authority: "app.bsky.graph", name: "getStarterPacks")
 
     public struct Parameters: Parametrizable {
         public let uris: [ATProtocolURI]
@@ -14,6 +15,13 @@ public struct AppBskyGraphGetStarterPacks {
             uris: [ATProtocolURI]
         ) {
             self.uris = uris
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(uris, name: "uris", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -6,6 +6,7 @@ import Foundation
 /// Enumerates public relationships between one account, and a list of other accounts. Does not require auth.
 public struct AppBskyGraphGetRelationships {
     public static let typeIdentifier = "app.bsky.graph.getRelationships"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.getRelationships", authority: "app.bsky.graph", name: "getRelationships")
 
     public struct Parameters: Parametrizable {
         public let actor: ATIdentifier
@@ -17,6 +18,14 @@ public struct AppBskyGraphGetRelationships {
         ) {
             self.actor = actor
             self.others = others
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(actor, name: "actor", to: &queryItems)
+            QueryParameterEncoder.append(others, name: "others", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -5,6 +5,7 @@ import Foundation
 
 public struct ChatBskyModerationGetMessageContext {
     public static let typeIdentifier = "chat.bsky.moderation.getMessageContext"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.moderation.getMessageContext", authority: "chat.bsky.moderation", name: "getMessageContext")
 
     public struct Parameters: Parametrizable {
         public let convoId: String?
@@ -25,6 +26,17 @@ public struct ChatBskyModerationGetMessageContext {
             self.before = before
             self.after = after
             self.maxInterleavedSystemMessages = maxInterleavedSystemMessages
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(convoId, name: "convoId", to: &queryItems)
+            QueryParameterEncoder.append(messageId, name: "messageId", to: &queryItems)
+            QueryParameterEncoder.append(before, name: "before", to: &queryItems)
+            QueryParameterEncoder.append(after, name: "after", to: &queryItems)
+            QueryParameterEncoder.append(maxInterleavedSystemMessages, name: "maxInterleavedSystemMessages", to: &queryItems)
+            return queryItems
         }
     }
 

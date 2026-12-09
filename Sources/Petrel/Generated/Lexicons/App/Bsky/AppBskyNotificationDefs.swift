@@ -5,6 +5,7 @@ import Foundation
 
 public struct AppBskyNotificationDefs {
     public static let typeIdentifier = "app.bsky.notification.defs"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.notification.defs", authority: "app.bsky.notification", name: "defs")
 
     public struct RecordDeleted: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.notification.defs#recordDeleted"

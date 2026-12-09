@@ -7,6 +7,7 @@ import Petrel
 /// Query report activities across all reports, ordered by createdAt. Used by downstream pollers; for per-report activity history use listActivities.
 public struct ToolsOzoneReportQueryActivities {
     public static let typeIdentifier = "tools.ozone.report.queryActivities"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.report.queryActivities", authority: "tools.ozone.report", name: "queryActivities")
 
     public struct Parameters: Parametrizable {
         public let activityTypes: [String]?
@@ -30,6 +31,17 @@ public struct ToolsOzoneReportQueryActivities {
             self.sortDirection = sortDirection
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(activityTypes, name: "activityTypes", to: &queryItems)
+            QueryParameterEncoder.append(createdAfter, name: "createdAfter", to: &queryItems)
+            QueryParameterEncoder.append(createdBefore, name: "createdBefore", to: &queryItems)
+            QueryParameterEncoder.append(sortDirection, name: "sortDirection", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 
@@ -196,7 +208,7 @@ public struct ToolsOzoneReportQueryActivities {
     /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
     /// before this build knows it: such a value decodes as `.unknown` and is written back
     /// unchanged, instead of failing the object that holds it.
-    public enum ParametersSortDirection: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    public enum ParametersSortDirection: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, QueryParameterConvertible, Sendable {
         case value_asc
         case value_desc
         /// A value this build does not know (a newer peer added it), kept verbatim.

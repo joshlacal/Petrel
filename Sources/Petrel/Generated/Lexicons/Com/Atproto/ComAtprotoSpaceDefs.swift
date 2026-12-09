@@ -5,6 +5,7 @@ import Foundation
 
 public struct ComAtprotoSpaceDefs {
     public static let typeIdentifier = "com.atproto.space.defs"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.defs", authority: "com.atproto.space", name: "defs")
 
     /// Commit to the current state of a space repo. Not signed; authenticated by the repo host with a MAC instead.
     public struct Commit: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

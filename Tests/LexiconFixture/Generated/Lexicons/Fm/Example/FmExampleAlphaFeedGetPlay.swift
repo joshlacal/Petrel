@@ -7,6 +7,7 @@ import Petrel
 /// A five-segment NSID.
 public enum FmExampleAlphaFeedGetPlay {
     public static let typeIdentifier = "fm.example.alpha.feed.getPlay"
+    public static let typeNSID = NSID(_validatedNSID: "fm.example.alpha.feed.getPlay", authority: "fm.example.alpha.feed", name: "getPlay")
 
     public struct Parameters: Parametrizable {
         public let play: ATProtocolURI
@@ -30,6 +31,16 @@ public enum FmExampleAlphaFeedGetPlay {
         /// property that carries them.
         public static var queryParameterNames: [String: String] {
             ["maxAge": "max-age"]
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(play, name: "play", to: &queryItems)
+            QueryParameterEncoder.append(maxAge, name: "max-age", to: &queryItems)
+            QueryParameterEncoder.append(`default`, name: "default", to: &queryItems)
+            QueryParameterEncoder.append(tags, name: "tags", to: &queryItems)
+            return queryItems
         }
     }
 

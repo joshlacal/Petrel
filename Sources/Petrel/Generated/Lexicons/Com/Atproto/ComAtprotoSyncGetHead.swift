@@ -6,6 +6,7 @@ import Foundation
 /// DEPRECATED - please use com.atproto.sync.getLatestCommit instead
 public struct ComAtprotoSyncGetHead {
     public static let typeIdentifier = "com.atproto.sync.getHead"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.sync.getHead", authority: "com.atproto.sync", name: "getHead")
 
     public struct Parameters: Parametrizable {
         public let did: DID
@@ -14,6 +15,13 @@ public struct ComAtprotoSyncGetHead {
             did: DID
         ) {
             self.did = did
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            return queryItems
         }
     }
 

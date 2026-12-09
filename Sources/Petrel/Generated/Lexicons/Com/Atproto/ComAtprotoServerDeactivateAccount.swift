@@ -6,6 +6,7 @@ import Foundation
 /// Deactivates a currently active account. Stops serving of repo, and future writes to repo until reactivated. Used to finalize account migration with the old host after the account has been activated on the new host.
 public struct ComAtprotoServerDeactivateAccount {
     public static let typeIdentifier = "com.atproto.server.deactivateAccount"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.deactivateAccount", authority: "com.atproto.server", name: "deactivateAccount")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// A recommendation to server as to how long they should hold onto the deactivated account before deleting.

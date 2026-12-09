@@ -6,6 +6,7 @@ import Foundation
 /// Gets an existing conversation by its ID.
 public struct ChatBskyConvoGetConvo {
     public static let typeIdentifier = "chat.bsky.convo.getConvo"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.getConvo", authority: "chat.bsky.convo", name: "getConvo")
 
     public struct Parameters: Parametrizable {
         public let convoId: String
@@ -14,6 +15,13 @@ public struct ChatBskyConvoGetConvo {
             convoId: String
         ) {
             self.convoId = convoId
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(convoId, name: "convoId", to: &queryItems)
+            return queryItems
         }
     }
 

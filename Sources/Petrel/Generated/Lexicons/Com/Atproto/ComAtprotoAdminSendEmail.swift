@@ -6,6 +6,7 @@ import Foundation
 /// Send email to a user's account email address.
 public struct ComAtprotoAdminSendEmail {
     public static let typeIdentifier = "com.atproto.admin.sendEmail"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.admin.sendEmail", authority: "com.atproto.admin", name: "sendEmail")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let recipientDid: DID

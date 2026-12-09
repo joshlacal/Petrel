@@ -7,6 +7,7 @@ import Petrel
 /// Recompute report statistics for a date range.
 public struct ToolsOzoneReportRefreshStats {
     public static let typeIdentifier = "tools.ozone.report.refreshStats"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.report.refreshStats", authority: "tools.ozone.report", name: "refreshStats")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Start date for recomputation, inclusive (YYYY-MM-DD).

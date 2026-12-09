@@ -6,6 +6,7 @@ import Foundation
 /// Sets conversations from a user as read to the latest message, with filters.
 public struct ChatBskyConvoUpdateAllRead {
     public static let typeIdentifier = "chat.bsky.convo.updateAllRead"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.updateAllRead", authority: "chat.bsky.convo", name: "updateAllRead")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let status: String?

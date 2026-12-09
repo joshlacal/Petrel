@@ -6,6 +6,7 @@ import Foundation
 /// Send information about interactions with feed items back to the feed generator that served them.
 public struct AppBskyFeedSendInteractions {
     public static let typeIdentifier = "app.bsky.feed.sendInteractions"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.sendInteractions", authority: "app.bsky.feed", name: "sendInteractions")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let feed: ATProtocolURI?

@@ -6,6 +6,7 @@ import Foundation
 /// Download the zstd dictionary used by the network.bsky.jetstream.subscribeEvents stream's optional compression scheme. The dictionary is requested by its zstd dictionary ID (the same ID embedded in every compressed frame's header); a client that wants compressed frames first fetches the server's current dictionary, then opts in on the websocket with zstdDictionary=<id>. The response is a raw zstd structured dictionary (RFC 8878 section 5), immutable for a given ID and CDN-cacheable. Servers may retire old dictionaries after retraining; a client holding a retired ID re-fetches without an id parameter to obtain the current one.
 public enum NetworkBskyJetstreamGetZstdDictionary {
     public static let typeIdentifier = "network.bsky.jetstream.getZstdDictionary"
+    public static let typeNSID = NSID(_validatedNSID: "network.bsky.jetstream.getZstdDictionary", authority: "network.bsky.jetstream", name: "getZstdDictionary")
 
     public struct Parameters: Parametrizable {
         public let id: Int?
@@ -14,6 +15,12 @@ public enum NetworkBskyJetstreamGetZstdDictionary {
             id: Int? = nil
         ) {
             self.id = id
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(id, name: "id", to: &queryItems)
+            return queryItems
         }
     }
 

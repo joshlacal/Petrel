@@ -5,6 +5,7 @@ import Foundation
 
 public enum ChatBskyAuthFullChatClient {
     public static let typeIdentifier = "chat.bsky.authFullChatClient"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.authFullChatClient", authority: "chat.bsky", name: "authFullChatClient")
 
     /// The permission set this lexicon declares. Request it as an OAuth scope with
     /// `permissionSet.includeScope(audience:)`.

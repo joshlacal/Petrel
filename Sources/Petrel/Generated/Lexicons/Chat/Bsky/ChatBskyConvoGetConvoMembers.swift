@@ -6,6 +6,7 @@ import Foundation
 /// Returns a paginated list of members from a conversation.
 public struct ChatBskyConvoGetConvoMembers {
     public static let typeIdentifier = "chat.bsky.convo.getConvoMembers"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.getConvoMembers", authority: "chat.bsky.convo", name: "getConvoMembers")
 
     public struct Parameters: Parametrizable {
         public let convoId: String
@@ -20,6 +21,15 @@ public struct ChatBskyConvoGetConvoMembers {
             self.convoId = convoId
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(convoId, name: "convoId", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

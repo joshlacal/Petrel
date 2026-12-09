@@ -6,6 +6,7 @@ import Foundation
 /// Creates a mute relationship for the specified account. If a mute already exists for the account, it is updated in place: the stored scope is replaced with the scope in this request. Mutes are private in Bluesky. Requires auth.
 public struct AppBskyGraphMuteActor {
     public static let typeIdentifier = "app.bsky.graph.muteActor"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.muteActor", authority: "app.bsky.graph", name: "muteActor")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let actor: ATIdentifier

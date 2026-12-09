@@ -6,6 +6,7 @@ import Foundation
 /// Locks a group convo so no more content (messages, reactions) can be added to it.
 public struct ChatBskyConvoLockConvo {
     public static let typeIdentifier = "chat.bsky.convo.lockConvo"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.lockConvo", authority: "chat.bsky.convo", name: "lockConvo")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

@@ -6,6 +6,7 @@ import Foundation
 /// Returns a page of conversations (direct or group) for the user.
 public struct ChatBskyConvoListConvos {
     public static let typeIdentifier = "chat.bsky.convo.listConvos"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.listConvos", authority: "chat.bsky.convo", name: "listConvos")
 
     public struct Parameters: Parametrizable {
         public let limit: Int?
@@ -29,6 +30,17 @@ public struct ChatBskyConvoListConvos {
             self.status = status
             self.kind = kind
             self.lockStatus = lockStatus
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(readState, name: "readState", to: &queryItems)
+            QueryParameterEncoder.append(status, name: "status", to: &queryItems)
+            QueryParameterEncoder.append(kind, name: "kind", to: &queryItems)
+            QueryParameterEncoder.append(lockStatus, name: "lockStatus", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -7,6 +7,7 @@ import Petrel
 /// Close eligible reports on a subject matching the given criteria, optionally linking an existing moderation action. Assigned, escalated, and actively assigned reports are excluded unless explicitly targeted by reportId. Reports whose current status does not permit a transition to closed are skipped silently.
 public struct ToolsOzoneReportCloseReports {
     public static let typeIdentifier = "tools.ozone.report.closeReports"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.report.closeReports", authority: "tools.ozone.report", name: "closeReports")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Subject DID (account-level reports) or AT-URI (record-level reports) whose reports should be closed.

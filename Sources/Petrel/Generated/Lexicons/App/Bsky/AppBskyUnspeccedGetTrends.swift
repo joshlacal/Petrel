@@ -6,6 +6,7 @@ import Foundation
 /// Get the current trends on the network
 public struct AppBskyUnspeccedGetTrends {
     public static let typeIdentifier = "app.bsky.unspecced.getTrends"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getTrends", authority: "app.bsky.unspecced", name: "getTrends")
 
     public struct Parameters: Parametrizable {
         public let limit: Int?
@@ -14,6 +15,12 @@ public struct AppBskyUnspeccedGetTrends {
             limit: Int? = 10
         ) {
             self.limit = limit
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            return queryItems
         }
     }
 

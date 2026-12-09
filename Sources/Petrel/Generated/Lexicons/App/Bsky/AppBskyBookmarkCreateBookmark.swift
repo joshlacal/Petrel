@@ -6,6 +6,7 @@ import Foundation
 /// Creates a private bookmark for the specified record. Currently, only `app.bsky.feed.post` records are supported. Requires authentication.
 public struct AppBskyBookmarkCreateBookmark {
     public static let typeIdentifier = "app.bsky.bookmark.createBookmark"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.bookmark.createBookmark", authority: "app.bsky.bookmark", name: "createBookmark")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let uri: ATProtocolURI

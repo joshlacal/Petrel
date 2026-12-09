@@ -6,6 +6,7 @@ import Petrel
 
 public struct ToolsOzoneQueueDefs {
     public static let typeIdentifier = "tools.ozone.queue.defs"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.queue.defs", authority: "tools.ozone.queue", name: "defs")
 
     public struct QueueView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.queue.defs#queueView"

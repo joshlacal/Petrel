@@ -6,6 +6,7 @@ import Foundation
 /// Returns the current state of the age assurance process for an account. This is used to check if the user has completed age assurance or if further action is required.
 public enum AppBskyUnspeccedGetAgeAssuranceState {
     public static let typeIdentifier = "app.bsky.unspecced.getAgeAssuranceState"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getAgeAssuranceState", authority: "app.bsky.unspecced", name: "getAgeAssuranceState")
 
     public typealias Output = AppBskyUnspeccedDefs.AgeAssuranceState
 }

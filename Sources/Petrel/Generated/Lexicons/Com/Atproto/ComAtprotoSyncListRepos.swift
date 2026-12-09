@@ -6,6 +6,7 @@ import Foundation
 /// Enumerates all the DID, rev, and commit CID for all repos hosted by this service. Does not require auth; implemented by PDS and Relay.
 public struct ComAtprotoSyncListRepos {
     public static let typeIdentifier = "com.atproto.sync.listRepos"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.sync.listRepos", authority: "com.atproto.sync", name: "listRepos")
 
     public struct Repo: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.sync.listRepos#repo"
@@ -397,6 +398,13 @@ public struct ComAtprotoSyncListRepos {
         ) {
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -7,6 +7,7 @@ import Petrel
 /// Get reporter stats for a list of users.
 public struct ToolsOzoneModerationGetReporterStats {
     public static let typeIdentifier = "tools.ozone.moderation.getReporterStats"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.moderation.getReporterStats", authority: "tools.ozone.moderation", name: "getReporterStats")
 
     public struct Parameters: Parametrizable {
         public let dids: [DID]
@@ -15,6 +16,13 @@ public struct ToolsOzoneModerationGetReporterStats {
             dids: [DID]
         ) {
             self.dids = dids
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(dids, name: "dids", to: &queryItems)
+            return queryItems
         }
     }
 

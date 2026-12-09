@@ -6,6 +6,7 @@ import Foundation
 /// A published entry in a space's member list, keyed by the member's DID. Only authoritative in the space authority's repo.
 public struct ComAtprotoMemberspaceMember: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "com.atproto.memberspace.member"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.memberspace.member", authority: "com.atproto.memberspace", name: "member")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "any")

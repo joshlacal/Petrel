@@ -6,6 +6,7 @@ import Foundation
 /// Remove members from a space in a single commit. DIDs that are not members are ignored. Requires auth as the space authority, implemented by PDS.
 public struct ComAtprotoMemberspaceRemoveMembers {
     public static let typeIdentifier = "com.atproto.memberspace.removeMembers"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.memberspace.removeMembers", authority: "com.atproto.memberspace", name: "removeMembers")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let space: SpaceRef

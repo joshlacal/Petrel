@@ -6,6 +6,7 @@ import Foundation
 /// Record declaring a 'block' relationship against another account. NOTE: blocks are public in Bluesky; see blog posts for details.
 public struct AppBskyGraphBlock: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.graph.block"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.block", authority: "app.bsky.graph", name: "block")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

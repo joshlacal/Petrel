@@ -759,7 +759,7 @@ public struct LanguageCodeContainer: Codable, ATProtocolCodable, Hashable, Senda
 }
 
 extension LanguageCodeContainer: QueryParameterConvertible {
-    func asQueryItem(name: String) -> URLQueryItem? {
+    public func asQueryItem(name: String) -> URLQueryItem? {
         URLQueryItem(name: name, value: languageTag)
     }
 }

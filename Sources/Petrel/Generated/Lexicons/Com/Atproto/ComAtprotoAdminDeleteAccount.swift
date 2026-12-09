@@ -6,6 +6,7 @@ import Foundation
 /// Delete a user account as an administrator.
 public struct ComAtprotoAdminDeleteAccount {
     public static let typeIdentifier = "com.atproto.admin.deleteAccount"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.admin.deleteAccount", authority: "com.atproto.admin", name: "deleteAccount")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let did: DID

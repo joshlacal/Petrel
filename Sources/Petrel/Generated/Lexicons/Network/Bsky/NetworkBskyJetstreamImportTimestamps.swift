@@ -6,6 +6,7 @@ import Foundation
 /// Submit a timestamp-import job. The referenced CSV is staged server-local out-of-band and named by a path confined to the server's configured import directory (paths escaping it via .. or a symlink are rejected). The job runs asynchronously and shares the segment-rewrite lock with delete-compaction, so only one import runs at a time; a concurrent submit is rejected. Bearer-token gated: without a configured token the endpoint always returns 401.
 public struct NetworkBskyJetstreamImportTimestamps {
     public static let typeIdentifier = "network.bsky.jetstream.importTimestamps"
+    public static let typeNSID = NSID(_validatedNSID: "network.bsky.jetstream.importTimestamps", authority: "network.bsky.jetstream", name: "importTimestamps")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Server-local path to the plain (uncompressed) import CSV, resolved within the configured import directory. May be relative to that directory or an absolute path inside it.

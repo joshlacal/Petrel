@@ -6,6 +6,7 @@ import Foundation
 /// Get detailed profile view of an actor. Does not require auth, but contains relevant metadata with auth.
 public enum AppBskyActorGetProfile {
     public static let typeIdentifier = "app.bsky.actor.getProfile"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.actor.getProfile", authority: "app.bsky.actor", name: "getProfile")
 
     public struct Parameters: Parametrizable {
         public let actor: ATIdentifier
@@ -14,6 +15,13 @@ public enum AppBskyActorGetProfile {
             actor: ATIdentifier
         ) {
             self.actor = actor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(actor, name: "actor", to: &queryItems)
+            return queryItems
         }
     }
 

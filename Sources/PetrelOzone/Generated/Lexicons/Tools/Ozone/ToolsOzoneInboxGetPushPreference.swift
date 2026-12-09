@@ -6,6 +6,7 @@ import Petrel
 
 public struct ToolsOzoneInboxGetPushPreference {
     public static let typeIdentifier = "tools.ozone.inbox.getPushPreference"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.inbox.getPushPreference", authority: "tools.ozone.inbox", name: "getPushPreference")
 
     public struct Parameters: Parametrizable {
         public let recipientDid: DID
@@ -17,6 +18,14 @@ public struct ToolsOzoneInboxGetPushPreference {
         ) {
             self.recipientDid = recipientDid
             self.category = category
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(2)
+            QueryParameterEncoder.append(recipientDid, name: "recipientDid", to: &queryItems)
+            QueryParameterEncoder.append(category, name: "category", to: &queryItems)
+            return queryItems
         }
     }
 
@@ -152,7 +161,7 @@ public struct ToolsOzoneInboxGetPushPreference {
     /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
     /// before this build knows it: such a value decodes as `.unknown` and is written back
     /// unchanged, instead of failing the object that holds it.
-    public enum ParametersCategory: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    public enum ParametersCategory: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, QueryParameterConvertible, Sendable {
         case value_reports
         case value_account
         case value_labels

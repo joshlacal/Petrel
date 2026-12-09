@@ -6,6 +6,7 @@ import Petrel
 
 public enum ComExampleAuthBasic {
     public static let typeIdentifier = "com.example.authBasic"
+    public static let typeNSID = NSID(_validatedNSID: "com.example.authBasic", authority: "com.example", name: "authBasic")
 
     /// The permission set this lexicon declares. Request it as an OAuth scope with
     /// `permissionSet.includeScope(audience:)`.

@@ -6,6 +6,7 @@ import Foundation
 /// Get information about a feed generator. Implemented by AppView.
 public struct AppBskyFeedGetFeedGenerator {
     public static let typeIdentifier = "app.bsky.feed.getFeedGenerator"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.getFeedGenerator", authority: "app.bsky.feed", name: "getFeedGenerator")
 
     public struct Parameters: Parametrizable {
         public let feed: ATProtocolURI
@@ -14,6 +15,13 @@ public struct AppBskyFeedGetFeedGenerator {
             feed: ATProtocolURI
         ) {
             self.feed = feed
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(feed, name: "feed", to: &queryItems)
+            return queryItems
         }
     }
 

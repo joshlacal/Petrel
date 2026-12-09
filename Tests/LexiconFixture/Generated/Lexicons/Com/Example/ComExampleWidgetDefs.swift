@@ -6,6 +6,7 @@ import Petrel
 
 public struct ComExampleWidgetDefs {
     public static let typeIdentifier = "com.example.widget.defs"
+    public static let typeNSID = NSID(_validatedNSID: "com.example.widget.defs", authority: "com.example.widget", name: "defs")
 
     /// An object that uses every field type a third-party Lexicon may.
     public struct Gadget: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
@@ -2657,7 +2658,7 @@ public struct ComExampleWidgetDefs {
     /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
     /// before this build knows it: such a value decodes as `.unknown` and is written back
     /// unchanged, instead of failing the object that holds it.
-    public enum DefsGrade: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    public enum DefsGrade: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, QueryParameterConvertible, Sendable {
         case value_a
         case value_b
         case value_c

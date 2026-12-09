@@ -7,6 +7,7 @@ import Petrel
 /// Get additional details for a stat group. Omit all group selectors for aggregate details.
 public struct ToolsOzoneReportGetStatGroupDetails {
     public static let typeIdentifier = "tools.ozone.report.getStatGroupDetails"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.report.getStatGroupDetails", authority: "tools.ozone.report", name: "getStatGroupDetails")
 
     public struct ReportTypeStats: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.report.getStatGroupDetails#reportTypeStats"
@@ -495,6 +496,16 @@ public struct ToolsOzoneReportGetStatGroupDetails {
             self.reportTypes = reportTypes
             self.startDate = startDate
             self.endDate = endDate
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(queueId, name: "queueId", to: &queryItems)
+            QueryParameterEncoder.append(moderatorDid, name: "moderatorDid", to: &queryItems)
+            QueryParameterEncoder.append(reportTypes, name: "reportTypes", to: &queryItems)
+            QueryParameterEncoder.append(startDate, name: "startDate", to: &queryItems)
+            QueryParameterEncoder.append(endDate, name: "endDate", to: &queryItems)
+            return queryItems
         }
     }
 

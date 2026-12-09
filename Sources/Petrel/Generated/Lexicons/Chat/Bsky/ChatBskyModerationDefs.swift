@@ -5,6 +5,7 @@ import Foundation
 
 public struct ChatBskyModerationDefs {
     public static let typeIdentifier = "chat.bsky.moderation.defs"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.moderation.defs", authority: "chat.bsky.moderation", name: "defs")
 
     /// A view of a conversation for moderation purposes. Unlike chat.bsky.convo.defs#convoView, it does not include viewer-specific data (such as muted, unreadCount, status, lastMessage, lastReaction), since the requester is a moderator and not a member of the conversation. The member list is not included; use chat.bsky.moderation.getConvoMembers to list members.
     public struct ConvoView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

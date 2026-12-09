@@ -6,6 +6,7 @@ import Foundation
 /// Resolves an atproto handle (hostname) to a DID. Does not necessarily bi-directionally verify against the the DID document.
 public struct ComAtprotoIdentityResolveHandle {
     public static let typeIdentifier = "com.atproto.identity.resolveHandle"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.identity.resolveHandle", authority: "com.atproto.identity", name: "resolveHandle")
 
     public struct Parameters: Parametrizable {
         public let handle: Handle
@@ -14,6 +15,13 @@ public struct ComAtprotoIdentityResolveHandle {
             handle: Handle
         ) {
             self.handle = handle
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(handle, name: "handle", to: &queryItems)
+            return queryItems
         }
     }
 

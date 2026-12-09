@@ -6,6 +6,7 @@ import Petrel
 
 public struct ToolsOzoneSafelinkDefs {
     public static let typeIdentifier = "tools.ozone.safelink.defs"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.safelink.defs", authority: "tools.ozone.safelink", name: "defs")
 
     /// An event for URL safety decisions
     public struct Event: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

@@ -6,6 +6,7 @@ import Foundation
 /// Get the current commit CID & revision of the specified repo. Does not require auth.
 public struct ComAtprotoSyncGetLatestCommit {
     public static let typeIdentifier = "com.atproto.sync.getLatestCommit"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.sync.getLatestCommit", authority: "com.atproto.sync", name: "getLatestCommit")
 
     public struct Parameters: Parametrizable {
         public let did: DID
@@ -14,6 +15,13 @@ public struct ComAtprotoSyncGetLatestCommit {
             did: DID
         ) {
             self.did = did
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            return queryItems
         }
     }
 

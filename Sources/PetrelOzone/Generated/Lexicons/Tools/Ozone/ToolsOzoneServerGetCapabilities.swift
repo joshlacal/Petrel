@@ -6,6 +6,7 @@ import Petrel
 
 public struct ToolsOzoneServerGetCapabilities {
     public static let typeIdentifier = "tools.ozone.server.getCapabilities"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.server.getCapabilities", authority: "tools.ozone.server", name: "getCapabilities")
 
     public struct NotificationConfig: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.server.getCapabilities#notificationConfig"

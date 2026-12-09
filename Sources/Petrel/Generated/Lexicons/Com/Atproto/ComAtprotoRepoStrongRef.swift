@@ -6,6 +6,7 @@ import Foundation
 /// A URI with a content-hash fingerprint.
 public struct ComAtprotoRepoStrongRef: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "com.atproto.repo.strongRef"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.repo.strongRef", authority: "com.atproto.repo", name: "strongRef")
 
     public let uri: ATProtocolURI
     public let cid: CIDString

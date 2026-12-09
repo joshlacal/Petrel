@@ -6,6 +6,7 @@ import Foundation
 /// Apply a batch transaction of repository creates, updates, and deletes. Requires auth, implemented by PDS.
 public struct ComAtprotoRepoApplyWrites {
     public static let typeIdentifier = "com.atproto.repo.applyWrites"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.repo.applyWrites", authority: "com.atproto.repo", name: "applyWrites")
 
     /// Operation which creates a new record.
     public struct Create: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

@@ -7,6 +7,7 @@ import Petrel
 /// demonstrates lexicon features for the record type a record type with many field
 public struct ExampleLexiconRecord: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "example.lexicon.record"
+    public static let typeNSID = NSID(_validatedNSID: "example.lexicon.record", authority: "example.lexicon", name: "record")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "literal:demo")
@@ -2979,7 +2980,7 @@ public struct ExampleLexiconRecord: ATProtocolCodable, ATProtocolValue, _Lexicon
     /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
     /// before this build knows it: such a value decodes as `.unknown` and is written back
     /// unchanged, instead of failing the object that holds it.
-    public enum ExampleLexiconRecordEnumString: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    public enum ExampleLexiconRecordEnumString: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, QueryParameterConvertible, Sendable {
         case value_fish
         case value_tree
         case value_rock

@@ -6,6 +6,7 @@ import Foundation
 /// Enumerates which accounts the requesting account is currently blocking. Requires auth.
 public struct AppBskyGraphGetBlocks {
     public static let typeIdentifier = "app.bsky.graph.getBlocks"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.getBlocks", authority: "app.bsky.graph", name: "getBlocks")
 
     public struct Parameters: Parametrizable {
         public let limit: Int?
@@ -17,6 +18,13 @@ public struct AppBskyGraphGetBlocks {
         ) {
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

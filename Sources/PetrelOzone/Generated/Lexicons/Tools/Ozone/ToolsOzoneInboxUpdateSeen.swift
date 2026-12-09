@@ -6,6 +6,7 @@ import Petrel
 
 public struct ToolsOzoneInboxUpdateSeen {
     public static let typeIdentifier = "tools.ozone.inbox.updateSeen"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.inbox.updateSeen", authority: "tools.ozone.inbox", name: "updateSeen")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let sections: [String]

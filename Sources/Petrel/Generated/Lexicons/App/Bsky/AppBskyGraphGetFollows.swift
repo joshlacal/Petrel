@@ -6,6 +6,7 @@ import Foundation
 /// Enumerates accounts which a specified account (actor) follows.
 public struct AppBskyGraphGetFollows {
     public static let typeIdentifier = "app.bsky.graph.getFollows"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.getFollows", authority: "app.bsky.graph", name: "getFollows")
 
     public struct Parameters: Parametrizable {
         public let actor: ATIdentifier
@@ -23,6 +24,16 @@ public struct AppBskyGraphGetFollows {
             self.limit = limit
             self.cursor = cursor
             self.sort = sort
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(actor, name: "actor", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(sort, name: "sort", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -23,40 +23,27 @@ public extension ATProtocolValue {
     static var typeIdentifier: String {
         ""
     }
-}
 
-extension CIDCodec: ATProtocolValue {
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let other = other as? CIDCodec else { return false }
+    func isEqual(to other: any ATProtocolValue) -> Bool {
+        guard let other = other as? Self else { return false }
         return self == other
     }
 }
 
-extension Multihash: ATProtocolValue {
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let other = other as? Multihash else { return false }
-        return algorithm == other.algorithm && length == other.length && digest == other.digest
-    }
-}
+extension CIDCodec: ATProtocolValue {}
 
-extension ATProtoLink: ATProtocolValue {
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let otherLink = other as? ATProtoLink else { return false }
-        return cid == otherLink.cid
-    }
+extension Multihash: ATProtocolValue {}
 
-    public func isEqual(to other: any ATProtocolCodable) -> Bool {
+extension ATProtoLink: ATProtocolValue {}
+
+public extension ATProtoLink {
+    func isEqual(to other: any ATProtocolCodable) -> Bool {
         guard let otherLink = other as? ATProtoLink else { return false }
         return cid == otherLink.cid
     }
 }
 
-extension CID: ATProtocolValue {
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let other = other as? CID else { return false }
-        return self == other
-    }
-}
+extension CID: ATProtocolValue {}
 
 /// A string failed validation as an AT Protocol identifier or string format.
 ///
@@ -1033,20 +1020,12 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
         hasher.combine(originalString)
     }
 
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let otherURI = other as? ATProtocolURI else {
-            return false
-        }
-
-        return originalString == otherURI.originalString
-    }
-
     public func encode(to encoder: Encoder) throws {
         var container = encoder.singleValueContainer()
         try container.encode(uriString())
     }
 
-    func asQueryItem(name: String) -> URLQueryItem? {
+    public func asQueryItem(name: String) -> URLQueryItem? {
         // Request parameters take the current space URI form only, so a value
         // decoded from the spaces alpha form is sent as `at:space/…`.
         // NOTE: Open question: drop this rewrite together with fromLegacySpaceURI(_:) once the
@@ -1174,15 +1153,6 @@ public struct SpaceRef: ATProtocolValue, CustomStringConvertible, QueryParameter
         return try ATProtocolURI(
             uriString: "\(uriString())/\(authorDID)/\(collection)/\(recordKey)"
         )
-    }
-
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let otherRef = other as? SpaceRef else {
-            return false
-        }
-
-        return spaceDID == otherRef.spaceDID && spaceType == otherRef.spaceType
-            && skey == otherRef.skey
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -2045,14 +2015,6 @@ public struct DID: ATProtocolValue, CustomStringConvertible, QueryParameterConve
         return originalString
     }
 
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let otherDID = other as? DID else {
-            return false
-        }
-
-        return originalString == otherDID.originalString
-    }
-
     public func encode(to encoder: Encoder) throws {
         var container = encoder.singleValueContainer()
         try container.encode(didString())
@@ -2240,14 +2202,6 @@ public struct Handle: ATProtocolValue, CustomStringConvertible, QueryParameterCo
         lhs.value == rhs.value
     }
 
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let otherHandle = other as? Handle else {
-            return false
-        }
-
-        return value == otherHandle.value
-    }
-
     public func encode(to encoder: Encoder) throws {
         var container = encoder.singleValueContainer()
         try container.encode(wireValue)
@@ -2279,7 +2233,7 @@ public struct Handle: ATProtocolValue, CustomStringConvertible, QueryParameterCo
 /// let other = try ATIdentifier(string: "did:web:example.com")  // .did
 /// ```
 public enum ATIdentifier: ATProtocolValue, CustomStringConvertible, QueryParameterConvertible {
-    func asQueryItem(name: String) -> URLQueryItem? {
+    public func asQueryItem(name: String) -> URLQueryItem? {
         return URLQueryItem(name: name, value: stringValue())
     }
 
@@ -2335,21 +2289,6 @@ public enum ATIdentifier: ATProtocolValue, CustomStringConvertible, QueryParamet
     public func encode(to encoder: Encoder) throws {
         var container = encoder.singleValueContainer()
         try container.encode(wireValue)
-    }
-
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let otherIdentifier = other as? ATIdentifier else {
-            return false
-        }
-
-        switch (self, otherIdentifier) {
-        case let (.did(did1), .did(did2)):
-            return did1 == did2
-        case let (.handle(handle1), .handle(handle2)):
-            return handle1 == handle2
-        default:
-            return false
-        }
     }
 
     /// Add support for DAG-CBOR encoding
@@ -2414,6 +2353,16 @@ public struct NSID: ATProtocolValue, CustomStringConvertible, QueryParameterConv
 
     @usableFromInline
     internal init(validated originalString: String, authority: String, name: String) {
+        self.originalString = originalString
+        self.authority = authority
+        self.name = name
+    }
+
+    /// Pre-validated initializer for generated lexicon `typeNSID` constants (including overlay modules).
+    /// Callers must pass a syntactically valid NSID matching `"\(authority).\(name)"`.
+    public init(_validatedNSID originalString: String, authority: String, name: String) {
+        assert(Self.isValidNSID(originalString), "Invalid pre-validated NSID: \(originalString)")
+        assert(originalString == "\(authority).\(name)", "NSID parts mismatch: \(originalString)")
         self.originalString = originalString
         self.authority = authority
         self.name = name
@@ -2502,6 +2451,10 @@ public struct NSID: ATProtocolValue, CustomStringConvertible, QueryParameterConv
 public struct RecordKey: ATProtocolValue, CustomStringConvertible, QueryParameterConvertible {
     public let value: String
 
+    /// The conventional singleton record key `"self"`, used by collections with
+    /// `"key": "literal:self"` such as `app.bsky.actor.profile`.
+    public static let selfKey = RecordKey(validatedKey: "self")
+
     public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         let keyString = try container.decode(String.self)
@@ -2530,14 +2483,6 @@ public struct RecordKey: ATProtocolValue, CustomStringConvertible, QueryParamete
 
     public var description: String {
         return value
-    }
-
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let otherKey = other as? RecordKey else {
-            return false
-        }
-
-        return value == otherKey.value
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -2657,14 +2602,6 @@ public struct TID: ATProtocolValue, CustomStringConvertible, QueryParameterConve
 
     public func toString() -> String {
         return originalString
-    }
-
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let otherTID = other as? TID else {
-            return false
-        }
-
-        return value == otherTID.value
     }
 
     public func encode(to encoder: Encoder) throws {

@@ -6,6 +6,7 @@ import Foundation
 /// Metadata tag on an atproto resource (eg, repo or record), published as a record in the labeler's repository. Currently ONLY intended to be used in atproto space repos, not the public broadcast repository. For public data, continue to use signed label objects. This guidance may be updated in the future.
 public struct ComAtprotoLabelRecord: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "com.atproto.label.record"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.label.record", authority: "com.atproto.label", name: "record")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

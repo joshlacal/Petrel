@@ -6,6 +6,7 @@ import Foundation
 /// Get a list of suggested feeds
 public struct AppBskyUnspeccedGetSuggestedFeeds {
     public static let typeIdentifier = "app.bsky.unspecced.getSuggestedFeeds"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getSuggestedFeeds", authority: "app.bsky.unspecced", name: "getSuggestedFeeds")
 
     public struct Parameters: Parametrizable {
         public let limit: Int?
@@ -14,6 +15,12 @@ public struct AppBskyUnspeccedGetSuggestedFeeds {
             limit: Int? = 10
         ) {
             self.limit = limit
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            return queryItems
         }
     }
 

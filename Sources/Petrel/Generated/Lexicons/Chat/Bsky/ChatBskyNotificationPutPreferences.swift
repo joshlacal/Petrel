@@ -6,6 +6,7 @@ import Foundation
 /// Set the requesting account's chat notification preferences. Only the provided preferences are updated; omitted preferences are left unchanged.
 public struct ChatBskyNotificationPutPreferences {
     public static let typeIdentifier = "chat.bsky.notification.putPreferences"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.notification.putPreferences", authority: "chat.bsky.notification", name: "putPreferences")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let chat: ChatBskyNotificationDefs.ChatPreference?

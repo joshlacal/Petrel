@@ -5,6 +5,7 @@ import Foundation
 
 public struct AppBskyContactDefs {
     public static let typeIdentifier = "app.bsky.contact.defs"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.contact.defs", authority: "app.bsky.contact", name: "defs")
 
     /// Associates a profile with the positional index of the contact import input in the call to `app.bsky.contact.importContacts`, so clients can know which phone caused a particular match.
     public struct MatchAndContactIndex: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

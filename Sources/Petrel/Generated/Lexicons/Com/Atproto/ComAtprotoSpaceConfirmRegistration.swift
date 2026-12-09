@@ -6,6 +6,7 @@ import Foundation
 /// Confirm a new notification registration. Called by the space host on an endpoint passed to authorizeSpaceSync, before registering it. The syncing service checks that it issued the token for the space, and echoes back the challenge.
 public struct ComAtprotoSpaceConfirmRegistration {
     public static let typeIdentifier = "com.atproto.space.confirmRegistration"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.confirmRegistration", authority: "com.atproto.space", name: "confirmRegistration")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let space: SpaceRef

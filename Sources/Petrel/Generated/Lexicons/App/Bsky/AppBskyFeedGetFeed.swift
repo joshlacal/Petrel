@@ -6,6 +6,7 @@ import Foundation
 /// Get a hydrated feed from an actor's selected feed generator. Implemented by App View.
 public struct AppBskyFeedGetFeed {
     public static let typeIdentifier = "app.bsky.feed.getFeed"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.getFeed", authority: "app.bsky.feed", name: "getFeed")
 
     public struct Parameters: Parametrizable {
         public let feed: ATProtocolURI
@@ -20,6 +21,15 @@ public struct AppBskyFeedGetFeed {
             self.feed = feed
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(feed, name: "feed", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

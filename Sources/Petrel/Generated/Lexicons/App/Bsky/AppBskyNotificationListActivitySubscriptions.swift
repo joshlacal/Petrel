@@ -6,6 +6,7 @@ import Foundation
 /// Enumerate all accounts to which the requesting account is subscribed to receive notifications for. Requires auth.
 public struct AppBskyNotificationListActivitySubscriptions {
     public static let typeIdentifier = "app.bsky.notification.listActivitySubscriptions"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.notification.listActivitySubscriptions", authority: "app.bsky.notification", name: "listActivitySubscriptions")
 
     public struct Parameters: Parametrizable {
         public let limit: Int?
@@ -17,6 +18,13 @@ public struct AppBskyNotificationListActivitySubscriptions {
         ) {
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

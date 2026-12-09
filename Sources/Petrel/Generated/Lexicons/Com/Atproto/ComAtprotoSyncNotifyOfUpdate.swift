@@ -6,6 +6,7 @@ import Foundation
 /// Notify a crawling service of a recent update, and that crawling should resume. Intended use is after a gap between repo stream events caused the crawling service to disconnect. Does not require auth; implemented by Relay. DEPRECATED: just use com.atproto.sync.requestCrawl
 public struct ComAtprotoSyncNotifyOfUpdate {
     public static let typeIdentifier = "com.atproto.sync.notifyOfUpdate"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.sync.notifyOfUpdate", authority: "com.atproto.sync", name: "notifyOfUpdate")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Hostname of the current service (usually a PDS) that is notifying of update.

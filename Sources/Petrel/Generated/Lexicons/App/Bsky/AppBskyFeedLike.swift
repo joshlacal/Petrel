@@ -6,6 +6,7 @@ import Foundation
 /// Record declaring a 'like' of a piece of subject content.
 public struct AppBskyFeedLike: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.feed.like"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.like", authority: "app.bsky.feed", name: "like")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

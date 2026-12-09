@@ -6,6 +6,7 @@ import Foundation
 /// Updates the current account's handle. Verifies handle validity, and updates did:plc document if necessary. Implemented by PDS, and requires auth.
 public struct ComAtprotoIdentityUpdateHandle {
     public static let typeIdentifier = "com.atproto.identity.updateHandle"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.identity.updateHandle", authority: "com.atproto.identity", name: "updateHandle")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The new handle.

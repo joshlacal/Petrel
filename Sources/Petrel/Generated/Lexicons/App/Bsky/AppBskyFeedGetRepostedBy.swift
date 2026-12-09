@@ -6,6 +6,7 @@ import Foundation
 /// Get a list of reposts for a given post.
 public struct AppBskyFeedGetRepostedBy {
     public static let typeIdentifier = "app.bsky.feed.getRepostedBy"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.getRepostedBy", authority: "app.bsky.feed", name: "getRepostedBy")
 
     public struct Parameters: Parametrizable {
         public let uri: ATProtocolURI
@@ -23,6 +24,16 @@ public struct AppBskyFeedGetRepostedBy {
             self.cid = cid
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(uri, name: "uri", to: &queryItems)
+            QueryParameterEncoder.append(cid, name: "cid", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

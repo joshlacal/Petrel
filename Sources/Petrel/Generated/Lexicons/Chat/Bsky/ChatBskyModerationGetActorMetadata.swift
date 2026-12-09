@@ -5,6 +5,7 @@ import Foundation
 
 public struct ChatBskyModerationGetActorMetadata {
     public static let typeIdentifier = "chat.bsky.moderation.getActorMetadata"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.moderation.getActorMetadata", authority: "chat.bsky.moderation", name: "getActorMetadata")
 
     public struct Metadata: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "chat.bsky.moderation.getActorMetadata#metadata"
@@ -327,6 +328,13 @@ public struct ChatBskyModerationGetActorMetadata {
             actor: DID
         ) {
             self.actor = actor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(actor, name: "actor", to: &queryItems)
+            return queryItems
         }
     }
 

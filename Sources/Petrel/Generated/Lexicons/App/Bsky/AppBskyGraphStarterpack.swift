@@ -6,6 +6,7 @@ import Foundation
 /// Record defining a starter pack of actors and feeds for new users.
 public struct AppBskyGraphStarterpack: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.graph.starterpack"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.starterpack", authority: "app.bsky.graph", name: "starterpack")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

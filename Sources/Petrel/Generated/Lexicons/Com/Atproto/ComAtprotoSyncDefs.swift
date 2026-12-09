@@ -5,6 +5,7 @@ import Foundation
 
 public enum ComAtprotoSyncDefs {
     public static let typeIdentifier = "com.atproto.sync.defs"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.sync.defs", authority: "com.atproto.sync", name: "defs")
 
     public struct HostStatus: Codable, ATProtocolCodable, ATProtocolValue {
         public let rawValue: String

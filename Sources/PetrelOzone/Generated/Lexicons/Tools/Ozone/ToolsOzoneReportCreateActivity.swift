@@ -7,6 +7,7 @@ import Petrel
 /// Register an activity on a report. For state-change activity types, validates the transition and updates report.status atomically.
 public struct ToolsOzoneReportCreateActivity {
     public static let typeIdentifier = "tools.ozone.report.createActivity"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.report.createActivity", authority: "tools.ozone.report", name: "createActivity")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// ID of the report to record activity on. Exactly one of reportId or eventId must be provided.

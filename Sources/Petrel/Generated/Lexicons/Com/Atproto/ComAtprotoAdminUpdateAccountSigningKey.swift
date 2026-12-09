@@ -6,6 +6,7 @@ import Foundation
 /// Administrative action to update an account's signing key in their Did document.
 public struct ComAtprotoAdminUpdateAccountSigningKey {
     public static let typeIdentifier = "com.atproto.admin.updateAccountSigningKey"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.admin.updateAccountSigningKey", authority: "com.atproto.admin", name: "updateAccountSigningKey")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let did: DID

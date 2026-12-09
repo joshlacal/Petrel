@@ -6,6 +6,7 @@ import Foundation
 /// A set of images embedded in a Bluesky record (eg, a post).
 public struct AppBskyEmbedImages: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.embed.images"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.embed.images", authority: "app.bsky.embed", name: "images")
 
     public let images: [Image]
     /// Wire fields this Lexicon revision does not declare. They are kept on decode and

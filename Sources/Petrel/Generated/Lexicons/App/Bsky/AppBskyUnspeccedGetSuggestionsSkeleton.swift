@@ -6,6 +6,7 @@ import Foundation
 /// Get a skeleton of suggested actors. Intended to be called and then hydrated through app.bsky.actor.getSuggestions
 public struct AppBskyUnspeccedGetSuggestionsSkeleton {
     public static let typeIdentifier = "app.bsky.unspecced.getSuggestionsSkeleton"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getSuggestionsSkeleton", authority: "app.bsky.unspecced", name: "getSuggestionsSkeleton")
 
     public struct Parameters: Parametrizable {
         public let viewer: DID?
@@ -23,6 +24,15 @@ public struct AppBskyUnspeccedGetSuggestionsSkeleton {
             self.limit = limit
             self.cursor = cursor
             self.relativeToDid = relativeToDid
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(viewer, name: "viewer", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(relativeToDid, name: "relativeToDid", to: &queryItems)
+            return queryItems
         }
     }
 

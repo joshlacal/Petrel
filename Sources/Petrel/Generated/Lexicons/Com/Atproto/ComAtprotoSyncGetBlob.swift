@@ -6,6 +6,7 @@ import Foundation
 /// Get a blob associated with a given account. Returns the full blob as originally uploaded. Does not require auth; implemented by PDS.
 public enum ComAtprotoSyncGetBlob {
     public static let typeIdentifier = "com.atproto.sync.getBlob"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.sync.getBlob", authority: "com.atproto.sync", name: "getBlob")
 
     public struct Parameters: Parametrizable {
         public let did: DID
@@ -17,6 +18,14 @@ public enum ComAtprotoSyncGetBlob {
         ) {
             self.did = did
             self.cid = cid
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(2)
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            QueryParameterEncoder.append(cid, name: "cid", to: &queryItems)
+            return queryItems
         }
     }
 

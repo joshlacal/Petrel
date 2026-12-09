@@ -7,6 +7,7 @@ import Petrel
 /// Get a moderation report submitted by the authenticated account to this moderation service.
 public struct ToolsOzoneInboxGetReport {
     public static let typeIdentifier = "tools.ozone.inbox.getReport"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.inbox.getReport", authority: "tools.ozone.inbox", name: "getReport")
 
     public struct ReportView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "tools.ozone.inbox.getReport#reportView"
@@ -1490,6 +1491,14 @@ public struct ToolsOzoneInboxGetReport {
         ) {
             self.did = did
             self.id = id
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            QueryParameterEncoder.append(id, name: "id", to: &queryItems)
+            return queryItems
         }
     }
 

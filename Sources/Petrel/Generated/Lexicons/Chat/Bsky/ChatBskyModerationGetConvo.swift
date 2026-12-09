@@ -6,6 +6,7 @@ import Foundation
 /// Gets an existing conversation by its ID, for moderation purposes. Does not require the requester to be a member of the conversation.
 public struct ChatBskyModerationGetConvo {
     public static let typeIdentifier = "chat.bsky.moderation.getConvo"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.moderation.getConvo", authority: "chat.bsky.moderation", name: "getConvo")
 
     public struct Parameters: Parametrizable {
         public let convoId: String
@@ -14,6 +15,13 @@ public struct ChatBskyModerationGetConvo {
             convoId: String
         ) {
             self.convoId = convoId
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(convoId, name: "convoId", to: &queryItems)
+            return queryItems
         }
     }
 

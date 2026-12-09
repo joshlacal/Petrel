@@ -6,6 +6,7 @@ import Foundation
 /// Upload one part. Parts are idempotent and may be retried or re-sent while the session is created. Each expected length is derived from the upload size and part size, and Content-Length must match exactly. ETags are never exposed to clients.
 public struct AppBskyVideoUploadPart {
     public static let typeIdentifier = "app.bsky.video.uploadPart"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.video.uploadPart", authority: "app.bsky.video", name: "uploadPart")
 
     public struct Parameters: Parametrizable {
         public let jobId: String
@@ -17,6 +18,14 @@ public struct AppBskyVideoUploadPart {
         ) {
             self.jobId = jobId
             self.partNumber = partNumber
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(2)
+            QueryParameterEncoder.append(jobId, name: "jobId", to: &queryItems)
+            QueryParameterEncoder.append(partNumber, name: "partNumber", to: &queryItems)
+            return queryItems
         }
     }
 

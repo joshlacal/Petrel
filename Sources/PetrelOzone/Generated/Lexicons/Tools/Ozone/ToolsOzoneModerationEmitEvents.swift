@@ -7,6 +7,7 @@ import Petrel
 /// Take a moderation action on multiple subjects at once. Each subject is processed independently; failures are listed in failedEvents. Only the listed event types are supported.
 public struct ToolsOzoneModerationEmitEvents {
     public static let typeIdentifier = "tools.ozone.moderation.emitEvents"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.moderation.emitEvents", authority: "tools.ozone.moderation", name: "emitEvents")
 
     /// A subject with optional blob CIDs, external event ID, and report-level targeting. Report targeting applies only to this entry.
     public struct SubjectEntry: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

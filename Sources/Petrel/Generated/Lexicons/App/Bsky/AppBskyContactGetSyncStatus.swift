@@ -6,9 +6,14 @@ import Foundation
 /// Gets the user's current contact import status. Requires authentication.
 public struct AppBskyContactGetSyncStatus {
     public static let typeIdentifier = "app.bsky.contact.getSyncStatus"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.contact.getSyncStatus", authority: "app.bsky.contact", name: "getSyncStatus")
 
     public struct Parameters: Parametrizable {
         public init() {}
+
+        public func asQueryItems() -> [URLQueryItem] {
+            []
+        }
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {

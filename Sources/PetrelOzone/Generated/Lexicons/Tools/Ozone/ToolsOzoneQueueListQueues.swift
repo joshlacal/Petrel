@@ -7,6 +7,7 @@ import Petrel
 /// List all configured moderation queues with statistics.
 public struct ToolsOzoneQueueListQueues {
     public static let typeIdentifier = "tools.ozone.queue.listQueues"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.queue.listQueues", authority: "tools.ozone.queue", name: "listQueues")
 
     public struct Parameters: Parametrizable {
         public let enabled: Bool?
@@ -30,6 +31,17 @@ public struct ToolsOzoneQueueListQueues {
             self.reportTypes = reportTypes
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(enabled, name: "enabled", to: &queryItems)
+            QueryParameterEncoder.append(subjectType, name: "subjectType", to: &queryItems)
+            QueryParameterEncoder.append(collection, name: "collection", to: &queryItems)
+            QueryParameterEncoder.append(reportTypes, name: "reportTypes", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

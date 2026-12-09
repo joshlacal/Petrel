@@ -6,6 +6,7 @@ import Foundation
 /// Notify a repo host that space credentials have been revoked. Sent by the space host. Requires service auth, implemented by PDS.
 public struct ComAtprotoSpaceNotifyCredentialsRevoked {
     public static let typeIdentifier = "com.atproto.space.notifyCredentialsRevoked"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.notifyCredentialsRevoked", authority: "com.atproto.space", name: "notifyCredentialsRevoked")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let space: SpaceRef

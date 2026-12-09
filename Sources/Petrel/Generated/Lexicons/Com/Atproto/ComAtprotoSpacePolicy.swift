@@ -6,6 +6,7 @@ import Foundation
 /// A published copy of a space's policy. Only authoritative in the space authority's repo.
 public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "com.atproto.space.policy"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.policy", authority: "com.atproto.space", name: "policy")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "literal:self")

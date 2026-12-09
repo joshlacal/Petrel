@@ -6,6 +6,7 @@ import Foundation
 /// Get the requesting account's chat notification preferences. Defaults are returned for accounts that have not set any preferences. Requires auth.
 public struct ChatBskyNotificationGetPreferences {
     public static let typeIdentifier = "chat.bsky.notification.getPreferences"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.notification.getPreferences", authority: "chat.bsky.notification", name: "getPreferences")
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let preferences: ChatBskyNotificationDefs.Preferences

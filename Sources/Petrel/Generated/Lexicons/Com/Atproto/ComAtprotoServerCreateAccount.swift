@@ -6,6 +6,7 @@ import Foundation
 /// Create an account. Implemented by PDS.
 public struct ComAtprotoServerCreateAccount {
     public static let typeIdentifier = "com.atproto.server.createAccount"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.createAccount", authority: "com.atproto.server", name: "createAccount")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let email: String?

@@ -6,6 +6,7 @@ import Foundation
 /// Updates the read state of a conversation from, optionally specifying the last read message.
 public struct ChatBskyConvoUpdateRead {
     public static let typeIdentifier = "chat.bsky.convo.updateRead"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.updateRead", authority: "chat.bsky.convo", name: "updateRead")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

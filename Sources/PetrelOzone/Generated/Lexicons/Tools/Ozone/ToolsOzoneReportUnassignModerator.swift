@@ -7,6 +7,7 @@ import Petrel
 /// Remove report assignment.
 public struct ToolsOzoneReportUnassignModerator {
     public static let typeIdentifier = "tools.ozone.report.unassignModerator"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.report.unassignModerator", authority: "tools.ozone.report", name: "unassignModerator")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The ID of the report to unassign.

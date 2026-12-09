@@ -7,6 +7,7 @@ import Petrel
 /// Get details about a moderation event.
 public enum ToolsOzoneModerationGetEvent {
     public static let typeIdentifier = "tools.ozone.moderation.getEvent"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.moderation.getEvent", authority: "tools.ozone.moderation", name: "getEvent")
 
     public struct Parameters: Parametrizable {
         public let id: Int
@@ -15,6 +16,13 @@ public enum ToolsOzoneModerationGetEvent {
             id: Int
         ) {
             self.id = id
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(id, name: "id", to: &queryItems)
+            return queryItems
         }
     }
 

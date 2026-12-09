@@ -6,6 +6,7 @@ import Foundation
 /// (NOTE: this endpoint is under development and WILL change without notice. Don't use it until it is moved out of `unspecced` or your application WILL break) Get additional posts under a thread e.g. replies hidden by threadgate. Based on an anchor post at any depth of the tree, returns top-level replies below that anchor. It does not include ancestors nor the anchor itself. This should be called after exhausting `app.bsky.unspecced.getPostThreadV2`. Does not require auth, but additional metadata and filtering will be applied for authed requests.
 public struct AppBskyUnspeccedGetPostThreadOtherV2 {
     public static let typeIdentifier = "app.bsky.unspecced.getPostThreadOtherV2"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getPostThreadOtherV2", authority: "app.bsky.unspecced", name: "getPostThreadOtherV2")
 
     public struct ThreadItem: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getPostThreadOtherV2#threadItem"
@@ -277,6 +278,13 @@ public struct AppBskyUnspeccedGetPostThreadOtherV2 {
             anchor: ATProtocolURI
         ) {
             self.anchor = anchor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(anchor, name: "anchor", to: &queryItems)
+            return queryItems
         }
     }
 

@@ -6,6 +6,7 @@ import Foundation
 /// Returns server-computed Age Assurance state, if available, and any additional metadata needed to compute Age Assurance state client-side.
 public struct AppBskyAgeassuranceGetState {
     public static let typeIdentifier = "app.bsky.ageassurance.getState"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.ageassurance.getState", authority: "app.bsky.ageassurance", name: "getState")
 
     public struct Parameters: Parametrizable {
         public let countryCode: String
@@ -17,6 +18,14 @@ public struct AppBskyAgeassuranceGetState {
         ) {
             self.countryCode = countryCode
             self.regionCode = regionCode
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(countryCode, name: "countryCode", to: &queryItems)
+            QueryParameterEncoder.append(regionCode, name: "regionCode", to: &queryItems)
+            return queryItems
         }
     }
 

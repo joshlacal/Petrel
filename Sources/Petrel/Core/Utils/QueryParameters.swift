@@ -12,6 +12,9 @@ public protocol Parametrizable: Sendable {
     /// identifier, keyed by the property that carries them (`["maxAge": "max-age"]`).
     /// A property that is not listed is sent under its own name.
     static var queryParameterNames: [String: String] { get }
+
+    /// Encodes this parameter set as URL query items.
+    func asQueryItems() -> [URLQueryItem]
 }
 
 public extension Parametrizable {
@@ -28,6 +31,12 @@ private func unwrapOptional(_ value: Any) -> Any? {
 
 public extension Parametrizable {
     func asQueryItems() -> [URLQueryItem] {
+        _mirrorAsQueryItems()
+    }
+}
+
+internal extension Parametrizable {
+    func _mirrorAsQueryItems() -> [URLQueryItem] {
         let mirror = Mirror(reflecting: self)
         let wireNames = Self.queryParameterNames
         return mirror.children.flatMap { child -> [URLQueryItem] in
@@ -71,41 +80,107 @@ private func reportUnencodable(_ value: Any, label: String) {
     assertionFailure(message)
 }
 
-protocol QueryParameterConvertible {
+/// A value that can be encoded into a single URL query parameter.
+public protocol QueryParameterConvertible {
     func asQueryItem(name: String) -> URLQueryItem?
 }
 
-extension String: QueryParameterConvertible {
+public extension QueryParameterConvertible where Self: RawRepresentable, RawValue == String {
+    @inlinable
     func asQueryItem(name: String) -> URLQueryItem? {
-        return URLQueryItem(name: name, value: self)
+        URLQueryItem(name: name, value: rawValue)
+    }
+}
+
+/// Static, reflection-free helpers for encoding typed query parameters into `[URLQueryItem]`.
+public enum QueryParameterEncoder {
+    @inlinable
+    public static func append<T: QueryParameterConvertible>(
+        _ value: T,
+        name: String,
+        to items: inout [URLQueryItem]
+    ) {
+        if let item = value.asQueryItem(name: name) {
+            items.append(item)
+        }
+    }
+
+    @inlinable
+    public static func append<T: QueryParameterConvertible>(
+        _ value: T?,
+        name: String,
+        to items: inout [URLQueryItem]
+    ) {
+        if let value, let item = value.asQueryItem(name: name) {
+            items.append(item)
+        }
+    }
+
+    @inlinable
+    public static func append<T: QueryParameterConvertible>(
+        _ values: [T],
+        name: String,
+        to items: inout [URLQueryItem]
+    ) {
+        for element in values {
+            if let item = element.asQueryItem(name: name) {
+                items.append(item)
+            }
+        }
+    }
+
+    @inlinable
+    public static func append<T: QueryParameterConvertible>(
+        _ values: [T]?,
+        name: String,
+        to items: inout [URLQueryItem]
+    ) {
+        guard let values else { return }
+        for element in values {
+            if let item = element.asQueryItem(name: name) {
+                items.append(item)
+            }
+        }
+    }
+}
+
+extension String: QueryParameterConvertible {
+    @inlinable
+    public func asQueryItem(name: String) -> URLQueryItem? {
+        URLQueryItem(name: name, value: self)
     }
 }
 
 extension Bool: QueryParameterConvertible {
-    func asQueryItem(name: String) -> URLQueryItem? {
-        return URLQueryItem(name: name, value: self ? "true" : "false")
+    @inlinable
+    public func asQueryItem(name: String) -> URLQueryItem? {
+        URLQueryItem(name: name, value: self ? "true" : "false")
     }
 }
 
 extension Int: QueryParameterConvertible {
-    func asQueryItem(name: String) -> URLQueryItem? {
-        return URLQueryItem(name: name, value: String(self))
+    @inlinable
+    public func asQueryItem(name: String) -> URLQueryItem? {
+        URLQueryItem(name: name, value: String(self))
     }
 }
 
 extension CID: QueryParameterConvertible {
-    func asQueryItem(name: String) -> URLQueryItem? {
-        return URLQueryItem(name: name, value: string)
+    @inlinable
+    public func asQueryItem(name: String) -> URLQueryItem? {
+        URLQueryItem(name: name, value: string)
     }
 }
 
 extension ATProtocolDate: QueryParameterConvertible {
-    func asQueryItem(name: String) -> URLQueryItem? {
-        return URLQueryItem(name: name, value: iso8601String)
+    @inlinable
+    public func asQueryItem(name: String) -> URLQueryItem? {
+        URLQueryItem(name: name, value: iso8601String)
     }
 }
 
-extension Optional where Wrapped: QueryParameterConvertible {
+public extension Optional where Wrapped: QueryParameterConvertible {
+    @inlinable
     func asQueryItem(name: String) -> URLQueryItem? {
         switch self {
         case let .some(value):

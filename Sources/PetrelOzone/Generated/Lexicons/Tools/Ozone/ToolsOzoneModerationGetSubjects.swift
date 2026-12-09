@@ -7,6 +7,7 @@ import Petrel
 /// Get details about subjects.
 public struct ToolsOzoneModerationGetSubjects {
     public static let typeIdentifier = "tools.ozone.moderation.getSubjects"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.moderation.getSubjects", authority: "tools.ozone.moderation", name: "getSubjects")
 
     public struct Parameters: Parametrizable {
         public let subjects: [String]
@@ -15,6 +16,13 @@ public struct ToolsOzoneModerationGetSubjects {
             subjects: [String]
         ) {
             self.subjects = subjects
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(subjects, name: "subjects", to: &queryItems)
+            return queryItems
         }
     }
 

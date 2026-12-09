@@ -5,6 +5,7 @@ import Foundation
 
 public struct AppBskyVideoDefs {
     public static let typeIdentifier = "app.bsky.video.defs"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.video.defs", authority: "app.bsky.video", name: "defs")
 
     public struct JobStatus: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.video.defs#jobStatus"

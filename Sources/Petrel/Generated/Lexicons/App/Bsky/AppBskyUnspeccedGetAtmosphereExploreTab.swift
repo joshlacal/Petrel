@@ -6,6 +6,7 @@ import Foundation
 /// Get Atmosphere Explore content. Articles and photo galleries are recommended when their algorithmic recommendations are enabled for the request, and curated otherwise; other sections are curated. Curated content is selected using the x-atproto-bsky-geo-country, x-atproto-bsky-geo-region, and x-atproto-bsky-topics request headers. Authentication is optional; authenticated requests include viewer-specific profile state.
 public struct AppBskyUnspeccedGetAtmosphereExploreTab {
     public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreTab"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getAtmosphereExploreTab", authority: "app.bsky.unspecced", name: "getAtmosphereExploreTab")
 
     public struct ArticleList: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereExploreTab#articleList"
@@ -3381,6 +3382,12 @@ public struct AppBskyUnspeccedGetAtmosphereExploreTab {
             langs: [LanguageCodeContainer]? = nil
         ) {
             self.langs = langs
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(langs, name: "langs", to: &queryItems)
+            return queryItems
         }
     }
 

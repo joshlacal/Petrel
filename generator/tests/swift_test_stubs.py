@@ -214,6 +214,80 @@ struct UndeclaredFieldKey: CodingKey {
 """ + _UNION_MEMBER_DECODER_SOURCE.read_text().replace("import Foundation\n", "")
 
 NEW_CODABLE_STUB = """
+public protocol QueryParameterConvertible {
+    func asQueryItem(name: String) -> URLQueryItem?
+}
+
+public extension QueryParameterConvertible where Self: RawRepresentable, RawValue == String {
+    func asQueryItem(name: String) -> URLQueryItem? {
+        URLQueryItem(name: name, value: rawValue)
+    }
+}
+
+public protocol Parametrizable: Sendable {
+    static var queryParameterNames: [String: String] { get }
+    func asQueryItems() -> [URLQueryItem]
+}
+
+public extension Parametrizable {
+    static var queryParameterNames: [String: String] { [:] }
+    func asQueryItems() -> [URLQueryItem] { [] }
+}
+
+public enum QueryParameterEncoder {
+    public static func append<T: QueryParameterConvertible>(_ value: T, name: String, to items: inout [URLQueryItem]) {
+        if let item = value.asQueryItem(name: name) { items.append(item) }
+    }
+    public static func append<T: QueryParameterConvertible>(_ value: T?, name: String, to items: inout [URLQueryItem]) {
+        if let value, let item = value.asQueryItem(name: name) { items.append(item) }
+    }
+    public static func append<T: QueryParameterConvertible>(_ values: [T], name: String, to items: inout [URLQueryItem]) {
+        for element in values { if let item = element.asQueryItem(name: name) { items.append(item) } }
+    }
+    public static func append<T: QueryParameterConvertible>(_ values: [T]?, name: String, to items: inout [URLQueryItem]) {
+        guard let values else { return }
+        for element in values { if let item = element.asQueryItem(name: name) { items.append(item) } }
+    }
+}
+
+extension String: QueryParameterConvertible {
+    public func asQueryItem(name: String) -> URLQueryItem? { URLQueryItem(name: name, value: self) }
+}
+extension Int: QueryParameterConvertible {
+    public func asQueryItem(name: String) -> URLQueryItem? { URLQueryItem(name: name, value: String(self)) }
+}
+extension Bool: QueryParameterConvertible {
+    public func asQueryItem(name: String) -> URLQueryItem? { URLQueryItem(name: name, value: self ? "true" : "false") }
+}
+
+public struct NSID: Codable, Equatable, Hashable, Sendable, QueryParameterConvertible {
+    public let value: String
+    public let authority: String
+    public let name: String
+    public init(_validatedNSID originalString: String, authority: String, name: String) {
+        self.value = originalString
+        self.authority = authority
+        self.name = name
+    }
+    public init(from decoder: Decoder) throws {
+        let decoded = try decoder.singleValueContainer().decode(String.self)
+        self.value = decoded
+        if let dot = decoded.lastIndex(of: ".") {
+            self.authority = String(decoded[..<dot])
+            self.name = String(decoded[decoded.index(after: dot)...])
+        } else {
+            self.authority = ""
+            self.name = decoded
+        }
+    }
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(value)
+    }
+    public func toCBORValue() throws -> Any { value }
+    public func asQueryItem(name: String) -> URLQueryItem? { URLQueryItem(name: name, value: value) }
+}
+
 public protocol _PetrelFastJSONDecodable: Decodable {
     static func _petrelFastDecodeJSON(from data: Data) throws -> Self?
 }

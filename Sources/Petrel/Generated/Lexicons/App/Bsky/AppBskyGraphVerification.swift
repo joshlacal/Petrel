@@ -6,6 +6,7 @@ import Foundation
 /// Record declaring a verification relationship between two accounts. Verifications are only considered valid by an app if issued by an account the app considers trusted.
 public struct AppBskyGraphVerification: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.graph.verification"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.verification", authority: "app.bsky.graph", name: "verification")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "tid")

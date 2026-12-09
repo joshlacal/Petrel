@@ -5,6 +5,7 @@ import Foundation
 
 public enum AppBskyAuthManageFeedDeclarations {
     public static let typeIdentifier = "app.bsky.authManageFeedDeclarations"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.authManageFeedDeclarations", authority: "app.bsky", name: "authManageFeedDeclarations")
 
     /// The permission set this lexicon declares. Request it as an OAuth scope with
     /// `permissionSet.includeScope(audience:)`.

@@ -1,7 +1,7 @@
 /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
 /// before this build knows it: such a value decodes as `.unknown` and is written back
 /// unchanged, instead of failing the object that holds it.
-public enum {{ enum_name }}: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+public enum {{ enum_name }}: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, QueryParameterConvertible, Sendable {
     {%- for case in cases %}
     case {{ case.identifier }}
     {%- endfor %}

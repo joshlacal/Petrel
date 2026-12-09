@@ -5,6 +5,7 @@ import Foundation
 
 public struct AppBskyDraftDefs {
     public static let typeIdentifier = "app.bsky.draft.defs"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.draft.defs", authority: "app.bsky.draft", name: "defs")
 
     /// A draft with an identifier, used to store drafts in private storage (stash).
     public struct DraftWithId: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {

@@ -7,6 +7,7 @@ import Petrel
 /// Create a new moderation queue. A queue with omitted or empty subjectTypes or reportTypes must have reports assigned to it manually via (1) `modTool.meta.queueId` in `tools.ozone.moderation.emitEvent` or (2) `tools.ozone.report.reassignQueue`.
 public struct ToolsOzoneQueueCreateQueue {
     public static let typeIdentifier = "tools.ozone.queue.createQueue"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.queue.createQueue", authority: "tools.ozone.queue", name: "createQueue")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Display name for the queue (must be unique)

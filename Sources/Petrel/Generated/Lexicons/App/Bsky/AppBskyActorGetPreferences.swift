@@ -6,9 +6,14 @@ import Foundation
 /// Get private preferences attached to the current account. Expected use is synchronization between multiple devices, and import/export during account migration. Requires auth.
 public struct AppBskyActorGetPreferences {
     public static let typeIdentifier = "app.bsky.actor.getPreferences"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.actor.getPreferences", authority: "app.bsky.actor", name: "getPreferences")
 
     public struct Parameters: Parametrizable {
         public init() {}
+
+        public func asQueryItems() -> [URLQueryItem] {
+            []
+        }
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {

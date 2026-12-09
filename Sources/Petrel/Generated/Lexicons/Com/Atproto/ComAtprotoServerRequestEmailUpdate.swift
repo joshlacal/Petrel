@@ -6,6 +6,7 @@ import Foundation
 /// Request a token in order to update email.
 public struct ComAtprotoServerRequestEmailUpdate {
     public static let typeIdentifier = "com.atproto.server.requestEmailUpdate"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.server.requestEmailUpdate", authority: "com.atproto.server", name: "requestEmailUpdate")
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let tokenRequired: Bool

@@ -6,6 +6,7 @@ import Foundation
 /// Marks a conversation as accepted, so it is shown in the list of accepted convos instead on the request convos.
 public struct ChatBskyConvoAcceptConvo {
     public static let typeIdentifier = "chat.bsky.convo.acceptConvo"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.acceptConvo", authority: "chat.bsky.convo", name: "acceptConvo")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

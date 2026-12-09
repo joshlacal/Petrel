@@ -6,6 +6,7 @@ import Foundation
 /// Creates a group convo, specifying the members to be added to it. Unlike getConvoForMembers, this isn't idempotent. It will create new groups even if the membership is identical to pre-existing groups. Will create 'request' membership for all members, except the owner who is 'accepted'.
 public struct ChatBskyGroupCreateGroup {
     public static let typeIdentifier = "chat.bsky.group.createGroup"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.group.createGroup", authority: "chat.bsky.group", name: "createGroup")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The members to add to the group. The owner is automatically added. Implementations may enforce a lower maximum than the 10,000-item schema limit; Bluesky currently supports up to 100 total members. If the owner is included in this list, the list may contain up to the implementation's total member limit. Otherwise, it may contain one fewer.

@@ -5,6 +5,7 @@ import Foundation
 
 public struct AppBskyLabelerDefs {
     public static let typeIdentifier = "app.bsky.labeler.defs"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.labeler.defs", authority: "app.bsky.labeler", name: "defs")
 
     public struct LabelerView: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "app.bsky.labeler.defs#labelerView"

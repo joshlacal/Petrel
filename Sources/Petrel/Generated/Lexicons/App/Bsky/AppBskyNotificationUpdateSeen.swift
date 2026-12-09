@@ -6,6 +6,7 @@ import Foundation
 /// Notify server that the requesting account has seen notifications. Requires auth.
 public struct AppBskyNotificationUpdateSeen {
     public static let typeIdentifier = "app.bsky.notification.updateSeen"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.notification.updateSeen", authority: "app.bsky.notification", name: "updateSeen")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let seenAt: ATProtocolDate

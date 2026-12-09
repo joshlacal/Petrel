@@ -6,6 +6,7 @@ import Foundation
 /// Create a single new repository record. Requires auth, implemented by PDS.
 public struct ComAtprotoRepoCreateRecord {
     public static let typeIdentifier = "com.atproto.repo.createRecord"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.repo.createRecord", authority: "com.atproto.repo", name: "createRecord")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The handle or DID of the repo (aka, current account).

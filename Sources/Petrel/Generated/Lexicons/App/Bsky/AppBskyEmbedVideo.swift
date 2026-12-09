@@ -6,6 +6,7 @@ import Foundation
 /// A video embedded in a Bluesky record (eg, a post).
 public struct AppBskyEmbedVideo: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.embed.video"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.embed.video", authority: "app.bsky.embed", name: "video")
 
     /// The mp4 video file. May be up to 300mb, formerly limited to 100mb.
     public let video: Blob

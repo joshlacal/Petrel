@@ -6,6 +6,7 @@ import Foundation
 /// Space policy for personal data that only the space authority and authorized apps can read, such as bookmarks or drafts.
 public struct ComAtprotoPersonalspacePolicy: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "com.atproto.personalspace.policy"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.personalspace.policy", authority: "com.atproto.personalspace", name: "policy")
 
     /// Wire fields this Lexicon revision does not declare. They are kept on decode and
     /// written back on encode, so re-serializing data never drops them.

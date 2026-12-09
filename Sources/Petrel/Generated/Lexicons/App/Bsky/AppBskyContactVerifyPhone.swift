@@ -6,6 +6,7 @@ import Foundation
 /// Verifies control over a phone number with a code received via SMS and starts a contact import session. Requires authentication.
 public struct AppBskyContactVerifyPhone {
     public static let typeIdentifier = "app.bsky.contact.verifyPhone"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.contact.verifyPhone", authority: "app.bsky.contact", name: "verifyPhone")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The phone number to verify. Should be the same as the one passed to `app.bsky.contact.startPhoneVerification`.

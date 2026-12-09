@@ -6,6 +6,7 @@ import Foundation
 /// Returns unread conversation counts for conversations that are unlocked, not muted, split by convo status. Direct convos are excluded when a block relationship exists between the actor and the other member, or when the other member's account is deleted or deactivated. Group convos are considered unread if they have unread join request counts.
 public struct ChatBskyConvoGetUnreadCounts {
     public static let typeIdentifier = "chat.bsky.convo.getUnreadCounts"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.getUnreadCounts", authority: "chat.bsky.convo", name: "getUnreadCounts")
 
     public struct Parameters: Parametrizable {
         public let includeGroupChats: Bool?
@@ -14,6 +15,12 @@ public struct ChatBskyConvoGetUnreadCounts {
             includeGroupChats: Bool? = true
         ) {
             self.includeGroupChats = includeGroupChats
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(includeGroupChats, name: "includeGroupChats", to: &queryItems)
+            return queryItems
         }
     }
 

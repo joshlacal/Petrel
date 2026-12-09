@@ -6,6 +6,7 @@ import Foundation
 /// A declaration of a Germ Network account
 public struct ComGermnetworkDeclaration: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "com.germnetwork.declaration"
+    public static let typeNSID = NSID(_validatedNSID: "com.germnetwork.declaration", authority: "com.germnetwork", name: "declaration")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "literal:self")

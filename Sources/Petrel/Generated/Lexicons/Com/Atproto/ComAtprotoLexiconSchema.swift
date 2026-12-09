@@ -6,6 +6,7 @@ import Foundation
 /// Representation of Lexicon schemas themselves, when published as atproto records. Note that the schema language is not defined in Lexicon; this meta schema currently only includes a single version field ('lexicon'). See the atproto specifications for description of the other expected top-level fields ('id', 'defs', etc).
 public struct ComAtprotoLexiconSchema: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "com.atproto.lexicon.schema"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.lexicon.schema", authority: "com.atproto.lexicon", name: "schema")
 
     /// The record key type this collection declares (`key` in the Lexicon).
     public static let recordKeyType = LexiconRecordKeyType(lexiconValue: "nsid")

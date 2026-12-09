@@ -7,6 +7,7 @@ import Petrel
 /// A procedure whose input is a union of refs.
 public enum ComExampleWidgetSubmitUnion {
     public static let typeIdentifier = "com.example.widget.submitUnion"
+    public static let typeNSID = NSID(_validatedNSID: "com.example.widget.submitUnion", authority: "com.example.widget", name: "submitUnion")
 
     public typealias Input = InputUnion
 

@@ -6,6 +6,7 @@ import Foundation
 /// Delete a record from a space repo, or ensure it doesn't exist. Requires auth, implemented by PDS.
 public struct ComAtprotoSpaceDeleteRecord {
     public static let typeIdentifier = "com.atproto.space.deleteRecord"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.deleteRecord", authority: "com.atproto.space", name: "deleteRecord")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let space: SpaceRef

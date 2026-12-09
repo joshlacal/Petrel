@@ -6,6 +6,7 @@ import Foundation
 /// Get a view of an actor's 'author feed' (post and reposts by the author). Does not require auth.
 public struct AppBskyFeedGetAuthorFeed {
     public static let typeIdentifier = "app.bsky.feed.getAuthorFeed"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.getAuthorFeed", authority: "app.bsky.feed", name: "getAuthorFeed")
 
     public struct Parameters: Parametrizable {
         public let actor: ATIdentifier
@@ -26,6 +27,17 @@ public struct AppBskyFeedGetAuthorFeed {
             self.cursor = cursor
             self.filter = filter
             self.includePins = includePins
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(actor, name: "actor", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(filter, name: "filter", to: &queryItems)
+            QueryParameterEncoder.append(includePins, name: "includePins", to: &queryItems)
+            return queryItems
         }
     }
 

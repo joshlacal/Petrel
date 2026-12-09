@@ -6,6 +6,7 @@ import Foundation
 /// Mutes a thread preventing notifications from the thread and any of its children. Mutes are private in Bluesky. Requires auth.
 public struct AppBskyGraphMuteThread {
     public static let typeIdentifier = "app.bsky.graph.muteThread"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.muteThread", authority: "app.bsky.graph", name: "muteThread")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let root: ATProtocolURI

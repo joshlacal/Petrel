@@ -6,6 +6,7 @@ import Foundation
 /// A join link embedded in a chat message.
 public struct ChatBskyEmbedJoinLink: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "chat.bsky.embed.joinLink"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.embed.joinLink", authority: "chat.bsky.embed", name: "joinLink")
 
     /// The join link code.
     public let code: String

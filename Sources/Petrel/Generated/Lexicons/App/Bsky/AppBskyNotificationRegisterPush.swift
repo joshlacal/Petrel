@@ -6,6 +6,7 @@ import Foundation
 /// Register to receive push notifications, via a specified service, for the requesting account. Requires auth.
 public struct AppBskyNotificationRegisterPush {
     public static let typeIdentifier = "app.bsky.notification.registerPush"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.notification.registerPush", authority: "app.bsky.notification", name: "registerPush")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let serviceDid: DID

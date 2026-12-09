@@ -6,6 +6,7 @@ import Foundation
 /// Find posts matching a search query or filters, returning search hits for matching post records.
 public struct AppBskyFeedSearchPostsV2 {
     public static let typeIdentifier = "app.bsky.feed.searchPostsV2"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.searchPostsV2", authority: "app.bsky.feed", name: "searchPostsV2")
 
     public struct Parameters: Parametrizable {
         public let cursor: String?
@@ -98,6 +99,40 @@ public struct AppBskyFeedSearchPostsV2 {
             self.repliesOnly = repliesOnly
             self.following = following
             self.queryLanguage = queryLanguage
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(query, name: "query", to: &queryItems)
+            QueryParameterEncoder.append(sort, name: "sort", to: &queryItems)
+            QueryParameterEncoder.append(authors, name: "authors", to: &queryItems)
+            QueryParameterEncoder.append(mentions, name: "mentions", to: &queryItems)
+            QueryParameterEncoder.append(domains, name: "domains", to: &queryItems)
+            QueryParameterEncoder.append(urls, name: "urls", to: &queryItems)
+            QueryParameterEncoder.append(embeddedAtUris, name: "embeddedAtUris", to: &queryItems)
+            QueryParameterEncoder.append(hashtags, name: "hashtags", to: &queryItems)
+            QueryParameterEncoder.append(excludeAuthors, name: "excludeAuthors", to: &queryItems)
+            QueryParameterEncoder.append(excludeMentions, name: "excludeMentions", to: &queryItems)
+            QueryParameterEncoder.append(excludeDomains, name: "excludeDomains", to: &queryItems)
+            QueryParameterEncoder.append(excludeUrls, name: "excludeUrls", to: &queryItems)
+            QueryParameterEncoder.append(excludeEmbeddedAtUris, name: "excludeEmbeddedAtUris", to: &queryItems)
+            QueryParameterEncoder.append(excludeHashtags, name: "excludeHashtags", to: &queryItems)
+            QueryParameterEncoder.append(since, name: "since", to: &queryItems)
+            QueryParameterEncoder.append(until, name: "until", to: &queryItems)
+            QueryParameterEncoder.append(allTime, name: "allTime", to: &queryItems)
+            QueryParameterEncoder.append(languages, name: "languages", to: &queryItems)
+            QueryParameterEncoder.append(excludeLanguages, name: "excludeLanguages", to: &queryItems)
+            QueryParameterEncoder.append(hasMedia, name: "hasMedia", to: &queryItems)
+            QueryParameterEncoder.append(hasVideo, name: "hasVideo", to: &queryItems)
+            QueryParameterEncoder.append(replyParentUri, name: "replyParentUri", to: &queryItems)
+            QueryParameterEncoder.append(threadRootUri, name: "threadRootUri", to: &queryItems)
+            QueryParameterEncoder.append(excludeReplies, name: "excludeReplies", to: &queryItems)
+            QueryParameterEncoder.append(repliesOnly, name: "repliesOnly", to: &queryItems)
+            QueryParameterEncoder.append(following, name: "following", to: &queryItems)
+            QueryParameterEncoder.append(queryLanguage, name: "queryLanguage", to: &queryItems)
+            return queryItems
         }
     }
 

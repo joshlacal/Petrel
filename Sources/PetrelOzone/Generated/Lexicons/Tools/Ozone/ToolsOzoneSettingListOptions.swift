@@ -7,6 +7,7 @@ import Petrel
 /// List settings with optional filtering
 public struct ToolsOzoneSettingListOptions {
     public static let typeIdentifier = "tools.ozone.setting.listOptions"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.setting.listOptions", authority: "tools.ozone.setting", name: "listOptions")
 
     public struct Parameters: Parametrizable {
         public let limit: Int?
@@ -27,6 +28,16 @@ public struct ToolsOzoneSettingListOptions {
             self.scope = scope
             self.prefix = prefix
             self.keys = keys
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(scope, name: "scope", to: &queryItems)
+            QueryParameterEncoder.append(prefix, name: "prefix", to: &queryItems)
+            QueryParameterEncoder.append(keys, name: "keys", to: &queryItems)
+            return queryItems
         }
     }
 

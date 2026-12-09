@@ -7,6 +7,7 @@ import Petrel
 /// Assign a report to a user. Defaults to the caller. Admins may assign to any moderator.
 public struct ToolsOzoneReportAssignModerator {
     public static let typeIdentifier = "tools.ozone.report.assignModerator"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.report.assignModerator", authority: "tools.ozone.report", name: "assignModerator")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The ID of the report to assign.

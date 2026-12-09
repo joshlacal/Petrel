@@ -7,6 +7,7 @@ import Petrel
 /// Get moderator assignments, optionally filtered by active status, queue, or moderator.
 public struct ToolsOzoneQueueGetAssignments {
     public static let typeIdentifier = "tools.ozone.queue.getAssignments"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.queue.getAssignments", authority: "tools.ozone.queue", name: "getAssignments")
 
     public struct Parameters: Parametrizable {
         public let onlyActive: Bool?
@@ -27,6 +28,16 @@ public struct ToolsOzoneQueueGetAssignments {
             self.dids = dids
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(onlyActive, name: "onlyActive", to: &queryItems)
+            QueryParameterEncoder.append(queueIds, name: "queueIds", to: &queryItems)
+            QueryParameterEncoder.append(dids, name: "dids", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

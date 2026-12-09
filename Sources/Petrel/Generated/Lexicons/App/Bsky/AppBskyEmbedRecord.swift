@@ -6,6 +6,7 @@ import Foundation
 /// A representation of a record embedded in a Bluesky record (eg, a post). For example, a quote-post, or sharing a feed generator record.
 public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "app.bsky.embed.record"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.embed.record", authority: "app.bsky.embed", name: "record")
 
     public let record: ComAtprotoRepoStrongRef
     /// Wire fields this Lexicon revision does not declare. They are kept on decode and

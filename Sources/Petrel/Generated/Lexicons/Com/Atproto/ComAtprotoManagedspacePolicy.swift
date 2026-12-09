@@ -6,6 +6,7 @@ import Foundation
 /// Space policy that delegates access decisions to an external app through checkAccess.
 public struct ComAtprotoManagedspacePolicy: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
     public static let typeIdentifier = "com.atproto.managedspace.policy"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.managedspace.policy", authority: "com.atproto.managedspace", name: "policy")
 
     /// The `did#serviceId` reference of the managing app.
     public let managingApp: String

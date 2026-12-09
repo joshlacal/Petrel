@@ -6,6 +6,7 @@ import Foundation
 /// Build a download plan for the desired data pattern. The plan lists whole segments or block ranges that might contain events for the requested kinds, DIDs, and collections.
 public struct NetworkBskyJetstreamPlanSnapshot {
     public static let typeIdentifier = "network.bsky.jetstream.planSnapshot"
+    public static let typeNSID = NSID(_validatedNSID: "network.bsky.jetstream.planSnapshot", authority: "network.bsky.jetstream", name: "planSnapshot")
 
     public struct Segment: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "network.bsky.jetstream.planSnapshot#segment"
@@ -1467,7 +1468,7 @@ public struct NetworkBskyJetstreamPlanSnapshot {
     /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
     /// before this build knows it: such a value decodes as `.unknown` and is written back
     /// unchanged, instead of failing the object that holds it.
-    public enum InputKinds: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, Sendable {
+    public enum InputKinds: RawRepresentable, Codable, Hashable, ATProtocolCodable, ATProtocolValue, QueryParameterConvertible, Sendable {
         case value_commit
         case value_identity
         case value_account

@@ -6,6 +6,7 @@ import Foundation
 /// Find starter packs matching search criteria. Does not require auth.
 public struct AppBskyGraphSearchStarterPacks {
     public static let typeIdentifier = "app.bsky.graph.searchStarterPacks"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.searchStarterPacks", authority: "app.bsky.graph", name: "searchStarterPacks")
 
     public struct Parameters: Parametrizable {
         public let q: String
@@ -20,6 +21,15 @@ public struct AppBskyGraphSearchStarterPacks {
             self.q = q
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(q, name: "q", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

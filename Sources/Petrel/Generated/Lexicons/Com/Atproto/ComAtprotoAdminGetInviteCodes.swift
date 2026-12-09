@@ -6,6 +6,7 @@ import Foundation
 /// Get an admin view of invite codes.
 public struct ComAtprotoAdminGetInviteCodes {
     public static let typeIdentifier = "com.atproto.admin.getInviteCodes"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.admin.getInviteCodes", authority: "com.atproto.admin", name: "getInviteCodes")
 
     public struct Parameters: Parametrizable {
         public let sort: String?
@@ -20,6 +21,14 @@ public struct ComAtprotoAdminGetInviteCodes {
             self.sort = sort
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(sort, name: "sort", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

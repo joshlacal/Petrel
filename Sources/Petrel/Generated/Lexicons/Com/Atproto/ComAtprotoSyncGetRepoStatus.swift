@@ -6,6 +6,7 @@ import Foundation
 /// Get the hosting status for a repository, on this server. Expected to be implemented by PDS and Relay.
 public struct ComAtprotoSyncGetRepoStatus {
     public static let typeIdentifier = "com.atproto.sync.getRepoStatus"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.sync.getRepoStatus", authority: "com.atproto.sync", name: "getRepoStatus")
 
     public struct Parameters: Parametrizable {
         public let did: DID
@@ -14,6 +15,13 @@ public struct ComAtprotoSyncGetRepoStatus {
             did: DID
         ) {
             self.did = did
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            return queryItems
         }
     }
 

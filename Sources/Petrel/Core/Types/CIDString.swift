@@ -67,11 +67,6 @@ public struct CIDString: ATProtocolValue, CustomStringConvertible, QueryParamete
         string
     }
 
-    public func isEqual(to other: any ATProtocolValue) -> Bool {
-        guard let other = other as? CIDString else { return false }
-        return string == other.string
-    }
-
     public func hash(into hasher: inout Hasher) {
         hasher.combine(string)
     }

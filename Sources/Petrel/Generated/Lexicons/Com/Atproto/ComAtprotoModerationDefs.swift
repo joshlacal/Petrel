@@ -5,6 +5,7 @@ import Foundation
 
 public enum ComAtprotoModerationDefs {
     public static let typeIdentifier = "com.atproto.moderation.defs"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.moderation.defs", authority: "com.atproto.moderation", name: "defs")
 
     public struct ReasonType: Codable, ATProtocolCodable, ATProtocolValue {
         public let rawValue: String

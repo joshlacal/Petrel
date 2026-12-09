@@ -19,4 +19,19 @@
             [{% for prop in properties | selectattr('key_needs_raw_value') %}"{{ prop.ident_bare }}": "{{ prop.name | escapeStringLiteral }}"{% if not loop.last %}, {% endif %}{% endfor %}]
         }
         {%- endif %}
+
+        public func asQueryItems() -> [URLQueryItem] {
+            {%- if properties %}
+            var {{ query_items_var }}: [URLQueryItem] = []
+            {%- if required_count > 0 %}
+            {{ query_items_var }}.reserveCapacity({{ required_count }})
+            {%- endif %}
+            {%- for prop in properties %}
+            QueryParameterEncoder.append({{ prop.ident }}, name: "{{ prop.name | escapeStringLiteral }}", to: &{{ query_items_var }})
+            {%- endfor %}
+            return {{ query_items_var }}
+            {%- else %}
+            []
+            {%- endif %}
+        }
     }

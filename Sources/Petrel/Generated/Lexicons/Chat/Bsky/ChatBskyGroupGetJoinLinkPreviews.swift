@@ -6,6 +6,7 @@ import Foundation
 /// Get public information about groups from join links. The output array matches the input codes one-to-one by position (and each view also carries its 'code'). Disabled codes return a disabledJoinLinkPreviewView, and codes that do not map to a previewable link return an invalidJoinLinkPreviewView.
 public struct ChatBskyGroupGetJoinLinkPreviews {
     public static let typeIdentifier = "chat.bsky.group.getJoinLinkPreviews"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.group.getJoinLinkPreviews", authority: "chat.bsky.group", name: "getJoinLinkPreviews")
 
     public struct Parameters: Parametrizable {
         public let codes: [String]
@@ -14,6 +15,13 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
             codes: [String]
         ) {
             self.codes = codes
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(codes, name: "codes", to: &queryItems)
+            return queryItems
         }
     }
 

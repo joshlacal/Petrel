@@ -6,6 +6,7 @@ import Foundation
 /// Creates a mute relationship for the specified list of accounts. Mutes are private in Bluesky. Requires auth.
 public struct AppBskyGraphMuteActorList {
     public static let typeIdentifier = "app.bsky.graph.muteActorList"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.graph.muteActorList", authority: "app.bsky.graph", name: "muteActorList")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let list: ATProtocolURI

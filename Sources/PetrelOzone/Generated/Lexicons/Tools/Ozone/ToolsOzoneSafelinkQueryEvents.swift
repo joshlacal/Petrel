@@ -7,6 +7,7 @@ import Petrel
 /// Query URL safety audit events
 public struct ToolsOzoneSafelinkQueryEvents {
     public static let typeIdentifier = "tools.ozone.safelink.queryEvents"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.safelink.queryEvents", authority: "tools.ozone.safelink", name: "queryEvents")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Cursor for pagination

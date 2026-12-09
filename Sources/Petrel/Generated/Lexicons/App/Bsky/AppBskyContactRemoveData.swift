@@ -6,6 +6,7 @@ import Foundation
 /// Removes all stored hashes used for contact matching, existing matches, and sync status. Requires authentication.
 public struct AppBskyContactRemoveData {
     public static let typeIdentifier = "app.bsky.contact.removeData"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.contact.removeData", authority: "app.bsky.contact", name: "removeData")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public init() {}

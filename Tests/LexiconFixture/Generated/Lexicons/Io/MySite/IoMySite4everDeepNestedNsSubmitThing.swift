@@ -7,6 +7,7 @@ import Petrel
 /// Seven segments, a hyphenated one and one that starts with a digit. The input is a ref and the output a union.
 public struct IoMySite4everDeepNestedNsSubmitThing {
     public static let typeIdentifier = "io.my-site.4ever.deep.nested.ns.submitThing"
+    public static let typeNSID = NSID(_validatedNSID: "io.my-site.4ever.deep.nested.ns.submitThing", authority: "io.my-site.4ever.deep.nested.ns", name: "submitThing")
 
     public struct Thing: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "io.my-site.4ever.deep.nested.ns.submitThing#thing"

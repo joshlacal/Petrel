@@ -5,6 +5,7 @@ import Foundation
 
 public struct ComAtprotoRepoDefs {
     public static let typeIdentifier = "com.atproto.repo.defs"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.repo.defs", authority: "com.atproto.repo", name: "defs")
 
     public struct CommitMeta: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.repo.defs#commitMeta"

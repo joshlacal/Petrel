@@ -6,6 +6,7 @@ import Foundation
 /// Authorize syncing a space, returning a new credential for reading data across it and the space's current revision, and optionally registering for notifications of updates to it. Depending on the space's policy, a delegation token and/or client attestation may be required. Implemented by the space host.
 public struct ComAtprotoSpaceAuthorizeSpaceSync {
     public static let typeIdentifier = "com.atproto.space.authorizeSpaceSync"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.space.authorizeSpaceSync", authority: "com.atproto.space", name: "authorizeSpaceSync")
 
     public struct Notify: ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable {
         public static let typeIdentifier = "com.atproto.space.authorizeSpaceSync#notify"

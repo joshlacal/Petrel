@@ -6,6 +6,7 @@ import Foundation
 /// An unspecced view of globally popular feed generators.
 public struct AppBskyUnspeccedGetPopularFeedGenerators {
     public static let typeIdentifier = "app.bsky.unspecced.getPopularFeedGenerators"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getPopularFeedGenerators", authority: "app.bsky.unspecced", name: "getPopularFeedGenerators")
 
     public struct Parameters: Parametrizable {
         public let limit: Int?
@@ -20,6 +21,14 @@ public struct AppBskyUnspeccedGetPopularFeedGenerators {
             self.limit = limit
             self.cursor = cursor
             self.query = query
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            QueryParameterEncoder.append(query, name: "query", to: &queryItems)
+            return queryItems
         }
     }
 

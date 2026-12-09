@@ -6,6 +6,7 @@ import Foundation
 /// Import contacts for securely matching with other users. This follows the protocol explained in https://docs.bsky.app/blog/contact-import-rfc. Requires authentication.
 public struct AppBskyContactImportContacts {
     public static let typeIdentifier = "app.bsky.contact.importContacts"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.contact.importContacts", authority: "app.bsky.contact", name: "importContacts")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// JWT to authenticate the call. Use the JWT received as a response to the call to `app.bsky.contact.verifyPhone`.

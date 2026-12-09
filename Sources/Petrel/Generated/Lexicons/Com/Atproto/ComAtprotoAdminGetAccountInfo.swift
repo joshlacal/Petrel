@@ -6,6 +6,7 @@ import Foundation
 /// Get details about an account.
 public enum ComAtprotoAdminGetAccountInfo {
     public static let typeIdentifier = "com.atproto.admin.getAccountInfo"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.admin.getAccountInfo", authority: "com.atproto.admin", name: "getAccountInfo")
 
     public struct Parameters: Parametrizable {
         public let did: DID
@@ -14,6 +15,13 @@ public enum ComAtprotoAdminGetAccountInfo {
             did: DID
         ) {
             self.did = did
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(did, name: "did", to: &queryItems)
+            return queryItems
         }
     }
 

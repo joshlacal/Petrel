@@ -7,6 +7,7 @@ import Petrel
 /// Manually reassign a report to a different queue (or unassign it). Records a queueActivity entry on the report.
 public struct ToolsOzoneReportReassignQueue {
     public static let typeIdentifier = "tools.ozone.report.reassignQueue"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.report.reassignQueue", authority: "tools.ozone.report", name: "reassignQueue")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// ID of the report to reassign

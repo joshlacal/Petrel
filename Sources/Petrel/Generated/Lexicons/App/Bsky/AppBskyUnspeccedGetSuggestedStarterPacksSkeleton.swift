@@ -6,6 +6,7 @@ import Foundation
 /// Get a skeleton of suggested starterpacks. Intended to be called and hydrated by app.bsky.unspecced.getSuggestedStarterpacks
 public struct AppBskyUnspeccedGetSuggestedStarterPacksSkeleton {
     public static let typeIdentifier = "app.bsky.unspecced.getSuggestedStarterPacksSkeleton"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getSuggestedStarterPacksSkeleton", authority: "app.bsky.unspecced", name: "getSuggestedStarterPacksSkeleton")
 
     public struct Parameters: Parametrizable {
         public let viewer: DID?
@@ -17,6 +18,13 @@ public struct AppBskyUnspeccedGetSuggestedStarterPacksSkeleton {
         ) {
             self.viewer = viewer
             self.limit = limit
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            QueryParameterEncoder.append(viewer, name: "viewer", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            return queryItems
         }
     }
 

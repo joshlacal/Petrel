@@ -7,6 +7,7 @@ import Petrel
 /// Delete an entire set. Attempting to delete a set that does not exist will result in an error.
 public struct ToolsOzoneSetDeleteSet {
     public static let typeIdentifier = "tools.ozone.set.deleteSet"
+    public static let typeNSID = NSID(_validatedNSID: "tools.ozone.set.deleteSet", authority: "tools.ozone.set", name: "deleteSet")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// Name of the set to delete

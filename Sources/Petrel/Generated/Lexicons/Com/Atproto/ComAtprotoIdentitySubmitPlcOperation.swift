@@ -6,6 +6,7 @@ import Foundation
 /// Validates a PLC operation to ensure that it doesn't violate a service's constraints or get the identity into a bad state, then submits it to the PLC registry
 public struct ComAtprotoIdentitySubmitPlcOperation {
     public static let typeIdentifier = "com.atproto.identity.submitPlcOperation"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.identity.submitPlcOperation", authority: "com.atproto.identity", name: "submitPlcOperation")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let operation: ATProtocolUnknown

@@ -6,6 +6,7 @@ import Foundation
 /// Get a list of feeds (feed generator records) created by the actor (in the actor's repo).
 public struct AppBskyFeedGetActorFeeds {
     public static let typeIdentifier = "app.bsky.feed.getActorFeeds"
+    public static let typeNSID = NSID(_validatedNSID: "app.bsky.feed.getActorFeeds", authority: "app.bsky.feed", name: "getActorFeeds")
 
     public struct Parameters: Parametrizable {
         public let actor: ATIdentifier
@@ -20,6 +21,15 @@ public struct AppBskyFeedGetActorFeeds {
             self.actor = actor
             self.limit = limit
             self.cursor = cursor
+        }
+
+        public func asQueryItems() -> [URLQueryItem] {
+            var queryItems: [URLQueryItem] = []
+            queryItems.reserveCapacity(1)
+            QueryParameterEncoder.append(actor, name: "actor", to: &queryItems)
+            QueryParameterEncoder.append(limit, name: "limit", to: &queryItems)
+            QueryParameterEncoder.append(cursor, name: "cursor", to: &queryItems)
+            return queryItems
         }
     }
 

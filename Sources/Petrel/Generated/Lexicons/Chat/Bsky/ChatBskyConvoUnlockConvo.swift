@@ -6,6 +6,7 @@ import Foundation
 /// Unlocks a group convo so it is able to receive new content.
 public struct ChatBskyConvoUnlockConvo {
     public static let typeIdentifier = "chat.bsky.convo.unlockConvo"
+    public static let typeNSID = NSID(_validatedNSID: "chat.bsky.convo.unlockConvo", authority: "chat.bsky.convo", name: "unlockConvo")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         public let convoId: String

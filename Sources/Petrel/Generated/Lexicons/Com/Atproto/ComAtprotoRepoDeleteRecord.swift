@@ -6,6 +6,7 @@ import Foundation
 /// Delete a repository record, or ensure it doesn't exist. Requires auth, implemented by PDS.
 public struct ComAtprotoRepoDeleteRecord {
     public static let typeIdentifier = "com.atproto.repo.deleteRecord"
+    public static let typeNSID = NSID(_validatedNSID: "com.atproto.repo.deleteRecord", authority: "com.atproto.repo", name: "deleteRecord")
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
         /// The handle or DID of the repo (aka, current account).
