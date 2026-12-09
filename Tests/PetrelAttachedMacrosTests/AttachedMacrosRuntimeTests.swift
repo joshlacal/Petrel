@@ -139,6 +139,31 @@ public struct MacroHygieneObject {
     public let optTag: String?
 }
 
+@ATProtoObject(typeIdentifier: "com.example.macros.defs#prefixSelf")
+public struct MacroPrefixAndSelfObject {
+    public let id: String
+    public let id_str: String
+    public let url: String?
+    public let urlTitle: String?
+    public let `default`: String
+    @Indirect public var parent: Self?
+    public let children: [Self]?
+}
+
+@ATProtoObject(preserveExtraFields: false)
+public struct MacroPrefixNoExtraObject {
+    public let a: String
+    public let ab: String
+}
+
+@PetrelWireCodable(keyStrategy: .snakeCase)
+public struct MacroPrefixAndSelfWire: Equatable {
+    public let id: String
+    public let idStr: String
+    public let `default`: String
+    public let children: [Self]?
+}
+
 // MARK: - Runtime End-to-End Tests
 
 @Suite("Attached Macros End-to-End Runtime Tests")
@@ -739,5 +764,102 @@ struct AttachedMacrosRuntimeTests {
         let fUnion = try decodeFoundation(MacroOpenEmbed.self, from: typeLastJSON)
         #expect(ncUnion == fUnion)
         #expect(ncUnion.link?.title == "LateType")
+    }
+
+    @Test("Prefix-sharing property names, keyword labels, and Self-typed recursive fields compile and round-trip on both concrete and generic paths")
+    func prefixSharingAndSelfTypedMacroHygiene() throws {
+        // 1. @ATProtoObject with prefix-sharing names (`id`/`id_str`, `url`/`urlTitle`), escaped keyword `default`,
+        //    `@Indirect var parent: Self?`, and `children: [Self]?`
+        let objJSON = Data(#"""
+        {
+          "id": "root-1",
+          "id_str": "root-1-str",
+          "url": "https://catbird.blue",
+          "urlTitle": "Catbird",
+          "default": "fallback",
+          "parent": {
+            "id": "anc-0",
+            "id_str": "anc-0-str",
+            "default": "top"
+          },
+          "children": [
+            {
+              "id": "child-1",
+              "id_str": "child-1-str",
+              "default": "leaf"
+            }
+          ]
+        }
+        """#.utf8)
+
+        let ncObj = try PetrelJSON.decode(MacroPrefixAndSelfObject.self, from: objJSON)
+        let fObj = try decodeFoundation(MacroPrefixAndSelfObject.self, from: objJSON)
+        #expect(ncObj == fObj)
+        #expect(ncObj.id == "root-1")
+        #expect(ncObj.id_str == "root-1-str")
+        #expect(ncObj.url == "https://catbird.blue")
+        #expect(ncObj.urlTitle == "Catbird")
+        #expect(ncObj.default == "fallback")
+        #expect(ncObj.parent?.id == "anc-0")
+        #expect(ncObj.children?.count == 1)
+        #expect(ncObj.children?.first?.id_str == "child-1-str")
+
+        // Round-trip encode -> decode
+        let encObj = try PetrelJSON.encode(ncObj)
+        #expect(try PetrelJSON.decode(MacroPrefixAndSelfObject.self, from: encObj) == ncObj)
+        #expect(try decodeFoundation(MacroPrefixAndSelfObject.self, from: encObj) == fObj)
+
+        // 2. @ATProtoObject(preserveExtraFields: false) with prefix-sharing `a` / `ab`
+        let noExtraJSON = Data(#"{"a":"short","ab":"longer","extra":123}"#.utf8)
+        let ncNoExtra = try PetrelJSON.decode(MacroPrefixNoExtraObject.self, from: noExtraJSON)
+        let fNoExtra = try decodeFoundation(MacroPrefixNoExtraObject.self, from: noExtraJSON)
+        #expect(ncNoExtra == fNoExtra)
+        #expect(ncNoExtra.a == "short")
+        #expect(ncNoExtra.ab == "longer")
+
+        // 3. @PetrelWireCodable with prefix-sharing `id`/`idStr`, escaped keyword `default`, and `children: [Self]?`
+        let wireJSON = Data(#"""
+        {
+          "id": "w1",
+          "id_str": "w1-str",
+          "default": "ok",
+          "children": [
+            {
+              "id": "w2",
+              "id_str": "w2-str",
+              "default": "nested"
+            }
+          ]
+        }
+        """#.utf8)
+        let ncWire = try PetrelJSON.decode(MacroPrefixAndSelfWire.self, from: wireJSON)
+        let fWire = try decodeFoundation(MacroPrefixAndSelfWire.self, from: wireJSON)
+        #expect(ncWire == fWire)
+        #expect(ncWire.id == "w1")
+        #expect(ncWire.idStr == "w1-str")
+        #expect(ncWire.default == "ok")
+        #expect(ncWire.children?.first?.idStr == "w2-str")
+
+        let encWire = try PetrelJSON.encode(ncWire)
+        #expect(try PetrelJSON.decode(MacroPrefixAndSelfWire.self, from: encWire) == ncWire)
+        #expect(try decodeFoundation(MacroPrefixAndSelfWire.self, from: encWire) == fWire)
+
+        // 4. Exercise the cold generic `JSONDecoderProtocol` path explicitly via `JSONPrimitiveDecoder`
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            let objPrim = try NewJSONDecoder().decode(JSONPrimitive.self, fromData: objJSON)
+            var objPrimDec = JSONPrimitiveDecoder(value: objPrim)
+            let genObj = try MacroPrefixAndSelfObject.decode(from: &objPrimDec)
+            #expect(genObj == ncObj)
+
+            let noExtraPrim = try NewJSONDecoder().decode(JSONPrimitive.self, fromData: noExtraJSON)
+            var noExtraPrimDec = JSONPrimitiveDecoder(value: noExtraPrim)
+            let genNoExtra = try MacroPrefixNoExtraObject.decode(from: &noExtraPrimDec)
+            #expect(genNoExtra == ncNoExtra)
+
+            let wirePrim = try NewJSONDecoder().decode(JSONPrimitive.self, fromData: wireJSON)
+            var wirePrimDec = JSONPrimitiveDecoder(value: wirePrim)
+            let genWire = try MacroPrefixAndSelfWire.decode(from: &wirePrimDec)
+            #expect(genWire == ncWire)
+        }
     }
 }

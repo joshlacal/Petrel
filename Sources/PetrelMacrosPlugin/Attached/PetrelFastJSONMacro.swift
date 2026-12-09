@@ -344,10 +344,6 @@ public struct PetrelWireCodableMacro: MemberMacro, ExtensionMacro {
                 private enum _NewCodableFields: \(raw: fieldConformance) {
                     \(raw: fieldCases.joined(separator: "\n    "))
 
-                    struct _ColdState {
-                        \(raw: setupLines.joined(separator: "\n        "))
-                    }
-
                     @_transparent
                     var staticString: StaticString {
                         switch self {
@@ -361,10 +357,10 @@ public struct PetrelWireCodableMacro: MemberMacro, ExtensionMacro {
             )
         )
 
-        // 2a. Cold generic decode(from:) using _decodeStructCold + @_optimize(size) helper
+        // 2a. Cold generic decode(from:) using _decodeEachFieldCompact + @_optimize(size)
         var decodeCases: [String] = []
         for (idx, prop) in properties.enumerated() {
-            let sVar = totalBits > 64 ? "_s._ncSeen\(idx / 64)" : "_s._ncSeen"
+            let sVar = totalBits > 64 ? "_ncSeen\(idx / 64)" : "_ncSeen"
             let sBit = idx % 64
             let decodeType = prop.typeInfo.isOptional
                 ? "\(prop.typeInfo.unwrappedType)?"
@@ -374,7 +370,7 @@ public struct PetrelWireCodableMacro: MemberMacro, ExtensionMacro {
                 case .\(prop.caseName):
                     if (\(sVar) & (1 << \(sBit))) != 0 { return }
                     \(sVar) |= 1 << \(sBit)
-                    _s._nc_\(prop.identBare) = try _PetrelWireValueCoding.decode(\(decodeType).self, from: &valueDecoder)
+                    _nc_\(prop.identBare) = try _PetrelWireValueCoding.decode(\(decodeType).self, from: &valueDecoder)
                 """
             )
         }
@@ -390,17 +386,15 @@ public struct PetrelWireCodableMacro: MemberMacro, ExtensionMacro {
             let escapedWire = escapeSwiftString(prop.wireName)
             requiredGuards.append(
                 """
-                guard let _nc_\(prop.identBare) = _s._nc_\(prop.identBare) else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("\(escapedWire)", at: decoder.codingPath)
+                guard let _nc_\(prop.identBare) else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("\(escapedWire)", at: structDecoder.codingPath)
                 }
                 """
             )
         }
 
         let coldInitArgs = properties.map { prop in
-            prop.typeInfo.isOptional
-                ? "\(prop.ident): _s._nc_\(prop.identBare)"
-                : "\(prop.ident): _nc_\(prop.identBare)"
+            "\(prop.identBare): _nc_\(prop.identBare)"
         }.joined(separator: ", ")
         let constructExpr = properties.isEmpty ? "Self()" : "Self(\(coldInitArgs))"
         let valParam = properties.isEmpty ? "_" : "valueDecoder"
@@ -414,23 +408,19 @@ public struct PetrelWireCodableMacro: MemberMacro, ExtensionMacro {
                 \(raw: access)static func decode(
                     from decoder: inout some JSONDecoderProtocol & ~Escapable
                 ) throws(CodingError.Decoding) -> Self {
-                    @inline(never)
-                    @_optimize(size)
-                    func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                        _ _s: inout _NewCodableFields._ColdState,
-                        _ _field: _NewCodableFields,
-                        _ \(raw: valParam): inout VD
-                    ) throws(CodingError.Decoding) {
-                        switch _field {
-                        \(raw: decodeCases.joined(separator: "\n        "))
+                    try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                        \(raw: setupLines.joined(separator: "\n        "))
+                        var _field: _NewCodableFields = ._petrelUnknown
+                        try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                            _field = try fieldDecoder.decode(_NewCodableFields.self)
+                        } andValue: { \(raw: valParam) throws(CodingError.Decoding) in
+                            switch _field {
+                            \(raw: decodeCases.joined(separator: "\n            "))
+                            }
                         }
+                        \(raw: requiredGuards.joined(separator: "\n        "))
+                        return \(raw: constructExpr)
                     }
-                    var _s = _NewCodableFields._ColdState()
-                    try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                        try _decodeColdValue(&_s, _field, &valueDecoder)
-                    }
-                    \(raw: requiredGuards.joined(separator: "\n    "))
-                    return \(raw: constructExpr)
                 }
                 """
             )
@@ -453,6 +443,7 @@ public struct PetrelWireCodableMacro: MemberMacro, ExtensionMacro {
                             """
                             if try _d._trySpecField("\\"\(escapedWire)\\":", into: &_nc_\(prop.identBare), cursor: &_c) {
                                 \(sVar) |= 1 << \(sBit)
+                                if !_c.hasMore { break spec }
                             } else {
                                 break spec
                             }
@@ -465,6 +456,7 @@ public struct PetrelWireCodableMacro: MemberMacro, ExtensionMacro {
                                 \(sVar) |= 1 << \(sBit)
                                 _nc_\(prop.identBare) = try _PetrelWireValueCoding.decode(\(prop.typeInfo.unwrappedType).self, from: &_d)
                                 _c.hasMore = try _d._advanceObjectField(&_c)
+                                if !_c.hasMore { break spec }
                             } else {
                                 break spec
                             }
@@ -577,9 +569,9 @@ public struct PetrelWireCodableMacro: MemberMacro, ExtensionMacro {
 
         let fastInitArgs = properties.map { prop in
             if useBitmaskCheck && !prop.typeInfo.isOptional {
-                return "\(prop.ident): _nc_\(prop.identBare).unsafelyUnwrapped"
+                return "\(prop.identBare): _nc_\(prop.identBare).unsafelyUnwrapped"
             }
-            return "\(prop.ident): _nc_\(prop.identBare)"
+            return "\(prop.identBare): _nc_\(prop.identBare)"
         }.joined(separator: ", ")
         let fastConstructExpr = properties.isEmpty ? "Self()" : "Self(\(fastInitArgs))"
         let specBlock = specLines.isEmpty
@@ -631,9 +623,14 @@ public struct PetrelWireCodableMacro: MemberMacro, ExtensionMacro {
             var hadPrecedingOptional = false
             for prop in properties {
                 let wireSafe = isJSONSafeWireKey(prop.wireName)
+                let preformatScalar = isPreformattedScalarType(prop.typeInfo.unwrappedType)
+                    || prop.typeInfo.unwrappedType == "URL"
+                    || prop.typeInfo.unwrappedType == "Foundation.URL"
+                    || prop.typeInfo.unwrappedType == "[URL]"
+                    || prop.typeInfo.unwrappedType == "[Foundation.URL]"
                 let escapedWire = escapeSwiftString(prop.wireName)
-                let canPreformatFirst = wireSafe && !emittedGuaranteed && !hadPrecedingOptional && !prop.typeInfo.isOptional
-                let canPreformatSubsequent = wireSafe && emittedGuaranteed
+                let canPreformatFirst = wireSafe && preformatScalar && !emittedGuaranteed && !hadPrecedingOptional && !prop.typeInfo.isOptional
+                let canPreformatSubsequent = wireSafe && preformatScalar && emittedGuaranteed
                 if prop.typeInfo.isOptional {
                     if canPreformatSubsequent {
                         encodeLines.append(

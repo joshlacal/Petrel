@@ -1039,41 +1039,11 @@ private enum LexiconObjectGenerator {
             unknownCase: "_petrelUnknown"
         )
 
-        let totalSeenBits = properties.count + (config.keepsTag ? 1 : 0)
-        var coldStateFields: [String] = []
-        for prop in properties {
-            if prop.isBoxed {
-                coldStateFields.append("var _nc_\(prop.identBare): IndirectBox<\(prop.typeInfo.unwrappedType)>?")
-            } else {
-                coldStateFields.append("var _nc_\(prop.identBare): \(prop.typeInfo.unwrappedType)?")
-            }
-        }
-        if config.preserveExtraFields {
-            coldStateFields.append("var _ncExtraFields: [String: ATProtoData] = [:]")
-        }
-        if config.keepsTag {
-            coldStateFields.append("var _ncWireTypeTag: String?")
-        }
-        if totalSeenBits > 64 {
-            let wordCount = (totalSeenBits + 63) / 64
-            for w in 0 ..< wordCount {
-                coldStateFields.append("var _ncSeen\(w): UInt64 = 0")
-            }
-        } else if totalSeenBits > 32 {
-            coldStateFields.append("var _ncSeen: UInt64 = 0")
-        } else if totalSeenBits > 0 {
-            coldStateFields.append("var _ncSeen: UInt32 = 0")
-        }
-
         return DeclSyntax(
             """
             @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
             private enum _NewCodableFields: \(raw: conformance) {
                 \(raw: cases.joined(separator: "\n    "))
-
-                struct _ColdState {
-                    \(raw: coldStateFields.joined(separator: "\n        "))
-                }
 
                 @_transparent
                 var staticString: StaticString {
@@ -1309,7 +1279,7 @@ private enum LexiconObjectGenerator {
             )
         }
 
-        var initArgs: [String] = properties.map { "\($0.ident): _nc_\($0.identBare)" }
+        var initArgs: [String] = properties.map { "\($0.identBare): _nc_\($0.identBare)" }
         if config.preserveExtraFields {
             initArgs.append("extraFields: _ncExtraFields")
         }
@@ -1320,128 +1290,33 @@ private enum LexiconObjectGenerator {
         }
 
         let strictLine = usesStrictFlag ? "let strict = _PetrelNewCodableStrictScope.isStrict\n    " : ""
+        let constructExpr = initArgs.isEmpty ? "Self()" : "Self(\(initArgs.joined(separator: ", ")))"
+        let valParam = (properties.isEmpty && !keepsTag && !config.preserveExtraFields) ? "_" : "valueDecoder"
 
-        // Rebind `_nc_*` / `_ncSeen*` / `_ncExtraFields` / `_ncWireTypeTag` onto `_s.` inside `@_optimize(size)` helper
-        func qualifyState(_ text: String) -> String {
-            var out = text
-            for prop in properties {
-                out = out.replacingOccurrences(of: "_nc_\(prop.identBare)", with: "_s._nc_\(prop.identBare)")
-            }
-            if config.preserveExtraFields {
-                out = out.replacingOccurrences(of: "_ncExtraFields", with: "_s._ncExtraFields")
-            }
-            if keepsTag {
-                out = out.replacingOccurrences(of: "_ncWireTypeTag", with: "_s._ncWireTypeTag")
-            }
-            if totalSeenBits > 64 {
-                let wordCount = (totalSeenBits + 63) / 64
-                for w in (0 ..< wordCount).reversed() {
-                    out = out.replacingOccurrences(of: "_ncSeen\(w)", with: "_s._ncSeen\(w)")
+        return DeclSyntax(
+            """
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            @inline(never)
+            @_optimize(size)
+            \(raw: access)static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+                from decoder: inout D,
+                \(raw: hidingParam)
+            ) throws(CodingError.Decoding) -> Self {
+                \(raw: strictLine)return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                    \(raw: setupLines.joined(separator: "\n        "))
+                    try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                        \(raw: fieldDecodeLines.joined(separator: "\n            "))
+                    } andValue: { \(raw: valParam) throws(CodingError.Decoding) in
+                        switch _field {
+                        \(raw: switchCases.joined(separator: "\n            "))
+                        }
+                    }
+                    \(raw: requiredChecks.joined(separator: "\n        "))
+                    return \(raw: constructExpr)
                 }
-            } else if totalSeenBits > 0 {
-                out = out.replacingOccurrences(of: "_ncSeen", with: "_s._ncSeen")
-            }
-            return out
-        }
-
-        let qualifiedSwitchCases = switchCases.map(qualifyState)
-        let qualifiedRequiredChecks: [String] = properties.filter { !$0.typeInfo.isOptional }.map { prop in
-            let escapedWire = escapeSwiftString(prop.wireName)
-            let pathExpr = config.preserveExtraFields ? "structDecoder.codingPath" : "decoder.codingPath"
-            return """
-            guard let _nc_\(prop.identBare) = _s._nc_\(prop.identBare) else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("\(escapedWire)", at: \(pathExpr))
             }
             """
-        }
-        var coldInitArgs: [String] = properties.map { prop in
-            if !prop.typeInfo.isOptional {
-                return "\(prop.ident): _nc_\(prop.identBare)"
-            }
-            return "\(prop.ident): _s._nc_\(prop.identBare)"
-        }
-        if config.preserveExtraFields {
-            coldInitArgs.append("extraFields: _s._ncExtraFields")
-        }
-        if keepsTag {
-            coldInitArgs.append("_wireTypeTag: _s._ncWireTypeTag")
-        } else if hasBoxed {
-            coldInitArgs.append("_petrelDirectStorage: ()")
-        }
-        let coldConstructExpr = coldInitArgs.isEmpty ? "Self()" : "Self(\(coldInitArgs.joined(separator: ", ")))"
-        let strictParamDecl = usesStrictFlag ? ", _ strict: Bool" : ""
-        let strictParamArg = usesStrictFlag ? ", strict" : ""
-        let hidingParamDecl = keepsTag ? ", _ hidingTypeTag: Bool" : ""
-        let hidingParamArg = keepsTag ? ", hidingTypeTag" : ""
-
-        if config.preserveExtraFields {
-            return DeclSyntax(
-                """
-                @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-                @inline(never)
-                @_optimize(size)
-                \(raw: access)static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-                    from decoder: inout D,
-                    \(raw: hidingParam)
-                ) throws(CodingError.Decoding) -> Self {
-                    @inline(never)
-                    @_optimize(size)
-                    func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                        _ _s: inout _NewCodableFields._ColdState,
-                        _ _field: _NewCodableFields,
-                        _ _ncUnknownKey: String?,
-                        _ valueDecoder: inout VD\(raw: strictParamDecl)\(raw: hidingParamDecl)
-                    ) throws(CodingError.Decoding) {
-                        switch _field {
-                        \(raw: qualifiedSwitchCases.joined(separator: "\n        "))
-                        }
-                    }
-                    \(raw: strictLine)return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                        var _s = _NewCodableFields._ColdState()
-                        var _field: _NewCodableFields = ._petrelUnknown
-                        var _ncUnknownKey: String?
-                        try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                            \(raw: fieldDecodeLines.joined(separator: "\n            "))
-                        } andValue: { valueDecoder throws(CodingError.Decoding) in
-                            try _decodeColdValue(&_s, _field, _ncUnknownKey, &valueDecoder\(raw: strictParamArg)\(raw: hidingParamArg))
-                        }
-                        \(raw: qualifiedRequiredChecks.joined(separator: "\n        "))
-                        return \(raw: coldConstructExpr)
-                    }
-                }
-                """
-            )
-        } else {
-            return DeclSyntax(
-                """
-                @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-                @inline(never)
-                @_optimize(size)
-                \(raw: access)static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-                    from decoder: inout D,
-                    \(raw: hidingParam)
-                ) throws(CodingError.Decoding) -> Self {
-                    @inline(never)
-                    @_optimize(size)
-                    func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                        _ _s: inout _NewCodableFields._ColdState,
-                        _ _field: _NewCodableFields,
-                        _ valueDecoder: inout VD\(raw: strictParamDecl)\(raw: hidingParamDecl)
-                    ) throws(CodingError.Decoding) {
-                        switch _field {
-                        \(raw: qualifiedSwitchCases.joined(separator: "\n        "))
-                        }
-                    }
-                    \(raw: strictLine)var _s = _NewCodableFields._ColdState()
-                    try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                        try _decodeColdValue(&_s, _field, &valueDecoder\(raw: strictParamArg)\(raw: hidingParamArg))
-                    }
-                    \(raw: qualifiedRequiredChecks.joined(separator: "\n    "))
-                    return \(raw: coldConstructExpr)
-                }
-                """
-            )
-        }
+        )
     }
 
     private static func fastDecodeExprForProperty(
@@ -1534,6 +1409,7 @@ private enum LexiconObjectGenerator {
                             try _d._skipUnknownValue(&_c)
                         }
                         _c.hasMore = try _d._advanceObjectField(&_c)
+                        if !_c.hasMore { break spec }
                     }
                     """
                 )
@@ -1543,6 +1419,7 @@ private enum LexiconObjectGenerator {
                     if _d._tryMatchSpecKey("\\"$type\\":", cursor: _c) {
                         try _d._skipUnknownValue(&_c)
                         _c.hasMore = try _d._advanceObjectField(&_c)
+                        if !_c.hasMore { break spec }
                     }
                     """
                 )
@@ -1563,6 +1440,7 @@ private enum LexiconObjectGenerator {
                             """
                             if try _d._trySpecField("\\"\(escapedWire)\\":", into: &_nc_\(prop.identBare), cursor: &_c) {
                                 \(sVar) |= 1 << \(sBit)
+                                if !_c.hasMore { break spec }
                             } else {
                                 break spec
                             }
@@ -1576,6 +1454,7 @@ private enum LexiconObjectGenerator {
                                 \(sVar) |= 1 << \(sBit)
                                 \(decodeExpr)
                                 _c.hasMore = try _d._advanceObjectField(&_c)
+                                if !_c.hasMore { break spec }
                             } else {
                                 break spec
                             }
@@ -1725,9 +1604,9 @@ private enum LexiconObjectGenerator {
 
         var initArgs: [String] = properties.map { prop in
             if useBitmaskCheck && !prop.typeInfo.isOptional {
-                return "\(prop.ident): _nc_\(prop.identBare).unsafelyUnwrapped"
+                return "\(prop.identBare): _nc_\(prop.identBare).unsafelyUnwrapped"
             }
-            return "\(prop.ident): _nc_\(prop.identBare)"
+            return "\(prop.identBare): _nc_\(prop.identBare)"
         }
         if config.preserveExtraFields {
             initArgs.append("extraFields: _ncExtraFields")
