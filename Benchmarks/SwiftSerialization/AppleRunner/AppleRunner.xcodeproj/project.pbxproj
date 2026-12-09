@@ -15,11 +15,14 @@
 		36A63724BD6CBDA59BF21620 /* DarwinMallocCountHost.c in Sources */ = {isa = PBXBuildFile; fileRef = 1672A82691997FDF24B30C7C /* DarwinMallocCountHost.c */; };
 		BCF8C91846CC71D60946EDA8 /* Petrel in Frameworks */ = {isa = PBXBuildFile; productRef = 8DD99C5E21B1E879CE5ACA71 /* Petrel */; };
 		9AEB14A9A48607E5E2C404EC /* PetrelNewCodableEngine.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = E6E8EF55B9DE7492DA076033 /* PetrelNewCodableEngine.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		8886EA476BC4FF7AF3DC9DE8 /* MANIFEST.json in Resources */ = {isa = PBXBuildFile; fileRef = 7DE924EC39C7E90F0CAFD548 /* MANIFEST.json */; };
 		80517FD8326A420A9FA1E64F /* feed-discover-real.json in Resources */ = {isa = PBXBuildFile; fileRef = DF580AB96312C2AC732C10D9 /* feed-discover-real.json */; };
 		B05A6A7A112C10F22614D165 /* profile-real.json in Resources */ = {isa = PBXBuildFile; fileRef = BFE368FC3FF709B5377B13B3 /* profile-real.json */; };
 		3D58AA41691C0BD371A38969 /* timeline-real-type-first.json in Resources */ = {isa = PBXBuildFile; fileRef = 45651B88C2CD43FD54EB1442 /* timeline-real-type-first.json */; };
 		1B577460F6DB4C61E95C4091 /* timeline-real.json in Resources */ = {isa = PBXBuildFile; fileRef = A8275FA24BAFBAA00144D46B /* timeline-real.json */; };
 		B15C45FF60133D361BAD4A3F /* timeline-synthetic-50.json in Resources */ = {isa = PBXBuildFile; fileRef = 52CE6266C3894FBA2BA4A6C1 /* timeline-synthetic-50.json */; };
+		5FD48D5A12F922D916684E68 /* timeline-valid-50.json in Resources */ = {isa = PBXBuildFile; fileRef = 4C665E089508111BA7F8CAB0 /* timeline-valid-50.json */; };
+		733870AE2CCBD6BCB417688E /* timeline-valid-50.min.json in Resources */ = {isa = PBXBuildFile; fileRef = F96D6E03B73822B3BB0362A5 /* timeline-valid-50.min.json */; };
 		B70C69E4877E6B6D56A972D7 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE1C13C79EE5638ECAC16D98 /* main.swift */; };
 		C6DFD1624724A0A7D53E29F7 /* SerializationBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07B2C11AB6FC9D3FE2B7C1F7 /* SerializationBackend.swift */; };
 		08CD4D395EA5FA19847419D3 /* BenchmarkRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B577CA5532E67E5BEAF5986 /* BenchmarkRunner.swift */; };
@@ -68,11 +71,14 @@
 		C1225307AE82A41264CD511B /* BenchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchApp.swift; sourceTree = "<group>"; };
 		E454984D0C1054B2BF98AEAA /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		FE1C13C79EE5638ECAC16D98 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		7DE924EC39C7E90F0CAFD548 /* MANIFEST.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "MANIFEST.json"; path = "../Sources/SerializationBench/Fixtures/MANIFEST.json"; sourceTree = "<group>"; };
 		DF580AB96312C2AC732C10D9 /* feed-discover-real.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "feed-discover-real.json"; path = "../Sources/SerializationBench/Fixtures/feed-discover-real.json"; sourceTree = "<group>"; };
 		BFE368FC3FF709B5377B13B3 /* profile-real.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "profile-real.json"; path = "../Sources/SerializationBench/Fixtures/profile-real.json"; sourceTree = "<group>"; };
 		45651B88C2CD43FD54EB1442 /* timeline-real-type-first.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "timeline-real-type-first.json"; path = "../Sources/SerializationBench/Fixtures/timeline-real-type-first.json"; sourceTree = "<group>"; };
 		A8275FA24BAFBAA00144D46B /* timeline-real.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "timeline-real.json"; path = "../Sources/SerializationBench/Fixtures/timeline-real.json"; sourceTree = "<group>"; };
 		52CE6266C3894FBA2BA4A6C1 /* timeline-synthetic-50.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "timeline-synthetic-50.json"; path = "../Sources/SerializationBench/Fixtures/timeline-synthetic-50.json"; sourceTree = "<group>"; };
+		4C665E089508111BA7F8CAB0 /* timeline-valid-50.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "timeline-valid-50.json"; path = "../Sources/SerializationBench/Fixtures/timeline-valid-50.json"; sourceTree = "<group>"; };
+		F96D6E03B73822B3BB0362A5 /* timeline-valid-50.min.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "timeline-valid-50.min.json"; path = "../Sources/SerializationBench/Fixtures/timeline-valid-50.min.json"; sourceTree = "<group>"; };
 		E6E8EF55B9DE7492DA076033 /* PetrelNewCodableEngine.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = PetrelNewCodableEngine.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		F889BF9602DCF7C9D322B82F /* SerializationBenchApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SerializationBenchApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5B5CCBE4BF111B7492BECF78 /* SerializationBenchMacHost */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = SerializationBenchMacHost; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -158,11 +164,14 @@
 		6570C9BCC3B2EE1C37C85FE2 /* Fixtures */ = {
 			isa = PBXGroup;
 			children = (
+				7DE924EC39C7E90F0CAFD548 /* MANIFEST.json */,
 				DF580AB96312C2AC732C10D9 /* feed-discover-real.json */,
 				BFE368FC3FF709B5377B13B3 /* profile-real.json */,
 				45651B88C2CD43FD54EB1442 /* timeline-real-type-first.json */,
 				A8275FA24BAFBAA00144D46B /* timeline-real.json */,
 				52CE6266C3894FBA2BA4A6C1 /* timeline-synthetic-50.json */,
+				4C665E089508111BA7F8CAB0 /* timeline-valid-50.json */,
+				F96D6E03B73822B3BB0362A5 /* timeline-valid-50.min.json */,
 			);
 			name = Fixtures;
 			sourceTree = "<group>";
@@ -287,11 +296,14 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8886EA476BC4FF7AF3DC9DE8 /* MANIFEST.json in Resources */,
 				80517FD8326A420A9FA1E64F /* feed-discover-real.json in Resources */,
 				B05A6A7A112C10F22614D165 /* profile-real.json in Resources */,
 				3D58AA41691C0BD371A38969 /* timeline-real-type-first.json in Resources */,
 				1B577460F6DB4C61E95C4091 /* timeline-real.json in Resources */,
 				B15C45FF60133D361BAD4A3F /* timeline-synthetic-50.json in Resources */,
+				5FD48D5A12F922D916684E68 /* timeline-valid-50.json in Resources */,
+				733870AE2CCBD6BCB417688E /* timeline-valid-50.min.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

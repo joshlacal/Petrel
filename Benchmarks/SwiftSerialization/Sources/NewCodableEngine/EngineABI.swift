@@ -2,6 +2,7 @@ import DarwinMallocCount
 import Foundation
 import NewCodable
 import Petrel
+import PetrelCore
 import PetrelNewCodableModels
 
 #if canImport(Darwin)
@@ -19,28 +20,42 @@ public func engineBlackHole<T>(_ value: T) {
 }
 
 public struct EngineMeasurement: Codable, Sendable {
+    public var meanNs: Double
+    public var opsPerSec: Double
     public var medianNs: Double
     public var minNs: Double
     public var p95Ns: Double
+    public var samples: Int
     public var itersPerSample: Int
     public var allocations: Int?
     public var allocatedBytes: Int?
 
     public init(
+        meanNs: Double,
+        opsPerSec: Double? = nil,
         medianNs: Double,
         minNs: Double,
         p95Ns: Double,
+        samples: Int = 15,
         itersPerSample: Int,
         allocations: Int?,
         allocatedBytes: Int?
     ) {
+        self.meanNs = meanNs
+        self.opsPerSec = opsPerSec ?? (meanNs > 0 ? 1e9 / meanNs : 0)
         self.medianNs = medianNs
         self.minNs = minNs
         self.p95Ns = p95Ns
+        self.samples = samples
         self.itersPerSample = itersPerSample
         self.allocations = allocations
         self.allocatedBytes = allocatedBytes
     }
+
+    public var meanUs: Double { meanNs / 1_000.0 }
+    public var p50Us: Double { medianNs / 1_000.0 }
+    public var p95Us: Double { p95Ns / 1_000.0 }
+    public var minUs: Double { minNs / 1_000.0 }
 }
 
 public struct EnginePairResult: Codable, Sendable {
@@ -101,6 +116,7 @@ public func engineMeasure(
 
     var perOpNs: [Double] = []
     perOpNs.reserveCapacity(samples)
+    var totalElapsedNs: Double = 0
 
     #if canImport(os)
     let state = signposter.beginInterval(label)
@@ -112,11 +128,15 @@ public func engineMeasure(
         }
         let elapsed = clock.now - start
         let ns = Double(elapsed.components.seconds) * 1e9 + Double(elapsed.components.attoseconds) / 1e9
+        totalElapsedNs += ns
         perOpNs.append(ns / Double(iters))
     }
     #if canImport(os)
     signposter.endInterval(label, state)
     #endif
+
+    let meanNs = totalElapsedNs / Double(max(samples * iters, 1))
+    let opsPerSec = meanNs > 0 ? 1e9 / meanNs : 0
 
     perOpNs.sort()
     let median = perOpNs[perOpNs.count / 2]
@@ -126,7 +146,7 @@ public func engineMeasure(
 
     var allocations: Int?
     var allocatedBytes: Int?
-    let allocRuns: UInt64 = 20
+    let allocRuns: UInt64 = meanNs > 5_000_000 ? 3 : 20
 
     if darwin_malloc_count_supported() {
         var totalAllocs: UInt64 = 0
@@ -147,9 +167,89 @@ public func engineMeasure(
     }
 
     return EngineMeasurement(
+        meanNs: meanNs,
+        opsPerSec: opsPerSec,
         medianNs: median,
         minNs: minVal,
         p95Ns: p95,
+        samples: samples,
+        itersPerSample: iters,
+        allocations: allocations,
+        allocatedBytes: allocatedBytes
+    )
+}
+
+public func engineMeasureAsync(
+    label: StaticString,
+    samples: Int,
+    targetSampleMs: Int,
+    _ body: @Sendable () async throws -> Void
+) async rethrows -> EngineMeasurement {
+    let clock = ContinuousClock()
+
+    // Warm up for at least 1 op / ~100 ms.
+    let warmEnd = clock.now.advanced(by: .milliseconds(100))
+    var warmIters = 0
+    repeat {
+        try await body()
+        warmIters += 1
+    } while clock.now < warmEnd
+    let perOp = 0.1 / Double(max(warmIters, 1))
+    let targetSec = Double(targetSampleMs) / 1000.0
+    let iters = max(1, Int(targetSec / perOp))
+
+    var perOpNs: [Double] = []
+    perOpNs.reserveCapacity(samples)
+    var totalElapsedNs: Double = 0
+
+    #if canImport(os)
+    let state = signposter.beginInterval(label)
+    #endif
+    for _ in 0 ..< samples {
+        let start = clock.now
+        for _ in 0 ..< iters {
+            try await body()
+        }
+        let elapsed = clock.now - start
+        let ns = Double(elapsed.components.seconds) * 1e9 + Double(elapsed.components.attoseconds) / 1e9
+        totalElapsedNs += ns
+        perOpNs.append(ns / Double(iters))
+    }
+    #if canImport(os)
+    signposter.endInterval(label, state)
+    #endif
+
+    let meanNs = totalElapsedNs / Double(max(samples * iters, 1))
+    let opsPerSec = meanNs > 0 ? 1e9 / meanNs : 0
+
+    perOpNs.sort()
+    let median = perOpNs[perOpNs.count / 2]
+    let minVal = perOpNs[0]
+    let p95Index = min(perOpNs.count - 1, Int(Double(perOpNs.count - 1) * 0.95))
+    let p95 = perOpNs[p95Index]
+
+    var allocations: Int?
+    var allocatedBytes: Int?
+    let allocRuns: UInt64 = meanNs > 5_000_000 ? 3 : 10
+    if darwin_malloc_count_supported() {
+        var totalAllocs: UInt64 = 0
+        var totalBytes: UInt64 = 0
+        darwin_malloc_count_begin()
+        for _ in 0 ..< allocRuns {
+            try await body()
+        }
+        darwin_malloc_count_end(&totalAllocs, &totalBytes)
+        allocations = Int(totalAllocs / allocRuns)
+        allocatedBytes = Int(totalBytes / allocRuns)
+    }
+
+    return EngineMeasurement(
+        meanNs: meanNs,
+        opsPerSec: opsPerSec,
+        medianNs: median,
+        minNs: minVal,
+        p95Ns: p95,
+        samples: samples,
         itersPerSample: iters,
         allocations: allocations,
         allocatedBytes: allocatedBytes

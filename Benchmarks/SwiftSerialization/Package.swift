@@ -23,7 +23,7 @@ let package = Package(
         .package(name: "Petrel", path: "../.."),
         // Same fork and revision as the root Package.swift: a package graph can hold only one
         // package that provides the NewCodable module.
-        .package(url: "https://github.com/joshlacal/swift-serialization-simd.git", revision: "d924f136449890f58dc786bb8d3d34b00c251a5a"),
+        .package(url: "https://github.com/joshlacal/swift-serialization-simd.git", revision: "8cc12b47cf19719c823deefed9409f3bba0deace"),
     ],
     targets: [
         .target(
@@ -46,6 +46,7 @@ let package = Package(
                 "DarwinMallocCount",
                 "PetrelNewCodableModels",
                 .product(name: "Petrel", package: "Petrel"),
+                .product(name: "PetrelCore", package: "Petrel"),
                 .product(name: "NewCodable", package: "swift-serialization-simd"),
             ],
             swiftSettings: [
@@ -59,6 +60,9 @@ let package = Package(
                 "NewCodableEngine",
                 "PetrelNewCodableModels",
                 .product(name: "Petrel", package: "Petrel"),
+                .product(name: "PetrelCore", package: "Petrel"),
+                .product(name: "PetrelRepo", package: "Petrel"),
+                .product(name: "PetrelCrypto", package: "Petrel"),
                 .product(name: "NewCodable", package: "swift-serialization-simd"),
             ],
             resources: [.copy("Fixtures")],

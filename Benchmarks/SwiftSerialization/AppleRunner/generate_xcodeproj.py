@@ -19,11 +19,14 @@ def uid(name: str) -> str:
 
 
 FIXTURES = [
+    "MANIFEST.json",
     "feed-discover-real.json",
     "profile-real.json",
     "timeline-real-type-first.json",
     "timeline-real.json",
     "timeline-synthetic-50.json",
+    "timeline-valid-50.json",
+    "timeline-valid-50.min.json",
 ]
 
 # File references

@@ -70,6 +70,7 @@ private func hostMeasure(
 
     var perOpNs: [Double] = []
     perOpNs.reserveCapacity(samples)
+    var totalElapsedNs: Double = 0
 
     let state = hostSignposter.beginInterval(label)
     for _ in 0 ..< samples {
@@ -79,9 +80,13 @@ private func hostMeasure(
         }
         let elapsed = clock.now - start
         let ns = Double(elapsed.components.seconds) * 1e9 + Double(elapsed.components.attoseconds) / 1e9
+        totalElapsedNs += ns
         perOpNs.append(ns / Double(iters))
     }
     hostSignposter.endInterval(label, state)
+
+    let meanNs = totalElapsedNs / Double(max(samples * iters, 1))
+    let opsPerSec = meanNs > 0 ? 1e9 / meanNs : 0
 
     perOpNs.sort()
     let median = perOpNs[perOpNs.count / 2]
@@ -105,6 +110,8 @@ private func hostMeasure(
     }
 
     return HostMeasurement(
+        meanNs: meanNs,
+        opsPerSec: opsPerSec,
         medianNs: median,
         minNs: minVal,
         p95Ns: p95,
@@ -182,10 +189,7 @@ enum BenchmarkRunner {
 
     private static func petrelTimelineSummary(_ out: AppBskyFeedGetTimeline.Output) -> [String] {
         out.feed.map { item in
-            var text = ""
-            if case let .knownType(value) = item.post.record, let post = value as? AppBskyFeedPost {
-                text = post.text
-            }
+            let text = item.post.record.decoded(AppBskyFeedPost.self)?.text ?? ""
             return "\(item.post.uri.uriString())|\(item.post.author.handle.description)|\(item.post.likeCount ?? -1)|\(text)"
         }
     }
@@ -309,10 +313,12 @@ enum BenchmarkRunner {
 
         // 3. Timelines
         let timelines: [(name: String, file: String)] = [
-            ("getTimeline 50 posts (synthetic)", "timeline-synthetic-50"),
+            ("getTimeline 50 posts (canonical valid-CID)", "timeline-valid-50"),
+            ("getTimeline 50 posts (canonical valid-CID, minified)", "timeline-valid-50.min"),
             ("getTimeline 29 items (real)", "timeline-real"),
             ("getTimeline 29 items (real, $type moved first)", "timeline-real-type-first"),
             ("discover feed (real)", "feed-discover-real"),
+            ("getTimeline 50 posts [placeholder-only]", "timeline-synthetic-50"),
         ]
 
         var typeFirstInEngineNs: Double?
@@ -495,18 +501,20 @@ enum BenchmarkRunner {
         lines.append("Device: \(report.deviceModel) (\(report.arch), \(report.cpuCores) cores)")
         lines.append("OS: \(report.osVersion) | Host Deployment Floor: \(report.hostMinOS) | Thermal: \(report.thermalState)")
         lines.append("Backend: \(report.backendStatus) | Fallback Verified: \(report.fallbackVerified ? "YES" : "NO")")
-        lines.append("Sampling: \(report.samples) samples, \(report.targetSampleMs) ms target/sample, median per op.")
+        lines.append("Sampling: \(report.samples) samples, \(report.targetSampleMs) ms target/sample (mean/p50/p95 paired explicitly; ops/s = 1e9/meanNs).")
         lines.append("")
 
         let hasNew = report.rows.contains { $0.newCodable != nil }
         if hasNew {
-            lines.append("| Payload | Op | Size | Petrel | NewCodable | Speedup | Allocs Petrel → NewCodable | Alloc Bytes Petrel → NewCodable |")
+            lines.append("| Payload | Op | Size | Petrel (mean / p50 / p95) | NewCodable (mean / p50 / p95) | Speedup (mean) | Allocs Petrel → NewCodable | Alloc Bytes Petrel → NewCodable |")
             lines.append("|---|---|---|---|---|---|---|---|")
             for r in report.rows {
-                let pStr = "\(fmt(r.petrel.medianNs)) (\(mbps(r.bytes, r.petrel.medianNs)))"
+                let pMean = r.petrel.meanNs ?? r.petrel.medianNs
+                let pStr = "\(fmt(pMean)) / \(fmt(r.petrel.medianNs)) / \(fmt(r.petrel.p95Ns)) (\(mbps(r.bytes, pMean)))"
                 if let n = r.newCodable {
-                    let nStr = "\(fmt(n.medianNs)) (\(mbps(r.bytes, n.medianNs)))"
-                    let sp = String(format: "%.1f×", r.petrel.medianNs / n.medianNs)
+                    let nMean = n.meanNs ?? n.medianNs
+                    let nStr = "\(fmt(nMean)) / \(fmt(n.medianNs)) / \(fmt(n.p95Ns)) (\(mbps(r.bytes, nMean)))"
+                    let sp = String(format: "%.1f×", pMean / nMean)
                     let aStr = (r.petrel.allocations != nil && n.allocations != nil)
                         ? "\(r.petrel.allocations!) → \(n.allocations!)"
                         : "n/a"
@@ -519,10 +527,11 @@ enum BenchmarkRunner {
                 }
             }
         } else {
-            lines.append("| Payload | Op | Size | Petrel (Foundation Fallback) | Allocs | Alloc Bytes |")
+            lines.append("| Payload | Op | Size | Petrel Foundation Fallback (mean / p50 / p95) | Allocs | Alloc Bytes |")
             lines.append("|---|---|---|---|---|---|")
             for r in report.rows {
-                let pStr = "\(fmt(r.petrel.medianNs)) (\(mbps(r.bytes, r.petrel.medianNs)))"
+                let pMean = r.petrel.meanNs ?? r.petrel.medianNs
+                let pStr = "\(fmt(pMean)) / \(fmt(r.petrel.medianNs)) / \(fmt(r.petrel.p95Ns)) (\(mbps(r.bytes, pMean)))"
                 lines.append("| \(r.payload) | \(r.direction) | \(r.bytes / 1024) KB | \(pStr) | \(r.petrel.allocations.map(String.init) ?? "n/a") | \(r.petrel.allocatedBytes.map(fmtKB) ?? "n/a") |")
             }
         }

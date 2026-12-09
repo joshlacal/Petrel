@@ -4,6 +4,8 @@ import Foundation
 // MARK: - Shared DTOs (compatible with iOS 18+ / macOS 15+, zero dependency on NewCodable)
 
 struct HostMeasurement: Codable, Sendable {
+    var meanNs: Double?
+    var opsPerSec: Double?
     var medianNs: Double
     var minNs: Double
     var p95Ns: Double
