@@ -347,7 +347,7 @@ public extension LexValue {
     ///
     /// - Throws: ``LexValueError`` with code
     ///   ``LexValueError/Code/encodingFailed`` if the value cannot be encoded,
-    ///   or any error of ``init(json:options:)``.
+    ///   or any error of ``init(json:options:)-(Data,_)``.
     init(encoding value: some Encodable, options: ParseOptions = .standard) throws {
         let json: Data
         do {
@@ -358,14 +358,14 @@ public extension LexValue {
         try self.init(json: json, options: options)
     }
 
-    /// Converts Petrel's ``ATProtocolUnknown`` record slot.
+    /// Converts Petrel's `ATProtocolUnknown` record slot.
     ///
     /// - Throws: ``LexValueError``.
     init(_ unknown: ATProtocolUnknown, options: ParseOptions = .standard) throws {
         try self.init(encoding: unknown, options: options)
     }
 
-    /// Converts Petrel's ``ATProtoData`` data-model value.
+    /// Converts Petrel's `ATProtoData` data-model value.
     ///
     /// - Throws: ``LexValueError``.
     init(_ data: ATProtoData, options: ParseOptions = .standard) throws {

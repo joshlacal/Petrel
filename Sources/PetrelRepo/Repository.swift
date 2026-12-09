@@ -146,7 +146,7 @@ public struct RepositoryRecord: Sendable, Equatable {
         path.recordKey
     }
 
-    /// The record as a pure AT Protocol Data Model tree (``ATProtoData``).
+    /// The record as a pure AT Protocol Data Model tree (`ATProtoData`).
     public func value() throws -> ATProtoData {
         try RepositoryMSTValidation.decodeRecordBlock(
             bytes, for: path, limits: limits, policy: policy

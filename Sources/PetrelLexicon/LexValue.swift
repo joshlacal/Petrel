@@ -10,7 +10,7 @@ import PetrelCore
 /// first-class instead of `$bytes` / `$link` look-alike objects, and a blob is
 /// an object whose shape was checked when the value was built.
 ///
-/// Build one with ``init(json:options:)`` (strict JSON), ``init(dagCBOR:options:)``
+/// Build one with ``init(json:options:)-(Data,_)`` (strict JSON), ``init(dagCBOR:options:)-(Data,_)``
 /// (strict DAG-CBOR / DRISL), ``init(encoding:options:)`` (any `Encodable`), or a
 /// Swift literal:
 ///

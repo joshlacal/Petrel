@@ -34,10 +34,14 @@ if [[ $TEE_STATUS -ne 0 ]]; then
 fi
 
 OWNED_WARNING=0
+# SwiftPM diagnostics about the Linux pkg-config lookup for libsecret-1 are advisory: they
+# describe the host (pkg-config missing, or glib's .pc file listing -pthread, which SwiftPM
+# drops and reports), not Petrel's sources or manifest.
 while IFS= read -r LINE; do
   case $LINE in
     "warning: 'petrel': failed to retrieve search paths with pkg-config"*|\
     "warning: 'petrel': couldn't find pc file for libsecret-1"*|\
+    "warning: 'petrel': prohibited flag(s): -pthread"*|\
     "warning: failed to retrieve search paths with pkg-config"*|\
     "warning: couldn't find pc file for libsecret-1"*)
       continue

@@ -161,7 +161,7 @@ public enum ATProtoWebSocketFrameDecoder {
     ///
     /// Error frames (`op: -1`) throw ``EventStreamError``. A frame with an unknown `op` throws
     /// `NetworkError.invalidResponse` because this method cannot express "skip"; consumers that
-    /// follow the specification's ignore rule call ``decode(_:defaultLexicon:)`` instead.
+    /// follow the specification's ignore rule call ``decode(_:defaultLexicon:)-(Data,_)`` instead.
     public static func decodeFrame(_ data: Data, defaultLexicon: String? = nil) throws -> DecodedFrame {
         switch try decode(data, defaultLexicon: defaultLexicon) {
         case let .message(frame):

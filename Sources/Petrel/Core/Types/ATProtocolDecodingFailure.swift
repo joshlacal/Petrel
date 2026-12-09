@@ -16,7 +16,7 @@ import Foundation
 /// survives any encoder, including an app's own `JSONEncoder`-based cache, and reads back as
 /// the same failure.
 ///
-/// Strict decoding (``ATProtoDecoding/decodeStrict(_:from:)``) never substitutes a placeholder;
+/// Strict decoding (``ATProtoDecoding/decodeStrict(_:from:)-me3x``) never substitutes a placeholder;
 /// it throws.
 public struct ATProtocolDecodingFailure: Sendable, Hashable {
     public enum Reason: String, Sendable, Hashable {

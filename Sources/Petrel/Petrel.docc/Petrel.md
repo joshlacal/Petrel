@@ -78,7 +78,7 @@ shows how the streaming and repository modules fit together.
 - ``EventStreamError``
 - ``ATProtoNullable``
 - ``CIDString``
-- ``LexiconPermissionSet``
+- ``LexiconPermissionSet-9s8jy``
 - ``LexiconRecordKeyType``
 
 ### Authentication, OAuth & Scopes

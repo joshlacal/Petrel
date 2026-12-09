@@ -275,14 +275,14 @@ func _makeUnknownBox<T: ATProtocolValue>(_ value: T) -> _ATProtocolUnknownBox {
 // MARK: - Decoding Mode Scope
 
 /// Controls whether ``ATProtocolUnknown`` eagerly hydrates registered Lexicon types
-/// during decoding or defers typed decoding until ``ATProtocolUnknown/decode(as:strict:)``.
+/// during decoding or defers typed decoding until ``ATProtocolUnknown/decode(as:strict:)-uuhq``.
 public enum ATProtocolUnknownDecodingMode: Sendable, Hashable {
     /// Default: eagerly decode registered Lexicon types on the decoding thread so UI
     /// code gets O(1) non-throwing main-thread access via ``ATProtocolUnknown/decoded(_:)``.
     case eager
     /// Skip eager `$type` registry dispatch and store raw ``ATProtoData`` directly.
     /// Ideal for high-throughput firehose, sync, and archive pipelines that inspect
-    /// ``ATProtocolUnknown/typeIdentifier`` and decode only selected records on demand.
+    /// ``ATProtocolUnknown/typeIdentifier-property`` and decode only selected records on demand.
     ///
     /// - Important: Under the `swift-serialization` (NewCodable) JSON backend a lazy value keeps
     ///   the exact JSON bytes it was decoded from (already validated as one well-formed JSON

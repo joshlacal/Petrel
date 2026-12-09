@@ -59,7 +59,7 @@ public enum RelayFrameDecoder {
   /// Decodes one frame into a typed event using ``RelayFrameDecodingMode/lenient`` rules.
   ///
   /// A frame with an unknown `op` or `t` throws, because `RelayEvent` cannot represent it.
-  /// Stream consumers call ``decodeFrame(_:mode:)`` and skip ``RelayFrame/ignored(_:)``.
+  /// Stream consumers call ``decodeFrame(_:mode:)-(Data,_)`` and skip ``RelayFrame/ignored(_:)``.
   public static func decode(_ frame: Data) throws -> RelayEvent {
     try decode(frame, mode: .lenient)
   }

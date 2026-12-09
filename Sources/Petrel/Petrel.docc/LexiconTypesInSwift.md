@@ -18,7 +18,7 @@ Read a Lexicon and predict the Swift type or method Petrel generates for it.
 | `union` | an enum with one case per ref; an open union adds `.unexpected(ATProtocolUnknown)` |
 | `ref` | the referenced type |
 | `token` | a string constant holding `nsid#name` |
-| `permission-set` | a `permissionSet` constant (``LexiconPermissionSet``) with `includeScope(audience:)` |
+| `permission-set` | a `permissionSet` constant (``LexiconPermissionSet-9s8jy``) with `includeScope(audience:)` |
 | `errors` | cases of the endpoint's `Error` enum, thrown as `ATProtoError<Endpoint.Error>` |
 | `string` with `format` | a validated type such as ``DID``, ``Handle``, ``ATProtocolURI`` or ``ATProtocolDate``; see <doc:Identifiers>. The `cid` format is ``CIDString`` |
 | `string` with `enum` | an enum with a `.value_<x>` case per value |
@@ -124,7 +124,7 @@ func writeAndReadPostRecord(client: ATProtoClient, repoDID: DID) async throws {
 }
 ```
 
-``ATProtocolUnknown`` is an opaque value type representing a Lexicon `unknown` slot. When the JSON's `$type` names a type Petrel has a decoder for (in the default `.eager` decoding mode), Petrel decodes it once into a single-allocation typed box so `value.decoded(AppBskyFeedPost.self)` is an O(1) non-throwing downcast. A `$type` with no registered decoder — or any payload decoded inside ``ATProtoDecoding/withUnknownDecodingMode(_:_:)`` with `.lazy` — is stored losslessly as ``ATProtoData`` and can still be decoded on demand with `try value.decode(as: AppBskyFeedPost.self)` or written back unchanged. Generated types for the bundled Lexicons are registered automatically; register your own with ``ATProtocolUnknown/registerDecoder(forType:as:)`` (see <doc:CustomLexicons>).
+``ATProtocolUnknown`` is an opaque value type representing a Lexicon `unknown` slot. When the JSON's `$type` names a type Petrel has a decoder for (in the default `.eager` decoding mode), Petrel decodes it once into a single-allocation typed box so `value.decoded(AppBskyFeedPost.self)` is an O(1) non-throwing downcast. A `$type` with no registered decoder — or any payload decoded inside ``ATProtoDecoding/withUnknownDecodingMode(_:_:)-3fe27`` with `.lazy` — is stored losslessly as ``ATProtoData`` and can still be decoded on demand with `try value.decode(as: AppBskyFeedPost.self)` or written back unchanged. Generated types for the bundled Lexicons are registered automatically; register your own with ``ATProtocolUnknown/registerDecoder(forType:as:)`` (see <doc:CustomLexicons>).
 
 For freeform key-value maps such as `extraFields`, Petrel uses ``ATProtoData``, a pure ATProto data model enum (`null`, `bool`, `integer`, `float`, `string`, `bytes`, `link`, `array`, `object`) with zero `$type` registry lookups.
 

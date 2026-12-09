@@ -246,7 +246,7 @@ public extension PLCVerifiedAuditLog {
 }
 
 /// Conversions between `PetrelPLC` values and the untyped
-/// ``ATProtocolUnknown`` values the `com.atproto.identity` lexicons use for
+/// `ATProtocolUnknown` values the `com.atproto.identity` lexicons use for
 /// PLC operations.
 public enum PLCPDSBridge {
     /// A signed operation as the `operation` value of

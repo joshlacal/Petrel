@@ -78,6 +78,10 @@ expect_status 0 "$GATE" source-chatter -- /bin/bash -c \
 expect_status 0 "$GATE" pkg-config-advisory -- /bin/bash -c \
   "printf \"warning: 'petrel': failed to retrieve search paths with pkg-config; maybe pkg-config is not installed\\n\""
 
+# glib-2.0.pc lists -pthread; SwiftPM drops it and says so on every Linux build.
+expect_status 0 "$GATE" pkg-config-pthread-advisory -- /bin/bash -c \
+  "printf \"warning: 'petrel': prohibited flag(s): -pthread, -pthread\\n\""
+
 FAILING_BIN=$TMP/failing-bin
 /bin/mkdir -p "$FAILING_BIN"
 {

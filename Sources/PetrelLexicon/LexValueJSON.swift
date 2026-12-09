@@ -37,7 +37,7 @@ public extension LexValue {
         }
     }
 
-    /// Parses a JSON string. See ``init(json:options:)``.
+    /// Parses a JSON string. See ``init(json:options:)-(Data,_)``.
     init(jsonString: String, options: ParseOptions = .standard) throws {
         var utf8 = jsonString
         self = try utf8.withUTF8 { buf in
@@ -50,7 +50,7 @@ public extension LexValue {
     /// data model requires of a record, an XRPC body or an event.
     ///
     /// - Throws: ``LexValueError`` with code ``LexValueError/Code/notAnObject``
-    ///   for any other top-level value, or any error of ``init(json:options:)``.
+    ///   for any other top-level value, or any error of ``init(json:options:)-(Data,_)``.
     static func record(json: Data, options: ParseOptions = .standard) throws -> LexValue {
         let value = try LexValue(json: json, options: options)
         guard case .object = value else {
@@ -598,9 +598,9 @@ extension LexValue: Codable {
     }
 
     /// Decodes from any `Decoder` and applies the same data-model rules as
-    /// ``init(json:options:)`` (with ``ParseOptions/standard``).
+    /// ``init(json:options:)-(Data,_)`` (with ``ParseOptions/standard``).
     ///
-    /// Use ``init(json:options:)`` for JSON input. A `Decoder` never shows a
+    /// Use ``init(json:options:)-(Data,_)`` for JSON input. A `Decoder` never shows a
     /// number's text, only the value it decoded, and it cannot report
     /// duplicate keys:
     ///
@@ -610,7 +610,7 @@ extension LexValue: Codable {
     ///   `1.000000000000000000000000000000000000001` arrives as exactly `1`,
     ///   indistinguishable from the literal `1`, and is accepted.
     ///
-    /// ``init(json:options:)`` reads the text itself and rejects both.
+    /// ``init(json:options:)-(Data,_)`` reads the text itself and rejects both.
     public init(from decoder: Decoder) throws {
         do {
             self = try LexValue.decode(from: decoder, depth: 0)
