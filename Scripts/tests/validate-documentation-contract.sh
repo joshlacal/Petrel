@@ -84,7 +84,7 @@ done
 # The backticks are literal Markdown in the required release-scope sentence.
 /usr/bin/grep -F 'Kotlin publication' "$README" >/dev/null
 # shellcheck disable=SC2016
-/usr/bin/grep -F 'outside the `2.0.0` SPM release gate.' "$README" >/dev/null
+/usr/bin/grep -F 'outside the `3.0.0` SPM release gate.' "$README" >/dev/null
 /usr/bin/grep -F 'Kotlin' "$GUIDE" >/dev/null
 /usr/bin/grep -F 'outside this SPM release gate' "$GUIDE" >/dev/null
 /usr/bin/grep -F 'loginWithPassword' "$AUTHENTICATION" >/dev/null
@@ -162,7 +162,7 @@ while IFS= read -r required_manifest_fragment; do
 done <<'MANIFEST'
 .macOS(.v15)
 .iOS(.v18)
-from: "2.0.0"
+from: "3.0.0"
 .product(name: "Petrel", package: "Petrel")
 MANIFEST
 

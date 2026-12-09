@@ -1,8 +1,8 @@
 # Petrel repository structure
 
-Petrel is one Swift package (`Package.swift`, swift-tools 6.1, iOS 18 / macOS 15 / tvOS 18 /
+Petrel is one Swift package (`Package.swift`, swift-tools 6.4, iOS 18 / macOS 15 / tvOS 18 /
 Linux) that ships several library products, plus a nested server package, a Python code
-generator and generated Kotlin bindings.
+generator, a Rust SDK workspace and generated Kotlin bindings.
 
 ## Top-level layout
 
@@ -13,8 +13,9 @@ Petrel/
 ├── Tests/                     # One test target per product, plus release consumers
 ├── Plugins/                   # `PetrelLexgen` (`petrel-lexgen`) and `PetrelCodegenPlugin` (`petrel-codegen`) command plugins
 ├── Server/                    # Nested Swift package (example OAuth server + CAB daemon), not a root dependency
-├── generator/                 # Python Lexicon code generator (`petrel-gen`, Swift + Kotlin)
+├── generator/                 # Python Lexicon code generator (`petrel-gen`, Swift + Kotlin + Rust)
 ├── kotlin/                    # Generated Kotlin bindings and runtime (Gradle)
+├── rust/                      # Rust SDK workspace (native + wasm32 crates and generated bindings)
 ├── Examples/                  # Example programs and standalone starter packages
 ├── Scripts/                   # CI, release and maintenance scripts (Scripts/tests: their tests)
 ├── docs/                      # Release notes, API-compatibility reviews, protocol contracts

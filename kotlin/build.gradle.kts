@@ -126,7 +126,9 @@ if (project == rootProject) {
 }
 
 tasks.withType<Jar>().matching { it.name in setOf("jar", "sourcesJar", "javadocJar") }.configureEach {
-    from(layout.projectDirectory.file("../LICENSE")) { into("META-INF") }
+    from(layout.projectDirectory.files("../LICENSE", "../LICENSE-MIT", "../LICENSE-APACHE")) {
+        into("META-INF")
+    }
 }
 
 tasks.test {
@@ -166,6 +168,10 @@ publishing {
                     license {
                         name.set("MIT License")
                         url.set("https://opensource.org/licenses/MIT")
+                    }
+                    license {
+                        name.set("Apache License, Version 2.0")
+                        url.set("https://www.apache.org/licenses/LICENSE-2.0")
                     }
                 }
                 developers {

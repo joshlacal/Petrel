@@ -11,7 +11,7 @@ Permissioned Spaces, and an embeddable OAuth 2.1 authorization server + Axum XRP
 - **Rust version**: MSRV `1.88` (Cargo resolver 3, edition 2024; developer/CI toolchain `1.100.0`).
 - **Safety**: `#![forbid(unsafe_code)]` across all non-Windows crates (`petrel-win-acl` isolates the narrow Win32 DACL FFI calls behind `#![deny(unsafe_code)]` and `undocumented_unsafe_blocks = "deny"`).
 - **Targets**: Native (`macOS`, `Linux`, `Windows`) and browser/worker `wasm32-unknown-unknown` (zero `tokio`, `mio`, `hickory`, or `aws-lc` in the `wasm32` dependency graph).
-- **License**: MIT. Repository: [github.com/joshlacal/Petrel](https://github.com/joshlacal/Petrel).
+- **License**: MIT OR Apache-2.0. Repository: [github.com/joshlacal/Petrel](https://github.com/joshlacal/Petrel).
 
 CI verifies the [bluesky-social/atproto-interop-tests](https://github.com/bluesky-social/atproto-interop-tests)
 conformance suites (syntax, data-model, crypto, MST, commit proofs, Lexicon, and OAuth scopes) and runs live server interoperability with the Swift Petrel test servers. The Node OAuth client harness is in [Server/Scripts/ts-client-interop](../Server/Scripts/ts-client-interop/README.md).
@@ -181,4 +181,4 @@ cargo tree --locked -p petrel --target wasm32-unknown-unknown --no-default-featu
 
 ## License
 
-MIT. See [`../LICENSE`](../LICENSE).
+MIT OR Apache-2.0 ([`../LICENSE-MIT`](../LICENSE-MIT), [`../LICENSE-APACHE`](../LICENSE-APACHE)), at your option.

@@ -19,7 +19,7 @@ event streams, PLC and an embeddable OAuth authorization server.
 - Swift 6.4 or later (Xcode 27). macOS 15+, iOS 18+, tvOS 18+, Linux ([LINUX_SUPPORT.md](LINUX_SUPPORT.md)).
 - Documentation: [joshlacal.github.io/Petrel](https://joshlacal.github.io/Petrel/documentation/petrel/)
 - Videos: [How a Petrel request works and From Lexicon to Swift](https://docs.catbird.blue/videos/), about 90 seconds each
-- License: MIT. Maintainer: [@josh.uno](https://bsky.app/profile/josh.uno) on Bluesky.
+- License: MIT OR Apache-2.0. Maintainer: [@josh.uno](https://bsky.app/profile/josh.uno) on Bluesky.
 
 CI runs the
 [bluesky-social/atproto-interop-tests](https://github.com/bluesky-social/atproto-interop-tests)
@@ -40,7 +40,7 @@ let package = Package(
         .iOS(.v18),
     ],
     dependencies: [
-        .package(url: "https://github.com/joshlacal/Petrel.git", from: "2.0.0"),
+        .package(url: "https://github.com/joshlacal/Petrel.git", from: "3.0.0"),
     ],
     targets: [
         .target(
@@ -54,7 +54,7 @@ let package = Package(
 ```
 
 Lexicon regenerations ship as minor versions and can change generated initializers. For
-source stability, use `.upToNextMinor(from: "2.0.0")`. On Linux, install
+source stability, use `.upToNextMinor(from: "3.0.0")`. On Linux, install
 `libsecret-1-dev`, `libglib2.0-dev` and `pkg-config` first.
 
 ## Example
@@ -157,14 +157,14 @@ The rows follow the capability columns of [atproto.com/sdks](https://atproto.com
   [KOTLIN_GENERATOR.md](KOTLIN_GENERATOR.md).
 
 Swift Package Manager resolves the published Swift release. Rust and Kotlin publication are
-outside the `2.0.0` SPM release gate. The Rust and Kotlin guides show how to use the candidate from source.
+outside the `3.0.0` SPM release gate. The Rust and Kotlin guides show how to use the candidate from source.
 
 Password sign-in (`AuthMode.legacy`, `loginWithPassword`) remains for existing app-password
 integrations. Use an app password, not the account password, and prefer OAuth.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT OR Apache-2.0 ([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)), at your option.
 
 ## Multi-Language Projections
 

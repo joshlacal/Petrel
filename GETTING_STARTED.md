@@ -21,7 +21,7 @@ let package = Package(
         .iOS(.v18),
     ],
     dependencies: [
-        .package(url: "https://github.com/joshlacal/Petrel.git", from: "2.0.0"),
+        .package(url: "https://github.com/joshlacal/Petrel.git", from: "3.0.0"),
     ],
     targets: [
         .target(

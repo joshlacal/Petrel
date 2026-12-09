@@ -1,8 +1,9 @@
 # Third-party notices
 
-Petrel is licensed under the terms in `LICENSE`. Parts of it are derived from,
-or test against, the work of others. Those parts and their licenses are listed
-here.
+Petrel is dual-licensed under `MIT OR Apache-2.0` (`LICENSE-MIT` and
+`LICENSE-APACHE`, with `LICENSE` retaining the MIT text), at your option. Parts
+of it are derived from, or test against, the work of others. Those parts and
+their licenses are listed here.
 
 ## bluesky-social/atproto
 
