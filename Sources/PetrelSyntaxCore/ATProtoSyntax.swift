@@ -25,7 +25,6 @@ public enum ATProtoSyntax {
 
     /// https://atproto.com/specs/did — "DID Identifier Syntax".
     /// Allocation-free `Bool` validator directly over `Span<UInt8>`.
-    @inline(__always)
     @inlinable
     public static func isValidDIDBytes(_ bytes: Span<UInt8>) -> Bool {
         let count = bytes.count
@@ -84,15 +83,13 @@ public enum ATProtoSyntax {
         return last != 0x3A && last != 0x25
     }
 
-    @inline(__always)
     @inlinable
     public static func isValidDID(_ did: String) -> Bool {
-        withSyntaxSpan(did, isValidDIDBytes)
+        withSyntaxSpan(did) { isValidDIDBytes($0) }
     }
 
     /// https://atproto.com/specs/did — "DID Identifier Syntax".
     /// Validates DID bytes and returns `(methodEnd, secondColon)` offsets on success.
-    @inline(__always)
     @inlinable
     public static func parseDIDOffsets(_ bytes: Span<UInt8>) -> Result<(methodEnd: Int, secondColon: Int), SyntaxFailure> {
         let count = bytes.count
@@ -164,7 +161,6 @@ public enum ATProtoSyntax {
         return .success((methodEnd, secondColon))
     }
 
-    @inline(__always)
     @inlinable
     public static func didFailureBytes(_ bytes: Span<UInt8>) -> String? {
         switch parseDIDOffsets(bytes) {
@@ -175,14 +171,13 @@ public enum ATProtoSyntax {
 
     @inlinable
     public static func didFailure(_ did: String) -> String? {
-        withSyntaxSpan(did, didFailureBytes)
+        withSyntaxSpan(did) { didFailureBytes($0) }
     }
 
     // MARK: Handle
 
     /// https://atproto.com/specs/handle — "Handle Identifier Syntax".
     /// Allocation-free `Bool` validator directly over `Span<UInt8>`.
-    @inline(__always)
     @inlinable
     public static func isValidHandleBytes(_ bytes: Span<UInt8>) -> Bool {
         let count = bytes.count
@@ -203,12 +198,15 @@ public enum ATProtoSyntax {
                 let dotVec = SIMD16<UInt8>(repeating: 0x2E)
                 while pos <= limit {
                     let vec = SyntaxByte.loadSIMD16(base, at: pos)
-                    guard SyntaxByte.isAlnumOrDot16(vec) else { return (pos, lStart, lCount, true) }
+                    guard SyntaxByte.isHandleOrDot16(vec) else { return (pos, lStart, lCount, false) }
                     var dotMask = SyntaxByte.bitmask16(vec .== dotVec)
                     while dotMask != 0 {
                         let dotPos = pos &+ dotMask.trailingZeroBitCount
                         let length = dotPos &- lStart
                         guard length >= 1 && length <= 63 else { return (pos, lStart, lCount, false) }
+                        guard base[lStart] != 0x2D && base[dotPos &- 1] != 0x2D else {
+                            return (pos, lStart, lCount, false)
+                        }
                         lCount &+= 1
                         lStart = dotPos &+ 1
                         dotMask &= dotMask &- 1
@@ -243,15 +241,13 @@ public enum ATProtoSyntax {
         return labelCount >= 1 && SyntaxByte.isAlpha(bytes[labelStart])
     }
 
-    @inline(__always)
     @inlinable
     public static func isValidHandle(_ handle: String) -> Bool {
-        withSyntaxSpan(handle, isValidHandleBytes)
+        withSyntaxSpan(handle) { isValidHandleBytes($0) }
     }
 
     /// https://atproto.com/specs/handle — "Handle Identifier Syntax".
     /// Returns `hasUppercase` on success.
-    @inline(__always)
     @inlinable
     public static func validateHandleBytes(_ bytes: Span<UInt8>) -> Result<Bool, SyntaxFailure> {
         let count = bytes.count
@@ -273,13 +269,16 @@ public enum ATProtoSyntax {
                 let dotVec = SIMD16<UInt8>(repeating: 0x2E)
                 while pos <= limit {
                     let vec = SyntaxByte.loadSIMD16(base, at: pos)
-                    guard SyntaxByte.isLowerOrDigitOrDot16(vec) else { return (pos, lStart, lCount, 0) }
+                    guard SyntaxByte.isLowerHandleOrDot16(vec) else { return (pos, lStart, lCount, 0) }
                     var dotMask = SyntaxByte.bitmask16(vec .== dotVec)
                     while dotMask != 0 {
                         let dotPos = pos &+ dotMask.trailingZeroBitCount
                         let length = dotPos &- lStart
                         if length < 1 { return (pos, lStart, lCount, 1) }
                         if length > 63 { return (pos, lStart, lCount, 2) }
+                        if base[lStart] == 0x2D || base[dotPos &- 1] == 0x2D {
+                            return (pos, lStart, lCount, 3)
+                        }
                         lCount &+= 1
                         lStart = dotPos &+ 1
                         dotMask &= dotMask &- 1
@@ -290,6 +289,7 @@ public enum ATProtoSyntax {
             }
             if simdErr == 1 { return .failure("has an empty label") }
             if simdErr == 2 { return .failure("has a label longer than 63 characters") }
+            if simdErr == 3 { return .failure("has a label that starts or ends with a hyphen") }
             index = newIdx
             labelStart = newStart
             labelCount = newCount
@@ -331,7 +331,6 @@ public enum ATProtoSyntax {
         return .success(hasUppercase)
     }
 
-    @inline(__always)
     @inlinable
     public static func handleFailureBytes(_ bytes: Span<UInt8>) -> String? {
         switch validateHandleBytes(bytes) {
@@ -342,7 +341,7 @@ public enum ATProtoSyntax {
 
     @inlinable
     public static func handleFailure(_ handle: String) -> String? {
-        withSyntaxSpan(handle, handleFailureBytes)
+        withSyntaxSpan(handle) { handleFailureBytes($0) }
     }
 
     /// Lowercases ASCII uppercase letters (`A`–`Z`) only, matching `Handle` normalization.
@@ -365,7 +364,6 @@ public enum ATProtoSyntax {
 
     /// https://atproto.com/specs/nsid — "NSID Syntax".
     /// Allocation-free `Bool` validator directly over `Span<UInt8>`.
-    @inline(__always)
     @inlinable
     public static func isValidNSIDBytes(_ bytes: Span<UInt8>) -> Bool {
         let count = bytes.count
@@ -379,33 +377,48 @@ public enum ATProtoSyntax {
         var index = 0
 
         if count >= 16 {
-            let (newIdx, newStart, newCount, ok) = bytes.withUnsafeBufferPointer { buf -> (Int, Int, Int, Bool) in
-                guard let base = buf.baseAddress else { return (0, 0, 0, true) }
+            let (newIdx, newStart, newCount, newSawHyphen, ok) = bytes.withUnsafeBufferPointer { buf -> (Int, Int, Int, Bool, Bool) in
+                guard let base = buf.baseAddress else { return (0, 0, 0, false, true) }
                 var pos = 0
                 var sStart = 0
                 var sCount = 0
+                var sawHyphen = false
                 let limit = count &- 16
                 let dotVec = SIMD16<UInt8>(repeating: 0x2E)
+                let hyphenVec = SIMD16<UInt8>(repeating: 0x2D)
                 while pos <= limit {
                     let vec = SyntaxByte.loadSIMD16(base, at: pos)
-                    guard SyntaxByte.isAlnumOrDot16(vec) else { return (pos, sStart, sCount, true) }
+                    guard SyntaxByte.isHandleOrDot16(vec) else { return (pos, sStart, sCount, sawHyphen, false) }
                     var dotMask = SyntaxByte.bitmask16(vec .== dotVec)
-                    while dotMask != 0 {
-                        let dotPos = pos &+ dotMask.trailingZeroBitCount
-                        let length = dotPos &- sStart
-                        guard length >= 1 && length <= 63 else { return (pos, sStart, sCount, false) }
-                        sCount &+= 1
-                        sStart = dotPos &+ 1
-                        dotMask &= dotMask &- 1
+                    let hyphenMask = SyntaxByte.bitmask16(vec .== hyphenVec)
+                    if dotMask == 0 {
+                        if hyphenMask != 0 { sawHyphen = true }
+                    } else {
+                        var lastDotBit = 0
+                        while dotMask != 0 {
+                            let tz = dotMask.trailingZeroBitCount
+                            lastDotBit = tz
+                            let dotPos = pos &+ tz
+                            let length = dotPos &- sStart
+                            guard length >= 1 && length <= 63 else { return (pos, sStart, sCount, sawHyphen, false) }
+                            guard base[sStart] != 0x2D && base[dotPos &- 1] != 0x2D else {
+                                return (pos, sStart, sCount, sawHyphen, false)
+                            }
+                            sCount &+= 1
+                            sStart = dotPos &+ 1
+                            dotMask &= dotMask &- 1
+                        }
+                        sawHyphen = (UInt32(hyphenMask) &>> UInt32(lastDotBit &+ 1)) != 0
                     }
                     pos &+= 16
                 }
-                return (pos, sStart, sCount, true)
+                return (pos, sStart, sCount, sawHyphen, true)
             }
             if !ok { return false }
             index = newIdx
             segmentStart = newStart
             segmentCount = newCount
+            sawHyphenInCurrent = newSawHyphen
         }
 
         while index < count {
@@ -432,15 +445,13 @@ public enum ATProtoSyntax {
         return segmentCount >= 2 && SyntaxByte.isAlpha(bytes[segmentStart])
     }
 
-    @inline(__always)
     @inlinable
     public static func isValidNSID(_ nsid: String) -> Bool {
-        withSyntaxSpan(nsid, isValidNSIDBytes)
+        withSyntaxSpan(nsid) { isValidNSIDBytes($0) }
     }
 
     /// https://atproto.com/specs/nsid — "NSID Syntax".
     /// Returns the byte offset of the last `.` separator on success.
-    @inline(__always)
     @inlinable
     public static func validateNSIDBytes(_ bytes: Span<UInt8>) -> Result<Int, SyntaxFailure> {
         let count = bytes.count
@@ -453,35 +464,51 @@ public enum ATProtoSyntax {
         var index = 0
 
         if count >= 16 {
-            let (newIdx, newStart, newCount, simdErr) = bytes.withUnsafeBufferPointer { buf -> (Int, Int, Int, Int) in
-                guard let base = buf.baseAddress else { return (0, 0, 0, 0) }
+            let (newIdx, newStart, newCount, newSawHyphen, simdErr) = bytes.withUnsafeBufferPointer { buf -> (Int, Int, Int, Bool, Int) in
+                guard let base = buf.baseAddress else { return (0, 0, 0, false, 0) }
                 var pos = 0
                 var sStart = 0
                 var sCount = 0
+                var sawHyphen = false
                 let limit = count &- 16
                 let dotVec = SIMD16<UInt8>(repeating: 0x2E)
+                let hyphenVec = SIMD16<UInt8>(repeating: 0x2D)
                 while pos <= limit {
                     let vec = SyntaxByte.loadSIMD16(base, at: pos)
-                    guard SyntaxByte.isAlnumOrDot16(vec) else { return (pos, sStart, sCount, 0) }
+                    guard SyntaxByte.isHandleOrDot16(vec) else { return (pos, sStart, sCount, sawHyphen, 0) }
                     var dotMask = SyntaxByte.bitmask16(vec .== dotVec)
-                    while dotMask != 0 {
-                        let dotPos = pos &+ dotMask.trailingZeroBitCount
-                        let length = dotPos &- sStart
-                        if length < 1 { return (pos, sStart, sCount, 1) }
-                        if length > 63 { return (pos, sStart, sCount, 2) }
-                        sCount &+= 1
-                        sStart = dotPos &+ 1
-                        dotMask &= dotMask &- 1
+                    let hyphenMask = SyntaxByte.bitmask16(vec .== hyphenVec)
+                    if dotMask == 0 {
+                        if hyphenMask != 0 { sawHyphen = true }
+                    } else {
+                        var lastDotBit = 0
+                        while dotMask != 0 {
+                            let tz = dotMask.trailingZeroBitCount
+                            lastDotBit = tz
+                            let dotPos = pos &+ tz
+                            let length = dotPos &- sStart
+                            if length < 1 { return (pos, sStart, sCount, sawHyphen, 1) }
+                            if length > 63 { return (pos, sStart, sCount, sawHyphen, 2) }
+                            if base[sStart] == 0x2D || base[dotPos &- 1] == 0x2D {
+                                return (pos, sStart, sCount, sawHyphen, 3)
+                            }
+                            sCount &+= 1
+                            sStart = dotPos &+ 1
+                            dotMask &= dotMask &- 1
+                        }
+                        sawHyphen = (UInt32(hyphenMask) &>> UInt32(lastDotBit &+ 1)) != 0
                     }
                     pos &+= 16
                 }
-                return (pos, sStart, sCount, 0)
+                return (pos, sStart, sCount, sawHyphen, 0)
             }
             if simdErr == 1 { return .failure("has an empty segment") }
             if simdErr == 2 { return .failure("has a segment longer than 63 characters") }
+            if simdErr == 3 { return .failure("has a segment that starts or ends with a hyphen") }
             index = newIdx
             segmentStart = newStart
             segmentCount = newCount
+            sawHyphenInCurrent = newSawHyphen
         }
 
         while index < count {
@@ -532,7 +559,6 @@ public enum ATProtoSyntax {
         return .success(segmentStart &- 1)
     }
 
-    @inline(__always)
     @inlinable
     public static func nsidFailureBytes(_ bytes: Span<UInt8>) -> String? {
         switch validateNSIDBytes(bytes) {
@@ -543,42 +569,42 @@ public enum ATProtoSyntax {
 
     @inlinable
     public static func nsidFailure(_ nsid: String) -> String? {
-        withSyntaxSpan(nsid, nsidFailureBytes)
+        withSyntaxSpan(nsid) { nsidFailureBytes($0) }
     }
 
     // MARK: Record key
 
     /// https://atproto.com/specs/record-key — "Record Key Syntax".
     /// Allocation-free `Bool` validator directly over `Span<UInt8>`.
-    @inline(__always)
     @inlinable
     public static func isValidRecordKeyBytes(_ bytes: Span<UInt8>) -> Bool {
         let count = bytes.count
         guard count >= 1 && count <= 512 else { return false }
         if count >= 16 {
-            let simdOk = bytes.withUnsafeBufferPointer { buf -> Bool in
+            return bytes.withUnsafeBufferPointer { buf -> Bool in
                 guard let base = buf.baseAddress else { return false }
                 var pos = 0
                 let limit = count &- 16
                 while pos <= limit {
-                    if !SyntaxByte.isAlnum16(SyntaxByte.loadSIMD16(base, at: pos)) {
+                    if !SyntaxByte.isRkeyChar16(SyntaxByte.loadSIMD16(base, at: pos)) {
                         return false
                     }
                     pos &+= 16
                 }
                 if pos < count {
-                    return SyntaxByte.isAlnum16(SyntaxByte.loadSIMD16(base, at: limit))
+                    return SyntaxByte.isRkeyChar16(SyntaxByte.loadSIMD16(base, at: limit))
                 }
                 return true
             }
-            if simdOk {
-                return true
+        }
+        if count >= 8 {
+            return bytes.withUnsafeBufferPointer { buf -> Bool in
+                guard let base = buf.baseAddress else { return false }
+                return SyntaxByte.isRkeyChar8(SyntaxByte.loadSIMD8(base, at: 0))
+                    && SyntaxByte.isRkeyChar8(SyntaxByte.loadSIMD8(base, at: count &- 8))
             }
         }
-        if count == 1 && bytes[0] == 0x2E {
-            return false
-        }
-        if count == 2 && bytes[0] == 0x2E && bytes[1] == 0x2E {
+        if count <= 2 && bytes[0] == 0x2E && (count == 1 || bytes[1] == 0x2E) {
             return false
         }
         for idx in 0 ..< count {
@@ -589,48 +615,49 @@ public enum ATProtoSyntax {
         return true
     }
 
-    @inline(__always)
     @inlinable
     public static func isValidRecordKey(_ key: String) -> Bool {
-        withSyntaxSpan(key, isValidRecordKeyBytes)
+        withSyntaxSpan(key) { isValidRecordKeyBytes($0) }
     }
 
     /// https://atproto.com/specs/record-key — "Record Key Syntax".
-    @inline(__always)
     @inlinable
     public static func recordKeyFailureBytes(_ bytes: Span<UInt8>) -> String? {
         let count = bytes.count
         guard count >= 1 else { return "is empty" }
         guard count <= 512 else { return "longer than 512 characters" }
         if count >= 16 {
-            let simdOk = bytes.withUnsafeBufferPointer { buf -> Bool in
+            let ok = bytes.withUnsafeBufferPointer { buf -> Bool in
                 guard let base = buf.baseAddress else { return false }
                 var pos = 0
                 let limit = count &- 16
                 while pos <= limit {
-                    if !SyntaxByte.isAlnum16(SyntaxByte.loadSIMD16(base, at: pos)) {
+                    if !SyntaxByte.isRkeyChar16(SyntaxByte.loadSIMD16(base, at: pos)) {
                         return false
                     }
                     pos &+= 16
                 }
                 if pos < count {
-                    return SyntaxByte.isAlnum16(SyntaxByte.loadSIMD16(base, at: limit))
+                    return SyntaxByte.isRkeyChar16(SyntaxByte.loadSIMD16(base, at: limit))
                 }
                 return true
             }
-            if simdOk {
-                return nil
+            return ok ? nil : "contains a character outside A-Z a-z 0-9 . - _ : ~"
+        }
+        if count >= 8 {
+            let ok = bytes.withUnsafeBufferPointer { buf -> Bool in
+                guard let base = buf.baseAddress else { return false }
+                return SyntaxByte.isRkeyChar8(SyntaxByte.loadSIMD8(base, at: 0))
+                    && SyntaxByte.isRkeyChar8(SyntaxByte.loadSIMD8(base, at: count &- 8))
             }
+            return ok ? nil : "contains a character outside A-Z a-z 0-9 . - _ : ~"
         }
         for idx in 0 ..< count {
             if !SyntaxByte.isRkeyChar(bytes[idx]) {
                 return "contains a character outside A-Z a-z 0-9 . - _ : ~"
             }
         }
-        if count == 1 && bytes[0] == 0x2E {
-            return "must not be \".\" or \"..\""
-        }
-        if count == 2 && bytes[0] == 0x2E && bytes[1] == 0x2E {
+        if count <= 2 && bytes[0] == 0x2E && (count == 1 || bytes[1] == 0x2E) {
             return "must not be \".\" or \"..\""
         }
         return nil
@@ -638,7 +665,7 @@ public enum ATProtoSyntax {
 
     @inlinable
     public static func recordKeyFailure(_ key: String) -> String? {
-        withSyntaxSpan(key, recordKeyFailureBytes)
+        withSyntaxSpan(key) { recordKeyFailureBytes($0) }
     }
 
     // MARK: TID
@@ -678,11 +705,10 @@ public enum ATProtoSyntax {
     @inline(__always)
     @inlinable
     public static func isValidTID(_ tid: String) -> Bool {
-        withSyntaxSpan(tid, isValidTIDBytes)
+        withSyntaxSpan(tid) { isValidTIDBytes($0) }
     }
 
     /// https://atproto.com/specs/tid — "TID Syntax". Returns the decoded 64-bit value.
-    @inline(__always)
     @inlinable
     public static func tidValueBytes(_ bytes: Span<UInt8>) -> Result<UInt64, SyntaxFailure> {
         guard bytes.count == 13 else { return .failure("must be exactly 13 characters") }
@@ -706,7 +732,7 @@ public enum ATProtoSyntax {
     /// https://atproto.com/specs/tid — "TID Syntax". Returns the decoded 64-bit value.
     @inlinable
     public static func tidValue(_ tid: String) -> Result<UInt64, SyntaxFailure> {
-        withSyntaxSpan(tid, tidValueBytes)
+        withSyntaxSpan(tid) { tidValueBytes($0) }
     }
 
     /// Encodes a 64-bit value as 13 base32-sortable characters directly into small-string storage.
@@ -729,7 +755,6 @@ public enum ATProtoSyntax {
     // MARK: CID (string form)
 
     /// Allocation-free `Bool` validator for the Lexicon `cid` string format.
-    @inline(__always)
     @inlinable
     public static func isValidCIDBytes(_ bytes: Span<UInt8>) -> Bool {
         let count = bytes.count
@@ -765,16 +790,14 @@ public enum ATProtoSyntax {
         return true
     }
 
-    @inline(__always)
     @inlinable
     public static func isValidCID(_ cid: String) -> Bool {
-        withSyntaxSpan(cid, isValidCIDBytes)
+        withSyntaxSpan(cid) { isValidCIDBytes($0) }
     }
 
     /// Syntax-level check for the Lexicon `cid` string format, matching the
     /// official `cid_syntax_*` vectors: 8–256 characters from `A-Z a-z 0-9 + =`,
     /// and not a CIDv0 (`Qm…`, 46 base58btc characters).
-    @inline(__always)
     @inlinable
     public static func cidFailureBytes(_ bytes: Span<UInt8>) -> String? {
         let count = bytes.count
@@ -816,13 +839,12 @@ public enum ATProtoSyntax {
 
     @inlinable
     public static func cidFailure(_ cid: String) -> String? {
-        withSyntaxSpan(cid, cidFailureBytes)
+        withSyntaxSpan(cid) { cidFailureBytes($0) }
     }
 
     // MARK: Generic URI
 
     /// Compact ASCII-only check: returns `1` = valid, `0` = invalid, `-1` = needs non-ASCII scalar fallback.
-    @inline(__always)
     @inlinable
     internal static func _isValidURIAsciiBytes(_ bytes: Span<UInt8>) -> Int8 {
         let count = bytes.count
@@ -885,38 +907,12 @@ public enum ATProtoSyntax {
 
     @usableFromInline
     @inline(never)
-    internal static func _isValidURIScalarFallback(_ uri: String) -> Bool {
-        let scalars = uri.unicodeScalars
-        var index = scalars.startIndex
-        while index < scalars.endIndex, scalars[index] != ":" {
-            index = scalars.index(after: index)
-        }
-        guard index < scalars.endIndex else { return false }
-        index = scalars.index(after: index) // the colon
-
-        var remainder = scalars[index...]
-        for scalar in remainder {
-            guard !scalar.properties.isWhitespace, scalar != "\u{FEFF}",
-                  scalar.properties.generalCategory != .control
-            else {
-                return false
-            }
-        }
-        if remainder.starts(with: "//".unicodeScalars) {
-            remainder = remainder.dropFirst(2)
-        }
-        return !remainder.isEmpty
-    }
-
-    @usableFromInline
-    @inline(never)
     internal static func _isValidURIScalarFallbackBytes(_ bytes: Span<UInt8>) -> Bool {
         let uri = bytes.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
-        return _isValidURIScalarFallback(uri)
+        return uriFailureScalarFallback(uri) == nil
     }
 
     /// Allocation-free `Bool` validator directly over `Span<UInt8>` (allocates only for rare non-ASCII URIs).
-    @inline(__always)
     @inlinable
     public static func isValidURIBytes(_ bytes: Span<UInt8>) -> Bool {
         let rc = _isValidURIAsciiBytes(bytes)
@@ -926,17 +922,15 @@ public enum ATProtoSyntax {
     }
 
     /// Allocation-free `Bool` validator for the Lexicon `uri` string format.
-    @inline(__always)
     @inlinable
     public static func isValidURI(_ uri: String) -> Bool {
-        let rc = withSyntaxSpan(uri, _isValidURIAsciiBytes)
+        let rc = withSyntaxSpan(uri) { _isValidURIAsciiBytes($0) }
         if rc > 0 { return true }
         if rc == 0 { return false }
-        return _isValidURIScalarFallback(uri)
+        return uriFailureScalarFallback(uri) == nil
     }
 
     /// Zero-copy `Span<UInt8>` check for Lexicon `uri` syntax.
-    @inline(__always)
     @inlinable
     public static func uriFailureBytes(_ bytes: Span<UInt8>) -> URISpanCheckResult {
         let count = bytes.count

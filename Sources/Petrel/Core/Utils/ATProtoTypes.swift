@@ -450,7 +450,6 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
         )
     }
 
-    @inline(__always)
     @inlinable
     internal static func parseUTF8Bytes(
         _ bytes: Span<UInt8>,
@@ -553,7 +552,6 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
         }
     }
 
-    @inline(__always)
     @inlinable
     internal static func parseBytes(
         _ bytes: Span<UInt8>,

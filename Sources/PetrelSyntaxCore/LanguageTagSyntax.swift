@@ -56,40 +56,28 @@ public enum LanguageTagSyntax {
     }
 
     /// Zero-allocation `Span<UInt8>` check for RFC 5646 §2.1 well-formedness.
-    @inline(__always)
     @inlinable
     public static func isWellFormedBytes(_ bytes: Span<UInt8>) -> Bool {
         validateBytes(bytes, strict: false)
     }
 
     /// Zero-allocation `Span<UInt8>` check for strict ATProto BCP 47 validity.
-    @inline(__always)
     @inlinable
     public static func isValidBytes(_ bytes: Span<UInt8>) -> Bool {
         validateBytes(bytes, strict: true)
     }
 
-    @inline(__always)
     @inlinable
     public static func isWellFormed(_ string: String) -> Bool {
-        withSyntaxSpan(string, isWellFormedBytes)
+        withSyntaxSpan(string) { isWellFormedBytes($0) }
     }
 
-    @inline(__always)
     @inlinable
     public static func isValid(_ string: String) -> Bool {
-        withSyntaxSpan(string, isValidBytes)
+        withSyntaxSpan(string) { isValidBytes($0) }
     }
 
-    /// RFC 5646 §2.1 `grandfathered` (irregular and regular), lowercased.
-    private static let grandfathered: Set<String> = [
-        "en-gb-oed", "i-ami", "i-bnn", "i-default", "i-enochian", "i-hak", "i-klingon", "i-lux",
-        "i-mingo", "i-navajo", "i-pwn", "i-tao", "i-tay", "i-tsu", "sgn-be-fr", "sgn-be-nl",
-        "sgn-ch-de", "art-lojban", "cel-gaulish", "no-bok", "no-nyn", "zh-guoyu", "zh-hakka",
-        "zh-min", "zh-min-nan", "zh-xiang",
-    ]
-
-    @inline(__always)
+    @inline(never)
     private static func matchesLowerASCII(_ bytes: Span<UInt8>, _ literal: StaticString) -> Bool {
         let count = bytes.count
         guard count == literal.utf8CodeUnitCount else { return false }
@@ -102,7 +90,7 @@ public enum LanguageTagSyntax {
         return true
     }
 
-    @inline(__always)
+    @inline(never)
     private static func isGrandfatheredBytes(_ bytes: Span<UInt8>) -> Bool {
         let count = bytes.count
         guard count >= 5 && count <= 11 else { return false }
@@ -189,7 +177,6 @@ public enum LanguageTagSyntax {
         return true
     }
 
-    @inline(__always)
     @inlinable
     internal static func validateBytes(_ bytes: Span<UInt8>, strict: Bool) -> Bool {
         let count = bytes.count
@@ -403,32 +390,8 @@ public enum LanguageTagSyntax {
         }
     }
 
-    private enum SubtagKind {
-        case alpha, digit, mixed
-    }
-
-    /// Classifies one subtag, or returns `nil` when it is empty, longer than eight
-    /// characters, or contains anything other than ASCII letters and digits.
-    private static func kind(of subtag: Substring) -> SubtagKind? {
-        let bytes = subtag.utf8
-        guard (1 ... 8).contains(bytes.count) else { return nil }
-        var sawAlpha = false
-        var sawDigit = false
-        for byte in bytes {
-            if SyntaxByte.isAlpha(byte) {
-                sawAlpha = true
-            } else if SyntaxByte.isDigit(byte) {
-                sawDigit = true
-            } else {
-                return nil
-            }
-        }
-        if sawAlpha, sawDigit { return .mixed }
-        return sawAlpha ? .alpha : .digit
-    }
-
     @inline(__always)
-    @usableFromInline
+    @inlinable
     internal static func _sliceString(_ bytes: Span<UInt8>, _ start: Int, _ len: Int) -> String {
         bytes.extracting(start ..< (start &+ len)).withUnsafeBufferPointer {
             String(decoding: $0, as: UTF8.self)
@@ -547,13 +510,12 @@ public enum LanguageTagSyntax {
         guard count > 0 else {
             return .failure("must contain only ASCII letters, digits and hyphens")
         }
-        if count > 65535 {
-            return _parseSlowFallback(string)
-        }
 
         // Single-pass validation & subtag extraction into a fixed 32-slot stack buffer.
-        // Packed UInt32: bits 16..31 = start, bits 8..15 = len, bits 0..7 = kind (0=alpha, 1=digit, 2=mixed).
-        return withUnsafeTemporaryAllocation(of: UInt32.self, capacity: 32) { subtags in
+        // Packed UInt64: bits 16..63 = start, bits 8..15 = len, bits 0..7 = kind (0=alpha, 1=digit, 2=mixed).
+        return withUnsafeTemporaryAllocation(of: UInt64.self, capacity: 32) { stackBuf in
+            var overflow: [UInt64] = []
+            var usingOverflow = false
             var sIdx = 0
             var segStart = 0
             var sawAlpha = false
@@ -565,12 +527,22 @@ public enum LanguageTagSyntax {
                     let len = i &- segStart
                     if len < 1 || len > 8 {
                         badSubtagLen = true
-                    } else if sIdx == 32 {
-                        return _parseSlowFallback(string)
                     } else {
-                        let kind: UInt32 = (sawAlpha && sawDigit) ? 2 : (sawAlpha ? 0 : 1)
-                        subtags[sIdx] = (UInt32(segStart) &<< 16) | (UInt32(len) &<< 8) | kind
-                        sIdx &+= 1
+                        let kind: UInt64 = (sawAlpha && sawDigit) ? 2 : (sawAlpha ? 0 : 1)
+                        let packed = (UInt64(segStart) &<< 16) | (UInt64(len) &<< 8) | kind
+                        if !usingOverflow {
+                            if sIdx < 32 {
+                                stackBuf[sIdx] = packed
+                                sIdx &+= 1
+                            } else {
+                                overflow.reserveCapacity(64)
+                                overflow.append(contentsOf: stackBuf)
+                                overflow.append(packed)
+                                usingOverflow = true
+                            }
+                        } else {
+                            overflow.append(packed)
+                        }
                     }
                     segStart = i &+ 1
                     sawAlpha = false
@@ -591,289 +563,164 @@ public enum LanguageTagSyntax {
                 return .failure("every subtag must be 1 to 8 letters or digits")
             }
 
-            if isGrandfatheredBytes(bytes) {
-                return .success(Parsed(
-                    components: ParsedComponents(rawValue: string, isGrandfathered: true),
-                    strictFailure: nil
-                ))
-            }
-
-            @inline(__always)
-            func subStart(_ n: Int) -> Int { Int(subtags[n] &>> 16) }
-            @inline(__always)
-            func subLen(_ n: Int) -> Int { Int((subtags[n] &>> 8) & 0xFF) }
-            @inline(__always)
-            func subKind(_ n: Int) -> UInt32 { subtags[n] & 0xFF }
-            @inline(__always)
-            func isX(_ n: Int) -> Bool {
-                let st = subStart(n)
-                return subLen(n) == 1 && (bytes[st] == 0x78 || bytes[st] == 0x58)
-            }
-
-            // privateuse = "x" 1*("-" (1*8alphanum))
-            if isX(0) {
-                guard sIdx >= 2 else {
-                    return .failure("private-use prefix \"x\" must be followed by a subtag")
-                }
-                return .success(Parsed(
-                    components: ParsedComponents(rawValue: string, privateUse: string),
-                    strictFailure: nil
-                ))
-            }
-
-            // langtag = language ["-" script] ["-" region] *("-" variant) *("-" extension) ["-" privateuse]
-            let pStart = subStart(0)
-            let pLen = subLen(0)
-            guard subKind(0) == 0 && pLen >= 2 else {
-                return .failure("primary language subtag must be 2 to 8 letters")
-            }
-
-            var pos = 1
-            var extendedLanguages: [String] = []
-            if pLen <= 3 {
-                while extendedLanguages.count < 3 && pos < sIdx && subKind(pos) == 0 && subLen(pos) == 3 {
-                    extendedLanguages.append(_sliceString(bytes, subStart(pos), 3))
-                    pos &+= 1
+            if usingOverflow {
+                return overflow.withUnsafeBufferPointer { buf in
+                    _parsePackedSubtags(string, bytes, subtags: buf, count: buf.count)
                 }
             }
-
-            var script: String?
-            if pos < sIdx && subKind(pos) == 0 && subLen(pos) == 4 {
-                script = _sliceString(bytes, subStart(pos), 4)
-                pos &+= 1
-            }
-
-            var region: String?
-            if pos < sIdx && ((subKind(pos) == 0 && subLen(pos) == 2) || (subKind(pos) == 1 && subLen(pos) == 3)) {
-                region = _sliceString(bytes, subStart(pos), subLen(pos))
-                pos &+= 1
-            }
-
-            var variants: [String] = []
-            let variantStartPos = pos
-            var repeatedVariant = false
-            while pos < sIdx {
-                let st = subStart(pos)
-                let ln = subLen(pos)
-                guard (ln >= 5 && ln <= 8) || (ln == 4 && SyntaxByte.isDigit(bytes[st])) else { break }
-                if !repeatedVariant {
-                    for prev in variantStartPos ..< pos {
-                        if equalCaseInsensitive(bytes, subStart(prev), subLen(prev), st, ln) {
-                            repeatedVariant = true
-                            break
-                        }
-                    }
-                }
-                variants.append(_sliceString(bytes, st, ln))
-                pos &+= 1
-            }
-
-            var extensions: [String] = []
-            var seenSingletons: UInt64 = 0
-            var repeatedSingleton = false
-            while pos < sIdx && subLen(pos) == 1 && !isX(pos) {
-                let singletonStart = subStart(pos)
-                let singletonByte = bytes[singletonStart]
-                var end = pos &+ 1
-                while end < sIdx && subLen(end) >= 2 {
-                    end &+= 1
-                }
-                guard end > pos &+ 1 else {
-                    let singletonStr = _sliceString(bytes, singletonStart, 1)
-                    return .failure("extension singleton \"\(singletonStr)\" must be followed by a subtag of 2 to 8 characters")
-                }
-                let lastIdx = end &- 1
-                let extEnd = subStart(lastIdx) &+ subLen(lastIdx)
-                extensions.append(_sliceString(bytes, singletonStart, extEnd &- singletonStart))
-                let bit = singletonBit(singletonByte)
-                if (seenSingletons & bit) != 0 {
-                    repeatedSingleton = true
-                }
-                seenSingletons |= bit
-                pos = end
-            }
-
-            var privateUse: String?
-            if pos < sIdx && isX(pos) {
-                guard pos &+ 1 < sIdx else {
-                    return .failure("private-use prefix \"x\" must be followed by a subtag")
-                }
-                let privStart = subStart(pos)
-                privateUse = _sliceString(bytes, privStart, count &- privStart)
-                pos = sIdx
-            }
-
-            guard pos == sIdx else {
-                let bad = _sliceString(bytes, subStart(pos), subLen(pos))
-                return .failure("subtag \"\(bad)\" is not valid at this position")
-            }
-
-            var primaryAllLower = true
-            for i in pStart ..< (pStart &+ pLen) where !SyntaxByte.isLower(bytes[i]) {
-                primaryAllLower = false
-                break
-            }
-
-            let strictFailure: String?
-            if pLen < 2 || pLen > 3 || !primaryAllLower {
-                strictFailure = "primary language subtag must be two or three lowercase letters"
-            } else if repeatedVariant {
-                strictFailure = "a variant subtag is repeated"
-            } else if repeatedSingleton {
-                strictFailure = "an extension singleton is repeated"
-            } else {
-                strictFailure = nil
-            }
-
-            let components = ParsedComponents(
-                rawValue: string,
-                language: _sliceString(bytes, pStart, pLen),
-                extendedLanguages: extendedLanguages,
-                script: script,
-                region: region,
-                variants: variants,
-                extensions: extensions,
-                privateUse: privateUse
+            return _parsePackedSubtags(
+                string,
+                bytes,
+                subtags: UnsafeBufferPointer(start: stackBuf.baseAddress, count: sIdx),
+                count: sIdx
             )
-            return .success(Parsed(components: components, strictFailure: strictFailure))
         }
     }
 
-    @inline(never)
-    private static func _parseSlowFallback(_ string: String) -> Result<Parsed, SyntaxFailure> {
-        // Every subtag is ASCII, so anything else (including a trailing line
-        // terminator) fails here before the grammar is consulted.
-        guard !string.isEmpty, string.utf8.allSatisfy({ SyntaxByte.isAlphanumeric($0) || $0 == SyntaxByte.hyphen })
-        else {
-            return .failure("must contain only ASCII letters, digits and hyphens")
-        }
-
-        let subtags = string.split(separator: "-", omittingEmptySubsequences: false)
-        var kinds: [SubtagKind] = []
-        kinds.reserveCapacity(subtags.count)
-        for subtag in subtags {
-            guard let kind = kind(of: subtag) else {
-                return .failure("every subtag must be 1 to 8 letters or digits")
-            }
-            kinds.append(kind)
-        }
-
-        if grandfathered.contains(string.lowercased()) {
+    private static func _parsePackedSubtags(
+        _ string: String,
+        _ bytes: Span<UInt8>,
+        subtags: UnsafeBufferPointer<UInt64>,
+        count sIdx: Int
+    ) -> Result<Parsed, SyntaxFailure> {
+        let count = bytes.count
+        if isGrandfatheredBytes(bytes) {
             return .success(Parsed(
                 components: ParsedComponents(rawValue: string, isGrandfathered: true),
                 strictFailure: nil
             ))
         }
 
-        func isSingletonX(_ index: Int) -> Bool {
-            subtags[index] == "x" || subtags[index] == "X"
-        }
-
-        func privateUseSequence(from index: Int) -> Result<String, SyntaxFailure> {
-            guard index + 1 < subtags.count else {
-                return .failure("private-use prefix \"x\" must be followed by a subtag")
-            }
-            return .success(subtags[index...].joined(separator: "-"))
+        @inline(__always)
+        func subStart(_ n: Int) -> Int { Int(subtags[n] &>> 16) }
+        @inline(__always)
+        func subLen(_ n: Int) -> Int { Int((subtags[n] &>> 8) & 0xFF) }
+        @inline(__always)
+        func subKind(_ n: Int) -> UInt64 { subtags[n] & 0xFF }
+        @inline(__always)
+        func isX(_ n: Int) -> Bool {
+            let st = subStart(n)
+            return subLen(n) == 1 && (bytes[st] == 0x78 || bytes[st] == 0x58)
         }
 
         // privateuse = "x" 1*("-" (1*8alphanum))
-        if isSingletonX(0) {
-            switch privateUseSequence(from: 0) {
-            case let .success(sequence):
-                return .success(Parsed(
-                    components: ParsedComponents(rawValue: string, privateUse: sequence),
-                    strictFailure: nil
-                ))
-            case let .failure(failure):
-                return .failure(failure)
+        if isX(0) {
+            guard sIdx >= 2 else {
+                return .failure("private-use prefix \"x\" must be followed by a subtag")
             }
+            return .success(Parsed(
+                components: ParsedComponents(rawValue: string, privateUse: string),
+                strictFailure: nil
+            ))
         }
 
         // langtag = language ["-" script] ["-" region] *("-" variant) *("-" extension) ["-" privateuse]
-        let primary = subtags[0]
-        let primaryLength = primary.utf8.count
-        guard kinds[0] == .alpha, primaryLength >= 2 else {
+        let pStart = subStart(0)
+        let pLen = subLen(0)
+        guard subKind(0) == 0 && pLen >= 2 else {
             return .failure("primary language subtag must be 2 to 8 letters")
         }
 
-        var index = 1
+        var pos = 1
         var extendedLanguages: [String] = []
-        if primaryLength <= 3 {
-            while extendedLanguages.count < 3, index < subtags.count,
-                  kinds[index] == .alpha, subtags[index].utf8.count == 3
-            {
-                extendedLanguages.append(String(subtags[index]))
-                index += 1
+        if pLen <= 3 {
+            while extendedLanguages.count < 3 && pos < sIdx && subKind(pos) == 0 && subLen(pos) == 3 {
+                extendedLanguages.append(_sliceString(bytes, subStart(pos), 3))
+                pos &+= 1
             }
         }
 
         var script: String?
-        if index < subtags.count, kinds[index] == .alpha, subtags[index].utf8.count == 4 {
-            script = String(subtags[index])
-            index += 1
+        if pos < sIdx && subKind(pos) == 0 && subLen(pos) == 4 {
+            script = _sliceString(bytes, subStart(pos), 4)
+            pos &+= 1
         }
 
         var region: String?
-        if index < subtags.count,
-           (kinds[index] == .alpha && subtags[index].utf8.count == 2)
-           || (kinds[index] == .digit && subtags[index].utf8.count == 3)
-        {
-            region = String(subtags[index])
-            index += 1
+        if pos < sIdx && ((subKind(pos) == 0 && subLen(pos) == 2) || (subKind(pos) == 1 && subLen(pos) == 3)) {
+            region = _sliceString(bytes, subStart(pos), subLen(pos))
+            pos &+= 1
         }
 
         var variants: [String] = []
-        while index < subtags.count {
-            let length = subtags[index].utf8.count
-            let startsWithDigit = subtags[index].utf8.first.map(SyntaxByte.isDigit) ?? false
-            guard (5 ... 8).contains(length) || (length == 4 && startsWithDigit) else { break }
-            variants.append(String(subtags[index]))
-            index += 1
+        let variantStartPos = pos
+        var repeatedVariant = false
+        while pos < sIdx {
+            let st = subStart(pos)
+            let ln = subLen(pos)
+            guard (ln >= 5 && ln <= 8) || (ln == 4 && SyntaxByte.isDigit(bytes[st])) else { break }
+            if !repeatedVariant {
+                for prev in variantStartPos ..< pos {
+                    if equalCaseInsensitive(bytes, subStart(prev), subLen(prev), st, ln) {
+                        repeatedVariant = true
+                        break
+                    }
+                }
+            }
+            variants.append(_sliceString(bytes, st, ln))
+            pos &+= 1
         }
 
         var extensions: [String] = []
-        var singletons: [String] = []
-        while index < subtags.count, subtags[index].utf8.count == 1, !isSingletonX(index) {
-            let singleton = subtags[index]
-            var end = index + 1
-            while end < subtags.count, subtags[end].utf8.count >= 2 {
-                end += 1
+        var seenSingletons: UInt64 = 0
+        var repeatedSingleton = false
+        while pos < sIdx && subLen(pos) == 1 && !isX(pos) {
+            let singletonStart = subStart(pos)
+            let singletonByte = bytes[singletonStart]
+            var end = pos &+ 1
+            while end < sIdx && subLen(end) >= 2 {
+                end &+= 1
             }
-            guard end > index + 1 else {
-                return .failure("extension singleton \"\(singleton)\" must be followed by a subtag of 2 to 8 characters")
+            guard end > pos &+ 1 else {
+                let singletonStr = _sliceString(bytes, singletonStart, 1)
+                return .failure("extension singleton \"\(singletonStr)\" must be followed by a subtag of 2 to 8 characters")
             }
-            extensions.append(subtags[index ..< end].joined(separator: "-"))
-            singletons.append(singleton.lowercased())
-            index = end
+            let lastIdx = end &- 1
+            let extEnd = subStart(lastIdx) &+ subLen(lastIdx)
+            extensions.append(_sliceString(bytes, singletonStart, extEnd &- singletonStart))
+            let bit = singletonBit(singletonByte)
+            if (seenSingletons & bit) != 0 {
+                repeatedSingleton = true
+            }
+            seenSingletons |= bit
+            pos = end
         }
 
         var privateUse: String?
-        if index < subtags.count, isSingletonX(index) {
-            switch privateUseSequence(from: index) {
-            case let .success(sequence):
-                privateUse = sequence
-                index = subtags.count
-            case let .failure(failure):
-                return .failure(failure)
+        if pos < sIdx && isX(pos) {
+            guard pos &+ 1 < sIdx else {
+                return .failure("private-use prefix \"x\" must be followed by a subtag")
             }
+            let privStart = subStart(pos)
+            privateUse = _sliceString(bytes, privStart, count &- privStart)
+            pos = sIdx
         }
 
-        guard index == subtags.count else {
-            return .failure("subtag \"\(subtags[index])\" is not valid at this position")
+        guard pos == sIdx else {
+            let bad = _sliceString(bytes, subStart(pos), subLen(pos))
+            return .failure("subtag \"\(bad)\" is not valid at this position")
         }
 
-        var strictFailure: String?
-        if !(2 ... 3).contains(primaryLength) || !primary.utf8.allSatisfy(SyntaxByte.isLower) {
+        var primaryAllLower = true
+        for i in pStart ..< (pStart &+ pLen) where !SyntaxByte.isLower(bytes[i]) {
+            primaryAllLower = false
+            break
+        }
+
+        let strictFailure: String?
+        if pLen < 2 || pLen > 3 || !primaryAllLower {
             strictFailure = "primary language subtag must be two or three lowercase letters"
-        } else if Set(variants.map { $0.lowercased() }).count != variants.count {
+        } else if repeatedVariant {
             strictFailure = "a variant subtag is repeated"
-        } else if Set(singletons).count != singletons.count {
+        } else if repeatedSingleton {
             strictFailure = "an extension singleton is repeated"
+        } else {
+            strictFailure = nil
         }
 
         let components = ParsedComponents(
             rawValue: string,
-            language: String(primary),
+            language: _sliceString(bytes, pStart, pLen),
             extendedLanguages: extendedLanguages,
             script: script,
             region: region,

@@ -46,7 +46,8 @@ public enum SyntaxByte {
     @inline(__always)
     @inlinable
     public static func matchesMask(_ byte: UInt8, lo: UInt64, hi: UInt64) -> Bool {
-        let mask: UInt64 = byte < 128 ? ((byte & 64) == 0 ? lo : hi) : 0
+        if byte >= 128 { return false }
+        let mask = byte < 64 ? lo : hi
         return ((mask &>> UInt64(byte & 63)) & 1) != 0
     }
 
@@ -90,6 +91,12 @@ public enum SyntaxByte {
     @inlinable
     public static func loadSIMD16(_ base: UnsafePointer<UInt8>, at offset: Int) -> SIMD16<UInt8> {
         UnsafeRawPointer(base).loadUnaligned(fromByteOffset: offset, as: SIMD16<UInt8>.self)
+    }
+
+    @inline(__always)
+    @inlinable
+    public static func loadSIMD8(_ base: UnsafePointer<UInt8>, at offset: Int) -> SIMD8<UInt8> {
+        UnsafeRawPointer(base).loadUnaligned(fromByteOffset: offset, as: SIMD8<UInt8>.self)
     }
 
     /// Extracts a 16-bit bitmask where bit `i` is set iff lane `i` of `mask` is true (`0xFF`).
@@ -150,6 +157,53 @@ public enum SyntaxByte {
         let dot = vec .== SIMD16<UInt8>(repeating: 0x2E)
         let m = unsafeBitCast(alpha .| digit .| dot, to: SIMD2<UInt64>.self)
         return (m[0] & m[1]) == ~UInt64(0)
+    }
+
+    @inline(__always)
+    @inlinable
+    public static func isLowerHandleOrDot16(_ vec: SIMD16<UInt8>) -> Bool {
+        let lower = (vec &- SIMD16<UInt8>(repeating: 0x61)) .<= SIMD16<UInt8>(repeating: 25)
+        let digit = (vec &- SIMD16<UInt8>(repeating: 0x30)) .<= SIMD16<UInt8>(repeating: 9)
+        let dashDot = (vec &- SIMD16<UInt8>(repeating: 0x2D)) .<= SIMD16<UInt8>(repeating: 1)
+        let m = unsafeBitCast(lower .| digit .| dashDot, to: SIMD2<UInt64>.self)
+        return (m[0] & m[1]) == ~UInt64(0)
+    }
+
+    @inline(__always)
+    @inlinable
+    public static func isHandleOrDot16(_ vec: SIMD16<UInt8>) -> Bool {
+        let alpha = ((vec | SIMD16<UInt8>(repeating: 0x20)) &- SIMD16<UInt8>(repeating: 0x61)) .<= SIMD16<UInt8>(repeating: 25)
+        let digit = (vec &- SIMD16<UInt8>(repeating: 0x30)) .<= SIMD16<UInt8>(repeating: 9)
+        let dashDot = (vec &- SIMD16<UInt8>(repeating: 0x2D)) .<= SIMD16<UInt8>(repeating: 1)
+        let m = unsafeBitCast(alpha .| digit .| dashDot, to: SIMD2<UInt64>.self)
+        return (m[0] & m[1]) == ~UInt64(0)
+    }
+
+    /// Exact SIMD16 check for the record-key alphabet `A-Z a-z 0-9 . - _ : ~`.
+    @inline(__always)
+    @inlinable
+    public static func isRkeyChar16(_ vec: SIMD16<UInt8>) -> Bool {
+        let alpha = ((vec | SIMD16<UInt8>(repeating: 0x20)) &- SIMD16<UInt8>(repeating: 0x61)) .<= SIMD16<UInt8>(repeating: 25)
+        let digit = (vec &- SIMD16<UInt8>(repeating: 0x30)) .<= SIMD16<UInt8>(repeating: 9)
+        let dashDot = (vec &- SIMD16<UInt8>(repeating: 0x2D)) .<= SIMD16<UInt8>(repeating: 1)
+        let extra = (vec .== SIMD16<UInt8>(repeating: 0x5F))
+            .| (vec .== SIMD16<UInt8>(repeating: 0x3A))
+            .| (vec .== SIMD16<UInt8>(repeating: 0x7E))
+        let m = unsafeBitCast(alpha .| digit .| dashDot .| extra, to: SIMD2<UInt64>.self)
+        return (m[0] & m[1]) == ~UInt64(0)
+    }
+
+    /// Exact SIMD8 check for the record-key alphabet `A-Z a-z 0-9 . - _ : ~` (for 8..15 byte keys like TIDs).
+    @inline(__always)
+    @inlinable
+    public static func isRkeyChar8(_ vec: SIMD8<UInt8>) -> Bool {
+        let alpha = ((vec | SIMD8<UInt8>(repeating: 0x20)) &- SIMD8<UInt8>(repeating: 0x61)) .<= SIMD8<UInt8>(repeating: 25)
+        let digit = (vec &- SIMD8<UInt8>(repeating: 0x30)) .<= SIMD8<UInt8>(repeating: 9)
+        let dashDot = (vec &- SIMD8<UInt8>(repeating: 0x2D)) .<= SIMD8<UInt8>(repeating: 1)
+        let extra = (vec .== SIMD8<UInt8>(repeating: 0x5F))
+            .| (vec .== SIMD8<UInt8>(repeating: 0x3A))
+            .| (vec .== SIMD8<UInt8>(repeating: 0x7E))
+        return unsafeBitCast(alpha .| digit .| dashDot .| extra, to: UInt64.self) == ~UInt64(0)
     }
 
     @inline(__always)

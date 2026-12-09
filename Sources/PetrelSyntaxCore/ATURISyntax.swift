@@ -297,7 +297,6 @@ public enum ATURISyntax {
     }
 
     /// Allocation-free `Bool` validator for AT-URIs directly over `Span<UInt8>`.
-    @inline(__always)
     @inlinable
     public static func isValidATURIBytes(
         _ bytes: Span<UInt8>,
@@ -389,7 +388,6 @@ public enum ATURISyntax {
         return ATProtoSyntax.isValidRecordKeyBytes(bytes.extracting((slash2 &+ 1) ..< count))
     }
 
-    @inline(__always)
     @inlinable
     public static func isValidATURI(
         _ uriString: String,
@@ -720,7 +718,7 @@ public enum ATURISyntax {
         if slash2 < count {
             let rkeyStart = slash2 &+ 1
             let rkeyLen = count &- rkeyStart
-            // Fast SIMD16 path for >=16 byte alphanumeric rkeys (never matches '/').
+            // Fast SIMD16 / SIMD8 path for >=8 byte valid rkeys (isRkeyChar* never matches '/').
             var rkeyPos = rkeyStart
             if rkeyLen <= 512, rkeyLen >= 16 {
                 let simdOk = bytes.withUnsafeBufferPointer { buf -> Bool in
@@ -728,15 +726,32 @@ public enum ATURISyntax {
                     var p = rkeyStart
                     let limit = count &- 16
                     while p <= limit {
-                        if !SyntaxByte.isAlnum16(SyntaxByte.loadSIMD16(base, at: p)) {
+                        if !SyntaxByte.isRkeyChar16(SyntaxByte.loadSIMD16(base, at: p)) {
                             return false
                         }
                         p &+= 16
                     }
                     if p < count {
-                        return SyntaxByte.isAlnum16(SyntaxByte.loadSIMD16(base, at: limit))
+                        return SyntaxByte.isRkeyChar16(SyntaxByte.loadSIMD16(base, at: limit))
                     }
                     return true
+                }
+                if simdOk {
+                    flags |= 1 << 1
+                    return .success(ParsedATURI(
+                        slash1: UInt16(slash1),
+                        slash2: UInt16(slash2),
+                        didMethodEnd: didMethodEnd,
+                        didSecondColon: didSecondColon,
+                        flags: flags,
+                        space: nil
+                    ))
+                }
+            } else if rkeyLen >= 8, rkeyLen < 16 {
+                let simdOk = bytes.withUnsafeBufferPointer { buf -> Bool in
+                    guard let base = buf.baseAddress else { return false }
+                    return SyntaxByte.isRkeyChar8(SyntaxByte.loadSIMD8(base, at: rkeyStart))
+                        && SyntaxByte.isRkeyChar8(SyntaxByte.loadSIMD8(base, at: count &- 8))
                 }
                 if simdOk {
                     flags |= 1 << 1

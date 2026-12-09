@@ -144,7 +144,6 @@ public enum DatetimeSyntax {
     /// Allocation-free strict RFC 3339 / ATProto datetime validator directly over `Span<UInt8>`.
     /// Skips Gregorian epoch conversion and `Date` construction except for the rare year 0000/9999
     /// non-zero timezone boundary check.
-    @inline(__always)
     @inlinable
     public static func isValidDatetimeBytes(_ bytes: Span<UInt8>) -> Bool {
         let count = bytes.count
@@ -237,10 +236,9 @@ public enum DatetimeSyntax {
         return true
     }
 
-    @inline(__always)
     @inlinable
     public static func isValidDatetime(_ string: String) -> Bool {
-        withSyntaxSpan(string, isValidDatetimeBytes)
+        withSyntaxSpan(string) { isValidDatetimeBytes($0) }
     }
 
     // MARK: Parsing
@@ -259,14 +257,12 @@ public enum DatetimeSyntax {
         }
     }
 
-    @inline(__always)
     @inlinable
     public static func parseClassified(_ string: String) -> Result<ParsedStrict, SyntaxFailure> {
-        withSyntaxSpan(string, parseStrictBytes)
+        withSyntaxSpan(string) { parseStrictBytes($0) }
     }
 
     /// Single-pass branchless/SWAR strict RFC 3339 parser directly over `Span<UInt8>`.
-    @inline(__always)
     @inlinable
     public static func parseStrictBytes(_ bytes: Span<UInt8>) -> Result<ParsedStrict, SyntaxFailure> {
         let count = bytes.count
@@ -551,7 +547,6 @@ public enum DatetimeSyntax {
     }
 
     /// Range-checks the fields and converts them to an instant.
-    @inline(__always)
     @inlinable
     internal static func instant(
         year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int,
@@ -612,7 +607,6 @@ public enum DatetimeSyntax {
     /// Writes canonical 24-byte `YYYY-MM-DDTHH:MM:SS.sssZ` or 20-byte `YYYY-MM-DDTHH:MM:SSZ`
     /// directly into caller-provided stack storage. Returns byte count written (24 or 20),
     /// or `0` if `date` is outside years 0000–9999.
-    @inline(__always)
     @inlinable
     public static func writeCanonicalUTF8(
         _ date: Date,
@@ -667,7 +661,6 @@ public enum DatetimeSyntax {
         }
     }
 
-    @inline(__always)
     @inlinable
     internal static func utcFields(_ date: Date) -> Fields? {
         let milliseconds = (date.timeIntervalSince1970 * 1000).rounded()

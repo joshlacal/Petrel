@@ -316,13 +316,11 @@ internal enum DatetimeSyntax {
         }
     }
 
-    @inline(__always)
     @inlinable
     static func isValidDatetimeBytes(_ bytes: Span<UInt8>) -> Bool {
         PetrelSyntaxCore.DatetimeSyntax.isValidDatetimeBytes(bytes)
     }
 
-    @inline(__always)
     @inlinable
     static func isValidDatetime(_ string: String) -> Bool {
         PetrelSyntaxCore.DatetimeSyntax.isValidDatetime(string)
@@ -332,7 +330,6 @@ internal enum DatetimeSyntax {
         PetrelSyntaxCore.DatetimeSyntax.parse(string, lenient: lenient).mapError(SyntaxFailure.init)
     }
 
-    @inline(__always)
     @inlinable
     static func parseClassified(_ string: String) -> Result<ParsedStrict, SyntaxFailure> {
         switch PetrelSyntaxCore.DatetimeSyntax.parseClassified(string) {
@@ -341,7 +338,6 @@ internal enum DatetimeSyntax {
         }
     }
 
-    @inline(__always)
     @inlinable
     static func parseStrictBytes(_ bytes: Span<UInt8>) -> Result<ParsedStrict, SyntaxFailure> {
         switch PetrelSyntaxCore.DatetimeSyntax.parseStrictBytes(bytes) {
@@ -364,7 +360,6 @@ internal enum DatetimeSyntax {
         PetrelSyntaxCore.DatetimeSyntax.formatCanonicalSecondsZ(date)
     }
 
-    @inline(__always)
     @inlinable
     static func writeCanonicalUTF8(
         _ date: Date,
