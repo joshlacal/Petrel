@@ -55,30 +55,29 @@ public enum LanguageTagSyntax {
 
     /// Zero-allocation `Span<UInt8>` check for RFC 5646 §2.1 well-formedness.
     @inline(__always)
+    @inlinable
     public static func isWellFormedBytes(_ bytes: Span<UInt8>) -> Bool {
         validateBytes(bytes, strict: false)
     }
 
     /// Zero-allocation `Span<UInt8>` check for strict ATProto BCP 47 validity.
     @inline(__always)
+    @inlinable
     public static func isValidBytes(_ bytes: Span<UInt8>) -> Bool {
         validateBytes(bytes, strict: true)
     }
 
+    @inline(__always)
+    @inlinable
     public static func isWellFormed(_ string: String) -> Bool {
         withSyntaxSpan(string, isWellFormedBytes)
     }
 
+    @inline(__always)
+    @inlinable
     public static func isValid(_ string: String) -> Bool {
         withSyntaxSpan(string, isValidBytes)
     }
-
-    private static let grandfatheredBytes: [StaticString] = [
-        "en-gb-oed", "i-ami", "i-bnn", "i-default", "i-enochian", "i-hak", "i-klingon", "i-lux",
-        "i-mingo", "i-navajo", "i-pwn", "i-tao", "i-tay", "i-tsu", "sgn-be-fr", "sgn-be-nl",
-        "sgn-ch-de", "art-lojban", "cel-gaulish", "no-bok", "no-nyn", "zh-guoyu", "zh-hakka",
-        "zh-min", "zh-min-nan", "zh-xiang",
-    ]
 
     /// RFC 5646 §2.1 `grandfathered` (irregular and regular), lowercased.
     private static let grandfathered: Set<String> = [
@@ -89,32 +88,77 @@ public enum LanguageTagSyntax {
     ]
 
     @inline(__always)
+    private static func matchesLowerASCII(_ bytes: Span<UInt8>, _ literal: StaticString) -> Bool {
+        let count = bytes.count
+        guard count == literal.utf8CodeUnitCount else { return false }
+        let ptr = literal.utf8Start
+        for i in 0 ..< count {
+            let b = bytes[i]
+            let lb = ((b &- 0x41) <= 25) ? (b &+ 32) : b
+            if lb != ptr[i] { return false }
+        }
+        return true
+    }
+
+    @inline(__always)
     private static func isGrandfatheredBytes(_ bytes: Span<UInt8>) -> Bool {
         let count = bytes.count
         guard count >= 5 && count <= 11 else { return false }
         let firstLower = bytes[0] | 0x20
-        // Quick first-letter filter: only a, c, e, i, n, s, z start any grandfathered tag.
         switch firstLower {
-        case 0x61, 0x63, 0x65, 0x69, 0x6E, 0x73, 0x7A:
-            break
+        case 0x61: // 'a'
+            return count == 10 && matchesLowerASCII(bytes, "art-lojban")
+        case 0x63: // 'c'
+            return count == 11 && matchesLowerASCII(bytes, "cel-gaulish")
+        case 0x65: // 'e'
+            return count == 9 && matchesLowerASCII(bytes, "en-gb-oed")
+        case 0x69: // 'i'
+            switch count {
+            case 5:
+                return matchesLowerASCII(bytes, "i-ami")
+                    || matchesLowerASCII(bytes, "i-bnn")
+                    || matchesLowerASCII(bytes, "i-hak")
+                    || matchesLowerASCII(bytes, "i-lux")
+                    || matchesLowerASCII(bytes, "i-pwn")
+                    || matchesLowerASCII(bytes, "i-tao")
+                    || matchesLowerASCII(bytes, "i-tay")
+                    || matchesLowerASCII(bytes, "i-tsu")
+            case 7:
+                return matchesLowerASCII(bytes, "i-mingo")
+            case 8:
+                return matchesLowerASCII(bytes, "i-navajo")
+            case 9:
+                return matchesLowerASCII(bytes, "i-default")
+                    || matchesLowerASCII(bytes, "i-klingon")
+            case 10:
+                return matchesLowerASCII(bytes, "i-enochian")
+            default:
+                return false
+            }
+        case 0x6E: // 'n'
+            return count == 6 && (matchesLowerASCII(bytes, "no-bok") || matchesLowerASCII(bytes, "no-nyn"))
+        case 0x73: // 's'
+            return count == 9 && (
+                matchesLowerASCII(bytes, "sgn-be-fr")
+                    || matchesLowerASCII(bytes, "sgn-be-nl")
+                    || matchesLowerASCII(bytes, "sgn-ch-de")
+            )
+        case 0x7A: // 'z'
+            switch count {
+            case 6:
+                return matchesLowerASCII(bytes, "zh-min")
+            case 8:
+                return matchesLowerASCII(bytes, "zh-guoyu")
+                    || matchesLowerASCII(bytes, "zh-hakka")
+                    || matchesLowerASCII(bytes, "zh-xiang")
+            case 10:
+                return matchesLowerASCII(bytes, "zh-min-nan")
+            default:
+                return false
+            }
         default:
             return false
         }
-        for literal in grandfatheredBytes {
-            if literal.utf8CodeUnitCount != count { continue }
-            let ptr = literal.utf8Start
-            var match = true
-            for i in 0 ..< count {
-                let b = bytes[i]
-                let lb = ((b &- 0x41) <= 25) ? (b &+ 32) : b
-                if lb != ptr[i] {
-                    match = false
-                    break
-                }
-            }
-            if match { return true }
-        }
-        return false
     }
 
     @inline(__always)
@@ -143,50 +187,41 @@ public enum LanguageTagSyntax {
         return true
     }
 
-    private static func validateBytes(_ bytes: Span<UInt8>, strict: Bool) -> Bool {
+    @inline(__always)
+    @inlinable
+    internal static func validateBytes(_ bytes: Span<UInt8>, strict: Bool) -> Bool {
         let count = bytes.count
-        guard count > 0 else { return false }
+        guard count >= 2 else { return false }
 
         // Fast path 1: single primary language subtag (no hyphens), e.g. "en", "ja", "pt".
         if count <= 8 {
-            var sawHyphen = false
-            var allValidSingle = true
             if strict {
-                if count == 2 || count == 3 {
-                    for i in 0 ..< count {
-                        let b = bytes[i]
-                        if b == SyntaxByte.hyphen {
-                            sawHyphen = true
-                            break
-                        }
-                        if !SyntaxByte.isLower(b) {
-                            allValidSingle = false
-                            break
-                        }
+                if count == 2 {
+                    if SyntaxByte.isLower(bytes[0]) && SyntaxByte.isLower(bytes[1]) {
+                        return true
                     }
-                    if !sawHyphen && allValidSingle { return true }
+                } else if count == 3 {
+                    if SyntaxByte.isLower(bytes[0]) && SyntaxByte.isLower(bytes[1]) && SyntaxByte.isLower(bytes[2]) {
+                        return true
+                    }
                 }
-            } else if count >= 2 {
+            } else {
+                var allAlpha = true
                 for i in 0 ..< count {
-                    let b = bytes[i]
-                    if b == SyntaxByte.hyphen {
-                        sawHyphen = true
-                        break
-                    }
-                    if !SyntaxByte.isAlpha(b) {
-                        allValidSingle = false
+                    if !SyntaxByte.isAlpha(bytes[i]) {
+                        allAlpha = false
                         break
                     }
                 }
-                if !sawHyphen && allValidSingle { return true }
+                if allAlpha { return true }
             }
         }
 
         // Fast path 2: common 2-subtag tags like "en-US", "pt-BR", "zh-Hans", "es-419".
-        if count >= 5 && count <= 8 && (bytes[2] == SyntaxByte.hyphen || bytes[3] == SyntaxByte.hyphen) {
-            let hyphenIdx = bytes[2] == SyntaxByte.hyphen ? 2 : 3
-            let restStart = hyphenIdx + 1
-            let restLen = count - restStart
+        if count >= 5 && count <= 8 && (bytes[2] == 0x2D || bytes[3] == 0x2D) {
+            let hyphenIdx = bytes[2] == 0x2D ? 2 : 3
+            let restStart = hyphenIdx &+ 1
+            let restLen = count &- restStart
             if restLen == 2 || restLen == 3 || restLen == 4 {
                 var primaryOK = true
                 for i in 0 ..< hyphenIdx {
@@ -223,18 +258,11 @@ public enum LanguageTagSyntax {
     }
 
     /// Zero-allocation full RFC 5646 §2.1 (+ optional §4.1 strict) validator on `Span<UInt8>`.
-    private static func validateFullRFC5646(_ bytes: Span<UInt8>, strict: Bool) -> Bool {
+    @usableFromInline
+    @inline(never)
+    internal static func validateFullRFC5646(_ bytes: Span<UInt8>, strict: Bool) -> Bool {
         let count = bytes.count
-        // First pass: validate characters, split subtag ranges and kinds into a stack buffer.
-        // At most 64 subtags (any valid tag with >64 subtags falls back to `parse`).
-        var subtagCount = 0
-        var idx = 0
-        while idx < count {
-            if bytes[idx] == SyntaxByte.hyphen { subtagCount += 1 }
-            idx += 1
-        }
-        subtagCount += 1
-        if subtagCount > 64 {
+        if count > 65535 {
             let s = bytes.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
             switch parse(s) {
             case let .success(parsed): return !strict || parsed.strictFailure == nil
@@ -242,20 +270,28 @@ public enum LanguageTagSyntax {
             }
         }
 
-        // Stack-allocated subtag metadata: (start, len, kind: 0=alpha, 1=digit, 2=mixed)
-        return withUnsafeTemporaryAllocation(of: (Int, Int, UInt8).self, capacity: subtagCount) { subtags in
+        // Single-pass stack-allocated subtag table (up to 32 subtags; rare >32 falls back to `parse`).
+        // Packed UInt32: bits 16..31 = start, bits 8..15 = len, bits 0..7 = kind (0=alpha, 1=digit, 2=mixed).
+        return withUnsafeTemporaryAllocation(of: UInt32.self, capacity: 32) { subtags in
             var sIdx = 0
             var segStart = 0
             var sawAlpha = false
             var sawDigit = false
             for i in 0 ... count {
-                if i == count || bytes[i] == SyntaxByte.hyphen {
-                    let len = i - segStart
+                if i == count || bytes[i] == 0x2D {
+                    let len = i &- segStart
                     guard len >= 1 && len <= 8 else { return false }
-                    let kind: UInt8 = (sawAlpha && sawDigit) ? 2 : (sawAlpha ? 0 : 1)
-                    subtags[sIdx] = (segStart, len, kind)
-                    sIdx += 1
-                    segStart = i + 1
+                    if sIdx == 32 {
+                        let s = bytes.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
+                        switch parse(s) {
+                        case let .success(parsed): return !strict || parsed.strictFailure == nil
+                        case .failure: return false
+                        }
+                    }
+                    let kind: UInt32 = (sawAlpha && sawDigit) ? 2 : (sawAlpha ? 0 : 1)
+                    subtags[sIdx] = (UInt32(segStart) &<< 16) | (UInt32(len) &<< 8) | kind
+                    sIdx &+= 1
+                    segStart = i &+ 1
                     sawAlpha = false
                     sawDigit = false
                 } else {
@@ -275,9 +311,15 @@ public enum LanguageTagSyntax {
             }
 
             @inline(__always)
+            func subStart(_ n: Int) -> Int { Int(subtags[n] &>> 16) }
+            @inline(__always)
+            func subLen(_ n: Int) -> Int { Int((subtags[n] &>> 8) & 0xFF) }
+            @inline(__always)
+            func subKind(_ n: Int) -> UInt32 { subtags[n] & 0xFF }
+            @inline(__always)
             func isX(_ n: Int) -> Bool {
-                let (st, ln, _) = subtags[n]
-                return ln == 1 && (bytes[st] == 0x78 || bytes[st] == 0x58)
+                let st = subStart(n)
+                return subLen(n) == 1 && (bytes[st] == 0x78 || bytes[st] == 0x58)
             }
 
             // privateuse = "x" 1*("-" (1*8alphanum))
@@ -286,11 +328,12 @@ public enum LanguageTagSyntax {
             }
 
             // primary language
-            let (pStart, pLen, pKind) = subtags[0]
-            guard pKind == 0 && pLen >= 2 else { return false }
+            let pStart = subStart(0)
+            let pLen = subLen(0)
+            guard subKind(0) == 0 && pLen >= 2 else { return false }
             if strict {
                 guard pLen <= 3 else { return false }
-                for i in pStart ..< (pStart + pLen) where !SyntaxByte.isLower(bytes[i]) {
+                for i in pStart ..< (pStart &+ pLen) where !SyntaxByte.isLower(bytes[i]) {
                     return false
                 }
             }
@@ -299,46 +342,47 @@ public enum LanguageTagSyntax {
             // extlang (0..3 of 3-alpha when primary <= 3)
             if pLen <= 3 {
                 var extCount = 0
-                while extCount < 3 && pos < sIdx && subtags[pos].2 == 0 && subtags[pos].1 == 3 {
-                    extCount += 1
-                    pos += 1
+                while extCount < 3 && pos < sIdx && subKind(pos) == 0 && subLen(pos) == 3 {
+                    extCount &+= 1
+                    pos &+= 1
                 }
             }
 
             // script (optional 4-alpha)
-            if pos < sIdx && subtags[pos].2 == 0 && subtags[pos].1 == 4 {
-                pos += 1
+            if pos < sIdx && subKind(pos) == 0 && subLen(pos) == 4 {
+                pos &+= 1
             }
 
             // region (optional 2-alpha or 3-digit)
-            if pos < sIdx && ((subtags[pos].2 == 0 && subtags[pos].1 == 2) || (subtags[pos].2 == 1 && subtags[pos].1 == 3)) {
-                pos += 1
+            if pos < sIdx && ((subKind(pos) == 0 && subLen(pos) == 2) || (subKind(pos) == 1 && subLen(pos) == 3)) {
+                pos &+= 1
             }
 
             // variants (5..8 alphanum, or 4 alphanum starting with digit)
             let variantStartPos = pos
             while pos < sIdx {
-                let (st, ln, _) = subtags[pos]
+                let st = subStart(pos)
+                let ln = subLen(pos)
                 guard (ln >= 5 && ln <= 8) || (ln == 4 && SyntaxByte.isDigit(bytes[st])) else { break }
                 if strict {
                     for prev in variantStartPos ..< pos {
-                        if equalCaseInsensitive(bytes, subtags[prev].0, subtags[prev].1, st, ln) {
+                        if equalCaseInsensitive(bytes, subStart(prev), subLen(prev), st, ln) {
                             return false
                         }
                     }
                 }
-                pos += 1
+                pos &+= 1
             }
 
             // extensions: singleton (len 1, not x/X) followed by 1+ subtags of len 2..8
             var seenSingletons: UInt64 = 0
-            while pos < sIdx && subtags[pos].1 == 1 && !isX(pos) {
-                let singletonByte = bytes[subtags[pos].0]
-                var end = pos + 1
-                while end < sIdx && subtags[end].1 >= 2 {
-                    end += 1
+            while pos < sIdx && subLen(pos) == 1 && !isX(pos) {
+                let singletonByte = bytes[subStart(pos)]
+                var end = pos &+ 1
+                while end < sIdx && subLen(end) >= 2 {
+                    end &+= 1
                 }
-                guard end > pos + 1 else { return false }
+                guard end > pos &+ 1 else { return false }
                 if strict {
                     let bit = singletonBit(singletonByte)
                     if (seenSingletons & bit) != 0 { return false }
@@ -349,7 +393,7 @@ public enum LanguageTagSyntax {
 
             // trailing privateuse
             if pos < sIdx && isX(pos) {
-                guard pos + 1 < sIdx else { return false }
+                guard pos &+ 1 < sIdx else { return false }
                 pos = sIdx
             }
 

@@ -46,15 +46,70 @@ public enum SyntaxByte {
     @inline(__always)
     @inlinable
     public static func matchesMask(_ byte: UInt8, lo: UInt64, hi: UInt64) -> Bool {
-        if byte >= 128 { return false }
-        let mask = byte < 64 ? lo : hi
-        return (mask & (1 &<< UInt64(byte & 63))) != 0
+        let mask: UInt64 = byte < 128 ? ((byte & 64) == 0 ? lo : hi) : 0
+        return ((mask &>> UInt64(byte & 63)) & 1) != 0
+    }
+
+    @inline(__always)
+    @inlinable
+    public static func isDIDBodyNoCol(_ byte: UInt8) -> Bool {
+        matchesMask(byte, lo: 0x03FF_6020_0000_0000, hi: 0x07FF_FFFE_87FF_FFFE)
+    }
+
+    @inline(__always)
+    @inlinable
+    public static func isHandleLow(_ byte: UInt8) -> Bool {
+        matchesMask(byte, lo: 0x03FF_2000_0000_0000, hi: 0x07FF_FFFE_0000_0000)
+    }
+
+    @inline(__always)
+    @inlinable
+    public static func isNSIDChar(_ byte: UInt8) -> Bool {
+        matchesMask(byte, lo: 0x03FF_2000_0000_0000, hi: 0x07FF_FFFE_07FF_FFFE)
+    }
+
+    @inline(__always)
+    @inlinable
+    public static func isRkeyChar(_ byte: UInt8) -> Bool {
+        matchesMask(byte, lo: 0x07FF_6000_0000_0000, hi: 0x47FF_FFFE_87FF_FFFE)
+    }
+
+    @inline(__always)
+    @inlinable
+    public static func isCIDChar(_ byte: UInt8) -> Bool {
+        matchesMask(byte, lo: 0x23FF_0800_0000_0000, hi: 0x07FF_FFFE_07FF_FFFE)
+    }
+
+    @inline(__always)
+    @inlinable
+    public static func isURISchemeChar(_ byte: UInt8) -> Bool {
+        matchesMask(byte, lo: 0x03FF_6800_0000_0000, hi: 0x07FF_FFFE_07FF_FFFE)
     }
 
     @inline(__always)
     @inlinable
     public static func loadSIMD16(_ base: UnsafePointer<UInt8>, at offset: Int) -> SIMD16<UInt8> {
         UnsafeRawPointer(base).loadUnaligned(fromByteOffset: offset, as: SIMD16<UInt8>.self)
+    }
+
+    /// Extracts a 16-bit bitmask where bit `i` is set iff lane `i` of `mask` is true (`0xFF`).
+    @inline(__always)
+    @inlinable
+    public static func bitmask16(_ mask: SIMDMask<SIMD16<Int8>>) -> UInt16 {
+        let weights = SIMD16<UInt8>(1, 2, 4, 8, 16, 32, 64, 128, 1, 2, 4, 8, 16, 32, 64, 128)
+        let masked = unsafeBitCast(mask, to: SIMD16<UInt8>.self) & weights
+        #if _endian(little)
+        let halves = unsafeBitCast(masked, to: SIMD2<UInt64>.self)
+        let lo = UInt16((halves[0] &* 0x0101_0101_0101_0101) &>> 56)
+        let hi = UInt16((halves[1] &* 0x0101_0101_0101_0101) &>> 56)
+        return lo | (hi &<< 8)
+        #else
+        var result: UInt16 = 0
+        for i in 0 ..< 16 where mask[i] {
+            result |= 1 &<< UInt16(i)
+        }
+        return result
+        #endif
     }
 
     @inline(__always)
@@ -70,10 +125,30 @@ public enum SyntaxByte {
 
     @inline(__always)
     @inlinable
+    public static func isLowerOrDigitOrDot16(_ vec: SIMD16<UInt8>) -> Bool {
+        let lower = (vec &- SIMD16<UInt8>(repeating: 0x61)) .<= SIMD16<UInt8>(repeating: 25)
+        let digit = (vec &- SIMD16<UInt8>(repeating: 0x30)) .<= SIMD16<UInt8>(repeating: 9)
+        let dot = vec .== SIMD16<UInt8>(repeating: 0x2E)
+        let m = unsafeBitCast(lower .| digit .| dot, to: SIMD2<UInt64>.self)
+        return (m[0] & m[1]) == ~UInt64(0)
+    }
+
+    @inline(__always)
+    @inlinable
     public static func isAlnum16(_ vec: SIMD16<UInt8>) -> Bool {
         let alpha = ((vec | SIMD16<UInt8>(repeating: 0x20)) &- SIMD16<UInt8>(repeating: 0x61)) .<= SIMD16<UInt8>(repeating: 25)
         let digit = (vec &- SIMD16<UInt8>(repeating: 0x30)) .<= SIMD16<UInt8>(repeating: 9)
         let m = unsafeBitCast(alpha .| digit, to: SIMD2<UInt64>.self)
+        return (m[0] & m[1]) == ~UInt64(0)
+    }
+
+    @inline(__always)
+    @inlinable
+    public static func isAlnumOrDot16(_ vec: SIMD16<UInt8>) -> Bool {
+        let alpha = ((vec | SIMD16<UInt8>(repeating: 0x20)) &- SIMD16<UInt8>(repeating: 0x61)) .<= SIMD16<UInt8>(repeating: 25)
+        let digit = (vec &- SIMD16<UInt8>(repeating: 0x30)) .<= SIMD16<UInt8>(repeating: 9)
+        let dot = vec .== SIMD16<UInt8>(repeating: 0x2E)
+        let m = unsafeBitCast(alpha .| digit .| dot, to: SIMD2<UInt64>.self)
         return (m[0] & m[1]) == ~UInt64(0)
     }
 
@@ -112,7 +187,19 @@ public enum SyntaxByte {
     @inline(__always)
     @inlinable
     public static func isAlphanumeric(_ byte: UInt8) -> Bool {
-        matchesMask(byte, lo: alnumLo, hi: alnumHi)
+        matchesMask(byte, lo: 0x03FF_0000_0000_0000, hi: 0x07FF_FFFE_07FF_FFFE)
+    }
+}
+
+@usableFromInline
+@inline(never)
+internal func _withSyntaxSpanFallback<Result>(
+    _ string: String,
+    _ body: (Span<UInt8>) throws -> Result
+) rethrows -> Result {
+    var owned = string
+    return try owned.withUTF8 { buf in
+        try body(Span(_unsafeElements: buf))
     }
 }
 
@@ -130,10 +217,17 @@ public func withSyntaxSpan<Result>(
     }) {
         return result
     }
-    var owned = copy string
-    return try owned.withUTF8 { buf in
-        try body(Span(_unsafeElements: buf))
-    }
+    return try _withSyntaxSpanFallback(copy string, body)
+}
+
+@usableFromInline
+@inline(never)
+internal func _withSyntaxBytesFallback<Result>(
+    _ string: String,
+    _ body: (UnsafeBufferPointer<UInt8>) throws -> Result
+) rethrows -> Result {
+    var owned = string
+    return try owned.withUTF8(body)
 }
 
 /// Runs `body` over the UTF-8 bytes of `string` with zero heap allocations
@@ -147,8 +241,7 @@ public func withSyntaxBytes<Result>(
     if let result = try string.utf8.withContiguousStorageIfAvailable(body) {
         return result
     }
-    var owned = copy string
-    return try owned.withUTF8(body)
+    return try _withSyntaxBytesFallback(copy string, body)
 }
 
 /// Quotes an input for an error message, shortened so that an 8 KB rejected
@@ -164,10 +257,12 @@ public func syntaxExcerpt(_ input: String) -> String {
 public struct SyntaxFailure: Error, Equatable, Sendable, ExpressibleByStringInterpolation {
     public let reason: String
 
+    @inlinable
     public init(stringLiteral value: String) {
         reason = value
     }
 
+    @inlinable
     public init(_ reason: String) {
         self.reason = reason
     }

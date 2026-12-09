@@ -22,6 +22,7 @@ public enum DatetimeSyntax {
         public let date: Date
         public let kind: WireKind
 
+        @inlinable
         public init(date: Date, kind: WireKind) {
             self.date = date
             self.kind = kind
@@ -104,18 +105,19 @@ public enum DatetimeSyntax {
         }
     }
 
-    private static let letterT: UInt8 = 0x54
-    private static let letterZ: UInt8 = 0x5A
-    private static let minus: UInt8 = 0x2D
-    private static let plus: UInt8 = 0x2B
-    private static let colon: UInt8 = 0x3A
-    private static let dot: UInt8 = 0x2E
+    @usableFromInline internal static let letterT: UInt8 = 0x54
+    @usableFromInline internal static let letterZ: UInt8 = 0x5A
+    @usableFromInline internal static let minus: UInt8 = 0x2D
+    @usableFromInline internal static let plus: UInt8 = 0x2B
+    @usableFromInline internal static let colon: UInt8 = 0x3A
+    @usableFromInline internal static let dot: UInt8 = 0x2E
 
-    private static let twoDigitTable: StaticString =
+    @usableFromInline internal static let twoDigitTable: StaticString =
         "00010203040506070809101112131415161718192021222324252627282930313233343536373839404142434445464748495051525354555657585960616263646566676869707172737475767778798081828384858687888990919293949596979899"
 
     @inline(__always)
-    private static func pow10Table(_ digits: Int) -> Double {
+    @inlinable
+    internal static func pow10Table(_ digits: Int) -> Double {
         switch digits {
         case 1: return 1e1
         case 2: return 1e2
@@ -137,6 +139,112 @@ public enum DatetimeSyntax {
         }
     }
 
+    // MARK: Allocation-free Bool validator
+
+    /// Allocation-free strict RFC 3339 / ATProto datetime validator directly over `Span<UInt8>`.
+    /// Skips Gregorian epoch conversion and `Date` construction except for the rare year 0000/9999
+    /// non-zero timezone boundary check.
+    @inline(__always)
+    @inlinable
+    public static func isValidDatetimeBytes(_ bytes: Span<UInt8>) -> Bool {
+        let count = bytes.count
+        guard count >= 20 && count <= 64 else { return false }
+
+        // Branchless check of all 5 fixed separators: YYYY-MM-DDTHH:MM:SS
+        let sepCheck = (bytes[4] ^ 0x2D) | (bytes[7] ^ 0x2D)
+            | (bytes[10] ^ 0x54) | (bytes[13] ^ 0x3A) | (bytes[16] ^ 0x3A)
+        guard sepCheck == 0 else { return false }
+
+        // Branchless check of all 14 fixed ASCII digits: ((d &+ 6) | d) & 0xF0 == 0 iff d <= 9.
+        let y0 = bytes[0] &- 0x30; let y1 = bytes[1] &- 0x30; let y2 = bytes[2] &- 0x30; let y3 = bytes[3] &- 0x30
+        let m0 = bytes[5] &- 0x30; let m1 = bytes[6] &- 0x30
+        let d0 = bytes[8] &- 0x30; let d1 = bytes[9] &- 0x30
+        let h0 = bytes[11] &- 0x30; let h1 = bytes[12] &- 0x30
+        let n0 = bytes[14] &- 0x30; let n1 = bytes[15] &- 0x30
+        let s0 = bytes[17] &- 0x30; let s1 = bytes[18] &- 0x30
+
+        let badDigits = (
+            ((y0 &+ 6) | y0) | ((y1 &+ 6) | y1) | ((y2 &+ 6) | y2) | ((y3 &+ 6) | y3)
+                | ((m0 &+ 6) | m0) | ((m1 &+ 6) | m1)
+                | ((d0 &+ 6) | d0) | ((d1 &+ 6) | d1)
+                | ((h0 &+ 6) | h0) | ((h1 &+ 6) | h1)
+                | ((n0 &+ 6) | n0) | ((n1 &+ 6) | n1)
+                | ((s0 &+ 6) | s0) | ((s1 &+ 6) | s1)
+        ) & 0xF0
+        guard badDigits == 0 else { return false }
+
+        let year = Int(y0) &* 1000 &+ Int(y1) &* 100 &+ Int(y2) &* 10 &+ Int(y3)
+        let month = Int(m0) &* 10 &+ Int(m1)
+        let day = Int(d0) &* 10 &+ Int(d1)
+        let hour = Int(h0) &* 10 &+ Int(h1)
+        let minute = Int(n0) &* 10 &+ Int(n1)
+        let second = Int(s0) &* 10 &+ Int(s1)
+
+        guard month >= 1 && month <= 12 else { return false }
+        guard day >= 1 && (day <= 28 || day <= daysInMonth(year: year, month: month)) else { return false }
+        guard hour <= 23 && minute <= 59 && second <= 59 else { return false }
+
+        // Fast path A: canonical 24-byte `YYYY-MM-DDTHH:MM:SS.sssZ`
+        if count == 24 && bytes[19] == 0x2E && bytes[23] == 0x5A {
+            let f0 = bytes[20] &- 0x30
+            let f1 = bytes[21] &- 0x30
+            let f2 = bytes[22] &- 0x30
+            return ((((f0 &+ 6) | f0) | ((f1 &+ 6) | f1) | ((f2 &+ 6) | f2)) & 0xF0) == 0
+        }
+
+        // Fast path B: canonical 20-byte `YYYY-MM-DDTHH:MM:SSZ`
+        if count == 20 && bytes[19] == 0x5A {
+            return true
+        }
+
+        // General strict tail: optional fractional digits + mandatory 'Z' or ±HH:MM
+        var pos = 19
+        if bytes[pos] == 0x2E {
+            pos &+= 1
+            let fracStart = pos
+            while pos < count && (bytes[pos] &- 0x30) <= 9 {
+                pos &+= 1
+            }
+            guard pos > fracStart else { return false }
+        }
+
+        guard pos < count else { return false }
+        let tzByte = bytes[pos]
+        if tzByte == 0x5A {
+            return pos &+ 1 == count
+        }
+        guard tzByte == 0x2B || tzByte == 0x2D else { return false }
+        pos &+= 1
+        guard count &- pos == 5 && bytes[pos &+ 2] == 0x3A else { return false }
+
+        let oh0 = bytes[pos] &- 0x30; let oh1 = bytes[pos &+ 1] &- 0x30
+        let om0 = bytes[pos &+ 3] &- 0x30; let om1 = bytes[pos &+ 4] &- 0x30
+        guard ((((oh0 &+ 6) | oh0) | ((oh1 &+ 6) | oh1) | ((om0 &+ 6) | om0) | ((om1 &+ 6) | om1)) & 0xF0) == 0 else {
+            return false
+        }
+        let offsetHour = Int(oh0) &* 10 &+ Int(oh1)
+        let offsetMinute = Int(om0) &* 10 &+ Int(om1)
+        guard offsetHour <= 23 && offsetMinute <= 59 else { return false }
+        guard !(tzByte == 0x2D && offsetHour == 0 && offsetMinute == 0) else { return false }
+
+        if (year == 0 || year == 9999) && (offsetHour != 0 || offsetMinute != 0) {
+            let offsetSeconds = (offsetHour &* 3600 &+ offsetMinute &* 60) &* (tzByte == 0x2D ? -1 : 1)
+            let days = daysFromCivil(year: year, month: month, day: day)
+            let seconds = days &* 86400 &+ Int64(hour &* 3600 &+ minute &* 60 &+ second) &- Int64(offsetSeconds)
+            let utcYear = civilFromDays(floorDivide(seconds, 86400)).year
+            return utcYear >= 0 && utcYear <= 9999
+        }
+        return true
+    }
+
+    @inline(__always)
+    @inlinable
+    public static func isValidDatetime(_ string: String) -> Bool {
+        withSyntaxSpan(string, isValidDatetimeBytes)
+    }
+
+    // MARK: Parsing
+
     /// Parses a datetime. `lenient` is the tolerant grammar used only by
     /// `normalizeDatetime`; validation always uses the strict one.
     public static func parse(_ string: String, lenient: Bool = false) -> Result<Date, SyntaxFailure> {
@@ -152,12 +260,14 @@ public enum DatetimeSyntax {
     }
 
     @inline(__always)
+    @inlinable
     public static func parseClassified(_ string: String) -> Result<ParsedStrict, SyntaxFailure> {
         withSyntaxSpan(string, parseStrictBytes)
     }
 
     /// Single-pass branchless/SWAR strict RFC 3339 parser directly over `Span<UInt8>`.
     @inline(__always)
+    @inlinable
     public static func parseStrictBytes(_ bytes: Span<UInt8>) -> Result<ParsedStrict, SyntaxFailure> {
         let count = bytes.count
         guard count <= 64 else { return .failure("longer than 64 characters") }
@@ -166,8 +276,8 @@ public enum DatetimeSyntax {
         }
 
         // Branchless check of all 5 fixed separators: YYYY-MM-DDTHH:MM:SS
-        let sepCheck = (bytes[4] ^ minus) | (bytes[7] ^ minus)
-            | (bytes[10] ^ letterT) | (bytes[13] ^ colon) | (bytes[16] ^ colon)
+        let sepCheck = (bytes[4] ^ 0x2D) | (bytes[7] ^ 0x2D)
+            | (bytes[10] ^ 0x54) | (bytes[13] ^ 0x3A) | (bytes[16] ^ 0x3A)
         guard sepCheck == 0 else {
             return scanStrictSlow(bytes)
         }
@@ -200,13 +310,13 @@ public enum DatetimeSyntax {
         let second = Int(s0) &* 10 &+ Int(s1)
 
         // Fast path A: canonical 24-byte `YYYY-MM-DDTHH:MM:SS.sssZ` (99.8% of ATProto datetimes)
-        if count == 24 && bytes[19] == dot && bytes[23] == letterZ {
+        if count == 24 && bytes[19] == 0x2E && bytes[23] == 0x5A {
             let f0 = bytes[20] &- 0x30
             let f1 = bytes[21] &- 0x30
             let f2 = bytes[22] &- 0x30
             if ((((f0 &+ 6) | f0) | ((f1 &+ 6) | f1) | ((f2 &+ 6) | f2)) & 0xF0) == 0 {
                 guard month >= 1 && month <= 12 else { return .failure("month must be 01 to 12") }
-                guard day >= 1 && day <= daysInMonth(year: year, month: month) else {
+                guard day >= 1 && (day <= 28 || day <= daysInMonth(year: year, month: month)) else {
                     return .failure("day is not valid for the month")
                 }
                 guard hour <= 23 else { return .failure("hour must be 00 to 23") }
@@ -223,9 +333,9 @@ public enum DatetimeSyntax {
         }
 
         // Fast path B: canonical 20-byte `YYYY-MM-DDTHH:MM:SSZ`
-        if count == 20 && bytes[19] == letterZ {
+        if count == 20 && bytes[19] == 0x5A {
             guard month >= 1 && month <= 12 else { return .failure("month must be 01 to 12") }
-            guard day >= 1 && day <= daysInMonth(year: year, month: month) else {
+            guard day >= 1 && (day <= 28 || day <= daysInMonth(year: year, month: month)) else {
                 return .failure("day is not valid for the month")
             }
             guard hour <= 23 else { return .failure("hour must be 00 to 23") }
@@ -240,8 +350,8 @@ public enum DatetimeSyntax {
         // General strict path (arbitrary fractional precision and/or ±HH:MM offset).
         var pos = 19
         var fraction = 0.0
-        if bytes[pos] == dot {
-            pos += 1
+        if bytes[pos] == 0x2E {
+            pos &+= 1
             let fracStart = pos
             var acc: UInt64 = 0
             var used = 0
@@ -250,9 +360,9 @@ public enum DatetimeSyntax {
                 guard d <= 9 else { break }
                 if used < 17 {
                     acc = acc &* 10 &+ UInt64(d)
-                    used += 1
+                    used &+= 1
                 }
-                pos += 1
+                pos &+= 1
             }
             guard pos > fracStart else {
                 return .failure("fractional seconds need at least one digit")
@@ -266,18 +376,18 @@ public enum DatetimeSyntax {
 
         var offsetSeconds = 0
         let tzByte = bytes[pos]
-        if tzByte == letterZ {
-            pos += 1
-        } else if tzByte == plus || tzByte == minus {
-            pos += 1
-            guard count - pos == 5, bytes[pos + 2] == colon else {
-                if count - pos >= 5, bytes[pos + 2] == colon {
+        if tzByte == 0x5A {
+            pos &+= 1
+        } else if tzByte == 0x2B || tzByte == 0x2D {
+            pos &+= 1
+            guard count &- pos == 5, bytes[pos &+ 2] == 0x3A else {
+                if count &- pos >= 5, bytes[pos &+ 2] == 0x3A {
                     return scanStrictSlow(bytes)
                 }
                 return .failure("timezone offset must be ±HH:MM")
             }
-            let oh0 = bytes[pos] &- 0x30; let oh1 = bytes[pos + 1] &- 0x30
-            let om0 = bytes[pos + 3] &- 0x30; let om1 = bytes[pos + 4] &- 0x30
+            let oh0 = bytes[pos] &- 0x30; let oh1 = bytes[pos &+ 1] &- 0x30
+            let om0 = bytes[pos &+ 3] &- 0x30; let om1 = bytes[pos &+ 4] &- 0x30
             guard ((((oh0 &+ 6) | oh0) | ((oh1 &+ 6) | oh1) | ((om0 &+ 6) | om0) | ((om1 &+ 6) | om1)) & 0xF0) == 0 else {
                 return .failure("timezone offset must be ±HH:MM")
             }
@@ -286,11 +396,11 @@ public enum DatetimeSyntax {
             guard offsetHour <= 23, offsetMinute <= 59 else {
                 return .failure("timezone offset is out of range")
             }
-            guard !(tzByte == minus && offsetHour == 0 && offsetMinute == 0) else {
+            guard !(tzByte == 0x2D && offsetHour == 0 && offsetMinute == 0) else {
                 return .failure("\"-00:00\" is not allowed; use \"Z\" or \"+00:00\"")
             }
-            offsetSeconds = (offsetHour &* 3600 &+ offsetMinute &* 60) &* (tzByte == minus ? -1 : 1)
-            pos += 5
+            offsetSeconds = (offsetHour &* 3600 &+ offsetMinute &* 60) &* (tzByte == 0x2D ? -1 : 1)
+            pos &+= 5
         } else {
             return .failure("timezone is required: upper-case \"Z\" or ±HH:MM")
         }
@@ -308,8 +418,9 @@ public enum DatetimeSyntax {
         }
     }
 
+    @usableFromInline
     @inline(never)
-    private static func scanStrictSlow(_ bytes: Span<UInt8>) -> Result<ParsedStrict, SyntaxFailure> {
+    internal static func scanStrictSlow(_ bytes: Span<UInt8>) -> Result<ParsedStrict, SyntaxFailure> {
         var cursor = Cursor()
         switch scanStrict(&cursor, in: bytes) {
         case let .success(date):
@@ -441,12 +552,13 @@ public enum DatetimeSyntax {
 
     /// Range-checks the fields and converts them to an instant.
     @inline(__always)
-    private static func instant(
+    @inlinable
+    internal static func instant(
         year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int,
         fraction: Double, offsetSeconds: Int
     ) -> Result<Date, SyntaxFailure> {
         guard (1 ... 12).contains(month) else { return .failure("month must be 01 to 12") }
-        guard day >= 1, day <= daysInMonth(year: year, month: month) else {
+        guard day >= 1, (day <= 28 || day <= daysInMonth(year: year, month: month)) else {
             return .failure("day is not valid for the month")
         }
         guard hour <= 23 else { return .failure("hour must be 00 to 23") }
@@ -478,6 +590,7 @@ public enum DatetimeSyntax {
         return .success(renderCanonical(fields))
     }
 
+    @inlinable
     public static func formatCanonicalMillisZ(_ date: Date) -> String {
         guard let fields = utcFields(date), (0 ... 9999).contains(fields.year) else {
             return formatUnchecked(date)
@@ -485,6 +598,7 @@ public enum DatetimeSyntax {
         return renderCanonical(fields)
     }
 
+    @inlinable
     public static func formatCanonicalSecondsZ(_ date: Date) -> String {
         guard let fields = utcFields(date), (0 ... 9999).contains(fields.year) else {
             return formatUnchecked(date)
@@ -499,6 +613,7 @@ public enum DatetimeSyntax {
     /// directly into caller-provided stack storage. Returns byte count written (24 or 20),
     /// or `0` if `date` is outside years 0000–9999.
     @inline(__always)
+    @inlinable
     public static func writeCanonicalUTF8(
         _ date: Date,
         includeMillis: Bool,
@@ -519,6 +634,7 @@ public enum DatetimeSyntax {
     /// As `format`, but falls back to the ISO 8601 expanded-year form
     /// (`+YYYYYY-…` / `-YYYYYY-…`) outside years 0000–9999. Not a valid atproto
     /// datetime in that case; used only for display of an unencodable value.
+    @inline(never)
     public static func formatUnchecked(_ date: Date) -> String {
         guard let fields = utcFields(date) else {
             return String(describing: date.timeIntervalSince1970)
@@ -529,18 +645,31 @@ public enum DatetimeSyntax {
         return render(fields, year: (fields.year < 0 ? "-" : "+") + pad(abs(fields.year), 6))
     }
 
-    private struct Fields {
-        let year: Int
-        let month: Int
-        let day: Int
-        let hour: Int
-        let minute: Int
-        let second: Int
-        let millisecond: Int
+    @usableFromInline
+    internal struct Fields {
+        @usableFromInline let year: Int
+        @usableFromInline let month: Int
+        @usableFromInline let day: Int
+        @usableFromInline let hour: Int
+        @usableFromInline let minute: Int
+        @usableFromInline let second: Int
+        @usableFromInline let millisecond: Int
+
+        @inlinable
+        internal init(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int, millisecond: Int) {
+            self.year = year
+            self.month = month
+            self.day = day
+            self.hour = hour
+            self.minute = minute
+            self.second = second
+            self.millisecond = millisecond
+        }
     }
 
     @inline(__always)
-    private static func utcFields(_ date: Date) -> Fields? {
+    @inlinable
+    internal static func utcFields(_ date: Date) -> Fields? {
         let milliseconds = (date.timeIntervalSince1970 * 1000).rounded()
         // Keep well inside Int64 so the arithmetic below cannot overflow.
         guard milliseconds.isFinite, abs(milliseconds) < 8.0e18 else { return nil }
@@ -558,7 +687,8 @@ public enum DatetimeSyntax {
     }
 
     @inline(__always)
-    private static func writeTwoDigits(_ value: Int, to dst: UnsafeMutablePointer<UInt8>, at offset: Int) {
+    @inlinable
+    internal static func writeTwoDigits(_ value: Int, to dst: UnsafeMutablePointer<UInt8>, at offset: Int) {
         let table = twoDigitTable.utf8Start
         let idx = value &* 2
         dst[offset] = table[idx]
@@ -566,47 +696,51 @@ public enum DatetimeSyntax {
     }
 
     @inline(__always)
-    private static func writeSecondsZ(_ fields: Fields, to dst: UnsafeMutablePointer<UInt8>) {
+    @inlinable
+    internal static func writeSecondsZ(_ fields: Fields, to dst: UnsafeMutablePointer<UInt8>) {
         let y = fields.year
         writeTwoDigits(y / 100, to: dst, at: 0)
         writeTwoDigits(y % 100, to: dst, at: 2)
-        dst[4] = minus
+        dst[4] = 0x2D
         writeTwoDigits(fields.month, to: dst, at: 5)
-        dst[7] = minus
+        dst[7] = 0x2D
         writeTwoDigits(fields.day, to: dst, at: 8)
-        dst[10] = letterT
+        dst[10] = 0x54
         writeTwoDigits(fields.hour, to: dst, at: 11)
-        dst[13] = colon
+        dst[13] = 0x3A
         writeTwoDigits(fields.minute, to: dst, at: 14)
-        dst[16] = colon
+        dst[16] = 0x3A
         writeTwoDigits(fields.second, to: dst, at: 17)
-        dst[19] = letterZ
+        dst[19] = 0x5A
     }
 
     @inline(__always)
-    private static func writeMillisZ(_ fields: Fields, to dst: UnsafeMutablePointer<UInt8>) {
+    @inlinable
+    internal static func writeMillisZ(_ fields: Fields, to dst: UnsafeMutablePointer<UInt8>) {
         let y = fields.year
         writeTwoDigits(y / 100, to: dst, at: 0)
         writeTwoDigits(y % 100, to: dst, at: 2)
-        dst[4] = minus
+        dst[4] = 0x2D
         writeTwoDigits(fields.month, to: dst, at: 5)
-        dst[7] = minus
+        dst[7] = 0x2D
         writeTwoDigits(fields.day, to: dst, at: 8)
-        dst[10] = letterT
+        dst[10] = 0x54
         writeTwoDigits(fields.hour, to: dst, at: 11)
-        dst[13] = colon
+        dst[13] = 0x3A
         writeTwoDigits(fields.minute, to: dst, at: 14)
-        dst[16] = colon
+        dst[16] = 0x3A
         writeTwoDigits(fields.second, to: dst, at: 17)
-        dst[19] = dot
+        dst[19] = 0x2E
         let ms = fields.millisecond
         dst[20] = UInt8(0x30 &+ (ms / 100))
         writeTwoDigits(ms % 100, to: dst, at: 21)
-        dst[23] = letterZ
+        dst[23] = 0x5A
     }
 
     /// Formats a 4-digit-year UTC timestamp directly into a single 24-byte ASCII buffer.
-    private static func renderCanonical(_ fields: Fields) -> String {
+    @inline(__always)
+    @inlinable
+    internal static func renderCanonical(_ fields: Fields) -> String {
         String(unsafeUninitializedCapacity: 24) { raw in
             writeMillisZ(fields, to: raw.baseAddress!)
             return 24
@@ -625,18 +759,21 @@ public enum DatetimeSyntax {
     // MARK: Proleptic Gregorian calendar arithmetic
 
     @inline(__always)
-    private static func floorDivide(_ value: Int64, _ divisor: Int64) -> Int64 {
+    @inlinable
+    internal static func floorDivide(_ value: Int64, _ divisor: Int64) -> Int64 {
         let quotient = value / divisor
         return (value % divisor != 0 && (value < 0) != (divisor < 0)) ? quotient - 1 : quotient
     }
 
     @inline(__always)
-    private static func isLeapYear(_ year: Int) -> Bool {
+    @inlinable
+    internal static func isLeapYear(_ year: Int) -> Bool {
         (year & 3 == 0 && year % 100 != 0) || year % 400 == 0
     }
 
     @inline(__always)
-    private static func daysInMonth(year: Int, month: Int) -> Int {
+    @inlinable
+    internal static func daysInMonth(year: Int, month: Int) -> Int {
         switch month {
         case 2: return isLeapYear(year) ? 29 : 28
         case 4, 6, 9, 11: return 30
@@ -646,7 +783,8 @@ public enum DatetimeSyntax {
 
     /// Days since 1970-01-01 for a proleptic Gregorian date.
     @inline(__always)
-    private static func daysFromCivil(year: Int, month: Int, day: Int) -> Int64 {
+    @inlinable
+    internal static func daysFromCivil(year: Int, month: Int, day: Int) -> Int64 {
         let adjustedYear = Int64(month <= 2 ? year - 1 : year)
         let era = adjustedYear >= 0 ? adjustedYear / 400 : (adjustedYear - 399) / 400
         let yearOfEra = adjustedYear - era * 400
@@ -657,7 +795,8 @@ public enum DatetimeSyntax {
 
     /// The proleptic Gregorian date for a count of days since 1970-01-01.
     @inline(__always)
-    private static func civilFromDays(_ days: Int64) -> (year: Int, month: Int, day: Int) {
+    @inlinable
+    internal static func civilFromDays(_ days: Int64) -> (year: Int, month: Int, day: Int) {
         let shifted = days + 719_468
         let era = shifted >= 0 ? shifted / 146_097 : (shifted - 146_096) / 146_097
         let dayOfEra = shifted - era * 146_097
