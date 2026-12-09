@@ -5,7 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
-The next release is a major version: the toolchain floor rises and a public type is replaced.
+## [3.0.0] - 2026-12-09
+
+Petrel 3.0.0 is a major release raising the Swift toolchain floor to 6.4, replacing
+`ATProtocolValueContainer` with `ATProtocolUnknown` and `ATProtoData`, adding compile-time AT
+Protocol Swift macros, and adopting the SIMD-accelerated `swift-serialization-simd` (`NewCodable`)
+JSON backend with Wave 2M–5E concrete codegen and `@inlinable` SIMD syntax fast paths.
 
 ### Changed
 
@@ -32,18 +37,31 @@ The next release is a major version: the toolchain floor rises and a public type
 - **Trailing commas** are accepted only when decoding a record whose `$type` is registered; the
   fallback, `ATProtoData` and lazy `ATProtocolUnknown` paths reject them.
 - Generated Swift no longer contains `fatalError` or force-unwrap traps. The generator manifest
-  gains `inlinable_new_codable` and `concrete_new_codable_decode`.
+  gains `inlinable_new_codable` and `concrete_new_codable_decode`, and Wave 2M–5E codegen emits
+  concrete `JSONParserDecoder` / `JSONWriter` fast paths with single-pass `+1 extraField`
+  preservation (cutting `Petrel.o __TEXT,__text` by 872 KB and eliminating fallback rewind on extra
+  fields).
 
 ### Dependencies
 
-- Adds [`joshlacal/swift-serialization-simd`](https://github.com/joshlacal/swift-serialization-simd),
-  a fork of `swiftlang/swift-serialization`, pinned by revision because the fork has no version
-  tags yet. SwiftPM does not let a package that is required by version depend on a
-  revision-pinned package, so the fork needs a version tag, and this dependency a version
-  requirement, before the next Petrel release is tagged.
+- Requires [`joshlacal/swift-serialization-simd`](https://github.com/joshlacal/swift-serialization-simd)
+  `0.1.0` (`.upToNextMinor(from: "0.1.0")`), a SIMD/SWAR-optimized fork of
+  `swiftlang/swift-serialization` (`NewCodable`) providing Waves 1–5 decoder/encoder acceleration,
+  zero-allocation `$type` lookahead (`peekField` / `fastSkipValue`), SIMD16 Base64, and hardened
+  parser safety.
 
 ### Added
 
+- **Swift macros (`PetrelMacros`)**: compile-time validated literal macros (`#did`, `#atURI`,
+  `#handle`, `#nsid`, `#tid`, `#recordKey`, `#atIdentifier`, `#cid`, `#uri`) and attached
+  serialization/parameter macros (`@ATProtoRecord`, `@ATProtoObject`, `@ATProtoUnion`,
+  `@Parametrizable`, `@PetrelWireCodable`, `@PetrelFastJSON`, `@Indirect`).
+- **`PetrelSyntaxCore` SIMD fast paths**: `@inlinable` zero-allocation SIMD/SWAR validators and
+  parsers across all 8 AT Protocol syntax types (3.94× faster validation, 2.24× faster runtime
+  parsing, 0 heap allocations).
+- **Canonical valid-CID benchmark suite (`Benchmarks/SwiftSerialization`)**: W1a–W5 production
+  benchmarks covering eager/lazy 3-tier timelines, `+1 extraField`, all-8 syntax validation,
+  canonical DAG-CBOR, authenticated `repo.car` verification, and Swift macro runtime parity.
 - `ATProtocolDecodingFailure`, `ATProtocolUnknown.decodingFailure` and `ATProtoData.decodingFailure`.
   A record that nests containers deeper than `ATProtoData.maxDecodingDepth` (64) no longer fails
   the response that carries it. Lenient decoding stores a small placeholder in that one

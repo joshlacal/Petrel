@@ -21,9 +21,9 @@ let package = Package(
     ],
     dependencies: [
         .package(name: "Petrel", path: "../.."),
-        // Same fork and revision as the root Package.swift: a package graph can hold only one
+        // Same fork and version bound as the root Package.swift: a package graph can hold only one
         // package that provides the NewCodable module.
-        .package(url: "https://github.com/joshlacal/swift-serialization-simd.git", revision: "8cc12b47cf19719c823deefed9409f3bba0deace"),
+        .package(url: "https://github.com/joshlacal/swift-serialization-simd.git", .upToNextMinor(from: "0.1.0")),
     ],
     targets: [
         .target(

@@ -123,13 +123,11 @@ let package = Package(
         // minor. Only Sources/PetrelCrypto/K256Backend.swift uses the module.
         .package(url: "https://github.com/21-DOT-DEV/swift-secp256k1.git", .upToNextMinor(from: "0.25.0")),
         // swift-serialization-simd: the fork of swiftlang/swift-serialization (NewCodable) that Petrel
-        // builds against. Pinned to a revision on its `main` because the fork has no version tags.
-        // Includes the hillclimb-v2 SIMD/SWAR/macro encoder & decoder optimizations, concrete
-        // JSONParserDecoder decode entry point, faster container skipping/number parsing, and
-        // input-safety fixes; the fork README lists every change.
+        // builds against. Pre-1.0 minor range (`0.1.0..<0.2.0`) covers the tagged hillclimb-v2
+        // SIMD/SWAR/macro encoder & decoder release; the fork README lists every change.
         .package(
             url: "https://github.com/joshlacal/swift-serialization-simd.git",
-            revision: "8cc12b47cf19719c823deefed9409f3bba0deace"
+            .upToNextMinor(from: "0.1.0")
         ),
         .package(url: "https://github.com/swiftlang/swift-syntax", "604.0.0" ..< "605.0.0"),
         // Pinned to 1.5.7: release tag ships Package.swift with the `libzstd` product.
