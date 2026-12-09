@@ -11,9 +11,9 @@ the core Lexicons are bundled with the tool.
 Requires Python 3.10 or later.
 
 ```bash
-uv tool install "git+https://github.com/joshlacal/Petrel.git@2.0.0"
+uv tool install "git+https://github.com/joshlacal/Petrel.git@3.0.0"
 # or
-pipx install "git+https://github.com/joshlacal/Petrel.git@2.0.0"
+pipx install "git+https://github.com/joshlacal/Petrel.git@3.0.0"
 
 petrel-gen --version
 petrel-gen info
@@ -83,7 +83,7 @@ Scaffolds an overlay package.
 | `--dir <path>` | `.` | Directory to scaffold into. |
 | `--sample-record <leaf>` | `status` | Leaf name of the starter record schema. |
 | `--no-sample` | | Create an empty `lexicons/` directory. |
-| `--petrel-version <ver>` | `2.0.0` | Version used in `.upToNextMinor(from:)`. |
+| `--petrel-version <ver>` | `3.0.0` | Version used in `.upToNextMinor(from:)`. |
 | `--petrel-path <path>` | | Depend on a local Petrel checkout with `.package(path:)`. |
 | `--force` | | Overwrite existing scaffold files. |
 
@@ -207,7 +207,7 @@ diff. CI pins SwiftFormat 0.61.1; other versions can wrap differently.
 
 ## Versioning
 
-Depend on Petrel with `.upToNextMinor(from: "2.0.0")`. Every Lexicon regeneration is a minor
+Depend on Petrel with `.upToNextMinor(from: "3.0.0")`. Every Lexicon regeneration is a minor
 release, because added optional fields change generated initializers, and tightened formats
 or `required` lists change property types and optionality. Patch releases contain no public
 declaration changes.

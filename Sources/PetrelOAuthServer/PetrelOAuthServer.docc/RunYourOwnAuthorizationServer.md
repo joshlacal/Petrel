@@ -19,7 +19,7 @@ let package = Package(
     name: "MyPDS",
     platforms: [.macOS(.v15)],
     dependencies: [
-        .package(url: "https://github.com/joshlacal/Petrel.git", from: "2.0.0", traits: ["OAuthServerHummingbird"]),
+        .package(url: "https://github.com/joshlacal/Petrel.git", from: "3.0.0", traits: ["OAuthServerHummingbird"]),
     ],
     targets: [
         .executableTarget(
@@ -33,7 +33,7 @@ let package = Package(
 )
 ```
 
-Enabling a trait needs `swift-tools-version: 6.1` or later in your own manifest. Without the traits, the `PetrelOAuthServerNIO` and `PetrelOAuthServerHummingbird` modules still exist, but their types are unavailable and say how to enable them. Swift 6.2 and later do not fetch trait-gated dependencies when the traits are off; Swift 6.1 fetches them even then, but builds nothing from them.
+Petrel requires a Swift 6.4 or later toolchain (`swift-tools-version: 6.4`), and passing `traits:` in your own `Package.swift` requires at least `swift-tools-version: 6.1` in that manifest (`6.4` recommended). Without the traits, the `PetrelOAuthServerNIO` and `PetrelOAuthServerHummingbird` modules still exist, but their types are unavailable and say how to enable them, and Swift 6.4 does not fetch their trait-gated dependencies.
 
 If you use another web framework, enable `traits: ["OAuthServerNIO"]` and depend on `PetrelOAuthServer` and `PetrelOAuthServerNIO` to use `PinnedNIOOAuthRemoteTransport` without pulling in Hummingbird (or depend on `PetrelOAuthServer` alone and supply your own pinning ``OAuthRemoteTransport``).
 

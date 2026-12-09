@@ -5,6 +5,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Changed
+
+- **Dual license (`MIT OR Apache-2.0`):** Petrel (Swift, Rust, Kotlin, and `petrel-gen`) is now
+  consistently declared and packaged under `MIT OR Apache-2.0` (`LICENSE-MIT` and
+  `LICENSE-APACHE`, with `LICENSE` retaining the MIT text; copyright `2023-2026 Josh LaCalamito`),
+  including Cargo, `pyproject.toml`, and Maven POM / JAR `META-INF` metadata.
+- **Security policy (`SECURITY.md`):** Replaced the inherited workspace security policy with a
+  Petrel-specific AT Protocol SDK vulnerability reporting and coordinated disclosure policy.
+- **Documentation and `petrel-gen` 3.0.0 / Swift 6.4 alignment:** Updated installation guides,
+  DocC articles, `PetrelCodegenPlugin`, `petrel-gen` (`CLI_VERSION` and `DEFAULT_PETREL_VERSION`
+  `3.0.0`), `STRUCTURE.md`, `LINUX_SUPPORT.md`, and `Package.swift` comments for the `3.0.0`
+  release line and Swift `6.4` toolchain floor.
+
+### Fixed
+
+- **Release API compatibility gate (`api-breakage-allowlist.txt`):** Added the intentional `3.0.0`
+  `Parametrizable.asQueryItems()` protocol requirement and redundant `isEqual(to:)` removal
+  entries to `api-breakage-allowlist.txt` for the `0.1.0` baseline check.
+
 ## [3.0.0] - 2026-12-09
 
 Petrel 3.0.0 is a major release raising the Swift toolchain floor to 6.4, replacing

@@ -73,7 +73,7 @@ deterministic, so the diff shows exactly what changed.
 
 - `petrel-gen` is the same generator as a standalone command, with the core
   Lexicons bundled, so it needs no Petrel checkout. Install it with
-  `pipx install "git+https://github.com/joshlacal/Petrel.git@2.0.0"`.
+  `pipx install "git+https://github.com/joshlacal/Petrel.git@3.0.0"`.
   `petrel-gen init --namespace com.example.pins --name Pins` scaffolds a
   package with a `petrel-manifest.json`, and
   `petrel-gen generate --manifest petrel-manifest.json --language swift` runs
@@ -109,7 +109,7 @@ let package = Package(
     dependencies: [
         .package(
             url: "https://github.com/joshlacal/Petrel.git",
-            .upToNextMinor(from: "2.0.0")
+            .upToNextMinor(from: "3.0.0")
         ),
     ],
     targets: [

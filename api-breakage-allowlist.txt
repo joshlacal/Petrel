@@ -1082,3 +1082,16 @@ API breakage: enum ComAtprotoTempFetchLabels has been changed to a struct
 API breakage: enum ComAtprotoTempRequestPhoneVerification has been changed to a struct
 API breakage: enum ComAtprotoTempRevokeAccountCredentials has been changed to a struct
 API breakage: enum ATProtocolValueContainer has been removed
+API breakage: func Parametrizable.asQueryItems() has been added as a protocol requirement
+API breakage: func CIDCodec.isEqual(to:) has been removed
+API breakage: func Multihash.isEqual(to:) has been removed
+API breakage: func CID.isEqual(to:) has been removed
+API breakage: func ATProtocolURI.isEqual(to:) has been removed
+API breakage: func DID.isEqual(to:) has been removed
+API breakage: func Handle.isEqual(to:) has been removed
+API breakage: func ATIdentifier.isEqual(to:) has been removed
+API breakage: func RecordKey.isEqual(to:) has been removed
+API breakage: func TID.isEqual(to:) has been removed
+API breakage: func Service.isEqual(to:) has been removed
+API breakage: func VerificationMethod.isEqual(to:) has been removed
+API breakage: func ATProtocolDate.isEqual(to:) has been removed

@@ -54,7 +54,7 @@ class PetrelGenCLITests(unittest.TestCase):
         code, stdout, stderr = self._run_cli(["info", "--json"], cwd=self.temp_root)
         self.assertEqual(code, 0, stderr)
         info = json.loads(stdout)
-        self.assertEqual(info["version"], "2.0.0")
+        self.assertEqual(info["version"], "3.0.0")
         self.assertEqual(info["bundled_core_lexicons_token"], "@petrel/core-lexicons")
         self.assertGreaterEqual(info["bundled_core_lexicon_count"], 400)
         self.assertIn("blue", info["core_namespace_roots"])
@@ -93,14 +93,14 @@ class PetrelGenCLITests(unittest.TestCase):
         self.assertEqual(manifest["lexicons"]["reference"], ["@petrel/core-lexicons"])
 
         package_swift = package_swift_path.read_text(encoding="utf-8")
-        self.assertIn('.upToNextMinor(from: "2.0.0")', package_swift)
+        self.assertIn('.upToNextMinor(from: "3.0.0")', package_swift)
         self.assertIn(".swiftLanguageMode(.v6)", package_swift)
         self.assertNotIn("0.2.0", package_swift)
         expected_dependency_block = (
             "    dependencies: [\n"
             "        .package(\n"
             '            url: "https://github.com/joshlacal/Petrel.git",\n'
-            '            .upToNextMinor(from: "2.0.0")\n'
+            '            .upToNextMinor(from: "3.0.0")\n'
             "        ),\n"
             "    ],\n"
         )

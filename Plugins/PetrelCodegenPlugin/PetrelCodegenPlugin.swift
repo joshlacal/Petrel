@@ -13,8 +13,8 @@ enum PetrelCodegenPluginError: Error, CustomStringConvertible {
             \(detail)
 
             Install `petrel-gen` once and re-run:
-              uv tool install "git+https://github.com/joshlacal/Petrel.git@2.0.0"
-              # or: pipx install "git+https://github.com/joshlacal/Petrel.git@2.0.0"
+              uv tool install "git+https://github.com/joshlacal/Petrel.git@3.0.0"
+              # or: pipx install "git+https://github.com/joshlacal/Petrel.git@3.0.0"
             """
         case .commandFailed(let executable, let arguments, let status):
             let rendered = ([executable] + arguments).joined(separator: " ")

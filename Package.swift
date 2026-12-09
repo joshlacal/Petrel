@@ -114,8 +114,8 @@ let package = Package(
             .upToNextMinor(from: "0.8.1")
         ),
         // 3.15.1 is the lowest release tested and the version a sibling consumer
-        // pins exactly. 5.x declares swift-tools-version 6.2, so the
-        // committed pin is 4.5.2, the newest release the 6.1 floor resolves.
+        // pins exactly. The range covers 3.15.1..<6.0.0 under the Swift 6.4
+        // toolchain floor (Package.resolved currently retains 4.5.2).
         .package(url: "https://github.com/apple/swift-crypto.git", "3.15.1" ..< "6.0.0"),
         .package(url: "https://github.com/apple/swift-log.git", .upToNextMajor(from: "1.15.1")),
         .package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.5.0"),
@@ -134,9 +134,9 @@ let package = Package(
         .package(url: "https://github.com/facebook/zstd.git", .upToNextMinor(from: "1.5.7")),
         // Used only with the OAuthServerNIO and OAuthServerHummingbird traits
         // (see the PetrelOAuthServerNIO and PetrelOAuthServerHummingbird
-        // targets). Swift 6.2 and later do not fetch them when the traits are
-        // off; Swift 6.1 fetches them (though it builds nothing from them), so
-        // keep the floor aligned with exact-pinned Swift 6.1 consumers.
+        // targets). Under Petrel's Swift 6.4 toolchain floor (Swift 6.2+),
+        // SwiftPM does not fetch or resolve these packages when the traits are
+        // off.
         .package(url: "https://github.com/hummingbird-project/hummingbird.git", from: "2.25.1"),
         .package(url: "https://github.com/apple/swift-nio.git", from: "2.101.3"),
         .package(url: "https://github.com/apple/swift-nio-ssl.git", from: "2.37.2"),
