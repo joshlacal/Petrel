@@ -124,11 +124,12 @@ let package = Package(
         .package(url: "https://github.com/21-DOT-DEV/swift-secp256k1.git", .upToNextMinor(from: "0.25.0")),
         // swift-serialization-simd: the fork of swiftlang/swift-serialization (NewCodable) that Petrel
         // builds against. Pinned to a revision on its `main` because the fork has no version tags.
-        // It adds a concrete JSONParserDecoder decode entry point, faster container skipping and
-        // number parsing, and input-safety fixes; the fork README lists every change.
+        // Includes the hillclimb-v2 SIMD/SWAR/macro encoder & decoder optimizations, concrete
+        // JSONParserDecoder decode entry point, faster container skipping/number parsing, and
+        // input-safety fixes; the fork README lists every change.
         .package(
             url: "https://github.com/joshlacal/swift-serialization-simd.git",
-            revision: "d924f136449890f58dc786bb8d3d34b00c251a5a"
+            revision: "8cc12b47cf19719c823deefed9409f3bba0deace"
         ),
         .package(url: "https://github.com/swiftlang/swift-syntax", "604.0.0" ..< "605.0.0"),
         // Pinned to 1.5.7: release tag ships Package.swift with the `libzstd` product.
