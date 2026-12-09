@@ -44,15 +44,37 @@ public enum {{ enum_name }}: RawRepresentable, Codable, Hashable, ATProtocolCoda
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    {% if inlinable_new_codable %}@usableFromInline
+    {% endif %}internal struct _NewCodableVisitor: DecodingStringVisitor {
+        {% if inlinable_new_codable %}@usableFromInline {% endif %}typealias DecodedValue = {{ enum_name }}
+        {% if inlinable_new_codable %}@inlinable {% endif %}init() {}
+
+        {% if inlinable_new_codable %}@inlinable
+        {% endif %}internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> {{ enum_name }} {
+            {%- set case_pairs = namespace(items=[]) %}
+            {%- for case in cases %}
+            {%- set _ = case_pairs.items.append((case.raw_value, case.identifier)) %}
+            {%- endfor %}
+            {{ case_pairs.items | packedRawByteVisitor(enum_name, enum_name ~ '.unknown(String(copying: buffer))') }}
+        }
+
+        {% if inlinable_new_codable %}@inlinable
+        {% endif %}internal func visitString(_ string: String) throws(CodingError.Decoding) -> {{ enum_name }} {
+            {{ enum_name }}.parse(string)
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     {% if inlinable_new_codable %}@inlinable
     {% endif %}public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ enum_name }} {
-        Self.parse(try decoder.decode(String.self))
+        try decoder.decodeString(_NewCodableVisitor())
     }
     {%- if concrete_new_codable_decode %}
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> {{ enum_name }} {
-        Self.parse(try decoder.decode(String.self))
+    {% if inlinable_new_codable %}@inlinable
+    {% endif %}public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> {{ enum_name }} {
+        try decoder.decodeString(_NewCodableVisitor())
     }
     {%- endif %}
 

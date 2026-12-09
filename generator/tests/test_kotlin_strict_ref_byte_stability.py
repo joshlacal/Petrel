@@ -177,18 +177,22 @@ class KotlinStrictRefByteStabilityTests(unittest.TestCase):
         # first-wins `_ncExtraFields` insertion in generated NewCodable decoders.
         # Re-pinned for static `Parameters.asQueryItems()`, `typeNSID`, and
         # `QueryParameterConvertible` conformance on generated closed string enums.
+        # Re-pinned for Wave 2M-5E NewCodable codegen (`_JSONRawKeyDecodingField`,
+        # `_ColdState._decodeColdValue`, `_decodeStructCold`/`_decodeEachFieldCompact`,
+        # packed raw-byte union/enum visitors, `withWrappingDecoderSkippingPeekedField`,
+        # and `_reserveCompactCapacity`/`_encodePreformatted`).
         expected = {
             "blue.catbird.test.ordinaryObject": (
-                "02af437f91baec0b370e973ed0d95062cf071155272b607bf2696bac0d3f482d"
+                "63c4bff4b623464ea66faf654d79022bbb39e7bde597e6051ea101d9e48f8434"
             ),
             "blue.catbird.test.ordinaryProcedure": (
-                "a7afbcb3177a6292662ea5322a2687f59b7e9e427f9fec11ad6d4f778673046c"
+                "159f2ac1cdd8324efc87c23458bde7244da19a99e73919d0a025342f2453e4cf"
             ),
             "blue.catbird.test.ordinaryRecord": (
-                "8d4cbe998bc65200ae2b82c1f48f11f3d8925b9a19bd57aa34064f2a6ec9fcd4"
+                "56f971910e84dfaa915075a8a3b3b128e19f61f4f58bb22506c8a565289b635f"
             ),
             "blue.catbird.test.ordinarySubscription": (
-                "82254478538d73507df2d126f9b192ee9e7e1e3a2908fc8ab834fadacd402377"
+                "f03a9fe91dc0775298349b5c241e7fe78fd6782d050c3e0d50d360365cd6a5b7"
             ),
         }
         for lexicon in ordinary_lexicons():

@@ -158,6 +158,7 @@ def audit_registry_inlinable(
     text: str,
     *,
     expect_inlinable: bool,
+    expect_concrete: bool = False,
     label: str = "ATProtocolUnknownRegistry.swift",
 ) -> list[str]:
     """Verify `ATProtocolUnknownRegistry.swift` matches its expected `inlinable_registry` policy."""
@@ -198,8 +199,11 @@ def audit_registry_inlinable(
         violations.append(
             f"{label}: expected {expected_inlinable_count} @inlinable attributes, found {inlinable_count}"
         )
-    if usable_count != 5:
-        violations.append(f"{label}: expected 5 @usableFromInline attributes, found {usable_count}")
+    expected_usable_count = 6 if expect_concrete else 5
+    if usable_count != expected_usable_count:
+        violations.append(
+            f"{label}: expected {expected_usable_count} @usableFromInline attributes, found {usable_count}"
+        )
 
     return violations
 
@@ -424,7 +428,7 @@ class InlinablePolicyTests(unittest.TestCase):
     def test_manifests_match_expected_policies(self):
         core = json.loads((GENERATOR_DIR / "manifests" / "petrel-core.json").read_text())
         self.assertEqual(core["swift"]["inlinable_new_codable"], "none")
-        self.assertFalse(core["swift"].get("concrete_new_codable_decode", False))
+        self.assertTrue(core["swift"].get("concrete_new_codable_decode", False))
         ozone = json.loads((GENERATOR_DIR / "manifests" / "petrel-ozone.json").read_text())
         self.assertEqual(ozone["swift"]["inlinable_new_codable"], "none")
         fixture = json.loads((REPO_ROOT / "Tests" / "LexiconFixture" / "lexgen.json").read_text())
@@ -570,6 +574,7 @@ class GeneratedTreeInlinableAuditTests(unittest.TestCase):
         min_lexicon_files: int,
         expected_support_relpaths: set[str],
         registry_relpath: str | None = None,
+        expect_concrete_registry: bool = False,
     ) -> dict[str, int]:
         all_files = collect_swift_tree_files(tree, min_total_files)
         lexicons_root = tree / "Lexicons"
@@ -627,6 +632,7 @@ class GeneratedTreeInlinableAuditTests(unittest.TestCase):
                     audit_registry_inlinable(
                         text,
                         expect_inlinable=expect_reg_inlinable,
+                        expect_concrete=expect_concrete_registry,
                         label=str(path.relative_to(REPO_ROOT)),
                     )
                 )
@@ -656,6 +662,7 @@ class GeneratedTreeInlinableAuditTests(unittest.TestCase):
                 "Core/Types/ATProtocolUnknownRegistry.swift",
             },
             registry_relpath="Core/Types/ATProtocolUnknownRegistry.swift",
+            expect_concrete_registry=bool(core_manifest["swift"].get("concrete_new_codable_decode", False)),
         )
         self.assertEqual(core_totals["hot_files"], 0)
         self.assertEqual(core_totals["hot_files_with_nc"], 0)

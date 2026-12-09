@@ -340,10 +340,12 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         # `_LexiconNewCodableHelpers`); re-pinned for trap-free `_petrelUnknown` handling;
         # re-pinned for Wave 2 Stream J non-`@inlinable` concrete `_petrelFast*` hooks;
         # re-pinned for first-occurrence-wins duplicate-key bitmasks (`_ncSeen`);
-        # re-pinned for static `Parameters.asQueryItems()` and `typeNSID`.
+        # re-pinned for static `Parameters.asQueryItems()` and `typeNSID`;
+        # re-pinned for Wave 2M-5E NewCodable codegen (`_JSONRawKeyDecodingField`,
+        # `_ColdState`, `_decodeStructCold`/`_decodeEachFieldCompact`, `_encodePreformatted`).
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "14e550607e221774c79dc0f1fb17450093307b167673d5b9d853bbff5c3101d4",
+            "968d23fbaadca0bdc2c6cd731b530e1344ef7d02281055f514e846b45f004948",
         )
 
     def test_server_contract_flag_false_preserves_direct_input_bytes(self):
@@ -359,10 +361,12 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         # `_LexiconNewCodableHelpers`); re-pinned for trap-free `_petrelUnknown` handling;
         # re-pinned for Wave 2 Stream J non-`@inlinable` concrete `_petrelFast*` hooks;
         # re-pinned for first-occurrence-wins duplicate-key bitmasks (`_ncSeen`);
-        # re-pinned for static `Parameters.asQueryItems()` and `typeNSID`.
+        # re-pinned for static `Parameters.asQueryItems()` and `typeNSID`;
+        # re-pinned for Wave 2M-5E NewCodable codegen (`_JSONRawKeyDecodingField`,
+        # `_ColdState`, `_decodeStructCold`/`_decodeEachFieldCompact`, `_encodePreformatted`).
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "865d75d33328f903533c80a036c33e54e2d4adc5607a78d83257b744ee20f542",
+            "d5b83e389604cb680bfff08c95936ca39f33b06bdda5036548651ea8ad8add12",
         )
 
     def test_server_contract_presence_aware_decoders_compile_and_reject_malformed_values(self):

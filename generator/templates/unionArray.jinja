@@ -36,7 +36,8 @@ public struct {{ union_name | convertRefToSwift }}: Codable, ATProtocolCodable, 
     {%- if concrete_new_codable_decode %}
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> {{ union_name | convertRefToSwift }} {
+    {% if inlinable_new_codable %}@inlinable
+    {% endif %}public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> {{ union_name | convertRefToSwift }} {
         try {{ union_name | convertRefToSwift }}(items: decoder.decode([{{ union_name | convertRefToSwift }}ForUnionArray].self))
     }
     {%- endif %}
@@ -145,51 +146,19 @@ public enum {{ union_name | convertRefToSwift }}ForUnionArray: Codable, ATProtoc
 
         {% if inlinable_new_codable %}@inlinable
         {% endif %}internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-            {%- if (refs | length) >= 4 %}
-            let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)
-            switch buffer.count {
-            {%- for byte_len, bucket in (refs | groupByUTF8Length('ref')) %}
-            case {{ byte_len }}:
-                switch cmp {
-                {%- for ref in bucket %}
-                case "{{ ref.ref | escapeStringLiteral }}": return .{{ ref.camel_case_label | lowerCamelCase }}
-                {%- endfor %}
-                {%- if closed %}
-                default: return ._petrelUnknown(String(copying: buffer))
-                {%- else %}
-                default: return ._petrelUnknown
-                {%- endif %}
-                }
-            {%- endfor %}
-            {%- if closed %}
-            default: return ._petrelUnknown(String(copying: buffer))
-            {%- else %}
-            default: return ._petrelUnknown
-            {%- endif %}
-            }
-            {%- elif refs %}
-            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
+            {%- set tag_pairs = namespace(items=[]) %}
             {%- for ref in refs %}
-            case "{{ ref.ref | escapeStringLiteral }}": .{{ ref.camel_case_label | lowerCamelCase }}
+            {%- set _ = tag_pairs.items.append((ref.ref, ref.camel_case_label | lowerCamelCase)) %}
             {%- endfor %}
-            {%- if closed %}
-            default: ._petrelUnknown(String(copying: buffer))
-            {%- else %}
-            default: ._petrelUnknown
-            {%- endif %}
-            }
-            {%- else %}
-            {%- if closed %}
-            ._petrelUnknown(String(copying: buffer))
-            {%- else %}
-            ._petrelUnknown
-            {%- endif %}
-            {%- endif %}
+            {{ tag_pairs.items | packedRawByteVisitor('_NewCodableTypeTag', '_NewCodableTypeTag._petrelUnknown(String(copying: buffer))' if closed else '_NewCodableTypeTag._petrelUnknown') }}
         }
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    {% if inlinable_new_codable %}@inlinable
+    {% if inlinable_new_codable %}@_optimize(size)
+    @inlinable
+    {% else %}@inline(never)
+    @_optimize(size)
     {% endif %}public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ union_name | convertRefToSwift }}ForUnionArray {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -197,7 +166,22 @@ public enum {{ union_name | convertRefToSwift }}ForUnionArray: Codable, ATProtoc
             }) else {
                 throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "{{ union_name | convertRefToSwift }}ForUnionArray: missing '$type'")
             }
-            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+            {%- if closed %}
+            if case let ._petrelUnknown(typeValue) = tag {
+                throw CodingError.dataCorrupted(
+                    at: structDecoder.codingPath,
+                    debugDescription: "'\(typeValue)' is not a member of this closed union"
+                )
+            }
+            {%- else %}
+            if case ._petrelUnknown = tag {
+                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                    .unexpected(try {% if concrete_new_codable_decode %}d.decode(ATProtocolUnknown.self){% else %}ATProtocolUnknown.decode(from: &d){% endif %})
+                }
+            }
+            {%- endif %}
+            {%- if refs %}
+            return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
                 switch tag {
                 {%- for ref in refs %}
                 case .{{ ref.camel_case_label | lowerCamelCase }}:
@@ -205,29 +189,57 @@ public enum {{ union_name | convertRefToSwift }}ForUnionArray: Codable, ATProtoc
                         try _LexiconUnionNewCoding.decodeMember({{ ref.swift_ref }}.self, from: &d)
                     )
                 {%- endfor %}
-                {%- if closed %}
-                case let ._petrelUnknown(typeValue):
-                    throw CodingError.dataCorrupted(
-                        at: d.codingPath,
-                        debugDescription: "'\(typeValue)' is not a member of this closed union"
-                    )
-                {%- else %}
                 case ._petrelUnknown:
-                    return .unexpected(try {% if concrete_new_codable_decode %}d.decode(ATProtocolUnknown.self){% else %}ATProtocolUnknown.decode(from: &d){% endif %})
-                {%- endif %}
+                    throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "{{ union_name | convertRefToSwift }}ForUnionArray: unexpected unknown tag")
                 }
             }
+            {%- else %}
+            throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "{{ union_name | convertRefToSwift }}ForUnionArray: empty union")
+            {%- endif %}
         }
     }
     {%- if concrete_new_codable_decode %}
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> {{ union_name | convertRefToSwift }}ForUnionArray {
-        @inline(__always)
-        func forward<D: JSONDecoderProtocol & ~Escapable>(_ d: inout D) throws(CodingError.Decoding) -> {{ union_name | convertRefToSwift }}ForUnionArray {
-            try {{ union_name | convertRefToSwift }}ForUnionArray.decode(from: &d)
+    {% if inlinable_new_codable %}@inlinable
+    {% endif %}public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> {{ union_name | convertRefToSwift }}ForUnionArray {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_NewCodableTypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "{{ union_name | convertRefToSwift }}ForUnionArray: missing '$type'")
+            }
+            {%- if closed %}
+            if case let ._petrelUnknown(typeValue) = tag {
+                throw CodingError.dataCorrupted(
+                    at: structDecoder.codingPath,
+                    debugDescription: "'\(typeValue)' is not a member of this closed union"
+                )
+            }
+            {%- else %}
+            if case ._petrelUnknown = tag {
+                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                    .unexpected(try d.decode(ATProtocolUnknown.self))
+                }
+            }
+            {%- endif %}
+            {%- if refs %}
+            return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                switch tag {
+                {%- for ref in refs %}
+                case .{{ ref.camel_case_label | lowerCamelCase }}:
+                    return .{{ ref.camel_case_label | lowerCamelCase }}(
+                        try _LexiconUnionNewCoding.decodeMember({{ ref.swift_ref }}.self, from: &d)
+                    )
+                {%- endfor %}
+                case ._petrelUnknown:
+                    throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "{{ union_name | convertRefToSwift }}ForUnionArray: unexpected unknown tag")
+                }
+            }
+            {%- else %}
+            throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "{{ union_name | convertRefToSwift }}ForUnionArray: empty union")
+            {%- endif %}
         }
-        return try forward(&decoder)
     }
     {%- endif %}
 

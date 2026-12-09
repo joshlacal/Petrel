@@ -60,21 +60,19 @@ public enum Message: Codable, Sendable, XRPCSubscriptionMessage {
 
         {% if inlinable_new_codable %}@inlinable
         {% endif %}internal func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-            {%- if variants %}
-            switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
-{% for variant in variants %}
-            case "{{ variant.type_id | escapeStringLiteral }}": .{{ variant.case_name }}
-{% endfor %}
-            default: ._petrelUnknown(String(copying: buffer))
-            }
-            {%- else %}
-            ._petrelUnknown(String(copying: buffer))
-            {%- endif %}
+            {%- set tag_pairs = namespace(items=[]) %}
+            {%- for variant in variants %}
+            {%- set _ = tag_pairs.items.append((variant.type_id, variant.case_name)) %}
+            {%- endfor %}
+            {{ tag_pairs.items | packedRawByteVisitor('_NewCodableTypeTag', '_NewCodableTypeTag._petrelUnknown(String(copying: buffer))') }}
         }
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    {% if inlinable_new_codable %}@inlinable
+    {% if inlinable_new_codable %}@_optimize(size)
+    @inlinable
+    {% else %}@inline(never)
+    @_optimize(size)
     {% endif %}public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Message {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -97,12 +95,25 @@ public enum Message: Codable, Sendable, XRPCSubscriptionMessage {
     {%- if concrete_new_codable_decode %}
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> Message {
-        @inline(__always)
-        func forward<D: JSONDecoderProtocol & ~Escapable>(_ d: inout D) throws(CodingError.Decoding) -> Message {
-            try Message.decode(from: &d)
+    {% if inlinable_new_codable %}@inlinable
+    {% endif %}public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> Message {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_NewCodableTypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Message: missing '$type'")
+            }
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+{% for variant in variants %}
+                case .{{ variant.case_name }}:
+                    return .{{ variant.case_name }}(try d.decode({{ variant.type }}.self))
+{% endfor %}
+                case let ._petrelUnknown(type):
+                    throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "Unknown message type: \(type)")
+                }
+            }
         }
-        return try forward(&decoder)
     }
     {%- endif %}
 

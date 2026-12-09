@@ -231,6 +231,7 @@ class EnumGenerator:
             {
                 'identifier': self._case_identifier(value),
                 'wire_literal': self._swift_string_literal(value),
+                'raw_value': value,
             }
             for value in values
         ]

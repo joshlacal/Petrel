@@ -373,9 +373,45 @@ public enum CodingError {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-public protocol JSONOptimizedCodingField {
+public protocol StaticStringCodingField {
     var staticString: StaticString { get }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public protocol RawByteEquivalenceDecodingField {
     static func field(for key: UTF8Span) throws(CodingError.Decoding) -> Self
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public protocol JSONOptimizedCodingField: StaticStringCodingField, RawByteEquivalenceDecodingField {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public protocol _JSONRawKeyDecodingField {
+    static func _fieldRawBytes(_ base: UnsafePointer<UInt8>, count: Int) throws(CodingError.Decoding) -> Self
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public extension _JSONRawKeyDecodingField {
+    static func field(for key: UTF8Span) throws(CodingError.Decoding) -> Self {
+        try _fieldRawBytes(_NewCodableMacroSupport._emptyPtr, count: 0)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public enum _NewCodableMacroSupport {
+    public static var _emptyPtr: UnsafePointer<UInt8> { UnsafePointer<UInt8>(bitPattern: 1)! }
+    public static func loadU16(_ _: UnsafePointer<UInt8>) -> UInt16 { 0 }
+    public static func loadU24(_ _: UnsafePointer<UInt8>) -> UInt32 { 0 }
+    public static func loadU32(_ _: UnsafePointer<UInt8>) -> UInt32 { 0 }
+    public static func loadPacked5to7(_ _: UnsafePointer<UInt8>, count _: Int) -> UInt64 { 0 }
+    public static func loadU64(_ _: UnsafePointer<UInt8>, offset _: Int = 0) -> UInt64 { 0 }
+    public static func rawBytesEqual(_ _: UnsafePointer<UInt8>, _ _: StaticString, count _: Int) -> Bool { false }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public struct _JSONStructCursor {
+    public var hasMore: Bool = false
+    public init(hasMore: Bool = false) { self.hasMore = hasMore }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -414,6 +450,11 @@ public protocol JSONDecoderProtocol: ~Escapable {
         _ body: (inout Self) throws(CodingError.Decoding) -> T
     ) -> Result<T, CodingError.Decoding>
     mutating func decodeJSONPrimitive() throws(CodingError.Decoding) -> JSONPrimitive
+    mutating func _decodeStructCold<State, Field>(
+        into state: inout State,
+        fieldType: Field.Type,
+        _ body: (inout State, Field, inout Self) throws(CodingError.Decoding) -> Void
+    ) throws(CodingError.Decoding)
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -438,6 +479,36 @@ public struct StubJSONDecoder: JSONDecoderProtocol {
         do { return .success(try body(&self)) } catch { return .failure(error) }
     }
     public mutating func decodeJSONPrimitive() throws(CodingError.Decoding) -> JSONPrimitive { .null }
+    public mutating func _decodeStructCold<State, Field>(
+        into state: inout State,
+        fieldType _: Field.Type,
+        _ _: (inout State, Field, inout Self) throws(CodingError.Decoding) -> Void
+    ) throws(CodingError.Decoding) {}
+    public mutating func _decodeStructFast<T>(
+        _ body: (inout StubJSONDecoder, inout _JSONStructCursor) throws(CodingError.Decoding) -> T
+    ) throws(CodingError.Decoding) -> T {
+        var d = StubJSONDecoder()
+        var c = _JSONStructCursor()
+        return try body(&d, &c)
+    }
+    public mutating func _readFieldKey<F: _JSONRawKeyDecodingField>(_: F.Type) throws(CodingError.Decoding) -> F {
+        throw .stub("stub")
+    }
+    public mutating func _advanceObjectField(_ _: inout _JSONStructCursor) throws(CodingError.Decoding) -> Bool { false }
+    public mutating func _skipUnknownValue(_ _: inout _JSONStructCursor) throws(CodingError.Decoding) {}
+    public mutating func _tryMatchSpecKey(_ _: StaticString, cursor _: _JSONStructCursor) -> Bool { false }
+    public mutating func _trySpecField<T>(
+        _ _: StaticString,
+        into _: inout T?,
+        cursor _: inout _JSONStructCursor
+    ) throws(CodingError.Decoding) -> Bool { false }
+    public mutating func _trySpecOptionalField<T>(
+        _ _: StaticString,
+        into _: inout T?,
+        cursor _: inout _JSONStructCursor
+    ) throws(CodingError.Decoding) -> Bool { false }
+    public mutating func _decodeField<T>(into _: inout T?) throws(CodingError.Decoding) {}
+    public mutating func _decodeOptionalField<T>(into _: inout T?) throws(CodingError.Decoding) {}
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -447,6 +518,14 @@ public typealias JSONParserDecoder = StubJSONDecoder
 public struct StubJSONStructDecoder {
     public var codingPath: CodingPath { CodingPath() }
     public mutating func decodeEachField(
+        _ field: (inout StubJSONDecoder) throws(CodingError.Decoding) -> Void,
+        andValue value: (inout StubJSONDecoder) throws(CodingError.Decoding) -> Void
+    ) throws(CodingError.Decoding) {
+        var d = StubJSONDecoder()
+        try field(&d)
+        try value(&d)
+    }
+    public mutating func _decodeEachFieldCompact(
         _ field: (inout StubJSONDecoder) throws(CodingError.Decoding) -> Void,
         andValue value: (inout StubJSONDecoder) throws(CodingError.Decoding) -> Void
     ) throws(CodingError.Decoding) {
@@ -467,10 +546,18 @@ public struct StubJSONStructDecoder {
         var d = StubJSONDecoder()
         return try body(&d)
     }
+    public mutating func withWrappingDecoderSkippingPeekedField<T>(
+        _ body: (inout StubJSONDecoder) throws(CodingError.Decoding) -> T
+    ) throws(CodingError.Decoding) -> T {
+        var d = StubJSONDecoder()
+        return try body(&d)
+    }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public struct JSONDictionaryEncoder {
+    public mutating func _reserveCompactCapacity(_ _: Int) {}
+    public mutating func _encodePreformatted<V>(_ _: StaticString, value _: V) throws(CodingError.Encoding) {}
     public mutating func encode<F, V>(field _: F, value _: V) throws(CodingError.Encoding) {}
     public mutating func encode<V>(key _: String, value _: V) throws(CodingError.Encoding) {}
 }
@@ -578,6 +665,139 @@ public enum _LexiconNewCodableHelpers {
         from _: inout D
     ) -> String? {
         nil
+    }
+    public static func throwMissingRequiredField(
+        _ key: StaticString,
+        at path: CodingPath
+    ) throws(CodingError.Decoding) -> Never {
+        throw CodingError.keyNotFound("\\(key)", at: path)
+    }
+    public static func throwMissingRequiredField(
+        missingBit _: Int,
+        nulSeparatedNames _: StaticString,
+        at path: CodingPath
+    ) throws(CodingError.Decoding) -> Never {
+        throw CodingError.keyNotFound("", at: path)
+    }
+    public static func decodeUnknownExtraFieldFast<E>(
+        from _: inout JSONParserDecoder,
+        cursor _: inout _JSONStructCursor,
+        extraFields _: inout [String: E]
+    ) throws(CodingError.Decoding) {}
+    public static func decodeWireTypeTagFast(
+        from _: inout JSONParserDecoder,
+        cursor _: inout _JSONStructCursor
+    ) throws(CodingError.Decoding) -> String? {
+        nil
+    }
+    public static func decodeOptionalLenientFast<T, E>(
+        _ type: T.Type,
+        name _: StaticString,
+        from decoder: inout JSONParserDecoder,
+        cursor _: inout _JSONStructCursor,
+        strict _: Bool,
+        rejectingNull _: Bool,
+        extraFields _: inout [String: E]
+    ) throws(CodingError.Decoding) -> T? {
+        try decoder.decode(type)
+    }
+    public static func decodeOptionalLenientNoExtraFast<T>(
+        _ type: T.Type,
+        name _: StaticString,
+        from decoder: inout JSONParserDecoder,
+        cursor _: inout _JSONStructCursor,
+        strict _: Bool,
+        rejectingNull _: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        try decoder.decode(type)
+    }
+    public static func decodeOptionalNullAwareFast<T, E>(
+        _ type: T.Type,
+        name _: StaticString,
+        from decoder: inout JSONParserDecoder,
+        cursor _: inout _JSONStructCursor,
+        strict _: Bool,
+        rejectingNull _: Bool,
+        extraFields _: inout [String: E]
+    ) throws(CodingError.Decoding) -> T? {
+        try decoder.decode(type)
+    }
+    public static func decodeOptionalNullAwareNoExtraFast<T>(
+        _ type: T.Type,
+        name _: StaticString,
+        from decoder: inout JSONParserDecoder,
+        cursor _: inout _JSONStructCursor,
+        strict _: Bool,
+        rejectingNull _: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        try decoder.decode(type)
+    }
+    public static func decodeOptionalTriStateFast<T, E>(
+        _ type: T.Type,
+        name _: StaticString,
+        from decoder: inout JSONParserDecoder,
+        cursor _: inout _JSONStructCursor,
+        strict _: Bool,
+        extraFields _: inout [String: E]
+    ) throws(CodingError.Decoding) -> T? {
+        try decoder.decode(type)
+    }
+    public static func decodeOptionalTriStateNoExtraFast<T>(
+        _ type: T.Type,
+        name _: StaticString,
+        from decoder: inout JSONParserDecoder,
+        cursor _: inout _JSONStructCursor,
+        strict _: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        try decoder.decode(type)
+    }
+    public static func decodeRequiredDataFast(
+        name _: StaticString,
+        from _: inout JSONParserDecoder
+    ) throws(CodingError.Decoding) -> Data {
+        Data()
+    }
+    public static func decodeOptionalDataFast<E>(
+        name _: StaticString,
+        from _: inout JSONParserDecoder,
+        cursor _: inout _JSONStructCursor,
+        strict _: Bool,
+        extraFields _: inout [String: E]
+    ) throws(CodingError.Decoding) -> Data? {
+        nil
+    }
+    public static func decodeOptionalDataNoExtraFast(
+        name _: StaticString,
+        from _: inout JSONParserDecoder,
+        cursor _: inout _JSONStructCursor,
+        strict _: Bool
+    ) throws(CodingError.Decoding) -> Data? {
+        nil
+    }
+    public static func trySpecOptionalLenientFast<T, E>(
+        _ _: StaticString,
+        _ _: T.Type,
+        name _: StaticString,
+        into _: inout T?,
+        from _: inout JSONParserDecoder,
+        cursor _: inout _JSONStructCursor,
+        strict _: Bool,
+        rejectingNull _: Bool,
+        extraFields _: inout [String: E]
+    ) throws(CodingError.Decoding) -> Bool {
+        false
+    }
+    public static func trySpecOptionalLenientNoExtraFast<T>(
+        _ _: StaticString,
+        _ _: T.Type,
+        name _: StaticString,
+        into _: inout T?,
+        from _: inout JSONParserDecoder,
+        cursor _: inout _JSONStructCursor,
+        strict _: Bool,
+        rejectingNull _: Bool
+    ) throws(CodingError.Decoding) -> Bool {
+        false
     }
 }
 

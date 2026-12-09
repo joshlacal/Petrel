@@ -75,14 +75,11 @@ extension ATProtocolUnknown.Registry {
     {% if inlinable_registry %}@inlinable{% else %}@usableFromInline{% endif %}
     static func matchCoreTypeID(_ span: UTF8Span) -> CoreTypeID? {
         {%- if hot_cases %}
-        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
+        {%- set hot_pairs = namespace(items=[]) %}
         {%- for case in hot_cases %}
-        case "{{ case.type_name }}":
-            return .{{ case.id_case }}
+        {%- set _ = hot_pairs.items.append((case.type_name, case.id_case)) %}
         {%- endfor %}
-        default:
-            return _matchCoreTypeIDSlow(span)
-        }
+        {{ hot_pairs.items | packedRawByteVisitor('CoreTypeID?', '_matchCoreTypeIDSlow(span)', 'span') }}
         {%- else %}
         return _matchCoreTypeIDSlow(span)
         {%- endif %}
@@ -181,18 +178,20 @@ extension ATProtocolUnknown.Registry {
         _ id: CoreTypeID,
         from decoder: inout JSONParserDecoder
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-        @inline(__always)
-        func forward<D: JSONDecoderProtocol & ~Escapable>(
-            _ d: inout D
-        ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
-            try decodeCoreNewCodable(id, from: &d)
+        {%- if hot_cases %}
+        if id == .{{ hot_cases[0].id_case }} {
+            return try decodeCoreNC({{ hot_cases[0].swift_type }}.self, from: &decoder)
         }
-        return try forward(&decoder)
+        return try _decodeCoreNewCodableSlow(id, from: &decoder)
+        {%- else %}
+        return try _decodeCoreNewCodableSlow(id, from: &decoder)
+        {%- endif %}
     }
     {%- endif %}
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @inline(never)
+    @_optimize(size)
     {% if inlinable_registry %}@usableFromInline
     {% endif %}internal static func _decodeCoreNewCodableSlow<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
@@ -225,6 +224,7 @@ extension ATProtocolUnknown.Registry {
 
     {%- for group in dispatch_groups %}
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group{{ group.index }}<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
