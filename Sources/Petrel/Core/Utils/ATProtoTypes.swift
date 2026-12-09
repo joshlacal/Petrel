@@ -163,6 +163,7 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
     ///
     /// NOTE: Open question: when may the spaces-alpha URI form stop being read? Removing it
     /// drops support for records written during the alpha; decide the cutoff (beta?) upstream.
+    @inlinable
     public static func fromLegacySpaceURI(_ string: String) -> String? {
         ATURISyntax.fromLegacySpaceURI(string)
     }
@@ -368,8 +369,13 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
             flags = parsed.flags
             spaceStorage = parsed.spaceStorage
         case let .failure(failure):
-            throw ATProtocolError.invalidURI("Invalid AT-URI \(syntaxExcerpt(uriString)): \(failure.reason)")
+            throw Self._invalidURIError(uriString, failure.reason)
         }
+    }
+
+    @inline(never)
+    private static func _invalidURIError(_ uriString: String, _ reason: String) -> ATProtocolError {
+        .invalidURI("Invalid AT-URI \(syntaxExcerpt(uriString)): \(reason)")
     }
 
     @usableFromInline
@@ -444,7 +450,8 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
         )
     }
 
-    @usableFromInline
+    @inline(__always)
+    @inlinable
     internal static func parseUTF8Bytes(
         _ bytes: Span<UInt8>,
         grammar: Grammar,
@@ -471,13 +478,13 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
 
     /// Whether `string` is a valid AT-URI under `grammar` (by default the
     /// specification grammar plus the space grammar, as ``init(uriString:)``).
+    @inlinable
     public static func isValidATURI(_ string: String, grammar: Grammar = .restrictedOrSpace) -> Bool {
-        withSyntaxSpan(string) { bytes -> Bool in
-            if case .success = parseBytes(bytes, grammar: grammar, acceptingLegacySpaceForm: false) {
-                return true
-            }
-            return false
+        let syntaxGrammar: ATURISyntax.Grammar = switch grammar {
+        case .restricted: .restricted
+        case .restrictedOrSpace: .restrictedOrSpace
         }
+        return ATURISyntax.isValidATURI(string, grammar: syntaxGrammar, acceptingLegacySpaceForm: false)
     }
 
     @usableFromInline
@@ -488,6 +495,43 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
         @usableFromInline let didSecondColon: Int16
         @usableFromInline let flags: UInt8
         @usableFromInline let spaceStorage: SpaceStorage?
+
+        @inlinable
+        internal init(
+            slash1: UInt16,
+            slash2: UInt16,
+            didMethodEnd: UInt16,
+            didSecondColon: Int16,
+            flags: UInt8,
+            spaceStorage: SpaceStorage?
+        ) {
+            self.slash1 = slash1
+            self.slash2 = slash2
+            self.didMethodEnd = didMethodEnd
+            self.didSecondColon = didSecondColon
+            self.flags = flags
+            self.spaceStorage = spaceStorage
+        }
+    }
+
+    @usableFromInline
+    @inline(never)
+    internal static func _makeSpaceStorage(_ space: ATURISyntax.ParsedSpaceURI) -> SpaceStorage {
+        let did = DID(
+            validated: space.spaceDID,
+            methodEnd: space.spaceDIDMethodEnd,
+            secondColon: space.spaceDIDSecondColon
+        )
+        return SpaceStorage(
+            authority: space.spaceDID,
+            parsedAuthority: .did(did),
+            collection: space.collection,
+            recordKey: space.recordKey,
+            spaceDID: space.spaceDID,
+            spaceType: space.spaceType,
+            skey: space.skey,
+            authorDID: space.authorDID
+        )
     }
 
     /// Splits and validates an AT-URI. Two grammars share the `at` scheme:
@@ -498,6 +542,7 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
     /// The spaces alpha form `at://{spaceDid}/space/…` is rejected unless
     /// `acceptingLegacySpaceForm` is set (decoding only), in which case it is
     /// read as the `at:space/` form it maps to.
+    @inline(__always)
     private static func parse(
         _ uriString: String,
         grammar: Grammar,
@@ -508,7 +553,9 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
         }
     }
 
-    private static func parseBytes(
+    @inline(__always)
+    @inlinable
+    internal static func parseBytes(
         _ bytes: Span<UInt8>,
         grammar: Grammar,
         acceptingLegacySpaceForm: Bool
@@ -517,37 +564,28 @@ public struct ATProtocolURI: ATProtocolValue, CustomStringConvertible, QueryPara
         case .restricted: .restricted
         case .restrictedOrSpace: .restrictedOrSpace
         }
-        return ATURISyntax.parseATURIBytes(
+        switch ATURISyntax.parseATURIBytes(
             bytes,
             grammar: syntaxGrammar,
             acceptingLegacySpaceForm: acceptingLegacySpaceForm
-        ).map { parsed in
-            let storage: SpaceStorage? = parsed.space.map { space in
-                let did = DID(
-                    validated: space.spaceDID,
-                    methodEnd: space.spaceDIDMethodEnd,
-                    secondColon: space.spaceDIDSecondColon
-                )
-                return SpaceStorage(
-                    authority: space.spaceDID,
-                    parsedAuthority: .did(did),
-                    collection: space.collection,
-                    recordKey: space.recordKey,
-                    spaceDID: space.spaceDID,
-                    spaceType: space.spaceType,
-                    skey: space.skey,
-                    authorDID: space.authorDID
-                )
+        ) {
+        case let .success(parsed):
+            let storage: SpaceStorage? = if let space = parsed.space {
+                _makeSpaceStorage(space)
+            } else {
+                nil
             }
-            return ParsedURI(
+            return .success(ParsedURI(
                 slash1: parsed.slash1,
                 slash2: parsed.slash2,
                 didMethodEnd: parsed.didMethodEnd,
                 didSecondColon: parsed.didSecondColon,
                 flags: parsed.flags,
                 spaceStorage: storage
-            )
-        }.mapError(SyntaxFailure.init)
+            ))
+        case let .failure(failure):
+            return .failure(SyntaxFailure(failure))
+        }
     }
 
     /// The authority as a typed identifier.
@@ -824,8 +862,9 @@ public struct URI: ATProtocolValue, CustomStringConvertible, QueryParameterConve
     public static let maximumLength = 8192
 
     /// Whether `string` has valid Lexicon `uri` syntax (see the type documentation).
+    @inlinable
     public static func isValidURI(_ string: String) -> Bool {
-        ATProtoSyntax.uriFailure(string) == nil
+        ATProtoSyntax.isValidURI(string)
     }
 
     /// Creates a URI, throwing ``ATProtocolError/invalidURI(_:)`` with the reason
@@ -856,7 +895,7 @@ public struct URI: ATProtocolValue, CustomStringConvertible, QueryParameterConve
     /// given. If it is not a valid URI, ``isValid()`` is `false`, ``url`` is `nil`
     /// and encoding the value throws. Prefer ``init(validating:)``.
     public init(uriString: String) {
-        self.init(unchecked: uriString, hasValidSyntax: ATProtoSyntax.uriFailure(uriString) == nil)
+        self.init(unchecked: uriString, hasValidSyntax: ATProtoSyntax.isValidURI(uriString))
     }
 
     @usableFromInline
@@ -1483,9 +1522,9 @@ public struct DID: ATProtocolValue, CustomStringConvertible, QueryParameterConve
     /// if the syntax is not valid.
     public init(didString: String) throws {
         let offsets: (methodEnd: Int, secondColon: Int) = try withSyntaxSpan(didString) { bytes in
-            switch ATProtoSyntax.parseDIDOffsets(bytes) {
+            switch PetrelSyntaxCore.ATProtoSyntax.parseDIDOffsets(bytes) {
             case let .failure(failure):
-                throw ATProtocolError.invalidDID("Invalid DID \(syntaxExcerpt(didString)): \(failure.reason)")
+                throw Self._invalidDIDError(didString, failure.reason)
             case let .success(offsets):
                 return offsets
             }
@@ -1493,6 +1532,12 @@ public struct DID: ATProtocolValue, CustomStringConvertible, QueryParameterConve
         originalString = didString
         methodEnd = UInt16(offsets.methodEnd)
         secondColon = Int16(offsets.secondColon)
+    }
+
+    @usableFromInline
+    @inline(never)
+    internal static func _invalidDIDError(_ didString: String, _ reason: String) -> ATProtocolError {
+        .invalidDID("Invalid DID \(syntaxExcerpt(didString)): \(reason)")
     }
 
     @usableFromInline
@@ -1521,8 +1566,9 @@ public struct DID: ATProtocolValue, CustomStringConvertible, QueryParameterConve
 
     /// Whether `did` has valid DID syntax. Also gates a space URI's authority and
     /// author, which the space grammar requires to be well-formed DIDs.
+    @inlinable
     public static func isValidDID(_ did: String) -> Bool {
-        ATProtoSyntax.didFailure(did) == nil
+        ATProtoSyntax.isValidDID(did)
     }
 
     /// Everything after `did:<method>:` — for `did:plc:abc` this is `abc`.
@@ -1562,7 +1608,7 @@ public struct DID: ATProtocolValue, CustomStringConvertible, QueryParameterConve
     }
 
     private static func atprotoMethod(of did: String, allowLocalhost: Bool) -> AtprotoMethod? {
-        guard ATProtoSyntax.didFailure(did) == nil else { return nil }
+        guard ATProtoSyntax.isValidDID(did) else { return nil }
 
         if did.hasPrefix("did:plc:") {
             let identifier = did.utf8.dropFirst(8)
@@ -1593,7 +1639,7 @@ public struct DID: ATProtocolValue, CustomStringConvertible, QueryParameterConve
         }
         // A port is only allowed on localhost; the hostname itself follows the
         // handle rules, including the reserved top-level domains.
-        guard !hasPort, ATProtoSyntax.handleFailure(host) == nil, Handle.isValidTLD(host.lowercased()) else {
+        guard !hasPort, ATProtoSyntax.isValidHandle(host), Handle.isValidTLD(host.lowercased()) else {
             return nil
         }
         return .web
@@ -1727,14 +1773,20 @@ public struct Handle: ATProtocolValue, CustomStringConvertible, QueryParameterCo
     /// reason if the syntax is not valid.
     public init(handleString: String) throws {
         let hasUpper = try withSyntaxSpan(handleString) { bytes -> Bool in
-            switch ATProtoSyntax.validateHandleBytes(bytes) {
+            switch PetrelSyntaxCore.ATProtoSyntax.validateHandleBytes(bytes) {
             case let .success(upper):
                 return upper
             case let .failure(failure):
-                throw ATProtocolError.invalidHandle("Invalid handle \(syntaxExcerpt(handleString)): \(failure.reason)")
+                throw Self._invalidHandleError(handleString, failure.reason)
             }
         }
         self.init(validated: handleString, hasUppercase: hasUpper)
+    }
+
+    @usableFromInline
+    @inline(never)
+    internal static func _invalidHandleError(_ handleString: String, _ reason: String) -> ATProtocolError {
+        .invalidHandle("Invalid handle \(syntaxExcerpt(handleString)): \(reason)")
     }
 
     /// Wraps a string already known to be a valid handle.
@@ -1795,8 +1847,9 @@ public struct Handle: ATProtocolValue, CustomStringConvertible, QueryParameterCo
     }
 
     /// Whether `handle` has valid handle syntax (in any letter case).
+    @inlinable
     public static func isValidHandle(_ handle: String) -> Bool {
-        ATProtoSyntax.handleFailure(handle) == nil
+        ATProtoSyntax.isValidHandle(handle)
     }
 
     public var description: String {
@@ -1853,11 +1906,28 @@ public enum ATIdentifier: ATProtocolValue, CustomStringConvertible, QueryParamet
 
     /// Parses a DID or a handle, throwing ``ATProtocolError/invalidDID(_:)`` or
     /// ``ATProtocolError/invalidHandle(_:)`` accordingly.
+    @inlinable
     public init(string: String) throws {
-        if string.utf8.starts(with: "did:".utf8) {
-            self = try .did(DID(didString: string))
-        } else {
-            self = try .handle(Handle(handleString: string))
+        self = try withSyntaxSpan(string) { bytes in
+            if bytes.count >= 4, bytes[0] == 0x64, bytes[1] == 0x69, bytes[2] == 0x64, bytes[3] == 0x3A {
+                switch PetrelSyntaxCore.ATProtoSyntax.parseDIDOffsets(bytes) {
+                case let .success(offsets):
+                    return .did(DID(
+                        validated: string,
+                        methodEnd: UInt16(offsets.methodEnd),
+                        secondColon: Int16(offsets.secondColon)
+                    ))
+                case let .failure(failure):
+                    throw DID._invalidDIDError(string, failure.reason)
+                }
+            } else {
+                switch PetrelSyntaxCore.ATProtoSyntax.validateHandleBytes(bytes) {
+                case let .success(hasUpper):
+                    return .handle(Handle(validated: string, hasUppercase: hasUpper))
+                case let .failure(failure):
+                    throw Handle._invalidHandleError(string, failure.reason)
+                }
+            }
         }
     }
 
@@ -1938,9 +2008,9 @@ public struct NSID: ATProtocolValue, CustomStringConvertible, QueryParameterConv
     /// reason if the syntax is not valid.
     public init(nsidString: String) throws {
         let parts: (String, String) = try withSyntaxSpan(nsidString) { bytes in
-            switch ATProtoSyntax.validateNSIDBytes(bytes) {
+            switch PetrelSyntaxCore.ATProtoSyntax.validateNSIDBytes(bytes) {
             case let .failure(failure):
-                throw ATProtocolError.invalidNSID("Invalid NSID \(syntaxExcerpt(nsidString)): \(failure.reason)")
+                throw Self._invalidNSIDError(nsidString, failure.reason)
             case let .success(lastDot):
                 let auth = bytes.extracting(0 ..< lastDot).withUnsafeBufferPointer {
                     String(decoding: $0, as: UTF8.self)
@@ -1954,6 +2024,11 @@ public struct NSID: ATProtocolValue, CustomStringConvertible, QueryParameterConv
         originalString = nsidString
         authority = parts.0
         name = parts.1
+    }
+
+    @inline(never)
+    private static func _invalidNSIDError(_ nsidString: String, _ reason: String) -> ATProtocolError {
+        .invalidNSID("Invalid NSID \(syntaxExcerpt(nsidString)): \(reason)")
     }
 
     @usableFromInline
@@ -1988,8 +2063,9 @@ public struct NSID: ATProtocolValue, CustomStringConvertible, QueryParameterConv
     }
 
     /// Whether `nsid` has valid NSID syntax. Also gates a space URI's type segment.
+    @inlinable
     public static func isValidNSID(_ nsid: String) -> Bool {
-        ATProtoSyntax.nsidFailure(nsid) == nil
+        ATProtoSyntax.isValidNSID(nsid)
     }
 
     /// The normalized form: domain authority in lower case, name unchanged.
@@ -2077,10 +2153,15 @@ public struct RecordKey: ATProtocolValue, CustomStringConvertible, QueryParamete
     /// with the reason if the syntax is not valid.
     public init(keyString: String) throws {
         if let reason = ATProtoSyntax.recordKeyFailure(keyString) {
-            throw ATProtocolError.invalidRecordKey("Invalid record key \(syntaxExcerpt(keyString)): \(reason)")
+            throw Self._invalidRecordKeyError(keyString, reason)
         }
 
         value = keyString
+    }
+
+    @inline(never)
+    private static func _invalidRecordKeyError(_ keyString: String, _ reason: String) -> ATProtocolError {
+        .invalidRecordKey("Invalid record key \(syntaxExcerpt(keyString)): \(reason)")
     }
 
     @usableFromInline
@@ -2094,8 +2175,9 @@ public struct RecordKey: ATProtocolValue, CustomStringConvertible, QueryParamete
     }
 
     /// Whether `key` has valid record-key syntax.
+    @inlinable
     public static func isValidRecordKey(_ key: String) -> Bool {
-        ATProtoSyntax.recordKeyFailure(key) == nil
+        ATProtoSyntax.isValidRecordKey(key)
     }
 
     public var description: String {
@@ -2161,13 +2243,18 @@ public struct TID: ATProtocolValue, CustomStringConvertible, QueryParameterConve
     /// Parses a TID, throwing ``ATProtocolError/invalidTID(_:)`` with the reason
     /// if the syntax is not valid.
     public init(tidString: String) throws {
-        switch ATProtoSyntax.tidValue(tidString) {
+        switch PetrelSyntaxCore.ATProtoSyntax.tidValue(tidString) {
         case let .success(value):
             self.value = value
             originalString = tidString
         case let .failure(failure):
-            throw ATProtocolError.invalidTID("Invalid TID \(syntaxExcerpt(tidString)): \(failure.reason)")
+            throw Self._invalidTIDError(tidString, failure.reason)
         }
+    }
+
+    @inline(never)
+    private static func _invalidTIDError(_ tidString: String, _ reason: String) -> ATProtocolError {
+        .invalidTID("Invalid TID \(syntaxExcerpt(tidString)): \(reason)")
     }
 
     @usableFromInline
@@ -2251,15 +2338,16 @@ public struct TID: ATProtocolValue, CustomStringConvertible, QueryParameterConve
     }
 
     /// Whether `str` has valid TID syntax.
+    @inlinable
     public static func isValid(_ str: String) -> Bool {
-        if case .success = ATProtoSyntax.tidValue(str) { return true }
-        return false
+        ATProtoSyntax.isValidTID(str)
     }
 
     /// Whether `tid` has valid TID syntax; same as ``isValid(_:)``, named like the
     /// validators of the other identifier types.
+    @inlinable
     public static func isValidTID(_ tid: String) -> Bool {
-        isValid(tid)
+        ATProtoSyntax.isValidTID(tid)
     }
 
     public func toCBORValue() throws -> Any {

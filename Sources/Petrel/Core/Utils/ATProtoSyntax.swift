@@ -1,7 +1,7 @@
 //
 //  ATProtoSyntax.swift
 //
-//  Thin @usableFromInline forwarding layer inside `Petrel` delegating to
+//  Thin @inlinable forwarding layer inside `Petrel` delegating to
 //  `PetrelSyntaxCore`, so `@inlinable` callers in `PetrelCore+NewCodable.swift`
 //  and `@testable import Petrel` tests share the exact same byte validators
 //  used by `PetrelMacrosPlugin` without exporting `PetrelSyntaxCore`.
@@ -22,29 +22,29 @@ internal enum SyntaxByte {
     @usableFromInline static let underscore: UInt8 = PetrelSyntaxCore.SyntaxByte.underscore
     @usableFromInline static let tilde: UInt8 = PetrelSyntaxCore.SyntaxByte.tilde
 
-    @inline(__always) @usableFromInline static func isLower(_ byte: UInt8) -> Bool {
+    @inline(__always) @inlinable static func isLower(_ byte: UInt8) -> Bool {
         PetrelSyntaxCore.SyntaxByte.isLower(byte)
     }
 
-    @inline(__always) @usableFromInline static func isUpper(_ byte: UInt8) -> Bool {
+    @inline(__always) @inlinable static func isUpper(_ byte: UInt8) -> Bool {
         PetrelSyntaxCore.SyntaxByte.isUpper(byte)
     }
 
-    @inline(__always) @usableFromInline static func isAlpha(_ byte: UInt8) -> Bool {
+    @inline(__always) @inlinable static func isAlpha(_ byte: UInt8) -> Bool {
         PetrelSyntaxCore.SyntaxByte.isAlpha(byte)
     }
 
-    @inline(__always) @usableFromInline static func isDigit(_ byte: UInt8) -> Bool {
+    @inline(__always) @inlinable static func isDigit(_ byte: UInt8) -> Bool {
         PetrelSyntaxCore.SyntaxByte.isDigit(byte)
     }
 
-    @inline(__always) @usableFromInline static func isAlphanumeric(_ byte: UInt8) -> Bool {
+    @inline(__always) @inlinable static func isAlphanumeric(_ byte: UInt8) -> Bool {
         PetrelSyntaxCore.SyntaxByte.isAlphanumeric(byte)
     }
 }
 
 @inline(__always)
-@usableFromInline
+@inlinable
 internal func withSyntaxSpan<Result>(
     _ string: borrowing String,
     _ body: (Span<UInt8>) throws -> Result
@@ -53,6 +53,7 @@ internal func withSyntaxSpan<Result>(
 }
 
 @inline(__always)
+@inlinable
 internal func withSyntaxBytes<Result>(
     _ string: borrowing String,
     _ body: (UnsafeBufferPointer<UInt8>) throws -> Result
@@ -71,12 +72,12 @@ internal func syntaxExcerpt(_ input: String) -> String {
 internal struct SyntaxFailure: Error, ExpressibleByStringInterpolation {
     @usableFromInline let reason: String
 
-    @usableFromInline
+    @inlinable
     init(stringLiteral value: String) {
         reason = value
     }
 
-    @usableFromInline
+    @inlinable
     init(_ failure: PetrelSyntaxCore.SyntaxFailure) {
         reason = failure.reason
     }
@@ -91,64 +92,161 @@ internal enum ATProtoSyntax {
         case needsScalarFallback
     }
 
+    // MARK: Allocation-free Bool fast paths
+
     @inline(__always)
-    @usableFromInline
-    static func parseDIDOffsets(_ bytes: Span<UInt8>) -> Result<(methodEnd: Int, secondColon: Int), SyntaxFailure> {
-        PetrelSyntaxCore.ATProtoSyntax.parseDIDOffsets(bytes).mapError(SyntaxFailure.init)
+    @inlinable
+    static func isValidDIDBytes(_ bytes: Span<UInt8>) -> Bool {
+        PetrelSyntaxCore.ATProtoSyntax.isValidDIDBytes(bytes)
     }
 
     @inline(__always)
-    @usableFromInline
+    @inlinable
+    static func isValidDID(_ did: String) -> Bool {
+        PetrelSyntaxCore.ATProtoSyntax.isValidDID(did)
+    }
+
+    @inline(__always)
+    @inlinable
+    static func isValidHandleBytes(_ bytes: Span<UInt8>) -> Bool {
+        PetrelSyntaxCore.ATProtoSyntax.isValidHandleBytes(bytes)
+    }
+
+    @inline(__always)
+    @inlinable
+    static func isValidHandle(_ handle: String) -> Bool {
+        PetrelSyntaxCore.ATProtoSyntax.isValidHandle(handle)
+    }
+
+    @inline(__always)
+    @inlinable
+    static func isValidNSIDBytes(_ bytes: Span<UInt8>) -> Bool {
+        PetrelSyntaxCore.ATProtoSyntax.isValidNSIDBytes(bytes)
+    }
+
+    @inline(__always)
+    @inlinable
+    static func isValidNSID(_ nsid: String) -> Bool {
+        PetrelSyntaxCore.ATProtoSyntax.isValidNSID(nsid)
+    }
+
+    @inline(__always)
+    @inlinable
+    static func isValidRecordKeyBytes(_ bytes: Span<UInt8>) -> Bool {
+        PetrelSyntaxCore.ATProtoSyntax.isValidRecordKeyBytes(bytes)
+    }
+
+    @inline(__always)
+    @inlinable
+    static func isValidRecordKey(_ key: String) -> Bool {
+        PetrelSyntaxCore.ATProtoSyntax.isValidRecordKey(key)
+    }
+
+    @inline(__always)
+    @inlinable
+    static func isValidTIDBytes(_ bytes: Span<UInt8>) -> Bool {
+        PetrelSyntaxCore.ATProtoSyntax.isValidTIDBytes(bytes)
+    }
+
+    @inline(__always)
+    @inlinable
+    static func isValidTID(_ tid: String) -> Bool {
+        PetrelSyntaxCore.ATProtoSyntax.isValidTID(tid)
+    }
+
+    @inline(__always)
+    @inlinable
+    static func isValidCIDBytes(_ bytes: Span<UInt8>) -> Bool {
+        PetrelSyntaxCore.ATProtoSyntax.isValidCIDBytes(bytes)
+    }
+
+    @inline(__always)
+    @inlinable
+    static func isValidCID(_ cid: String) -> Bool {
+        PetrelSyntaxCore.ATProtoSyntax.isValidCID(cid)
+    }
+
+    @inline(__always)
+    @inlinable
+    static func isValidURIBytes(_ bytes: Span<UInt8>) -> Bool {
+        PetrelSyntaxCore.ATProtoSyntax.isValidURIBytes(bytes)
+    }
+
+    @inline(__always)
+    @inlinable
+    static func isValidURI(_ uri: String) -> Bool {
+        PetrelSyntaxCore.ATProtoSyntax.isValidURI(uri)
+    }
+
+    // MARK: Diagnostic-carrying scanners
+
+    @inline(__always)
+    @inlinable
+    static func parseDIDOffsets(_ bytes: Span<UInt8>) -> Result<(methodEnd: Int, secondColon: Int), SyntaxFailure> {
+        switch PetrelSyntaxCore.ATProtoSyntax.parseDIDOffsets(bytes) {
+        case let .success(offsets): return .success(offsets)
+        case let .failure(failure): return .failure(SyntaxFailure(failure))
+        }
+    }
+
+    @inline(__always)
+    @inlinable
     static func didFailureBytes(_ bytes: Span<UInt8>) -> String? {
         PetrelSyntaxCore.ATProtoSyntax.didFailureBytes(bytes)
     }
 
-    @usableFromInline
+    @inlinable
     static func didFailure(_ did: String) -> String? {
         PetrelSyntaxCore.ATProtoSyntax.didFailure(did)
     }
 
     @inline(__always)
-    @usableFromInline
+    @inlinable
     static func validateHandleBytes(_ bytes: Span<UInt8>) -> Result<Bool, SyntaxFailure> {
-        PetrelSyntaxCore.ATProtoSyntax.validateHandleBytes(bytes).mapError(SyntaxFailure.init)
+        switch PetrelSyntaxCore.ATProtoSyntax.validateHandleBytes(bytes) {
+        case let .success(hasUpper): return .success(hasUpper)
+        case let .failure(failure): return .failure(SyntaxFailure(failure))
+        }
     }
 
     @inline(__always)
-    @usableFromInline
+    @inlinable
     static func handleFailureBytes(_ bytes: Span<UInt8>) -> String? {
         PetrelSyntaxCore.ATProtoSyntax.handleFailureBytes(bytes)
     }
 
-    @usableFromInline
+    @inlinable
     static func handleFailure(_ handle: String) -> String? {
         PetrelSyntaxCore.ATProtoSyntax.handleFailure(handle)
     }
 
     @inline(__always)
-    @usableFromInline
+    @inlinable
     static func validateNSIDBytes(_ bytes: Span<UInt8>) -> Result<Int, SyntaxFailure> {
-        PetrelSyntaxCore.ATProtoSyntax.validateNSIDBytes(bytes).mapError(SyntaxFailure.init)
+        switch PetrelSyntaxCore.ATProtoSyntax.validateNSIDBytes(bytes) {
+        case let .success(lastDot): return .success(lastDot)
+        case let .failure(failure): return .failure(SyntaxFailure(failure))
+        }
     }
 
     @inline(__always)
-    @usableFromInline
+    @inlinable
     static func nsidFailureBytes(_ bytes: Span<UInt8>) -> String? {
         PetrelSyntaxCore.ATProtoSyntax.nsidFailureBytes(bytes)
     }
 
-    @usableFromInline
+    @inlinable
     static func nsidFailure(_ nsid: String) -> String? {
         PetrelSyntaxCore.ATProtoSyntax.nsidFailure(nsid)
     }
 
     @inline(__always)
-    @usableFromInline
+    @inlinable
     static func recordKeyFailureBytes(_ bytes: Span<UInt8>) -> String? {
         PetrelSyntaxCore.ATProtoSyntax.recordKeyFailureBytes(bytes)
     }
 
-    @usableFromInline
+    @inlinable
     static func recordKeyFailure(_ key: String) -> String? {
         PetrelSyntaxCore.ATProtoSyntax.recordKeyFailure(key)
     }
@@ -156,39 +254,46 @@ internal enum ATProtoSyntax {
     static let tidAlphabet: [UInt8] = PetrelSyntaxCore.ATProtoSyntax.tidAlphabet
 
     @inline(__always)
-    @usableFromInline
+    @inlinable
     static func tidDigit(_ byte: UInt8) -> UInt64? {
         PetrelSyntaxCore.ATProtoSyntax.tidDigit(byte)
     }
 
     @inline(__always)
-    @usableFromInline
+    @inlinable
     static func tidValueBytes(_ bytes: Span<UInt8>) -> Result<UInt64, SyntaxFailure> {
-        PetrelSyntaxCore.ATProtoSyntax.tidValueBytes(bytes).mapError(SyntaxFailure.init)
+        switch PetrelSyntaxCore.ATProtoSyntax.tidValueBytes(bytes) {
+        case let .success(value): return .success(value)
+        case let .failure(failure): return .failure(SyntaxFailure(failure))
+        }
     }
 
-    @usableFromInline
+    @inlinable
     static func tidValue(_ tid: String) -> Result<UInt64, SyntaxFailure> {
-        PetrelSyntaxCore.ATProtoSyntax.tidValue(tid).mapError(SyntaxFailure.init)
+        switch PetrelSyntaxCore.ATProtoSyntax.tidValue(tid) {
+        case let .success(value): return .success(value)
+        case let .failure(failure): return .failure(SyntaxFailure(failure))
+        }
     }
 
+    @inlinable
     static func tidString(_ value: UInt64) -> String {
         PetrelSyntaxCore.ATProtoSyntax.tidString(value)
     }
 
     @inline(__always)
-    @usableFromInline
+    @inlinable
     static func cidFailureBytes(_ bytes: Span<UInt8>) -> String? {
         PetrelSyntaxCore.ATProtoSyntax.cidFailureBytes(bytes)
     }
 
-    @usableFromInline
+    @inlinable
     static func cidFailure(_ cid: String) -> String? {
         PetrelSyntaxCore.ATProtoSyntax.cidFailure(cid)
     }
 
     @inline(__always)
-    @usableFromInline
+    @inlinable
     static func uriFailureBytes(_ bytes: Span<UInt8>) -> URISpanCheckResult {
         switch PetrelSyntaxCore.ATProtoSyntax.uriFailureBytes(bytes) {
         case .valid:
@@ -205,7 +310,7 @@ internal enum ATProtoSyntax {
         PetrelSyntaxCore.ATProtoSyntax.uriFailureScalarFallback(uri)
     }
 
-    @usableFromInline
+    @inlinable
     static func uriFailure(_ uri: String) -> String? {
         PetrelSyntaxCore.ATProtoSyntax.uriFailure(uri)
     }
@@ -227,8 +332,9 @@ internal enum ATProtoSyntax {
 /// `CID.parse(_:)` when the bytes are needed.
 public enum CIDSyntax {
     /// Whether `string` has valid Lexicon `cid` string syntax.
+    @inlinable
     public static func isValid(_ string: String) -> Bool {
-        ATProtoSyntax.cidFailure(string) == nil
+        ATProtoSyntax.isValidCID(string)
     }
 
     /// Throws ``ATProtocolError/invalidCID(_:)`` unless `string` has valid

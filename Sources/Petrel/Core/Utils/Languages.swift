@@ -121,26 +121,28 @@ public struct LanguageTag: Hashable, Sendable, CustomStringConvertible {
 
     /// Whether `string` matches the RFC 5646 §2.1 grammar ("well-formed").
     /// Case is not significant, and repeated subtags are not checked.
+    @inlinable
     public static func isWellFormed(_ string: String) -> Bool {
         LanguageTagSyntax.isWellFormed(string)
     }
 
     /// Whether `string` parses with ``init(_:)``: well-formed, lowercase 2–3
     /// letter primary subtag, no repeated variant or extension singleton.
+    @inlinable
     public static func isValid(_ string: String) -> Bool {
         LanguageTagSyntax.isValid(string)
     }
 
     /// Zero-allocation `Span<UInt8>` check for RFC 5646 §2.1 well-formedness.
     @inline(__always)
-    @usableFromInline
+    @inlinable
     internal static func isWellFormedBytes(_ bytes: Span<UInt8>) -> Bool {
         LanguageTagSyntax.isWellFormedBytes(bytes)
     }
 
     /// Zero-allocation `Span<UInt8>` check for strict ATProto BCP 47 validity.
     @inline(__always)
-    @usableFromInline
+    @inlinable
     internal static func isValidBytes(_ bytes: Span<UInt8>) -> Bool {
         LanguageTagSyntax.isValidBytes(bytes)
     }
@@ -221,6 +223,7 @@ public struct LanguageCodeContainer: Codable, ATProtocolCodable, Hashable, Senda
 
     /// Whether `string` is a valid BCP 47 language tag; shorthand for
     /// ``LanguageTag/isValid(_:)``.
+    @inlinable
     public static func isValidLanguageTag(_ string: String) -> Bool {
         LanguageTag.isValid(string)
     }

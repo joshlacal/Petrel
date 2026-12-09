@@ -151,7 +151,7 @@ public extension ATProtocolDate {
     /// Parses a datetime string, returning `nil` if it is not a valid atproto
     /// datetime. The string is kept verbatim for re-encoding.
     init?(iso8601String: String) {
-        guard case let .success(parsed) = DatetimeSyntax.parseClassified(iso8601String) else {
+        guard case let .success(parsed) = PetrelSyntaxCore.DatetimeSyntax.parseClassified(iso8601String) else {
             return nil
         }
         switch parsed.kind {
@@ -168,7 +168,7 @@ public extension ATProtocolDate {
     /// with the reason when it is not a valid atproto datetime. The string is kept
     /// verbatim for re-encoding.
     init(datetimeString: String) throws {
-        switch DatetimeSyntax.parseClassified(datetimeString) {
+        switch PetrelSyntaxCore.DatetimeSyntax.parseClassified(datetimeString) {
         case let .success(parsed):
             switch parsed.kind {
             case .canonicalMillisZ:
@@ -179,10 +179,13 @@ public extension ATProtocolDate {
                 self.init(date: parsed.date, rawStorage: .verbatim(datetimeString))
             }
         case let .failure(failure):
-            throw ATProtocolError.invalidDatetime(
-                "Invalid datetime \(syntaxExcerpt(datetimeString)): \(failure.reason)"
-            )
+            throw Self._invalidDatetimeError(datetimeString, failure.reason)
         }
+    }
+
+    @inline(never)
+    private static func _invalidDatetimeError(_ datetimeString: String, _ reason: String) -> ATProtocolError {
+        .invalidDatetime("Invalid datetime \(syntaxExcerpt(datetimeString)): \(reason)")
     }
 
     /// Wraps a `Date`, throwing ``ATProtocolError/invalidDatetime(_:)`` if it
@@ -194,9 +197,9 @@ public extension ATProtocolDate {
 
     /// Whether `string` is a valid atproto datetime: correct syntax, a real
     /// calendar instant, and a UTC year in 0000–9999.
+    @inlinable
     static func isValidDatetime(_ string: String) -> Bool {
-        if case .success = DatetimeSyntax.parseClassified(string) { return true }
-        return false
+        DatetimeSyntax.isValidDatetime(string)
     }
 
     /// The datetime string: the exact wire string for a decoded value, otherwise
@@ -292,13 +295,14 @@ internal enum DatetimeSyntax {
         @usableFromInline let date: Date
         @usableFromInline let kind: WireKind
 
-        @usableFromInline
+        @inlinable
         init(date: Date, kind: WireKind) {
             self.date = date
             self.kind = kind
         }
 
         @inline(__always)
+        @inlinable
         init(_ parsed: PetrelSyntaxCore.DatetimeSyntax.ParsedStrict) {
             date = parsed.date
             switch parsed.kind {
@@ -312,42 +316,56 @@ internal enum DatetimeSyntax {
         }
     }
 
+    @inline(__always)
+    @inlinable
+    static func isValidDatetimeBytes(_ bytes: Span<UInt8>) -> Bool {
+        PetrelSyntaxCore.DatetimeSyntax.isValidDatetimeBytes(bytes)
+    }
+
+    @inline(__always)
+    @inlinable
+    static func isValidDatetime(_ string: String) -> Bool {
+        PetrelSyntaxCore.DatetimeSyntax.isValidDatetime(string)
+    }
+
     static func parse(_ string: String, lenient: Bool = false) -> Result<Date, SyntaxFailure> {
         PetrelSyntaxCore.DatetimeSyntax.parse(string, lenient: lenient).mapError(SyntaxFailure.init)
     }
 
     @inline(__always)
-    @usableFromInline
+    @inlinable
     static func parseClassified(_ string: String) -> Result<ParsedStrict, SyntaxFailure> {
-        PetrelSyntaxCore.DatetimeSyntax.parseClassified(string)
-            .map(ParsedStrict.init)
-            .mapError(SyntaxFailure.init)
+        switch PetrelSyntaxCore.DatetimeSyntax.parseClassified(string) {
+        case let .success(parsed): return .success(ParsedStrict(parsed))
+        case let .failure(failure): return .failure(SyntaxFailure(failure))
+        }
     }
 
     @inline(__always)
-    @usableFromInline
+    @inlinable
     static func parseStrictBytes(_ bytes: Span<UInt8>) -> Result<ParsedStrict, SyntaxFailure> {
-        PetrelSyntaxCore.DatetimeSyntax.parseStrictBytes(bytes)
-            .map(ParsedStrict.init)
-            .mapError(SyntaxFailure.init)
+        switch PetrelSyntaxCore.DatetimeSyntax.parseStrictBytes(bytes) {
+        case let .success(parsed): return .success(ParsedStrict(parsed))
+        case let .failure(failure): return .failure(SyntaxFailure(failure))
+        }
     }
 
     static func format(_ date: Date) -> Result<String, PetrelSyntaxCore.SyntaxFailure> {
         PetrelSyntaxCore.DatetimeSyntax.format(date)
     }
 
-    @usableFromInline
+    @inlinable
     static func formatCanonicalMillisZ(_ date: Date) -> String {
         PetrelSyntaxCore.DatetimeSyntax.formatCanonicalMillisZ(date)
     }
 
-    @usableFromInline
+    @inlinable
     static func formatCanonicalSecondsZ(_ date: Date) -> String {
         PetrelSyntaxCore.DatetimeSyntax.formatCanonicalSecondsZ(date)
     }
 
-    @usableFromInline
     @inline(__always)
+    @inlinable
     static func writeCanonicalUTF8(
         _ date: Date,
         includeMillis: Bool,
