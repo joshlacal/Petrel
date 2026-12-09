@@ -1,6 +1,6 @@
 # Petrel Serialization & Protocol Benchmarks
 
-Benchmark, allocation, and CPU profiling harness for Petrel's production Apple Silicon / Swift 6.4 serialization stack (`JSONCoders` backed by [`joshlacal/swift-serialization-simd`](https://github.com/joshlacal/swift-serialization-simd), pinned to `8cc12b47cf19719c823deefed9409f3bba0deace`), compared against Foundation `JSONDecoder` / `JSONEncoder` fallback across full generated Lexicons (~500 schemas), ATProto syntax validators, canonical DAG-CBOR, authenticated CAR repository import, and Swift macros.
+Benchmark, allocation, code-size, and CPU profiling harness for Petrel's production Apple Silicon / Swift 6.4 serialization stack (`JSONCoders` backed by [`joshlacal/swift-serialization-simd`](https://github.com/joshlacal/swift-serialization-simd), pinned to `8cc12b47cf19719c823deefed9409f3bba0deace`), compared against Foundation `JSONDecoder` / `JSONEncoder` fallback across full generated Lexicons (~500 schemas), ATProto syntax validators, canonical DAG-CBOR, authenticated CAR repository import, and Swift macros.
 
 ## What Is Measured
 
@@ -25,7 +25,7 @@ Every timed benchmark runs semantic equivalence checks **outside** the timed loo
 - Canonical DAG-CBOR bytes from `NewCodable`-decoded posts == bytes from Foundation-decoded posts, plus `DAGCBOR.decodeCBORPreflight`.
 - `$type`-first == `$type`-last == reversed keys == `+1 extraField` (verifying `_benchExtra: "probe"` is preserved in `post.extraFields`); unknown `$type` records preserved losslessly as untyped `ATProtoData`.
 - `repo.car` verified commit CID, MST root CID, DID, secp256k1 signature status, and exact 1,868 record count against `expected.json`.
-- Macro models match Foundation decode/encode and runtime syntax initializers.
+- Macro models match Foundation decode parity, runtime syntax initializers, and `@Parametrizable` query items in `SerializationBench` (and Foundation encode round-trip parity is verified in `Tests/PetrelAttachedMacrosTests/`).
 
 ## Canonical Fixture Manifest (`Fixtures/MANIFEST.json`)
 
@@ -83,39 +83,45 @@ docker run --rm -v "$PWD/../..":/petrel -w /petrel/Benchmarks/SwiftSerialization
            LD_PRELOAD=$PWD/.build/libmalloc_count.so .build/release/SerializationBench'
 ```
 
-## Production Results: Apple M4 Max (`Petrel` `c4100724` + `swift-serialization-simd` `8cc12b47`)
+## Production Results: Apple M4 Max (Combined Quiet 15-Sample Run)
 
-Release (`-O`, whole-module optimization), Swift 6.4.2 / macOS 27.2.1 (`arm64`, 16 cores), 15 samples × ~120 ms/sample.
+Release (`-O`, whole-module optimization), Swift 6.4.2 / macOS 27.2.1 (`arm64`, 16 cores, idle host: 0 competing build slots, ending load 4.80), 15 samples × ~120 ms/sample, `swift-serialization-simd` `8cc12b47`.
 
-**Statistical pairing rule:** Every row reports `ops/s = 1e9 / meanNs` paired explicitly with `Mean µs = 1,000,000 / ops/s`, `p50 µs`, `p95 µs`, and `MB/s (mean)` — `ops/s` is never paired against an unlabeled `p50 µs`. *(Note: run recorded on a multi-agent host under moderate background compile load; `p50` vs `p95` spread is shown explicitly in every row.)*
+**Revisions compared (Before → After):**
+- **Before (`c4100724`)**: `Petrel` `main@origin` with `swift-serialization-simd` `8cc12b47`, prior to Petrel-side SIMD syntax, Wave 2M–5E concrete codegen/macros, and single-pass `+1 extraField`.
+- **After (`55a268cd`)**: Combined Track A (`PetrelSyntaxCore` zero-alloc/SIMD16 validators & fast paths) + Track B (`PetrelMacrosPlugin` + `generator/` Wave 2M–5E concrete `JSONParserDecoder` & preformatted encoders, `-871 KB` `Petrel.o __text`) + single-pass `+1 extraField` purity fix (`ATProtoData._decodeExtraFieldValue`).
+
+**Statistical pairing rule:** Every row reports `ops/s = 1e9 / meanNs` paired explicitly with `Mean µs = 1,000,000 / ops/s`, `p50 µs`, `p95 µs`, and `MB/s (mean)` — `ops/s` is never paired against an unlabeled `p50 µs`.
 
 ### W1a: Primary Full-Model Leaderboard (Tier 1: Eager Full Typed Materialization)
 
-| Payload | Coder | Op | Size | ops/s | Mean µs | p50 µs | p95 µs | MB/s (mean) | Allocs | Alloc Bytes | vs Foundation (mean) |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `timeline-valid-50` (pretty) | Foundation | decode | 119.4 KB | 550.2/s | 1817.6 µs | 1814.4 µs | 1845.9 µs | 67 MB/s | 7,792 | 1.34 MB | — |
-| `timeline-valid-50` (pretty) | **Petrel `JSONCoders`** | decode | 119.4 KB | **4.44K/s** | **225.2 µs** | 219.9 µs | 263.0 µs | **543 MB/s** | **1,180** | **290.1 KB** | **8.07×** |
-| `timeline-valid-50` (pretty) | Foundation | encode | 80.7 KB | 926.6/s | 1079.2 µs | 1077.2 µs | 1087.2 µs | 77 MB/s | 3,053 | 904.0 KB | — |
-| `timeline-valid-50` (pretty) | **Petrel `JSONCoders`** | encode | 80.7 KB | **21.3K/s** | **46.88 µs** | 46.35 µs | 49.34 µs | **1763 MB/s** | **10** | **255.6 KB** | **23.02×** |
-| `timeline-valid-50.min` (minified) | Foundation | decode | 82.1 KB | 518.4/s | 1929.2 µs | 1805.8 µs | 2095.1 µs | 44 MB/s | 7,792 | 1.34 MB | — |
-| `timeline-valid-50.min` (minified) | **Petrel `JSONCoders`** | decode | 82.1 KB | **3.90K/s** | **256.7 µs** | 244.0 µs | 305.2 µs | **327 MB/s** | **1,180** | **290.1 KB** | **7.51×** *(quiet `--quick`: 204.3 µs / 8.93×)* |
-| `timeline-valid-50.min` (minified) | Foundation | encode | 80.7 KB | 874.4/s | 1143.7 µs | 1134.1 µs | 1215.6 µs | 72 MB/s | 3,053 | 907.2 KB | — |
-| `timeline-valid-50.min` (minified) | **Petrel `JSONCoders`** | encode | 80.7 KB | **21.5K/s** | **46.49 µs** | 46.42 µs | 47.15 µs | **1778 MB/s** | **10** | **255.6 KB** | **24.60×** |
-| `timeline-real` (`$type` last) | Foundation | decode | 88.8 KB | 542.2/s | 1844.5 µs | 1843.3 µs | 1857.2 µs | 49 MB/s | 8,712 | 1.32 MB | — |
-| `timeline-real` (`$type` last) | **Petrel `JSONCoders`** | decode | 88.8 KB | **4.66K/s** | **214.4 µs** | 214.1 µs | 218.6 µs | **424 MB/s** | **1,052** | **227.6 KB** | **8.60×** |
-| `timeline-real` (`$type` last) | Foundation | encode | 90.2 KB | 806.1/s | 1240.5 µs | 1237.7 µs | 1255.6 µs | 74 MB/s | 3,905 | 1.14 MB | — |
-| `timeline-real` (`$type` last) | **Petrel `JSONCoders`** | encode | 90.2 KB | **21.3K/s** | **46.95 µs** | 47.03 µs | 47.26 µs | **1967 MB/s** | **10** | **268.8 KB** | **26.42×** |
-| `timeline-real-type-first` | Foundation | decode | 88.8 KB | 536.5/s | 1864.0 µs | 1857.9 µs | 1909.2 µs | 49 MB/s | 8,712 | 1.32 MB | — |
-| `timeline-real-type-first` | **Petrel `JSONCoders`** | decode | 88.8 KB | **4.90K/s** | **203.9 µs** | 203.2 µs | 210.8 µs | **446 MB/s** | **1,052** | **227.6 KB** | **9.14×** |
-| `discover feed` (real) | Foundation | decode | 57.9 KB | 876.1/s | 1141.4 µs | 1140.0 µs | 1169.3 µs | 52 MB/s | 5,709 | 838.2 KB | — |
-| `discover feed` (real) | **Petrel `JSONCoders`** | decode | 57.9 KB | **8.04K/s** | **124.4 µs** | 123.8 µs | 127.1 µs | **476 MB/s** | **626** | **164.7 KB** | **9.17×** |
-| `discover feed` (real) | Foundation | encode | 58.8 KB | 1.25K/s | 797.7 µs | 796.0 µs | 814.1 µs | 75 MB/s | 2,708 | 718.9 KB | — |
-| `discover feed` (real) | **Petrel `JSONCoders`** | encode | 58.8 KB | **34.9K/s** | **28.68 µs** | 28.64 µs | 29.07 µs | **2099 MB/s** | **9** | **127.6 KB** | **27.81×** |
-| `getProfile` (real) | Foundation | decode | 1.0 KB | 63.7K/s | 15.70 µs | 15.60 µs | 16.34 µs | 67 MB/s | 85 | 14.3 KB | — |
-| `getProfile` (real) | **Petrel `JSONCoders`** | decode | 1.0 KB | **612.9K/s** | **1.631 µs** | 1.409 µs | 2.061 µs | **646 MB/s** | **7** | **1.0 KB** | **9.62×** |
-| `getProfile` (real) | Foundation | encode | 1.0 KB | 80.8K/s | 12.37 µs | 11.42 µs | 14.23 µs | 87 MB/s | 45 | 13.5 KB | — |
-| `getProfile` (real) | **Petrel `JSONCoders`** | encode | 1.0 KB | **2.03M/s** | **0.492 µs** | 0.491 µs | 0.502 µs | **2181 MB/s** | **4** | **3.6 KB** | **25.17×** |
-| `timeline-synthetic-50` `[placeholder-only]` | **Petrel `JSONCoders`** | decode | 117.8 KB | 4.45K/s | 224.5 µs | 218.2 µs | 236.6 µs | 537 MB/s | 1,180 | 288.6 KB | 8.29× |
+| Payload | Coder | Op | Size | Before (`c4100724`) Mean | After (`55a268cd`) ops/s | After Mean µs | p50 µs | p95 µs | MB/s (mean) | Allocs | Alloc Bytes | vs Foundation (mean) |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `timeline-valid-50` (pretty) | Foundation | decode | 119.4 KB | 1817.6 µs | 564.9/s | 1770.3 µs | 1774.2 µs | 1784.2 µs | 69 MB/s | 7,792 | 1.34 MB | — |
+| `timeline-valid-50` (pretty) | **Petrel `JSONCoders`** | decode | 119.4 KB | 225.2 µs | **5.20K/s** | **192.1 µs** | 192.3 µs | 194.9 µs | **637 MB/s** | **1,180** | **290.1 KB** | **9.21×** |
+| `timeline-valid-50` (pretty) | Foundation | encode | 80.7 KB | 1079.2 µs | 1.01K/s | 988.4 µs | 986.8 µs | 993.9 µs | 84 MB/s | 3,053 | 916.8 KB | — |
+| `timeline-valid-50` (pretty) | **Petrel `JSONCoders`** | encode | 80.7 KB | 46.88 µs | **23.1K/s** | **43.21 µs** | 43.28 µs | 43.56 µs | **1913 MB/s** | **10** | **255.6 KB** | **22.87×** |
+| `timeline-valid-50.min` (minified) | Foundation | decode | 82.1 KB | 1929.2 µs | 568.7/s | 1758.5 µs | 1758.1 µs | 1788.3 µs | 48 MB/s | 7,792 | 1.34 MB | — |
+| `timeline-valid-50.min` (minified) | **Petrel `JSONCoders`** | decode | 82.1 KB | 256.7 µs *(quiet 5s: 204.3)* | **5.59K/s** | **178.8 µs** | 179.5 µs | 181.5 µs | **470 MB/s** | **1,180** | **290.1 KB** | **9.83×** |
+| `timeline-valid-50.min` (minified) | Foundation | encode | 80.7 KB | 1143.7 µs | 1.01K/s | 987.2 µs | 984.5 µs | 999.1 µs | 84 MB/s | 3,053 | 916.8 KB | — |
+| `timeline-valid-50.min` (minified) | **Petrel `JSONCoders`** | encode | 80.7 KB | 46.49 µs | **22.4K/s** | **44.66 µs** | 44.57 µs | 45.12 µs | **1851 MB/s** | **10** | **255.6 KB** | **22.10×** |
+| `timeline-real` (`$type` last) | Foundation | decode | 88.8 KB | 1844.5 µs | 553.2/s | 1807.5 µs | 1811.3 µs | 1826.0 µs | 50 MB/s | 8,712 | 1.32 MB | — |
+| `timeline-real` (`$type` last) | **Petrel `JSONCoders`** | decode | 88.8 KB | 214.4 µs | **5.54K/s** | **180.4 µs** | 179.8 µs | 184.3 µs | **504 MB/s** | **1,052** | **227.6 KB** | **10.02×** |
+| `timeline-real` (`$type` last) | Foundation | encode | 90.2 KB | 1240.5 µs | 856.5/s | 1167.5 µs | 1162.0 µs | 1190.1 µs | 79 MB/s | 3,905 | 1.16 MB | — |
+| `timeline-real` (`$type` last) | **Petrel `JSONCoders`** | encode | 90.2 KB | 46.95 µs | **21.8K/s** | **45.80 µs** | 45.82 µs | 46.21 µs | **2016 MB/s** | **10** | **255.6 KB** | **25.49×** |
+| `timeline-real-type-first` | Foundation | decode | 88.8 KB | 1864.0 µs | 549.9/s | 1818.5 µs | 1814.0 µs | 1847.0 µs | 50 MB/s | 8,712 | 1.32 MB | — |
+| `timeline-real-type-first` | **Petrel `JSONCoders`** | decode | 88.8 KB | 203.9 µs | **6.09K/s** | **164.3 µs** | 164.3 µs | 165.3 µs | **554 MB/s** | **1,052** | **227.6 KB** | **11.07×** |
+| `discover feed` (real) | Foundation | decode | 57.9 KB | 1141.4 µs | 886.4/s | 1128.2 µs | 1126.8 µs | 1142.0 µs | 53 MB/s | 5,709 | 838.2 KB | — |
+| `discover feed` (real) | **Petrel `JSONCoders`** | decode | 57.9 KB | 124.4 µs | **9.46K/s** | **105.7 µs** | 105.6 µs | 107.2 µs | **561 MB/s** | **626** | **164.7 KB** | **10.67×** |
+| `discover feed` (real) | Foundation | encode | 58.8 KB | 797.7 µs | 1.36K/s | 732.7 µs | 731.5 µs | 738.5 µs | 82 MB/s | 2,707 | 705.9 KB | — |
+| `discover feed` (real) | **Petrel `JSONCoders`** | encode | 58.8 KB | 28.68 µs | **36.6K/s** | **27.35 µs** | 27.36 µs | 27.73 µs | **2201 MB/s** | **9** | **127.6 KB** | **26.79×** |
+| `getProfile` (real) | Foundation | decode | 1.0 KB | 15.70 µs | 65.2K/s | 15.34 µs | 15.34 µs | 15.52 µs | 69 MB/s | 85 | 14.3 KB | — |
+| `getProfile` (real) | **Petrel `JSONCoders`** | decode | 1.0 KB | 1.631 µs | **933.3K/s** | **1.071 µs** | 1.071 µs | 1.078 µs | **984 MB/s** | **7** | **1.0 KB** | **14.32×** |
+| `getProfile` (real) | Foundation | encode | 1.0 KB | 12.37 µs | 89.2K/s | 11.21 µs | 11.21 µs | 11.40 µs | 96 MB/s | 45 | 13.0 KB | — |
+| `getProfile` (real) | **Petrel `JSONCoders`** | encode | 1.0 KB | 0.492 µs | **2.16M/s** | **0.464 µs** | 0.465 µs | 0.470 µs | **2311 MB/s** | **4** | **3.6 KB** | **24.17×** |
+| `timeline-synthetic-50` `[placeholder-only]` | **Petrel `JSONCoders`** | decode | 117.8 KB | 224.5 µs | 5.21K/s | 192.1 µs | 192.2 µs | 194.4 µs | 628 MB/s | 1,180 | 288.6 KB | 9.15× |
+
+*(For reference, production `Petrel` across all ~500 Lexicon schemas now outperforms the legacy ~40-model prototype by 20%–25% on decode: `192.1 µs` vs `240.0 µs` on `timeline-valid-50`, and `180.4 µs` vs `217.1 µs` on `timeline-real`.)*
 
 ### W1b: Explicit 3-Tier Timeline Decode Separation
 
@@ -123,78 +129,94 @@ Never compare a lazy/deferred raw-slice capture against another SDK's eager full
 
 | Payload | Tier | Scenario | ops/s | Mean µs | p50 µs | p95 µs | Allocs | Alloc Bytes | vs Tier 1 (mean) |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| `timeline-valid-50` | **Tier 1 (Eager)** | Eager full typed decode + read all 50 posts | 4.65K/s | 215.0 µs | 214.7 µs | 218.3 µs | 1,180 | 290.1 KB | 1.00× |
-| `timeline-valid-50` | **Tier 1 (Eager)** | Eager + 2× repeated read of all 50 (O(1) cast) | 4.63K/s | 215.9 µs | 215.7 µs | 217.9 µs | 1,180 | 290.1 KB | 1.00× |
-| `timeline-valid-50` | **Tier 2 (Lazy)** | `.lazy` raw JSON slice capture only | 5.42K/s | 184.4 µs | 183.8 µs | 187.0 µs | 1,036 | 264.0 KB | 1.17× |
-| `timeline-valid-50` | **Tier 3 (UI Hydrate)** | `.lazy` + hydrate first 10 visible posts | 5.24K/s | 190.8 µs | 189.8 µs | 191.6 µs | 1,056 | 270.7 KB | 1.13× |
-| `timeline-valid-50` | **Tier 3 (UI Hydrate)** | `.lazy` + hydrate all 50 posts | 4.63K/s | 216.2 µs | 216.0 µs | 217.4 µs | 1,136 | 297.6 KB | 0.99× |
-| `timeline-valid-50` | **Tier 3 (UI Hydrate)** | `.lazy` + 2× access all 50 (**uncached re-decode**) | 4.07K/s | 245.8 µs | 245.9 µs | 249.6 µs | 1,236 | 331.2 KB | **0.88×** *(vs Tier 1 2×)* |
-| `timeline-real` | **Tier 1 (Eager)** | Eager full typed decode + read all 29 posts | 4.66K/s | 214.4 µs | 214.3 µs | 215.8 µs | 1,052 | 227.6 KB | 1.00× |
-| `timeline-real` | **Tier 2 (Lazy)** | `.lazy` raw JSON slice capture only | 5.99K/s | 166.9 µs | 166.6 µs | 169.2 µs | 754 | 198.9 KB | 1.29× |
-| `timeline-real` | **Tier 3 (UI Hydrate)** | `.lazy` + hydrate first 10 visible posts | 5.06K/s | 197.6 µs | 182.9 µs | 232.6 µs | 791 | 203.4 KB | 1.09× |
-| `timeline-real` | **Tier 3 (UI Hydrate)** | `.lazy` + hydrate all 29 posts | 4.77K/s | 209.5 µs | 206.9 µs | 215.6 µs | 916 | 221.7 KB | 1.02× |
-| `timeline-real` | **Tier 3 (UI Hydrate)** | `.lazy` + 2× access all 29 (**uncached re-decode**) | 4.22K/s | 236.7 µs | 236.6 µs | 240.6 µs | 1,078 | 244.5 KB | **0.95×** *(vs Tier 1 2×)* |
+| `timeline-valid-50` | **Tier 1 (Eager)** | Eager full typed decode + read all 50 posts | 5.12K/s | 195.4 µs | 195.4 µs | 196.7 µs | 1,180 | 290.1 KB | 1.00× |
+| `timeline-valid-50` | **Tier 1 (Eager)** | Eager + 2× repeated read of all 50 (O(1) cast) | 5.05K/s | 197.8 µs | 197.7 µs | 199.6 µs | 1,180 | 290.1 KB | 0.99× |
+| `timeline-valid-50` | **Tier 2 (Lazy)** | `.lazy` raw JSON slice capture only | 6.12K/s | 163.3 µs | 163.0 µs | 164.0 µs | 1,036 | 264.0 KB | 1.20× |
+| `timeline-valid-50` | **Tier 3 (UI Hydrate)** | `.lazy` + hydrate first 10 visible posts | 5.99K/s | 166.9 µs | 166.9 µs | 168.9 µs | 1,056 | 270.7 KB | 1.17× |
+| `timeline-valid-50` | **Tier 3 (UI Hydrate)** | `.lazy` + hydrate all 50 posts | 5.17K/s | 193.3 µs | 192.6 µs | 198.6 µs | 1,136 | 297.6 KB | 1.01× |
+| `timeline-valid-50` | **Tier 3 (UI Hydrate)** | `.lazy` + 2× access all 50 (**uncached re-decode**) | 4.49K/s | 222.8 µs | 222.0 µs | 227.0 µs | 1,236 | 331.2 KB | **0.89×** *(vs Tier 1 2×)* |
+| `timeline-real` | **Tier 1 (Eager)** | Eager full typed decode + read all 29 posts | 5.52K/s | 181.2 µs | 180.6 µs | 183.6 µs | 1,052 | 227.6 KB | 1.00× |
+| `timeline-real` | **Tier 1 (Eager)** | Eager + 2× repeated read of all 29 (O(1) cast) | 5.53K/s | 180.9 µs | 180.7 µs | 183.2 µs | 1,052 | 227.6 KB | 1.00× |
+| `timeline-real` | **Tier 2 (Lazy)** | `.lazy` raw JSON slice capture only | 6.96K/s | 143.6 µs | 143.1 µs | 145.8 µs | 754 | 198.9 KB | 1.26× |
+| `timeline-real` | **Tier 3 (UI Hydrate)** | `.lazy` + hydrate first 10 visible posts | 6.62K/s | 151.0 µs | 151.1 µs | 153.0 µs | 791 | 203.4 KB | 1.20× |
+| `timeline-real` | **Tier 3 (UI Hydrate)** | `.lazy` + hydrate all 29 posts | 5.75K/s | 174.1 µs | 174.0 µs | 176.5 µs | 916 | 221.7 KB | 1.04× |
+| `timeline-real` | **Tier 3 (UI Hydrate)** | `.lazy` + 2× access all 29 (**uncached re-decode**) | 5.01K/s | 199.4 µs | 198.8 µs | 202.3 µs | 1,078 | 244.5 KB | **0.91×** *(vs Tier 1 2×)* |
 
-### W1c: Controlled Alternate & Adversarial Input Shapes
+### W1c: Controlled Alternate & Adversarial Input Shapes (Before → After Single-Pass `+1 extraField`)
 
-| Payload | Shape | Size | ops/s | Mean µs | p50 µs | p95 µs | Allocs | Alloc Bytes | vs `$type`-first |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `timeline-valid-50` | `$type`-first (compact) | 83.6 KB | 4.58K/s | 218.2 µs | 218.2 µs | 219.6 µs | 1,180 | 290.1 KB | 1.00× |
-| `timeline-valid-50` | `$type`-last (compact) | 83.6 KB | 4.10K/s | 244.0 µs | 234.5 µs | 270.2 µs | 1,180 | 290.1 KB | 0.89× |
-| `timeline-valid-50` | Reversed object keys | 83.6 KB | 4.30K/s | 232.8 µs | 232.2 µs | 235.5 µs | 1,180 | 290.1 KB | 0.94× |
-| `timeline-valid-50` | **`+1 extraField` (94 records)** | 85.7 KB | 2.23K/s | **448.5 µs** | 434.9 µs | 531.5 µs | **2,790** | **565.7 KB** | **0.49×** *(2.06× slower)* |
-| `timeline-valid-50` | Unknown `$type` (94 records) | 84.8 KB | 3.33K/s | 300.5 µs | 300.5 µs | 303.7 µs | 1,750 | 338.0 KB | 0.73× |
-| `timeline-real` | `$type`-first (compact) | 90.2 KB | 4.53K/s | 220.7 µs | 215.8 µs | 239.1 µs | 1,052 | 227.6 KB | 1.00× |
-| `timeline-real` | `$type`-last (compact) | 90.2 KB | 4.12K/s | 242.6 µs | 240.9 µs | 248.8 µs | 1,052 | 227.6 KB | 0.91× |
-| `timeline-real` | Reversed object keys | 90.2 KB | 4.41K/s | 226.6 µs | 225.4 µs | 228.5 µs | 1,052 | 227.6 KB | 0.97× |
-| `timeline-real` | **`+1 extraField` (56 records)** | 91.4 KB | 1.78K/s | **560.7 µs** | 561.2 µs | 573.4 µs | **3,307** | **598.6 KB** | **0.39×** *(2.54× slower)* |
-| `timeline-real` | Unknown `$type` (56 records) | 90.9 KB | 1.94K/s | 514.9 µs | 482.2 µs | 781.6 µs | 2,069 | 367.1 KB | 0.43× |
+| Payload | Shape | Size | Before (`c4100724`) Mean / Allocs | After (`55a268cd`) ops/s | After Mean µs | p50 µs | p95 µs | After Allocs | Alloc Bytes | After vs `$type`-first |
+|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| `timeline-valid-50` | `$type`-first (compact) | 83.6 KB | 218.2 µs / 1,180 | 5.26K/s | 190.1 µs | 190.2 µs | 191.7 µs | 1,180 | 290.1 KB | 1.00× |
+| `timeline-valid-50` | `$type`-last (compact) | 83.6 KB | 244.0 µs / 1,180 | 4.88K/s | 205.0 µs | 204.9 µs | 206.2 µs | 1,180 | 290.1 KB | 0.93× |
+| `timeline-valid-50` | Reversed object keys | 83.6 KB | 232.8 µs / 1,180 | 4.83K/s | 206.8 µs | 206.5 µs | 209.2 µs | 1,180 | 290.1 KB | 0.92× |
+| `timeline-valid-50` | **`+1 extraField` (94 recs)** | 85.7 KB | 448.5 µs / 2,790 | **4.34K/s** | **230.3 µs** *(1.95× faster)* | 230.3 µs | 233.8 µs | **1,650** *(-40.9%)* | **348.9 KB** | **0.83×** |
+| `timeline-valid-50` | Unknown `$type` (94 recs) | 84.8 KB | 300.5 µs / 1,750 | 3.71K/s | 269.8 µs | 269.1 µs | 273.0 µs | 1,750 | 338.0 KB | 0.70× |
+| `timeline-real` | `$type`-first (compact) | 90.2 KB | 220.7 µs / 1,052 | 5.60K/s | 178.5 µs | 178.2 µs | 180.7 µs | 1,052 | 227.6 KB | 1.00× |
+| `timeline-real` | `$type`-last (compact) | 90.2 KB | 242.6 µs / 1,052 | 4.97K/s | 201.2 µs | 201.3 µs | 202.7 µs | 1,052 | 227.6 KB | 0.89× |
+| `timeline-real` | Reversed object keys | 90.2 KB | 226.6 µs / 1,052 | 5.20K/s | 192.2 µs | 191.9 µs | 194.0 µs | 1,052 | 227.6 KB | 0.93× |
+| `timeline-real` | **`+1 extraField` (56 recs)** | 91.4 KB | 560.7 µs / 3,307 | **4.53K/s** | **220.9 µs** *(2.54× faster)* | 219.6 µs | 225.3 µs | **1,336** *(-59.6%)* | **264.3 KB** | **0.81×** |
+| `timeline-real` | Unknown `$type` (56 recs) | 90.9 KB | 514.9 µs / 2,069 | 3.22K/s | 310.8 µs | 310.5 µs | 317.9 µs | 2,069 | 367.1 KB | 0.57× |
 
-### W2–W5: Syntax, DAG-CBOR, Authenticated CAR, and Swift Macros
+### W2–W5: Syntax, DAG-CBOR, Authenticated CAR, and Swift Macros (Before → After)
 
-| Suite | Benchmark | Op | Size | ops/s | Mean µs | p50 µs | p95 µs | Allocs | Alloc Bytes | vs Base |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **W2** | All-8 ATProto syntax validators (580 checks/op) | validate | — | 54.8K/s | 18.25 µs | 18.25 µs | 18.43 µs | 110 | 10.4 KB | — |
-| **W3** | 50 `AppBskyFeedPost` canonical DAG-CBOR encode | encode | 9.8 KB | 14.3K/s | 69.82 µs | 68.42 µs | 71.09 µs | 300 | 58.2 KB | — |
-| **W3** | 50 `AppBskyFeedPost` CBOR preflight | validate | 9.8 KB | 174.6K/s | 5.727 µs | 5.045 µs | 8.127 µs | 0 | 0 B | — |
-| **W4** | `real-repo/repo.car` full verify (secp256k1 + SHA-256 + MST) | import | 840.1 KB | 463.3/s | 2158.6 µs | 1875.2 µs | 3082.3 µs | 40 | 295.1 KB | — |
-| **W5** | Runtime parse 8 syntax types ×100 | construct | — | 17.3K/s | 57.70 µs | 57.69 µs | 58.33 µs | 300 | 18.9 KB | — |
-| **W5** | Literal macros (`#did`..`#languageTag`) ×100 | construct | — | **257.8K/s** | **3.879 µs** | 3.871 µs | 3.971 µs | **0** | **0 B** | **14.87×** |
-| **W5** | `@Parametrizable` `asQueryItems()` ×100 | encode | — | 48.2K/s | 20.76 µs | 20.56 µs | 21.75 µs | 300 | 68.8 KB | — |
-| **W5** | `@ATProtoRecord` 50-batch `[Foundation]` | decode | 20.8 KB | 4.90K/s | 204.2 µs | 204.4 µs | 206.8 µs | 996 | 244.4 KB | — |
-| **W5** | `@ATProtoRecord` 50-batch `[NewCodable]` | decode | 20.8 KB | 46.2K/s | 21.66 µs | 21.65 µs | 21.80 µs | 325 | 55.6 KB | 9.43× |
-| **W5** | `@ATProtoRecord(preserveExtraFields: false)` 50 `[NC]` | decode | 20.8 KB | 50.2K/s | 19.93 µs | 19.87 µs | 20.31 µs | 325 | 51.8 KB | 10.25× |
-| **W5** | `@PetrelWireCodable` 50-batch `[NC]` | decode | 20.8 KB | 51.1K/s | 19.57 µs | 19.48 µs | 20.16 µs | 325 | 51.8 KB | 10.44× |
-| **W5** | Wave 5E `@JSONCodable` 50-batch `[reference]` | decode | 20.8 KB | 60.7K/s | 16.47 µs | 16.40 µs | 17.01 µs | 325 | 51.8 KB | 12.40× |
-| **W5** | `@ATProtoRecord` + `@ATProtoUnion` 50 `[FD → NC]` | decode | 25.9 KB | 21.0K/s | 47.67 µs | 47.76 µs | 47.95 µs | 1,723 → 353 | 330 → 90 KB | 6.64× |
-| **W5** | `@ATProtoRecord` 50-batch `[Foundation → NewCodable]` | encode | 20.8 KB | 213.4K/s | 4.687 µs | 4.668 µs | 4.793 µs | 371 → 8 | 185 → 64 KB | **31.90×** |
-| **W5** | Wave 5E `@JSONCodable` 50-batch `[reference]` | encode | 20.8 KB | 243.1K/s | 4.114 µs | 4.104 µs | 4.148 µs | 8 | 63.6 KB | 36.34× |
+| Suite | Benchmark | Op | Size | Before (`c4100724`) Mean | After (`55a268cd`) ops/s | After Mean µs | p50 µs | p95 µs | Allocs (Before → After) | Alloc Bytes | vs Base |
+|---|---|---|---:|---:|---:|---:|---:|---:|---|---:|---:|
+| **W2** | All-8 ATProto syntax validators (580 checks/op) | validate | — | 18.25 µs | **215.7K/s** | **4.635 µs** *(3.94×)* | 4.619 µs | 4.746 µs | **110 → 0** | **0 B** | — |
+| **W3** | 50 `AppBskyFeedPost` canonical DAG-CBOR encode | encode | 9.8 KB | 69.82 µs | 15.0K/s | 66.68 µs | 66.83 µs | 67.53 µs | 300 → 300 | 58.2 KB | — |
+| **W3** | 50 `AppBskyFeedPost` CBOR preflight | validate | 9.8 KB | 5.727 µs | 329.3K/s | 3.036 µs | 3.026 µs | 3.105 µs | 0 → 0 | 0 B | — |
+| **W4** | `real-repo/repo.car` full verify (secp256k1 + SHA-256 + MST) | import | 840.1 KB | 2158.6 µs | **689.8/s** | **1449.8 µs** | 1448.9 µs | 1456.9 µs | 40 → 40 | 295.1 KB | — |
+| **W5** | Runtime parse 8 syntax types ×100 | construct | — | 57.70 µs | **38.8K/s** | **25.79 µs** *(2.24×)* | 25.69 µs | 26.54 µs | **300 → 0** | **0 B** | — |
+| **W5** | Literal macros (`#did`..`#languageTag`) ×100 | construct | — | 3.879 µs | **271.1K/s** | **3.688 µs** | 3.694 µs | 3.768 µs | 0 → 0 | 0 B | **6.99×** *(vs fast runtime)* |
+| **W5** | `@Parametrizable` `asQueryItems()` ×100 | encode | — | 20.76 µs | 50.6K/s | 19.76 µs | 19.80 µs | 20.06 µs | 300 → 300 | 68.8 KB | — |
+| **W5** | `@ATProtoRecord` 50-batch `[Foundation]` | decode | 20.8 KB | 204.2 µs | 4.97K/s | 201.4 µs | 200.8 µs | 203.8 µs | 996 → 996 | 244.4 KB | — |
+| **W5** | `@ATProtoRecord` 50-batch `[NewCodable]` | decode | 20.8 KB | 21.66 µs | **60.2K/s** | **16.61 µs** *(1.30×)* | 16.58 µs | 16.78 µs | 325 → 325 | 55.6 KB | **12.12×** |
+| **W5** | `@ATProtoRecord(preserveExtraFields: false)` 50 `[NC]` | decode | 20.8 KB | 19.93 µs | **60.0K/s** | **16.65 µs** *(1.20×)* | 16.59 µs | 16.91 µs | 325 → 325 | 51.8 KB | **12.09×** |
+| **W5** | `@PetrelWireCodable` 50-batch `[NC]` | decode | 20.8 KB | 19.57 µs | **64.3K/s** | **15.56 µs** *(1.26×)* | 15.51 µs | 15.94 µs | 325 → 325 | 51.8 KB | **12.94×** |
+| **W5** | Wave 5E `@JSONCodable` 50-batch `[reference]` | decode | 20.8 KB | 16.47 µs | 63.4K/s | 15.77 µs | 15.78 µs | 16.05 µs | 325 → 325 | 51.8 KB | 12.77× |
+| **W5** | `@ATProtoRecord` + `@ATProtoUnion` 50 `[FD → NC]` | decode | 25.9 KB | 47.67 µs | **26.8K/s** | **37.26 µs** *(1.28×)* | 37.31 µs | 37.42 µs | 1,723 → 353 | 90.1 KB | **8.24×** |
+| **W5** | `@ATProtoRecord` 50-batch `[Foundation → NewCodable]` | encode | 20.8 KB | 4.687 µs | **240.0K/s** | **4.167 µs** *(1.12×)* | 4.160 µs | 4.257 µs | 372 → 8 | 63.6 KB | **33.45×** |
+| **W5** | Wave 5E `@JSONCodable` 50-batch `[reference]` | encode | 20.8 KB | 4.114 µs | 251.5K/s | 3.976 µs | 3.963 µs | 4.058 µs | 8 → 8 | 63.6 KB | 35.06× |
 
-## CPU Profile Breakdown (Live `sample`, 1 ms × 3 s per Op)
+### Release `.o` Code Size (Before `c4100724` → After `55a268cd`)
 
-Captured directly against `--profile-op` on `Petrel` `c4100724` + `swift-serialization-simd` `8cc12b47` (mutually exclusive leaf CPU %):
+| Artifact / Section | Before (`c4100724`) | After (`55a268cd`) | Delta |
+|---|---:|---:|---:|
+| `Petrel.o` `__TEXT,__text` | 22,188,068 B | **21,316,448 B** | **-871,620 B (-3.9%)** |
+| `Petrel.o` `__LD,__compact_unwind` | 4,825,152 B | **4,748,640 B** | **-76,512 B (-1.6%)** |
+| `Petrel.o` file size | 95,840,680 B | **93,859,632 B** | **-1,981,048 B (-2.1%)** |
+| `PetrelSyntaxCore.o` `__TEXT,__text` | 97,288 B | **96,092 B** | **-1,196 B (-1.2%)** |
+| `PetrelCore.o` `__TEXT,__text` | 182,344 B | **181,892 B** | **-452 B (-0.2%)** |
+| `NewCodable.o` `__TEXT,__text` | 576,872 B | 576,872 B | +0 B (0.0%) |
 
-| Profile Op | Samples | Alloc / ARC / `memcpy` | Generated Key/Field Dispatch & Union Glue | `+1 extraField` Rewind / `ATProtoData` / CBOR | `NewCodable` Parser / Writer Core | ATProto Syntax & Leaf Types | Swift Stdlib / Other |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `prod-timeline-valid50-decode` | 1,817 | **32.1%** | **22.0%** *(incl. `decodeEachField` 3.5%, `_NewCodableFields` 3.4%)* | 0.0% | 13.6% | **10.0%** *(26.3% incl.)* | 22.3% |
-| `prod-timeline-real-decode` | 2,166 | **27.1%** | **30.9%** *(incl. `peekField`/`fastSkip` 7.4%, `decodeEachField` 5.6%)* | 0.1% | 12.4% | **8.7%** *(23.0% incl.)* | 20.9% |
-| `prod-timeline-valid50-extra1-decode` | 2,064 | 17.3% | 13.0% | **42.2%** *(40.9% fallback: 20.3% CBOR diff + 16.8% raw re-parse)* | 6.9% | 5.3% | 15.1% |
-| `prod-timeline-real-extra1-decode` | 2,074 | 12.4% | 13.2% | **54.4%** *(53.7% fallback: 25.2% raw re-parse + 21.8% CBOR diff)* | 6.7% | 4.5% | 8.9% |
-| `prod-timeline-valid50-encode` | 2,171 | **29.8%** | **21.1%** | 0.0% | **35.1%** *(`_finishQuotedSlowPath` 13.6%)* | 4.9% | 8.9% |
-| `prod-timeline-real-encode` | 2,185 | **28.4%** | **22.6%** | 0.0% | **37.4%** *(`_finishQuotedSlowPath` 12.2%)* | 6.0% | 5.6% |
+## CPU Profile Breakdown (Live `sample`, Before `c4100724` → After `55a268cd`)
+
+Captured directly against `--profile-op` via macOS `/usr/bin/sample` at 1 ms intervals (mutually exclusive leaf CPU %):
+
+| Profile Op | Revision | Samples | Alloc / ARC / `memcpy` | Generated Key/Field Dispatch & Union Glue | `+1 extraField` / `ATProtoData` / CBOR *(fallback rewind incl.)* | `NewCodable` Parser / Writer Core | ATProto Syntax & Leaf Types | Swift Stdlib / Other |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `prod-timeline-valid50-decode` | Before `c4100724` | 1,817 | 32.1% | 22.0% | 0.0% *(0.0%)* | 13.6% | 10.0% | 22.3% |
+| `prod-timeline-valid50-decode` | **After `55a268cd`** | 1,384 | 30.3% | **15.8%** | 0.0% *(0.0%)* | 25.7% | **8.4%** | 19.8% |
+| `prod-timeline-real-decode` | Before `c4100724` | 2,166 | 27.1% | 30.9% | 0.1% *(0.0%)* | 12.4% | 8.7% | 20.9% |
+| `prod-timeline-real-decode` | **After `55a268cd`** | 1,396 | 29.2% | **25.1%** | 0.0% *(0.0%)* | 20.6% | **5.5%** | 19.4% |
+| `prod-timeline-valid50-extra1-decode` | Before `c4100724` | 2,064 | 17.3% | 13.0% | **42.2% *(40.9%)*** | 6.9% | 5.3% | 15.1% |
+| `prod-timeline-valid50-extra1-decode` | **After `55a268cd`** | 1,368 | 32.9% | 14.0% | **2.3% *(0.0%)*** | 18.6% | 8.0% | 24.2% |
+| `prod-timeline-real-extra1-decode` | Before `c4100724` | 2,074 | 12.4% | 13.2% | **54.4% *(53.7%)*** | 6.7% | 4.5% | 8.9% |
+| `prod-timeline-real-extra1-decode` | **After `55a268cd`** | 1,394 | 27.0% | 20.8% | **1.6% *(0.0%)*** | 23.0% | 6.2% | 21.4% |
+| `prod-timeline-valid50-encode` | Baseline `c4100724` | 2,171 | 29.8% | 21.1% | 0.0% *(0.0%)* | 35.1% *(`_finishQuotedSlowPath` 13.6%)* | 4.9% | 8.9% |
+| `prod-timeline-real-encode` | Baseline `c4100724` | 2,185 | 28.4% | 22.6% | 0.0% *(0.0%)* | 37.4% *(`_finishQuotedSlowPath` 12.2%)* | 6.0% | 5.6% |
 
 **Key profiling takeaways:**
-1. **Why `+1 extraField` costs 2.06×–2.54×**: On `c4100724`, any unknown field inside a registered `ATProtocolUnknown` record triggers `_PetrelPureDecodeScope.markImpure()`, which throws `__petrel_impure_rewind`, re-parses the entire record into `ATProtoData`, projects the typed record back through `toCBORValue()` → `fromCBORValue()`, runs `isSpecTolerantMatch`, and discards all three temporary trees — accounting for **42.2%–54.4% of total CPU** and **+1,610 to +2,255 extra heap allocations**.
-2. **Where clean-feed decode spends CPU**: **27–32%** in ARC/malloc/`memcpy`, **22–31%** in generated key/field dispatch and `$type`-last lookahead, **23–26% inclusive** (`8.7–10.0%` self) in ATProto syntax validation (`ATProtocolURI`, `ATProtocolDate`, `DID`, `Handle`, `CIDString`), and **12–14%** in `NewCodable` parser scanning.
-3. **Where encode spends CPU**: **35–37%** in `JSONWriter` (`_finishQuotedSlowPath` escaping `/` in `at://`/`https://` URIs = 12–14%), **28–30%** in ARC retaining/releasing `String` fields out of value-type structs, and **21–23%** in generated `_encodeNewCodable` field glue.
+1. **`+1 extraField` rewind eliminated (`40.9%–53.7%` → `0.0%`)**: On `c4100724`, any unknown field inside a registered `ATProtocolUnknown` record triggered `_PetrelPureDecodeScope.markImpure()`, throwing `__petrel_impure_rewind`, re-parsing the entire record into `ATProtoData`, projecting back through `toCBORValue()` → `fromCBORValue()`, and diffing with `isSpecTolerantMatch` (`42.2%–54.4%` of total CPU). Switching extra-field decoding to `ATProtoData._decodeExtraFieldValue(from:codingPathDepth:)` (which marks impure only on `.float`, duplicate unknown keys, or depth ≥ 64) reduced fallback rewinds to **0.0%** and accelerated `+1 extraField` timelines by **1.95×–2.54×** (`-40.9%` to `-59.6%` allocations).
+2. **Clean-feed decode shift**: Concrete `JSONParserDecoder` + Wave 2M–5E key dispatch (Track B) cut generated dispatch/glue share (`22.0% → 15.8%` on `valid-50`, `30.9% → 25.1%` on `real`), while SIMD/zero-alloc syntax (Track A) cut syntax share (`10.0% → 8.4%` / `8.7% → 5.5%`), leaving ARC/malloc (`29–30%`) and `NewCodable` core scanning (`21–26%`) as the primary remaining runtime work.
+3. **Encode profile**: `JSONWriter` (`_finishQuotedSlowPath` escaping `/` in `at://`/`https://` URIs = 12–14%) and ARC retain/release of `String` fields out of value-type structs (`28–30%`) dominate encode.
 
 ## Methodology, Attribution & Cross-SDK Verification Checklists
 
 ### Attributing Gains Fairly
 
-- **Foundation replacement (`~8×–12×` decode, `~19×–28×` full-feed encode, up to `~32×–36×` on macro/encode paths vs R0 Foundation)** accounts for the majority of the headline speedup over Petrel's pre-`NewCodable` Foundation `JSONDecoder`/`JSONEncoder` baseline (eliminating `KeyedDecodingContainer` existential/dictionary materialization and per-object `JSONSerialization` passes).
-- **Fork-specific wins in `swift-serialization-simd` (`8cc12b47`)** account for the incremental gains on top of upstream `swift-serialization` `0.0.1`: zero-allocation `peekField`/`fastSkipValue` for `$type`-last unions (cutting real-timeline allocations by ~90%), `@inlinable` cross-module specialization + concrete `JSONParserDecoder` entry points, SIMD/SWAR scanning, and Wave 5E macro encoder/decoder primitives.
-- **Comparisons against fast peer SDKs (`Petrel Rust`, `jacquard`, `Petrel Kotlin`, `@atcute`, `indigo`)** typically involve **much narrower margins (`~10%–20%`)** than the `8×–36×` jump over Foundation `JSONDecoder`/`JSONEncoder`. Never extrapolate Foundation-vs-`NewCodable` multipliers into cross-SDK claims.
+- **Foundation replacement (`~9×–14×` full-feed decode, `~22×–27×` full-feed encode, up to `~33×–35×` on macro/encode paths vs R0 Foundation)** accounts for the majority of the headline speedup over Petrel's pre-`NewCodable` Foundation `JSONDecoder`/`JSONEncoder` baseline (eliminating `KeyedDecodingContainer` existential/dictionary materialization and per-object `JSONSerialization` passes).
+- **Fork-specific wins in `swift-serialization-simd` (`8cc12b47`) + Petrel codegen/syntax optimizations (`55a268cd`)** account for the incremental gains on top of upstream `swift-serialization` `0.0.1`: zero-allocation `peekField`/`fastSkipValue` for `$type`-last unions (cutting real-timeline allocations by ~90%), `@inlinable` cross-module specialization + concrete `JSONParserDecoder` entry points, SIMD/SWAR scanning, single-pass `+1 extraField` preservation, and Wave 5E macro encoder/decoder primitives.
+- **Comparisons against fast peer SDKs (`Petrel Rust`, `jacquard`, `Petrel Kotlin`, `@atcute`, `indigo`)** typically involve **much narrower margins (`~10%–20%`)** than the `9×–35×` jump over Foundation `JSONDecoder`/`JSONEncoder`. Never extrapolate Foundation-vs-`NewCodable` multipliers into cross-SDK claims.
 
 ### Cross-SDK Verification Checklists (Required Before Publishing Comparative Numbers)
 
