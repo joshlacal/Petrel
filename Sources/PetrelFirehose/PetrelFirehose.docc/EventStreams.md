@@ -256,7 +256,7 @@ The consumers are transport-agnostic: they talk to ``FirehoseWebSocketSession`` 
 
 On Apple platforms that is all you need. On Linux, `URLSessionWebSocketTask` exists in
 swift-corelibs-foundation but only functions when the system libcurl was built with WebSocket
-support. The official Swift 6.1 image for Ubuntu 22.04 (libcurl 7.81) is not: there every
+support. The official Swift image for Ubuntu 22.04 (libcurl 7.81) is not: there every
 connection fails with "WebSockets not supported by libcurl". Petrel reports that as
 ``FirehoseSubscriptionError/webSocketTransportUnavailable(_:)`` and ends the stream instead of
 retrying. Check your target system before relying on the default transport.

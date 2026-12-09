@@ -1,8 +1,7 @@
 // swift-tools-version: 6.4
 //
 // Benchmark: swift-serialization (NewCodable) vs Petrel's Foundation Codable
-// path, on the same AT Protocol payloads. Separate package so Petrel itself
-// keeps its Swift 6.1 / iOS 18 / macOS 15 floor.
+// path, on the same AT Protocol payloads.
 
 import PackageDescription
 
@@ -22,8 +21,9 @@ let package = Package(
     ],
     dependencies: [
         .package(name: "Petrel", path: "../.."),
-        // Fork with zero-alloc peekField(key:decodeValue:) + fastSkipValue (upstream PR #8).
-        .package(url: "https://github.com/joshlacal/swift-serialization", revision: "e18222a6ffc9a8f8e8a3ce150937fe128bbc9692"),
+        // Same fork and revision as the root Package.swift: a package graph can hold only one
+        // package that provides the NewCodable module.
+        .package(url: "https://github.com/joshlacal/swift-serialization-simd.git", revision: "5bab2c4cb1590a2fd40a568d9114cdd4c4cbe05f"),
     ],
     targets: [
         .target(
@@ -34,7 +34,7 @@ let package = Package(
             name: "PetrelNewCodableModels",
             dependencies: [
                 .product(name: "Petrel", package: "Petrel"),
-                .product(name: "NewCodable", package: "swift-serialization"),
+                .product(name: "NewCodable", package: "swift-serialization-simd"),
             ],
             swiftSettings: [
                 .enableExperimentalFeature("Lifetimes"),
@@ -46,7 +46,7 @@ let package = Package(
                 "DarwinMallocCount",
                 "PetrelNewCodableModels",
                 .product(name: "Petrel", package: "Petrel"),
-                .product(name: "NewCodable", package: "swift-serialization"),
+                .product(name: "NewCodable", package: "swift-serialization-simd"),
             ],
             swiftSettings: [
                 .enableExperimentalFeature("Lifetimes"),
@@ -59,7 +59,7 @@ let package = Package(
                 "NewCodableEngine",
                 "PetrelNewCodableModels",
                 .product(name: "Petrel", package: "Petrel"),
-                .product(name: "NewCodable", package: "swift-serialization"),
+                .product(name: "NewCodable", package: "swift-serialization-simd"),
             ],
             resources: [.copy("Fixtures")],
             swiftSettings: [

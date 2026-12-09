@@ -12,7 +12,7 @@ A PDS has two OAuth jobs. As an *authorization server* it authenticates the acco
 
 <!-- compile-example: oauth-server-package-manifest -->
 ```swift
-// swift-tools-version: 6.1
+// swift-tools-version: 6.4
 import PackageDescription
 
 let package = Package(

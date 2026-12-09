@@ -121,12 +121,13 @@ let package = Package(
         // 0.x: every minor may change API, so the range stops at the next
         // minor. Only Sources/PetrelCrypto/K256Backend.swift uses the module.
         .package(url: "https://github.com/21-DOT-DEV/swift-secp256k1.git", .upToNextMinor(from: "0.25.0")),
-        // swift-serialization (NewCodable) fork (https://github.com/joshlacal/swift-serialization.git,
-        // bookmark `simd-hillclimb`, revision `ad19e252f6ab7a2c37e7b8c3cc068e110d9c877a`): concrete
-        // witness specialization, Bucket 1 hot-path optimizations, and Item 5 64B/16B fastSkipContainer.
+        // swift-serialization-simd: the fork of swiftlang/swift-serialization (NewCodable) that Petrel
+        // builds against. Pinned to a revision on its `main` because the fork has no version tags.
+        // It adds a concrete JSONParserDecoder decode entry point, faster container skipping and
+        // number parsing, and input-safety fixes; the fork README lists every change.
         .package(
-            url: "https://github.com/joshlacal/swift-serialization.git",
-            revision: "ad19e252f6ab7a2c37e7b8c3cc068e110d9c877a"
+            url: "https://github.com/joshlacal/swift-serialization-simd.git",
+            revision: "5bab2c4cb1590a2fd40a568d9114cdd4c4cbe05f"
         ),
         // Pinned to 1.5.7: release tag ships Package.swift with the `libzstd` product.
         .package(url: "https://github.com/facebook/zstd.git", .upToNextMinor(from: "1.5.7")),
@@ -182,7 +183,7 @@ let package = Package(
                 "PetrelCrypto",
                 "SwiftCBOR",
                 .product(name: "Crypto", package: "swift-crypto"),
-                .product(name: "NewCodable", package: "swift-serialization"),
+                .product(name: "NewCodable", package: "swift-serialization-simd"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
@@ -198,7 +199,7 @@ let package = Package(
                 .product(name: "AsyncDNSResolver", package: "swift-async-dns-resolver"),
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "Logging", package: "swift-log"),
-                .product(name: "NewCodable", package: "swift-serialization"),
+                .product(name: "NewCodable", package: "swift-serialization-simd"),
                 .target(name: "CLibSecretShim", condition: .when(platforms: [.linux])),
             ],
             swiftSettings: [
@@ -325,7 +326,7 @@ let package = Package(
             name: "PetrelOzone",
             dependencies: [
                 "Petrel",
-                .product(name: "NewCodable", package: "swift-serialization"),
+                .product(name: "NewCodable", package: "swift-serialization-simd"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
@@ -402,7 +403,7 @@ let package = Package(
                 "Petrel",
                 "PetrelCrypto",
                 .product(name: "Logging", package: "swift-log"),
-                .product(name: "NewCodable", package: "swift-serialization"),
+                .product(name: "NewCodable", package: "swift-serialization-simd"),
             ],
             resources: [.copy("Vectors")]
         ),
@@ -496,7 +497,7 @@ let package = Package(
             name: "PetrelLexiconFixture",
             dependencies: [
                 "Petrel",
-                .product(name: "NewCodable", package: "swift-serialization"),
+                .product(name: "NewCodable", package: "swift-serialization-simd"),
             ],
             path: "Tests/LexiconFixture/Generated",
             swiftSettings: [

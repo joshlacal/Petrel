@@ -4,9 +4,12 @@ A benchmark and Apple Silicon / iOS profiling harness comparing [swift-serializa
 (module `NewCodable`) against the path Petrel uses in production:
 Foundation `JSONDecoder()` / `JSONEncoder()` on Petrel's generated lexicon models.
 
-It is a separate package so Petrel keeps its own Swift 6.1 / iOS 18 / macOS 15 floor.
-This branch currently pins [`joshlacal/swift-serialization@e18222a`](https://github.com/joshlacal/swift-serialization/commit/e18222a6ffc9a8f8e8a3ce150937fe128bbc9692)
-(upstream [PR #8](https://github.com/swiftlang/swift-serialization/pull/8)), which adds zero-allocation `peekField(key:decodeValue:)` lookahead for internally tagged `$type` unions.
+It builds against the same fork and revision as Petrel itself,
+[`joshlacal/swift-serialization-simd`](https://github.com/joshlacal/swift-serialization-simd)
+(see the root `Package.swift` for the pinned revision). The measurements recorded below were
+taken on an earlier revision of that fork, `e18222a` (upstream
+[PR #8](https://github.com/swiftlang/swift-serialization/pull/8)), which added zero-allocation
+`peekField(key:decodeValue:)` lookahead for internally tagged `$type` unions.
 
 ## What is compared
 

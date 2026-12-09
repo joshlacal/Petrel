@@ -1,10 +1,10 @@
 # Linux support
 
 Every library product in the root package builds and is tested on Linux. CI runs the full
-test suite, a debug build and a release build on Ubuntu 22.04 (`swift:6.1.2-jammy`, Swift 6.1.2)
+test suite, a debug build and a release build on Ubuntu 22.04 (`swift:6.4.2-jammy`, Swift 6.4.2)
 with strict concurrency, and fails on any compiler warning in Petrel-owned code
-(`.github/workflows/swift.yml`, `Scripts/verify-owned-warnings.sh`). Swift 6.1 is the minimum
-toolchain (`swift-tools-version: 6.1`).
+(`.github/workflows/swift.yml`, `Scripts/verify-owned-warnings.sh`). Swift 6.4 is the minimum
+toolchain (`swift-tools-version: 6.4`).
 
 ## System prerequisites
 
@@ -40,7 +40,7 @@ Debian/Ubuntu).
 | Keychain access groups | Apple-only. Passing an `accessGroup` has no effect on Linux backends. |
 | Secure Enclave signing | `SecureEnclaveP256Signer` (PetrelCrypto) exists only on iOS, macOS and visionOS. Software P-256 and K-256 keys work everywhere. |
 | Image metadata stripping | `ImageMetadataStripper` rewrites JPEG, PNG, WebP and GIF losslessly in pure Swift on every platform, so uploads keep stripping metadata by default on Linux. Other image types (HEIC, HEIF, AVIF, TIFF, …) need ImageIO and are refused on Linux with `ImageMetadataStrippingError.unsupportedImageFormat`; nothing is uploaded unstripped. Pass `stripMetadata: false` to send bytes untouched. |
-| Event-stream WebSockets | All WebSocket connections use `URLSessionWebSocketTask`, which on Linux works only if the system libcurl was built with WebSocket support. The libcurl 7.81 in Ubuntu 22.04, and so in the `swift:6.1.2-jammy` image CI uses, is not: connections fail at once. `PetrelFirehose` and `PetrelJetstream` report this as `FirehoseSubscriptionError.webSocketTransportUnavailable` and let you replace the transport: conform a WebSocket client of your choice (for example one built on swift-nio) to `FirehoseWebSocketSessionFactory` / `FirehoseWebSocketSession` and pass it as `sessionFactory` in the subscription or `JetstreamClient` configuration. Petrel does not ship such a transport. The generated subscription methods on `ATProtoClient` (`client.com.atproto.sync.subscribeRepos()`, `subscribeLabels()`) have no replaceable transport, so on such systems use `PetrelFirehose` instead. Frame decoding, commit verification and everything else in both products work unchanged on Linux. |
+| Event-stream WebSockets | All WebSocket connections use `URLSessionWebSocketTask`, which on Linux works only if the system libcurl was built with WebSocket support. The libcurl 7.81 in Ubuntu 22.04, and so in the `swift:6.4.2-jammy` image CI uses, is not: connections fail at once. `PetrelFirehose` and `PetrelJetstream` report this as `FirehoseSubscriptionError.webSocketTransportUnavailable` and let you replace the transport: conform a WebSocket client of your choice (for example one built on swift-nio) to `FirehoseWebSocketSessionFactory` / `FirehoseWebSocketSession` and pass it as `sessionFactory` in the subscription or `JetstreamClient` configuration. Petrel does not ship such a transport. The generated subscription methods on `ATProtoClient` (`client.com.atproto.sync.subscribeRepos()`, `subscribeLabels()`) have no replaceable transport, so on such systems use `PetrelFirehose` instead. Frame decoding, commit verification and everything else in both products work unchanged on Linux. |
 | OAuth sign-in | There is no system web-authentication sheet. Open the URL returned by `startOAuthFlow` yourself and pass the redirect back with `handleOAuthCallback(url:)` (for example from a loopback HTTP listener). |
 | OAuth server metadata fetches | `PetrelOAuthServer` refuses to fetch client metadata over a transport that does not pin the approved IP addresses. The pinning NIO transport lives in the nested `Server/` package (`PetrelOAuthServerHummingbird`), which builds on Linux. |
 | DNS TXT records | Handle (`_atproto`) and permission-set (`_lexicon`) lookups use c-ares through swift-async-dns-resolver 0.8.1, which returns each character-string of a TXT record as a separate record. A TXT value split across several strings is therefore not joined on Linux, and a split `did=` value is read truncated. A `did=` line for a `did:plc` or an ordinary `did:web` fits in one 255-byte string, so normal handle and Lexicon resolution is unaffected. |
@@ -123,13 +123,13 @@ EnvironmentFile=/etc/example-app/petrel.env
 Build and run on the same distribution so the Swift runtime libraries match:
 
 ```dockerfile
-FROM swift:6.1.2-jammy AS builder
+FROM swift:6.4.2-jammy AS builder
 RUN apt-get update && apt-get install -y libsecret-1-dev libglib2.0-dev pkg-config
 WORKDIR /build
 COPY . .
 RUN swift build -c release
 
-FROM swift:6.1.2-jammy-slim
+FROM swift:6.4.2-jammy-slim
 RUN apt-get update && apt-get install -y libsecret-1-0 libglib2.0-0 ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=builder /build/.build/release/App /app/App

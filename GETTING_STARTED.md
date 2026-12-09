@@ -6,11 +6,11 @@ in the documentation goes further: loopback OAuth for development, posting, and 
 
 ## Install
 
-Petrel needs Swift 6.1 or later and runs on macOS 15+, iOS 18+, tvOS 18+ and Linux.
+Petrel needs Swift 6.4 or later (Xcode 27) and runs on macOS 15+, iOS 18+, tvOS 18+ and Linux.
 
 <!-- compile-example: guide-package-manifest -->
 ```swift
-// swift-tools-version: 6.1
+// swift-tools-version: 6.4
 
 import PackageDescription
 
@@ -71,7 +71,7 @@ func printProfileAndPosts(handle: String) async throws {
 
 Each Lexicon method is a method on its namespace (`app.bsky.feed.getAuthorFeed` is
 `client.app.bsky.feed.getAuthorFeed(input:)`) and returns `(responseCode, data)`. Fields that
-can hold any record are `ATProtocolValueContainer`; `decoded(_:)` returns the typed value.
+can hold any record are `ATProtocolUnknown`; `decoded(_:)` returns the typed value.
 
 ## Sign in
 

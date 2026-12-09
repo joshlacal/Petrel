@@ -40,7 +40,7 @@ Add more schemas under `lexicons/` and run `generate` again.
 
 ## Using an overlay
 
-Call `register()` once at startup so records returned inside `ATProtocolValueContainer`
+Call `register()` once at startup so records returned inside `ATProtocolUnknown`
 (for example from `com.atproto.repo.getRecord`) decode to your types:
 
 ```swift

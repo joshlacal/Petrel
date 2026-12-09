@@ -4,7 +4,7 @@ Petrel is a Swift 6 SDK for the AT Protocol (Authenticated Transfer Protocol). T
 
 ## Prerequisites
 
-- **Swift**: Swift 6.1 toolchain or later (macOS 15+, iOS 18+, or Linux). Linux CI uses Swift 6.1.2 on Ubuntu 22.04; on Linux also install `libsecret-1-dev libglib2.0-dev pkg-config` (see [LINUX_SUPPORT.md](LINUX_SUPPORT.md)).
+- **Swift**: Swift 6.4 toolchain or later (Xcode 27; macOS 15+, iOS 18+, or Linux). Linux CI uses Swift 6.4.2 on Ubuntu 22.04; on Linux also install `libsecret-1-dev libglib2.0-dev pkg-config` (see [LINUX_SUPPORT.md](LINUX_SUPPORT.md)).
 - **Python**: Python 3 with `jinja2` and `aiofiles`, for the code generator.
 - **SwiftFormat**: pinned to **0.61.1**. CI runs
   `nicklockwood/SwiftFormat@0.61.1` (see `.github/workflows/lint.yml` and

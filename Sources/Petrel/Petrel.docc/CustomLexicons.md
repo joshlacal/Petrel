@@ -90,7 +90,7 @@ The generated sources go in a target of your own that depends on `Petrel`:
 
 <!-- compile-example: overlay-package-manifest -->
 ```swift
-// swift-tools-version: 6.1
+// swift-tools-version: 6.4
 
 import PackageDescription
 

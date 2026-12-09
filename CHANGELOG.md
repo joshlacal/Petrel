@@ -5,6 +5,39 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+The next release is a major version: the toolchain floor rises and a public type is replaced.
+
+### Changed
+
+- **Source-breaking: Swift 6.4 is now the minimum toolchain** (`swift-tools-version: 6.4`, Xcode 27).
+  Deployment targets are unchanged (macOS 15, iOS 18, tvOS 18, Linux). Linux CI now runs Swift
+  6.4.2 on Ubuntu 22.04.
+- **Source-breaking: `ATProtocolValueContainer` is replaced by `ATProtocolUnknown` and
+  `ATProtoData`.** A field that can hold any record is now an opaque `ATProtocolUnknown`;
+  `decoded(_:)` returns the typed value and `ATProtoData` is the plain data-model value
+  (null, boolean, integer, string, bytes, link, array, object, plus a fractional number that only
+  lenient JSON decoding produces). Decoding `ATProtoData` rejects
+  input nested deeper than `ATProtoData.maxDecodingDepth` (64).
+- **JSON decoding and encoding use `swift-serialization` (`NewCodable`) on macOS 26, iOS 26 and
+  tvOS 26 or later**, and on Linux; older OS versions keep the
+  Foundation `JSONDecoder` / `JSONEncoder` path. Both paths are tested to produce the same values.
+  `PetrelJSON.isUsingNewCodable` reports which one is active.
+- **Duplicate object keys: the first occurrence wins**, on both JSON paths and in generated,
+  OAuth, DID and Jetstream decoders. Jetstream rejects a message that repeats a
+  security-relevant key.
+- **Trailing commas** are accepted only when decoding a record whose `$type` is registered; the
+  fallback, `ATProtoData` and lazy `ATProtocolUnknown` paths reject them.
+- Generated Swift no longer contains `fatalError` or force-unwrap traps. The generator manifest
+  gains `inlinable_new_codable` and `concrete_new_codable_decode`.
+
+### Dependencies
+
+- Adds [`joshlacal/swift-serialization-simd`](https://github.com/joshlacal/swift-serialization-simd),
+  a fork of `swiftlang/swift-serialization`, pinned by revision because the fork has no version
+  tags yet. SwiftPM does not let a package that is required by version depend on a
+  revision-pinned package, so the fork needs a version tag, and this dependency a version
+  requirement, before the next Petrel release is tagged.
+
 ### Added
 
 - `ATProtocolDecodingFailure`, `ATProtocolUnknown.decodingFailure` and `ATProtoData.decodingFailure`.

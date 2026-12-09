@@ -4,11 +4,11 @@ Install Petrel, run a public query, sign in, and publish a post.
 
 ## Installation
 
-Add Petrel `2.0.0` to your `Package.swift`. Petrel needs Swift 6.1 or later and supports macOS 15, iOS 18 and tvOS 18 or later, plus Linux (see `LINUX_SUPPORT.md` in the repository):
+Add Petrel `2.0.0` to your `Package.swift`. Petrel needs Swift 6.4 or later (Xcode 27) and supports macOS 15, iOS 18 and tvOS 18 or later, plus Linux (see `LINUX_SUPPORT.md` in the repository):
 
 <!-- compile-example: package-manifest -->
 ```swift
-// swift-tools-version: 6.1
+// swift-tools-version: 6.4
 
 import PackageDescription
 
