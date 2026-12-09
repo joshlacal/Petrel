@@ -352,7 +352,7 @@ public enum _LexiconNewCodableHelpers {
 
     /// Lenient/strict decode for an optional property, keeping malformed values in `extraFields`.
     @inlinable
-    @inline(__always)
+    @inline(never)
     public static func decodeOptionalLenient<T: JSONDecodable, D: JSONDecoderProtocol & ~Escapable>(
         _ type: T.Type,
         name: StaticString,
@@ -390,7 +390,7 @@ public enum _LexiconNewCodableHelpers {
     /// Lenient/strict decode for an optional property on structs without `extraFields`
     /// (e.g. XRPC outputs).
     @inlinable
-    @inline(__always)
+    @inline(never)
     public static func decodeOptionalLenientNoExtra<T: JSONDecodable, D: JSONDecoderProtocol & ~Escapable>(
         _ type: T.Type,
         name: StaticString,
@@ -422,7 +422,7 @@ public enum _LexiconNewCodableHelpers {
     /// Lenient/strict decode for an optional property whose type `T` itself accepts JSON `null`
     /// (`ATProtocolUnknown`, `ATProtoData`).
     @inlinable
-    @inline(__always)
+    @inline(never)
     public static func decodeOptionalNullAware<T: JSONDecodable, D: JSONDecoderProtocol & ~Escapable>(
         _ type: T.Type,
         name: StaticString,
@@ -443,7 +443,7 @@ public enum _LexiconNewCodableHelpers {
 
     /// Lenient/strict decode for an optional null-accepting property on structs without `extraFields`.
     @inlinable
-    @inline(__always)
+    @inline(never)
     public static func decodeOptionalNullAwareNoExtra<T: JSONDecodable, D: JSONDecoderProtocol & ~Escapable>(
         _ type: T.Type,
         name: StaticString,
@@ -462,7 +462,7 @@ public enum _LexiconNewCodableHelpers {
 
     /// Lenient/strict decode for a tri-state `ATProtoNullable<Wrapped>` optional property.
     @inlinable
-    @inline(__always)
+    @inline(never)
     public static func decodeOptionalTriState<T: JSONDecodable, D: JSONDecoderProtocol & ~Escapable>(
         _ type: T.Type,
         name: StaticString,
@@ -492,7 +492,7 @@ public enum _LexiconNewCodableHelpers {
 
     /// Lenient/strict decode for a tri-state `ATProtoNullable<Wrapped>` optional property without `extraFields`.
     @inlinable
-    @inline(__always)
+    @inline(never)
     public static func decodeOptionalTriStateNoExtra<T: JSONDecodable, D: JSONDecoderProtocol & ~Escapable>(
         _ type: T.Type,
         name: StaticString,
@@ -728,6 +728,7 @@ public enum _LexiconNewCodableHelpers {
     /// Concrete `JSONParserDecoder` lenient/strict optional decode for non-null-accepting types
     /// (with `extraFields` capture). Outlined (`@inline(never)`) so each `T` specialization is
     /// shared across all structs instead of duplicating `tryDecode` state saves at every call site.
+    /// Checks `decodeNil()` upfront (1-byte `'n'` peek) so JSON `null` values never throw.
     @inlinable
     @inline(never)
     public static func decodeOptionalLenientFast<T: JSONDecodable>(
@@ -739,17 +740,22 @@ public enum _LexiconNewCodableHelpers {
         rejectingNull: Bool,
         extraFields: inout [String: ATProtoData]
     ) throws(CodingError.Decoding) -> T? {
+        if try decoder.decodeNil() {
+            if strict, rejectingNull {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return nil
+        }
         switch decoder.tryDecode({ d throws(CodingError.Decoding) in
             try d.decode(type)
         }) {
         case let .success(val):
             return val
         case let .failure(err):
-            try _handleOptionalFailureOrNullFast(
+            try _handleOptionalFailureFast(
                 name: name,
                 error: err,
                 strict: strict,
-                rejectingNull: rejectingNull,
                 decoder: &decoder,
                 cursor: &cursor,
                 extraFields: &extraFields
@@ -760,6 +766,7 @@ public enum _LexiconNewCodableHelpers {
 
     /// Concrete `JSONParserDecoder` lenient/strict optional decode for non-null-accepting types
     /// on structs without `extraFields`. Outlined to share one specialization per `T`.
+    /// Checks `decodeNil()` upfront (1-byte `'n'` peek) so JSON `null` values never throw.
     @inlinable
     @inline(never)
     public static func decodeOptionalLenientNoExtraFast<T: JSONDecodable>(
@@ -770,17 +777,22 @@ public enum _LexiconNewCodableHelpers {
         strict: Bool,
         rejectingNull: Bool
     ) throws(CodingError.Decoding) -> T? {
+        if try decoder.decodeNil() {
+            if strict, rejectingNull {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return nil
+        }
         switch decoder.tryDecode({ d throws(CodingError.Decoding) in
             try d.decode(type)
         }) {
         case let .success(val):
             return val
         case let .failure(err):
-            try _handleOptionalFailureOrNullNoExtraFast(
+            try _handleOptionalFailureNoExtraFast(
                 name: name,
                 error: err,
                 strict: strict,
-                rejectingNull: rejectingNull,
                 decoder: &decoder,
                 cursor: &cursor
             )
@@ -945,6 +957,12 @@ public enum _LexiconNewCodableHelpers {
         strict: Bool,
         extraFields: inout [String: ATProtoData]
     ) throws(CodingError.Decoding) -> Data? {
+        if try decoder.decodeNil() {
+            if strict {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return nil
+        }
         switch decoder.tryDecode({ d throws(CodingError.Decoding) -> Data in
             let b64 = try d.decode(String.self)
             guard let rawData = Data(base64Encoded: b64) else {
@@ -958,11 +976,10 @@ public enum _LexiconNewCodableHelpers {
         case let .success(rawData):
             return rawData
         case let .failure(err):
-            try _handleOptionalFailureOrNullFast(
+            try _handleOptionalFailureFast(
                 name: name,
                 error: err,
                 strict: strict,
-                rejectingNull: true,
                 decoder: &decoder,
                 cursor: &cursor,
                 extraFields: &extraFields
@@ -980,6 +997,12 @@ public enum _LexiconNewCodableHelpers {
         cursor: inout _JSONStructCursor,
         strict: Bool
     ) throws(CodingError.Decoding) -> Data? {
+        if try decoder.decodeNil() {
+            if strict {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return nil
+        }
         switch decoder.tryDecode({ d throws(CodingError.Decoding) -> Data in
             let b64 = try d.decode(String.self)
             guard let rawData = Data(base64Encoded: b64) else {
@@ -993,11 +1016,10 @@ public enum _LexiconNewCodableHelpers {
         case let .success(rawData):
             return rawData
         case let .failure(err):
-            try _handleOptionalFailureOrNullNoExtraFast(
+            try _handleOptionalFailureNoExtraFast(
                 name: name,
                 error: err,
                 strict: strict,
-                rejectingNull: true,
                 decoder: &decoder,
                 cursor: &cursor
             )

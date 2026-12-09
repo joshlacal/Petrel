@@ -326,44 +326,70 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
             case _petrelDollarType
             case _petrelUnknown
 
+            @_transparent
             {% if ctx.inlinable_new_codable %}@usableFromInline
-            {% endif %}struct _ColdState {
+            {% endif %}var staticString: StaticString {
+                switch self {
+                {%- for prop in properties %}
+                case .{{ prop.key }}: "{{ prop.name | escapeStringLiteral }}"
+                {%- endfor %}
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
+                }
+            }
+
+            {{ properties | packedFieldRawBytes('_NewCodableFields', '_petrelUnknown', true, ctx.inlinable_new_codable) }}
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        {% if ctx.inlinable_new_codable %}@_optimize(size)
+        @inlinable
+        {% else %}@inline(never)
+        @_optimize(size)
+        {% endif %}public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag{% if not keeps_tag %} _{% endif %}: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            {%- if ctx.uses_strict_flag %}
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            {%- endif %}
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 {%- for prop in properties %}
                 {%- if prop.boxed %}
-                {% if ctx.inlinable_new_codable %}@usableFromInline {% endif %}var _nc_{{ prop.ident_bare }}: IndirectBox<{{ prop.type }}>?
+                var _nc_{{ prop.ident_bare }}: IndirectBox<{{ prop.type }}>?
                 {%- else %}
-                {% if ctx.inlinable_new_codable %}@usableFromInline {% endif %}var _nc_{{ prop.ident_bare }}: {{ prop.type }}?
+                var _nc_{{ prop.ident_bare }}: {{ prop.type }}?
                 {%- endif %}
                 {%- endfor %}
                 {%- if ctx.extra_fields %}
-                {% if ctx.inlinable_new_codable %}@usableFromInline {% endif %}var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncExtraFields: [String: ATProtoData] = [:]
                 {%- endif %}
                 {%- if keeps_tag %}
-                {% if ctx.inlinable_new_codable %}@usableFromInline {% endif %}var _ncWireTypeTag: String?
+                var _ncWireTypeTag: String?
                 {%- endif %}
                 {%- if seen_bit_count > 64 %}
                 {%- for w in range(seen_word_count) %}
-                {% if ctx.inlinable_new_codable %}@usableFromInline {% endif %}var _ncSeen{{ w }}: UInt64 = 0
+                var _ncSeen{{ w }}: UInt64 = 0
                 {%- endfor %}
                 {%- elif seen_bit_count > 32 %}
-                {% if ctx.inlinable_new_codable %}@usableFromInline {% endif %}var _ncSeen: UInt64 = 0
+                var _ncSeen: UInt64 = 0
                 {%- elif seen_bit_count > 0 %}
-                {% if ctx.inlinable_new_codable %}@usableFromInline {% endif %}var _ncSeen: UInt32 = 0
+                var _ncSeen: UInt32 = 0
                 {%- endif %}
-
-                {% if ctx.inlinable_new_codable %}@usableFromInline
-                {% endif %}init() {}
-
-                @inline(never)
-                @_optimize(size)
-                {% if ctx.inlinable_new_codable %}@usableFromInline
-                {% endif %}mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
-                    _ _field: _NewCodableFields{% if ctx.extra_fields %},
-                    _ _ncUnknownKey: String?{% endif %},
-                    _ {% if properties or keeps_tag or ctx.extra_fields %}valueDecoder{% else %}_{% endif %}: inout VD{% if ctx.uses_strict_flag %},
-                    _ strict: Bool{% endif %}{% if keeps_tag %},
-                    _ hidingTypeTag: Bool{% endif %}
-                ) throws(CodingError.Decoding) {
+                var _field: _NewCodableFields = ._petrelUnknown
+                {%- if ctx.extra_fields %}
+                var _ncUnknownKey: String?
+                {%- endif %}
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    {%- if ctx.extra_fields %}
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
+                    {%- endif %}
+                } andValue: { {% if properties or keeps_tag or ctx.extra_fields %}valueDecoder{% else %}_{% endif %} throws(CodingError.Decoding) in
                     switch _field {
                     {%- for prop in properties %}
                     {%- set is_null_aware = prop.type in ['ATProtocolUnknown', 'ATProtoData'] %}
@@ -476,119 +502,40 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                     {%- endif %}
                     }
                 }
-            }
-
-            @_transparent
-            {% if ctx.inlinable_new_codable %}@usableFromInline
-            {% endif %}var staticString: StaticString {
-                switch self {
-                {%- for prop in properties %}
-                case .{{ prop.key }}: "{{ prop.name | escapeStringLiteral }}"
-                {%- endfor %}
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            {{ properties | packedFieldRawBytes('_NewCodableFields', '_petrelUnknown', true, ctx.inlinable_new_codable) }}
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        {% if ctx.inlinable_new_codable %}@_optimize(size)
-        @inlinable
-        {% else %}@inline(never)
-        @_optimize(size)
-        {% endif %}public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag{% if not keeps_tag %} _{% endif %}: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            {%- if ctx.uses_strict_flag %}
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            {%- endif %}
-            {%- if ctx.extra_fields %}
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _s = _NewCodableFields._ColdState()
-                var _field: _NewCodableFields = ._petrelUnknown
-                var _ncUnknownKey: String?
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                    if _field == ._petrelUnknown {
-                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
-                    }
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder{% if ctx.uses_strict_flag %}, strict{% endif %}{% if keeps_tag %}, hidingTypeTag{% endif %})
-                }
-                {%- set rn_words = namespace(emitted=[]) %}
                 {%- for prop in properties %}
                 {%- if prop.required_nullable %}
                 {%- set rn_var = seen_var(loop.index0, seen_bit_count) %}
                 {%- set rn_bit = seen_bit(loop.index0) %}
-                {%- if rn_var not in rn_words.emitted %}
-                {%- set _ = rn_words.emitted.append(rn_var) %}
-                let {{ rn_var }} = _s.{{ rn_var }}
-                {%- endif %}
                 guard ({{ rn_var }} & (1 << {{ rn_bit }})) != 0 else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("{{ prop.name | escapeStringLiteral }}", at: structDecoder.codingPath)
                 }
                 {%- elif not prop.optional %}
-                guard let _nc_{{ prop.ident_bare }} = _s._nc_{{ prop.ident_bare }} else {
+                guard let _nc_{{ prop.ident_bare }} else {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("{{ prop.name | escapeStringLiteral }}", at: structDecoder.codingPath)
                 }
                 {%- endif %}
                 {%- endfor %}
                 return Self(
                     {%- for prop in properties %}
-                    {{ prop.ident }}: {% if not prop.optional and not prop.required_nullable %}_nc_{{ prop.ident_bare }}{% else %}_s._nc_{{ prop.ident_bare }}{% endif %}{% if not loop.last or ctx.extra_fields or keeps_tag or has_boxed %},{% endif %}
+                    {{ prop.ident }}: _nc_{{ prop.ident_bare }}{% if not loop.last or ctx.extra_fields or keeps_tag or has_boxed %},{% endif %}
                     {%- endfor %}
-                    {{ ctx.extra_name }}: _s._ncExtraFields{% if keeps_tag or has_boxed %},{% endif %}
+                    {%- if ctx.extra_fields %}
+                    {{ ctx.extra_name }}: _ncExtraFields{% if keeps_tag or has_boxed %},{% endif %}
+                    {%- endif %}
                     {%- if keeps_tag %}
-                    _wireTypeTag: _s._ncWireTypeTag
+                    _wireTypeTag: _ncWireTypeTag
                     {%- elif has_boxed %}
                     _petrelDirectStorage: ()
                     {%- endif %}
                 )
             }
-            {%- else %}
-            var _s = _NewCodableFields._ColdState()
-            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
-                try _s._decodeColdValue(_field, &valueDecoder{% if ctx.uses_strict_flag %}, strict{% endif %}{% if keeps_tag %}, hidingTypeTag{% endif %})
-            }
-            {%- set rn_words = namespace(emitted=[]) %}
-            {%- for prop in properties %}
-            {%- if prop.required_nullable %}
-            {%- set rn_var = seen_var(loop.index0, seen_bit_count) %}
-            {%- set rn_bit = seen_bit(loop.index0) %}
-            {%- if rn_var not in rn_words.emitted %}
-            {%- set _ = rn_words.emitted.append(rn_var) %}
-            let {{ rn_var }} = _s.{{ rn_var }}
-            {%- endif %}
-            guard ({{ rn_var }} & (1 << {{ rn_bit }})) != 0 else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("{{ prop.name | escapeStringLiteral }}", at: decoder.codingPath)
-            }
-            {%- elif not prop.optional %}
-            guard let _nc_{{ prop.ident_bare }} = _s._nc_{{ prop.ident_bare }} else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("{{ prop.name | escapeStringLiteral }}", at: decoder.codingPath)
-            }
-            {%- endif %}
-            {%- endfor %}
-            return Self(
-                {%- for prop in properties %}
-                {{ prop.ident }}: {% if not prop.optional and not prop.required_nullable %}_nc_{{ prop.ident_bare }}{% else %}_s._nc_{{ prop.ident_bare }}{% endif %}{% if not loop.last or keeps_tag or has_boxed %},{% endif %}
-                {%- endfor %}
-                {%- if keeps_tag %}
-                _wireTypeTag: _s._ncWireTypeTag
-                {%- elif has_boxed %}
-                _petrelDirectStorage: ()
-                {%- endif %}
-            )
-            {%- endif %}
         }
         {%- if ctx.concrete_new_codable_decode %}
+        {%- set use_hot_spec = ctx.hot_spec_decode and prop_count > 0 and prop_count <= 18 %}
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        {% if ctx.inlinable_new_codable %}@inlinable
+        {% if not use_hot_spec %}@_optimize(size)
+        {% endif %}{% if ctx.inlinable_new_codable %}@inlinable
         {% endif %}public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
@@ -619,7 +566,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                 {%- elif seen_bit_count > 0 %}
                 var _ncSeen: UInt32 = 0
                 {%- endif %}
-                {%- if prop_count > 0 and prop_count <= 22 %}
+                {%- if use_hot_spec %}
                 if _c.hasMore {
                     spec: do {
                         {%- if keeps_tag %}
@@ -939,7 +886,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 {%- set enc = namespace(emitted=false, had_opt=false) %}
-                {%- if ctx.encodes_type or properties %}
+                {%- if ctx.encodes_type or prop_count >= 3 %}
                 d._reserveCompactCapacity({{ properties | estimateCompactCapacity(ctx.encodes_type, keeps_tag) }})
                 {%- endif %}
                 {%- if ctx.encodes_type %}
@@ -948,10 +895,11 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                 {%- endif %}
                 {%- for prop in properties %}
                 {%- set wire_safe = prop.name | isJSONSafeKey %}
+                {%- set preformat_scalar = prop.type | isPreformattedScalarType %}
                 {%- set escaped_wire = prop.name | escapeStringLiteral %}
                 {%- set is_guaranteed = (not prop.optional) or prop.required_nullable %}
-                {%- set can_first = wire_safe and (not enc.emitted) and (not enc.had_opt) and is_guaranteed %}
-                {%- set can_subseq = wire_safe and enc.emitted %}
+                {%- set can_first = wire_safe and preformat_scalar and (not enc.emitted) and (not enc.had_opt) and is_guaranteed %}
+                {%- set can_subseq = wire_safe and preformat_scalar and enc.emitted %}
                 {%- if prop.type == 'Data' %}
                 {%- if prop.optional and not prop.required_nullable %}
                 if let value = {{ read(prop) }} {

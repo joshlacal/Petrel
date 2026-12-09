@@ -488,6 +488,27 @@ func isTrySpecStringType(_ unwrappedType: String) -> Bool {
 }
 
 /// Conservative upfront compact buffer reservation hint for `DictionaryEncoder._reserveCompactCapacity`.
+func isPreformattedScalarType(_ typeName: String) -> Bool {
+    switch typeName {
+    case "String", "Swift.String",
+         "Bool", "Swift.Bool",
+         "Int", "Swift.Int", "Int8", "Int16", "Int32", "Int64",
+         "Swift.Int8", "Swift.Int16", "Swift.Int32", "Swift.Int64",
+         "UInt", "Swift.UInt", "UInt8", "UInt16", "UInt32", "UInt64",
+         "Swift.UInt8", "Swift.UInt16", "Swift.UInt32", "Swift.UInt64",
+         "Double", "Swift.Double", "Float", "Swift.Float",
+         "Data", "Foundation.Data",
+         "DID", "Handle", "ATProtocolURI", "CIDString", "NSID",
+         "RecordKey", "TID", "ATIdentifier", "SpaceRef", "URI",
+         "LanguageCodeContainer",
+         "[String]", "[Int]", "[Int64]", "[Int32]", "[UInt64]", "[UInt32]",
+         "[UInt8]", "[Double]", "[Float]", "[String: String]":
+        return true
+    default:
+        return false
+    }
+}
+
 func estimateCompactEncodeCapacity(
     wireNames: [String],
     includesDollarType: Bool,

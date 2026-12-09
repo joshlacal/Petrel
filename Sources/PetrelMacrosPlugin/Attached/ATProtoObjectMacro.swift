@@ -1802,9 +1802,10 @@ private enum LexiconObjectGenerator {
 
         for prop in properties {
             let wireSafe = isJSONSafeWireKey(prop.wireName)
+            let preformatScalar = isPreformattedScalarType(prop.typeInfo.unwrappedType)
             let escapedWire = escapeSwiftString(prop.wireName)
-            let canPreformatFirst = wireSafe && !emittedGuaranteedField && !hadPrecedingOptional && !prop.typeInfo.isOptional
-            let canPreformatSubsequent = wireSafe && emittedGuaranteedField
+            let canPreformatFirst = wireSafe && preformatScalar && !emittedGuaranteedField && !hadPrecedingOptional && !prop.typeInfo.isOptional
+            let canPreformatSubsequent = wireSafe && preformatScalar && emittedGuaranteedField
 
             if prop.typeInfo.isData {
                 if prop.typeInfo.isOptional {

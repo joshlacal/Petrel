@@ -342,10 +342,10 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         # re-pinned for first-occurrence-wins duplicate-key bitmasks (`_ncSeen`);
         # re-pinned for static `Parameters.asQueryItems()` and `typeNSID`;
         # re-pinned for Wave 2M-5E NewCodable codegen (`_JSONRawKeyDecodingField`,
-        # `_ColdState`, `_decodeStructCold`/`_decodeEachFieldCompact`, `_encodePreformatted`).
+        # `@_optimize(size)` `_decodeEachFieldCompact`, scalar `_encodePreformatted`).
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "968d23fbaadca0bdc2c6cd731b530e1344ef7d02281055f514e846b45f004948",
+            "6c9155f8ea5234e978160a0fa3bced84adab40e0fbb33d7877d6918cb6115423",
         )
 
     def test_server_contract_flag_false_preserves_direct_input_bytes(self):
@@ -363,10 +363,10 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         # re-pinned for first-occurrence-wins duplicate-key bitmasks (`_ncSeen`);
         # re-pinned for static `Parameters.asQueryItems()` and `typeNSID`;
         # re-pinned for Wave 2M-5E NewCodable codegen (`_JSONRawKeyDecodingField`,
-        # `_ColdState`, `_decodeStructCold`/`_decodeEachFieldCompact`, `_encodePreformatted`).
+        # `@_optimize(size)` `_decodeEachFieldCompact`, scalar `_encodePreformatted`).
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "d5b83e389604cb680bfff08c95936ca39f33b06bdda5036548651ea8ad8add12",
+            "b9e368a7de099096bc0a50810c58e9a898e1585a475b4a60afe3f31478de386e",
         )
 
     def test_server_contract_presence_aware_decoders_compile_and_reject_malformed_values(self):

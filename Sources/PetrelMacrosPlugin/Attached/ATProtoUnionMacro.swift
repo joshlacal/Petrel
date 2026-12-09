@@ -537,9 +537,9 @@ public struct ATProtoUnionMacro: MemberMacro, ExtensionMacro {
         enumName: String,
         access: String
     ) -> DeclSyntax {
-        var cases: [String] = []
+        var knownCases: [String] = []
         for variant in parsed.variants {
-            cases.append(
+            knownCases.append(
                 """
                 case .\(variant.tagCaseName):
                     return .\(variant.caseIdent)(
@@ -548,23 +548,31 @@ public struct ATProtoUnionMacro: MemberMacro, ExtensionMacro {
                 """
             )
         }
+        knownCases.append(
+            """
+            case ._petrelUnknown:
+                throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "\(escapeSwiftString(enumName)): unexpected unknown tag")
+            """
+        )
+
+        let unknownGuard: String
         if parsed.closed {
-            cases.append(
-                """
-                case let ._petrelUnknown(typeValue):
-                    throw CodingError.dataCorrupted(
-                        at: d.codingPath,
-                        debugDescription: "'\\(typeValue)' is not a member of this closed union"
-                    )
-                """
-            )
+            unknownGuard = """
+            if case let ._petrelUnknown(typeValue) = tag {
+                throw CodingError.dataCorrupted(
+                    at: structDecoder.codingPath,
+                    debugDescription: "'\\(typeValue)' is not a member of this closed union"
+                )
+            }
+            """
         } else {
-            cases.append(
-                """
-                case ._petrelUnknown:
-                    return .unexpected(try ATProtocolUnknown.decode(from: &d))
-                """
-            )
+            unknownGuard = """
+            if case ._petrelUnknown = tag {
+                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                    .unexpected(try ATProtocolUnknown.decode(from: &d))
+                }
+            }
+            """
         }
 
         return DeclSyntax(
@@ -580,9 +588,10 @@ public struct ATProtoUnionMacro: MemberMacro, ExtensionMacro {
                     }) else {
                         throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "\(raw: escapeSwiftString(enumName)): missing '$type'")
                     }
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                    \(raw: unknownGuard)
+                    return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
                         switch tag {
-                        \(raw: cases.joined(separator: "\n            "))
+                        \(raw: knownCases.joined(separator: "\n            "))
                         }
                     }
                 }
@@ -596,9 +605,9 @@ public struct ATProtoUnionMacro: MemberMacro, ExtensionMacro {
         enumName: String,
         access: String
     ) -> DeclSyntax {
-        var cases: [String] = []
+        var knownCases: [String] = []
         for variant in parsed.variants {
-            cases.append(
+            knownCases.append(
                 """
                 case .\(variant.tagCaseName):
                     return .\(variant.caseIdent)(
@@ -607,23 +616,31 @@ public struct ATProtoUnionMacro: MemberMacro, ExtensionMacro {
                 """
             )
         }
+        knownCases.append(
+            """
+            case ._petrelUnknown:
+                throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "\(escapeSwiftString(enumName)): unexpected unknown tag")
+            """
+        )
+
+        let unknownGuard: String
         if parsed.closed {
-            cases.append(
-                """
-                case let ._petrelUnknown(typeValue):
-                    throw CodingError.dataCorrupted(
-                        at: d.codingPath,
-                        debugDescription: "'\\(typeValue)' is not a member of this closed union"
-                    )
-                """
-            )
+            unknownGuard = """
+            if case let ._petrelUnknown(typeValue) = tag {
+                throw CodingError.dataCorrupted(
+                    at: structDecoder.codingPath,
+                    debugDescription: "'\\(typeValue)' is not a member of this closed union"
+                )
+            }
+            """
         } else {
-            cases.append(
-                """
-                case ._petrelUnknown:
-                    return .unexpected(try d.decode(ATProtocolUnknown.self))
-                """
-            )
+            unknownGuard = """
+            if case ._petrelUnknown = tag {
+                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                    .unexpected(try d.decode(ATProtocolUnknown.self))
+                }
+            }
+            """
         }
 
         return DeclSyntax(
@@ -638,9 +655,10 @@ public struct ATProtoUnionMacro: MemberMacro, ExtensionMacro {
                     }) else {
                         throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "\(raw: escapeSwiftString(enumName)): missing '$type'")
                     }
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                    \(raw: unknownGuard)
+                    return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
                         switch tag {
-                        \(raw: cases.joined(separator: "\n            "))
+                        \(raw: knownCases.joined(separator: "\n            "))
                         }
                     }
                 }

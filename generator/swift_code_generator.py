@@ -56,6 +56,24 @@ EXTRA_FIELDS_NAMES = ("extraFields", "undeclaredFields", "_extraFields")
 # Primary definition types: one per lexicon, always named `main`, never a ref target.
 PRIMARY_TYPES = frozenset({"record", "query", "procedure", "subscription", "permission-set"})
 
+# Hot runtime namespaces whose concrete `JSONParserDecoder` methods emit the
+# unrolled speculative wire-order `spec:` fast path (for `prop_count <= 18`).
+# Cold RPC/admin/space/unspecced structs still emit concrete `JSONParserDecoder`
+# `_decodeStructFast` + packed-UInt64 `_readFieldKey` loops compiled with
+# `@_optimize(size)` to save >1 MB of `__text` and `__compact_unwind` in `Petrel.o`.
+HOT_SPEC_NAMESPACES = (
+    "app.bsky.feed.",
+    "app.bsky.actor.",
+    "app.bsky.embed.",
+    "app.bsky.richtext.",
+    "app.bsky.graph.",
+    "app.bsky.notification.",
+    "app.bsky.labeler.",
+    "com.atproto.repo.",
+    "com.atproto.label.",
+    "chat.bsky.convo.",
+)
+
 
 class SwiftCodeGenerator(BaseCodeGenerator):
     def __init__(
@@ -98,6 +116,9 @@ class SwiftCodeGenerator(BaseCodeGenerator):
         self.used_property_type_overrides = set()
         self.inlinable_new_codable = inlinable_new_codable
         self.concrete_new_codable_decode = concrete_new_codable_decode
+        self.hot_spec_decode = any(
+            self.lexicon_id.startswith(prefix) for prefix in HOT_SPEC_NAMESPACES
+        )
         self.inline_objects = {}
         self.inline_object_names = {}
         self.parameter_properties = []
@@ -325,6 +346,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
         server_input: bool = False,
         inlinable_new_codable: bool = True,
         concrete_new_codable_decode: bool = False,
+        hot_spec_decode: bool = False,
     ) -> Dict[str, Any]:
         """Rendering switches for templates/objectMembers.jinja (documented there)."""
         taken = {prop['ident_bare'] for prop in properties}
@@ -354,6 +376,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
             'server_input': server_input,
             'inlinable_new_codable': inlinable_new_codable,
             'concrete_new_codable_decode': concrete_new_codable_decode,
+            'hot_spec_decode': hot_spec_decode,
             'type_tag_key': type_tag_key,
             'cbor_capacity': len(properties) + (1 if encodes_type else 0),
         }
@@ -397,6 +420,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 extra_fields=True,
                 inlinable_new_codable=self.inlinable_new_codable,
                 concrete_new_codable_decode=self.concrete_new_codable_decode,
+                hot_spec_decode=self.hot_spec_decode,
             ),
         ) + "\n\n"
         self.register_new_codable(f"{self.struct_name}.{struct_name}", "_LexiconObjectNewCodable")
@@ -589,6 +613,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 server_input=self.emit_server_contracts and not is_binary,
                 inlinable_new_codable=self.inlinable_new_codable,
                 concrete_new_codable_decode=self.concrete_new_codable_decode,
+                hot_spec_decode=self.hot_spec_decode,
             ),
         )
 
@@ -650,6 +675,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
             extra_fields=False,
             inlinable_new_codable=self.inlinable_new_codable,
             concrete_new_codable_decode=self.concrete_new_codable_decode,
+            hot_spec_decode=self.hot_spec_decode,
         )
 
         if not context['is_type_alias']:
@@ -771,6 +797,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                         server_input=server_input,
                         inlinable_new_codable=self.inlinable_new_codable,
                         concrete_new_codable_decode=self.concrete_new_codable_decode,
+                        hot_spec_decode=self.hot_spec_decode,
                     ),
                 }
                 self.register_new_codable(f"{self.struct_name}.{current_struct_name}", "_LexiconObjectNewCodable")
@@ -852,6 +879,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 extra_fields=True,
                 inlinable_new_codable=self.inlinable_new_codable,
                 concrete_new_codable_decode=self.concrete_new_codable_decode,
+                hot_spec_decode=self.hot_spec_decode,
             ),
         )
 
@@ -952,6 +980,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                     extra_fields=True,
                     inlinable_new_codable=self.inlinable_new_codable,
                     concrete_new_codable_decode=self.concrete_new_codable_decode,
+                    hot_spec_decode=self.hot_spec_decode,
                 ),
             )
             conformance = ": ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable"

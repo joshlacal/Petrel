@@ -85,6 +85,7 @@ class TemplateManager:
         self.env.filters['isJSONSafeKey'] = self.is_json_safe_key
         self.env.filters['allKeysJSONSafe'] = self.all_keys_json_safe
         self.env.filters['isTrySpecPrimitive'] = self.is_try_spec_primitive
+        self.env.filters['isPreformattedScalarType'] = self.is_preformatted_scalar_type
         self.env.filters['packedFieldRawBytes'] = self.packed_field_raw_bytes
         self.env.filters['packedRawByteVisitor'] = self.packed_raw_byte_visitor
         self.env.filters['estimateCompactCapacity'] = self.estimate_compact_capacity
@@ -217,6 +218,24 @@ class TemplateManager:
             'UInt32', 'Swift.UInt32',
             'Bool', 'Swift.Bool',
             'Double', 'Swift.Double',
+        )
+
+    @staticmethod
+    def is_preformatted_scalar_type(swift_type: str) -> bool:
+        """True iff `JSONDirectEncoder.DictionaryEncoder._encodePreformatted` has an
+        `@inline(__always)` zero-closure overload for `swift_type`."""
+        return swift_type in (
+            'String', 'Swift.String',
+            'Bool', 'Swift.Bool',
+            'Int', 'Swift.Int', 'Int8', 'Int16', 'Int32', 'Int64',
+            'UInt', 'Swift.UInt', 'UInt8', 'UInt16', 'UInt32', 'UInt64',
+            'Double', 'Swift.Double', 'Float', 'Swift.Float',
+            'Data',
+            'DID', 'Handle', 'ATProtocolURI', 'CIDString', 'NSID',
+            'RecordKey', 'TID', 'ATIdentifier', 'SpaceRef', 'URI',
+            'LanguageCodeContainer',
+            '[String]', '[Int]', '[Int64]', '[Int32]', '[UInt64]', '[UInt32]',
+            '[UInt8]', '[Double]', '[Float]', '[String: String]',
         )
 
     @staticmethod

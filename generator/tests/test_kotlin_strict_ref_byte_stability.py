@@ -178,21 +178,21 @@ class KotlinStrictRefByteStabilityTests(unittest.TestCase):
         # Re-pinned for static `Parameters.asQueryItems()`, `typeNSID`, and
         # `QueryParameterConvertible` conformance on generated closed string enums.
         # Re-pinned for Wave 2M-5E NewCodable codegen (`_JSONRawKeyDecodingField`,
-        # `_ColdState._decodeColdValue`, `_decodeStructCold`/`_decodeEachFieldCompact`,
+        # `@_optimize(size)` `_decodeEachFieldCompact` without `_ColdState`,
         # packed raw-byte union/enum visitors, `withWrappingDecoderSkippingPeekedField`,
-        # and `_reserveCompactCapacity`/`_encodePreformatted`).
+        # and scalar-only `_encodePreformatted`).
         expected = {
             "blue.catbird.test.ordinaryObject": (
-                "63c4bff4b623464ea66faf654d79022bbb39e7bde597e6051ea101d9e48f8434"
+                "dc98f1b55d1c3d6393efec6582d92d7bd1875708e53e4fc152c9e182c2e84267"
             ),
             "blue.catbird.test.ordinaryProcedure": (
-                "159f2ac1cdd8324efc87c23458bde7244da19a99e73919d0a025342f2453e4cf"
+                "5a7e1a80668c83ca589fd5040ea85c2cdc19bb9523d3d9b2de22e7a0597dd8b3"
             ),
             "blue.catbird.test.ordinaryRecord": (
-                "56f971910e84dfaa915075a8a3b3b128e19f61f4f58bb22506c8a565289b635f"
+                "46e8e97d409218a50f9968003d929c65f70f41782096b5d8952ae2e24c5a2b75"
             ),
             "blue.catbird.test.ordinarySubscription": (
-                "f03a9fe91dc0775298349b5c241e7fe78fd6782d050c3e0d50d360365cd6a5b7"
+                "697e04b78ae9b7754248c52ac120dd4de103d1626ce45e15d7d71f1ac73710fc"
             ),
         }
         for lexicon in ordinary_lexicons():
