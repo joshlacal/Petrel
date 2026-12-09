@@ -162,6 +162,7 @@ public struct AuthFactorTokenRequiredError: Error, LocalizedError, Equatable, Se
 }
 
 /// The `{error, message}` body of a failed XRPC request.
+@PetrelWireCodable(decodableOnly: true)
 struct XRPCErrorBody: Decodable {
     let error: String
     let message: String?

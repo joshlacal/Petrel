@@ -11,6 +11,7 @@ import Foundation
 #endif
 
 /// Represents a structured error response from an ATProto endpoint
+@PetrelWireCodable
 public struct ATProtoErrorResponse: Codable {
     /// The error code (matches lexicon error names)
     public let error: String

@@ -15,6 +15,7 @@ import Foundation
 /// document satisfies the atproto OAuth profile is decided by a separate
 /// validation step, which reports the exact requirement that failed as an
 /// ``OAuthMetadataError`` instead of a generic decoding error.
+@PetrelWireCodable(keyStrategy: .snakeCase)
 public struct AuthorizationServerMetadata: Codable, Sendable, Hashable {
     /// The authorization server's issuer identifier (its origin URL).
     public let issuer: String
@@ -96,6 +97,7 @@ public struct AuthorizationServerMetadata: Codable, Sendable, Hashable {
 /// profile mandates nothing else, so a PDS publishing the minimal document must
 /// decode. The profile's value rules are enforced by a separate validation step,
 /// which reports failures as ``OAuthMetadataError``.
+@PetrelWireCodable(keyStrategy: .snakeCase)
 public struct ProtectedResourceMetadata: Codable, Sendable, Hashable {
     /// The resource server's identifier (the PDS origin).
     public let resource: URL

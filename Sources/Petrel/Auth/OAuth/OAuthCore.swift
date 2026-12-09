@@ -1493,6 +1493,7 @@ private struct DPoPPayload: Encodable {
     let nonce: String?
 }
 
+@PetrelWireCodable(keyStrategy: .snakeCase, decodableOnly: true)
 struct PARResponse: Decodable {
     let requestURI: String
     let expiresIn: Int?
@@ -1503,6 +1504,7 @@ struct PARResponse: Decodable {
     }
 }
 
+@PetrelWireCodable(keyStrategy: .snakeCase, decodableOnly: true)
 struct OAuthErrorResponse: Decodable {
     let error: String
     let errorDescription: String?

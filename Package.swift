@@ -550,5 +550,21 @@ let package = Package(
             dependencies: ["PetrelLexiconFixture", "PetrelOzone", "Petrel"],
             resources: [.copy("Vectors")]
         ),
+        .testTarget(
+            name: "PetrelAttachedMacrosTests",
+            dependencies: [
+                "Petrel",
+                "PetrelCore",
+                "PetrelMacrosPlugin",
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax"),
+                .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
+                .product(name: "SwiftSyntaxMacrosTestSupport", package: "swift-syntax"),
+                .product(name: "NewCodable", package: "swift-serialization-simd"),
+            ],
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
+        ),
     ]
 )
