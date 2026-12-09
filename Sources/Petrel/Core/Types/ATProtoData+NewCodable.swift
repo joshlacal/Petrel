@@ -359,13 +359,16 @@ extension ATProtoData: PetrelJSONCodable {
     /// Marks `_PetrelPureDecodeScope` impure ONLY when:
     /// - A floating-point value (`.float`) appears anywhere in the extra-field subtree (which
     ///   DAG-CBOR rejects and `ATProtocolUnknown` must demote to `.data`), or
-    /// - Observed container nesting depth reaches `maxDecodingDepth - 1` (`63`), so the
-    ///   fallback path enforces the exact whole-record 64-level nesting limit.
+    /// - Combined container nesting depth (`extraDepth + max(1, codingPathDepth)`) reaches
+    ///   ``maxDecodingDepth`` (`64`), so the fallback path enforces the exact whole-record
+    ///   64-level nesting limit across both root and nested sub-object `extraFields`.
     @inline(never)
     public static func _decodeExtraFieldValue<D: JSONDecoderProtocol & ~Escapable>(
-        from decoder: inout D
+        from decoder: inout D,
+        codingPathDepth: Int? = nil
     ) throws(CodingError.Decoding) -> ATProtoData {
-        let initialDepth = _PetrelPureDecodeScope.current != nil ? 1 : 0
+        let inPureScope = _PetrelPureDecodeScope.current != nil
+        let initialDepth = inPureScope ? 1 : 0
         var sawFloat = false
         var maxObservedDepth = initialDepth
         let result: Result<ATProtoData, _IterativeDecodeFailure> = try decoder.withRawJSONBytes { span throws(CodingError.Decoding) in
@@ -378,8 +381,16 @@ extension ATProtoData: PetrelJSONCodable {
         }
         switch result {
         case let .success(value):
-            if _slowPath(sawFloat || maxObservedDepth >= ATProtoData.maxDecodingDepth &- 1) {
-                _PetrelPureDecodeScope.markImpure()
+            if inPureScope {
+                if _slowPath(sawFloat) {
+                    _PetrelPureDecodeScope.markImpure()
+                } else {
+                    let extraDepth = maxObservedDepth &- initialDepth
+                    let pathDepth = max(1, codingPathDepth ?? decoder.codingPath.components.count)
+                    if _slowPath(extraDepth &+ pathDepth >= ATProtoData.maxDecodingDepth) {
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
             }
             return value
         case let .failure(failure):

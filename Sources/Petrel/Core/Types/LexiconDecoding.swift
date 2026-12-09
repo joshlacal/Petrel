@@ -600,14 +600,18 @@ public enum _LexiconNewCodableHelpers {
         cursor: inout _JSONStructCursor,
         extraFields: inout [String: ATProtoData]
     ) throws(CodingError.Decoding) {
-        guard case let .stringKey(key) = decoder.codingPath.components.last else {
+        let pathComponents = decoder.codingPath.components
+        guard case let .stringKey(key) = pathComponents.last else {
             throw CodingError.dataCorrupted(
                 at: decoder.codingPath,
                 debugDescription: "Unknown field value arrived without its key"
             )
         }
         if extraFields.index(forKey: key) == nil {
-            extraFields[key] = try ATProtoData._decodeExtraFieldValue(from: &decoder)
+            extraFields[key] = try ATProtoData._decodeExtraFieldValue(
+                from: &decoder,
+                codingPathDepth: pathComponents.count
+            )
         } else {
             _PetrelPureDecodeScope.markImpure()
             try decoder._skipUnknownValue(&cursor)

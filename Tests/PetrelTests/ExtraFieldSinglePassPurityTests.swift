@@ -230,6 +230,85 @@ struct ExtraFieldSinglePassPurityTests {
         #expect(directNC == directFD)
     }
 
+    @Test("Nested sub-object extraFields enforce exact whole-record depth-64/65 bound across facets and embed.images (#126)")
+    func nestedSubObjectExtraFieldDepthBound() throws {
+        guard #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) else { return }
+
+        let cid = "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku"
+
+        func facetPostJSON(extraDepth: Int) -> Data {
+            Data((#"""
+            {"$type":"app.bsky.feed.post","text":"#hi","createdAt":"2026-12-09T10:00:00Z","facets":[{"index":{"byteStart":0,"byteEnd":3},"features":[{"$type":"app.bsky.richtext.facet#tag","tag":"hi","x":\#(Self.nestedObjects(extraDepth))}]}]}
+            """#).utf8)
+        }
+
+        func embedImagePostJSON(extraDepth: Int) -> Data {
+            Data((#"""
+            {"$type":"app.bsky.feed.post","text":"img","createdAt":"2026-12-09T10:00:00Z","embed":{"$type":"app.bsky.embed.images","images":[{"alt":"pic","image":{"$type":"blob","ref":{"$link":"\#(cid)"},"mimeType":"image/jpeg","size":123},"x":\#(Self.nestedObjects(extraDepth))}]}}
+            """#).utf8)
+        }
+
+        // Shallow nested sub-object extraField (L=5 + 2 = 7 < 64) stays pure single-pass.
+        let (_, facetShallowPure) = try Self.decodeWithPurityProbe(AppBskyFeedPost.self, from: facetPostJSON(extraDepth: 2))
+        #expect(facetShallowPure == true)
+        let (_, embedShallowPure) = try Self.decodeWithPurityProbe(AppBskyFeedPost.self, from: embedImagePostJSON(extraDepth: 2))
+        #expect(embedShallowPure == true)
+
+        // Case 1: facets[0].features[0] (L=5) + 59 nested objects => total depth 64 (exact boundary).
+        let facet64 = facetPostJSON(extraDepth: 59)
+        let (_, facet64Pure) = try Self.decodeWithPurityProbe(AppBskyFeedPost.self, from: facet64)
+        #expect(facet64Pure == false)
+        let ncFacet64 = try PetrelJSON.decodeNewCodable(ATProtocolUnknown.self, from: facet64)
+        let fdFacet64 = try Self.decodeFoundation(ATProtocolUnknown.self, from: facet64)
+        #expect(ncFacet64 == fdFacet64)
+        #expect(ncFacet64.decoded(AppBskyFeedPost.self) != nil)
+        let strictFacet64 = try ATProtoDecoding.decodeStrict(ATProtocolUnknown.self, from: facet64)
+        #expect(strictFacet64 == fdFacet64)
+
+        // Case 1b: facets[0].features[0] (L=5) + 60 nested objects => total depth 65 (> 64).
+        let facet65 = facetPostJSON(extraDepth: 60)
+        let (_, facet65Pure) = try Self.decodeWithPurityProbe(AppBskyFeedPost.self, from: facet65)
+        #expect(facet65Pure == false)
+        let ncFacet65 = try PetrelJSON.decodeNewCodable(ATProtocolUnknown.self, from: facet65)
+        let fdFacet65 = try Self.decodeFoundation(ATProtocolUnknown.self, from: facet65)
+        #expect(ncFacet65 == fdFacet65)
+        #expect(ncFacet65.decoded(AppBskyFeedPost.self) == nil)
+        #expect(ncFacet65.decodingFailure?.reason == .nestingDepthExceeded)
+        #expect(throws: (any Error).self) {
+            _ = try ATProtoDecoding.decodeStrict(ATProtocolUnknown.self, from: facet65)
+        }
+
+        // Case 2: embed.images[0] (L=4) + 60 nested objects => total depth 64 (exact boundary).
+        let embed64 = embedImagePostJSON(extraDepth: 60)
+        let (_, embed64Pure) = try Self.decodeWithPurityProbe(AppBskyFeedPost.self, from: embed64)
+        #expect(embed64Pure == false)
+        let ncEmbed64 = try PetrelJSON.decodeNewCodable(ATProtocolUnknown.self, from: embed64)
+        let fdEmbed64 = try Self.decodeFoundation(ATProtocolUnknown.self, from: embed64)
+        #expect(ncEmbed64 == fdEmbed64)
+        #expect(ncEmbed64.decoded(AppBskyFeedPost.self) != nil)
+        let strictEmbed64 = try ATProtoDecoding.decodeStrict(ATProtocolUnknown.self, from: embed64)
+        #expect(strictEmbed64 == fdEmbed64)
+
+        // Case 2b: embed.images[0] (L=4) + 61 nested objects => total depth 65 (> 64).
+        let embed65 = embedImagePostJSON(extraDepth: 61)
+        let (_, embed65Pure) = try Self.decodeWithPurityProbe(AppBskyFeedPost.self, from: embed65)
+        #expect(embed65Pure == false)
+        let ncEmbed65 = try PetrelJSON.decodeNewCodable(ATProtocolUnknown.self, from: embed65)
+        let fdEmbed65 = try Self.decodeFoundation(ATProtocolUnknown.self, from: embed65)
+        #expect(ncEmbed65 == fdEmbed65)
+        #expect(ncEmbed65.decoded(AppBskyFeedPost.self) == nil)
+        #expect(ncEmbed65.decodingFailure?.reason == .nestingDepthExceeded)
+        #expect(throws: (any Error).self) {
+            _ = try ATProtoDecoding.decodeStrict(ATProtocolUnknown.self, from: embed65)
+        }
+
+        // Generic JSONDecoderProtocol overload also enforces nested depth-65 impurity.
+        let (_, genFacet65Pure) = try Self.decodeGenericWithPurityProbe(AppBskyFeedPost.self, from: facet65)
+        #expect(genFacet65Pure == false)
+        let (_, genEmbed65Pure) = try Self.decodeGenericWithPurityProbe(AppBskyFeedPost.self, from: embed65)
+        #expect(genEmbed65Pure == false)
+    }
+
     // MARK: - Invariant 5 Bonus: Bytes.decode Purity (`fieldCount != 1`)
 
     @Test("Bytes.decode stays pure for single-key $bytes and marks impure on extra or duplicate keys")
