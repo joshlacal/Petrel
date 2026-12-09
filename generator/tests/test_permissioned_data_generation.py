@@ -342,10 +342,11 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         # re-pinned for first-occurrence-wins duplicate-key bitmasks (`_ncSeen`);
         # re-pinned for static `Parameters.asQueryItems()` and `typeNSID`;
         # re-pinned for Wave 2M-5E NewCodable codegen (`_JSONRawKeyDecodingField`,
-        # `@_optimize(size)` `_decodeEachFieldCompact`, scalar `_encodePreformatted`).
+        # `@_optimize(size)` `_decodeEachFieldCompact`, scalar `_encodePreformatted`,
+        # and `#113` single-pass `_decodeExtraFieldValue`).
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "6c9155f8ea5234e978160a0fa3bced84adab40e0fbb33d7877d6918cb6115423",
+            "df9109cb4ffd9a12b6cc6399e7845057420142e250634a9bb59b2c8d7448a307",
         )
 
     def test_server_contract_flag_false_preserves_direct_input_bytes(self):

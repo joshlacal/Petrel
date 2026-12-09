@@ -349,6 +349,44 @@ extension ATProtoData: PetrelJSONCodable {
     ///   lenient on the typed hot path, matching Foundation);
     /// - O(1) call stack independent of nesting depth (safe on 512 KiB secondary threads in Debug & Release);
     /// - O(n) linear scaling on arbitrarily wide arrays and objects in both Debug and Release.
+    /// Decodes an undeclared extra-field value inside a generated/macro object or record.
+    ///
+    /// Runs iteratively (O(1) stack, strict RFC 8259 on the extra-field value) without
+    /// unconditionally marking ``_PetrelPureDecodeScope`` impure, so records carrying valid
+    /// extra fields stay on the single-pass typed hot path instead of rewinding and re-parsing
+    /// the entire record through `ATProtoData` + DAG-CBOR round-trip verification.
+    ///
+    /// Marks `_PetrelPureDecodeScope` impure ONLY when:
+    /// - A floating-point value (`.float`) appears anywhere in the extra-field subtree (which
+    ///   DAG-CBOR rejects and `ATProtocolUnknown` must demote to `.data`), or
+    /// - Observed container nesting depth reaches `maxDecodingDepth - 1` (`63`), so the
+    ///   fallback path enforces the exact whole-record 64-level nesting limit.
+    @inline(never)
+    public static func _decodeExtraFieldValue<D: JSONDecoderProtocol & ~Escapable>(
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> ATProtoData {
+        let initialDepth = _PetrelPureDecodeScope.current != nil ? 1 : 0
+        var sawFloat = false
+        var maxObservedDepth = initialDepth
+        let result: Result<ATProtoData, _IterativeDecodeFailure> = try decoder.withRawJSONBytes { span throws(CodingError.Decoding) in
+            ATProtoData._parseRawJSONIteratively(
+                span,
+                initialDepth: initialDepth,
+                sawFloat: &sawFloat,
+                maxObservedDepth: &maxObservedDepth
+            )
+        }
+        switch result {
+        case let .success(value):
+            if _slowPath(sawFloat || maxObservedDepth >= ATProtoData.maxDecodingDepth &- 1) {
+                _PetrelPureDecodeScope.markImpure()
+            }
+            return value
+        case let .failure(failure):
+            try ATProtoData._throwIterativeFailure(failure, parentPath: decoder.codingPath)
+        }
+    }
+
     @inline(never)
     @usableFromInline
     static func _decodeIteratively<D: JSONDecoderProtocol & ~Escapable>(
@@ -627,7 +665,26 @@ extension ATProtoData: PetrelJSONCodable {
         _ span: Span<UInt8>,
         initialDepth: Int
     ) -> Result<ATProtoData, _IterativeDecodeFailure> {
-        span.withUnsafeBufferPointer { buf in
+        var sawFloat = false
+        var maxObservedDepth = initialDepth
+        return _parseRawJSONIteratively(
+            span,
+            initialDepth: initialDepth,
+            sawFloat: &sawFloat,
+            maxObservedDepth: &maxObservedDepth
+        )
+    }
+
+    @inline(never)
+    private static func _parseRawJSONIteratively(
+        _ span: Span<UInt8>,
+        initialDepth: Int,
+        sawFloat: inout Bool,
+        maxObservedDepth: inout Int
+    ) -> Result<ATProtoData, _IterativeDecodeFailure> {
+        var localSawFloat = false
+        var localMaxDepth = initialDepth
+        let parsed: Result<ATProtoData, _IterativeDecodeFailure> = span.withUnsafeBufferPointer { buf in
             let count = buf.count
             var offset = 0
             var stack: [_IterativeFrame] = []
@@ -673,6 +730,10 @@ extension ATProtoData: PetrelJSONCodable {
                     guard initialDepth &+ stack.count < ATProtoData.maxDecodingDepth else {
                         return failDepthExceeded()
                     }
+                    let enteredArrDepth = initialDepth &+ stack.count &+ 1
+                    if enteredArrDepth > localMaxDepth {
+                        localMaxDepth = enteredArrDepth
+                    }
                     offset &+= 1
                     skipWhitespace()
                     guard offset < count else {
@@ -689,6 +750,10 @@ extension ATProtoData: PetrelJSONCodable {
                 case 0x7B: // '{'
                     guard initialDepth &+ stack.count < ATProtoData.maxDecodingDepth else {
                         return failDepthExceeded()
+                    }
+                    let enteredObjDepth = initialDepth &+ stack.count &+ 1
+                    if enteredObjDepth > localMaxDepth {
+                        localMaxDepth = enteredObjDepth
                     }
                     offset &+= 1
                     skipWhitespace()
@@ -841,6 +906,9 @@ extension ATProtoData: PetrelJSONCodable {
                                 span.extracting(numStart ..< offset),
                                 at: CodingPath([])
                             )
+                            if case .float = value {
+                                localSawFloat = true
+                            }
                         } catch {
                             return fail(error.userDebugDescription ?? "Invalid JSON number")
                         }
@@ -926,6 +994,9 @@ extension ATProtoData: PetrelJSONCodable {
                 return .success(value)
             }
         }
+        sawFloat = localSawFloat
+        maxObservedDepth = localMaxDepth
+        return parsed
     }
 
     /// Stores `value` under `key` unless the object already had that key.

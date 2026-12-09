@@ -281,13 +281,17 @@ extension ATProtocolUnknown: PetrelJSONCodable {
     /// Eagerly decodes a JSON object into `ATProtocolUnknown`.
     ///
     /// Trailing-comma policy:
-    /// - Pure registered-`$type` records (e.g. `app.bsky.feed.post` without `extraFields`)
-    ///   hydrate directly on the hot typed `JSONDecodable` path (`decodeCoreNewCodable` /
-    ///   overlay `NewCodableEntryBox`) and remain **lenient** (accepting a single trailing
-    ///   comma, matching Foundation) so the typed hot path pays no raw-slice overhead.
-    /// - Unregistered `$type` objects, impure/fallback objects (including records carrying
-    ///   `extraFields`), and non-object inputs route through `ATProtoData._decodeIteratively`
-    ///   and strictly reject trailing commas at every nesting depth `0..64`.
+    /// - Pure registered-`$type` records (e.g. `app.bsky.feed.post`, including records carrying
+    ///   valid non-float `extraFields` under `ATProtoData.maxDecodingDepth - 1`) hydrate directly
+    ///   in a single pass on the hot typed `JSONDecodable` path (`decodeCoreNewCodable` / overlay
+    ///   `NewCodableEntryBox`). Their outer object remains **lenient** on a single trailing comma
+    ///   (matching direct typed decode and Foundation), while each `extraFields` value is parsed
+    ///   via strict RFC 8259 `ATProtoData._decodeExtraFieldValue`.
+    /// - Unregistered `$type` objects, impure/fallback objects (records with floating-point
+    ///   `extraFields`, duplicate unknown keys, deep `extraFields` at/past `maxDecodingDepth - 1`,
+    ///   lenient optional degradation, or legacy/extra-key blobs/links/bytes), and non-object
+    ///   inputs route through `ATProtoData._decodeIteratively` and strictly reject trailing commas
+    ///   at every nesting depth `0..64`.
     @inlinable
     static func _decodeEagerObject<D: JSONDictionaryDecoder & ~Escapable>(
         from decoder: inout D

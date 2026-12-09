@@ -829,6 +829,11 @@ extension ATProtoData: PetrelJSONCodable {
     ) throws(CodingError.Decoding) -> ATProtoData {
         .null
     }
+    public static func _decodeExtraFieldValue<D: JSONDecoderProtocol & ~Escapable>(
+        from _: inout D
+    ) throws(CodingError.Decoding) -> ATProtoData {
+        .null
+    }
     public func encode(to _: inout JSONDirectEncoder) throws(CodingError.Encoding) {}
 }
 

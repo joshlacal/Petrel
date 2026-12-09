@@ -180,19 +180,19 @@ class KotlinStrictRefByteStabilityTests(unittest.TestCase):
         # Re-pinned for Wave 2M-5E NewCodable codegen (`_JSONRawKeyDecodingField`,
         # `@_optimize(size)` `_decodeEachFieldCompact` without `_ColdState`,
         # packed raw-byte union/enum visitors, `withWrappingDecoderSkippingPeekedField`,
-        # and scalar-only `_encodePreformatted`).
+        # scalar-only `_encodePreformatted`, and `#113` single-pass `_decodeExtraFieldValue`).
         expected = {
             "blue.catbird.test.ordinaryObject": (
-                "dc98f1b55d1c3d6393efec6582d92d7bd1875708e53e4fc152c9e182c2e84267"
+                "e9d4940a9a08168642515c3b11bf1ceb074f7213a0441e4803636af52c37d489"
             ),
             "blue.catbird.test.ordinaryProcedure": (
-                "5a7e1a80668c83ca589fd5040ea85c2cdc19bb9523d3d9b2de22e7a0597dd8b3"
+                "cf0bfeb5a2e21d36b1a507a1edce4bf76964c339746a914fc566b143bdf3d034"
             ),
             "blue.catbird.test.ordinaryRecord": (
-                "46e8e97d409218a50f9968003d929c65f70f41782096b5d8952ae2e24c5a2b75"
+                "8fefcce2a2bc4c62bcb7580bd96e2837bdafbede03d5ab464db6db25413fdc4f"
             ),
             "blue.catbird.test.ordinarySubscription": (
-                "697e04b78ae9b7754248c52ac120dd4de103d1626ce45e15d7d71f1ac73710fc"
+                "f0b4a03a13d39f4b441a55029cfccfbf8529506eaaa0941b1334afbcc269153f"
             ),
         }
         for lexicon in ordinary_lexicons():

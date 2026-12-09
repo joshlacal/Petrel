@@ -1314,12 +1314,13 @@ extension Bytes: PetrelJSONCodable {
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> Bytes {
-        _PetrelPureDecodeScope.markImpure()
-        return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
             var decodedData: Data?
             var seenDollarBytes = false
+            var fieldCount = 0
             var _field: _NewCodableFields = .unknown
             try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                fieldCount &+= 1
                 _field = try fieldDecoder.decode(_NewCodableFields.self)
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 switch _field {
@@ -1333,6 +1334,58 @@ extension Bytes: PetrelJSONCodable {
             }
             guard let decodedData else {
                 throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Bytes missing '$bytes'")
+            }
+            if fieldCount != 1 {
+                _PetrelPureDecodeScope.markImpure()
+            }
+            return Bytes(data: decodedData)
+        }
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout JSONParserDecoder
+    ) throws(CodingError.Decoding) -> Bytes {
+        try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+            if _d._tryMatchSpecKey("\"$bytes\":", cursor: _c) {
+                let decodedData = try _d.decodeString(_BytesVisitor())
+                _c.hasMore = try _d._advanceObjectField(&_c)
+                if _fastPath(!_c.hasMore) {
+                    return Bytes(data: decodedData)
+                }
+                // Extra keys or duplicate `$bytes` after first `$bytes`: skip and mark impure.
+                _PetrelPureDecodeScope.markImpure()
+                while _c.hasMore {
+                    _ = try _d._readFieldKey(_NewCodableFields.self)
+                    try _d._skipUnknownValue(&_c)
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                return Bytes(data: decodedData)
+            }
+
+            var decodedData: Data?
+            var seenDollarBytes = false
+            var fieldCount = 0
+            while _c.hasMore {
+                fieldCount &+= 1
+                switch try _d._readFieldKey(_NewCodableFields.self) {
+                case .dollarBytes:
+                    if !seenDollarBytes {
+                        seenDollarBytes = true
+                        decodedData = try _d.decodeString(_BytesVisitor())
+                    } else {
+                        try _d._skipUnknownValue(&_c)
+                    }
+                case .unknown:
+                    try _d._skipUnknownValue(&_c)
+                }
+                _c.hasMore = try _d._advanceObjectField(&_c)
+            }
+            guard let decodedData else {
+                throw CodingError.dataCorrupted(at: _d.codingPath, debugDescription: "Bytes missing '$bytes'")
+            }
+            if fieldCount != 1 {
+                _PetrelPureDecodeScope.markImpure()
             }
             return Bytes(data: decodedData)
         }

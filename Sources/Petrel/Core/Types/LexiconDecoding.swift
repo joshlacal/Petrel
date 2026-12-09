@@ -607,9 +607,9 @@ public enum _LexiconNewCodableHelpers {
             )
         }
         if extraFields.index(forKey: key) == nil {
-            extraFields[key] = try ATProtoData.decode(from: &decoder)
-            _PetrelPureDecodeScope.markImpure()
+            extraFields[key] = try ATProtoData._decodeExtraFieldValue(from: &decoder)
         } else {
+            _PetrelPureDecodeScope.markImpure()
             try decoder._skipUnknownValue(&cursor)
         }
     }

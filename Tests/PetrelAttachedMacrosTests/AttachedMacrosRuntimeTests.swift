@@ -860,6 +860,31 @@ struct AttachedMacrosRuntimeTests {
             var wirePrimDec = JSONPrimitiveDecoder(value: wirePrim)
             let genWire = try MacroPrefixAndSelfWire.decode(from: &wirePrimDec)
             #expect(genWire == ncWire)
+
+            // 5. Single-pass extraField purity (#113) on @ATProtoObject: valid extra stays pure;
+            //    float extra and duplicate unknown key mark impure.
+            let pureExtraJSON = Data(#"{"none":"ok","a/b":1,"extraStr":"v1","extraObj":{"k":42}}"#.utf8)
+            let pureBox = _PetrelPureDecodeScope.Box()
+            let pureObj = try _PetrelPureDecodeScope.$current.withValue(pureBox) {
+                try PetrelJSON.decode(MacroHygieneObject.self, from: pureExtraJSON)
+            }
+            #expect(pureBox.isPure == true)
+            #expect(pureObj.extraFields["extraStr"] == .string("v1"))
+
+            let floatExtraJSON = Data(#"{"none":"ok","a/b":1,"extraFloat":1.5}"#.utf8)
+            let floatBox = _PetrelPureDecodeScope.Box()
+            _ = try _PetrelPureDecodeScope.$current.withValue(floatBox) {
+                try PetrelJSON.decode(MacroHygieneObject.self, from: floatExtraJSON)
+            }
+            #expect(floatBox.isPure == false)
+
+            let dupExtraJSON = Data(#"{"none":"ok","a/b":1,"dup":1,"dup":2}"#.utf8)
+            let dupBox = _PetrelPureDecodeScope.Box()
+            let dupObj = try _PetrelPureDecodeScope.$current.withValue(dupBox) {
+                try PetrelJSON.decode(MacroHygieneObject.self, from: dupExtraJSON)
+            }
+            #expect(dupBox.isPure == false)
+            #expect(dupObj.extraFields["dup"] == .integer(1))
         }
     }
 }
