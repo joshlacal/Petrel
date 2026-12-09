@@ -62,51 +62,27 @@ public struct ComAtprotoSpaceConfirmRegistration {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case space
             case token
             case challenge
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .space: "space"
-                case .token: "token"
-                case .challenge: "challenge"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "space": .space
-                case "token": .token
-                case "challenge": .challenge
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_space: SpaceRef?
                 var _nc_token: String?
                 var _nc_challenge: String?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .space:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -126,28 +102,159 @@ public struct ComAtprotoSpaceConfirmRegistration {
                         break
                     }
                 }
-                guard let _nc_space else {
-                    throw CodingError.keyNotFound(
-                        "space",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .space: "space"
+                case .token: "token"
+                case .challenge: "challenge"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
-                guard let _nc_token else {
-                    throw CodingError.keyNotFound(
-                        "token",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 5:
+                        switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) {
+                        case 0x6563_6170_6361_7073: return Self.space
+                        case 0x6E65_6B6F_656B_6F74: return Self.token
+                        case 0x6570_7974_7079_7424: return Self._petrelDollarType
+                        default: break
+                        }
+                    case 9:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x676E_656C_6C61_6863) | (_NewCodableMacroSupport.loadU64(_base, offset: 1) ^ 0x6567_6E65_6C6C_6168)) == 0 { return Self.challenge }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "space", count: 5) { return Self.space }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "token", count: 5) { return Self.token }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 9:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "challenge", count: 9) { return Self.challenge }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder)
+            }
+            guard let _nc_space = _s._nc_space else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("space", at: decoder.codingPath)
+            }
+            guard let _nc_token = _s._nc_token else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("token", at: decoder.codingPath)
+            }
+            guard let _nc_challenge = _s._nc_challenge else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("challenge", at: decoder.codingPath)
+            }
+            return Self(
+                space: _nc_space,
+                token: _nc_token,
+                challenge: _nc_challenge
+            )
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_space: SpaceRef?
+                var _nc_token: String?
+                var _nc_challenge: String?
+                var _ncSeen: UInt32 = 0
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            try _d._skipUnknownValue(&_c)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"space\":", cursor: _c) {
+                            _ncSeen |= 1 << 0
+                            _nc_space = try _d.decode(SpaceRef.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"token\":", into: &_nc_token, cursor: &_c) {
+                            _ncSeen |= 1 << 1
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"challenge\":", into: &_nc_challenge, cursor: &_c) {
+                            _ncSeen |= 1 << 2
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                    }
                 }
-                guard let _nc_challenge else {
-                    throw CodingError.keyNotFound(
-                        "challenge",
-                        at: structDecoder.codingPath
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .space:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_space = try _d.decode(SpaceRef.self)
+                        }
+                    case .token:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            try _d._decodeField(into: &_nc_token)
+                        }
+                    case .challenge:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            try _d._decodeField(into: &_nc_challenge)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                if _slowPath((_ncSeen & 0x7) != 0x7) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (0x7 & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "space\0token\0challenge",
+                        at: _d.codingPath
                     )
                 }
                 return Self(
-                    space: _nc_space,
-                    token: _nc_token,
-                    challenge: _nc_challenge
+                    space: _nc_space.unsafelyUnwrapped,
+                    token: _nc_token.unsafelyUnwrapped,
+                    challenge: _nc_challenge.unsafelyUnwrapped
                 )
             }
         }
@@ -158,11 +265,12 @@ public struct ComAtprotoSpaceConfirmRegistration {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.space, value: self.space)
-                try d.encode(field: _NewCodableFields.token, value: self.token)
-                try d.encode(field: _NewCodableFields.challenge, value: self.challenge)
+                d._reserveCompactCapacity(71)
+                try d._encodePreformatted("\"space\":", value: self.space)
+                try d._encodePreformatted(",\"token\":", value: self.token)
+                try d._encodePreformatted(",\"challenge\":", value: self.challenge)
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }
@@ -229,10 +337,35 @@ public struct ComAtprotoSpaceConfirmRegistration {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case challenge
             case _petrelDollarType
             case _petrelUnknown
+
+            struct _ColdState {
+                var _nc_challenge: String?
+                var _ncSeen: UInt32 = 0
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD
+                ) throws(CodingError.Decoding) {
+                    switch _field {
+                    case .challenge:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_challenge = try valueDecoder.decode(String.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+            }
 
             @_transparent
             var staticString: StaticString {
@@ -245,43 +378,90 @@ public struct ComAtprotoSpaceConfirmRegistration {
                 }
             }
 
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "challenge": .challenge
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
-                }
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    case 9:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x676E_656C_6C61_6863) | (_NewCodableMacroSupport.loadU64(_base, offset: 1) ^ 0x6567_6E65_6C6C_6168)) == 0 { return Self.challenge }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 9:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "challenge", count: 9) { return Self.challenge }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder)
+            }
+            guard let _nc_challenge = _s._nc_challenge else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("challenge", at: decoder.codingPath)
+            }
+            return Self(
+                challenge: _nc_challenge
+            )
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_challenge: String?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .challenge:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_challenge = try valueDecoder.decode(String.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            try _d._skipUnknownValue(&_c)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _d._trySpecField("\"challenge\":", into: &_nc_challenge, cursor: &_c) {
+                            _ncSeen |= 1 << 0
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
                     }
                 }
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .challenge:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            try _d._decodeField(into: &_nc_challenge)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
                 guard let _nc_challenge else {
-                    throw CodingError.keyNotFound(
-                        "challenge",
-                        at: structDecoder.codingPath
-                    )
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("challenge", at: _d.codingPath)
                 }
                 return Self(
                     challenge: _nc_challenge
@@ -295,9 +475,10 @@ public struct ComAtprotoSpaceConfirmRegistration {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.challenge, value: self.challenge)
+                d._reserveCompactCapacity(29)
+                try d._encodePreformatted("\"challenge\":", value: self.challenge)
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }

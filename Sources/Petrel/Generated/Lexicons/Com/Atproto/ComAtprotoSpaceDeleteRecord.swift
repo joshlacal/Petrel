@@ -67,7 +67,7 @@ public struct ComAtprotoSpaceDeleteRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case space
             case repo
             case collection
@@ -75,61 +75,21 @@ public struct ComAtprotoSpaceDeleteRecord {
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .space: "space"
-                case .repo: "repo"
-                case .collection: "collection"
-                case .rkey: "rkey"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                let cmp = UTF8SpanComparator(key)
-                switch key.count {
-                case 4:
-                    switch cmp {
-                    case "repo": return .repo
-                    case "rkey": return .rkey
-                    default: return ._petrelUnknown
-                    }
-                case 5:
-                    switch cmp {
-                    case "space": return .space
-                    case "$type": return ._petrelDollarType
-                    default: return ._petrelUnknown
-                    }
-                case 10:
-                    switch cmp {
-                    case "collection": return .collection
-                    default: return ._petrelUnknown
-                    }
-                default:
-                    return ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_space: SpaceRef?
                 var _nc_repo: DID?
                 var _nc_collection: NSID?
                 var _nc_rkey: RecordKey?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .space:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -153,35 +113,192 @@ public struct ComAtprotoSpaceDeleteRecord {
                         break
                     }
                 }
-                guard let _nc_space else {
-                    throw CodingError.keyNotFound(
-                        "space",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .space: "space"
+                case .repo: "repo"
+                case .collection: "collection"
+                case .rkey: "rkey"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
-                guard let _nc_repo else {
-                    throw CodingError.keyNotFound(
-                        "repo",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 4:
+                        switch _NewCodableMacroSupport.loadU32(_base) {
+                        case 0x6F70_6572: return Self.repo
+                        case 0x7965_6B72: return Self.rkey
+                        default: break
+                        }
+                    case 5:
+                        switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) {
+                        case 0x6563_6170_6361_7073: return Self.space
+                        case 0x6570_7974_7079_7424: return Self._petrelDollarType
+                        default: break
+                        }
+                    case 10:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6974_6365_6C6C_6F63) | (_NewCodableMacroSupport.loadU64(_base, offset: 2) ^ 0x6E6F_6974_6365_6C6C)) == 0 { return Self.collection }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 4:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "repo", count: 4) { return Self.repo }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "rkey", count: 4) { return Self.rkey }
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "space", count: 5) { return Self.space }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 10:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "collection", count: 10) { return Self.collection }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder)
+            }
+            guard let _nc_space = _s._nc_space else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("space", at: decoder.codingPath)
+            }
+            guard let _nc_repo = _s._nc_repo else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("repo", at: decoder.codingPath)
+            }
+            guard let _nc_collection = _s._nc_collection else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("collection", at: decoder.codingPath)
+            }
+            guard let _nc_rkey = _s._nc_rkey else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("rkey", at: decoder.codingPath)
+            }
+            return Self(
+                space: _nc_space,
+                repo: _nc_repo,
+                collection: _nc_collection,
+                rkey: _nc_rkey
+            )
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_space: SpaceRef?
+                var _nc_repo: DID?
+                var _nc_collection: NSID?
+                var _nc_rkey: RecordKey?
+                var _ncSeen: UInt32 = 0
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            try _d._skipUnknownValue(&_c)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"space\":", cursor: _c) {
+                            _ncSeen |= 1 << 0
+                            _nc_space = try _d.decode(SpaceRef.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if _d._tryMatchSpecKey("\"repo\":", cursor: _c) {
+                            _ncSeen |= 1 << 1
+                            _nc_repo = try _d.decode(DID.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if _d._tryMatchSpecKey("\"collection\":", cursor: _c) {
+                            _ncSeen |= 1 << 2
+                            _nc_collection = try _d.decode(NSID.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if _d._tryMatchSpecKey("\"rkey\":", cursor: _c) {
+                            _ncSeen |= 1 << 3
+                            _nc_rkey = try _d.decode(RecordKey.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                    }
                 }
-                guard let _nc_collection else {
-                    throw CodingError.keyNotFound(
-                        "collection",
-                        at: structDecoder.codingPath
-                    )
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .space:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_space = try _d.decode(SpaceRef.self)
+                        }
+                    case .repo:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            _nc_repo = try _d.decode(DID.self)
+                        }
+                    case .collection:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            _nc_collection = try _d.decode(NSID.self)
+                        }
+                    case .rkey:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            _nc_rkey = try _d.decode(RecordKey.self)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
                 }
-                guard let _nc_rkey else {
-                    throw CodingError.keyNotFound(
-                        "rkey",
-                        at: structDecoder.codingPath
+                if _slowPath((_ncSeen & 0xF) != 0xF) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (0xF & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "space\0repo\0collection\0rkey",
+                        at: _d.codingPath
                     )
                 }
                 return Self(
-                    space: _nc_space,
-                    repo: _nc_repo,
-                    collection: _nc_collection,
-                    rkey: _nc_rkey
+                    space: _nc_space.unsafelyUnwrapped,
+                    repo: _nc_repo.unsafelyUnwrapped,
+                    collection: _nc_collection.unsafelyUnwrapped,
+                    rkey: _nc_rkey.unsafelyUnwrapped
                 )
             }
         }
@@ -192,12 +309,13 @@ public struct ComAtprotoSpaceDeleteRecord {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.space, value: self.space)
-                try d.encode(field: _NewCodableFields.repo, value: self.repo)
-                try d.encode(field: _NewCodableFields.collection, value: self.collection)
-                try d.encode(field: _NewCodableFields.rkey, value: self.rkey)
+                d._reserveCompactCapacity(91)
+                try d._encodePreformatted("\"space\":", value: self.space)
+                try d._encodePreformatted(",\"repo\":", value: self.repo)
+                try d._encodePreformatted(",\"collection\":", value: self.collection)
+                try d._encodePreformatted(",\"rkey\":", value: self.rkey)
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }
@@ -263,9 +381,27 @@ public struct ComAtprotoSpaceDeleteRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case _petrelDollarType
             case _petrelUnknown
+
+            struct _ColdState {
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ _: inout VD
+                ) throws(CodingError.Decoding) {
+                    switch _field {
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+            }
 
             @_transparent
             var staticString: StaticString {
@@ -277,30 +413,55 @@ public struct ComAtprotoSpaceDeleteRecord {
                 }
             }
 
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
-                }
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { _ throws(CodingError.Decoding) in
-                    switch _field {
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder)
+            }
+            return Self(
+            )
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
                     case ._petrelDollarType:
-                        break
+                        try _d._skipUnknownValue(&_c)
                     case ._petrelUnknown:
-                        break
+                        try _d._skipUnknownValue(&_c)
                     }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
                 }
                 return Self(
                 )

@@ -80,48 +80,26 @@ public struct ChatBskyConvoGetLog {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case cursor
             case logs
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .cursor: "cursor"
-                case .logs: "logs"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "cursor": .cursor
-                case "logs": .logs
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_cursor: String?
                 var _nc_logs: [OutputLogsUnion]?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD,
+                    _ strict: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .cursor:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -137,11 +115,125 @@ public struct ChatBskyConvoGetLog {
                         break
                     }
                 }
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .cursor: "cursor"
+                case .logs: "logs"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
+                }
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 4:
+                        if _NewCodableMacroSupport.loadU32(_base) == 0x7367_6F6C { return Self.logs }
+                    case 5:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    case 6:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 6) == 0x726F_7372_7372_7563 { return Self.cursor }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 4:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "logs", count: 4) { return Self.logs }
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 6:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "cursor", count: 6) { return Self.cursor }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            }
+            guard let _nc_logs = _s._nc_logs else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("logs", at: decoder.codingPath)
+            }
+            return Self(
+                cursor: _s._nc_cursor,
+                logs: _nc_logs
+            )
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_cursor: String?
+                var _nc_logs: [OutputLogsUnion]?
+                var _ncSeen: UInt32 = 0
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            try _d._skipUnknownValue(&_c)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"cursor\":", String.self, name: "cursor", into: &_nc_cursor, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 0
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"logs\":", cursor: _c) {
+                            _ncSeen |= 1 << 1
+                            _nc_logs = try _d.decode([OutputLogsUnion].self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                    }
+                }
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .cursor:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(String.self, name: "cursor", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .logs:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            _nc_logs = try _d.decode([OutputLogsUnion].self)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
                 guard let _nc_logs else {
-                    throw CodingError.keyNotFound(
-                        "logs",
-                        at: structDecoder.codingPath
-                    )
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("logs", at: _d.codingPath)
                 }
                 return Self(
                     cursor: _nc_cursor,
@@ -156,12 +248,13 @@ public struct ChatBskyConvoGetLog {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                d._reserveCompactCapacity(46)
                 if let value = self.cursor {
                     try d.encode(field: _NewCodableFields.cursor, value: value)
                 }
                 try d.encode(field: _NewCodableFields.logs, value: self.logs)
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }
@@ -546,96 +639,162 @@ public struct ChatBskyConvoGetLog {
             init() {}
 
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)
-                switch buffer.count {
-                case 33:
-                    switch cmp {
-                    case "chat.bsky.convo.defs#logMuteConvo": return .chatBskyConvoDefsLogMuteConvo
-                    case "chat.bsky.convo.defs#logReadConvo": return .chatBskyConvoDefsLogReadConvo
-                    case "chat.bsky.convo.defs#logAddMember": return .chatBskyConvoDefsLogAddMember
-                    case "chat.bsky.convo.defs#logLockConvo": return .chatBskyConvoDefsLogLockConvo
-                    case "chat.bsky.convo.defs#logEditGroup": return .chatBskyConvoDefsLogEditGroup
-                    default: return ._petrelUnknown
-                    }
-                case 34:
-                    switch cmp {
-                    case "chat.bsky.convo.defs#logBeginConvo": return .chatBskyConvoDefsLogBeginConvo
-                    case "chat.bsky.convo.defs#logLeaveConvo": return .chatBskyConvoDefsLogLeaveConvo
-                    case "chat.bsky.convo.defs#logMemberJoin": return .chatBskyConvoDefsLogMemberJoin
-                    default: return ._petrelUnknown
-                    }
-                case 35:
-                    switch cmp {
-                    case "chat.bsky.convo.defs#logAcceptConvo": return .chatBskyConvoDefsLogAcceptConvo
-                    case "chat.bsky.convo.defs#logUnmuteConvo": return .chatBskyConvoDefsLogUnmuteConvo
-                    case "chat.bsky.convo.defs#logReadMessage": return .chatBskyConvoDefsLogReadMessage
-                    case "chat.bsky.convo.defs#logAddReaction": return .chatBskyConvoDefsLogAddReaction
-                    case "chat.bsky.convo.defs#logMemberLeave": return .chatBskyConvoDefsLogMemberLeave
-                    case "chat.bsky.convo.defs#logUnlockConvo": return .chatBskyConvoDefsLogUnlockConvo
-                    default: return ._petrelUnknown
-                    }
-                case 36:
-                    switch cmp {
-                    case "chat.bsky.convo.defs#logRemoveMember": return .chatBskyConvoDefsLogRemoveMember
-                    case "chat.bsky.convo.defs#logEditJoinLink": return .chatBskyConvoDefsLogEditJoinLink
-                    default: return ._petrelUnknown
-                    }
-                case 37:
-                    switch cmp {
-                    case "chat.bsky.convo.defs#logCreateMessage": return .chatBskyConvoDefsLogCreateMessage
-                    case "chat.bsky.convo.defs#logDeleteMessage": return .chatBskyConvoDefsLogDeleteMessage
-                    default: return ._petrelUnknown
-                    }
-                case 38:
-                    switch cmp {
-                    case "chat.bsky.convo.defs#logRemoveReaction": return .chatBskyConvoDefsLogRemoveReaction
-                    case "chat.bsky.convo.defs#logCreateJoinLink": return .chatBskyConvoDefsLogCreateJoinLink
-                    case "chat.bsky.convo.defs#logEnableJoinLink": return .chatBskyConvoDefsLogEnableJoinLink
-                    default: return ._petrelUnknown
-                    }
-                case 39:
-                    switch cmp {
-                    case "chat.bsky.convo.defs#logDisableJoinLink": return .chatBskyConvoDefsLogDisableJoinLink
-                    default: return ._petrelUnknown
-                    }
-                case 40:
-                    switch cmp {
-                    case "chat.bsky.convo.defs#logReadJoinRequests": return .chatBskyConvoDefsLogReadJoinRequests
-                    default: return ._petrelUnknown
-                    }
-                case 41:
-                    switch cmp {
-                    case "chat.bsky.convo.defs#logRejectJoinRequest": return .chatBskyConvoDefsLogRejectJoinRequest
-                    default: return ._petrelUnknown
-                    }
-                case 42:
-                    switch cmp {
-                    case "chat.bsky.convo.defs#logApproveJoinRequest": return .chatBskyConvoDefsLogApproveJoinRequest
-                    default: return ._petrelUnknown
-                    }
-                case 43:
-                    switch cmp {
-                    case "chat.bsky.convo.defs#logIncomingJoinRequest": return .chatBskyConvoDefsLogIncomingJoinRequest
-                    case "chat.bsky.convo.defs#logOutgoingJoinRequest": return .chatBskyConvoDefsLogOutgoingJoinRequest
-                    default: return ._petrelUnknown
-                    }
-                case 44:
-                    switch cmp {
-                    case "chat.bsky.convo.defs#logLockConvoPermanently": return .chatBskyConvoDefsLogLockConvoPermanently
-                    default: return ._petrelUnknown
-                    }
-                case 51:
-                    switch cmp {
-                    case "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest": return .chatBskyConvoDefsLogWithdrawIncomingJoinRequest
-                    case "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest": return .chatBskyConvoDefsLogWithdrawOutgoingJoinRequest
-                    default: return ._petrelUnknown
-                    }
-                default: return ._petrelUnknown
+                return buffer.span.withUnsafeBufferPointer { _buf -> _NewCodableTypeTag in
+                    let _count = _buf.count
+                    let _base = _buf.baseAddress ?? _NewCodableMacroSupport._emptyPtr
+                    #if _endian(little)
+                        switch _count {
+                        case 33:
+                            switch _base[24] {
+                            case 0x4D:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logMuteConvo", count: 33) { return _NewCodableTypeTag.chatBskyConvoDefsLogMuteConvo }
+                            case 0x52:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logReadConvo", count: 33) { return _NewCodableTypeTag.chatBskyConvoDefsLogReadConvo }
+                            case 0x41:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logAddMember", count: 33) { return _NewCodableTypeTag.chatBskyConvoDefsLogAddMember }
+                            case 0x4C:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logLockConvo", count: 33) { return _NewCodableTypeTag.chatBskyConvoDefsLogLockConvo }
+                            case 0x45:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logEditGroup", count: 33) { return _NewCodableTypeTag.chatBskyConvoDefsLogEditGroup }
+                            default: break
+                            }
+                        case 34:
+                            switch _base[24] {
+                            case 0x42:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logBeginConvo", count: 34) { return _NewCodableTypeTag.chatBskyConvoDefsLogBeginConvo }
+                            case 0x4C:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logLeaveConvo", count: 34) { return _NewCodableTypeTag.chatBskyConvoDefsLogLeaveConvo }
+                            case 0x4D:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logMemberJoin", count: 34) { return _NewCodableTypeTag.chatBskyConvoDefsLogMemberJoin }
+                            default: break
+                            }
+                        case 35:
+                            switch _base[27] {
+                            case 0x65:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logAcceptConvo", count: 35) { return _NewCodableTypeTag.chatBskyConvoDefsLogAcceptConvo }
+                            case 0x75:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logUnmuteConvo", count: 35) { return _NewCodableTypeTag.chatBskyConvoDefsLogUnmuteConvo }
+                            case 0x64:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logReadMessage", count: 35) { return _NewCodableTypeTag.chatBskyConvoDefsLogReadMessage }
+                            case 0x52:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logAddReaction", count: 35) { return _NewCodableTypeTag.chatBskyConvoDefsLogAddReaction }
+                            case 0x62:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logMemberLeave", count: 35) { return _NewCodableTypeTag.chatBskyConvoDefsLogMemberLeave }
+                            case 0x6F:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logUnlockConvo", count: 35) { return _NewCodableTypeTag.chatBskyConvoDefsLogUnlockConvo }
+                            default: break
+                            }
+                        case 36:
+                            switch _base[24] {
+                            case 0x52:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logRemoveMember", count: 36) { return _NewCodableTypeTag.chatBskyConvoDefsLogRemoveMember }
+                            case 0x45:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logEditJoinLink", count: 36) { return _NewCodableTypeTag.chatBskyConvoDefsLogEditJoinLink }
+                            default: break
+                            }
+                        case 37:
+                            switch _base[24] {
+                            case 0x43:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logCreateMessage", count: 37) { return _NewCodableTypeTag.chatBskyConvoDefsLogCreateMessage }
+                            case 0x44:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logDeleteMessage", count: 37) { return _NewCodableTypeTag.chatBskyConvoDefsLogDeleteMessage }
+                            default: break
+                            }
+                        case 38:
+                            switch _base[24] {
+                            case 0x52:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logRemoveReaction", count: 38) { return _NewCodableTypeTag.chatBskyConvoDefsLogRemoveReaction }
+                            case 0x43:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logCreateJoinLink", count: 38) { return _NewCodableTypeTag.chatBskyConvoDefsLogCreateJoinLink }
+                            case 0x45:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logEnableJoinLink", count: 38) { return _NewCodableTypeTag.chatBskyConvoDefsLogEnableJoinLink }
+                            default: break
+                            }
+                        case 39:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logDisableJoinLink", count: 39) { return _NewCodableTypeTag.chatBskyConvoDefsLogDisableJoinLink }
+                        case 40:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logReadJoinRequests", count: 40) { return _NewCodableTypeTag.chatBskyConvoDefsLogReadJoinRequests }
+                        case 41:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logRejectJoinRequest", count: 41) { return _NewCodableTypeTag.chatBskyConvoDefsLogRejectJoinRequest }
+                        case 42:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logApproveJoinRequest", count: 42) { return _NewCodableTypeTag.chatBskyConvoDefsLogApproveJoinRequest }
+                        case 43:
+                            switch _base[24] {
+                            case 0x49:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logIncomingJoinRequest", count: 43) { return _NewCodableTypeTag.chatBskyConvoDefsLogIncomingJoinRequest }
+                            case 0x4F:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logOutgoingJoinRequest", count: 43) { return _NewCodableTypeTag.chatBskyConvoDefsLogOutgoingJoinRequest }
+                            default: break
+                            }
+                        case 44:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logLockConvoPermanently", count: 44) { return _NewCodableTypeTag.chatBskyConvoDefsLogLockConvoPermanently }
+                        case 51:
+                            switch _base[32] {
+                            case 0x49:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest", count: 51) { return _NewCodableTypeTag.chatBskyConvoDefsLogWithdrawIncomingJoinRequest }
+                            case 0x4F:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest", count: 51) { return _NewCodableTypeTag.chatBskyConvoDefsLogWithdrawOutgoingJoinRequest }
+                            default: break
+                            }
+                        default: break
+                        }
+                        return _NewCodableTypeTag._petrelUnknown
+                    #else
+                        switch _count {
+                        case 33:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logMuteConvo", count: 33) { return _NewCodableTypeTag.chatBskyConvoDefsLogMuteConvo }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logReadConvo", count: 33) { return _NewCodableTypeTag.chatBskyConvoDefsLogReadConvo }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logAddMember", count: 33) { return _NewCodableTypeTag.chatBskyConvoDefsLogAddMember }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logLockConvo", count: 33) { return _NewCodableTypeTag.chatBskyConvoDefsLogLockConvo }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logEditGroup", count: 33) { return _NewCodableTypeTag.chatBskyConvoDefsLogEditGroup }
+                        case 34:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logBeginConvo", count: 34) { return _NewCodableTypeTag.chatBskyConvoDefsLogBeginConvo }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logLeaveConvo", count: 34) { return _NewCodableTypeTag.chatBskyConvoDefsLogLeaveConvo }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logMemberJoin", count: 34) { return _NewCodableTypeTag.chatBskyConvoDefsLogMemberJoin }
+                        case 35:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logAcceptConvo", count: 35) { return _NewCodableTypeTag.chatBskyConvoDefsLogAcceptConvo }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logUnmuteConvo", count: 35) { return _NewCodableTypeTag.chatBskyConvoDefsLogUnmuteConvo }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logReadMessage", count: 35) { return _NewCodableTypeTag.chatBskyConvoDefsLogReadMessage }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logAddReaction", count: 35) { return _NewCodableTypeTag.chatBskyConvoDefsLogAddReaction }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logMemberLeave", count: 35) { return _NewCodableTypeTag.chatBskyConvoDefsLogMemberLeave }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logUnlockConvo", count: 35) { return _NewCodableTypeTag.chatBskyConvoDefsLogUnlockConvo }
+                        case 36:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logRemoveMember", count: 36) { return _NewCodableTypeTag.chatBskyConvoDefsLogRemoveMember }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logEditJoinLink", count: 36) { return _NewCodableTypeTag.chatBskyConvoDefsLogEditJoinLink }
+                        case 37:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logCreateMessage", count: 37) { return _NewCodableTypeTag.chatBskyConvoDefsLogCreateMessage }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logDeleteMessage", count: 37) { return _NewCodableTypeTag.chatBskyConvoDefsLogDeleteMessage }
+                        case 38:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logRemoveReaction", count: 38) { return _NewCodableTypeTag.chatBskyConvoDefsLogRemoveReaction }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logCreateJoinLink", count: 38) { return _NewCodableTypeTag.chatBskyConvoDefsLogCreateJoinLink }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logEnableJoinLink", count: 38) { return _NewCodableTypeTag.chatBskyConvoDefsLogEnableJoinLink }
+                        case 39:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logDisableJoinLink", count: 39) { return _NewCodableTypeTag.chatBskyConvoDefsLogDisableJoinLink }
+                        case 40:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logReadJoinRequests", count: 40) { return _NewCodableTypeTag.chatBskyConvoDefsLogReadJoinRequests }
+                        case 41:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logRejectJoinRequest", count: 41) { return _NewCodableTypeTag.chatBskyConvoDefsLogRejectJoinRequest }
+                        case 42:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logApproveJoinRequest", count: 42) { return _NewCodableTypeTag.chatBskyConvoDefsLogApproveJoinRequest }
+                        case 43:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logIncomingJoinRequest", count: 43) { return _NewCodableTypeTag.chatBskyConvoDefsLogIncomingJoinRequest }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logOutgoingJoinRequest", count: 43) { return _NewCodableTypeTag.chatBskyConvoDefsLogOutgoingJoinRequest }
+                        case 44:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logLockConvoPermanently", count: 44) { return _NewCodableTypeTag.chatBskyConvoDefsLogLockConvoPermanently }
+                        case 51:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest", count: 51) { return _NewCodableTypeTag.chatBskyConvoDefsLogWithdrawIncomingJoinRequest }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest", count: 51) { return _NewCodableTypeTag.chatBskyConvoDefsLogWithdrawOutgoingJoinRequest }
+                        default: break
+                        }
+                        return _NewCodableTypeTag._petrelUnknown
+                    #endif
                 }
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputLogsUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -643,7 +802,12 @@ public struct ChatBskyConvoGetLog {
                 }) else {
                     throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "OutputLogsUnion: missing '$type'")
                 }
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(d.decode(ATProtocolUnknown.self))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
                     switch tag {
                     case .chatBskyConvoDefsLogBeginConvo:
                         return try .chatBskyConvoDefsLogBeginConvo(
@@ -766,7 +930,149 @@ public struct ChatBskyConvoGetLog {
                             _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogReadJoinRequests.self, from: &d)
                         )
                     case ._petrelUnknown:
-                        return try .unexpected(ATProtocolUnknown.decode(from: &d))
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "OutputLogsUnion: unexpected unknown tag")
+                    }
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> OutputLogsUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "OutputLogsUnion: missing '$type'")
+                }
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(d.decode(ATProtocolUnknown.self))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .chatBskyConvoDefsLogBeginConvo:
+                        return try .chatBskyConvoDefsLogBeginConvo(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogBeginConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogAcceptConvo:
+                        return try .chatBskyConvoDefsLogAcceptConvo(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogAcceptConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogLeaveConvo:
+                        return try .chatBskyConvoDefsLogLeaveConvo(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogLeaveConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogMuteConvo:
+                        return try .chatBskyConvoDefsLogMuteConvo(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogMuteConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogUnmuteConvo:
+                        return try .chatBskyConvoDefsLogUnmuteConvo(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogUnmuteConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogCreateMessage:
+                        return try .chatBskyConvoDefsLogCreateMessage(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogCreateMessage.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogDeleteMessage:
+                        return try .chatBskyConvoDefsLogDeleteMessage(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogDeleteMessage.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogReadMessage:
+                        return try .chatBskyConvoDefsLogReadMessage(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogReadMessage.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogAddReaction:
+                        return try .chatBskyConvoDefsLogAddReaction(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogAddReaction.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogRemoveReaction:
+                        return try .chatBskyConvoDefsLogRemoveReaction(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogRemoveReaction.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogReadConvo:
+                        return try .chatBskyConvoDefsLogReadConvo(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogReadConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogAddMember:
+                        return try .chatBskyConvoDefsLogAddMember(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogAddMember.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogRemoveMember:
+                        return try .chatBskyConvoDefsLogRemoveMember(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogRemoveMember.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogMemberJoin:
+                        return try .chatBskyConvoDefsLogMemberJoin(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogMemberJoin.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogMemberLeave:
+                        return try .chatBskyConvoDefsLogMemberLeave(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogMemberLeave.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogLockConvo:
+                        return try .chatBskyConvoDefsLogLockConvo(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogLockConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogUnlockConvo:
+                        return try .chatBskyConvoDefsLogUnlockConvo(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogUnlockConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogLockConvoPermanently:
+                        return try .chatBskyConvoDefsLogLockConvoPermanently(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogLockConvoPermanently.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogEditGroup:
+                        return try .chatBskyConvoDefsLogEditGroup(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogEditGroup.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogCreateJoinLink:
+                        return try .chatBskyConvoDefsLogCreateJoinLink(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogCreateJoinLink.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogEditJoinLink:
+                        return try .chatBskyConvoDefsLogEditJoinLink(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogEditJoinLink.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogEnableJoinLink:
+                        return try .chatBskyConvoDefsLogEnableJoinLink(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogEnableJoinLink.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogDisableJoinLink:
+                        return try .chatBskyConvoDefsLogDisableJoinLink(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogDisableJoinLink.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogIncomingJoinRequest:
+                        return try .chatBskyConvoDefsLogIncomingJoinRequest(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogIncomingJoinRequest.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogApproveJoinRequest:
+                        return try .chatBskyConvoDefsLogApproveJoinRequest(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogApproveJoinRequest.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogRejectJoinRequest:
+                        return try .chatBskyConvoDefsLogRejectJoinRequest(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogRejectJoinRequest.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogOutgoingJoinRequest:
+                        return try .chatBskyConvoDefsLogOutgoingJoinRequest(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogOutgoingJoinRequest.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogWithdrawIncomingJoinRequest:
+                        return try .chatBskyConvoDefsLogWithdrawIncomingJoinRequest(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogWithdrawIncomingJoinRequest.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogWithdrawOutgoingJoinRequest:
+                        return try .chatBskyConvoDefsLogWithdrawOutgoingJoinRequest(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogWithdrawOutgoingJoinRequest.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogReadJoinRequests:
+                        return try .chatBskyConvoDefsLogReadJoinRequests(
+                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.LogReadJoinRequests.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "OutputLogsUnion: unexpected unknown tag")
                     }
                 }
             }

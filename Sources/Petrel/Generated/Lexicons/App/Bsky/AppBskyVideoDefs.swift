@@ -176,7 +176,7 @@ public struct AppBskyVideoDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case jobId
             case did
             case state
@@ -188,73 +188,7 @@ public struct AppBskyVideoDefs {
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .jobId: "jobId"
-                case .did: "did"
-                case .state: "state"
-                case .progress: "progress"
-                case .blob: "blob"
-                case .error: "error"
-                case .failureCode: "failureCode"
-                case .message: "message"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                let cmp = UTF8SpanComparator(key)
-                switch key.count {
-                case 3:
-                    switch cmp {
-                    case "did": return .did
-                    default: return ._petrelUnknown
-                    }
-                case 4:
-                    switch cmp {
-                    case "blob": return .blob
-                    default: return ._petrelUnknown
-                    }
-                case 5:
-                    switch cmp {
-                    case "jobId": return .jobId
-                    case "state": return .state
-                    case "error": return .error
-                    case "$type": return ._petrelDollarType
-                    default: return ._petrelUnknown
-                    }
-                case 7:
-                    switch cmp {
-                    case "message": return .message
-                    default: return ._petrelUnknown
-                    }
-                case 8:
-                    switch cmp {
-                    case "progress": return .progress
-                    default: return ._petrelUnknown
-                    }
-                case 11:
-                    switch cmp {
-                    case "failureCode": return .failureCode
-                    default: return ._petrelUnknown
-                    }
-                default:
-                    return ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_jobId: String?
                 var _nc_did: DID?
                 var _nc_state: String?
@@ -266,14 +200,18 @@ public struct AppBskyVideoDefs {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                var _ncUnknownKey: String?
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                    if _field == ._petrelUnknown {
-                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
-                    }
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ _ncUnknownKey: String?,
+                    _ valueDecoder: inout VD,
+                    _ strict: Bool,
+                    _ hidingTypeTag: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .jobId:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -323,28 +261,272 @@ public struct AppBskyVideoDefs {
                         }
                     }
                 }
-                guard let _nc_jobId else {
-                    throw CodingError.keyNotFound(
-                        "jobId",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .jobId: "jobId"
+                case .did: "did"
+                case .state: "state"
+                case .progress: "progress"
+                case .blob: "blob"
+                case .error: "error"
+                case .failureCode: "failureCode"
+                case .message: "message"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
-                guard let _nc_did else {
-                    throw CodingError.keyNotFound(
-                        "did",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.loadU24(_base) == 0x646964 { return Self.did }
+                    case 4:
+                        if _NewCodableMacroSupport.loadU32(_base) == 0x626F_6C62 { return Self.blob }
+                    case 5:
+                        switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) {
+                        case 0x6449_626F_4962_6F6A: return Self.jobId
+                        case 0x6574_6174_7461_7473: return Self.state
+                        case 0x726F_7272_6F72_7265: return Self.error
+                        case 0x6570_7974_7079_7424: return Self._petrelDollarType
+                        default: break
+                        }
+                    case 7:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 7) == 0x6567_6173_7373_656D { return Self.message }
+                    case 8:
+                        if _NewCodableMacroSupport.loadU64(_base) == 0x7373_6572_676F_7270 { return Self.progress }
+                    case 11:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x4365_7275_6C69_6166) | (_NewCodableMacroSupport.loadU64(_base, offset: 3) ^ 0x6564_6F43_6572_756C)) == 0 { return Self.failureCode }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "did", count: 3) { return Self.did }
+                    case 4:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "blob", count: 4) { return Self.blob }
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "jobId", count: 5) { return Self.jobId }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "state", count: 5) { return Self.state }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "error", count: 5) { return Self.error }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 7:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "message", count: 7) { return Self.message }
+                    case 8:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "progress", count: 8) { return Self.progress }
+                    case 11:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "failureCode", count: 11) { return Self.failureCode }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _s = _NewCodableFields._ColdState()
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
                 }
-                guard let _nc_state else {
-                    throw CodingError.keyNotFound(
-                        "state",
-                        at: structDecoder.codingPath
-                    )
+                guard let _nc_jobId = _s._nc_jobId else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("jobId", at: structDecoder.codingPath)
+                }
+                guard let _nc_did = _s._nc_did else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("did", at: structDecoder.codingPath)
+                }
+                guard let _nc_state = _s._nc_state else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("state", at: structDecoder.codingPath)
                 }
                 return Self(
                     jobId: _nc_jobId,
                     did: _nc_did,
                     state: _nc_state,
+                    progress: _s._nc_progress,
+                    blob: _s._nc_blob,
+                    error: _s._nc_error,
+                    failureCode: _s._nc_failureCode,
+                    message: _s._nc_message,
+                    extraFields: _s._ncExtraFields,
+                    _wireTypeTag: _s._ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_jobId: String?
+                var _nc_did: DID?
+                var _nc_state: String?
+                var _nc_progress: Int?
+                var _nc_blob: Blob?
+                var _nc_error: String?
+                var _nc_failureCode: String?
+                var _nc_message: String?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            if !hidingTypeTag {
+                                _ncSeen |= 1 << 8
+                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
+                            } else {
+                                try _d._skipUnknownValue(&_c)
+                            }
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _d._trySpecField("\"jobId\":", into: &_nc_jobId, cursor: &_c) {
+                            _ncSeen |= 1 << 0
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if _d._tryMatchSpecKey("\"did\":", cursor: _c) {
+                            _ncSeen |= 1 << 1
+                            _nc_did = try _d.decode(DID.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"state\":", into: &_nc_state, cursor: &_c) {
+                            _ncSeen |= 1 << 2
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"progress\":", Int.self, name: "progress", into: &_nc_progress, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
+                            _ncSeen |= 1 << 3
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"blob\":", Blob.self, name: "blob", into: &_nc_blob, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
+                            _ncSeen |= 1 << 4
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"error\":", String.self, name: "error", into: &_nc_error, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
+                            _ncSeen |= 1 << 5
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"failureCode\":", String.self, name: "failureCode", into: &_nc_failureCode, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
+                            _ncSeen |= 1 << 6
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"message\":", String.self, name: "message", into: &_nc_message, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
+                            _ncSeen |= 1 << 7
+                            if !_c.hasMore { break spec }
+                        }
+                    }
+                }
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .jobId:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            try _d._decodeField(into: &_nc_jobId)
+                        }
+                    case .did:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            _nc_did = try _d.decode(DID.self)
+                        }
+                    case .state:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            try _d._decodeField(into: &_nc_state)
+                        }
+                    case .progress:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            _nc_progress = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(Int.self, name: "progress", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case .blob:
+                        if (_ncSeen & (1 << 4)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 4
+                            _nc_blob = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(Blob.self, name: "blob", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case .error:
+                        if (_ncSeen & (1 << 5)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 5
+                            _nc_error = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(String.self, name: "error", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case .failureCode:
+                        if (_ncSeen & (1 << 6)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 6
+                            _nc_failureCode = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(String.self, name: "failureCode", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case .message:
+                        if (_ncSeen & (1 << 7)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 7
+                            _nc_message = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(String.self, name: "message", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case ._petrelDollarType:
+                        if !hidingTypeTag && (_ncSeen & (1 << 8)) == 0 {
+                            _ncSeen |= 1 << 8
+                            _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
+                        } else {
+                            try _d._skipUnknownValue(&_c)
+                        }
+                    case ._petrelUnknown:
+                        try _LexiconNewCodableHelpers.decodeUnknownExtraFieldFast(from: &_d, cursor: &_c, extraFields: &_ncExtraFields)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                if _slowPath((_ncSeen & 0x7) != 0x7) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (0x7 & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "jobId\0did\0state",
+                        at: _d.codingPath
+                    )
+                }
+                return Self(
+                    jobId: _nc_jobId.unsafelyUnwrapped,
+                    did: _nc_did.unsafelyUnwrapped,
+                    state: _nc_state.unsafelyUnwrapped,
                     progress: _nc_progress,
                     blob: _nc_blob,
                     error: _nc_error,
@@ -362,23 +544,24 @@ public struct AppBskyVideoDefs {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.jobId, value: self.jobId)
-                try d.encode(field: _NewCodableFields.did, value: self.did)
-                try d.encode(field: _NewCodableFields.state, value: self.state)
+                d._reserveCompactCapacity(220)
+                try d._encodePreformatted("\"jobId\":", value: self.jobId)
+                try d._encodePreformatted(",\"did\":", value: self.did)
+                try d._encodePreformatted(",\"state\":", value: self.state)
                 if let value = self.progress {
-                    try d.encode(field: _NewCodableFields.progress, value: value)
+                    try d._encodePreformatted(",\"progress\":", value: value)
                 }
                 if let value = self.blob {
-                    try d.encode(field: _NewCodableFields.blob, value: value)
+                    try d._encodePreformatted(",\"blob\":", value: value)
                 }
                 if let value = self.error {
-                    try d.encode(field: _NewCodableFields.error, value: value)
+                    try d._encodePreformatted(",\"error\":", value: value)
                 }
                 if let value = self.failureCode {
-                    try d.encode(field: _NewCodableFields.failureCode, value: value)
+                    try d._encodePreformatted(",\"failureCode\":", value: value)
                 }
                 if let value = self.message {
-                    try d.encode(field: _NewCodableFields.message, value: value)
+                    try d._encodePreformatted(",\"message\":", value: value)
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
@@ -387,7 +570,7 @@ public struct AppBskyVideoDefs {
                     }
                 }
                 if let tag = typeTag ?? wireTypeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                    try d._encodePreformatted(",\"$type\":", value: tag)
                 }
             }
         }

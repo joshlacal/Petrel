@@ -92,7 +92,7 @@ public struct ComAtprotoRepoDescribeRepo {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case handle
             case did
             case didDoc
@@ -101,72 +101,22 @@ public struct ComAtprotoRepoDescribeRepo {
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .handle: "handle"
-                case .did: "did"
-                case .didDoc: "didDoc"
-                case .collections: "collections"
-                case .handleIsCorrect: "handleIsCorrect"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                let cmp = UTF8SpanComparator(key)
-                switch key.count {
-                case 3:
-                    switch cmp {
-                    case "did": return .did
-                    default: return ._petrelUnknown
-                    }
-                case 5:
-                    switch cmp {
-                    case "$type": return ._petrelDollarType
-                    default: return ._petrelUnknown
-                    }
-                case 6:
-                    switch cmp {
-                    case "handle": return .handle
-                    case "didDoc": return .didDoc
-                    default: return ._petrelUnknown
-                    }
-                case 11:
-                    switch cmp {
-                    case "collections": return .collections
-                    default: return ._petrelUnknown
-                    }
-                case 15:
-                    switch cmp {
-                    case "handleIsCorrect": return .handleIsCorrect
-                    default: return ._petrelUnknown
-                    }
-                default:
-                    return ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_handle: Handle?
                 var _nc_did: DID?
                 var _nc_didDoc: DIDDocument?
                 var _nc_collections: [NSID]?
                 var _nc_handleIsCorrect: Bool?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .handle:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -194,42 +144,215 @@ public struct ComAtprotoRepoDescribeRepo {
                         break
                     }
                 }
-                guard let _nc_handle else {
-                    throw CodingError.keyNotFound(
-                        "handle",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .handle: "handle"
+                case .did: "did"
+                case .didDoc: "didDoc"
+                case .collections: "collections"
+                case .handleIsCorrect: "handleIsCorrect"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
-                guard let _nc_did else {
-                    throw CodingError.keyNotFound(
-                        "did",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.loadU24(_base) == 0x646964 { return Self.did }
+                    case 5:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    case 6:
+                        switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 6) {
+                        case 0x656C_646E_646E_6168: return Self.handle
+                        case 0x636F_4464_4464_6964: return Self.didDoc
+                        default: break
+                        }
+                    case 11:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6974_6365_6C6C_6F63) | (_NewCodableMacroSupport.loadU64(_base, offset: 3) ^ 0x736E_6F69_7463_656C)) == 0 { return Self.collections }
+                    case 15:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x7349_656C_646E_6168) | (_NewCodableMacroSupport.loadU64(_base, offset: 7) ^ 0x7463_6572_726F_4373)) == 0 { return Self.handleIsCorrect }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "did", count: 3) { return Self.did }
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 6:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "handle", count: 6) { return Self.handle }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "didDoc", count: 6) { return Self.didDoc }
+                    case 11:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "collections", count: 11) { return Self.collections }
+                    case 15:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "handleIsCorrect", count: 15) { return Self.handleIsCorrect }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder)
+            }
+            guard let _nc_handle = _s._nc_handle else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("handle", at: decoder.codingPath)
+            }
+            guard let _nc_did = _s._nc_did else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("did", at: decoder.codingPath)
+            }
+            guard let _nc_didDoc = _s._nc_didDoc else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("didDoc", at: decoder.codingPath)
+            }
+            guard let _nc_collections = _s._nc_collections else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("collections", at: decoder.codingPath)
+            }
+            guard let _nc_handleIsCorrect = _s._nc_handleIsCorrect else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("handleIsCorrect", at: decoder.codingPath)
+            }
+            return Self(
+                handle: _nc_handle,
+                did: _nc_did,
+                didDoc: _nc_didDoc,
+                collections: _nc_collections,
+                handleIsCorrect: _nc_handleIsCorrect
+            )
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_handle: Handle?
+                var _nc_did: DID?
+                var _nc_didDoc: DIDDocument?
+                var _nc_collections: [NSID]?
+                var _nc_handleIsCorrect: Bool?
+                var _ncSeen: UInt32 = 0
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            try _d._skipUnknownValue(&_c)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"handle\":", cursor: _c) {
+                            _ncSeen |= 1 << 0
+                            _nc_handle = try _d.decode(Handle.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if _d._tryMatchSpecKey("\"did\":", cursor: _c) {
+                            _ncSeen |= 1 << 1
+                            _nc_did = try _d.decode(DID.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if _d._tryMatchSpecKey("\"didDoc\":", cursor: _c) {
+                            _ncSeen |= 1 << 2
+                            _nc_didDoc = try _d.decode(DIDDocument.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if _d._tryMatchSpecKey("\"collections\":", cursor: _c) {
+                            _ncSeen |= 1 << 3
+                            _nc_collections = try _d.decode([NSID].self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"handleIsCorrect\":", into: &_nc_handleIsCorrect, cursor: &_c) {
+                            _ncSeen |= 1 << 4
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                    }
                 }
-                guard let _nc_didDoc else {
-                    throw CodingError.keyNotFound(
-                        "didDoc",
-                        at: structDecoder.codingPath
-                    )
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .handle:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_handle = try _d.decode(Handle.self)
+                        }
+                    case .did:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            _nc_did = try _d.decode(DID.self)
+                        }
+                    case .didDoc:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            _nc_didDoc = try _d.decode(DIDDocument.self)
+                        }
+                    case .collections:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            _nc_collections = try _d.decode([NSID].self)
+                        }
+                    case .handleIsCorrect:
+                        if (_ncSeen & (1 << 4)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 4
+                            try _d._decodeField(into: &_nc_handleIsCorrect)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
                 }
-                guard let _nc_collections else {
-                    throw CodingError.keyNotFound(
-                        "collections",
-                        at: structDecoder.codingPath
-                    )
-                }
-                guard let _nc_handleIsCorrect else {
-                    throw CodingError.keyNotFound(
-                        "handleIsCorrect",
-                        at: structDecoder.codingPath
+                if _slowPath((_ncSeen & 0x1F) != 0x1F) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (0x1F & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "handle\0did\0didDoc\0collections\0handleIsCorrect",
+                        at: _d.codingPath
                     )
                 }
                 return Self(
-                    handle: _nc_handle,
-                    did: _nc_did,
-                    didDoc: _nc_didDoc,
-                    collections: _nc_collections,
-                    handleIsCorrect: _nc_handleIsCorrect
+                    handle: _nc_handle.unsafelyUnwrapped,
+                    did: _nc_did.unsafelyUnwrapped,
+                    didDoc: _nc_didDoc.unsafelyUnwrapped,
+                    collections: _nc_collections.unsafelyUnwrapped,
+                    handleIsCorrect: _nc_handleIsCorrect.unsafelyUnwrapped
                 )
             }
         }
@@ -240,13 +363,14 @@ public struct ComAtprotoRepoDescribeRepo {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.handle, value: self.handle)
-                try d.encode(field: _NewCodableFields.did, value: self.did)
-                try d.encode(field: _NewCodableFields.didDoc, value: self.didDoc)
-                try d.encode(field: _NewCodableFields.collections, value: self.collections)
-                try d.encode(field: _NewCodableFields.handleIsCorrect, value: self.handleIsCorrect)
+                d._reserveCompactCapacity(125)
+                try d._encodePreformatted("\"handle\":", value: self.handle)
+                try d._encodePreformatted(",\"did\":", value: self.did)
+                try d._encodePreformatted(",\"didDoc\":", value: self.didDoc)
+                try d._encodePreformatted(",\"collections\":", value: self.collections)
+                try d._encodePreformatted(",\"handleIsCorrect\":", value: self.handleIsCorrect)
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }

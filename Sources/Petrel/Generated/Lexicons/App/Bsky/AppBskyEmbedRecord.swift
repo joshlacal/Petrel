@@ -76,49 +76,27 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+    enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
         case record
         case _petrelDollarType
         case _petrelUnknown
 
-        @_transparent
-        var staticString: StaticString {
-            switch self {
-            case .record: "record"
-            case ._petrelDollarType: "$type"
-            // Decode-only classification: decode reads raw keys, and generated encoders never
-            // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-            case ._petrelUnknown: "$petrelUnknownField"
-            }
-        }
-
-        static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-            switch UTF8SpanComparator(key) {
-            case "record": .record
-            case "$type": ._petrelDollarType
-            default: ._petrelUnknown
-            }
-        }
-    }
-
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-        from decoder: inout D,
-        hidingTypeTag: Bool
-    ) throws(CodingError.Decoding) -> Self {
-        return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+        struct _ColdState {
             var _nc_record: ComAtprotoRepoStrongRef?
             var _ncExtraFields: [String: ATProtoData] = [:]
             var _ncWireTypeTag: String?
             var _ncSeen: UInt32 = 0
-            var _field: _NewCodableFields = ._petrelUnknown
-            var _ncUnknownKey: String?
-            try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                _field = try fieldDecoder.decode(_NewCodableFields.self)
-                if _field == ._petrelUnknown {
-                    _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
-                }
-            } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+            init() {}
+
+            @inline(never)
+            @_optimize(size)
+            mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                _ _field: _NewCodableFields,
+                _ _ncUnknownKey: String?,
+                _ valueDecoder: inout VD,
+                _ hidingTypeTag: Bool
+            ) throws(CodingError.Decoding) {
                 switch _field {
                 case .record:
                     if (_ncSeen & (1 << 0)) != 0 { return }
@@ -140,11 +118,128 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
                     }
                 }
             }
+        }
+
+        @_transparent
+        var staticString: StaticString {
+            switch self {
+            case .record: "record"
+            case ._petrelDollarType: "$type"
+            // Decode-only classification: decode reads raw keys, and generated encoders never
+            // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+            case ._petrelUnknown: "$petrelUnknownField"
+            }
+        }
+
+        @inline(never)
+        static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+            #if _endian(little)
+                switch _count {
+                case 5:
+                    if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                case 6:
+                    if _NewCodableMacroSupport.loadPacked5to7(_base, count: 6) == 0x6472_6F63_6F63_6572 { return Self.record }
+                default: break
+                }
+                return _petrelUnknown
+            #else
+                switch _count {
+                case 5:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                case 6:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "record", count: 6) { return Self.record }
+                default: break
+                }
+                return _petrelUnknown
+            #endif
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inline(never)
+    @_optimize(size)
+    public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+        from decoder: inout D,
+        hidingTypeTag: Bool
+    ) throws(CodingError.Decoding) -> Self {
+        return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            var _s = _NewCodableFields._ColdState()
+            var _field: _NewCodableFields = ._petrelUnknown
+            var _ncUnknownKey: String?
+            try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                _field = try fieldDecoder.decode(_NewCodableFields.self)
+                if _field == ._petrelUnknown {
+                    _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                }
+            } andValue: { valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+            }
+            guard let _nc_record = _s._nc_record else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("record", at: structDecoder.codingPath)
+            }
+            return Self(
+                record: _nc_record,
+                extraFields: _s._ncExtraFields,
+                _wireTypeTag: _s._ncWireTypeTag
+            )
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    public static func _decodeNewCodable(
+        from decoder: inout JSONParserDecoder,
+        hidingTypeTag: Bool
+    ) throws(CodingError.Decoding) -> Self {
+        return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+            var _nc_record: ComAtprotoRepoStrongRef?
+            var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncWireTypeTag: String?
+            var _ncSeen: UInt32 = 0
+            if _c.hasMore {
+                spec: do {
+                    if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                        if !hidingTypeTag {
+                            _ncSeen |= 1 << 1
+                            _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
+                        } else {
+                            try _d._skipUnknownValue(&_c)
+                        }
+                        _c.hasMore = try _d._advanceObjectField(&_c)
+                        if !_c.hasMore { break spec }
+                    }
+                    if _d._tryMatchSpecKey("\"record\":", cursor: _c) {
+                        _ncSeen |= 1 << 0
+                        _nc_record = try _d.decode(ComAtprotoRepoStrongRef.self)
+                        _c.hasMore = try _d._advanceObjectField(&_c)
+                        if !_c.hasMore { break spec }
+                    } else {
+                        break spec
+                    }
+                }
+            }
+            while _c.hasMore {
+                switch try _d._readFieldKey(_NewCodableFields.self) {
+                case .record:
+                    if (_ncSeen & (1 << 0)) != 0 {
+                        try _d._skipUnknownValue(&_c)
+                    } else {
+                        _ncSeen |= 1 << 0
+                        _nc_record = try _d.decode(ComAtprotoRepoStrongRef.self)
+                    }
+                case ._petrelDollarType:
+                    if !hidingTypeTag && (_ncSeen & (1 << 1)) == 0 {
+                        _ncSeen |= 1 << 1
+                        _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
+                    } else {
+                        try _d._skipUnknownValue(&_c)
+                    }
+                case ._petrelUnknown:
+                    try _LexiconNewCodableHelpers.decodeUnknownExtraFieldFast(from: &_d, cursor: &_c, extraFields: &_ncExtraFields)
+                }
+                _c.hasMore = try _d._advanceObjectField(&_c)
+            }
             guard let _nc_record else {
-                throw CodingError.keyNotFound(
-                    "record",
-                    at: structDecoder.codingPath
-                )
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("record", at: _d.codingPath)
             }
             return Self(
                 record: _nc_record,
@@ -160,14 +255,15 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
         withTypeTag typeTag: String?
     ) throws(CodingError.Encoding) {
         try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-            try d.encode(field: _NewCodableFields.record, value: self.record)
+            d._reserveCompactCapacity(66)
+            try d._encodePreformatted("\"record\":", value: self.record)
             if !extraFields.isEmpty {
                 for (key, value) in extraFields {
                     try d.encode(key: key, value: value)
                 }
             }
             if let tag = typeTag ?? wireTypeTag {
-                try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                try d._encodePreformatted(",\"$type\":", value: tag)
             }
         }
     }
@@ -277,49 +373,27 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case record
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .record: "record"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "record": .record
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_record: ViewRecordUnion?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                var _ncUnknownKey: String?
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                    if _field == ._petrelUnknown {
-                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
-                    }
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ _ncUnknownKey: String?,
+                    _ valueDecoder: inout VD,
+                    _ hidingTypeTag: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .record:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -341,11 +415,128 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
                         }
                     }
                 }
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .record: "record"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
+                }
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    case 6:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 6) == 0x6472_6F63_6F63_6572 { return Self.record }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 6:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "record", count: 6) { return Self.record }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _s = _NewCodableFields._ColdState()
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                }
+                guard let _nc_record = _s._nc_record else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("record", at: structDecoder.codingPath)
+                }
+                return Self(
+                    record: _nc_record,
+                    extraFields: _s._ncExtraFields,
+                    _wireTypeTag: _s._ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_record: ViewRecordUnion?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            if !hidingTypeTag {
+                                _ncSeen |= 1 << 1
+                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
+                            } else {
+                                try _d._skipUnknownValue(&_c)
+                            }
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"record\":", cursor: _c) {
+                            _ncSeen |= 1 << 0
+                            _nc_record = try _d.decode(ViewRecordUnion.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                    }
+                }
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .record:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_record = try _d.decode(ViewRecordUnion.self)
+                        }
+                    case ._petrelDollarType:
+                        if !hidingTypeTag && (_ncSeen & (1 << 1)) == 0 {
+                            _ncSeen |= 1 << 1
+                            _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
+                        } else {
+                            try _d._skipUnknownValue(&_c)
+                        }
+                    case ._petrelUnknown:
+                        try _LexiconNewCodableHelpers.decodeUnknownExtraFieldFast(from: &_d, cursor: &_c, extraFields: &_ncExtraFields)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
                 guard let _nc_record else {
-                    throw CodingError.keyNotFound(
-                        "record",
-                        at: structDecoder.codingPath
-                    )
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("record", at: _d.codingPath)
                 }
                 return Self(
                     record: _nc_record,
@@ -361,14 +552,15 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.record, value: self.record)
+                d._reserveCompactCapacity(66)
+                try d._encodePreformatted("\"record\":", value: self.record)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
                         try d.encode(key: key, value: value)
                     }
                 }
                 if let tag = typeTag ?? wireTypeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                    try d._encodePreformatted(",\"$type\":", value: tag)
                 }
             }
         }
@@ -656,7 +848,7 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case uri
             case cid
             case author
@@ -674,93 +866,7 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .uri: "uri"
-                case .cid: "cid"
-                case .author: "author"
-                case .value: "value"
-                case .labels: "labels"
-                case .replyCount: "replyCount"
-                case .repostCount: "repostCount"
-                case .likeCount: "likeCount"
-                case .quoteCount: "quoteCount"
-                case .opThreadPostIndex: "opThreadPostIndex"
-                case .opThreadPostCount: "opThreadPostCount"
-                case .embeds: "embeds"
-                case .indexedAt: "indexedAt"
-                case .editedAt: "editedAt"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                let cmp = UTF8SpanComparator(key)
-                switch key.count {
-                case 3:
-                    switch cmp {
-                    case "uri": return .uri
-                    case "cid": return .cid
-                    default: return ._petrelUnknown
-                    }
-                case 5:
-                    switch cmp {
-                    case "value": return .value
-                    case "$type": return ._petrelDollarType
-                    default: return ._petrelUnknown
-                    }
-                case 6:
-                    switch cmp {
-                    case "author": return .author
-                    case "labels": return .labels
-                    case "embeds": return .embeds
-                    default: return ._petrelUnknown
-                    }
-                case 8:
-                    switch cmp {
-                    case "editedAt": return .editedAt
-                    default: return ._petrelUnknown
-                    }
-                case 9:
-                    switch cmp {
-                    case "likeCount": return .likeCount
-                    case "indexedAt": return .indexedAt
-                    default: return ._petrelUnknown
-                    }
-                case 10:
-                    switch cmp {
-                    case "replyCount": return .replyCount
-                    case "quoteCount": return .quoteCount
-                    default: return ._petrelUnknown
-                    }
-                case 11:
-                    switch cmp {
-                    case "repostCount": return .repostCount
-                    default: return ._petrelUnknown
-                    }
-                case 17:
-                    switch cmp {
-                    case "opThreadPostIndex": return .opThreadPostIndex
-                    case "opThreadPostCount": return .opThreadPostCount
-                    default: return ._petrelUnknown
-                    }
-                default:
-                    return ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_uri: ATProtocolURI?
                 var _nc_cid: CIDString?
                 var _nc_author: AppBskyActorDefs.ProfileViewBasic?
@@ -778,14 +884,18 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                var _ncUnknownKey: String?
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                    if _field == ._petrelUnknown {
-                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
-                    }
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ _ncUnknownKey: String?,
+                    _ valueDecoder: inout VD,
+                    _ strict: Bool,
+                    _ hidingTypeTag: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .uri:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -859,41 +969,412 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
                         }
                     }
                 }
-                guard let _nc_uri else {
-                    throw CodingError.keyNotFound(
-                        "uri",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .uri: "uri"
+                case .cid: "cid"
+                case .author: "author"
+                case .value: "value"
+                case .labels: "labels"
+                case .replyCount: "replyCount"
+                case .repostCount: "repostCount"
+                case .likeCount: "likeCount"
+                case .quoteCount: "quoteCount"
+                case .opThreadPostIndex: "opThreadPostIndex"
+                case .opThreadPostCount: "opThreadPostCount"
+                case .embeds: "embeds"
+                case .indexedAt: "indexedAt"
+                case .editedAt: "editedAt"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
-                guard let _nc_cid else {
-                    throw CodingError.keyNotFound(
-                        "cid",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 3:
+                        switch _NewCodableMacroSupport.loadU24(_base) {
+                        case 0x697275: return Self.uri
+                        case 0x646963: return Self.cid
+                        default: break
+                        }
+                    case 5:
+                        switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) {
+                        case 0x6575_6C61_756C_6176: return Self.value
+                        case 0x6570_7974_7079_7424: return Self._petrelDollarType
+                        default: break
+                        }
+                    case 6:
+                        switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 6) {
+                        case 0x726F_6874_6874_7561: return Self.author
+                        case 0x736C_6562_6562_616C: return Self.labels
+                        case 0x7364_6562_6562_6D65: return Self.embeds
+                        default: break
+                        }
+                    case 8:
+                        if _NewCodableMacroSupport.loadU64(_base) == 0x7441_6465_7469_6465 { return Self.editedAt }
+                    case 9:
+                        switch _NewCodableMacroSupport.loadU64(_base) {
+                        case 0x6E75_6F43_656B_696C:
+                            if _NewCodableMacroSupport.loadU64(_base, offset: 1) == 0x746E_756F_4365_6B69 { return Self.likeCount }
+                        case 0x4164_6578_6564_6E69:
+                            if _NewCodableMacroSupport.loadU64(_base, offset: 1) == 0x7441_6465_7865_646E { return Self.indexedAt }
+                        default: break
+                        }
+                    case 10:
+                        switch _NewCodableMacroSupport.loadU64(_base) {
+                        case 0x756F_4379_6C70_6572:
+                            if _NewCodableMacroSupport.loadU64(_base, offset: 2) == 0x746E_756F_4379_6C70 { return Self.replyCount }
+                        case 0x756F_4365_746F_7571:
+                            if _NewCodableMacroSupport.loadU64(_base, offset: 2) == 0x746E_756F_4365_746F { return Self.quoteCount }
+                        default: break
+                        }
+                    case 11:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6F43_7473_6F70_6572) | (_NewCodableMacroSupport.loadU64(_base, offset: 3) ^ 0x746E_756F_4374_736F)) == 0 { return Self.repostCount }
+                    case 17:
+                        switch _base[12] {
+                        case 0x49:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "opThreadPostIndex", count: 17) { return Self.opThreadPostIndex }
+                        case 0x43:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "opThreadPostCount", count: 17) { return Self.opThreadPostCount }
+                        default: break
+                        }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "uri", count: 3) { return Self.uri }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "cid", count: 3) { return Self.cid }
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "value", count: 5) { return Self.value }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 6:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "author", count: 6) { return Self.author }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "labels", count: 6) { return Self.labels }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "embeds", count: 6) { return Self.embeds }
+                    case 8:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "editedAt", count: 8) { return Self.editedAt }
+                    case 9:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "likeCount", count: 9) { return Self.likeCount }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "indexedAt", count: 9) { return Self.indexedAt }
+                    case 10:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "replyCount", count: 10) { return Self.replyCount }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "quoteCount", count: 10) { return Self.quoteCount }
+                    case 11:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "repostCount", count: 11) { return Self.repostCount }
+                    case 17:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "opThreadPostIndex", count: 17) { return Self.opThreadPostIndex }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "opThreadPostCount", count: 17) { return Self.opThreadPostCount }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _s = _NewCodableFields._ColdState()
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
                 }
-                guard let _nc_author else {
-                    throw CodingError.keyNotFound(
-                        "author",
-                        at: structDecoder.codingPath
-                    )
+                guard let _nc_uri = _s._nc_uri else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("uri", at: structDecoder.codingPath)
                 }
-                guard let _nc_value else {
-                    throw CodingError.keyNotFound(
-                        "value",
-                        at: structDecoder.codingPath
-                    )
+                guard let _nc_cid = _s._nc_cid else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("cid", at: structDecoder.codingPath)
                 }
-                guard let _nc_indexedAt else {
-                    throw CodingError.keyNotFound(
-                        "indexedAt",
-                        at: structDecoder.codingPath
-                    )
+                guard let _nc_author = _s._nc_author else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("author", at: structDecoder.codingPath)
+                }
+                guard let _nc_value = _s._nc_value else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("value", at: structDecoder.codingPath)
+                }
+                guard let _nc_indexedAt = _s._nc_indexedAt else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("indexedAt", at: structDecoder.codingPath)
                 }
                 return Self(
                     uri: _nc_uri,
                     cid: _nc_cid,
                     author: _nc_author,
                     value: _nc_value,
+                    labels: _s._nc_labels,
+                    replyCount: _s._nc_replyCount,
+                    repostCount: _s._nc_repostCount,
+                    likeCount: _s._nc_likeCount,
+                    quoteCount: _s._nc_quoteCount,
+                    opThreadPostIndex: _s._nc_opThreadPostIndex,
+                    opThreadPostCount: _s._nc_opThreadPostCount,
+                    embeds: _s._nc_embeds,
+                    indexedAt: _nc_indexedAt,
+                    editedAt: _s._nc_editedAt,
+                    extraFields: _s._ncExtraFields,
+                    _wireTypeTag: _s._ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_uri: ATProtocolURI?
+                var _nc_cid: CIDString?
+                var _nc_author: AppBskyActorDefs.ProfileViewBasic?
+                var _nc_value: ATProtocolUnknown?
+                var _nc_labels: [ComAtprotoLabelDefs.Label]?
+                var _nc_replyCount: Int?
+                var _nc_repostCount: Int?
+                var _nc_likeCount: Int?
+                var _nc_quoteCount: Int?
+                var _nc_opThreadPostIndex: Int?
+                var _nc_opThreadPostCount: Int?
+                var _nc_embeds: [ViewRecordEmbedsUnion]?
+                var _nc_indexedAt: ATProtocolDate?
+                var _nc_editedAt: ATProtocolDate?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            if !hidingTypeTag {
+                                _ncSeen |= 1 << 14
+                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
+                            } else {
+                                try _d._skipUnknownValue(&_c)
+                            }
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"uri\":", cursor: _c) {
+                            _ncSeen |= 1 << 0
+                            _nc_uri = try _d.decode(ATProtocolURI.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if _d._tryMatchSpecKey("\"cid\":", cursor: _c) {
+                            _ncSeen |= 1 << 1
+                            _nc_cid = try _d.decode(CIDString.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if _d._tryMatchSpecKey("\"author\":", cursor: _c) {
+                            _ncSeen |= 1 << 2
+                            _nc_author = try _d.decode(AppBskyActorDefs.ProfileViewBasic.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if _d._tryMatchSpecKey("\"value\":", cursor: _c) {
+                            _ncSeen |= 1 << 3
+                            _nc_value = try _d.decode(ATProtocolUnknown.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"labels\":", [ComAtprotoLabelDefs.Label].self, name: "labels", into: &_nc_labels, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
+                            _ncSeen |= 1 << 4
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"replyCount\":", Int.self, name: "replyCount", into: &_nc_replyCount, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
+                            _ncSeen |= 1 << 5
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"repostCount\":", Int.self, name: "repostCount", into: &_nc_repostCount, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
+                            _ncSeen |= 1 << 6
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"likeCount\":", Int.self, name: "likeCount", into: &_nc_likeCount, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
+                            _ncSeen |= 1 << 7
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"quoteCount\":", Int.self, name: "quoteCount", into: &_nc_quoteCount, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
+                            _ncSeen |= 1 << 8
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"opThreadPostIndex\":", Int.self, name: "opThreadPostIndex", into: &_nc_opThreadPostIndex, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
+                            _ncSeen |= 1 << 9
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"opThreadPostCount\":", Int.self, name: "opThreadPostCount", into: &_nc_opThreadPostCount, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
+                            _ncSeen |= 1 << 10
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"embeds\":", [ViewRecordEmbedsUnion].self, name: "embeds", into: &_nc_embeds, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
+                            _ncSeen |= 1 << 11
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"indexedAt\":", cursor: _c) {
+                            _ncSeen |= 1 << 12
+                            _nc_indexedAt = try _d.decode(ATProtocolDate.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"editedAt\":", ATProtocolDate.self, name: "editedAt", into: &_nc_editedAt, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
+                            _ncSeen |= 1 << 13
+                            if !_c.hasMore { break spec }
+                        }
+                    }
+                }
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .uri:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_uri = try _d.decode(ATProtocolURI.self)
+                        }
+                    case .cid:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            _nc_cid = try _d.decode(CIDString.self)
+                        }
+                    case .author:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            _nc_author = try _d.decode(AppBskyActorDefs.ProfileViewBasic.self)
+                        }
+                    case .value:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            _nc_value = try _d.decode(ATProtocolUnknown.self)
+                        }
+                    case .labels:
+                        if (_ncSeen & (1 << 4)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 4
+                            _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenientFast([ComAtprotoLabelDefs.Label].self, name: "labels", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case .replyCount:
+                        if (_ncSeen & (1 << 5)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 5
+                            _nc_replyCount = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(Int.self, name: "replyCount", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case .repostCount:
+                        if (_ncSeen & (1 << 6)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 6
+                            _nc_repostCount = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(Int.self, name: "repostCount", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case .likeCount:
+                        if (_ncSeen & (1 << 7)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 7
+                            _nc_likeCount = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(Int.self, name: "likeCount", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case .quoteCount:
+                        if (_ncSeen & (1 << 8)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 8
+                            _nc_quoteCount = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(Int.self, name: "quoteCount", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case .opThreadPostIndex:
+                        if (_ncSeen & (1 << 9)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 9
+                            _nc_opThreadPostIndex = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(Int.self, name: "opThreadPostIndex", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case .opThreadPostCount:
+                        if (_ncSeen & (1 << 10)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 10
+                            _nc_opThreadPostCount = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(Int.self, name: "opThreadPostCount", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case .embeds:
+                        if (_ncSeen & (1 << 11)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 11
+                            _nc_embeds = try _LexiconNewCodableHelpers.decodeOptionalLenientFast([ViewRecordEmbedsUnion].self, name: "embeds", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case .indexedAt:
+                        if (_ncSeen & (1 << 12)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 12
+                            _nc_indexedAt = try _d.decode(ATProtocolDate.self)
+                        }
+                    case .editedAt:
+                        if (_ncSeen & (1 << 13)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 13
+                            _nc_editedAt = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(ATProtocolDate.self, name: "editedAt", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case ._petrelDollarType:
+                        if !hidingTypeTag && (_ncSeen & (1 << 14)) == 0 {
+                            _ncSeen |= 1 << 14
+                            _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
+                        } else {
+                            try _d._skipUnknownValue(&_c)
+                        }
+                    case ._petrelUnknown:
+                        try _LexiconNewCodableHelpers.decodeUnknownExtraFieldFast(from: &_d, cursor: &_c, extraFields: &_ncExtraFields)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                if _slowPath((_ncSeen & 0x100F) != 0x100F) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (0x100F & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "uri\0cid\0author\0value\0\0\0\0\0\0\0\0\0indexedAt",
+                        at: _d.codingPath
+                    )
+                }
+                return Self(
+                    uri: _nc_uri.unsafelyUnwrapped,
+                    cid: _nc_cid.unsafelyUnwrapped,
+                    author: _nc_author.unsafelyUnwrapped,
+                    value: _nc_value.unsafelyUnwrapped,
                     labels: _nc_labels,
                     replyCount: _nc_replyCount,
                     repostCount: _nc_repostCount,
@@ -902,7 +1383,7 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
                     opThreadPostIndex: _nc_opThreadPostIndex,
                     opThreadPostCount: _nc_opThreadPostCount,
                     embeds: _nc_embeds,
-                    indexedAt: _nc_indexedAt,
+                    indexedAt: _nc_indexedAt.unsafelyUnwrapped,
                     editedAt: _nc_editedAt,
                     extraFields: _ncExtraFields,
                     _wireTypeTag: _ncWireTypeTag
@@ -916,37 +1397,38 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.uri, value: self.uri)
-                try d.encode(field: _NewCodableFields.cid, value: self.cid)
-                try d.encode(field: _NewCodableFields.author, value: self.author)
-                try d.encode(field: _NewCodableFields.value, value: self.value)
+                d._reserveCompactCapacity(388)
+                try d._encodePreformatted("\"uri\":", value: self.uri)
+                try d._encodePreformatted(",\"cid\":", value: self.cid)
+                try d._encodePreformatted(",\"author\":", value: self.author)
+                try d._encodePreformatted(",\"value\":", value: self.value)
                 if let value = self.labels {
-                    try d.encode(field: _NewCodableFields.labels, value: value)
+                    try d._encodePreformatted(",\"labels\":", value: value)
                 }
                 if let value = self.replyCount {
-                    try d.encode(field: _NewCodableFields.replyCount, value: value)
+                    try d._encodePreformatted(",\"replyCount\":", value: value)
                 }
                 if let value = self.repostCount {
-                    try d.encode(field: _NewCodableFields.repostCount, value: value)
+                    try d._encodePreformatted(",\"repostCount\":", value: value)
                 }
                 if let value = self.likeCount {
-                    try d.encode(field: _NewCodableFields.likeCount, value: value)
+                    try d._encodePreformatted(",\"likeCount\":", value: value)
                 }
                 if let value = self.quoteCount {
-                    try d.encode(field: _NewCodableFields.quoteCount, value: value)
+                    try d._encodePreformatted(",\"quoteCount\":", value: value)
                 }
                 if let value = self.opThreadPostIndex {
-                    try d.encode(field: _NewCodableFields.opThreadPostIndex, value: value)
+                    try d._encodePreformatted(",\"opThreadPostIndex\":", value: value)
                 }
                 if let value = self.opThreadPostCount {
-                    try d.encode(field: _NewCodableFields.opThreadPostCount, value: value)
+                    try d._encodePreformatted(",\"opThreadPostCount\":", value: value)
                 }
                 if let value = self.embeds {
-                    try d.encode(field: _NewCodableFields.embeds, value: value)
+                    try d._encodePreformatted(",\"embeds\":", value: value)
                 }
-                try d.encode(field: _NewCodableFields.indexedAt, value: self.indexedAt)
+                try d._encodePreformatted(",\"indexedAt\":", value: self.indexedAt)
                 if let value = self.editedAt {
-                    try d.encode(field: _NewCodableFields.editedAt, value: value)
+                    try d._encodePreformatted(",\"editedAt\":", value: value)
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
@@ -955,7 +1437,7 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
                     }
                 }
                 if let tag = typeTag ?? wireTypeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                    try d._encodePreformatted(",\"$type\":", value: tag)
                 }
             }
         }
@@ -1240,53 +1722,29 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case uri
             case notFound
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .uri: "uri"
-                case .notFound: "notFound"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "uri": .uri
-                case "notFound": .notFound
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_uri: ATProtocolURI?
                 var _nc_notFound: Bool?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                var _ncUnknownKey: String?
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                    if _field == ._petrelUnknown {
-                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
-                    }
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ _ncUnknownKey: String?,
+                    _ valueDecoder: inout VD,
+                    _ hidingTypeTag: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .uri:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -1312,21 +1770,159 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
                         }
                     }
                 }
-                guard let _nc_uri else {
-                    throw CodingError.keyNotFound(
-                        "uri",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .uri: "uri"
+                case .notFound: "notFound"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
-                guard let _nc_notFound else {
-                    throw CodingError.keyNotFound(
-                        "notFound",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.loadU24(_base) == 0x697275 { return Self.uri }
+                    case 5:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    case 8:
+                        if _NewCodableMacroSupport.loadU64(_base) == 0x646E_756F_4674_6F6E { return Self.notFound }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "uri", count: 3) { return Self.uri }
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 8:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "notFound", count: 8) { return Self.notFound }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _s = _NewCodableFields._ColdState()
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                }
+                guard let _nc_uri = _s._nc_uri else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("uri", at: structDecoder.codingPath)
+                }
+                guard let _nc_notFound = _s._nc_notFound else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("notFound", at: structDecoder.codingPath)
                 }
                 return Self(
                     uri: _nc_uri,
                     notFound: _nc_notFound,
+                    extraFields: _s._ncExtraFields,
+                    _wireTypeTag: _s._ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_uri: ATProtocolURI?
+                var _nc_notFound: Bool?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            if !hidingTypeTag {
+                                _ncSeen |= 1 << 2
+                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
+                            } else {
+                                try _d._skipUnknownValue(&_c)
+                            }
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"uri\":", cursor: _c) {
+                            _ncSeen |= 1 << 0
+                            _nc_uri = try _d.decode(ATProtocolURI.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"notFound\":", into: &_nc_notFound, cursor: &_c) {
+                            _ncSeen |= 1 << 1
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                    }
+                }
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .uri:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_uri = try _d.decode(ATProtocolURI.self)
+                        }
+                    case .notFound:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            try _d._decodeField(into: &_nc_notFound)
+                        }
+                    case ._petrelDollarType:
+                        if !hidingTypeTag && (_ncSeen & (1 << 2)) == 0 {
+                            _ncSeen |= 1 << 2
+                            _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
+                        } else {
+                            try _d._skipUnknownValue(&_c)
+                        }
+                    case ._petrelUnknown:
+                        try _LexiconNewCodableHelpers.decodeUnknownExtraFieldFast(from: &_d, cursor: &_c, extraFields: &_ncExtraFields)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                if _slowPath((_ncSeen & 0x3) != 0x3) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (0x3 & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "uri\0notFound",
+                        at: _d.codingPath
+                    )
+                }
+                return Self(
+                    uri: _nc_uri.unsafelyUnwrapped,
+                    notFound: _nc_notFound.unsafelyUnwrapped,
                     extraFields: _ncExtraFields,
                     _wireTypeTag: _ncWireTypeTag
                 )
@@ -1339,15 +1935,16 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.uri, value: self.uri)
-                try d.encode(field: _NewCodableFields.notFound, value: self.notFound)
+                d._reserveCompactCapacity(87)
+                try d._encodePreformatted("\"uri\":", value: self.uri)
+                try d._encodePreformatted(",\"notFound\":", value: self.notFound)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
                         try d.encode(key: key, value: value)
                     }
                 }
                 if let tag = typeTag ?? wireTypeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                    try d._encodePreformatted(",\"$type\":", value: tag)
                 }
             }
         }
@@ -1479,57 +2076,31 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case uri
             case blocked
             case author
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .uri: "uri"
-                case .blocked: "blocked"
-                case .author: "author"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "uri": .uri
-                case "blocked": .blocked
-                case "author": .author
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_uri: ATProtocolURI?
                 var _nc_blocked: Bool?
                 var _nc_author: AppBskyFeedDefs.BlockedAuthor?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                var _ncUnknownKey: String?
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                    if _field == ._petrelUnknown {
-                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
-                    }
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ _ncUnknownKey: String?,
+                    _ valueDecoder: inout VD,
+                    _ hidingTypeTag: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .uri:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -1559,28 +2130,185 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
                         }
                     }
                 }
-                guard let _nc_uri else {
-                    throw CodingError.keyNotFound(
-                        "uri",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .uri: "uri"
+                case .blocked: "blocked"
+                case .author: "author"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
-                guard let _nc_blocked else {
-                    throw CodingError.keyNotFound(
-                        "blocked",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.loadU24(_base) == 0x697275 { return Self.uri }
+                    case 5:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    case 6:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 6) == 0x726F_6874_6874_7561 { return Self.author }
+                    case 7:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 7) == 0x6465_6B63_636F_6C62 { return Self.blocked }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "uri", count: 3) { return Self.uri }
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 6:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "author", count: 6) { return Self.author }
+                    case 7:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "blocked", count: 7) { return Self.blocked }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _s = _NewCodableFields._ColdState()
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
                 }
-                guard let _nc_author else {
-                    throw CodingError.keyNotFound(
-                        "author",
-                        at: structDecoder.codingPath
-                    )
+                guard let _nc_uri = _s._nc_uri else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("uri", at: structDecoder.codingPath)
+                }
+                guard let _nc_blocked = _s._nc_blocked else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("blocked", at: structDecoder.codingPath)
+                }
+                guard let _nc_author = _s._nc_author else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("author", at: structDecoder.codingPath)
                 }
                 return Self(
                     uri: _nc_uri,
                     blocked: _nc_blocked,
                     author: _nc_author,
+                    extraFields: _s._ncExtraFields,
+                    _wireTypeTag: _s._ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_uri: ATProtocolURI?
+                var _nc_blocked: Bool?
+                var _nc_author: AppBskyFeedDefs.BlockedAuthor?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            if !hidingTypeTag {
+                                _ncSeen |= 1 << 3
+                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
+                            } else {
+                                try _d._skipUnknownValue(&_c)
+                            }
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"uri\":", cursor: _c) {
+                            _ncSeen |= 1 << 0
+                            _nc_uri = try _d.decode(ATProtocolURI.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"blocked\":", into: &_nc_blocked, cursor: &_c) {
+                            _ncSeen |= 1 << 1
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if _d._tryMatchSpecKey("\"author\":", cursor: _c) {
+                            _ncSeen |= 1 << 2
+                            _nc_author = try _d.decode(AppBskyFeedDefs.BlockedAuthor.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                    }
+                }
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .uri:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_uri = try _d.decode(ATProtocolURI.self)
+                        }
+                    case .blocked:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            try _d._decodeField(into: &_nc_blocked)
+                        }
+                    case .author:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            _nc_author = try _d.decode(AppBskyFeedDefs.BlockedAuthor.self)
+                        }
+                    case ._petrelDollarType:
+                        if !hidingTypeTag && (_ncSeen & (1 << 3)) == 0 {
+                            _ncSeen |= 1 << 3
+                            _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
+                        } else {
+                            try _d._skipUnknownValue(&_c)
+                        }
+                    case ._petrelUnknown:
+                        try _LexiconNewCodableHelpers.decodeUnknownExtraFieldFast(from: &_d, cursor: &_c, extraFields: &_ncExtraFields)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                if _slowPath((_ncSeen & 0x7) != 0x7) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (0x7 & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "uri\0blocked\0author",
+                        at: _d.codingPath
+                    )
+                }
+                return Self(
+                    uri: _nc_uri.unsafelyUnwrapped,
+                    blocked: _nc_blocked.unsafelyUnwrapped,
+                    author: _nc_author.unsafelyUnwrapped,
                     extraFields: _ncExtraFields,
                     _wireTypeTag: _ncWireTypeTag
                 )
@@ -1593,16 +2321,17 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.uri, value: self.uri)
-                try d.encode(field: _NewCodableFields.blocked, value: self.blocked)
-                try d.encode(field: _NewCodableFields.author, value: self.author)
+                d._reserveCompactCapacity(108)
+                try d._encodePreformatted("\"uri\":", value: self.uri)
+                try d._encodePreformatted(",\"blocked\":", value: self.blocked)
+                try d._encodePreformatted(",\"author\":", value: self.author)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
                         try d.encode(key: key, value: value)
                     }
                 }
                 if let tag = typeTag ?? wireTypeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                    try d._encodePreformatted(",\"$type\":", value: tag)
                 }
             }
         }
@@ -1734,53 +2463,29 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case uri
             case detached
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .uri: "uri"
-                case .detached: "detached"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "uri": .uri
-                case "detached": .detached
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_uri: ATProtocolURI?
                 var _nc_detached: Bool?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                var _ncUnknownKey: String?
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                    if _field == ._petrelUnknown {
-                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
-                    }
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ _ncUnknownKey: String?,
+                    _ valueDecoder: inout VD,
+                    _ hidingTypeTag: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .uri:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -1806,21 +2511,159 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
                         }
                     }
                 }
-                guard let _nc_uri else {
-                    throw CodingError.keyNotFound(
-                        "uri",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .uri: "uri"
+                case .detached: "detached"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
-                guard let _nc_detached else {
-                    throw CodingError.keyNotFound(
-                        "detached",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.loadU24(_base) == 0x697275 { return Self.uri }
+                    case 5:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    case 8:
+                        if _NewCodableMacroSupport.loadU64(_base) == 0x6465_6863_6174_6564 { return Self.detached }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "uri", count: 3) { return Self.uri }
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 8:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "detached", count: 8) { return Self.detached }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _s = _NewCodableFields._ColdState()
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, hidingTypeTag)
+                }
+                guard let _nc_uri = _s._nc_uri else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("uri", at: structDecoder.codingPath)
+                }
+                guard let _nc_detached = _s._nc_detached else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("detached", at: structDecoder.codingPath)
                 }
                 return Self(
                     uri: _nc_uri,
                     detached: _nc_detached,
+                    extraFields: _s._ncExtraFields,
+                    _wireTypeTag: _s._ncWireTypeTag
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_uri: ATProtocolURI?
+                var _nc_detached: Bool?
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                var _ncWireTypeTag: String?
+                var _ncSeen: UInt32 = 0
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            if !hidingTypeTag {
+                                _ncSeen |= 1 << 2
+                                _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
+                            } else {
+                                try _d._skipUnknownValue(&_c)
+                            }
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"uri\":", cursor: _c) {
+                            _ncSeen |= 1 << 0
+                            _nc_uri = try _d.decode(ATProtocolURI.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"detached\":", into: &_nc_detached, cursor: &_c) {
+                            _ncSeen |= 1 << 1
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                    }
+                }
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .uri:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_uri = try _d.decode(ATProtocolURI.self)
+                        }
+                    case .detached:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            try _d._decodeField(into: &_nc_detached)
+                        }
+                    case ._petrelDollarType:
+                        if !hidingTypeTag && (_ncSeen & (1 << 2)) == 0 {
+                            _ncSeen |= 1 << 2
+                            _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
+                        } else {
+                            try _d._skipUnknownValue(&_c)
+                        }
+                    case ._petrelUnknown:
+                        try _LexiconNewCodableHelpers.decodeUnknownExtraFieldFast(from: &_d, cursor: &_c, extraFields: &_ncExtraFields)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                if _slowPath((_ncSeen & 0x3) != 0x3) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (0x3 & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "uri\0detached",
+                        at: _d.codingPath
+                    )
+                }
+                return Self(
+                    uri: _nc_uri.unsafelyUnwrapped,
+                    detached: _nc_detached.unsafelyUnwrapped,
                     extraFields: _ncExtraFields,
                     _wireTypeTag: _ncWireTypeTag
                 )
@@ -1833,15 +2676,16 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.uri, value: self.uri)
-                try d.encode(field: _NewCodableFields.detached, value: self.detached)
+                d._reserveCompactCapacity(87)
+                try d._encodePreformatted("\"uri\":", value: self.uri)
+                try d._encodePreformatted(",\"detached\":", value: self.detached)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
                         try d.encode(key: key, value: value)
                     }
                 }
                 if let tag = typeTag ?? wireTypeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                    try d._encodePreformatted(",\"$type\":", value: tag)
                 }
             }
         }
@@ -2009,42 +2853,68 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
             init() {}
 
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)
-                switch buffer.count {
-                case 28:
-                    switch cmp {
-                    case "app.bsky.graph.defs#listView": return .appBskyGraphDefsListView
-                    default: return ._petrelUnknown
-                    }
-                case 32:
-                    switch cmp {
-                    case "app.bsky.embed.record#viewRecord": return .appBskyEmbedRecordViewRecord
-                    case "app.bsky.feed.defs#generatorView": return .appBskyFeedDefsGeneratorView
-                    default: return ._petrelUnknown
-                    }
-                case 33:
-                    switch cmp {
-                    case "app.bsky.embed.record#viewBlocked": return .appBskyEmbedRecordViewBlocked
-                    case "app.bsky.labeler.defs#labelerView": return .appBskyLabelerDefsLabelerView
-                    default: return ._petrelUnknown
-                    }
-                case 34:
-                    switch cmp {
-                    case "app.bsky.embed.record#viewNotFound": return .appBskyEmbedRecordViewNotFound
-                    case "app.bsky.embed.record#viewDetached": return .appBskyEmbedRecordViewDetached
-                    default: return ._petrelUnknown
-                    }
-                case 40:
-                    switch cmp {
-                    case "app.bsky.graph.defs#starterPackViewBasic": return .appBskyGraphDefsStarterPackViewBasic
-                    default: return ._petrelUnknown
-                    }
-                default: return ._petrelUnknown
+                return buffer.span.withUnsafeBufferPointer { _buf -> _NewCodableTypeTag in
+                    let _count = _buf.count
+                    let _base = _buf.baseAddress ?? _NewCodableMacroSupport._emptyPtr
+                    #if _endian(little)
+                        switch _count {
+                        case 28:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.graph.defs#listView", count: 28) { return _NewCodableTypeTag.appBskyGraphDefsListView }
+                        case 32:
+                            switch _base[9] {
+                            case 0x65:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.embed.record#viewRecord", count: 32) { return _NewCodableTypeTag.appBskyEmbedRecordViewRecord }
+                            case 0x66:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.feed.defs#generatorView", count: 32) { return _NewCodableTypeTag.appBskyFeedDefsGeneratorView }
+                            default: break
+                            }
+                        case 33:
+                            switch _base[9] {
+                            case 0x65:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.embed.record#viewBlocked", count: 33) { return _NewCodableTypeTag.appBskyEmbedRecordViewBlocked }
+                            case 0x6C:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.labeler.defs#labelerView", count: 33) { return _NewCodableTypeTag.appBskyLabelerDefsLabelerView }
+                            default: break
+                            }
+                        case 34:
+                            switch _base[26] {
+                            case 0x4E:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.embed.record#viewNotFound", count: 34) { return _NewCodableTypeTag.appBskyEmbedRecordViewNotFound }
+                            case 0x44:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.embed.record#viewDetached", count: 34) { return _NewCodableTypeTag.appBskyEmbedRecordViewDetached }
+                            default: break
+                            }
+                        case 40:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.graph.defs#starterPackViewBasic", count: 40) { return _NewCodableTypeTag.appBskyGraphDefsStarterPackViewBasic }
+                        default: break
+                        }
+                        return _NewCodableTypeTag._petrelUnknown
+                    #else
+                        switch _count {
+                        case 28:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.graph.defs#listView", count: 28) { return _NewCodableTypeTag.appBskyGraphDefsListView }
+                        case 32:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.embed.record#viewRecord", count: 32) { return _NewCodableTypeTag.appBskyEmbedRecordViewRecord }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.feed.defs#generatorView", count: 32) { return _NewCodableTypeTag.appBskyFeedDefsGeneratorView }
+                        case 33:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.embed.record#viewBlocked", count: 33) { return _NewCodableTypeTag.appBskyEmbedRecordViewBlocked }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.labeler.defs#labelerView", count: 33) { return _NewCodableTypeTag.appBskyLabelerDefsLabelerView }
+                        case 34:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.embed.record#viewNotFound", count: 34) { return _NewCodableTypeTag.appBskyEmbedRecordViewNotFound }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.embed.record#viewDetached", count: 34) { return _NewCodableTypeTag.appBskyEmbedRecordViewDetached }
+                        case 40:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.graph.defs#starterPackViewBasic", count: 40) { return _NewCodableTypeTag.appBskyGraphDefsStarterPackViewBasic }
+                        default: break
+                        }
+                        return _NewCodableTypeTag._petrelUnknown
+                    #endif
                 }
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ViewRecordUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -2052,7 +2922,12 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
                 }) else {
                     throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "ViewRecordUnion: missing '$type'")
                 }
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(d.decode(ATProtocolUnknown.self))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
                     switch tag {
                     case .appBskyEmbedRecordViewRecord:
                         return try .appBskyEmbedRecordViewRecord(
@@ -2087,7 +2962,61 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
                             _LexiconUnionNewCoding.decodeMember(AppBskyGraphDefs.StarterPackViewBasic.self, from: &d)
                         )
                     case ._petrelUnknown:
-                        return try .unexpected(ATProtocolUnknown.decode(from: &d))
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "ViewRecordUnion: unexpected unknown tag")
+                    }
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> ViewRecordUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "ViewRecordUnion: missing '$type'")
+                }
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(d.decode(ATProtocolUnknown.self))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .appBskyEmbedRecordViewRecord:
+                        return try .appBskyEmbedRecordViewRecord(
+                            _LexiconUnionNewCoding.decodeMember(AppBskyEmbedRecord.ViewRecord.self, from: &d)
+                        )
+                    case .appBskyEmbedRecordViewNotFound:
+                        return try .appBskyEmbedRecordViewNotFound(
+                            _LexiconUnionNewCoding.decodeMember(AppBskyEmbedRecord.ViewNotFound.self, from: &d)
+                        )
+                    case .appBskyEmbedRecordViewBlocked:
+                        return try .appBskyEmbedRecordViewBlocked(
+                            _LexiconUnionNewCoding.decodeMember(AppBskyEmbedRecord.ViewBlocked.self, from: &d)
+                        )
+                    case .appBskyEmbedRecordViewDetached:
+                        return try .appBskyEmbedRecordViewDetached(
+                            _LexiconUnionNewCoding.decodeMember(AppBskyEmbedRecord.ViewDetached.self, from: &d)
+                        )
+                    case .appBskyFeedDefsGeneratorView:
+                        return try .appBskyFeedDefsGeneratorView(
+                            _LexiconUnionNewCoding.decodeMember(AppBskyFeedDefs.GeneratorView.self, from: &d)
+                        )
+                    case .appBskyGraphDefsListView:
+                        return try .appBskyGraphDefsListView(
+                            _LexiconUnionNewCoding.decodeMember(AppBskyGraphDefs.ListView.self, from: &d)
+                        )
+                    case .appBskyLabelerDefsLabelerView:
+                        return try .appBskyLabelerDefsLabelerView(
+                            _LexiconUnionNewCoding.decodeMember(AppBskyLabelerDefs.LabelerView.self, from: &d)
+                        )
+                    case .appBskyGraphDefsStarterPackViewBasic:
+                        return try .appBskyGraphDefsStarterPackViewBasic(
+                            _LexiconUnionNewCoding.decodeMember(AppBskyGraphDefs.StarterPackViewBasic.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "ViewRecordUnion: unexpected unknown tag")
                     }
                 }
             }
@@ -2352,40 +3281,54 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
             init() {}
 
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)
-                switch buffer.count {
-                case 25:
-                    switch cmp {
-                    case "app.bsky.embed.video#view": return .appBskyEmbedVideoView
-                    default: return ._petrelUnknown
-                    }
-                case 26:
-                    switch cmp {
-                    case "app.bsky.embed.images#view": return .appBskyEmbedImagesView
-                    case "app.bsky.embed.record#view": return .appBskyEmbedRecordView
-                    default: return ._petrelUnknown
-                    }
-                case 27:
-                    switch cmp {
-                    case "app.bsky.embed.gallery#view": return .appBskyEmbedGalleryView
-                    default: return ._petrelUnknown
-                    }
-                case 28:
-                    switch cmp {
-                    case "app.bsky.embed.external#view": return .appBskyEmbedExternalView
-                    default: return ._petrelUnknown
-                    }
-                case 35:
-                    switch cmp {
-                    case "app.bsky.embed.recordWithMedia#view": return .appBskyEmbedRecordWithMediaView
-                    default: return ._petrelUnknown
-                    }
-                default: return ._petrelUnknown
+                return buffer.span.withUnsafeBufferPointer { _buf -> _NewCodableTypeTag in
+                    let _count = _buf.count
+                    let _base = _buf.baseAddress ?? _NewCodableMacroSupport._emptyPtr
+                    #if _endian(little)
+                        switch _count {
+                        case 25:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.embed.video#view", count: 25) { return _NewCodableTypeTag.appBskyEmbedVideoView }
+                        case 26:
+                            switch _base[15] {
+                            case 0x69:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.embed.images#view", count: 26) { return _NewCodableTypeTag.appBskyEmbedImagesView }
+                            case 0x72:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.embed.record#view", count: 26) { return _NewCodableTypeTag.appBskyEmbedRecordView }
+                            default: break
+                            }
+                        case 27:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.embed.gallery#view", count: 27) { return _NewCodableTypeTag.appBskyEmbedGalleryView }
+                        case 28:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.embed.external#view", count: 28) { return _NewCodableTypeTag.appBskyEmbedExternalView }
+                        case 35:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.embed.recordWithMedia#view", count: 35) { return _NewCodableTypeTag.appBskyEmbedRecordWithMediaView }
+                        default: break
+                        }
+                        return _NewCodableTypeTag._petrelUnknown
+                    #else
+                        switch _count {
+                        case 25:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.embed.video#view", count: 25) { return _NewCodableTypeTag.appBskyEmbedVideoView }
+                        case 26:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.embed.images#view", count: 26) { return _NewCodableTypeTag.appBskyEmbedImagesView }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.embed.record#view", count: 26) { return _NewCodableTypeTag.appBskyEmbedRecordView }
+                        case 27:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.embed.gallery#view", count: 27) { return _NewCodableTypeTag.appBskyEmbedGalleryView }
+                        case 28:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.embed.external#view", count: 28) { return _NewCodableTypeTag.appBskyEmbedExternalView }
+                        case 35:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.embed.recordWithMedia#view", count: 35) { return _NewCodableTypeTag.appBskyEmbedRecordWithMediaView }
+                        default: break
+                        }
+                        return _NewCodableTypeTag._petrelUnknown
+                    #endif
                 }
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ViewRecordEmbedsUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -2393,7 +3336,12 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
                 }) else {
                     throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "ViewRecordEmbedsUnion: missing '$type'")
                 }
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(d.decode(ATProtocolUnknown.self))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
                     switch tag {
                     case .appBskyEmbedImagesView:
                         return try .appBskyEmbedImagesView(
@@ -2420,7 +3368,53 @@ public struct AppBskyEmbedRecord: ATProtocolCodable, ATProtocolValue, _LexiconOb
                             _LexiconUnionNewCoding.decodeMember(AppBskyEmbedRecordWithMedia.View.self, from: &d)
                         )
                     case ._petrelUnknown:
-                        return try .unexpected(ATProtocolUnknown.decode(from: &d))
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "ViewRecordEmbedsUnion: unexpected unknown tag")
+                    }
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> ViewRecordEmbedsUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "ViewRecordEmbedsUnion: missing '$type'")
+                }
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(d.decode(ATProtocolUnknown.self))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .appBskyEmbedImagesView:
+                        return try .appBskyEmbedImagesView(
+                            _LexiconUnionNewCoding.decodeMember(AppBskyEmbedImages.View.self, from: &d)
+                        )
+                    case .appBskyEmbedVideoView:
+                        return try .appBskyEmbedVideoView(
+                            _LexiconUnionNewCoding.decodeMember(AppBskyEmbedVideo.View.self, from: &d)
+                        )
+                    case .appBskyEmbedGalleryView:
+                        return try .appBskyEmbedGalleryView(
+                            _LexiconUnionNewCoding.decodeMember(AppBskyEmbedGallery.View.self, from: &d)
+                        )
+                    case .appBskyEmbedExternalView:
+                        return try .appBskyEmbedExternalView(
+                            _LexiconUnionNewCoding.decodeMember(AppBskyEmbedExternal.View.self, from: &d)
+                        )
+                    case .appBskyEmbedRecordView:
+                        return try .appBskyEmbedRecordView(
+                            _LexiconUnionNewCoding.decodeMember(AppBskyEmbedRecord.View.self, from: &d)
+                        )
+                    case .appBskyEmbedRecordWithMediaView:
+                        return try .appBskyEmbedRecordWithMediaView(
+                            _LexiconUnionNewCoding.decodeMember(AppBskyEmbedRecordWithMedia.View.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "ViewRecordEmbedsUnion: unexpected unknown tag")
                     }
                 }
             }

@@ -65,51 +65,27 @@ public struct ChatBskyActorGetStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case chatDisabled
             case canCreateGroups
             case groupMemberLimit
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .chatDisabled: "chatDisabled"
-                case .canCreateGroups: "canCreateGroups"
-                case .groupMemberLimit: "groupMemberLimit"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "chatDisabled": .chatDisabled
-                case "canCreateGroups": .canCreateGroups
-                case "groupMemberLimit": .groupMemberLimit
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_chatDisabled: Bool?
                 var _nc_canCreateGroups: Bool?
                 var _nc_groupMemberLimit: Int?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .chatDisabled:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -129,28 +105,158 @@ public struct ChatBskyActorGetStatus {
                         break
                     }
                 }
-                guard let _nc_chatDisabled else {
-                    throw CodingError.keyNotFound(
-                        "chatDisabled",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .chatDisabled: "chatDisabled"
+                case .canCreateGroups: "canCreateGroups"
+                case .groupMemberLimit: "groupMemberLimit"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
-                guard let _nc_canCreateGroups else {
-                    throw CodingError.keyNotFound(
-                        "canCreateGroups",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    case 12:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6173_6944_7461_6863) | (_NewCodableMacroSupport.loadU64(_base, offset: 4) ^ 0x6465_6C62_6173_6944)) == 0 { return Self.chatDisabled }
+                    case 15:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x7461_6572_436E_6163) | (_NewCodableMacroSupport.loadU64(_base, offset: 7) ^ 0x7370_756F_7247_6574)) == 0 { return Self.canCreateGroups }
+                    case 16:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6D65_4D70_756F_7267) | (_NewCodableMacroSupport.loadU64(_base, offset: 8) ^ 0x7469_6D69_4C72_6562)) == 0 { return Self.groupMemberLimit }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 12:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "chatDisabled", count: 12) { return Self.chatDisabled }
+                    case 15:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "canCreateGroups", count: 15) { return Self.canCreateGroups }
+                    case 16:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "groupMemberLimit", count: 16) { return Self.groupMemberLimit }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder)
+            }
+            guard let _nc_chatDisabled = _s._nc_chatDisabled else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("chatDisabled", at: decoder.codingPath)
+            }
+            guard let _nc_canCreateGroups = _s._nc_canCreateGroups else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("canCreateGroups", at: decoder.codingPath)
+            }
+            guard let _nc_groupMemberLimit = _s._nc_groupMemberLimit else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("groupMemberLimit", at: decoder.codingPath)
+            }
+            return Self(
+                chatDisabled: _nc_chatDisabled,
+                canCreateGroups: _nc_canCreateGroups,
+                groupMemberLimit: _nc_groupMemberLimit
+            )
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_chatDisabled: Bool?
+                var _nc_canCreateGroups: Bool?
+                var _nc_groupMemberLimit: Int?
+                var _ncSeen: UInt32 = 0
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            try _d._skipUnknownValue(&_c)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _d._trySpecField("\"chatDisabled\":", into: &_nc_chatDisabled, cursor: &_c) {
+                            _ncSeen |= 1 << 0
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"canCreateGroups\":", into: &_nc_canCreateGroups, cursor: &_c) {
+                            _ncSeen |= 1 << 1
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"groupMemberLimit\":", into: &_nc_groupMemberLimit, cursor: &_c) {
+                            _ncSeen |= 1 << 2
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                    }
                 }
-                guard let _nc_groupMemberLimit else {
-                    throw CodingError.keyNotFound(
-                        "groupMemberLimit",
-                        at: structDecoder.codingPath
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .chatDisabled:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            try _d._decodeField(into: &_nc_chatDisabled)
+                        }
+                    case .canCreateGroups:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            try _d._decodeField(into: &_nc_canCreateGroups)
+                        }
+                    case .groupMemberLimit:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            try _d._decodeField(into: &_nc_groupMemberLimit)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                if _slowPath((_ncSeen & 0x7) != 0x7) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (0x7 & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "chatDisabled\0canCreateGroups\0groupMemberLimit",
+                        at: _d.codingPath
                     )
                 }
                 return Self(
-                    chatDisabled: _nc_chatDisabled,
-                    canCreateGroups: _nc_canCreateGroups,
-                    groupMemberLimit: _nc_groupMemberLimit
+                    chatDisabled: _nc_chatDisabled.unsafelyUnwrapped,
+                    canCreateGroups: _nc_canCreateGroups.unsafelyUnwrapped,
+                    groupMemberLimit: _nc_groupMemberLimit.unsafelyUnwrapped
                 )
             }
         }
@@ -161,11 +267,12 @@ public struct ChatBskyActorGetStatus {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.chatDisabled, value: self.chatDisabled)
-                try d.encode(field: _NewCodableFields.canCreateGroups, value: self.canCreateGroups)
-                try d.encode(field: _NewCodableFields.groupMemberLimit, value: self.groupMemberLimit)
+                d._reserveCompactCapacity(95)
+                try d._encodePreformatted("\"chatDisabled\":", value: self.chatDisabled)
+                try d._encodePreformatted(",\"canCreateGroups\":", value: self.canCreateGroups)
+                try d._encodePreformatted(",\"groupMemberLimit\":", value: self.groupMemberLimit)
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }

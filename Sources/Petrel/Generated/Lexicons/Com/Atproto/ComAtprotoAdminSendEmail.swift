@@ -77,7 +77,7 @@ public struct ComAtprotoAdminSendEmail {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case recipientDid
             case content
             case subject
@@ -86,69 +86,23 @@ public struct ComAtprotoAdminSendEmail {
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .recipientDid: "recipientDid"
-                case .content: "content"
-                case .subject: "subject"
-                case .senderDid: "senderDid"
-                case .comment: "comment"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                let cmp = UTF8SpanComparator(key)
-                switch key.count {
-                case 5:
-                    switch cmp {
-                    case "$type": return ._petrelDollarType
-                    default: return ._petrelUnknown
-                    }
-                case 7:
-                    switch cmp {
-                    case "content": return .content
-                    case "subject": return .subject
-                    case "comment": return .comment
-                    default: return ._petrelUnknown
-                    }
-                case 9:
-                    switch cmp {
-                    case "senderDid": return .senderDid
-                    default: return ._petrelUnknown
-                    }
-                case 12:
-                    switch cmp {
-                    case "recipientDid": return .recipientDid
-                    default: return ._petrelUnknown
-                    }
-                default:
-                    return ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_recipientDid: DID?
                 var _nc_content: String?
                 var _nc_subject: String?
                 var _nc_senderDid: DID?
                 var _nc_comment: String?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD,
+                    _ strict: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .recipientDid:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -176,29 +130,204 @@ public struct ComAtprotoAdminSendEmail {
                         break
                     }
                 }
-                guard let _nc_recipientDid else {
-                    throw CodingError.keyNotFound(
-                        "recipientDid",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .recipientDid: "recipientDid"
+                case .content: "content"
+                case .subject: "subject"
+                case .senderDid: "senderDid"
+                case .comment: "comment"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
-                guard let _nc_content else {
-                    throw CodingError.keyNotFound(
-                        "content",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    case 7:
+                        switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 7) {
+                        case 0x746E_6574_746E_6F63: return Self.content
+                        case 0x7463_656A_6A62_7573: return Self.subject
+                        case 0x746E_656D_6D6D_6F63: return Self.comment
+                        default: break
+                        }
+                    case 9:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6944_7265_646E_6573) | (_NewCodableMacroSupport.loadU64(_base, offset: 1) ^ 0x6469_4472_6564_6E65)) == 0 { return Self.senderDid }
+                    case 12:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6E65_6970_6963_6572) | (_NewCodableMacroSupport.loadU64(_base, offset: 4) ^ 0x6469_4474_6E65_6970)) == 0 { return Self.recipientDid }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 7:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "content", count: 7) { return Self.content }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "subject", count: 7) { return Self.subject }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "comment", count: 7) { return Self.comment }
+                    case 9:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "senderDid", count: 9) { return Self.senderDid }
+                    case 12:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "recipientDid", count: 12) { return Self.recipientDid }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            }
+            guard let _nc_recipientDid = _s._nc_recipientDid else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("recipientDid", at: decoder.codingPath)
+            }
+            guard let _nc_content = _s._nc_content else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("content", at: decoder.codingPath)
+            }
+            guard let _nc_senderDid = _s._nc_senderDid else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("senderDid", at: decoder.codingPath)
+            }
+            return Self(
+                recipientDid: _nc_recipientDid,
+                content: _nc_content,
+                subject: _s._nc_subject,
+                senderDid: _nc_senderDid,
+                comment: _s._nc_comment
+            )
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_recipientDid: DID?
+                var _nc_content: String?
+                var _nc_subject: String?
+                var _nc_senderDid: DID?
+                var _nc_comment: String?
+                var _ncSeen: UInt32 = 0
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            try _d._skipUnknownValue(&_c)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"recipientDid\":", cursor: _c) {
+                            _ncSeen |= 1 << 0
+                            _nc_recipientDid = try _d.decode(DID.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"content\":", into: &_nc_content, cursor: &_c) {
+                            _ncSeen |= 1 << 1
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if _d._tryMatchSpecKey("\"subject\":", cursor: _c) {
+                            _ncSeen |= 1 << 2
+                            _nc_subject = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "subject", from: &_d, strict: strict)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"senderDid\":", cursor: _c) {
+                            _ncSeen |= 1 << 3
+                            _nc_senderDid = try _d.decode(DID.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if _d._tryMatchSpecKey("\"comment\":", cursor: _c) {
+                            _ncSeen |= 1 << 4
+                            _nc_comment = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "comment", from: &_d, strict: strict)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                    }
                 }
-                guard let _nc_senderDid else {
-                    throw CodingError.keyNotFound(
-                        "senderDid",
-                        at: structDecoder.codingPath
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .recipientDid:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_recipientDid = try _d.decode(DID.self)
+                        }
+                    case .content:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            try _d._decodeField(into: &_nc_content)
+                        }
+                    case .subject:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            _nc_subject = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "subject", from: &_d, strict: strict)
+                        }
+                    case .senderDid:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            _nc_senderDid = try _d.decode(DID.self)
+                        }
+                    case .comment:
+                        if (_ncSeen & (1 << 4)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 4
+                            _nc_comment = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "comment", from: &_d, strict: strict)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                if _slowPath((_ncSeen & 0xB) != 0xB) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (0xB & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "recipientDid\0content\0\0senderDid",
+                        at: _d.codingPath
                     )
                 }
                 return Self(
-                    recipientDid: _nc_recipientDid,
-                    content: _nc_content,
+                    recipientDid: _nc_recipientDid.unsafelyUnwrapped,
+                    content: _nc_content.unsafelyUnwrapped,
                     subject: _nc_subject,
-                    senderDid: _nc_senderDid,
+                    senderDid: _nc_senderDid.unsafelyUnwrapped,
                     comment: _nc_comment
                 )
             }
@@ -210,17 +339,18 @@ public struct ComAtprotoAdminSendEmail {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.recipientDid, value: self.recipientDid)
-                try d.encode(field: _NewCodableFields.content, value: self.content)
+                d._reserveCompactCapacity(126)
+                try d._encodePreformatted("\"recipientDid\":", value: self.recipientDid)
+                try d._encodePreformatted(",\"content\":", value: self.content)
                 if let value = self.subject {
-                    try d.encode(field: _NewCodableFields.subject, value: value)
+                    try d._encodePreformatted(",\"subject\":", value: value)
                 }
-                try d.encode(field: _NewCodableFields.senderDid, value: self.senderDid)
+                try d._encodePreformatted(",\"senderDid\":", value: self.senderDid)
                 if let value = self.comment {
-                    try d.encode(field: _NewCodableFields.comment, value: value)
+                    try d._encodePreformatted(",\"comment\":", value: value)
                 }
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }
@@ -297,10 +427,35 @@ public struct ComAtprotoAdminSendEmail {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case sent
             case _petrelDollarType
             case _petrelUnknown
+
+            struct _ColdState {
+                var _nc_sent: Bool?
+                var _ncSeen: UInt32 = 0
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD
+                ) throws(CodingError.Decoding) {
+                    switch _field {
+                    case .sent:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_sent = try valueDecoder.decode(Bool.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+            }
 
             @_transparent
             var staticString: StaticString {
@@ -313,43 +468,90 @@ public struct ComAtprotoAdminSendEmail {
                 }
             }
 
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "sent": .sent
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
-                }
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 4:
+                        if _NewCodableMacroSupport.loadU32(_base) == 0x746E_6573 { return Self.sent }
+                    case 5:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 4:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "sent", count: 4) { return Self.sent }
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder)
+            }
+            guard let _nc_sent = _s._nc_sent else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("sent", at: decoder.codingPath)
+            }
+            return Self(
+                sent: _nc_sent
+            )
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_sent: Bool?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .sent:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_sent = try valueDecoder.decode(Bool.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            try _d._skipUnknownValue(&_c)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _d._trySpecField("\"sent\":", into: &_nc_sent, cursor: &_c) {
+                            _ncSeen |= 1 << 0
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
                     }
                 }
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .sent:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            try _d._decodeField(into: &_nc_sent)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
                 guard let _nc_sent else {
-                    throw CodingError.keyNotFound(
-                        "sent",
-                        at: structDecoder.codingPath
-                    )
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("sent", at: _d.codingPath)
                 }
                 return Self(
                     sent: _nc_sent
@@ -363,9 +565,10 @@ public struct ComAtprotoAdminSendEmail {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.sent, value: self.sent)
+                d._reserveCompactCapacity(24)
+                try d._encodePreformatted("\"sent\":", value: self.sent)
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }

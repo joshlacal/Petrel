@@ -210,48 +210,26 @@ public struct ToolsOzoneModerationQueryStatuses {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case cursor
             case subjectStatuses
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .cursor: "cursor"
-                case .subjectStatuses: "subjectStatuses"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "cursor": .cursor
-                case "subjectStatuses": .subjectStatuses
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_cursor: String?
                 var _nc_subjectStatuses: [ToolsOzoneModerationDefs.SubjectStatusView]?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD,
+                    _ strict: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .cursor:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -267,17 +245,67 @@ public struct ToolsOzoneModerationQueryStatuses {
                         break
                     }
                 }
-                guard let _nc_subjectStatuses else {
-                    throw CodingError.keyNotFound(
-                        "subjectStatuses",
-                        at: structDecoder.codingPath
-                    )
-                }
-                return Self(
-                    cursor: _nc_cursor,
-                    subjectStatuses: _nc_subjectStatuses
-                )
             }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .cursor: "cursor"
+                case .subjectStatuses: "subjectStatuses"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
+                }
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    case 6:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 6) == 0x726F_7372_7372_7563 { return Self.cursor }
+                    case 15:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x5374_6365_6A62_7573) | (_NewCodableMacroSupport.loadU64(_base, offset: 7) ^ 0x7365_7375_7461_7453)) == 0 { return Self.subjectStatuses }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 6:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "cursor", count: 6) { return Self.cursor }
+                    case 15:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "subjectStatuses", count: 15) { return Self.subjectStatuses }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            }
+            guard let _nc_subjectStatuses = _s._nc_subjectStatuses else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("subjectStatuses", at: decoder.codingPath)
+            }
+            return Self(
+                cursor: _s._nc_cursor,
+                subjectStatuses: _nc_subjectStatuses
+            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -286,12 +314,13 @@ public struct ToolsOzoneModerationQueryStatuses {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                d._reserveCompactCapacity(57)
                 if let value = self.cursor {
                     try d.encode(field: _NewCodableFields.cursor, value: value)
                 }
                 try d.encode(field: _NewCodableFields.subjectStatuses, value: self.subjectStatuses)
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }
@@ -364,8 +393,59 @@ public struct ToolsOzoneModerationQueryStatuses {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        struct _NewCodableVisitor: DecodingStringVisitor {
+            typealias DecodedValue = ParametersSortField
+            init() {}
+
+            func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> ParametersSortField {
+                return buffer.span.withUnsafeBufferPointer { _buf -> ParametersSortField in
+                    let _count = _buf.count
+                    let _base = _buf.baseAddress ?? _NewCodableMacroSupport._emptyPtr
+                    #if _endian(little)
+                        switch _count {
+                        case 13:
+                            if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x7974_6972_6F69_7270) | (_NewCodableMacroSupport.loadU64(_base, offset: 5) ^ 0x6572_6F63_5379_7469)) == 0 { return ParametersSortField.value_priorityScore }
+                        case 14:
+                            switch _NewCodableMacroSupport.loadU64(_base) {
+                            case 0x6976_6552_7473_616C:
+                                if _NewCodableMacroSupport.loadU64(_base, offset: 6) == 0x7441_6465_7765_6976 { return ParametersSortField.value_lastReviewedAt }
+                            case 0x6F70_6552_7473_616C:
+                                if _NewCodableMacroSupport.loadU64(_base, offset: 6) == 0x7441_6465_7472_6F70 { return ParametersSortField.value_lastReportedAt }
+                            default: break
+                            }
+                        case 20:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "reportedRecordsCount", count: 20) { return ParametersSortField.value_reportedRecordsCount }
+                        case 21:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "takendownRecordsCount", count: 21) { return ParametersSortField.value_takendownRecordsCount }
+                        default: break
+                        }
+                        return ParametersSortField.unknown(String(copying: buffer))
+                    #else
+                        switch _count {
+                        case 13:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "priorityScore", count: 13) { return ParametersSortField.value_priorityScore }
+                        case 14:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "lastReviewedAt", count: 14) { return ParametersSortField.value_lastReviewedAt }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "lastReportedAt", count: 14) { return ParametersSortField.value_lastReportedAt }
+                        case 20:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "reportedRecordsCount", count: 20) { return ParametersSortField.value_reportedRecordsCount }
+                        case 21:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "takendownRecordsCount", count: 21) { return ParametersSortField.value_takendownRecordsCount }
+                        default: break
+                        }
+                        return ParametersSortField.unknown(String(copying: buffer))
+                    #endif
+                }
+            }
+
+            func visitString(_ string: String) throws(CodingError.Decoding) -> ParametersSortField {
+                ParametersSortField.parse(string)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ParametersSortField {
-            try parse(decoder.decode(String.self))
+            try decoder.decodeString(_NewCodableVisitor())
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -435,8 +515,44 @@ public struct ToolsOzoneModerationQueryStatuses {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        struct _NewCodableVisitor: DecodingStringVisitor {
+            typealias DecodedValue = ParametersSortDirection
+            init() {}
+
+            func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> ParametersSortDirection {
+                return buffer.span.withUnsafeBufferPointer { _buf -> ParametersSortDirection in
+                    let _count = _buf.count
+                    let _base = _buf.baseAddress ?? _NewCodableMacroSupport._emptyPtr
+                    #if _endian(little)
+                        switch _count {
+                        case 3:
+                            if _NewCodableMacroSupport.loadU24(_base) == 0x637361 { return ParametersSortDirection.value_asc }
+                        case 4:
+                            if _NewCodableMacroSupport.loadU32(_base) == 0x6373_6564 { return ParametersSortDirection.value_desc }
+                        default: break
+                        }
+                        return ParametersSortDirection.unknown(String(copying: buffer))
+                    #else
+                        switch _count {
+                        case 3:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "asc", count: 3) { return ParametersSortDirection.value_asc }
+                        case 4:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "desc", count: 4) { return ParametersSortDirection.value_desc }
+                        default: break
+                        }
+                        return ParametersSortDirection.unknown(String(copying: buffer))
+                    #endif
+                }
+            }
+
+            func visitString(_ string: String) throws(CodingError.Decoding) -> ParametersSortDirection {
+                ParametersSortDirection.parse(string)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ParametersSortDirection {
-            try parse(decoder.decode(String.self))
+            try decoder.decodeString(_NewCodableVisitor())
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)

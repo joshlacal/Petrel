@@ -47,7 +47,7 @@ public enum ComAtprotoSyncGetBlocks {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField {
             case data
             case _petrelUnknown
 
@@ -60,21 +60,26 @@ public enum ComAtprotoSyncGetBlocks {
                 }
             }
 
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "data": .data
-                default: ._petrelUnknown
-                }
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    if _count == 4, _NewCodableMacroSupport.loadU32(_base) == 0x6174_6164 { return data }
+                #else
+                    if _count == 4, _NewCodableMacroSupport.rawBytesEqual(_base, "data", count: 4) { return data }
+                #endif
+                return _petrelUnknown
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Output {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var decodedData: Data?
                 var _ncSeenData = false
                 var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
                     _field = try fieldDecoder.decode(_NewCodableFields.self)
                 } andValue: { valueDecoder throws(CodingError.Decoding) in
                     switch _field {
@@ -98,9 +103,45 @@ public enum ComAtprotoSyncGetBlocks {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> Output {
+            try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var decodedData: Data?
+                var _ncSeenData = false
+                if _d._tryMatchSpecKey("\"data\":", cursor: _c) {
+                    _ncSeenData = true
+                    decodedData = try _LexiconNewCodableHelpers.decodeRequiredDataFast(name: "data", from: &_d)
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                    if _fastPath(!_c.hasMore), let raw = decodedData {
+                        return Output(data: raw)
+                    }
+                }
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .data:
+                        if _ncSeenData {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeenData = true
+                            decodedData = try _LexiconNewCodableHelpers.decodeRequiredDataFast(name: "data", from: &_d)
+                        }
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                guard let decodedData else {
+                    throw CodingError.dataCorrupted(at: _d.codingPath, debugDescription: "Missing required property 'data'")
+                }
+                return Output(data: decodedData)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.data, value: data.base64EncodedString())
+                let encoded = data.base64EncodedString()
+                d._reserveCompactCapacity(encoded.utf8.count &+ 16)
+                try d._encodePreformatted("\"data\":", value: encoded)
             }
         }
 

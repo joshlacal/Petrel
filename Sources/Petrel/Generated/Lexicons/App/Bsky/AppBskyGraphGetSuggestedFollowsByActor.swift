@@ -111,7 +111,7 @@ public struct AppBskyGraphGetSuggestedFollowsByActor {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case suggestions
             case recIdStr
             case isFallback
@@ -119,66 +119,22 @@ public struct AppBskyGraphGetSuggestedFollowsByActor {
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .suggestions: "suggestions"
-                case .recIdStr: "recIdStr"
-                case .isFallback: "isFallback"
-                case .recId: "recId"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                let cmp = UTF8SpanComparator(key)
-                switch key.count {
-                case 5:
-                    switch cmp {
-                    case "recId": return .recId
-                    case "$type": return ._petrelDollarType
-                    default: return ._petrelUnknown
-                    }
-                case 8:
-                    switch cmp {
-                    case "recIdStr": return .recIdStr
-                    default: return ._petrelUnknown
-                    }
-                case 10:
-                    switch cmp {
-                    case "isFallback": return .isFallback
-                    default: return ._petrelUnknown
-                    }
-                case 11:
-                    switch cmp {
-                    case "suggestions": return .suggestions
-                    default: return ._petrelUnknown
-                    }
-                default:
-                    return ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_suggestions: [AppBskyActorDefs.ProfileView]?
                 var _nc_recIdStr: String?
                 var _nc_isFallback: Bool?
                 var _nc_recId: Int?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD,
+                    _ strict: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .suggestions:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -202,11 +158,162 @@ public struct AppBskyGraphGetSuggestedFollowsByActor {
                         break
                     }
                 }
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .suggestions: "suggestions"
+                case .recIdStr: "recIdStr"
+                case .isFallback: "isFallback"
+                case .recId: "recId"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
+                }
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 5:
+                        switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) {
+                        case 0x6449_6365_4963_6572: return Self.recId
+                        case 0x6570_7974_7079_7424: return Self._petrelDollarType
+                        default: break
+                        }
+                    case 8:
+                        if _NewCodableMacroSupport.loadU64(_base) == 0x7274_5364_4963_6572 { return Self.recIdStr }
+                    case 10:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6162_6C6C_6146_7369) | (_NewCodableMacroSupport.loadU64(_base, offset: 2) ^ 0x6B63_6162_6C6C_6146)) == 0 { return Self.isFallback }
+                    case 11:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6974_7365_6767_7573) | (_NewCodableMacroSupport.loadU64(_base, offset: 3) ^ 0x736E_6F69_7473_6567)) == 0 { return Self.suggestions }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "recId", count: 5) { return Self.recId }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 8:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "recIdStr", count: 8) { return Self.recIdStr }
+                    case 10:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "isFallback", count: 10) { return Self.isFallback }
+                    case 11:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "suggestions", count: 11) { return Self.suggestions }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            }
+            guard let _nc_suggestions = _s._nc_suggestions else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("suggestions", at: decoder.codingPath)
+            }
+            return Self(
+                suggestions: _nc_suggestions,
+                recIdStr: _s._nc_recIdStr,
+                isFallback: _s._nc_isFallback,
+                recId: _s._nc_recId
+            )
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_suggestions: [AppBskyActorDefs.ProfileView]?
+                var _nc_recIdStr: String?
+                var _nc_isFallback: Bool?
+                var _nc_recId: Int?
+                var _ncSeen: UInt32 = 0
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            try _d._skipUnknownValue(&_c)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"suggestions\":", cursor: _c) {
+                            _ncSeen |= 1 << 0
+                            _nc_suggestions = try _d.decode([AppBskyActorDefs.ProfileView].self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"recIdStr\":", String.self, name: "recIdStr", into: &_nc_recIdStr, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 1
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"isFallback\":", Bool.self, name: "isFallback", into: &_nc_isFallback, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 2
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"recId\":", Int.self, name: "recId", into: &_nc_recId, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 3
+                            if !_c.hasMore { break spec }
+                        }
+                    }
+                }
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .suggestions:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_suggestions = try _d.decode([AppBskyActorDefs.ProfileView].self)
+                        }
+                    case .recIdStr:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            _nc_recIdStr = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(String.self, name: "recIdStr", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .isFallback:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            _nc_isFallback = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Bool.self, name: "isFallback", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .recId:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            _nc_recId = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "recId", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
                 guard let _nc_suggestions else {
-                    throw CodingError.keyNotFound(
-                        "suggestions",
-                        at: structDecoder.codingPath
-                    )
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("suggestions", at: _d.codingPath)
                 }
                 return Self(
                     suggestions: _nc_suggestions,
@@ -223,18 +330,19 @@ public struct AppBskyGraphGetSuggestedFollowsByActor {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.suggestions, value: self.suggestions)
+                d._reserveCompactCapacity(102)
+                try d._encodePreformatted("\"suggestions\":", value: self.suggestions)
                 if let value = self.recIdStr {
-                    try d.encode(field: _NewCodableFields.recIdStr, value: value)
+                    try d._encodePreformatted(",\"recIdStr\":", value: value)
                 }
                 if let value = self.isFallback {
-                    try d.encode(field: _NewCodableFields.isFallback, value: value)
+                    try d._encodePreformatted(",\"isFallback\":", value: value)
                 }
                 if let value = self.recId {
-                    try d.encode(field: _NewCodableFields.recId, value: value)
+                    try d._encodePreformatted(",\"recId\":", value: value)
                 }
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }

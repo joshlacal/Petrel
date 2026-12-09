@@ -211,7 +211,7 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case ids
             case types
             case all
@@ -223,73 +223,7 @@ public struct ToolsOzoneModerationEmitEvent {
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .ids: "ids"
-                case .types: "types"
-                case .all: "all"
-                case .allOwned: "allOwned"
-                case .subjects: "subjects"
-                case .subjectTypes: "subjectTypes"
-                case .note: "note"
-                case .isAutomated: "isAutomated"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                let cmp = UTF8SpanComparator(key)
-                switch key.count {
-                case 3:
-                    switch cmp {
-                    case "ids": return .ids
-                    case "all": return .all
-                    default: return ._petrelUnknown
-                    }
-                case 4:
-                    switch cmp {
-                    case "note": return .note
-                    default: return ._petrelUnknown
-                    }
-                case 5:
-                    switch cmp {
-                    case "types": return .types
-                    case "$type": return ._petrelDollarType
-                    default: return ._petrelUnknown
-                    }
-                case 8:
-                    switch cmp {
-                    case "allOwned": return .allOwned
-                    case "subjects": return .subjects
-                    default: return ._petrelUnknown
-                    }
-                case 11:
-                    switch cmp {
-                    case "isAutomated": return .isAutomated
-                    default: return ._petrelUnknown
-                    }
-                case 12:
-                    switch cmp {
-                    case "subjectTypes": return .subjectTypes
-                    default: return ._petrelUnknown
-                    }
-                default:
-                    return ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_ids: [Int]?
                 var _nc_types: [String]?
                 var _nc_all: Bool?
@@ -301,14 +235,18 @@ public struct ToolsOzoneModerationEmitEvent {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                var _ncUnknownKey: String?
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                    if _field == ._petrelUnknown {
-                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
-                    }
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ _ncUnknownKey: String?,
+                    _ valueDecoder: inout VD,
+                    _ strict: Bool,
+                    _ hidingTypeTag: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .ids:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -358,17 +296,112 @@ public struct ToolsOzoneModerationEmitEvent {
                         }
                     }
                 }
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .ids: "ids"
+                case .types: "types"
+                case .all: "all"
+                case .allOwned: "allOwned"
+                case .subjects: "subjects"
+                case .subjectTypes: "subjectTypes"
+                case .note: "note"
+                case .isAutomated: "isAutomated"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
+                }
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 3:
+                        switch _NewCodableMacroSupport.loadU24(_base) {
+                        case 0x736469: return Self.ids
+                        case 0x6C6C61: return Self.all
+                        default: break
+                        }
+                    case 4:
+                        if _NewCodableMacroSupport.loadU32(_base) == 0x6574_6F6E { return Self.note }
+                    case 5:
+                        switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) {
+                        case 0x7365_7079_6570_7974: return Self.types
+                        case 0x6570_7974_7079_7424: return Self._petrelDollarType
+                        default: break
+                        }
+                    case 8:
+                        switch _NewCodableMacroSupport.loadU64(_base) {
+                        case 0x6465_6E77_4F6C_6C61: return Self.allOwned
+                        case 0x7374_6365_6A62_7573: return Self.subjects
+                        default: break
+                        }
+                    case 11:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x616D_6F74_7541_7369) | (_NewCodableMacroSupport.loadU64(_base, offset: 3) ^ 0x6465_7461_6D6F_7475)) == 0 { return Self.isAutomated }
+                    case 12:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x5474_6365_6A62_7573) | (_NewCodableMacroSupport.loadU64(_base, offset: 4) ^ 0x7365_7079_5474_6365)) == 0 { return Self.subjectTypes }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "ids", count: 3) { return Self.ids }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "all", count: 3) { return Self.all }
+                    case 4:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "note", count: 4) { return Self.note }
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "types", count: 5) { return Self.types }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 8:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "allOwned", count: 8) { return Self.allOwned }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "subjects", count: 8) { return Self.subjects }
+                    case 11:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "isAutomated", count: 11) { return Self.isAutomated }
+                    case 12:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "subjectTypes", count: 12) { return Self.subjectTypes }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _s = _NewCodableFields._ColdState()
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
+                }
                 return Self(
-                    ids: _nc_ids,
-                    types: _nc_types,
-                    all: _nc_all,
-                    allOwned: _nc_allOwned,
-                    subjects: _nc_subjects,
-                    subjectTypes: _nc_subjectTypes,
-                    note: _nc_note,
-                    isAutomated: _nc_isAutomated,
-                    extraFields: _ncExtraFields,
-                    _wireTypeTag: _ncWireTypeTag
+                    ids: _s._nc_ids,
+                    types: _s._nc_types,
+                    all: _s._nc_all,
+                    allOwned: _s._nc_allOwned,
+                    subjects: _s._nc_subjects,
+                    subjectTypes: _s._nc_subjectTypes,
+                    note: _s._nc_note,
+                    isAutomated: _s._nc_isAutomated,
+                    extraFields: _s._ncExtraFields,
+                    _wireTypeTag: _s._ncWireTypeTag
                 )
             }
         }
@@ -379,6 +412,7 @@ public struct ToolsOzoneModerationEmitEvent {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                d._reserveCompactCapacity(226)
                 if let value = self.ids {
                     try d.encode(field: _NewCodableFields.ids, value: value)
                 }
@@ -647,7 +681,7 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case event
             case subject
             case subjectBlobCids
@@ -658,71 +692,7 @@ public struct ToolsOzoneModerationEmitEvent {
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .event: "event"
-                case .subject: "subject"
-                case .subjectBlobCids: "subjectBlobCids"
-                case .createdBy: "createdBy"
-                case .modTool: "modTool"
-                case .externalId: "externalId"
-                case .reportAction: "reportAction"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                let cmp = UTF8SpanComparator(key)
-                switch key.count {
-                case 5:
-                    switch cmp {
-                    case "event": return .event
-                    case "$type": return ._petrelDollarType
-                    default: return ._petrelUnknown
-                    }
-                case 7:
-                    switch cmp {
-                    case "subject": return .subject
-                    case "modTool": return .modTool
-                    default: return ._petrelUnknown
-                    }
-                case 9:
-                    switch cmp {
-                    case "createdBy": return .createdBy
-                    default: return ._petrelUnknown
-                    }
-                case 10:
-                    switch cmp {
-                    case "externalId": return .externalId
-                    default: return ._petrelUnknown
-                    }
-                case 12:
-                    switch cmp {
-                    case "reportAction": return .reportAction
-                    default: return ._petrelUnknown
-                    }
-                case 15:
-                    switch cmp {
-                    case "subjectBlobCids": return .subjectBlobCids
-                    default: return ._petrelUnknown
-                    }
-                default:
-                    return ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_event: InputEventUnion?
                 var _nc_subject: InputSubjectUnion?
                 var _nc_subjectBlobCids: [CIDString]?
@@ -731,10 +701,16 @@ public struct ToolsOzoneModerationEmitEvent {
                 var _nc_externalId: String?
                 var _nc_reportAction: ReportAction?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD,
+                    _ strict: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .event:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -770,34 +746,105 @@ public struct ToolsOzoneModerationEmitEvent {
                         break
                     }
                 }
-                guard let _nc_event else {
-                    throw CodingError.keyNotFound(
-                        "event",
-                        at: structDecoder.codingPath
-                    )
-                }
-                guard let _nc_subject else {
-                    throw CodingError.keyNotFound(
-                        "subject",
-                        at: structDecoder.codingPath
-                    )
-                }
-                guard let _nc_createdBy else {
-                    throw CodingError.keyNotFound(
-                        "createdBy",
-                        at: structDecoder.codingPath
-                    )
-                }
-                return Self(
-                    event: _nc_event,
-                    subject: _nc_subject,
-                    subjectBlobCids: _nc_subjectBlobCids,
-                    createdBy: _nc_createdBy,
-                    modTool: _nc_modTool,
-                    externalId: _nc_externalId,
-                    reportAction: _nc_reportAction
-                )
             }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .event: "event"
+                case .subject: "subject"
+                case .subjectBlobCids: "subjectBlobCids"
+                case .createdBy: "createdBy"
+                case .modTool: "modTool"
+                case .externalId: "externalId"
+                case .reportAction: "reportAction"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
+                }
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 5:
+                        switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) {
+                        case 0x746E_6576_6E65_7665: return Self.event
+                        case 0x6570_7974_7079_7424: return Self._petrelDollarType
+                        default: break
+                        }
+                    case 7:
+                        switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 7) {
+                        case 0x7463_656A_6A62_7573: return Self.subject
+                        case 0x6C6F_6F54_5464_6F6D: return Self.modTool
+                        default: break
+                        }
+                    case 9:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x4264_6574_6165_7263) | (_NewCodableMacroSupport.loadU64(_base, offset: 1) ^ 0x7942_6465_7461_6572)) == 0 { return Self.createdBy }
+                    case 10:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6C61_6E72_6574_7865) | (_NewCodableMacroSupport.loadU64(_base, offset: 2) ^ 0x6449_6C61_6E72_6574)) == 0 { return Self.externalId }
+                    case 12:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6341_7472_6F70_6572) | (_NewCodableMacroSupport.loadU64(_base, offset: 4) ^ 0x6E6F_6974_6341_7472)) == 0 { return Self.reportAction }
+                    case 15:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x4274_6365_6A62_7573) | (_NewCodableMacroSupport.loadU64(_base, offset: 7) ^ 0x7364_6943_626F_6C42)) == 0 { return Self.subjectBlobCids }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "event", count: 5) { return Self.event }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 7:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "subject", count: 7) { return Self.subject }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "modTool", count: 7) { return Self.modTool }
+                    case 9:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "createdBy", count: 9) { return Self.createdBy }
+                    case 10:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "externalId", count: 10) { return Self.externalId }
+                    case 12:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "reportAction", count: 12) { return Self.reportAction }
+                    case 15:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "subjectBlobCids", count: 15) { return Self.subjectBlobCids }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            }
+            guard let _nc_event = _s._nc_event else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("event", at: decoder.codingPath)
+            }
+            guard let _nc_subject = _s._nc_subject else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("subject", at: decoder.codingPath)
+            }
+            guard let _nc_createdBy = _s._nc_createdBy else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("createdBy", at: decoder.codingPath)
+            }
+            return Self(
+                event: _nc_event,
+                subject: _nc_subject,
+                subjectBlobCids: _s._nc_subjectBlobCids,
+                createdBy: _nc_createdBy,
+                modTool: _s._nc_modTool,
+                externalId: _s._nc_externalId,
+                reportAction: _s._nc_reportAction
+            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -806,23 +853,24 @@ public struct ToolsOzoneModerationEmitEvent {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.event, value: self.event)
-                try d.encode(field: _NewCodableFields.subject, value: self.subject)
+                d._reserveCompactCapacity(181)
+                try d._encodePreformatted("\"event\":", value: self.event)
+                try d._encodePreformatted(",\"subject\":", value: self.subject)
                 if let value = self.subjectBlobCids {
-                    try d.encode(field: _NewCodableFields.subjectBlobCids, value: value)
+                    try d._encodePreformatted(",\"subjectBlobCids\":", value: value)
                 }
-                try d.encode(field: _NewCodableFields.createdBy, value: self.createdBy)
+                try d._encodePreformatted(",\"createdBy\":", value: self.createdBy)
                 if let value = self.modTool {
-                    try d.encode(field: _NewCodableFields.modTool, value: value)
+                    try d._encodePreformatted(",\"modTool\":", value: value)
                 }
                 if let value = self.externalId {
-                    try d.encode(field: _NewCodableFields.externalId, value: value)
+                    try d._encodePreformatted(",\"externalId\":", value: value)
                 }
                 if let value = self.reportAction {
-                    try d.encode(field: _NewCodableFields.reportAction, value: value)
+                    try d._encodePreformatted(",\"reportAction\":", value: value)
                 }
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }
@@ -1188,99 +1236,145 @@ public struct ToolsOzoneModerationEmitEvent {
             init() {}
 
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                let cmp = DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer)
-                switch buffer.count {
-                case 39:
-                    switch cmp {
-                    case "tools.ozone.moderation.defs#modEventTag": return .toolsOzoneModerationDefsModEventTag
-                    case "tools.ozone.moderation.defs#recordEvent": return .toolsOzoneModerationDefsRecordEvent
-                    default: return ._petrelUnknown
-                    }
-                case 40:
-                    switch cmp {
-                    case "tools.ozone.moderation.defs#modEventMute": return .toolsOzoneModerationDefsModEventMute
-                    case "tools.ozone.moderation.defs#accountEvent": return .toolsOzoneModerationDefsAccountEvent
-                    default: return ._petrelUnknown
-                    }
-                case 41:
-                    switch cmp {
-                    case "tools.ozone.moderation.defs#modEventLabel": return .toolsOzoneModerationDefsModEventLabel
-                    case "tools.ozone.moderation.defs#modEventEmail": return .toolsOzoneModerationDefsModEventEmail
-                    case "tools.ozone.moderation.defs#identityEvent": return .toolsOzoneModerationDefsIdentityEvent
-                    default: return ._petrelUnknown
-                    }
-                case 42:
-                    switch cmp {
-                    case "tools.ozone.moderation.defs#modEventReport": return .toolsOzoneModerationDefsModEventReport
-                    case "tools.ozone.moderation.defs#modEventUnmute": return .toolsOzoneModerationDefsModEventUnmute
-                    case "tools.ozone.moderation.defs#modEventDivert": return .toolsOzoneModerationDefsModEventDivert
-                    default: return ._petrelUnknown
-                    }
-                case 43:
-                    switch cmp {
-                    case "tools.ozone.moderation.defs#modEventComment": return .toolsOzoneModerationDefsModEventComment
-                    default: return ._petrelUnknown
-                    }
-                case 44:
-                    switch cmp {
-                    case "tools.ozone.moderation.defs#modEventTakedown": return .toolsOzoneModerationDefsModEventTakedown
-                    case "tools.ozone.moderation.defs#modEventEscalate": return .toolsOzoneModerationDefsModEventEscalate
-                    default: return ._petrelUnknown
-                    }
-                case 45:
-                    switch cmp {
-                    case "tools.ozone.moderation.defs#ageAssuranceEvent": return .toolsOzoneModerationDefsAgeAssuranceEvent
-                    default: return ._petrelUnknown
-                    }
-                case 47:
-                    switch cmp {
-                    case "tools.ozone.moderation.defs#modEventAcknowledge": return .toolsOzoneModerationDefsModEventAcknowledge
-                    default: return ._petrelUnknown
-                    }
-                case 48:
-                    switch cmp {
-                    case "tools.ozone.moderation.defs#modEventMuteReporter": return .toolsOzoneModerationDefsModEventMuteReporter
-                    default: return ._petrelUnknown
-                    }
-                case 49:
-                    switch cmp {
-                    case "tools.ozone.moderation.defs#modEventResolveAppeal": return .toolsOzoneModerationDefsModEventResolveAppeal
-                    case "tools.ozone.moderation.defs#modEventPriorityScore": return .toolsOzoneModerationDefsModEventPriorityScore
-                    case "tools.ozone.moderation.defs#scheduleTakedownEvent": return .toolsOzoneModerationDefsScheduleTakedownEvent
-                    default: return ._petrelUnknown
-                    }
-                case 50:
-                    switch cmp {
-                    case "tools.ozone.moderation.defs#modEventUnmuteReporter": return .toolsOzoneModerationDefsModEventUnmuteReporter
-                    case "tools.ozone.moderation.defs#ageAssurancePurgeEvent": return .toolsOzoneModerationDefsAgeAssurancePurgeEvent
-                    default: return ._petrelUnknown
-                    }
-                case 51:
-                    switch cmp {
-                    case "tools.ozone.moderation.defs#modEventReverseTakedown": return .toolsOzoneModerationDefsModEventReverseTakedown
-                    default: return ._petrelUnknown
-                    }
-                case 53:
-                    switch cmp {
-                    case "tools.ozone.moderation.defs#ageAssuranceOverrideEvent": return .toolsOzoneModerationDefsAgeAssuranceOverrideEvent
-                    default: return ._petrelUnknown
-                    }
-                case 56:
-                    switch cmp {
-                    case "tools.ozone.moderation.defs#cancelScheduledTakedownEvent": return .toolsOzoneModerationDefsCancelScheduledTakedownEvent
-                    default: return ._petrelUnknown
-                    }
-                case 57:
-                    switch cmp {
-                    case "tools.ozone.moderation.defs#revokeAccountCredentialsEvent": return .toolsOzoneModerationDefsRevokeAccountCredentialsEvent
-                    default: return ._petrelUnknown
-                    }
-                default: return ._petrelUnknown
+                return buffer.span.withUnsafeBufferPointer { _buf -> _NewCodableTypeTag in
+                    let _count = _buf.count
+                    let _base = _buf.baseAddress ?? _NewCodableMacroSupport._emptyPtr
+                    #if _endian(little)
+                        switch _count {
+                        case 39:
+                            switch _base[28] {
+                            case 0x6D:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventTag", count: 39) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventTag }
+                            case 0x72:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#recordEvent", count: 39) { return _NewCodableTypeTag.toolsOzoneModerationDefsRecordEvent }
+                            default: break
+                            }
+                        case 40:
+                            switch _base[28] {
+                            case 0x6D:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventMute", count: 40) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventMute }
+                            case 0x61:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#accountEvent", count: 40) { return _NewCodableTypeTag.toolsOzoneModerationDefsAccountEvent }
+                            default: break
+                            }
+                        case 41:
+                            switch _base[37] {
+                            case 0x61:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventLabel", count: 41) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventLabel }
+                            case 0x6D:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventEmail", count: 41) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventEmail }
+                            case 0x76:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#identityEvent", count: 41) { return _NewCodableTypeTag.toolsOzoneModerationDefsIdentityEvent }
+                            default: break
+                            }
+                        case 42:
+                            switch _base[36] {
+                            case 0x52:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventReport", count: 42) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventReport }
+                            case 0x55:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventUnmute", count: 42) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventUnmute }
+                            case 0x44:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventDivert", count: 42) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventDivert }
+                            default: break
+                            }
+                        case 43:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventComment", count: 43) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventComment }
+                        case 44:
+                            switch _base[36] {
+                            case 0x54:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventTakedown", count: 44) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventTakedown }
+                            case 0x45:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventEscalate", count: 44) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventEscalate }
+                            default: break
+                            }
+                        case 45:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#ageAssuranceEvent", count: 45) { return _NewCodableTypeTag.toolsOzoneModerationDefsAgeAssuranceEvent }
+                        case 47:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventAcknowledge", count: 47) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventAcknowledge }
+                        case 48:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventMuteReporter", count: 48) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventMuteReporter }
+                        case 49:
+                            switch _base[36] {
+                            case 0x52:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventResolveAppeal", count: 49) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventResolveAppeal }
+                            case 0x50:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventPriorityScore", count: 49) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventPriorityScore }
+                            case 0x54:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#scheduleTakedownEvent", count: 49) { return _NewCodableTypeTag.toolsOzoneModerationDefsScheduleTakedownEvent }
+                            default: break
+                            }
+                        case 50:
+                            switch _base[28] {
+                            case 0x6D:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventUnmuteReporter", count: 50) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventUnmuteReporter }
+                            case 0x61:
+                                if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#ageAssurancePurgeEvent", count: 50) { return _NewCodableTypeTag.toolsOzoneModerationDefsAgeAssurancePurgeEvent }
+                            default: break
+                            }
+                        case 51:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventReverseTakedown", count: 51) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventReverseTakedown }
+                        case 53:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#ageAssuranceOverrideEvent", count: 53) { return _NewCodableTypeTag.toolsOzoneModerationDefsAgeAssuranceOverrideEvent }
+                        case 56:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#cancelScheduledTakedownEvent", count: 56) { return _NewCodableTypeTag.toolsOzoneModerationDefsCancelScheduledTakedownEvent }
+                        case 57:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#revokeAccountCredentialsEvent", count: 57) { return _NewCodableTypeTag.toolsOzoneModerationDefsRevokeAccountCredentialsEvent }
+                        default: break
+                        }
+                        return _NewCodableTypeTag._petrelUnknown
+                    #else
+                        switch _count {
+                        case 39:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventTag", count: 39) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventTag }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#recordEvent", count: 39) { return _NewCodableTypeTag.toolsOzoneModerationDefsRecordEvent }
+                        case 40:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventMute", count: 40) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventMute }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#accountEvent", count: 40) { return _NewCodableTypeTag.toolsOzoneModerationDefsAccountEvent }
+                        case 41:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventLabel", count: 41) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventLabel }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventEmail", count: 41) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventEmail }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#identityEvent", count: 41) { return _NewCodableTypeTag.toolsOzoneModerationDefsIdentityEvent }
+                        case 42:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventReport", count: 42) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventReport }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventUnmute", count: 42) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventUnmute }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventDivert", count: 42) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventDivert }
+                        case 43:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventComment", count: 43) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventComment }
+                        case 44:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventTakedown", count: 44) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventTakedown }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventEscalate", count: 44) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventEscalate }
+                        case 45:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#ageAssuranceEvent", count: 45) { return _NewCodableTypeTag.toolsOzoneModerationDefsAgeAssuranceEvent }
+                        case 47:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventAcknowledge", count: 47) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventAcknowledge }
+                        case 48:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventMuteReporter", count: 48) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventMuteReporter }
+                        case 49:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventResolveAppeal", count: 49) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventResolveAppeal }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventPriorityScore", count: 49) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventPriorityScore }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#scheduleTakedownEvent", count: 49) { return _NewCodableTypeTag.toolsOzoneModerationDefsScheduleTakedownEvent }
+                        case 50:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventUnmuteReporter", count: 50) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventUnmuteReporter }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#ageAssurancePurgeEvent", count: 50) { return _NewCodableTypeTag.toolsOzoneModerationDefsAgeAssurancePurgeEvent }
+                        case 51:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#modEventReverseTakedown", count: 51) { return _NewCodableTypeTag.toolsOzoneModerationDefsModEventReverseTakedown }
+                        case 53:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#ageAssuranceOverrideEvent", count: 53) { return _NewCodableTypeTag.toolsOzoneModerationDefsAgeAssuranceOverrideEvent }
+                        case 56:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#cancelScheduledTakedownEvent", count: 56) { return _NewCodableTypeTag.toolsOzoneModerationDefsCancelScheduledTakedownEvent }
+                        case 57:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#revokeAccountCredentialsEvent", count: 57) { return _NewCodableTypeTag.toolsOzoneModerationDefsRevokeAccountCredentialsEvent }
+                        default: break
+                        }
+                        return _NewCodableTypeTag._petrelUnknown
+                    #endif
                 }
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> InputEventUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -1288,7 +1382,12 @@ public struct ToolsOzoneModerationEmitEvent {
                 }) else {
                     throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "InputEventUnion: missing '$type'")
                 }
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(ATProtocolUnknown.decode(from: &d))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
                     switch tag {
                     case .toolsOzoneModerationDefsModEventTakedown:
                         return try .toolsOzoneModerationDefsModEventTakedown(
@@ -1391,7 +1490,7 @@ public struct ToolsOzoneModerationEmitEvent {
                             _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.CancelScheduledTakedownEvent.self, from: &d)
                         )
                     case ._petrelUnknown:
-                        return try .unexpected(ATProtocolUnknown.decode(from: &d))
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "InputEventUnion: unexpected unknown tag")
                     }
                 }
             }
@@ -1867,15 +1966,35 @@ public struct ToolsOzoneModerationEmitEvent {
             init() {}
 
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
-                case "com.atproto.admin.defs#repoRef": .comAtprotoAdminDefsRepoRef
-                case "com.atproto.repo.strongRef": .comAtprotoRepoStrongRef
-                default: ._petrelUnknown
+                return buffer.span.withUnsafeBufferPointer { _buf -> _NewCodableTypeTag in
+                    let _count = _buf.count
+                    let _base = _buf.baseAddress ?? _NewCodableMacroSupport._emptyPtr
+                    #if _endian(little)
+                        switch _count {
+                        case 26:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "com.atproto.repo.strongRef", count: 26) { return _NewCodableTypeTag.comAtprotoRepoStrongRef }
+                        case 30:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "com.atproto.admin.defs#repoRef", count: 30) { return _NewCodableTypeTag.comAtprotoAdminDefsRepoRef }
+                        default: break
+                        }
+                        return _NewCodableTypeTag._petrelUnknown
+                    #else
+                        switch _count {
+                        case 26:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "com.atproto.repo.strongRef", count: 26) { return _NewCodableTypeTag.comAtprotoRepoStrongRef }
+                        case 30:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "com.atproto.admin.defs#repoRef", count: 30) { return _NewCodableTypeTag.comAtprotoAdminDefsRepoRef }
+                        default: break
+                        }
+                        return _NewCodableTypeTag._petrelUnknown
+                    #endif
                 }
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> InputSubjectUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -1883,7 +2002,12 @@ public struct ToolsOzoneModerationEmitEvent {
                 }) else {
                     throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "InputSubjectUnion: missing '$type'")
                 }
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(ATProtocolUnknown.decode(from: &d))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
                     switch tag {
                     case .comAtprotoAdminDefsRepoRef:
                         return try .comAtprotoAdminDefsRepoRef(
@@ -1894,7 +2018,7 @@ public struct ToolsOzoneModerationEmitEvent {
                             _LexiconUnionNewCoding.decodeMember(ComAtprotoRepoStrongRef.self, from: &d)
                         )
                     case ._petrelUnknown:
-                        return try .unexpected(ATProtocolUnknown.decode(from: &d))
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "InputSubjectUnion: unexpected unknown tag")
                     }
                 }
             }
@@ -2025,15 +2149,35 @@ public struct ToolsOzoneModerationEmitEvent {
             init() {}
 
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
-                case "com.atproto.admin.defs#repoRef": .comAtprotoAdminDefsRepoRef
-                case "com.atproto.repo.strongRef": .comAtprotoRepoStrongRef
-                default: ._petrelUnknown
+                return buffer.span.withUnsafeBufferPointer { _buf -> _NewCodableTypeTag in
+                    let _count = _buf.count
+                    let _base = _buf.baseAddress ?? _NewCodableMacroSupport._emptyPtr
+                    #if _endian(little)
+                        switch _count {
+                        case 26:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "com.atproto.repo.strongRef", count: 26) { return _NewCodableTypeTag.comAtprotoRepoStrongRef }
+                        case 30:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "com.atproto.admin.defs#repoRef", count: 30) { return _NewCodableTypeTag.comAtprotoAdminDefsRepoRef }
+                        default: break
+                        }
+                        return _NewCodableTypeTag._petrelUnknown
+                    #else
+                        switch _count {
+                        case 26:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "com.atproto.repo.strongRef", count: 26) { return _NewCodableTypeTag.comAtprotoRepoStrongRef }
+                        case 30:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "com.atproto.admin.defs#repoRef", count: 30) { return _NewCodableTypeTag.comAtprotoAdminDefsRepoRef }
+                        default: break
+                        }
+                        return _NewCodableTypeTag._petrelUnknown
+                    #endif
                 }
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ReportActionSubjectsUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -2041,7 +2185,12 @@ public struct ToolsOzoneModerationEmitEvent {
                 }) else {
                     throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "ReportActionSubjectsUnion: missing '$type'")
                 }
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(ATProtocolUnknown.decode(from: &d))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
                     switch tag {
                     case .comAtprotoAdminDefsRepoRef:
                         return try .comAtprotoAdminDefsRepoRef(
@@ -2052,7 +2201,7 @@ public struct ToolsOzoneModerationEmitEvent {
                             _LexiconUnionNewCoding.decodeMember(ComAtprotoRepoStrongRef.self, from: &d)
                         )
                     case ._petrelUnknown:
-                        return try .unexpected(ATProtocolUnknown.decode(from: &d))
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "ReportActionSubjectsUnion: unexpected unknown tag")
                     }
                 }
             }
@@ -2176,8 +2325,53 @@ public struct ToolsOzoneModerationEmitEvent {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        struct _NewCodableVisitor: DecodingStringVisitor {
+            typealias DecodedValue = ReportActionSubjectTypes
+            init() {}
+
+            func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> ReportActionSubjectTypes {
+                return buffer.span.withUnsafeBufferPointer { _buf -> ReportActionSubjectTypes in
+                    let _count = _buf.count
+                    let _base = _buf.baseAddress ?? _NewCodableMacroSupport._emptyPtr
+                    #if _endian(little)
+                        switch _count {
+                        case 6:
+                            if _NewCodableMacroSupport.loadPacked5to7(_base, count: 6) == 0x6472_6F63_6F63_6572 { return ReportActionSubjectTypes.value_record }
+                        case 7:
+                            switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 7) {
+                            case 0x746E_756F_6F63_6361: return ReportActionSubjectTypes.value_account
+                            case 0x6567_6173_7373_656D: return ReportActionSubjectTypes.value_message
+                            default: break
+                            }
+                        case 12:
+                            if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6173_7265_766E_6F63) | (_NewCodableMacroSupport.loadU64(_base, offset: 4) ^ 0x6E6F_6974_6173_7265)) == 0 { return ReportActionSubjectTypes.value_conversation }
+                        default: break
+                        }
+                        return ReportActionSubjectTypes.unknown(String(copying: buffer))
+                    #else
+                        switch _count {
+                        case 6:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "record", count: 6) { return ReportActionSubjectTypes.value_record }
+                        case 7:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "account", count: 7) { return ReportActionSubjectTypes.value_account }
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "message", count: 7) { return ReportActionSubjectTypes.value_message }
+                        case 12:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "conversation", count: 12) { return ReportActionSubjectTypes.value_conversation }
+                        default: break
+                        }
+                        return ReportActionSubjectTypes.unknown(String(copying: buffer))
+                    #endif
+                }
+            }
+
+            func visitString(_ string: String) throws(CodingError.Decoding) -> ReportActionSubjectTypes {
+                ReportActionSubjectTypes.parse(string)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ReportActionSubjectTypes {
-            try parse(decoder.decode(String.self))
+            try decoder.decodeString(_NewCodableVisitor())
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)

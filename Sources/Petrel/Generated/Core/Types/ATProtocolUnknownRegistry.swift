@@ -4602,27 +4602,59 @@ extension ATProtocolUnknown.Registry {
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @usableFromInline
     static func matchCoreTypeID(_ span: UTF8Span) -> CoreTypeID? {
-        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
-        case "app.bsky.feed.post":
-            return .t126
-        case "app.bsky.feed.threadgate":
-            return .t133
-        case "app.bsky.actor.status":
-            return .t37
-        case "app.bsky.actor.profile":
-            return .t36
-        case "app.bsky.feed.like":
-            return .t125
-        case "app.bsky.feed.repost":
-            return .t132
-        case "app.bsky.feed.generator":
-            return .t123
-        case "app.bsky.graph.list":
-            return .t150
-        case "app.bsky.graph.starterpack":
-            return .t154
-        default:
-            return _matchCoreTypeIDSlow(span)
+        return span.span.withUnsafeBufferPointer { _buf -> CoreTypeID? in
+            let _count = _buf.count
+            let _base = _buf.baseAddress ?? _NewCodableMacroSupport._emptyPtr
+            #if _endian(little)
+                switch _count {
+                case 18:
+                    switch _base[14] {
+                    case 0x70:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.feed.post", count: 18) { return CoreTypeID.t126 }
+                    case 0x6C:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.feed.like", count: 18) { return CoreTypeID.t125 }
+                    default: break
+                    }
+                case 19:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.graph.list", count: 19) { return CoreTypeID.t150 }
+                case 20:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.feed.repost", count: 20) { return CoreTypeID.t132 }
+                case 21:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.actor.status", count: 21) { return CoreTypeID.t37 }
+                case 22:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.actor.profile", count: 22) { return CoreTypeID.t36 }
+                case 23:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.feed.generator", count: 23) { return CoreTypeID.t123 }
+                case 24:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.feed.threadgate", count: 24) { return CoreTypeID.t133 }
+                case 26:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.graph.starterpack", count: 26) { return CoreTypeID.t154 }
+                default: break
+                }
+                return _matchCoreTypeIDSlow(span)
+            #else
+                switch _count {
+                case 18:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.feed.post", count: 18) { return CoreTypeID.t126 }
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.feed.like", count: 18) { return CoreTypeID.t125 }
+                case 19:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.graph.list", count: 19) { return CoreTypeID.t150 }
+                case 20:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.feed.repost", count: 20) { return CoreTypeID.t132 }
+                case 21:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.actor.status", count: 21) { return CoreTypeID.t37 }
+                case 22:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.actor.profile", count: 22) { return CoreTypeID.t36 }
+                case 23:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.feed.generator", count: 23) { return CoreTypeID.t123 }
+                case 24:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.feed.threadgate", count: 24) { return CoreTypeID.t133 }
+                case 26:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "app.bsky.graph.starterpack", count: 26) { return CoreTypeID.t154 }
+                default: break
+                }
+                return _matchCoreTypeIDSlow(span)
+            #endif
         }
     }
 
@@ -6799,7 +6831,20 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    static func decodeCoreNewCodable(
+        _ id: CoreTypeID,
+        from decoder: inout JSONParserDecoder
+    ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+        if id == .t126 {
+            return try decodeCoreNC(AppBskyFeedPost.self, from: &decoder)
+        }
+        return try _decodeCoreNewCodableSlow(id, from: &decoder)
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @inline(never)
+    @_optimize(size)
     static func _decodeCoreNewCodableSlow<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -6896,6 +6941,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group0<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -6983,6 +7029,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group1<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7018,6 +7065,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group2<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7033,6 +7081,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group3<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7050,6 +7099,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group4<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7083,6 +7133,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group5<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7166,6 +7217,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group6<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7249,6 +7301,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group7<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7298,6 +7351,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group8<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7319,6 +7373,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group9<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7410,6 +7465,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group10<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7431,6 +7487,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group11<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7538,6 +7595,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group12<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7551,6 +7609,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group13<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7572,6 +7631,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group14<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7701,6 +7761,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group15<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7716,6 +7777,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group16<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7741,6 +7803,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group17<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7782,6 +7845,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group18<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7797,6 +7861,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group19<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7818,6 +7883,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group20<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7831,6 +7897,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group21<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7858,6 +7925,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group22<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7871,6 +7939,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group23<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7884,6 +7953,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group24<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7901,6 +7971,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group25<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7914,6 +7985,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group26<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7927,6 +7999,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group27<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7958,6 +8031,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group28<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -7983,6 +8057,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group29<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -8026,6 +8101,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group30<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -8055,6 +8131,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group31<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -8072,6 +8149,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group32<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -8087,6 +8165,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group33<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -8116,6 +8195,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group34<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -8131,6 +8211,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group35<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -8146,6 +8227,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group36<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D
@@ -8161,6 +8243,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func decodeCoreNewCodable_group37<D: JSONDecoderProtocol & ~Escapable>(
         _ id: CoreTypeID,
         from decoder: inout D

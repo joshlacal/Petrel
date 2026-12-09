@@ -237,7 +237,7 @@ public struct ToolsOzoneVerificationDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case issuer
             case uri
             case subject
@@ -254,99 +254,7 @@ public struct ToolsOzoneVerificationDefs {
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .issuer: "issuer"
-                case .uri: "uri"
-                case .subject: "subject"
-                case .handle: "handle"
-                case .displayName: "displayName"
-                case .createdAt: "createdAt"
-                case .revokeReason: "revokeReason"
-                case .revokedAt: "revokedAt"
-                case .revokedBy: "revokedBy"
-                case .subjectProfile: "subjectProfile"
-                case .issuerProfile: "issuerProfile"
-                case .subjectRepo: "subjectRepo"
-                case .issuerRepo: "issuerRepo"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                let cmp = UTF8SpanComparator(key)
-                switch key.count {
-                case 3:
-                    switch cmp {
-                    case "uri": return .uri
-                    default: return ._petrelUnknown
-                    }
-                case 5:
-                    switch cmp {
-                    case "$type": return ._petrelDollarType
-                    default: return ._petrelUnknown
-                    }
-                case 6:
-                    switch cmp {
-                    case "issuer": return .issuer
-                    case "handle": return .handle
-                    default: return ._petrelUnknown
-                    }
-                case 7:
-                    switch cmp {
-                    case "subject": return .subject
-                    default: return ._petrelUnknown
-                    }
-                case 9:
-                    switch cmp {
-                    case "createdAt": return .createdAt
-                    case "revokedAt": return .revokedAt
-                    case "revokedBy": return .revokedBy
-                    default: return ._petrelUnknown
-                    }
-                case 10:
-                    switch cmp {
-                    case "issuerRepo": return .issuerRepo
-                    default: return ._petrelUnknown
-                    }
-                case 11:
-                    switch cmp {
-                    case "displayName": return .displayName
-                    case "subjectRepo": return .subjectRepo
-                    default: return ._petrelUnknown
-                    }
-                case 12:
-                    switch cmp {
-                    case "revokeReason": return .revokeReason
-                    default: return ._petrelUnknown
-                    }
-                case 13:
-                    switch cmp {
-                    case "issuerProfile": return .issuerProfile
-                    default: return ._petrelUnknown
-                    }
-                case 14:
-                    switch cmp {
-                    case "subjectProfile": return .subjectProfile
-                    default: return ._petrelUnknown
-                    }
-                default:
-                    return ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_issuer: DID?
                 var _nc_uri: ATProtocolURI?
                 var _nc_subject: DID?
@@ -363,14 +271,18 @@ public struct ToolsOzoneVerificationDefs {
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                var _ncUnknownKey: String?
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                    if _field == ._petrelUnknown {
-                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
-                    }
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ _ncUnknownKey: String?,
+                    _ valueDecoder: inout VD,
+                    _ strict: Bool,
+                    _ hidingTypeTag: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .issuer:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -440,41 +352,146 @@ public struct ToolsOzoneVerificationDefs {
                         }
                     }
                 }
-                guard let _nc_issuer else {
-                    throw CodingError.keyNotFound(
-                        "issuer",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .issuer: "issuer"
+                case .uri: "uri"
+                case .subject: "subject"
+                case .handle: "handle"
+                case .displayName: "displayName"
+                case .createdAt: "createdAt"
+                case .revokeReason: "revokeReason"
+                case .revokedAt: "revokedAt"
+                case .revokedBy: "revokedBy"
+                case .subjectProfile: "subjectProfile"
+                case .issuerProfile: "issuerProfile"
+                case .subjectRepo: "subjectRepo"
+                case .issuerRepo: "issuerRepo"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
-                guard let _nc_uri else {
-                    throw CodingError.keyNotFound(
-                        "uri",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.loadU24(_base) == 0x697275 { return Self.uri }
+                    case 5:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    case 6:
+                        switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 6) {
+                        case 0x7265_7573_7573_7369: return Self.issuer
+                        case 0x656C_646E_646E_6168: return Self.handle
+                        default: break
+                        }
+                    case 7:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 7) == 0x7463_656A_6A62_7573 { return Self.subject }
+                    case 9:
+                        switch _NewCodableMacroSupport.loadU64(_base) {
+                        case 0x4164_6574_6165_7263:
+                            if _NewCodableMacroSupport.loadU64(_base, offset: 1) == 0x7441_6465_7461_6572 { return Self.createdAt }
+                        case 0x4164_656B_6F76_6572:
+                            if _NewCodableMacroSupport.loadU64(_base, offset: 1) == 0x7441_6465_6B6F_7665 { return Self.revokedAt }
+                        case 0x4264_656B_6F76_6572:
+                            if _NewCodableMacroSupport.loadU64(_base, offset: 1) == 0x7942_6465_6B6F_7665 { return Self.revokedBy }
+                        default: break
+                        }
+                    case 10:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6552_7265_7573_7369) | (_NewCodableMacroSupport.loadU64(_base, offset: 2) ^ 0x6F70_6552_7265_7573)) == 0 { return Self.issuerRepo }
+                    case 11:
+                        switch _NewCodableMacroSupport.loadU64(_base) {
+                        case 0x4E79_616C_7073_6964:
+                            if _NewCodableMacroSupport.loadU64(_base, offset: 3) == 0x656D_614E_7961_6C70 { return Self.displayName }
+                        case 0x5274_6365_6A62_7573:
+                            if _NewCodableMacroSupport.loadU64(_base, offset: 3) == 0x6F70_6552_7463_656A { return Self.subjectRepo }
+                        default: break
+                        }
+                    case 12:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6552_656B_6F76_6572) | (_NewCodableMacroSupport.loadU64(_base, offset: 4) ^ 0x6E6F_7361_6552_656B)) == 0 { return Self.revokeReason }
+                    case 13:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x7250_7265_7573_7369) | (_NewCodableMacroSupport.loadU64(_base, offset: 5) ^ 0x656C_6966_6F72_5072)) == 0 { return Self.issuerProfile }
+                    case 14:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x5074_6365_6A62_7573) | (_NewCodableMacroSupport.loadU64(_base, offset: 6) ^ 0x656C_6966_6F72_5074)) == 0 { return Self.subjectProfile }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "uri", count: 3) { return Self.uri }
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 6:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "issuer", count: 6) { return Self.issuer }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "handle", count: 6) { return Self.handle }
+                    case 7:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "subject", count: 7) { return Self.subject }
+                    case 9:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "createdAt", count: 9) { return Self.createdAt }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "revokedAt", count: 9) { return Self.revokedAt }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "revokedBy", count: 9) { return Self.revokedBy }
+                    case 10:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "issuerRepo", count: 10) { return Self.issuerRepo }
+                    case 11:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "displayName", count: 11) { return Self.displayName }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "subjectRepo", count: 11) { return Self.subjectRepo }
+                    case 12:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "revokeReason", count: 12) { return Self.revokeReason }
+                    case 13:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "issuerProfile", count: 13) { return Self.issuerProfile }
+                    case 14:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "subjectProfile", count: 14) { return Self.subjectProfile }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _s = _NewCodableFields._ColdState()
+                var _field: _NewCodableFields = ._petrelUnknown
+                var _ncUnknownKey: String?
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    try _s._decodeColdValue(_field, _ncUnknownKey, &valueDecoder, strict, hidingTypeTag)
                 }
-                guard let _nc_subject else {
-                    throw CodingError.keyNotFound(
-                        "subject",
-                        at: structDecoder.codingPath
-                    )
+                guard let _nc_issuer = _s._nc_issuer else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("issuer", at: structDecoder.codingPath)
                 }
-                guard let _nc_handle else {
-                    throw CodingError.keyNotFound(
-                        "handle",
-                        at: structDecoder.codingPath
-                    )
+                guard let _nc_uri = _s._nc_uri else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("uri", at: structDecoder.codingPath)
                 }
-                guard let _nc_displayName else {
-                    throw CodingError.keyNotFound(
-                        "displayName",
-                        at: structDecoder.codingPath
-                    )
+                guard let _nc_subject = _s._nc_subject else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("subject", at: structDecoder.codingPath)
                 }
-                guard let _nc_createdAt else {
-                    throw CodingError.keyNotFound(
-                        "createdAt",
-                        at: structDecoder.codingPath
-                    )
+                guard let _nc_handle = _s._nc_handle else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("handle", at: structDecoder.codingPath)
+                }
+                guard let _nc_displayName = _s._nc_displayName else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("displayName", at: structDecoder.codingPath)
+                }
+                guard let _nc_createdAt = _s._nc_createdAt else {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
                 }
                 return Self(
                     issuer: _nc_issuer,
@@ -483,15 +500,15 @@ public struct ToolsOzoneVerificationDefs {
                     handle: _nc_handle,
                     displayName: _nc_displayName,
                     createdAt: _nc_createdAt,
-                    revokeReason: _nc_revokeReason,
-                    revokedAt: _nc_revokedAt,
-                    revokedBy: _nc_revokedBy,
-                    subjectProfile: _nc_subjectProfile,
-                    issuerProfile: _nc_issuerProfile,
-                    subjectRepo: _nc_subjectRepo,
-                    issuerRepo: _nc_issuerRepo,
-                    extraFields: _ncExtraFields,
-                    _wireTypeTag: _ncWireTypeTag
+                    revokeReason: _s._nc_revokeReason,
+                    revokedAt: _s._nc_revokedAt,
+                    revokedBy: _s._nc_revokedBy,
+                    subjectProfile: _s._nc_subjectProfile,
+                    issuerProfile: _s._nc_issuerProfile,
+                    subjectRepo: _s._nc_subjectRepo,
+                    issuerRepo: _s._nc_issuerRepo,
+                    extraFields: _s._ncExtraFields,
+                    _wireTypeTag: _s._ncWireTypeTag
                 )
             }
         }
@@ -502,32 +519,33 @@ public struct ToolsOzoneVerificationDefs {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.issuer, value: self.issuer)
-                try d.encode(field: _NewCodableFields.uri, value: self.uri)
-                try d.encode(field: _NewCodableFields.subject, value: self.subject)
-                try d.encode(field: _NewCodableFields.handle, value: self.handle)
-                try d.encode(field: _NewCodableFields.displayName, value: self.displayName)
-                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
+                d._reserveCompactCapacity(372)
+                try d._encodePreformatted("\"issuer\":", value: self.issuer)
+                try d._encodePreformatted(",\"uri\":", value: self.uri)
+                try d._encodePreformatted(",\"subject\":", value: self.subject)
+                try d._encodePreformatted(",\"handle\":", value: self.handle)
+                try d._encodePreformatted(",\"displayName\":", value: self.displayName)
+                try d._encodePreformatted(",\"createdAt\":", value: self.createdAt)
                 if let value = self.revokeReason {
-                    try d.encode(field: _NewCodableFields.revokeReason, value: value)
+                    try d._encodePreformatted(",\"revokeReason\":", value: value)
                 }
                 if let value = self.revokedAt {
-                    try d.encode(field: _NewCodableFields.revokedAt, value: value)
+                    try d._encodePreformatted(",\"revokedAt\":", value: value)
                 }
                 if let value = self.revokedBy {
-                    try d.encode(field: _NewCodableFields.revokedBy, value: value)
+                    try d._encodePreformatted(",\"revokedBy\":", value: value)
                 }
                 if let value = self.subjectProfile {
-                    try d.encode(field: _NewCodableFields.subjectProfile, value: value)
+                    try d._encodePreformatted(",\"subjectProfile\":", value: value)
                 }
                 if let value = self.issuerProfile {
-                    try d.encode(field: _NewCodableFields.issuerProfile, value: value)
+                    try d._encodePreformatted(",\"issuerProfile\":", value: value)
                 }
                 if let value = self.subjectRepo {
-                    try d.encode(field: _NewCodableFields.subjectRepo, value: value)
+                    try d._encodePreformatted(",\"subjectRepo\":", value: value)
                 }
                 if let value = self.issuerRepo {
-                    try d.encode(field: _NewCodableFields.issuerRepo, value: value)
+                    try d._encodePreformatted(",\"issuerRepo\":", value: value)
                 }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
@@ -536,7 +554,7 @@ public struct ToolsOzoneVerificationDefs {
                     }
                 }
                 if let tag = typeTag ?? wireTypeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                    try d._encodePreformatted(",\"$type\":", value: tag)
                 }
             }
         }
@@ -757,11 +775,13 @@ public struct ToolsOzoneVerificationDefs {
             init() {}
 
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                ._petrelUnknown
+                return _NewCodableTypeTag._petrelUnknown
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> VerificationViewSubjectProfileUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -769,12 +789,12 @@ public struct ToolsOzoneVerificationDefs {
                 }) else {
                     throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationViewSubjectProfileUnion: missing '$type'")
                 }
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case ._petrelUnknown:
-                        return try .unexpected(ATProtocolUnknown.decode(from: &d))
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(ATProtocolUnknown.decode(from: &d))
                     }
                 }
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationViewSubjectProfileUnion: empty union")
             }
         }
 
@@ -850,11 +870,13 @@ public struct ToolsOzoneVerificationDefs {
             init() {}
 
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                ._petrelUnknown
+                return _NewCodableTypeTag._petrelUnknown
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> VerificationViewIssuerProfileUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -862,12 +884,12 @@ public struct ToolsOzoneVerificationDefs {
                 }) else {
                     throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationViewIssuerProfileUnion: missing '$type'")
                 }
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case ._petrelUnknown:
-                        return try .unexpected(ATProtocolUnknown.decode(from: &d))
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(ATProtocolUnknown.decode(from: &d))
                     }
                 }
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationViewIssuerProfileUnion: empty union")
             }
         }
 
@@ -964,15 +986,35 @@ public struct ToolsOzoneVerificationDefs {
             init() {}
 
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
-                case "tools.ozone.moderation.defs#repoViewDetail": .toolsOzoneModerationDefsRepoViewDetail
-                case "tools.ozone.moderation.defs#repoViewNotFound": .toolsOzoneModerationDefsRepoViewNotFound
-                default: ._petrelUnknown
+                return buffer.span.withUnsafeBufferPointer { _buf -> _NewCodableTypeTag in
+                    let _count = _buf.count
+                    let _base = _buf.baseAddress ?? _NewCodableMacroSupport._emptyPtr
+                    #if _endian(little)
+                        switch _count {
+                        case 42:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#repoViewDetail", count: 42) { return _NewCodableTypeTag.toolsOzoneModerationDefsRepoViewDetail }
+                        case 44:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#repoViewNotFound", count: 44) { return _NewCodableTypeTag.toolsOzoneModerationDefsRepoViewNotFound }
+                        default: break
+                        }
+                        return _NewCodableTypeTag._petrelUnknown
+                    #else
+                        switch _count {
+                        case 42:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#repoViewDetail", count: 42) { return _NewCodableTypeTag.toolsOzoneModerationDefsRepoViewDetail }
+                        case 44:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#repoViewNotFound", count: 44) { return _NewCodableTypeTag.toolsOzoneModerationDefsRepoViewNotFound }
+                        default: break
+                        }
+                        return _NewCodableTypeTag._petrelUnknown
+                    #endif
                 }
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> VerificationViewSubjectRepoUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -980,7 +1022,12 @@ public struct ToolsOzoneVerificationDefs {
                 }) else {
                     throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationViewSubjectRepoUnion: missing '$type'")
                 }
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(ATProtocolUnknown.decode(from: &d))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
                     switch tag {
                     case .toolsOzoneModerationDefsRepoViewDetail:
                         return try .toolsOzoneModerationDefsRepoViewDetail(
@@ -991,7 +1038,7 @@ public struct ToolsOzoneVerificationDefs {
                             _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.RepoViewNotFound.self, from: &d)
                         )
                     case ._petrelUnknown:
-                        return try .unexpected(ATProtocolUnknown.decode(from: &d))
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "VerificationViewSubjectRepoUnion: unexpected unknown tag")
                     }
                 }
             }
@@ -1122,15 +1169,35 @@ public struct ToolsOzoneVerificationDefs {
             init() {}
 
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
-                case "tools.ozone.moderation.defs#repoViewDetail": .toolsOzoneModerationDefsRepoViewDetail
-                case "tools.ozone.moderation.defs#repoViewNotFound": .toolsOzoneModerationDefsRepoViewNotFound
-                default: ._petrelUnknown
+                return buffer.span.withUnsafeBufferPointer { _buf -> _NewCodableTypeTag in
+                    let _count = _buf.count
+                    let _base = _buf.baseAddress ?? _NewCodableMacroSupport._emptyPtr
+                    #if _endian(little)
+                        switch _count {
+                        case 42:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#repoViewDetail", count: 42) { return _NewCodableTypeTag.toolsOzoneModerationDefsRepoViewDetail }
+                        case 44:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#repoViewNotFound", count: 44) { return _NewCodableTypeTag.toolsOzoneModerationDefsRepoViewNotFound }
+                        default: break
+                        }
+                        return _NewCodableTypeTag._petrelUnknown
+                    #else
+                        switch _count {
+                        case 42:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#repoViewDetail", count: 42) { return _NewCodableTypeTag.toolsOzoneModerationDefsRepoViewDetail }
+                        case 44:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "tools.ozone.moderation.defs#repoViewNotFound", count: 44) { return _NewCodableTypeTag.toolsOzoneModerationDefsRepoViewNotFound }
+                        default: break
+                        }
+                        return _NewCodableTypeTag._petrelUnknown
+                    #endif
                 }
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> VerificationViewIssuerRepoUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -1138,7 +1205,12 @@ public struct ToolsOzoneVerificationDefs {
                 }) else {
                     throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationViewIssuerRepoUnion: missing '$type'")
                 }
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(ATProtocolUnknown.decode(from: &d))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
                     switch tag {
                     case .toolsOzoneModerationDefsRepoViewDetail:
                         return try .toolsOzoneModerationDefsRepoViewDetail(
@@ -1149,7 +1221,7 @@ public struct ToolsOzoneVerificationDefs {
                             _LexiconUnionNewCoding.decodeMember(ToolsOzoneModerationDefs.RepoViewNotFound.self, from: &d)
                         )
                     case ._petrelUnknown:
-                        return try .unexpected(ATProtocolUnknown.decode(from: &d))
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "VerificationViewIssuerRepoUnion: unexpected unknown tag")
                     }
                 }
             }

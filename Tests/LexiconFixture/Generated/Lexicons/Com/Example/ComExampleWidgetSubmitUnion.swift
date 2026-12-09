@@ -66,15 +66,35 @@ public enum ComExampleWidgetSubmitUnion {
             init() {}
 
             func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> _NewCodableTypeTag {
-                switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(buffer) {
-                case "com.example.widget.defs#gadget": .comExampleWidgetDefsGadget
-                case "com.example.widget.note": .comExampleWidgetNote
-                default: ._petrelUnknown
+                return buffer.span.withUnsafeBufferPointer { _buf -> _NewCodableTypeTag in
+                    let _count = _buf.count
+                    let _base = _buf.baseAddress ?? _NewCodableMacroSupport._emptyPtr
+                    #if _endian(little)
+                        switch _count {
+                        case 23:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "com.example.widget.note", count: 23) { return _NewCodableTypeTag.comExampleWidgetNote }
+                        case 30:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "com.example.widget.defs#gadget", count: 30) { return _NewCodableTypeTag.comExampleWidgetDefsGadget }
+                        default: break
+                        }
+                        return _NewCodableTypeTag._petrelUnknown
+                    #else
+                        switch _count {
+                        case 23:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "com.example.widget.note", count: 23) { return _NewCodableTypeTag.comExampleWidgetNote }
+                        case 30:
+                            if _NewCodableMacroSupport.rawBytesEqual(_base, "com.example.widget.defs#gadget", count: 30) { return _NewCodableTypeTag.comExampleWidgetDefsGadget }
+                        default: break
+                        }
+                        return _NewCodableTypeTag._petrelUnknown
+                    #endif
                 }
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> InputUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -82,7 +102,12 @@ public enum ComExampleWidgetSubmitUnion {
                 }) else {
                     throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "InputUnion: missing '$type'")
                 }
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(ATProtocolUnknown.decode(from: &d))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
                     switch tag {
                     case .comExampleWidgetDefsGadget:
                         return try .comExampleWidgetDefsGadget(
@@ -93,7 +118,7 @@ public enum ComExampleWidgetSubmitUnion {
                             _LexiconUnionNewCoding.decodeMember(ComExampleWidgetNote.self, from: &d)
                         )
                     case ._petrelUnknown:
-                        return try .unexpected(ATProtocolUnknown.decode(from: &d))
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "InputUnion: unexpected unknown tag")
                     }
                 }
             }

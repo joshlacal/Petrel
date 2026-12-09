@@ -75,7 +75,7 @@ public struct AppBskyNotificationRegisterPush {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case serviceDid
             case token
             case platform
@@ -84,69 +84,23 @@ public struct AppBskyNotificationRegisterPush {
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .serviceDid: "serviceDid"
-                case .token: "token"
-                case .platform: "platform"
-                case .appId: "appId"
-                case .ageRestricted: "ageRestricted"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                let cmp = UTF8SpanComparator(key)
-                switch key.count {
-                case 5:
-                    switch cmp {
-                    case "token": return .token
-                    case "appId": return .appId
-                    case "$type": return ._petrelDollarType
-                    default: return ._petrelUnknown
-                    }
-                case 8:
-                    switch cmp {
-                    case "platform": return .platform
-                    default: return ._petrelUnknown
-                    }
-                case 10:
-                    switch cmp {
-                    case "serviceDid": return .serviceDid
-                    default: return ._petrelUnknown
-                    }
-                case 13:
-                    switch cmp {
-                    case "ageRestricted": return .ageRestricted
-                    default: return ._petrelUnknown
-                    }
-                default:
-                    return ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_serviceDid: DID?
                 var _nc_token: String?
                 var _nc_platform: String?
                 var _nc_appId: String?
                 var _nc_ageRestricted: Bool?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD,
+                    _ strict: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .serviceDid:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -174,35 +128,205 @@ public struct AppBskyNotificationRegisterPush {
                         break
                     }
                 }
-                guard let _nc_serviceDid else {
-                    throw CodingError.keyNotFound(
-                        "serviceDid",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .serviceDid: "serviceDid"
+                case .token: "token"
+                case .platform: "platform"
+                case .appId: "appId"
+                case .ageRestricted: "ageRestricted"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
-                guard let _nc_token else {
-                    throw CodingError.keyNotFound(
-                        "token",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 5:
+                        switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) {
+                        case 0x6E65_6B6F_656B_6F74: return Self.token
+                        case 0x6449_7070_4970_7061: return Self.appId
+                        case 0x6570_7974_7079_7424: return Self._petrelDollarType
+                        default: break
+                        }
+                    case 8:
+                        if _NewCodableMacroSupport.loadU64(_base) == 0x6D72_6F66_7461_6C70 { return Self.platform }
+                    case 10:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x4465_6369_7672_6573) | (_NewCodableMacroSupport.loadU64(_base, offset: 2) ^ 0x6469_4465_6369_7672)) == 0 { return Self.serviceDid }
+                    case 13:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x7274_7365_5265_6761) | (_NewCodableMacroSupport.loadU64(_base, offset: 5) ^ 0x6465_7463_6972_7473)) == 0 { return Self.ageRestricted }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "token", count: 5) { return Self.token }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "appId", count: 5) { return Self.appId }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 8:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "platform", count: 8) { return Self.platform }
+                    case 10:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "serviceDid", count: 10) { return Self.serviceDid }
+                    case 13:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "ageRestricted", count: 13) { return Self.ageRestricted }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            }
+            guard let _nc_serviceDid = _s._nc_serviceDid else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("serviceDid", at: decoder.codingPath)
+            }
+            guard let _nc_token = _s._nc_token else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("token", at: decoder.codingPath)
+            }
+            guard let _nc_platform = _s._nc_platform else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("platform", at: decoder.codingPath)
+            }
+            guard let _nc_appId = _s._nc_appId else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("appId", at: decoder.codingPath)
+            }
+            return Self(
+                serviceDid: _nc_serviceDid,
+                token: _nc_token,
+                platform: _nc_platform,
+                appId: _nc_appId,
+                ageRestricted: _s._nc_ageRestricted
+            )
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_serviceDid: DID?
+                var _nc_token: String?
+                var _nc_platform: String?
+                var _nc_appId: String?
+                var _nc_ageRestricted: Bool?
+                var _ncSeen: UInt32 = 0
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            try _d._skipUnknownValue(&_c)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"serviceDid\":", cursor: _c) {
+                            _ncSeen |= 1 << 0
+                            _nc_serviceDid = try _d.decode(DID.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"token\":", into: &_nc_token, cursor: &_c) {
+                            _ncSeen |= 1 << 1
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"platform\":", into: &_nc_platform, cursor: &_c) {
+                            _ncSeen |= 1 << 2
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"appId\":", into: &_nc_appId, cursor: &_c) {
+                            _ncSeen |= 1 << 3
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if _d._tryMatchSpecKey("\"ageRestricted\":", cursor: _c) {
+                            _ncSeen |= 1 << 4
+                            _nc_ageRestricted = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "ageRestricted", from: &_d, strict: strict)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                    }
                 }
-                guard let _nc_platform else {
-                    throw CodingError.keyNotFound(
-                        "platform",
-                        at: structDecoder.codingPath
-                    )
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .serviceDid:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_serviceDid = try _d.decode(DID.self)
+                        }
+                    case .token:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            try _d._decodeField(into: &_nc_token)
+                        }
+                    case .platform:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            try _d._decodeField(into: &_nc_platform)
+                        }
+                    case .appId:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            try _d._decodeField(into: &_nc_appId)
+                        }
+                    case .ageRestricted:
+                        if (_ncSeen & (1 << 4)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 4
+                            _nc_ageRestricted = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "ageRestricted", from: &_d, strict: strict)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
                 }
-                guard let _nc_appId else {
-                    throw CodingError.keyNotFound(
-                        "appId",
-                        at: structDecoder.codingPath
+                if _slowPath((_ncSeen & 0xF) != 0xF) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (0xF & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "serviceDid\0token\0platform\0appId",
+                        at: _d.codingPath
                     )
                 }
                 return Self(
-                    serviceDid: _nc_serviceDid,
-                    token: _nc_token,
-                    platform: _nc_platform,
-                    appId: _nc_appId,
+                    serviceDid: _nc_serviceDid.unsafelyUnwrapped,
+                    token: _nc_token.unsafelyUnwrapped,
+                    platform: _nc_platform.unsafelyUnwrapped,
+                    appId: _nc_appId.unsafelyUnwrapped,
                     ageRestricted: _nc_ageRestricted
                 )
             }
@@ -214,15 +338,16 @@ public struct AppBskyNotificationRegisterPush {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.serviceDid, value: self.serviceDid)
-                try d.encode(field: _NewCodableFields.token, value: self.token)
-                try d.encode(field: _NewCodableFields.platform, value: self.platform)
-                try d.encode(field: _NewCodableFields.appId, value: self.appId)
+                d._reserveCompactCapacity(125)
+                try d._encodePreformatted("\"serviceDid\":", value: self.serviceDid)
+                try d._encodePreformatted(",\"token\":", value: self.token)
+                try d._encodePreformatted(",\"platform\":", value: self.platform)
+                try d._encodePreformatted(",\"appId\":", value: self.appId)
                 if let value = self.ageRestricted {
-                    try d.encode(field: _NewCodableFields.ageRestricted, value: value)
+                    try d._encodePreformatted(",\"ageRestricted\":", value: value)
                 }
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }

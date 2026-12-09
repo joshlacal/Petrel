@@ -81,51 +81,27 @@ public struct AppBskyFeedGetFeedGenerator {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case view
             case isOnline
             case isValid
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .view: "view"
-                case .isOnline: "isOnline"
-                case .isValid: "isValid"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "view": .view
-                case "isOnline": .isOnline
-                case "isValid": .isValid
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_view: AppBskyFeedDefs.GeneratorView?
                 var _nc_isOnline: Bool?
                 var _nc_isValid: Bool?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .view:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -145,28 +121,160 @@ public struct AppBskyFeedGetFeedGenerator {
                         break
                     }
                 }
-                guard let _nc_view else {
-                    throw CodingError.keyNotFound(
-                        "view",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .view: "view"
+                case .isOnline: "isOnline"
+                case .isValid: "isValid"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
-                guard let _nc_isOnline else {
-                    throw CodingError.keyNotFound(
-                        "isOnline",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 4:
+                        if _NewCodableMacroSupport.loadU32(_base) == 0x7765_6976 { return Self.view }
+                    case 5:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    case 7:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 7) == 0x6469_6C61_6156_7369 { return Self.isValid }
+                    case 8:
+                        if _NewCodableMacroSupport.loadU64(_base) == 0x656E_696C_6E4F_7369 { return Self.isOnline }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 4:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "view", count: 4) { return Self.view }
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 7:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "isValid", count: 7) { return Self.isValid }
+                    case 8:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "isOnline", count: 8) { return Self.isOnline }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder)
+            }
+            guard let _nc_view = _s._nc_view else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("view", at: decoder.codingPath)
+            }
+            guard let _nc_isOnline = _s._nc_isOnline else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("isOnline", at: decoder.codingPath)
+            }
+            guard let _nc_isValid = _s._nc_isValid else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("isValid", at: decoder.codingPath)
+            }
+            return Self(
+                view: _nc_view,
+                isOnline: _nc_isOnline,
+                isValid: _nc_isValid
+            )
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_view: AppBskyFeedDefs.GeneratorView?
+                var _nc_isOnline: Bool?
+                var _nc_isValid: Bool?
+                var _ncSeen: UInt32 = 0
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            try _d._skipUnknownValue(&_c)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"view\":", cursor: _c) {
+                            _ncSeen |= 1 << 0
+                            _nc_view = try _d.decode(AppBskyFeedDefs.GeneratorView.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"isOnline\":", into: &_nc_isOnline, cursor: &_c) {
+                            _ncSeen |= 1 << 1
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"isValid\":", into: &_nc_isValid, cursor: &_c) {
+                            _ncSeen |= 1 << 2
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                    }
                 }
-                guard let _nc_isValid else {
-                    throw CodingError.keyNotFound(
-                        "isValid",
-                        at: structDecoder.codingPath
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .view:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_view = try _d.decode(AppBskyFeedDefs.GeneratorView.self)
+                        }
+                    case .isOnline:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            try _d._decodeField(into: &_nc_isOnline)
+                        }
+                    case .isValid:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            try _d._decodeField(into: &_nc_isValid)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                if _slowPath((_ncSeen & 0x7) != 0x7) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (0x7 & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "view\0isOnline\0isValid",
+                        at: _d.codingPath
                     )
                 }
                 return Self(
-                    view: _nc_view,
-                    isOnline: _nc_isOnline,
-                    isValid: _nc_isValid
+                    view: _nc_view.unsafelyUnwrapped,
+                    isOnline: _nc_isOnline.unsafelyUnwrapped,
+                    isValid: _nc_isValid.unsafelyUnwrapped
                 )
             }
         }
@@ -177,11 +285,12 @@ public struct AppBskyFeedGetFeedGenerator {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.view, value: self.view)
-                try d.encode(field: _NewCodableFields.isOnline, value: self.isOnline)
-                try d.encode(field: _NewCodableFields.isValid, value: self.isValid)
+                d._reserveCompactCapacity(71)
+                try d._encodePreformatted("\"view\":", value: self.view)
+                try d._encodePreformatted(",\"isOnline\":", value: self.isOnline)
+                try d._encodePreformatted(",\"isValid\":", value: self.isValid)
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }

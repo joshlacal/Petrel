@@ -302,7 +302,7 @@ public struct NetworkBskyJetstreamGetImportStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case job
             case state
             case phase
@@ -325,123 +325,7 @@ public struct NetworkBskyJetstreamGetImportStatus {
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .job: "job"
-                case .state: "state"
-                case .phase: "phase"
-                case .error: "error"
-                case .submittedAt: "submittedAt"
-                case .finishedAt: "finishedAt"
-                case .bucketed: "bucketed"
-                case .segmentsToApply: "segmentsToApply"
-                case .segmentsApplied: "segmentsApplied"
-                case .rowsTotal: "rowsTotal"
-                case .rowsValid: "rowsValid"
-                case .rowsRejected: "rowsRejected"
-                case .segmentsExamined: "segmentsExamined"
-                case .segmentsPatched: "segmentsPatched"
-                case .rowsMutated: "rowsMutated"
-                case .rowsMatchedAllVersions: "rowsMatchedAllVersions"
-                case .rowsMatchedSpecific: "rowsMatchedSpecific"
-                case .specificCidsUnmatched: "specificCidsUnmatched"
-                case .rowsCorruptOffset: "rowsCorruptOffset"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                let cmp = UTF8SpanComparator(key)
-                switch key.count {
-                case 3:
-                    switch cmp {
-                    case "job": return .job
-                    default: return ._petrelUnknown
-                    }
-                case 5:
-                    switch cmp {
-                    case "state": return .state
-                    case "phase": return .phase
-                    case "error": return .error
-                    case "$type": return ._petrelDollarType
-                    default: return ._petrelUnknown
-                    }
-                case 8:
-                    switch cmp {
-                    case "bucketed": return .bucketed
-                    default: return ._petrelUnknown
-                    }
-                case 9:
-                    switch cmp {
-                    case "rowsTotal": return .rowsTotal
-                    case "rowsValid": return .rowsValid
-                    default: return ._petrelUnknown
-                    }
-                case 10:
-                    switch cmp {
-                    case "finishedAt": return .finishedAt
-                    default: return ._petrelUnknown
-                    }
-                case 11:
-                    switch cmp {
-                    case "submittedAt": return .submittedAt
-                    case "rowsMutated": return .rowsMutated
-                    default: return ._petrelUnknown
-                    }
-                case 12:
-                    switch cmp {
-                    case "rowsRejected": return .rowsRejected
-                    default: return ._petrelUnknown
-                    }
-                case 15:
-                    switch cmp {
-                    case "segmentsToApply": return .segmentsToApply
-                    case "segmentsApplied": return .segmentsApplied
-                    case "segmentsPatched": return .segmentsPatched
-                    default: return ._petrelUnknown
-                    }
-                case 16:
-                    switch cmp {
-                    case "segmentsExamined": return .segmentsExamined
-                    default: return ._petrelUnknown
-                    }
-                case 17:
-                    switch cmp {
-                    case "rowsCorruptOffset": return .rowsCorruptOffset
-                    default: return ._petrelUnknown
-                    }
-                case 19:
-                    switch cmp {
-                    case "rowsMatchedSpecific": return .rowsMatchedSpecific
-                    default: return ._petrelUnknown
-                    }
-                case 21:
-                    switch cmp {
-                    case "specificCidsUnmatched": return .specificCidsUnmatched
-                    default: return ._petrelUnknown
-                    }
-                case 22:
-                    switch cmp {
-                    case "rowsMatchedAllVersions": return .rowsMatchedAllVersions
-                    default: return ._petrelUnknown
-                    }
-                default:
-                    return ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_job: String?
                 var _nc_state: String?
                 var _nc_phase: String?
@@ -462,10 +346,16 @@ public struct NetworkBskyJetstreamGetImportStatus {
                 var _nc_specificCidsUnmatched: Int?
                 var _nc_rowsCorruptOffset: Int?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD,
+                    _ strict: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .job:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -549,21 +439,448 @@ public struct NetworkBskyJetstreamGetImportStatus {
                         break
                     }
                 }
-                guard let _nc_job else {
-                    throw CodingError.keyNotFound(
-                        "job",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .job: "job"
+                case .state: "state"
+                case .phase: "phase"
+                case .error: "error"
+                case .submittedAt: "submittedAt"
+                case .finishedAt: "finishedAt"
+                case .bucketed: "bucketed"
+                case .segmentsToApply: "segmentsToApply"
+                case .segmentsApplied: "segmentsApplied"
+                case .rowsTotal: "rowsTotal"
+                case .rowsValid: "rowsValid"
+                case .rowsRejected: "rowsRejected"
+                case .segmentsExamined: "segmentsExamined"
+                case .segmentsPatched: "segmentsPatched"
+                case .rowsMutated: "rowsMutated"
+                case .rowsMatchedAllVersions: "rowsMatchedAllVersions"
+                case .rowsMatchedSpecific: "rowsMatchedSpecific"
+                case .specificCidsUnmatched: "specificCidsUnmatched"
+                case .rowsCorruptOffset: "rowsCorruptOffset"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
-                guard let _nc_state else {
-                    throw CodingError.keyNotFound(
-                        "state",
-                        at: structDecoder.codingPath
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.loadU24(_base) == 0x626F6A { return Self.job }
+                    case 5:
+                        switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) {
+                        case 0x6574_6174_7461_7473: return Self.state
+                        case 0x6573_6168_7361_6870: return Self.phase
+                        case 0x726F_7272_6F72_7265: return Self.error
+                        case 0x6570_7974_7079_7424: return Self._petrelDollarType
+                        default: break
+                        }
+                    case 8:
+                        if _NewCodableMacroSupport.loadU64(_base) == 0x6465_7465_6B63_7562 { return Self.bucketed }
+                    case 9:
+                        switch _NewCodableMacroSupport.loadU64(_base) {
+                        case 0x6174_6F54_7377_6F72:
+                            if _NewCodableMacroSupport.loadU64(_base, offset: 1) == 0x6C61_746F_5473_776F { return Self.rowsTotal }
+                        case 0x696C_6156_7377_6F72:
+                            if _NewCodableMacroSupport.loadU64(_base, offset: 1) == 0x6469_6C61_5673_776F { return Self.rowsValid }
+                        default: break
+                        }
+                    case 10:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6465_6873_696E_6966) | (_NewCodableMacroSupport.loadU64(_base, offset: 2) ^ 0x7441_6465_6873_696E)) == 0 { return Self.finishedAt }
+                    case 11:
+                        switch _NewCodableMacroSupport.loadU64(_base) {
+                        case 0x6574_7469_6D62_7573:
+                            if _NewCodableMacroSupport.loadU64(_base, offset: 3) == 0x7441_6465_7474_696D { return Self.submittedAt }
+                        case 0x6174_754D_7377_6F72:
+                            if _NewCodableMacroSupport.loadU64(_base, offset: 3) == 0x6465_7461_7475_4D73 { return Self.rowsMutated }
+                        default: break
+                        }
+                    case 12:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x656A_6552_7377_6F72) | (_NewCodableMacroSupport.loadU64(_base, offset: 4) ^ 0x6465_7463_656A_6552)) == 0 { return Self.rowsRejected }
+                    case 15:
+                        switch _NewCodableMacroSupport.loadU64(_base) {
+                        case 0x7374_6E65_6D67_6573:
+                            switch _NewCodableMacroSupport.loadU64(_base, offset: 7) {
+                            case 0x796C_7070_416F_5473: return Self.segmentsToApply
+                            case 0x6465_696C_7070_4173: return Self.segmentsApplied
+                            case 0x6465_6863_7461_5073: return Self.segmentsPatched
+                            default: break
+                            }
+                        default: break
+                        }
+                    case 16:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x7374_6E65_6D67_6573) | (_NewCodableMacroSupport.loadU64(_base, offset: 8) ^ 0x6465_6E69_6D61_7845)) == 0 { return Self.segmentsExamined }
+                    case 17:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "rowsCorruptOffset", count: 17) { return Self.rowsCorruptOffset }
+                    case 19:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "rowsMatchedSpecific", count: 19) { return Self.rowsMatchedSpecific }
+                    case 21:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "specificCidsUnmatched", count: 21) { return Self.specificCidsUnmatched }
+                    case 22:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "rowsMatchedAllVersions", count: 22) { return Self.rowsMatchedAllVersions }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "job", count: 3) { return Self.job }
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "state", count: 5) { return Self.state }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "phase", count: 5) { return Self.phase }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "error", count: 5) { return Self.error }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 8:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "bucketed", count: 8) { return Self.bucketed }
+                    case 9:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "rowsTotal", count: 9) { return Self.rowsTotal }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "rowsValid", count: 9) { return Self.rowsValid }
+                    case 10:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "finishedAt", count: 10) { return Self.finishedAt }
+                    case 11:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "submittedAt", count: 11) { return Self.submittedAt }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "rowsMutated", count: 11) { return Self.rowsMutated }
+                    case 12:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "rowsRejected", count: 12) { return Self.rowsRejected }
+                    case 15:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "segmentsToApply", count: 15) { return Self.segmentsToApply }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "segmentsApplied", count: 15) { return Self.segmentsApplied }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "segmentsPatched", count: 15) { return Self.segmentsPatched }
+                    case 16:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "segmentsExamined", count: 16) { return Self.segmentsExamined }
+                    case 17:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "rowsCorruptOffset", count: 17) { return Self.rowsCorruptOffset }
+                    case 19:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "rowsMatchedSpecific", count: 19) { return Self.rowsMatchedSpecific }
+                    case 21:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "specificCidsUnmatched", count: 21) { return Self.specificCidsUnmatched }
+                    case 22:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "rowsMatchedAllVersions", count: 22) { return Self.rowsMatchedAllVersions }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            }
+            guard let _nc_job = _s._nc_job else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("job", at: decoder.codingPath)
+            }
+            guard let _nc_state = _s._nc_state else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("state", at: decoder.codingPath)
+            }
+            return Self(
+                job: _nc_job,
+                state: _nc_state,
+                phase: _s._nc_phase,
+                error: _s._nc_error,
+                submittedAt: _s._nc_submittedAt,
+                finishedAt: _s._nc_finishedAt,
+                bucketed: _s._nc_bucketed,
+                segmentsToApply: _s._nc_segmentsToApply,
+                segmentsApplied: _s._nc_segmentsApplied,
+                rowsTotal: _s._nc_rowsTotal,
+                rowsValid: _s._nc_rowsValid,
+                rowsRejected: _s._nc_rowsRejected,
+                segmentsExamined: _s._nc_segmentsExamined,
+                segmentsPatched: _s._nc_segmentsPatched,
+                rowsMutated: _s._nc_rowsMutated,
+                rowsMatchedAllVersions: _s._nc_rowsMatchedAllVersions,
+                rowsMatchedSpecific: _s._nc_rowsMatchedSpecific,
+                specificCidsUnmatched: _s._nc_specificCidsUnmatched,
+                rowsCorruptOffset: _s._nc_rowsCorruptOffset
+            )
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_job: String?
+                var _nc_state: String?
+                var _nc_phase: String?
+                var _nc_error: String?
+                var _nc_submittedAt: ATProtocolDate?
+                var _nc_finishedAt: ATProtocolDate?
+                var _nc_bucketed: Bool?
+                var _nc_segmentsToApply: Int?
+                var _nc_segmentsApplied: Int?
+                var _nc_rowsTotal: Int?
+                var _nc_rowsValid: Int?
+                var _nc_rowsRejected: Int?
+                var _nc_segmentsExamined: Int?
+                var _nc_segmentsPatched: Int?
+                var _nc_rowsMutated: Int?
+                var _nc_rowsMatchedAllVersions: Int?
+                var _nc_rowsMatchedSpecific: Int?
+                var _nc_specificCidsUnmatched: Int?
+                var _nc_rowsCorruptOffset: Int?
+                var _ncSeen: UInt32 = 0
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            try _d._skipUnknownValue(&_c)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _d._trySpecField("\"job\":", into: &_nc_job, cursor: &_c) {
+                            _ncSeen |= 1 << 0
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"state\":", into: &_nc_state, cursor: &_c) {
+                            _ncSeen |= 1 << 1
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"phase\":", String.self, name: "phase", into: &_nc_phase, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 2
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"error\":", String.self, name: "error", into: &_nc_error, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 3
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"submittedAt\":", ATProtocolDate.self, name: "submittedAt", into: &_nc_submittedAt, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 4
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"finishedAt\":", ATProtocolDate.self, name: "finishedAt", into: &_nc_finishedAt, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 5
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"bucketed\":", Bool.self, name: "bucketed", into: &_nc_bucketed, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 6
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"segmentsToApply\":", Int.self, name: "segmentsToApply", into: &_nc_segmentsToApply, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 7
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"segmentsApplied\":", Int.self, name: "segmentsApplied", into: &_nc_segmentsApplied, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 8
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"rowsTotal\":", Int.self, name: "rowsTotal", into: &_nc_rowsTotal, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 9
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"rowsValid\":", Int.self, name: "rowsValid", into: &_nc_rowsValid, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 10
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"rowsRejected\":", Int.self, name: "rowsRejected", into: &_nc_rowsRejected, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 11
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"segmentsExamined\":", Int.self, name: "segmentsExamined", into: &_nc_segmentsExamined, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 12
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"segmentsPatched\":", Int.self, name: "segmentsPatched", into: &_nc_segmentsPatched, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 13
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"rowsMutated\":", Int.self, name: "rowsMutated", into: &_nc_rowsMutated, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 14
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"rowsMatchedAllVersions\":", Int.self, name: "rowsMatchedAllVersions", into: &_nc_rowsMatchedAllVersions, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 15
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"rowsMatchedSpecific\":", Int.self, name: "rowsMatchedSpecific", into: &_nc_rowsMatchedSpecific, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 16
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"specificCidsUnmatched\":", Int.self, name: "specificCidsUnmatched", into: &_nc_specificCidsUnmatched, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 17
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"rowsCorruptOffset\":", Int.self, name: "rowsCorruptOffset", into: &_nc_rowsCorruptOffset, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 18
+                            if !_c.hasMore { break spec }
+                        }
+                    }
+                }
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .job:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            try _d._decodeField(into: &_nc_job)
+                        }
+                    case .state:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            try _d._decodeField(into: &_nc_state)
+                        }
+                    case .phase:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            _nc_phase = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(String.self, name: "phase", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .error:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            _nc_error = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(String.self, name: "error", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .submittedAt:
+                        if (_ncSeen & (1 << 4)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 4
+                            _nc_submittedAt = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(ATProtocolDate.self, name: "submittedAt", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .finishedAt:
+                        if (_ncSeen & (1 << 5)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 5
+                            _nc_finishedAt = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(ATProtocolDate.self, name: "finishedAt", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .bucketed:
+                        if (_ncSeen & (1 << 6)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 6
+                            _nc_bucketed = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Bool.self, name: "bucketed", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .segmentsToApply:
+                        if (_ncSeen & (1 << 7)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 7
+                            _nc_segmentsToApply = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "segmentsToApply", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .segmentsApplied:
+                        if (_ncSeen & (1 << 8)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 8
+                            _nc_segmentsApplied = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "segmentsApplied", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .rowsTotal:
+                        if (_ncSeen & (1 << 9)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 9
+                            _nc_rowsTotal = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "rowsTotal", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .rowsValid:
+                        if (_ncSeen & (1 << 10)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 10
+                            _nc_rowsValid = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "rowsValid", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .rowsRejected:
+                        if (_ncSeen & (1 << 11)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 11
+                            _nc_rowsRejected = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "rowsRejected", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .segmentsExamined:
+                        if (_ncSeen & (1 << 12)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 12
+                            _nc_segmentsExamined = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "segmentsExamined", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .segmentsPatched:
+                        if (_ncSeen & (1 << 13)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 13
+                            _nc_segmentsPatched = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "segmentsPatched", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .rowsMutated:
+                        if (_ncSeen & (1 << 14)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 14
+                            _nc_rowsMutated = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "rowsMutated", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .rowsMatchedAllVersions:
+                        if (_ncSeen & (1 << 15)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 15
+                            _nc_rowsMatchedAllVersions = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "rowsMatchedAllVersions", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .rowsMatchedSpecific:
+                        if (_ncSeen & (1 << 16)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 16
+                            _nc_rowsMatchedSpecific = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "rowsMatchedSpecific", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .specificCidsUnmatched:
+                        if (_ncSeen & (1 << 17)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 17
+                            _nc_specificCidsUnmatched = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "specificCidsUnmatched", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .rowsCorruptOffset:
+                        if (_ncSeen & (1 << 18)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 18
+                            _nc_rowsCorruptOffset = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "rowsCorruptOffset", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                if _slowPath((_ncSeen & 0x3) != 0x3) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (0x3 & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "job\0state",
+                        at: _d.codingPath
                     )
                 }
                 return Self(
-                    job: _nc_job,
-                    state: _nc_state,
+                    job: _nc_job.unsafelyUnwrapped,
+                    state: _nc_state.unsafelyUnwrapped,
                     phase: _nc_phase,
                     error: _nc_error,
                     submittedAt: _nc_submittedAt,
@@ -591,61 +908,62 @@ public struct NetworkBskyJetstreamGetImportStatus {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.job, value: self.job)
-                try d.encode(field: _NewCodableFields.state, value: self.state)
+                d._reserveCompactCapacity(536)
+                try d._encodePreformatted("\"job\":", value: self.job)
+                try d._encodePreformatted(",\"state\":", value: self.state)
                 if let value = self.phase {
-                    try d.encode(field: _NewCodableFields.phase, value: value)
+                    try d._encodePreformatted(",\"phase\":", value: value)
                 }
                 if let value = self.error {
-                    try d.encode(field: _NewCodableFields.error, value: value)
+                    try d._encodePreformatted(",\"error\":", value: value)
                 }
                 if let value = self.submittedAt {
-                    try d.encode(field: _NewCodableFields.submittedAt, value: value)
+                    try d._encodePreformatted(",\"submittedAt\":", value: value)
                 }
                 if let value = self.finishedAt {
-                    try d.encode(field: _NewCodableFields.finishedAt, value: value)
+                    try d._encodePreformatted(",\"finishedAt\":", value: value)
                 }
                 if let value = self.bucketed {
-                    try d.encode(field: _NewCodableFields.bucketed, value: value)
+                    try d._encodePreformatted(",\"bucketed\":", value: value)
                 }
                 if let value = self.segmentsToApply {
-                    try d.encode(field: _NewCodableFields.segmentsToApply, value: value)
+                    try d._encodePreformatted(",\"segmentsToApply\":", value: value)
                 }
                 if let value = self.segmentsApplied {
-                    try d.encode(field: _NewCodableFields.segmentsApplied, value: value)
+                    try d._encodePreformatted(",\"segmentsApplied\":", value: value)
                 }
                 if let value = self.rowsTotal {
-                    try d.encode(field: _NewCodableFields.rowsTotal, value: value)
+                    try d._encodePreformatted(",\"rowsTotal\":", value: value)
                 }
                 if let value = self.rowsValid {
-                    try d.encode(field: _NewCodableFields.rowsValid, value: value)
+                    try d._encodePreformatted(",\"rowsValid\":", value: value)
                 }
                 if let value = self.rowsRejected {
-                    try d.encode(field: _NewCodableFields.rowsRejected, value: value)
+                    try d._encodePreformatted(",\"rowsRejected\":", value: value)
                 }
                 if let value = self.segmentsExamined {
-                    try d.encode(field: _NewCodableFields.segmentsExamined, value: value)
+                    try d._encodePreformatted(",\"segmentsExamined\":", value: value)
                 }
                 if let value = self.segmentsPatched {
-                    try d.encode(field: _NewCodableFields.segmentsPatched, value: value)
+                    try d._encodePreformatted(",\"segmentsPatched\":", value: value)
                 }
                 if let value = self.rowsMutated {
-                    try d.encode(field: _NewCodableFields.rowsMutated, value: value)
+                    try d._encodePreformatted(",\"rowsMutated\":", value: value)
                 }
                 if let value = self.rowsMatchedAllVersions {
-                    try d.encode(field: _NewCodableFields.rowsMatchedAllVersions, value: value)
+                    try d._encodePreformatted(",\"rowsMatchedAllVersions\":", value: value)
                 }
                 if let value = self.rowsMatchedSpecific {
-                    try d.encode(field: _NewCodableFields.rowsMatchedSpecific, value: value)
+                    try d._encodePreformatted(",\"rowsMatchedSpecific\":", value: value)
                 }
                 if let value = self.specificCidsUnmatched {
-                    try d.encode(field: _NewCodableFields.specificCidsUnmatched, value: value)
+                    try d._encodePreformatted(",\"specificCidsUnmatched\":", value: value)
                 }
                 if let value = self.rowsCorruptOffset {
-                    try d.encode(field: _NewCodableFields.rowsCorruptOffset, value: value)
+                    try d._encodePreformatted(",\"rowsCorruptOffset\":", value: value)
                 }
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }

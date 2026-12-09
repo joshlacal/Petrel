@@ -78,52 +78,28 @@ public struct ComAtprotoTempCheckSignupQueue {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case activated
             case placeInQueue
             case estimatedTimeMs
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .activated: "activated"
-                case .placeInQueue: "placeInQueue"
-                case .estimatedTimeMs: "estimatedTimeMs"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "activated": .activated
-                case "placeInQueue": .placeInQueue
-                case "estimatedTimeMs": .estimatedTimeMs
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_activated: Bool?
                 var _nc_placeInQueue: Int?
                 var _nc_estimatedTimeMs: Int?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD,
+                    _ strict: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .activated:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -143,11 +119,141 @@ public struct ComAtprotoTempCheckSignupQueue {
                         break
                     }
                 }
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .activated: "activated"
+                case .placeInQueue: "placeInQueue"
+                case .estimatedTimeMs: "estimatedTimeMs"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
+                }
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    case 9:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6574_6176_6974_6361) | (_NewCodableMacroSupport.loadU64(_base, offset: 1) ^ 0x6465_7461_7669_7463)) == 0 { return Self.activated }
+                    case 12:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x516E_4965_6361_6C70) | (_NewCodableMacroSupport.loadU64(_base, offset: 4) ^ 0x6575_6575_516E_4965)) == 0 { return Self.placeInQueue }
+                    case 15:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6574_616D_6974_7365) | (_NewCodableMacroSupport.loadU64(_base, offset: 7) ^ 0x734D_656D_6954_6465)) == 0 { return Self.estimatedTimeMs }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 9:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "activated", count: 9) { return Self.activated }
+                    case 12:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "placeInQueue", count: 12) { return Self.placeInQueue }
+                    case 15:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "estimatedTimeMs", count: 15) { return Self.estimatedTimeMs }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            }
+            guard let _nc_activated = _s._nc_activated else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("activated", at: decoder.codingPath)
+            }
+            return Self(
+                activated: _nc_activated,
+                placeInQueue: _s._nc_placeInQueue,
+                estimatedTimeMs: _s._nc_estimatedTimeMs
+            )
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_activated: Bool?
+                var _nc_placeInQueue: Int?
+                var _nc_estimatedTimeMs: Int?
+                var _ncSeen: UInt32 = 0
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            try _d._skipUnknownValue(&_c)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _d._trySpecField("\"activated\":", into: &_nc_activated, cursor: &_c) {
+                            _ncSeen |= 1 << 0
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"placeInQueue\":", Int.self, name: "placeInQueue", into: &_nc_placeInQueue, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 1
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"estimatedTimeMs\":", Int.self, name: "estimatedTimeMs", into: &_nc_estimatedTimeMs, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 2
+                            if !_c.hasMore { break spec }
+                        }
+                    }
+                }
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .activated:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            try _d._decodeField(into: &_nc_activated)
+                        }
+                    case .placeInQueue:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            _nc_placeInQueue = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "placeInQueue", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .estimatedTimeMs:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            _nc_estimatedTimeMs = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "estimatedTimeMs", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
                 guard let _nc_activated else {
-                    throw CodingError.keyNotFound(
-                        "activated",
-                        at: structDecoder.codingPath
-                    )
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("activated", at: _d.codingPath)
                 }
                 return Self(
                     activated: _nc_activated,
@@ -163,15 +269,16 @@ public struct ComAtprotoTempCheckSignupQueue {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.activated, value: self.activated)
+                d._reserveCompactCapacity(88)
+                try d._encodePreformatted("\"activated\":", value: self.activated)
                 if let value = self.placeInQueue {
-                    try d.encode(field: _NewCodableFields.placeInQueue, value: value)
+                    try d._encodePreformatted(",\"placeInQueue\":", value: value)
                 }
                 if let value = self.estimatedTimeMs {
-                    try d.encode(field: _NewCodableFields.estimatedTimeMs, value: value)
+                    try d._encodePreformatted(",\"estimatedTimeMs\":", value: value)
                 }
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }

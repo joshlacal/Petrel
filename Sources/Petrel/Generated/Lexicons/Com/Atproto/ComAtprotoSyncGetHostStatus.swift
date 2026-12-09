@@ -110,7 +110,7 @@ public struct ComAtprotoSyncGetHostStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case hostname
             case seq
             case accountCount
@@ -118,70 +118,22 @@ public struct ComAtprotoSyncGetHostStatus {
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .hostname: "hostname"
-                case .seq: "seq"
-                case .accountCount: "accountCount"
-                case .status: "status"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                let cmp = UTF8SpanComparator(key)
-                switch key.count {
-                case 3:
-                    switch cmp {
-                    case "seq": return .seq
-                    default: return ._petrelUnknown
-                    }
-                case 5:
-                    switch cmp {
-                    case "$type": return ._petrelDollarType
-                    default: return ._petrelUnknown
-                    }
-                case 6:
-                    switch cmp {
-                    case "status": return .status
-                    default: return ._petrelUnknown
-                    }
-                case 8:
-                    switch cmp {
-                    case "hostname": return .hostname
-                    default: return ._petrelUnknown
-                    }
-                case 12:
-                    switch cmp {
-                    case "accountCount": return .accountCount
-                    default: return ._petrelUnknown
-                    }
-                default:
-                    return ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_hostname: String?
                 var _nc_seq: Int?
                 var _nc_accountCount: Int?
                 var _nc_status: ComAtprotoSyncDefs.HostStatus?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD,
+                    _ strict: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .hostname:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -205,11 +157,159 @@ public struct ComAtprotoSyncGetHostStatus {
                         break
                     }
                 }
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .hostname: "hostname"
+                case .seq: "seq"
+                case .accountCount: "accountCount"
+                case .status: "status"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
+                }
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.loadU24(_base) == 0x716573 { return Self.seq }
+                    case 5:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    case 6:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 6) == 0x7375_7461_7461_7473 { return Self.status }
+                    case 8:
+                        if _NewCodableMacroSupport.loadU64(_base) == 0x656D_616E_7473_6F68 { return Self.hostname }
+                    case 12:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x4374_6E75_6F63_6361) | (_NewCodableMacroSupport.loadU64(_base, offset: 4) ^ 0x746E_756F_4374_6E75)) == 0 { return Self.accountCount }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "seq", count: 3) { return Self.seq }
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 6:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "status", count: 6) { return Self.status }
+                    case 8:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "hostname", count: 8) { return Self.hostname }
+                    case 12:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "accountCount", count: 12) { return Self.accountCount }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            }
+            guard let _nc_hostname = _s._nc_hostname else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("hostname", at: decoder.codingPath)
+            }
+            return Self(
+                hostname: _nc_hostname,
+                seq: _s._nc_seq,
+                accountCount: _s._nc_accountCount,
+                status: _s._nc_status
+            )
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_hostname: String?
+                var _nc_seq: Int?
+                var _nc_accountCount: Int?
+                var _nc_status: ComAtprotoSyncDefs.HostStatus?
+                var _ncSeen: UInt32 = 0
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            try _d._skipUnknownValue(&_c)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _d._trySpecField("\"hostname\":", into: &_nc_hostname, cursor: &_c) {
+                            _ncSeen |= 1 << 0
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"seq\":", Int.self, name: "seq", into: &_nc_seq, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 1
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"accountCount\":", Int.self, name: "accountCount", into: &_nc_accountCount, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 2
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"status\":", ComAtprotoSyncDefs.HostStatus.self, name: "status", into: &_nc_status, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 3
+                            if !_c.hasMore { break spec }
+                        }
+                    }
+                }
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .hostname:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            try _d._decodeField(into: &_nc_hostname)
+                        }
+                    case .seq:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            _nc_seq = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "seq", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .accountCount:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            _nc_accountCount = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "accountCount", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .status:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            _nc_status = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(ComAtprotoSyncDefs.HostStatus.self, name: "status", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
                 guard let _nc_hostname else {
-                    throw CodingError.keyNotFound(
-                        "hostname",
-                        at: structDecoder.codingPath
-                    )
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField("hostname", at: _d.codingPath)
                 }
                 return Self(
                     hostname: _nc_hostname,
@@ -226,18 +326,19 @@ public struct ComAtprotoSyncGetHostStatus {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.hostname, value: self.hostname)
+                d._reserveCompactCapacity(97)
+                try d._encodePreformatted("\"hostname\":", value: self.hostname)
                 if let value = self.seq {
-                    try d.encode(field: _NewCodableFields.seq, value: value)
+                    try d._encodePreformatted(",\"seq\":", value: value)
                 }
                 if let value = self.accountCount {
-                    try d.encode(field: _NewCodableFields.accountCount, value: value)
+                    try d._encodePreformatted(",\"accountCount\":", value: value)
                 }
                 if let value = self.status {
-                    try d.encode(field: _NewCodableFields.status, value: value)
+                    try d._encodePreformatted(",\"status\":", value: value)
                 }
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }

@@ -102,7 +102,7 @@ public struct ToolsOzoneQueueUpdateQueue {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case queueId
             case name
             case enabled
@@ -113,75 +113,7 @@ public struct ToolsOzoneQueueUpdateQueue {
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .queueId: "queueId"
-                case .name: "name"
-                case .enabled: "enabled"
-                case .description: "description"
-                case .recommendedPolicies: "recommendedPolicies"
-                case .recommendedLabels: "recommendedLabels"
-                case .strictAccess: "strictAccess"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                let cmp = UTF8SpanComparator(key)
-                switch key.count {
-                case 4:
-                    switch cmp {
-                    case "name": return .name
-                    default: return ._petrelUnknown
-                    }
-                case 5:
-                    switch cmp {
-                    case "$type": return ._petrelDollarType
-                    default: return ._petrelUnknown
-                    }
-                case 7:
-                    switch cmp {
-                    case "queueId": return .queueId
-                    case "enabled": return .enabled
-                    default: return ._petrelUnknown
-                    }
-                case 11:
-                    switch cmp {
-                    case "description": return .description
-                    default: return ._petrelUnknown
-                    }
-                case 12:
-                    switch cmp {
-                    case "strictAccess": return .strictAccess
-                    default: return ._petrelUnknown
-                    }
-                case 17:
-                    switch cmp {
-                    case "recommendedLabels": return .recommendedLabels
-                    default: return ._petrelUnknown
-                    }
-                case 19:
-                    switch cmp {
-                    case "recommendedPolicies": return .recommendedPolicies
-                    default: return ._petrelUnknown
-                    }
-                default:
-                    return ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_queueId: Int?
                 var _nc_name: String?
                 var _nc_enabled: Bool?
@@ -190,10 +122,16 @@ public struct ToolsOzoneQueueUpdateQueue {
                 var _nc_recommendedLabels: [String]?
                 var _nc_strictAccess: Bool?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD,
+                    _ strict: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .queueId:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -229,22 +167,98 @@ public struct ToolsOzoneQueueUpdateQueue {
                         break
                     }
                 }
-                guard let _nc_queueId else {
-                    throw CodingError.keyNotFound(
-                        "queueId",
-                        at: structDecoder.codingPath
-                    )
-                }
-                return Self(
-                    queueId: _nc_queueId,
-                    name: _nc_name,
-                    enabled: _nc_enabled,
-                    description: _nc_description,
-                    recommendedPolicies: _nc_recommendedPolicies,
-                    recommendedLabels: _nc_recommendedLabels,
-                    strictAccess: _nc_strictAccess
-                )
             }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .queueId: "queueId"
+                case .name: "name"
+                case .enabled: "enabled"
+                case .description: "description"
+                case .recommendedPolicies: "recommendedPolicies"
+                case .recommendedLabels: "recommendedLabels"
+                case .strictAccess: "strictAccess"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
+                }
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 4:
+                        if _NewCodableMacroSupport.loadU32(_base) == 0x656D_616E { return Self.name }
+                    case 5:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    case 7:
+                        switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 7) {
+                        case 0x6449_6575_7565_7571: return Self.queueId
+                        case 0x6465_6C62_6261_6E65: return Self.enabled
+                        default: break
+                        }
+                    case 11:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x7470_6972_6373_6564) | (_NewCodableMacroSupport.loadU64(_base, offset: 3) ^ 0x6E6F_6974_7069_7263)) == 0 { return Self.description }
+                    case 12:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6341_7463_6972_7473) | (_NewCodableMacroSupport.loadU64(_base, offset: 4) ^ 0x7373_6563_6341_7463)) == 0 { return Self.strictAccess }
+                    case 17:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "recommendedLabels", count: 17) { return Self.recommendedLabels }
+                    case 19:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "recommendedPolicies", count: 19) { return Self.recommendedPolicies }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 4:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "name", count: 4) { return Self.name }
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 7:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "queueId", count: 7) { return Self.queueId }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "enabled", count: 7) { return Self.enabled }
+                    case 11:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "description", count: 11) { return Self.description }
+                    case 12:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "strictAccess", count: 12) { return Self.strictAccess }
+                    case 17:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "recommendedLabels", count: 17) { return Self.recommendedLabels }
+                    case 19:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "recommendedPolicies", count: 19) { return Self.recommendedPolicies }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            }
+            guard let _nc_queueId = _s._nc_queueId else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("queueId", at: decoder.codingPath)
+            }
+            return Self(
+                queueId: _nc_queueId,
+                name: _s._nc_name,
+                enabled: _s._nc_enabled,
+                description: _s._nc_description,
+                recommendedPolicies: _s._nc_recommendedPolicies,
+                recommendedLabels: _s._nc_recommendedLabels,
+                strictAccess: _s._nc_strictAccess
+            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -253,27 +267,28 @@ public struct ToolsOzoneQueueUpdateQueue {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.queueId, value: self.queueId)
+                d._reserveCompactCapacity(193)
+                try d._encodePreformatted("\"queueId\":", value: self.queueId)
                 if let value = self.name {
-                    try d.encode(field: _NewCodableFields.name, value: value)
+                    try d._encodePreformatted(",\"name\":", value: value)
                 }
                 if let value = self.enabled {
-                    try d.encode(field: _NewCodableFields.enabled, value: value)
+                    try d._encodePreformatted(",\"enabled\":", value: value)
                 }
                 if let value = self.description {
-                    try d.encode(field: _NewCodableFields.description, value: value)
+                    try d._encodePreformatted(",\"description\":", value: value)
                 }
                 if let value = self.recommendedPolicies {
-                    try d.encode(field: _NewCodableFields.recommendedPolicies, value: value)
+                    try d._encodePreformatted(",\"recommendedPolicies\":", value: value)
                 }
                 if let value = self.recommendedLabels {
-                    try d.encode(field: _NewCodableFields.recommendedLabels, value: value)
+                    try d._encodePreformatted(",\"recommendedLabels\":", value: value)
                 }
                 if let value = self.strictAccess {
-                    try d.encode(field: _NewCodableFields.strictAccess, value: value)
+                    try d._encodePreformatted(",\"strictAccess\":", value: value)
                 }
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }
@@ -364,10 +379,35 @@ public struct ToolsOzoneQueueUpdateQueue {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case queue
             case _petrelDollarType
             case _petrelUnknown
+
+            struct _ColdState {
+                var _nc_queue: ToolsOzoneQueueDefs.QueueView?
+                var _ncSeen: UInt32 = 0
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD
+                ) throws(CodingError.Decoding) {
+                    switch _field {
+                    case .queue:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_queue = try valueDecoder.decode(ToolsOzoneQueueDefs.QueueView.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+            }
 
             @_transparent
             var staticString: StaticString {
@@ -380,48 +420,48 @@ public struct ToolsOzoneQueueUpdateQueue {
                 }
             }
 
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                switch UTF8SpanComparator(key) {
-                case "queue": .queue
-                case "$type": ._petrelDollarType
-                default: ._petrelUnknown
-                }
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 5:
+                        switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) {
+                        case 0x6575_6575_7565_7571: return Self.queue
+                        case 0x6570_7974_7079_7424: return Self._petrelDollarType
+                        default: break
+                        }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "queue", count: 5) { return Self.queue }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
         public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_queue: ToolsOzoneQueueDefs.QueueView?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .queue:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_queue = try valueDecoder.decode(ToolsOzoneQueueDefs.QueueView.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_queue else {
-                    throw CodingError.keyNotFound(
-                        "queue",
-                        at: structDecoder.codingPath
-                    )
-                }
-                return Self(
-                    queue: _nc_queue
-                )
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder)
             }
+            guard let _nc_queue = _s._nc_queue else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("queue", at: decoder.codingPath)
+            }
+            return Self(
+                queue: _nc_queue
+            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -430,9 +470,10 @@ public struct ToolsOzoneQueueUpdateQueue {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.queue, value: self.queue)
+                d._reserveCompactCapacity(25)
+                try d._encodePreformatted("\"queue\":", value: self.queue)
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }

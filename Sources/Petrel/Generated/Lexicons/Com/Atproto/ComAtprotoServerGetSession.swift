@@ -136,7 +136,7 @@ public struct ComAtprotoServerGetSession {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case handle
             case did
             case didDoc
@@ -148,69 +148,7 @@ public struct ComAtprotoServerGetSession {
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .handle: "handle"
-                case .did: "did"
-                case .didDoc: "didDoc"
-                case .email: "email"
-                case .emailConfirmed: "emailConfirmed"
-                case .emailAuthFactor: "emailAuthFactor"
-                case .active: "active"
-                case .status: "status"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                let cmp = UTF8SpanComparator(key)
-                switch key.count {
-                case 3:
-                    switch cmp {
-                    case "did": return .did
-                    default: return ._petrelUnknown
-                    }
-                case 5:
-                    switch cmp {
-                    case "email": return .email
-                    case "$type": return ._petrelDollarType
-                    default: return ._petrelUnknown
-                    }
-                case 6:
-                    switch cmp {
-                    case "handle": return .handle
-                    case "didDoc": return .didDoc
-                    case "active": return .active
-                    case "status": return .status
-                    default: return ._petrelUnknown
-                    }
-                case 14:
-                    switch cmp {
-                    case "emailConfirmed": return .emailConfirmed
-                    default: return ._petrelUnknown
-                    }
-                case 15:
-                    switch cmp {
-                    case "emailAuthFactor": return .emailAuthFactor
-                    default: return ._petrelUnknown
-                    }
-                default:
-                    return ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_handle: Handle?
                 var _nc_did: DID?
                 var _nc_didDoc: DIDDocument?
@@ -220,10 +158,16 @@ public struct ComAtprotoServerGetSession {
                 var _nc_active: Bool?
                 var _nc_status: String?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD,
+                    _ strict: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .handle:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -263,21 +207,246 @@ public struct ComAtprotoServerGetSession {
                         break
                     }
                 }
-                guard let _nc_handle else {
-                    throw CodingError.keyNotFound(
-                        "handle",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .handle: "handle"
+                case .did: "did"
+                case .didDoc: "didDoc"
+                case .email: "email"
+                case .emailConfirmed: "emailConfirmed"
+                case .emailAuthFactor: "emailAuthFactor"
+                case .active: "active"
+                case .status: "status"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
-                guard let _nc_did else {
-                    throw CodingError.keyNotFound(
-                        "did",
-                        at: structDecoder.codingPath
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.loadU24(_base) == 0x646964 { return Self.did }
+                    case 5:
+                        switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) {
+                        case 0x6C69_616D_6961_6D65: return Self.email
+                        case 0x6570_7974_7079_7424: return Self._petrelDollarType
+                        default: break
+                        }
+                    case 6:
+                        switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 6) {
+                        case 0x656C_646E_646E_6168: return Self.handle
+                        case 0x636F_4464_4464_6964: return Self.didDoc
+                        case 0x6576_6974_6974_6361: return Self.active
+                        case 0x7375_7461_7461_7473: return Self.status
+                        default: break
+                        }
+                    case 14:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6E6F_436C_6961_6D65) | (_NewCodableMacroSupport.loadU64(_base, offset: 6) ^ 0x6465_6D72_6966_6E6F)) == 0 { return Self.emailConfirmed }
+                    case 15:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x7475_416C_6961_6D65) | (_NewCodableMacroSupport.loadU64(_base, offset: 7) ^ 0x726F_7463_6146_6874)) == 0 { return Self.emailAuthFactor }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "did", count: 3) { return Self.did }
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "email", count: 5) { return Self.email }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 6:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "handle", count: 6) { return Self.handle }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "didDoc", count: 6) { return Self.didDoc }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "active", count: 6) { return Self.active }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "status", count: 6) { return Self.status }
+                    case 14:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "emailConfirmed", count: 14) { return Self.emailConfirmed }
+                    case 15:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "emailAuthFactor", count: 15) { return Self.emailAuthFactor }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            }
+            guard let _nc_handle = _s._nc_handle else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("handle", at: decoder.codingPath)
+            }
+            guard let _nc_did = _s._nc_did else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("did", at: decoder.codingPath)
+            }
+            return Self(
+                handle: _nc_handle,
+                did: _nc_did,
+                didDoc: _s._nc_didDoc,
+                email: _s._nc_email,
+                emailConfirmed: _s._nc_emailConfirmed,
+                emailAuthFactor: _s._nc_emailAuthFactor,
+                active: _s._nc_active,
+                status: _s._nc_status
+            )
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_handle: Handle?
+                var _nc_did: DID?
+                var _nc_didDoc: DIDDocument?
+                var _nc_email: String?
+                var _nc_emailConfirmed: Bool?
+                var _nc_emailAuthFactor: Bool?
+                var _nc_active: Bool?
+                var _nc_status: String?
+                var _ncSeen: UInt32 = 0
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            try _d._skipUnknownValue(&_c)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"handle\":", cursor: _c) {
+                            _ncSeen |= 1 << 0
+                            _nc_handle = try _d.decode(Handle.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if _d._tryMatchSpecKey("\"did\":", cursor: _c) {
+                            _ncSeen |= 1 << 1
+                            _nc_did = try _d.decode(DID.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"didDoc\":", DIDDocument.self, name: "didDoc", into: &_nc_didDoc, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 2
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"email\":", String.self, name: "email", into: &_nc_email, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 3
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"emailConfirmed\":", Bool.self, name: "emailConfirmed", into: &_nc_emailConfirmed, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 4
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"emailAuthFactor\":", Bool.self, name: "emailAuthFactor", into: &_nc_emailAuthFactor, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 5
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"active\":", Bool.self, name: "active", into: &_nc_active, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 6
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"status\":", String.self, name: "status", into: &_nc_status, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
+                            _ncSeen |= 1 << 7
+                            if !_c.hasMore { break spec }
+                        }
+                    }
+                }
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .handle:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_handle = try _d.decode(Handle.self)
+                        }
+                    case .did:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            _nc_did = try _d.decode(DID.self)
+                        }
+                    case .didDoc:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            _nc_didDoc = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(DIDDocument.self, name: "didDoc", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .email:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            _nc_email = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(String.self, name: "email", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .emailConfirmed:
+                        if (_ncSeen & (1 << 4)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 4
+                            _nc_emailConfirmed = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Bool.self, name: "emailConfirmed", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .emailAuthFactor:
+                        if (_ncSeen & (1 << 5)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 5
+                            _nc_emailAuthFactor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Bool.self, name: "emailAuthFactor", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .active:
+                        if (_ncSeen & (1 << 6)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 6
+                            _nc_active = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Bool.self, name: "active", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .status:
+                        if (_ncSeen & (1 << 7)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 7
+                            _nc_status = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(String.self, name: "status", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                if _slowPath((_ncSeen & 0x3) != 0x3) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (0x3 & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "handle\0did",
+                        at: _d.codingPath
                     )
                 }
                 return Self(
-                    handle: _nc_handle,
-                    did: _nc_did,
+                    handle: _nc_handle.unsafelyUnwrapped,
+                    did: _nc_did.unsafelyUnwrapped,
                     didDoc: _nc_didDoc,
                     email: _nc_email,
                     emailConfirmed: _nc_emailConfirmed,
@@ -294,28 +463,29 @@ public struct ComAtprotoServerGetSession {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.handle, value: self.handle)
-                try d.encode(field: _NewCodableFields.did, value: self.did)
+                d._reserveCompactCapacity(193)
+                try d._encodePreformatted("\"handle\":", value: self.handle)
+                try d._encodePreformatted(",\"did\":", value: self.did)
                 if let value = self.didDoc {
-                    try d.encode(field: _NewCodableFields.didDoc, value: value)
+                    try d._encodePreformatted(",\"didDoc\":", value: value)
                 }
                 if let value = self.email {
-                    try d.encode(field: _NewCodableFields.email, value: value)
+                    try d._encodePreformatted(",\"email\":", value: value)
                 }
                 if let value = self.emailConfirmed {
-                    try d.encode(field: _NewCodableFields.emailConfirmed, value: value)
+                    try d._encodePreformatted(",\"emailConfirmed\":", value: value)
                 }
                 if let value = self.emailAuthFactor {
-                    try d.encode(field: _NewCodableFields.emailAuthFactor, value: value)
+                    try d._encodePreformatted(",\"emailAuthFactor\":", value: value)
                 }
                 if let value = self.active {
-                    try d.encode(field: _NewCodableFields.active, value: value)
+                    try d._encodePreformatted(",\"active\":", value: value)
                 }
                 if let value = self.status {
-                    try d.encode(field: _NewCodableFields.status, value: value)
+                    try d._encodePreformatted(",\"status\":", value: value)
                 }
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }

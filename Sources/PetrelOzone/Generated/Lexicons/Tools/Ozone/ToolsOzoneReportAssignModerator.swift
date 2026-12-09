@@ -78,7 +78,7 @@ public struct ToolsOzoneReportAssignModerator {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case reportId
             case queueId
             case did
@@ -86,70 +86,22 @@ public struct ToolsOzoneReportAssignModerator {
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .reportId: "reportId"
-                case .queueId: "queueId"
-                case .did: "did"
-                case .isPermanent: "isPermanent"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                let cmp = UTF8SpanComparator(key)
-                switch key.count {
-                case 3:
-                    switch cmp {
-                    case "did": return .did
-                    default: return ._petrelUnknown
-                    }
-                case 5:
-                    switch cmp {
-                    case "$type": return ._petrelDollarType
-                    default: return ._petrelUnknown
-                    }
-                case 7:
-                    switch cmp {
-                    case "queueId": return .queueId
-                    default: return ._petrelUnknown
-                    }
-                case 8:
-                    switch cmp {
-                    case "reportId": return .reportId
-                    default: return ._petrelUnknown
-                    }
-                case 11:
-                    switch cmp {
-                    case "isPermanent": return .isPermanent
-                    default: return ._petrelUnknown
-                    }
-                default:
-                    return ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_reportId: Int?
                 var _nc_queueId: Int?
                 var _nc_did: DID?
                 var _nc_isPermanent: Bool?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD,
+                    _ strict: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .reportId:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -173,19 +125,79 @@ public struct ToolsOzoneReportAssignModerator {
                         break
                     }
                 }
-                guard let _nc_reportId else {
-                    throw CodingError.keyNotFound(
-                        "reportId",
-                        at: structDecoder.codingPath
-                    )
-                }
-                return Self(
-                    reportId: _nc_reportId,
-                    queueId: _nc_queueId,
-                    did: _nc_did,
-                    isPermanent: _nc_isPermanent
-                )
             }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .reportId: "reportId"
+                case .queueId: "queueId"
+                case .did: "did"
+                case .isPermanent: "isPermanent"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
+                }
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.loadU24(_base) == 0x646964 { return Self.did }
+                    case 5:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    case 7:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 7) == 0x6449_6575_7565_7571 { return Self.queueId }
+                    case 8:
+                        if _NewCodableMacroSupport.loadU64(_base) == 0x6449_7472_6F70_6572 { return Self.reportId }
+                    case 11:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6E61_6D72_6550_7369) | (_NewCodableMacroSupport.loadU64(_base, offset: 3) ^ 0x746E_656E_616D_7265)) == 0 { return Self.isPermanent }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 3:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "did", count: 3) { return Self.did }
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 7:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "queueId", count: 7) { return Self.queueId }
+                    case 8:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "reportId", count: 8) { return Self.reportId }
+                    case 11:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "isPermanent", count: 11) { return Self.isPermanent }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            }
+            guard let _nc_reportId = _s._nc_reportId else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("reportId", at: decoder.codingPath)
+            }
+            return Self(
+                reportId: _nc_reportId,
+                queueId: _s._nc_queueId,
+                did: _s._nc_did,
+                isPermanent: _s._nc_isPermanent
+            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -194,18 +206,19 @@ public struct ToolsOzoneReportAssignModerator {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.reportId, value: self.reportId)
+                d._reserveCompactCapacity(97)
+                try d._encodePreformatted("\"reportId\":", value: self.reportId)
                 if let value = self.queueId {
-                    try d.encode(field: _NewCodableFields.queueId, value: value)
+                    try d._encodePreformatted(",\"queueId\":", value: value)
                 }
                 if let value = self.did {
-                    try d.encode(field: _NewCodableFields.did, value: value)
+                    try d._encodePreformatted(",\"did\":", value: value)
                 }
                 if let value = self.isPermanent {
-                    try d.encode(field: _NewCodableFields.isPermanent, value: value)
+                    try d._encodePreformatted(",\"isPermanent\":", value: value)
                 }
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }

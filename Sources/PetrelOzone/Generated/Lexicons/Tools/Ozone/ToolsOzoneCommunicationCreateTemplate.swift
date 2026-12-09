@@ -82,7 +82,7 @@ public struct ToolsOzoneCommunicationCreateTemplate {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case name
             case contentMarkdown
             case subject
@@ -91,73 +91,23 @@ public struct ToolsOzoneCommunicationCreateTemplate {
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .name: "name"
-                case .contentMarkdown: "contentMarkdown"
-                case .subject: "subject"
-                case .lang: "lang"
-                case .createdBy: "createdBy"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                let cmp = UTF8SpanComparator(key)
-                switch key.count {
-                case 4:
-                    switch cmp {
-                    case "name": return .name
-                    case "lang": return .lang
-                    default: return ._petrelUnknown
-                    }
-                case 5:
-                    switch cmp {
-                    case "$type": return ._petrelDollarType
-                    default: return ._petrelUnknown
-                    }
-                case 7:
-                    switch cmp {
-                    case "subject": return .subject
-                    default: return ._petrelUnknown
-                    }
-                case 9:
-                    switch cmp {
-                    case "createdBy": return .createdBy
-                    default: return ._petrelUnknown
-                    }
-                case 15:
-                    switch cmp {
-                    case "contentMarkdown": return .contentMarkdown
-                    default: return ._petrelUnknown
-                    }
-                default:
-                    return ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_name: String?
                 var _nc_contentMarkdown: String?
                 var _nc_subject: String?
                 var _nc_lang: LanguageCodeContainer?
                 var _nc_createdBy: DID?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD,
+                    _ strict: Bool
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .name:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -185,32 +135,92 @@ public struct ToolsOzoneCommunicationCreateTemplate {
                         break
                     }
                 }
-                guard let _nc_name else {
-                    throw CodingError.keyNotFound(
-                        "name",
-                        at: structDecoder.codingPath
-                    )
-                }
-                guard let _nc_contentMarkdown else {
-                    throw CodingError.keyNotFound(
-                        "contentMarkdown",
-                        at: structDecoder.codingPath
-                    )
-                }
-                guard let _nc_subject else {
-                    throw CodingError.keyNotFound(
-                        "subject",
-                        at: structDecoder.codingPath
-                    )
-                }
-                return Self(
-                    name: _nc_name,
-                    contentMarkdown: _nc_contentMarkdown,
-                    subject: _nc_subject,
-                    lang: _nc_lang,
-                    createdBy: _nc_createdBy
-                )
             }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .name: "name"
+                case .contentMarkdown: "contentMarkdown"
+                case .subject: "subject"
+                case .lang: "lang"
+                case .createdBy: "createdBy"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
+                }
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 4:
+                        switch _NewCodableMacroSupport.loadU32(_base) {
+                        case 0x656D_616E: return Self.name
+                        case 0x676E_616C: return Self.lang
+                        default: break
+                        }
+                    case 5:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    case 7:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 7) == 0x7463_656A_6A62_7573 { return Self.subject }
+                    case 9:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x4264_6574_6165_7263) | (_NewCodableMacroSupport.loadU64(_base, offset: 1) ^ 0x7942_6465_7461_6572)) == 0 { return Self.createdBy }
+                    case 15:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x4D74_6E65_746E_6F63) | (_NewCodableMacroSupport.loadU64(_base, offset: 7) ^ 0x6E77_6F64_6B72_614D)) == 0 { return Self.contentMarkdown }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 4:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "name", count: 4) { return Self.name }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "lang", count: 4) { return Self.lang }
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 7:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "subject", count: 7) { return Self.subject }
+                    case 9:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "createdBy", count: 9) { return Self.createdBy }
+                    case 15:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "contentMarkdown", count: 15) { return Self.contentMarkdown }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder, strict)
+            }
+            guard let _nc_name = _s._nc_name else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("name", at: decoder.codingPath)
+            }
+            guard let _nc_contentMarkdown = _s._nc_contentMarkdown else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("contentMarkdown", at: decoder.codingPath)
+            }
+            guard let _nc_subject = _s._nc_subject else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("subject", at: decoder.codingPath)
+            }
+            return Self(
+                name: _nc_name,
+                contentMarkdown: _nc_contentMarkdown,
+                subject: _nc_subject,
+                lang: _s._nc_lang,
+                createdBy: _s._nc_createdBy
+            )
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -219,17 +229,18 @@ public struct ToolsOzoneCommunicationCreateTemplate {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.name, value: self.name)
-                try d.encode(field: _NewCodableFields.contentMarkdown, value: self.contentMarkdown)
-                try d.encode(field: _NewCodableFields.subject, value: self.subject)
+                d._reserveCompactCapacity(123)
+                try d._encodePreformatted("\"name\":", value: self.name)
+                try d._encodePreformatted(",\"contentMarkdown\":", value: self.contentMarkdown)
+                try d._encodePreformatted(",\"subject\":", value: self.subject)
                 if let value = self.lang {
-                    try d.encode(field: _NewCodableFields.lang, value: value)
+                    try d._encodePreformatted(",\"lang\":", value: value)
                 }
                 if let value = self.createdBy {
-                    try d.encode(field: _NewCodableFields.createdBy, value: value)
+                    try d._encodePreformatted(",\"createdBy\":", value: value)
                 }
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }

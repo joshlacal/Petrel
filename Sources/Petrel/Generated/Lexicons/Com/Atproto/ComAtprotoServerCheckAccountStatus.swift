@@ -92,7 +92,7 @@ public struct ComAtprotoServerCheckAccountStatus {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        enum _NewCodableFields: JSONOptimizedCodingField, Equatable {
+        enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case activated
             case validDid
             case repoCommit
@@ -105,82 +105,7 @@ public struct ComAtprotoServerCheckAccountStatus {
             case _petrelDollarType
             case _petrelUnknown
 
-            @_transparent
-            var staticString: StaticString {
-                switch self {
-                case .activated: "activated"
-                case .validDid: "validDid"
-                case .repoCommit: "repoCommit"
-                case .repoRev: "repoRev"
-                case .repoBlocks: "repoBlocks"
-                case .indexedRecords: "indexedRecords"
-                case .privateStateValues: "privateStateValues"
-                case .expectedBlobs: "expectedBlobs"
-                case .importedBlobs: "importedBlobs"
-                case ._petrelDollarType: "$type"
-                // Decode-only classification: decode reads raw keys, and generated encoders never
-                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
-                case ._petrelUnknown: "$petrelUnknownField"
-                }
-            }
-
-            static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-                let cmp = UTF8SpanComparator(key)
-                switch key.count {
-                case 5:
-                    switch cmp {
-                    case "$type": return ._petrelDollarType
-                    default: return ._petrelUnknown
-                    }
-                case 7:
-                    switch cmp {
-                    case "repoRev": return .repoRev
-                    default: return ._petrelUnknown
-                    }
-                case 8:
-                    switch cmp {
-                    case "validDid": return .validDid
-                    default: return ._petrelUnknown
-                    }
-                case 9:
-                    switch cmp {
-                    case "activated": return .activated
-                    default: return ._petrelUnknown
-                    }
-                case 10:
-                    switch cmp {
-                    case "repoCommit": return .repoCommit
-                    case "repoBlocks": return .repoBlocks
-                    default: return ._petrelUnknown
-                    }
-                case 13:
-                    switch cmp {
-                    case "expectedBlobs": return .expectedBlobs
-                    case "importedBlobs": return .importedBlobs
-                    default: return ._petrelUnknown
-                    }
-                case 14:
-                    switch cmp {
-                    case "indexedRecords": return .indexedRecords
-                    default: return ._petrelUnknown
-                    }
-                case 18:
-                    switch cmp {
-                    case "privateStateValues": return .privateStateValues
-                    default: return ._petrelUnknown
-                    }
-                default:
-                    return ._petrelUnknown
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            struct _ColdState {
                 var _nc_activated: Bool?
                 var _nc_validDid: Bool?
                 var _nc_repoCommit: CIDString?
@@ -191,10 +116,15 @@ public struct ComAtprotoServerCheckAccountStatus {
                 var _nc_expectedBlobs: Int?
                 var _nc_importedBlobs: Int?
                 var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
+
+                init() {}
+
+                @inline(never)
+                @_optimize(size)
+                mutating func _decodeColdValue<VD: JSONDecoderProtocol & ~Escapable>(
+                    _ _field: _NewCodableFields,
+                    _ valueDecoder: inout VD
+                ) throws(CodingError.Decoding) {
                     switch _field {
                     case .activated:
                         if (_ncSeen & (1 << 0)) != 0 { return }
@@ -238,70 +168,310 @@ public struct ComAtprotoServerCheckAccountStatus {
                         break
                     }
                 }
-                guard let _nc_activated else {
-                    throw CodingError.keyNotFound(
-                        "activated",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @_transparent
+            var staticString: StaticString {
+                switch self {
+                case .activated: "activated"
+                case .validDid: "validDid"
+                case .repoCommit: "repoCommit"
+                case .repoRev: "repoRev"
+                case .repoBlocks: "repoBlocks"
+                case .indexedRecords: "indexedRecords"
+                case .privateStateValues: "privateStateValues"
+                case .expectedBlobs: "expectedBlobs"
+                case .importedBlobs: "importedBlobs"
+                case ._petrelDollarType: "$type"
+                // Decode-only classification: decode reads raw keys, and generated encoders never
+                // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
+                case ._petrelUnknown: "$petrelUnknownField"
                 }
-                guard let _nc_validDid else {
-                    throw CodingError.keyNotFound(
-                        "validDid",
-                        at: structDecoder.codingPath
-                    )
+            }
+
+            @inline(never)
+            static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    case 7:
+                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 7) == 0x7665_526F_6F70_6572 { return Self.repoRev }
+                    case 8:
+                        if _NewCodableMacroSupport.loadU64(_base) == 0x6469_4464_696C_6176 { return Self.validDid }
+                    case 9:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6574_6176_6974_6361) | (_NewCodableMacroSupport.loadU64(_base, offset: 1) ^ 0x6465_7461_7669_7463)) == 0 { return Self.activated }
+                    case 10:
+                        switch _NewCodableMacroSupport.loadU64(_base) {
+                        case 0x6D6D_6F43_6F70_6572:
+                            if _NewCodableMacroSupport.loadU64(_base, offset: 2) == 0x7469_6D6D_6F43_6F70 { return Self.repoCommit }
+                        case 0x636F_6C42_6F70_6572:
+                            if _NewCodableMacroSupport.loadU64(_base, offset: 2) == 0x736B_636F_6C42_6F70 { return Self.repoBlocks }
+                        default: break
+                        }
+                    case 13:
+                        switch _NewCodableMacroSupport.loadU64(_base) {
+                        case 0x6465_7463_6570_7865:
+                            if _NewCodableMacroSupport.loadU64(_base, offset: 5) == 0x7362_6F6C_4264_6574 { return Self.expectedBlobs }
+                        case 0x6465_7472_6F70_6D69:
+                            if _NewCodableMacroSupport.loadU64(_base, offset: 5) == 0x7362_6F6C_4264_6574 { return Self.importedBlobs }
+                        default: break
+                        }
+                    case 14:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x5264_6578_6564_6E69) | (_NewCodableMacroSupport.loadU64(_base, offset: 6) ^ 0x7364_726F_6365_5264)) == 0 { return Self.indexedRecords }
+                    case 18:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "privateStateValues", count: 18) { return Self.privateStateValues }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #else
+                    switch _count {
+                    case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 7:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "repoRev", count: 7) { return Self.repoRev }
+                    case 8:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "validDid", count: 8) { return Self.validDid }
+                    case 9:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "activated", count: 9) { return Self.activated }
+                    case 10:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "repoCommit", count: 10) { return Self.repoCommit }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "repoBlocks", count: 10) { return Self.repoBlocks }
+                    case 13:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "expectedBlobs", count: 13) { return Self.expectedBlobs }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "importedBlobs", count: 13) { return Self.importedBlobs }
+                    case 14:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "indexedRecords", count: 14) { return Self.indexedRecords }
+                    case 18:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "privateStateValues", count: 18) { return Self.privateStateValues }
+                    default: break
+                    }
+                    return _petrelUnknown
+                #endif
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            var _s = _NewCodableFields._ColdState()
+            try decoder._decodeStructCold(into: &_s, fieldType: _NewCodableFields.self) { _s, _field, valueDecoder throws(CodingError.Decoding) in
+                try _s._decodeColdValue(_field, &valueDecoder)
+            }
+            guard let _nc_activated = _s._nc_activated else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("activated", at: decoder.codingPath)
+            }
+            guard let _nc_validDid = _s._nc_validDid else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("validDid", at: decoder.codingPath)
+            }
+            guard let _nc_repoCommit = _s._nc_repoCommit else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("repoCommit", at: decoder.codingPath)
+            }
+            guard let _nc_repoRev = _s._nc_repoRev else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("repoRev", at: decoder.codingPath)
+            }
+            guard let _nc_repoBlocks = _s._nc_repoBlocks else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("repoBlocks", at: decoder.codingPath)
+            }
+            guard let _nc_indexedRecords = _s._nc_indexedRecords else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("indexedRecords", at: decoder.codingPath)
+            }
+            guard let _nc_privateStateValues = _s._nc_privateStateValues else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("privateStateValues", at: decoder.codingPath)
+            }
+            guard let _nc_expectedBlobs = _s._nc_expectedBlobs else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("expectedBlobs", at: decoder.codingPath)
+            }
+            guard let _nc_importedBlobs = _s._nc_importedBlobs else {
+                try _LexiconNewCodableHelpers.throwMissingRequiredField("importedBlobs", at: decoder.codingPath)
+            }
+            return Self(
+                activated: _nc_activated,
+                validDid: _nc_validDid,
+                repoCommit: _nc_repoCommit,
+                repoRev: _nc_repoRev,
+                repoBlocks: _nc_repoBlocks,
+                indexedRecords: _nc_indexedRecords,
+                privateStateValues: _nc_privateStateValues,
+                expectedBlobs: _nc_expectedBlobs,
+                importedBlobs: _nc_importedBlobs
+            )
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
+            hidingTypeTag: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_activated: Bool?
+                var _nc_validDid: Bool?
+                var _nc_repoCommit: CIDString?
+                var _nc_repoRev: String?
+                var _nc_repoBlocks: Int?
+                var _nc_indexedRecords: Int?
+                var _nc_privateStateValues: Int?
+                var _nc_expectedBlobs: Int?
+                var _nc_importedBlobs: Int?
+                var _ncSeen: UInt32 = 0
+                if _c.hasMore {
+                    spec: do {
+                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
+                            try _d._skipUnknownValue(&_c)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _d._trySpecField("\"activated\":", into: &_nc_activated, cursor: &_c) {
+                            _ncSeen |= 1 << 0
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"validDid\":", into: &_nc_validDid, cursor: &_c) {
+                            _ncSeen |= 1 << 1
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if _d._tryMatchSpecKey("\"repoCommit\":", cursor: _c) {
+                            _ncSeen |= 1 << 2
+                            _nc_repoCommit = try _d.decode(CIDString.self)
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"repoRev\":", into: &_nc_repoRev, cursor: &_c) {
+                            _ncSeen |= 1 << 3
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"repoBlocks\":", into: &_nc_repoBlocks, cursor: &_c) {
+                            _ncSeen |= 1 << 4
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"indexedRecords\":", into: &_nc_indexedRecords, cursor: &_c) {
+                            _ncSeen |= 1 << 5
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"privateStateValues\":", into: &_nc_privateStateValues, cursor: &_c) {
+                            _ncSeen |= 1 << 6
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"expectedBlobs\":", into: &_nc_expectedBlobs, cursor: &_c) {
+                            _ncSeen |= 1 << 7
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        if try _d._trySpecField("\"importedBlobs\":", into: &_nc_importedBlobs, cursor: &_c) {
+                            _ncSeen |= 1 << 8
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                    }
                 }
-                guard let _nc_repoCommit else {
-                    throw CodingError.keyNotFound(
-                        "repoCommit",
-                        at: structDecoder.codingPath
-                    )
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .activated:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            try _d._decodeField(into: &_nc_activated)
+                        }
+                    case .validDid:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            try _d._decodeField(into: &_nc_validDid)
+                        }
+                    case .repoCommit:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            _nc_repoCommit = try _d.decode(CIDString.self)
+                        }
+                    case .repoRev:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            try _d._decodeField(into: &_nc_repoRev)
+                        }
+                    case .repoBlocks:
+                        if (_ncSeen & (1 << 4)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 4
+                            try _d._decodeField(into: &_nc_repoBlocks)
+                        }
+                    case .indexedRecords:
+                        if (_ncSeen & (1 << 5)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 5
+                            try _d._decodeField(into: &_nc_indexedRecords)
+                        }
+                    case .privateStateValues:
+                        if (_ncSeen & (1 << 6)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 6
+                            try _d._decodeField(into: &_nc_privateStateValues)
+                        }
+                    case .expectedBlobs:
+                        if (_ncSeen & (1 << 7)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 7
+                            try _d._decodeField(into: &_nc_expectedBlobs)
+                        }
+                    case .importedBlobs:
+                        if (_ncSeen & (1 << 8)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 8
+                            try _d._decodeField(into: &_nc_importedBlobs)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
                 }
-                guard let _nc_repoRev else {
-                    throw CodingError.keyNotFound(
-                        "repoRev",
-                        at: structDecoder.codingPath
-                    )
-                }
-                guard let _nc_repoBlocks else {
-                    throw CodingError.keyNotFound(
-                        "repoBlocks",
-                        at: structDecoder.codingPath
-                    )
-                }
-                guard let _nc_indexedRecords else {
-                    throw CodingError.keyNotFound(
-                        "indexedRecords",
-                        at: structDecoder.codingPath
-                    )
-                }
-                guard let _nc_privateStateValues else {
-                    throw CodingError.keyNotFound(
-                        "privateStateValues",
-                        at: structDecoder.codingPath
-                    )
-                }
-                guard let _nc_expectedBlobs else {
-                    throw CodingError.keyNotFound(
-                        "expectedBlobs",
-                        at: structDecoder.codingPath
-                    )
-                }
-                guard let _nc_importedBlobs else {
-                    throw CodingError.keyNotFound(
-                        "importedBlobs",
-                        at: structDecoder.codingPath
+                if _slowPath((_ncSeen & 0x1FF) != 0x1FF) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (0x1FF & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "activated\0validDid\0repoCommit\0repoRev\0repoBlocks\0indexedRecords\0privateStateValues\0expectedBlobs\0importedBlobs",
+                        at: _d.codingPath
                     )
                 }
                 return Self(
-                    activated: _nc_activated,
-                    validDid: _nc_validDid,
-                    repoCommit: _nc_repoCommit,
-                    repoRev: _nc_repoRev,
-                    repoBlocks: _nc_repoBlocks,
-                    indexedRecords: _nc_indexedRecords,
-                    privateStateValues: _nc_privateStateValues,
-                    expectedBlobs: _nc_expectedBlobs,
-                    importedBlobs: _nc_importedBlobs
+                    activated: _nc_activated.unsafelyUnwrapped,
+                    validDid: _nc_validDid.unsafelyUnwrapped,
+                    repoCommit: _nc_repoCommit.unsafelyUnwrapped,
+                    repoRev: _nc_repoRev.unsafelyUnwrapped,
+                    repoBlocks: _nc_repoBlocks.unsafelyUnwrapped,
+                    indexedRecords: _nc_indexedRecords.unsafelyUnwrapped,
+                    privateStateValues: _nc_privateStateValues.unsafelyUnwrapped,
+                    expectedBlobs: _nc_expectedBlobs.unsafelyUnwrapped,
+                    importedBlobs: _nc_importedBlobs.unsafelyUnwrapped
                 )
             }
         }
@@ -312,17 +482,18 @@ public struct ComAtprotoServerCheckAccountStatus {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.activated, value: self.activated)
-                try d.encode(field: _NewCodableFields.validDid, value: self.validDid)
-                try d.encode(field: _NewCodableFields.repoCommit, value: self.repoCommit)
-                try d.encode(field: _NewCodableFields.repoRev, value: self.repoRev)
-                try d.encode(field: _NewCodableFields.repoBlocks, value: self.repoBlocks)
-                try d.encode(field: _NewCodableFields.indexedRecords, value: self.indexedRecords)
-                try d.encode(field: _NewCodableFields.privateStateValues, value: self.privateStateValues)
-                try d.encode(field: _NewCodableFields.expectedBlobs, value: self.expectedBlobs)
-                try d.encode(field: _NewCodableFields.importedBlobs, value: self.importedBlobs)
+                d._reserveCompactCapacity(250)
+                try d._encodePreformatted("\"activated\":", value: self.activated)
+                try d._encodePreformatted(",\"validDid\":", value: self.validDid)
+                try d._encodePreformatted(",\"repoCommit\":", value: self.repoCommit)
+                try d._encodePreformatted(",\"repoRev\":", value: self.repoRev)
+                try d._encodePreformatted(",\"repoBlocks\":", value: self.repoBlocks)
+                try d._encodePreformatted(",\"indexedRecords\":", value: self.indexedRecords)
+                try d._encodePreformatted(",\"privateStateValues\":", value: self.privateStateValues)
+                try d._encodePreformatted(",\"expectedBlobs\":", value: self.expectedBlobs)
+                try d._encodePreformatted(",\"importedBlobs\":", value: self.importedBlobs)
                 if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
         }
