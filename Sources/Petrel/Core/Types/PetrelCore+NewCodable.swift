@@ -858,6 +858,95 @@ extension LanguageCodeContainer: PetrelJSONCodable {
     }
 }
 
+// MARK: - Zero-Closure Preformatted Field Encoders for ATProto Leaf Types
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public extension JSONDirectEncoder.DictionaryEncoder {
+    @inlinable
+    @inline(__always)
+    mutating func _encodePreformatted(_ prefix: StaticString, value: borrowing DID) throws(CodingError.Encoding) {
+        try _encodePreformatted(prefix, value: value.didString())
+    }
+
+    @inlinable
+    @inline(__always)
+    mutating func _encodePreformatted(_ prefix: StaticString, value: borrowing Handle) throws(CodingError.Encoding) {
+        try _encodePreformatted(prefix, value: value.wireValue)
+    }
+
+    @inlinable
+    @inline(__always)
+    mutating func _encodePreformatted(_ prefix: StaticString, value: borrowing ATProtocolURI) throws(CodingError.Encoding) {
+        try _encodePreformatted(prefix, value: value.uriString())
+    }
+
+    @inlinable
+    @inline(__always)
+    mutating func _encodePreformatted(_ prefix: StaticString, value: borrowing CIDString) throws(CodingError.Encoding) {
+        try _encodePreformatted(prefix, value: value.string)
+    }
+
+    @inlinable
+    @inline(__always)
+    mutating func _encodePreformatted(_ prefix: StaticString, value: borrowing NSID) throws(CodingError.Encoding) {
+        try _encodePreformatted(prefix, value: value.nsidString())
+    }
+
+    @inlinable
+    @inline(__always)
+    mutating func _encodePreformatted(_ prefix: StaticString, value: borrowing RecordKey) throws(CodingError.Encoding) {
+        try _encodePreformatted(prefix, value: value.value)
+    }
+
+    @inlinable
+    @inline(__always)
+    mutating func _encodePreformatted(_ prefix: StaticString, value: borrowing TID) throws(CodingError.Encoding) {
+        try _encodePreformatted(prefix, value: value.description)
+    }
+
+    @inlinable
+    @inline(__always)
+    mutating func _encodePreformatted(_ prefix: StaticString, value: borrowing ATIdentifier) throws(CodingError.Encoding) {
+        try _encodePreformatted(prefix, value: value.wireValue)
+    }
+
+    @inlinable
+    @inline(__always)
+    mutating func _encodePreformatted(_ prefix: StaticString, value: borrowing SpaceRef) throws(CodingError.Encoding) {
+        try _encodePreformatted(prefix, value: value.uriString())
+    }
+
+    @inlinable
+    @inline(__always)
+    mutating func _encodePreformatted(_ prefix: StaticString, value: borrowing URI) throws(CodingError.Encoding) {
+        let checked: String
+        do {
+            checked = try value.checkedString()
+        } catch {
+            try _encodePreformatted(prefix) { encoder throws(CodingError.Encoding) in
+                throw _petrelLeafEncodeError(error, at: encoder.codingPath)
+            }
+            return
+        }
+        try _encodePreformatted(prefix, value: checked)
+    }
+
+    @inlinable
+    @inline(__always)
+    mutating func _encodePreformatted(_ prefix: StaticString, value: borrowing LanguageCodeContainer) throws(CodingError.Encoding) {
+        let checked: String
+        do {
+            checked = try value.checkedLanguageTag()
+        } catch {
+            try _encodePreformatted(prefix) { encoder throws(CodingError.Encoding) in
+                throw _petrelLeafEncodeError(error, at: encoder.codingPath)
+            }
+            return
+        }
+        try _encodePreformatted(prefix, value: checked)
+    }
+}
+
 /// Claims the bit for a known JSON object field so duplicate keys resolve
 /// first-occurrence-wins (matching iOS 18–25 Foundation `JSONDecoder`).
 /// Returns `true` on the first occurrence and `false` on subsequent duplicates,
@@ -877,7 +966,7 @@ func _petrelClaimFirstField(_ seen: inout UInt32, bit: UInt32) -> Bool {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension Blob: PetrelJSONCodable {
     @usableFromInline
-    enum _NewCodableFields: JSONOptimizedCodingField {
+    enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField {
         case dollarType
         case ref
         case mimeType
@@ -899,20 +988,44 @@ extension Blob: PetrelJSONCodable {
             }
         }
 
-        @inlinable
-        static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-            switch UTF8SpanComparator(key) {
-            case "$type": .dollarType
-            case "ref": .ref
-            case "mimeType": .mimeType
-            case "size": .size
-            case "cid": .cid
-            default: .unknown
+        @usableFromInline
+        static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+            #if _endian(little)
+            switch _count {
+            case 3:
+                switch _NewCodableMacroSupport.loadU24(_base) {
+                case 0x666572: return .ref
+                case 0x646963: return .cid
+                default: break
+                }
+            case 4:
+                if _NewCodableMacroSupport.loadU32(_base) == 0x657A_6973 { return .size }
+            case 5:
+                if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return .dollarType }
+            case 8:
+                if _NewCodableMacroSupport.loadU64(_base) == 0x6570_7954_656D_696D { return .mimeType }
+            default: break
             }
+            #else
+            switch _count {
+            case 3:
+                if _NewCodableMacroSupport.rawBytesEqual(_base, "ref", count: 3) { return .ref }
+                if _NewCodableMacroSupport.rawBytesEqual(_base, "cid", count: 3) { return .cid }
+            case 4:
+                if _NewCodableMacroSupport.rawBytesEqual(_base, "size", count: 4) { return .size }
+            case 5:
+                if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return .dollarType }
+            case 8:
+                if _NewCodableMacroSupport.rawBytesEqual(_base, "mimeType", count: 8) { return .mimeType }
+            default: break
+            }
+            #endif
+            return .unknown
         }
     }
 
     @inlinable
+    @_optimize(size)
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> Blob {
@@ -928,7 +1041,7 @@ extension Blob: PetrelJSONCodable {
             var seen: UInt32 = 0
             var _field: _NewCodableFields = .unknown
 
-            try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+            try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_NewCodableFields.self)
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 fieldCount += 1
@@ -955,51 +1068,169 @@ extension Blob: PetrelJSONCodable {
                 }
             }
 
-            if hasCid, !hasType {
-                _PetrelPureDecodeScope.markImpure()
-                guard let cid = cidValue else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Legacy blob missing 'cid'")
+            return try _finalizeBlob(
+                hasType: hasType,
+                typeValue: typeValue,
+                refValue: refValue,
+                mimeTypeValue: mimeTypeValue,
+                sizeValue: sizeValue,
+                hasCid: hasCid,
+                cidValue: cidValue,
+                fieldCount: fieldCount,
+                codingPath: { structDecoder.codingPath }
+            )
+        }
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout JSONParserDecoder
+    ) throws(CodingError.Decoding) -> Blob {
+        try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+            var hasType = false
+            var typeValue: String?
+            var refValue: ATProtoLink?
+            var mimeTypeValue: String?
+            var sizeValue: Int?
+            var hasCid = false
+            var cidValue: String?
+            var fieldCount = 0
+            var seen: UInt32 = 0
+
+            // Speculative modern-blob wire order: $type, ref, mimeType, size
+            if try _d._trySpecField("\"$type\":", into: &typeValue, cursor: &_c) {
+                hasType = true
+                seen |= 1 << 0
+                fieldCount &+= 1
+                if _d._tryMatchSpecKey("\"ref\":", cursor: _c) {
+                    refValue = try ATProtoLink.decode(from: &_d)
+                    seen |= 1 << 1
+                    fieldCount &+= 1
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                    if try _d._trySpecField("\"mimeType\":", into: &mimeTypeValue, cursor: &_c) {
+                        seen |= 1 << 2
+                        fieldCount &+= 1
+                        if try _d._trySpecField("\"size\":", into: &sizeValue, cursor: &_c) {
+                            seen |= 1 << 3
+                            fieldCount &+= 1
+                        }
+                    }
                 }
-                guard let mimeType = mimeTypeValue else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Legacy blob missing 'mimeType'")
-                }
-                return Blob(type: "blob", ref: nil, mimeType: mimeType, size: -1, cid: cid)
             }
 
-            guard let type = typeValue else {
-                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Blob missing '$type'")
+            while _c.hasMore {
+                fieldCount &+= 1
+                switch try _d._readFieldKey(_NewCodableFields.self) {
+                case .dollarType:
+                    if _petrelClaimFirstField(&seen, bit: 0) {
+                        hasType = true
+                        try _d._decodeField(into: &typeValue)
+                    } else {
+                        try _d._skipUnknownValue(&_c)
+                    }
+                case .ref:
+                    if _petrelClaimFirstField(&seen, bit: 1) {
+                        refValue = try ATProtoLink.decode(from: &_d)
+                    } else {
+                        try _d._skipUnknownValue(&_c)
+                    }
+                case .mimeType:
+                    if _petrelClaimFirstField(&seen, bit: 2) {
+                        try _d._decodeField(into: &mimeTypeValue)
+                    } else {
+                        try _d._skipUnknownValue(&_c)
+                    }
+                case .size:
+                    if _petrelClaimFirstField(&seen, bit: 3) {
+                        try _d._decodeField(into: &sizeValue)
+                    } else {
+                        try _d._skipUnknownValue(&_c)
+                    }
+                case .cid:
+                    if _petrelClaimFirstField(&seen, bit: 4) {
+                        hasCid = true
+                        try _d._decodeOptionalField(into: &cidValue)
+                    } else {
+                        try _d._skipUnknownValue(&_c)
+                    }
+                case .unknown:
+                    try _d._skipUnknownValue(&_c)
+                }
+                _c.hasMore = try _d._advanceObjectField(&_c)
             }
-            guard type == "blob" else {
-                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "A blob must have $type \"blob\"")
-            }
-            guard let ref = refValue else {
-                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Blob missing 'ref'")
+
+            return try _finalizeBlob(
+                hasType: hasType,
+                typeValue: typeValue,
+                refValue: refValue,
+                mimeTypeValue: mimeTypeValue,
+                sizeValue: sizeValue,
+                hasCid: hasCid,
+                cidValue: cidValue,
+                fieldCount: fieldCount,
+                codingPath: { _d.codingPath }
+            )
+        }
+    }
+
+    @usableFromInline
+    @inline(__always)
+    static func _finalizeBlob(
+        hasType: Bool,
+        typeValue: String?,
+        refValue: ATProtoLink?,
+        mimeTypeValue: String?,
+        sizeValue: Int?,
+        hasCid: Bool,
+        cidValue: String?,
+        fieldCount: Int,
+        codingPath: () -> CodingPath
+    ) throws(CodingError.Decoding) -> Blob {
+        if _slowPath(hasCid && !hasType) {
+            _PetrelPureDecodeScope.markImpure()
+            guard let cid = cidValue else {
+                throw CodingError.dataCorrupted(at: codingPath(), debugDescription: "Legacy blob missing 'cid'")
             }
             guard let mimeType = mimeTypeValue else {
-                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Blob missing 'mimeType'")
+                throw CodingError.dataCorrupted(at: codingPath(), debugDescription: "Legacy blob missing 'mimeType'")
             }
-            guard !mimeType.isEmpty else {
-                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "A blob's mimeType must not be empty")
-            }
-            guard let size = sizeValue else {
-                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Blob missing 'size'")
-            }
-            guard size >= 0 else {
-                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "A blob's size must not be negative")
-            }
-            if cidValue != nil || fieldCount != 4 {
-                _PetrelPureDecodeScope.markImpure()
-            }
-            return Blob(type: type, ref: ref, mimeType: mimeType, size: size, cid: cidValue)
+            return Blob(type: "blob", ref: nil, mimeType: mimeType, size: -1, cid: cid)
         }
+
+        guard let type = typeValue else {
+            throw CodingError.dataCorrupted(at: codingPath(), debugDescription: "Blob missing '$type'")
+        }
+        guard type == "blob" else {
+            throw CodingError.dataCorrupted(at: codingPath(), debugDescription: "A blob must have $type \"blob\"")
+        }
+        guard let ref = refValue else {
+            throw CodingError.dataCorrupted(at: codingPath(), debugDescription: "Blob missing 'ref'")
+        }
+        guard let mimeType = mimeTypeValue else {
+            throw CodingError.dataCorrupted(at: codingPath(), debugDescription: "Blob missing 'mimeType'")
+        }
+        guard !mimeType.isEmpty else {
+            throw CodingError.dataCorrupted(at: codingPath(), debugDescription: "A blob's mimeType must not be empty")
+        }
+        guard let size = sizeValue else {
+            throw CodingError.dataCorrupted(at: codingPath(), debugDescription: "Blob missing 'size'")
+        }
+        guard size >= 0 else {
+            throw CodingError.dataCorrupted(at: codingPath(), debugDescription: "A blob's size must not be negative")
+        }
+        if cidValue != nil || fieldCount != 4 {
+            _PetrelPureDecodeScope.markImpure()
+        }
+        return Blob(type: type, ref: ref, mimeType: mimeType, size: size, cid: cidValue)
     }
 
     @inlinable
     public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
         if isLegacy, let cid {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.cid, value: cid)
-                try d.encode(field: _NewCodableFields.mimeType, value: mimeType)
+                d._reserveCompactCapacity(96)
+                try d._encodePreformatted("\"cid\":", value: cid)
+                try d._encodePreformatted(",\"mimeType\":", value: mimeType)
             }
             return
         }
@@ -1010,14 +1241,15 @@ extension Blob: PetrelJSONCodable {
             )
         }
         try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-            try d.encode(field: _NewCodableFields.dollarType, value: type)
+            d._reserveCompactCapacity(160)
+            try d._encodePreformatted("\"$type\":", value: type)
             if let ref {
-                try d.encode(field: _NewCodableFields.ref, value: ref)
+                try d._encodePreformatted(",\"ref\":", value: ref)
             }
-            try d.encode(field: _NewCodableFields.mimeType, value: mimeType)
-            try d.encode(field: _NewCodableFields.size, value: size)
+            try d._encodePreformatted(",\"mimeType\":", value: mimeType)
+            try d._encodePreformatted(",\"size\":", value: size)
             if let cid {
-                try d.encode(field: _NewCodableFields.cid, value: cid)
+                try d._encodePreformatted(",\"cid\":", value: cid)
             }
         }
     }
@@ -1026,7 +1258,7 @@ extension Blob: PetrelJSONCodable {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension Bytes: PetrelJSONCodable {
     @usableFromInline
-    enum _NewCodableFields: JSONOptimizedCodingField {
+    enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField {
         case dollarBytes
         case unknown
 
@@ -1040,12 +1272,18 @@ extension Bytes: PetrelJSONCodable {
             }
         }
 
-        @inlinable
-        static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-            switch UTF8SpanComparator(key) {
-            case "$bytes": .dollarBytes
-            default: .unknown
+        @usableFromInline
+        static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+            #if _endian(little)
+            if _count == 6, _NewCodableMacroSupport.loadPacked5to7(_base, count: 6) == 0x7365_7479_7479_6224 {
+                return .dollarBytes
             }
+            #else
+            if _count == 6, _NewCodableMacroSupport.rawBytesEqual(_base, "$bytes", count: 6) {
+                return .dollarBytes
+            }
+            #endif
+            return .unknown
         }
     }
 
@@ -1107,7 +1345,8 @@ extension Bytes: PetrelJSONCodable {
             base64String.removeLast()
         }
         try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-            try d.encode(field: _NewCodableFields.dollarBytes, value: base64String)
+            d._reserveCompactCapacity(base64String.utf8.count &+ 16)
+            try d._encodePreformatted("\"$bytes\":", value: base64String)
         }
     }
 }
@@ -1214,9 +1453,10 @@ extension Service: PetrelJSONCodable {
     @inlinable
     public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
         try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-            try d.encode(field: _NewCodableFields.id, value: id)
-            try d.encode(field: _NewCodableFields.type, value: type)
-            try d.encode(field: _NewCodableFields.serviceEndpoint, value: serviceEndpoint)
+            d._reserveCompactCapacity(96)
+            try d._encodePreformatted("\"id\":", value: id)
+            try d._encodePreformatted(",\"type\":", value: type)
+            try d._encodePreformatted(",\"serviceEndpoint\":", value: serviceEndpoint)
         }
     }
 }
@@ -1299,10 +1539,11 @@ extension VerificationMethod: PetrelJSONCodable {
     @inlinable
     public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
         try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-            try d.encode(field: _NewCodableFields.id, value: id)
-            try d.encode(field: _NewCodableFields.type, value: type)
-            try d.encode(field: _NewCodableFields.controller, value: controller)
-            try d.encode(field: _NewCodableFields.publicKeyMultibase, value: publicKeyMultibase)
+            d._reserveCompactCapacity(160)
+            try d._encodePreformatted("\"id\":", value: id)
+            try d._encodePreformatted(",\"type\":", value: type)
+            try d._encodePreformatted(",\"controller\":", value: controller)
+            try d._encodePreformatted(",\"publicKeyMultibase\":", value: publicKeyMultibase)
         }
     }
 }

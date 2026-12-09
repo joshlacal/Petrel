@@ -544,4 +544,465 @@ public enum _LexiconNewCodableHelpers {
             return nil
         }
     }
+
+    // MARK: - Concrete JSONParserDecoder Fast-Path Helpers (Wave 2M–5E)
+
+    /// Outlined cold throw for a single missing required property, preserving
+    /// `CodingError.keyNotFound` parity with Foundation `DecodingError.keyNotFound`.
+    @inline(never)
+    @_optimize(size)
+    public static func throwMissingRequiredField(
+        _ key: StaticString,
+        at path: CodingPath
+    ) throws(CodingError.Decoding) -> Never {
+        throw CodingError.keyNotFound(key.description, at: path)
+    }
+
+    /// Outlined cold throw for a missing required property identified by `missingBit` in a
+    /// NUL-delimited `StaticString` name table, preserving `CodingError.keyNotFound` parity.
+    @inline(never)
+    @_optimize(size)
+    public static func throwMissingRequiredField(
+        missingBit: Int,
+        nulSeparatedNames: StaticString,
+        at path: CodingPath
+    ) throws(CodingError.Decoding) -> Never {
+        let name: String
+        if nulSeparatedNames.hasPointerRepresentation {
+            let ptr = nulSeparatedNames.utf8Start
+            let len = nulSeparatedNames.utf8CodeUnitCount
+            var start = 0
+            var current = 0
+            var i = 0
+            while i < len {
+                if ptr[i] == 0 {
+                    if current == missingBit { break }
+                    current &+= 1
+                    start = i &+ 1
+                }
+                i &+= 1
+            }
+            let buf = UnsafeBufferPointer(start: ptr.advanced(by: start), count: i &- start)
+            name = String(decoding: buf, as: UTF8.self)
+        } else {
+            name = nulSeparatedNames.description
+        }
+        throw CodingError.keyNotFound(name, at: path)
+    }
+
+    /// Outlined cold path for capturing an undeclared wire field into `extraFields`
+    /// during `_decodeStructFast`, preserving first-key-wins semantics and advancing past
+    /// duplicate unknown values via `_skipUnknownValue`.
+    @inline(never)
+    @_optimize(size)
+    public static func decodeUnknownExtraFieldFast(
+        from decoder: inout JSONParserDecoder,
+        cursor: inout _JSONStructCursor,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) {
+        guard case let .stringKey(key) = decoder.codingPath.components.last else {
+            throw CodingError.dataCorrupted(
+                at: decoder.codingPath,
+                debugDescription: "Unknown field value arrived without its key"
+            )
+        }
+        if extraFields.index(forKey: key) == nil {
+            extraFields[key] = try ATProtoData.decode(from: &decoder)
+            _PetrelPureDecodeScope.markImpure()
+        } else {
+            try decoder._skipUnknownValue(&cursor)
+        }
+    }
+
+    /// Outlined helper for capturing `$type` on non-record structs during `_decodeStructFast`.
+    /// On non-string `$type`, skips the value so the struct cursor remains aligned.
+    @inline(never)
+    @_optimize(size)
+    public static func decodeWireTypeTagFast(
+        from decoder: inout JSONParserDecoder,
+        cursor: inout _JSONStructCursor
+    ) throws(CodingError.Decoding) -> String? {
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(String.self)
+        }) {
+        case let .success(tag):
+            return tag
+        case .failure:
+            _PetrelPureDecodeScope.markImpure()
+            try decoder._skipUnknownValue(&cursor)
+            return nil
+        }
+    }
+
+    @inline(never)
+    @_optimize(size)
+    @usableFromInline
+    internal static func _handleOptionalFailureFast(
+        name: StaticString,
+        error: CodingError.Decoding,
+        strict: Bool,
+        decoder: inout JSONParserDecoder,
+        cursor: inout _JSONStructCursor,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) {
+        if strict { throw error }
+        _LexiconDecodeDiagnostics.optionalPropertyDegraded(name, error)
+        if case let .success(raw) = decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try ATProtoData.decode(from: &d)
+        }) {
+            extraFields[name.description] = raw
+        } else {
+            try decoder._skipUnknownValue(&cursor)
+        }
+    }
+
+    @inline(never)
+    @_optimize(size)
+    @usableFromInline
+    internal static func _handleOptionalFailureNoExtraFast(
+        name: StaticString,
+        error: CodingError.Decoding,
+        strict: Bool,
+        decoder: inout JSONParserDecoder,
+        cursor: inout _JSONStructCursor
+    ) throws(CodingError.Decoding) {
+        if strict { throw error }
+        _LexiconDecodeDiagnostics.optionalPropertyDegraded(name, error)
+        try decoder._skipUnknownValue(&cursor)
+    }
+
+    @inline(never)
+    @_optimize(size)
+    @usableFromInline
+    internal static func _handleOptionalFailureOrNullFast(
+        name: StaticString,
+        error: CodingError.Decoding,
+        strict: Bool,
+        rejectingNull: Bool,
+        decoder: inout JSONParserDecoder,
+        cursor: inout _JSONStructCursor,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) {
+        if try decoder.decodeNil() {
+            if strict, rejectingNull {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return
+        }
+        try _handleOptionalFailureFast(
+            name: name,
+            error: error,
+            strict: strict,
+            decoder: &decoder,
+            cursor: &cursor,
+            extraFields: &extraFields
+        )
+    }
+
+    @inline(never)
+    @_optimize(size)
+    @usableFromInline
+    internal static func _handleOptionalFailureOrNullNoExtraFast(
+        name: StaticString,
+        error: CodingError.Decoding,
+        strict: Bool,
+        rejectingNull: Bool,
+        decoder: inout JSONParserDecoder,
+        cursor: inout _JSONStructCursor
+    ) throws(CodingError.Decoding) {
+        if try decoder.decodeNil() {
+            if strict, rejectingNull {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return
+        }
+        try _handleOptionalFailureNoExtraFast(
+            name: name,
+            error: error,
+            strict: strict,
+            decoder: &decoder,
+            cursor: &cursor
+        )
+    }
+
+    /// Concrete `JSONParserDecoder` lenient/strict optional decode for non-null-accepting types
+    /// (with `extraFields` capture). Skips upfront `decodeNil()` on the common non-null path;
+    /// `null` is handled on the cold failure branch without logging degradation or touching `extraFields`.
+    @inlinable
+    @inline(__always)
+    public static func decodeOptionalLenientFast<T: JSONDecodable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout JSONParserDecoder,
+        cursor: inout _JSONStructCursor,
+        strict: Bool,
+        rejectingNull: Bool,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) -> T? {
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(type)
+        }) {
+        case let .success(val):
+            return val
+        case let .failure(err):
+            try _handleOptionalFailureOrNullFast(
+                name: name,
+                error: err,
+                strict: strict,
+                rejectingNull: rejectingNull,
+                decoder: &decoder,
+                cursor: &cursor,
+                extraFields: &extraFields
+            )
+            return nil
+        }
+    }
+
+    /// Concrete `JSONParserDecoder` lenient/strict optional decode for non-null-accepting types
+    /// on structs without `extraFields`. Skips upfront `decodeNil()` and consumes malformed values
+    /// via `_skipUnknownValue` on lenient degradation.
+    @inlinable
+    @inline(__always)
+    public static func decodeOptionalLenientNoExtraFast<T: JSONDecodable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout JSONParserDecoder,
+        cursor: inout _JSONStructCursor,
+        strict: Bool,
+        rejectingNull: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(type)
+        }) {
+        case let .success(val):
+            return val
+        case let .failure(err):
+            try _handleOptionalFailureOrNullNoExtraFast(
+                name: name,
+                error: err,
+                strict: strict,
+                rejectingNull: rejectingNull,
+                decoder: &decoder,
+                cursor: &cursor
+            )
+            return nil
+        }
+    }
+
+    /// Concrete `JSONParserDecoder` lenient/strict optional decode for null-accepting types
+    /// (`ATProtocolUnknown`, `ATProtoData`) with `extraFields`.
+    @inlinable
+    @inline(__always)
+    public static func decodeOptionalNullAwareFast<T: JSONDecodable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout JSONParserDecoder,
+        cursor: inout _JSONStructCursor,
+        strict: Bool,
+        rejectingNull: Bool,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) -> T? {
+        if try decoder.decodeNil() {
+            if strict, rejectingNull {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return nil
+        }
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(type)
+        }) {
+        case let .success(val):
+            return val
+        case let .failure(err):
+            try _handleOptionalFailureFast(
+                name: name,
+                error: err,
+                strict: strict,
+                decoder: &decoder,
+                cursor: &cursor,
+                extraFields: &extraFields
+            )
+            return nil
+        }
+    }
+
+    /// Concrete `JSONParserDecoder` lenient/strict optional decode for null-accepting types
+    /// (`ATProtocolUnknown`, `ATProtoData`) without `extraFields`.
+    @inlinable
+    @inline(__always)
+    public static func decodeOptionalNullAwareNoExtraFast<T: JSONDecodable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout JSONParserDecoder,
+        cursor: inout _JSONStructCursor,
+        strict: Bool,
+        rejectingNull: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        if try decoder.decodeNil() {
+            if strict, rejectingNull {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return nil
+        }
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(type)
+        }) {
+        case let .success(val):
+            return val
+        case let .failure(err):
+            try _handleOptionalFailureNoExtraFast(
+                name: name,
+                error: err,
+                strict: strict,
+                decoder: &decoder,
+                cursor: &cursor
+            )
+            return nil
+        }
+    }
+
+    /// Concrete `JSONParserDecoder` lenient/strict optional decode for `ATProtoNullable<Wrapped>`
+    /// with `extraFields`.
+    @inlinable
+    @inline(__always)
+    public static func decodeOptionalTriStateFast<T: JSONDecodable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout JSONParserDecoder,
+        cursor: inout _JSONStructCursor,
+        strict: Bool,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) -> T? {
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(type)
+        }) {
+        case let .success(val):
+            return val
+        case let .failure(err):
+            try _handleOptionalFailureFast(
+                name: name,
+                error: err,
+                strict: strict,
+                decoder: &decoder,
+                cursor: &cursor,
+                extraFields: &extraFields
+            )
+            return nil
+        }
+    }
+
+    /// Concrete `JSONParserDecoder` lenient/strict optional decode for `ATProtoNullable<Wrapped>`
+    /// without `extraFields`.
+    @inlinable
+    @inline(__always)
+    public static func decodeOptionalTriStateNoExtraFast<T: JSONDecodable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout JSONParserDecoder,
+        cursor: inout _JSONStructCursor,
+        strict: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(type)
+        }) {
+        case let .success(val):
+            return val
+        case let .failure(err):
+            try _handleOptionalFailureNoExtraFast(
+                name: name,
+                error: err,
+                strict: strict,
+                decoder: &decoder,
+                cursor: &cursor
+            )
+            return nil
+        }
+    }
+
+    /// Concrete `JSONParserDecoder` base64 `Data` decoder for required properties.
+    @inline(never)
+    @_optimize(size)
+    public static func decodeRequiredDataFast(
+        name: StaticString,
+        from decoder: inout JSONParserDecoder
+    ) throws(CodingError.Decoding) -> Data {
+        let b64 = try decoder.decode(String.self)
+        guard let rawData = Data(base64Encoded: b64) else {
+            throw CodingError.dataCorrupted(
+                at: decoder.codingPath,
+                debugDescription: "Invalid base64 data for '\(name)'"
+            )
+        }
+        return rawData
+    }
+
+    /// Concrete `JSONParserDecoder` lenient/strict optional base64 `Data` decoder with `extraFields`.
+    @inline(never)
+    @_optimize(size)
+    public static func decodeOptionalDataFast(
+        name: StaticString,
+        from decoder: inout JSONParserDecoder,
+        cursor: inout _JSONStructCursor,
+        strict: Bool,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) -> Data? {
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) -> Data in
+            let b64 = try d.decode(String.self)
+            guard let rawData = Data(base64Encoded: b64) else {
+                throw CodingError.dataCorrupted(
+                    at: d.codingPath,
+                    debugDescription: "Invalid base64 data for '\(name)'"
+                )
+            }
+            return rawData
+        }) {
+        case let .success(rawData):
+            return rawData
+        case let .failure(err):
+            try _handleOptionalFailureOrNullFast(
+                name: name,
+                error: err,
+                strict: strict,
+                rejectingNull: true,
+                decoder: &decoder,
+                cursor: &cursor,
+                extraFields: &extraFields
+            )
+            return nil
+        }
+    }
+
+    /// Concrete `JSONParserDecoder` lenient/strict optional base64 `Data` decoder without `extraFields`.
+    @inline(never)
+    @_optimize(size)
+    public static func decodeOptionalDataNoExtraFast(
+        name: StaticString,
+        from decoder: inout JSONParserDecoder,
+        cursor: inout _JSONStructCursor,
+        strict: Bool
+    ) throws(CodingError.Decoding) -> Data? {
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) -> Data in
+            let b64 = try d.decode(String.self)
+            guard let rawData = Data(base64Encoded: b64) else {
+                throw CodingError.dataCorrupted(
+                    at: d.codingPath,
+                    debugDescription: "Invalid base64 data for '\(name)'"
+                )
+            }
+            return rawData
+        }) {
+        case let .success(rawData):
+            return rawData
+        case let .failure(err):
+            try _handleOptionalFailureOrNullNoExtraFast(
+                name: name,
+                error: err,
+                strict: strict,
+                rejectingNull: true,
+                decoder: &decoder,
+                cursor: &cursor
+            )
+            return nil
+        }
+    }
 }

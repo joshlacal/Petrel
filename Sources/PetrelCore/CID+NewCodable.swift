@@ -6,7 +6,7 @@ import NewCodable
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ATProtoLink: PetrelJSONCodable {
     @usableFromInline
-    enum _NewCodableFields: JSONOptimizedCodingField {
+    enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField {
         case dollarLink
         case unknown
 
@@ -20,12 +20,18 @@ extension ATProtoLink: PetrelJSONCodable {
             }
         }
 
-        @inlinable
-        static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _NewCodableFields {
-            switch UTF8SpanComparator(key) {
-            case "$link": .dollarLink
-            default: .unknown
+        @usableFromInline
+        static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+            #if _endian(little)
+            if _count == 5, _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6B6E_696C_6E69_6C24 {
+                return .dollarLink
             }
+            #else
+            if _count == 5, _NewCodableMacroSupport.rawBytesEqual(_base, "$link", count: 5) {
+                return .dollarLink
+            }
+            #endif
+            return .unknown
         }
     }
 
@@ -59,6 +65,7 @@ extension ATProtoLink: PetrelJSONCodable {
     }
 
     @inlinable
+    @_optimize(size)
     public static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> ATProtoLink {
@@ -67,7 +74,7 @@ extension ATProtoLink: PetrelJSONCodable {
             var seenDollarLink = false
             var fieldCount = 0
             var _field: _NewCodableFields = .unknown
-            try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+            try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
                 _field = try fieldDecoder.decode(_NewCodableFields.self)
             } andValue: { valueDecoder throws(CodingError.Decoding) in
                 fieldCount += 1
@@ -91,6 +98,48 @@ extension ATProtoLink: PetrelJSONCodable {
     }
 
     @inlinable
+    public static func decode(
+        from decoder: inout JSONParserDecoder
+    ) throws(CodingError.Decoding) -> ATProtoLink {
+        try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+            var parsedCID: CID?
+            var seenDollarLink = false
+            var fieldCount = 0
+            if _d._tryMatchSpecKey("\"$link\":", cursor: _c) {
+                seenDollarLink = true
+                fieldCount = 1
+                parsedCID = try _d.decodeString(_LinkStringVisitor())
+                _c.hasMore = try _d._advanceObjectField(&_c)
+                if _fastPath(!_c.hasMore), let cid = parsedCID {
+                    return ATProtoLink(cid: cid)
+                }
+            }
+            while _c.hasMore {
+                fieldCount &+= 1
+                switch try _d._readFieldKey(_NewCodableFields.self) {
+                case .dollarLink:
+                    if seenDollarLink {
+                        try _d._skipUnknownValue(&_c)
+                    } else {
+                        seenDollarLink = true
+                        parsedCID = try _d.decodeString(_LinkStringVisitor())
+                    }
+                case .unknown:
+                    try _d._skipUnknownValue(&_c)
+                }
+                _c.hasMore = try _d._advanceObjectField(&_c)
+            }
+            guard let parsedCID else {
+                throw CodingError.dataCorrupted(at: _d.codingPath, debugDescription: "ATProtoLink: missing required field '$link'")
+            }
+            if fieldCount != 1 {
+                _PetrelPureDecodeScope.markImpure()
+            }
+            return ATProtoLink(cid: parsedCID)
+        }
+    }
+
+    @inlinable
     public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
         do {
             try Self.validate(cid)
@@ -98,7 +147,8 @@ extension ATProtoLink: PetrelJSONCodable {
             throw CodingError.invalidEncodedValue(valueDescription: String(describing: error), at: encoder.codingPath)
         }
         try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-            try d.encode(field: _NewCodableFields.dollarLink, value: cid)
+            d._reserveCompactCapacity(76)
+            try d._encodePreformatted("\"$link\":", value: cid)
         }
     }
 }
