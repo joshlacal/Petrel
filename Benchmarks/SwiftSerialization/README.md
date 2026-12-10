@@ -1,6 +1,6 @@
 # Petrel Serialization & Protocol Benchmarks
 
-Benchmark, allocation, code-size, and CPU profiling harness for Petrel's production Apple Silicon / Swift 6.4 serialization stack (`JSONCoders` backed by [`joshlacal/swift-serialization-simd`](https://github.com/joshlacal/swift-serialization-simd), pinned to `8cc12b47cf19719c823deefed9409f3bba0deace`), compared against Foundation `JSONDecoder` / `JSONEncoder` fallback across full generated Lexicons (~500 schemas), ATProto syntax validators, canonical DAG-CBOR, authenticated CAR repository import, and Swift macros.
+Benchmark, allocation, code-size, and CPU profiling harness for Petrel's production Apple Silicon / Swift 6.4 serialization stack (`JSONCoders` backed by [`joshlacal/swift-serialization-simd`](https://github.com/joshlacal/swift-serialization-simd)), compared against Foundation `JSONDecoder` / `JSONEncoder` fallback across full generated Lexicons (~500 schemas), ATProto syntax validators, canonical DAG-CBOR, authenticated CAR repository import, and Swift macros.
 
 ## What Is Measured
 
@@ -10,9 +10,10 @@ Benchmark, allocation, code-size, and CPU profiling harness for Petrel's product
 | **W1b** | Explicit 3-tier timeline decode separation (`timeline-valid-50.json`, `timeline-real.json`) | Tier 1 eager typed vs Tier 2 `.lazy` capture vs Tier 3 UI hydration (first 10, all N, 2× repeated uncached access) | Tier 1 eager + O(1) `.decoded(AppBskyFeedPost.self)` |
 | **W1c** | Controlled alternate & adversarial input shapes (`timeline-valid-50.json`, `timeline-real.json`) | `$type`-first, `$type`-last, reversed object keys, `+1 extraField` on every record, unknown `$type` records | `$type`-first compact shape |
 | **W2** | All 8 ATProto syntax validators (`DID`, `Handle`, `NSID`, `TID`, `RecordKey`, `ATProtocolURI`, `ATProtocolDate`, `LanguageTag`) | 580-check valid + invalid batch | — |
-| **W3** | Canonical DAG-CBOR (`50` decoded `AppBskyFeedPost` records) | `DAGCBOR.encodeValue` + `DAGCBOR.decodeCBORPreflight` | Pre-timing NC == Foundation byte equality |
+| **W3** | Canonical DAG-CBOR (50 valid and 29 real timeline posts) | `PetrelDAGCBOR` typed encode/decode and canonical preflight | Legacy encoder bytes, CIDs and typed values |
 | **W4** | Authenticated CAR import (`Tests/PetrelRepoTests/Vectors/real-repo/repo.car`) | `Repository.open(car:verification:.signingKey(key), expectedDID:)` (secp256k1 sig + all 2,388 block SHA-256 CIDs + CBOR preflight + MST walk across 1,868 records + DID match) | Oracle `expected.json` (`carstat.py`) |
 | **W5** | Swift macros (freestanding `#did`..`#languageTag`, `@Parametrizable`, `@ATProtoRecord`, `@ATProtoObject`, `@ATProtoUnion`, `@PetrelWireCodable`) | Compile-time validated literals & macro `NewCodable` paths | Runtime parsing, Foundation fallback, and Wave 5E `@JSONCodable` reference |
+| **W6** | 280 deterministic firehose frames carrying records from the authenticated CAR fixture | Direct binary subscription decode, relay decode and commit-record hydration | JSON bridge and exact payload comparisons |
 | **Floor** | Untyped JSON tree parse (`timeline-real.json`) | `NewCodable.JSONPrimitive` | `Foundation.JSONSerialization` |
 | **Prototype** *(optional, `--include-prototype`)* | Legacy ~40-model prototype in `Sources/PetrelNewCodableModels` | `NewJSONDecoder` / `NewJSONEncoder` on `NGetTimelineOutput` | Retained for continuity with earlier `0.0.1`/`e18222a` measurements; explicitly labeled `[prototype ~40 models]` |
 
@@ -49,23 +50,25 @@ Exact byte sizes and full 64-hex SHA-256 digests are tracked in [`Sources/Serial
 
 ### macOS CLI (with in-process Darwin allocation counts & bytes)
 
-Requires Swift 6.4 on macOS 27+. `Sources/DarwinMallocCount` hooks `malloc_logger` in a separate post-timing pass (zero timing overhead) to measure heap allocations and allocated bytes per op.
+Requires Swift 6.4 on macOS 26+. `Sources/DarwinMallocCount` hooks `malloc_logger` in a separate post-timing pass (zero timing overhead) to measure heap allocations and allocated bytes per op.
 
 ```sh
 cd Benchmarks/SwiftSerialization
-swift run -c release SerializationBench                             # full 15-sample W1-W5 suite
+swift run -c release SerializationBench                             # full 15-sample W1–W6 suite
 swift run -c release SerializationBench --quick                     # 5-sample quick run
+swift run -c release SerializationBench --verify-binary             # check all binary fixtures without timing
+swift run -c release SerializationBench --filter 'W3|W4|W6'         # binary workloads
 swift run -c release SerializationBench --filter W1b                # filter by suite/name
 swift run -c release SerializationBench --json /tmp/petrel.json     # structured JSON report
 swift run -c release SerializationBench --include-prototype         # also include ~40-model prototype
 swift run -c release SerializationBench --profile-op prod-timeline-valid50-decode --profile-ms 4000
 ```
 
-Available `--profile-op` targets: `prod-timeline-valid50-decode`, `prod-timeline-valid50-min-decode`, `prod-timeline-valid50-encode`, `prod-timeline-real-decode`, `prod-timeline-real-encode`, `prod-timeline-valid50-extra1-decode`, `prod-timeline-real-extra1-decode`, `prod-timeline-valid50-lazy-decode`, `prod-timeline-valid50-lazy-hydrate50`.
+Available `--profile-op` targets: `prod-timeline-valid50-decode`, `prod-timeline-valid50-min-decode`, `prod-timeline-valid50-encode`, `prod-timeline-real-decode`, `prod-timeline-real-encode`, `prod-timeline-valid50-extra1-decode`, `prod-timeline-real-extra1-decode`, `prod-timeline-valid50-lazy-decode`, `prod-timeline-valid50-lazy-hydrate50`. Binary targets include `w3-encode`, `w3-decode-typed`, `w3-decode-lazy`, `w3-preflight`, `w4-hydrate-eager`, `w4-hydrate-lazy`, `w4-open`, `w6-ws-typed`, `w6-relay` and `w6-relay-records`.
 
-### Fallback-Compatible Apple Runner (iOS 18.0+ / macOS 15.0+ Host + Embedded OS-27 Engine)
+### Fallback-Compatible Apple Runner (iOS 18.0+ / macOS 15.0+ Host + Embedded OS-26 Engine)
 
-`AppleRunner/AppleRunner.xcodeproj` (regenerated by `AppleRunner/generate_xcodeproj.py`) builds an iOS 18.0 / macOS 15.0 host binary linking only `Petrel` and loading `PetrelNewCodableEngine.framework` via `dlopen` exclusively inside `if #available(iOS 27, macOS 27, *)`:
+`AppleRunner/AppleRunner.xcodeproj` (regenerated by `AppleRunner/generate_xcodeproj.py`) builds an iOS 18.0 / macOS 15.0 host binary linking only `Petrel` and loading `PetrelNewCodableEngine.framework` via `dlopen` exclusively inside `if #available(iOS 26, macOS 26, *)`:
 
 ```sh
 cd Benchmarks/SwiftSerialization/AppleRunner
