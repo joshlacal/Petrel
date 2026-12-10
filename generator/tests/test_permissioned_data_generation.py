@@ -343,10 +343,11 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         # re-pinned for static `Parameters.asQueryItems()` and `typeNSID`;
         # re-pinned for Wave 2M-5E NewCodable codegen (`_JSONRawKeyDecodingField`,
         # `@_optimize(size)` `_decodeEachFieldCompact`, scalar `_encodePreformatted`,
-        # and `#113` single-pass `_decodeExtraFieldValue`).
+        # and `#113` single-pass `_decodeExtraFieldValue`); re-pinned for direct DAG-CBOR
+        # codegen (`_decodeDAGCBOR` / `_encodeDAGCBOR`, canonical key order).
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "df9109cb4ffd9a12b6cc6399e7845057420142e250634a9bb59b2c8d7448a307",
+            "dabb8e7dc4c77bc4d0f36ce69e936744141fb57d1c54816278e2ec933223bf61",
         )
 
     def test_server_contract_flag_false_preserves_direct_input_bytes(self):
@@ -364,10 +365,11 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         # re-pinned for first-occurrence-wins duplicate-key bitmasks (`_ncSeen`);
         # re-pinned for static `Parameters.asQueryItems()` and `typeNSID`;
         # re-pinned for Wave 2M-5E NewCodable codegen (`_JSONRawKeyDecodingField`,
-        # `@_optimize(size)` `_decodeEachFieldCompact`, scalar `_encodePreformatted`).
+        # `@_optimize(size)` `_decodeEachFieldCompact`, scalar `_encodePreformatted`);
+        # re-pinned for direct DAG-CBOR codegen (`_decodeDAGCBOR` / `_encodeDAGCBOR`).
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "b9e368a7de099096bc0a50810c58e9a898e1585a475b4a60afe3f31478de386e",
+            "23eafa29c7fec80e4f0ec542125bbefc46434f13d67b5312038d3f9d07ca9dc1",
         )
 
     def test_server_contract_presence_aware_decoders_compile_and_reject_malformed_values(self):
@@ -428,6 +430,8 @@ class PermissionedDataGenerationTests(unittest.TestCase):
                 }}
                 public func toCBORValue() throws -> Any {{ value }}
             }}
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            extension RecordKey: PetrelCBORCodable {{}}
 
             public struct NestedFixture {{
             {create}

@@ -181,18 +181,21 @@ class KotlinStrictRefByteStabilityTests(unittest.TestCase):
         # `@_optimize(size)` `_decodeEachFieldCompact` without `_ColdState`,
         # packed raw-byte union/enum visitors, `withWrappingDecoderSkippingPeekedField`,
         # scalar-only `_encodePreformatted`, and `#113` single-pass `_decodeExtraFieldValue`).
+        # Re-pinned for direct DAG-CBOR codegen (`_decodeDAGCBOR` / `_encodeDAGCBOR` with
+        # canonical `(len, utf8)` key order, preframed CBOR keys, `_LexiconObjectCBORCodable`,
+        # `_PetrelFastDAGCBORCodable`, and `decodeEventStreamPayload`).
         expected = {
             "blue.catbird.test.ordinaryObject": (
-                "e9d4940a9a08168642515c3b11bf1ceb074f7213a0441e4803636af52c37d489"
+                "e2d430a4f69c36b4aaa5c6250992e951e3b7cb8af35e1eb5b0baef302fc13c0c"
             ),
             "blue.catbird.test.ordinaryProcedure": (
-                "cf0bfeb5a2e21d36b1a507a1edce4bf76964c339746a914fc566b143bdf3d034"
+                "13d7103c3d11c11b6e32c65b15bd48e4f2fb5f0a47b6d04f2abda3d2cab5dd5d"
             ),
             "blue.catbird.test.ordinaryRecord": (
-                "8fefcce2a2bc4c62bcb7580bd96e2837bdafbede03d5ab464db6db25413fdc4f"
+                "70c5976a7c1667264aaf91577216a556d318220e8abf85c74548aea974d97b35"
             ),
             "blue.catbird.test.ordinarySubscription": (
-                "f0b4a03a13d39f4b441a55029cfccfbf8529506eaaa0941b1334afbcc269153f"
+                "11da7be4a8b33e45b7f749723d9ebf4eac4cc69a09014b6efd2da37d1c3cb41f"
             ),
         }
         for lexicon in ordinary_lexicons():

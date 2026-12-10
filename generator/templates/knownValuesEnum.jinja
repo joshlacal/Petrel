@@ -39,6 +39,24 @@ public struct {{ enum_name }}: Codable, ATProtocolCodable, ATProtocolValue {
             {% endif %}public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
                 try encoder.encodeString(rawValue)
             }
+
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            {% if inlinable_new_codable %}@inlinable
+            {% endif %}public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ enum_name }} {
+                {{ enum_name }}(rawValue: try decoder.decode(String.self))
+            }
+
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            {% if inlinable_new_codable %}@inlinable
+            {% endif %}public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> {{ enum_name }} {
+                {{ enum_name }}(rawValue: try decoder.decode(String.self))
+            }
+
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            {% if inlinable_new_codable %}@inlinable
+            {% endif %}public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+                try encoder.encodeString(rawValue)
+            }
             
             public func isEqual(to other: any ATProtocolValue) -> Bool {
                 guard let otherValue = other as? {{ enum_name }} else { return false }

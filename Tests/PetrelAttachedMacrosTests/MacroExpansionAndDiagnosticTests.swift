@@ -565,9 +565,15 @@ final class MacroExpansionAndDiagnosticTests: XCTestCase {
         XCTAssertTrue(expanded.contains("_encodePreformatted"))
         XCTAssertTrue(expanded.contains("public static func _decodeNewCodable"))
         XCTAssertTrue(expanded.contains("public func _encodeNewCodable"))
+        XCTAssertTrue(expanded.contains("public static func _decodeDAGCBOR"))
+        XCTAssertTrue(expanded.contains("public func _encodeDAGCBOR"))
+        XCTAssertTrue(expanded.contains("_beginCanonicalMap"))
+        XCTAssertTrue(expanded.contains("_appendPreformattedCBOR"))
         XCTAssertTrue(expanded.contains("OrderedCBORMap(minimumCapacity: 4)"))
         XCTAssertTrue(expanded.contains("extension NoteRecord: _LexiconObjectNewCodable"))
+        XCTAssertTrue(expanded.contains("extension NoteRecord: _LexiconObjectCBORCodable"))
         XCTAssertTrue(expanded.contains("_PetrelFastJSONCodable"))
+        XCTAssertTrue(expanded.contains("_PetrelFastDAGCBORCodable"))
         XCTAssertTrue(expanded.contains("case createdAt = \"created-at\""))
     }
 
@@ -587,7 +593,9 @@ final class MacroExpansionAndDiagnosticTests: XCTestCase {
         XCTAssertTrue(expanded.contains("ATProtoData._decodeTypeTag"))
         XCTAssertTrue(expanded.contains("ATProtoData.addingTypeTag"))
         XCTAssertTrue(expanded.contains("extension CardObject: _LexiconObjectNewCodable"))
+        XCTAssertTrue(expanded.contains("extension CardObject: _LexiconObjectCBORCodable"))
         XCTAssertTrue(expanded.contains("_PetrelFastJSONCodable"))
+        XCTAssertTrue(expanded.contains("_PetrelFastDAGCBORCodable"))
     }
 
     func testATProtoUnionOpenAndClosedPositiveExpansions() {
@@ -609,7 +617,9 @@ final class MacroExpansionAndDiagnosticTests: XCTestCase {
         XCTAssertTrue(openExpanded.contains("public var unexpected: ATProtocolUnknown?"))
         XCTAssertTrue(openExpanded.contains("OrderedCBORMap.unionVariant"))
         XCTAssertTrue(openExpanded.contains("extension OpenEmbed: PetrelJSONCodable"))
+        XCTAssertTrue(openExpanded.contains("extension OpenEmbed: PetrelCBORCodable"))
         XCTAssertTrue(openExpanded.contains("_PetrelFastJSONCodable"))
+        XCTAssertTrue(openExpanded.contains("_PetrelFastDAGCBORCodable"))
 
         let (closedExpanded, closedDiags) = expandSource(
             """

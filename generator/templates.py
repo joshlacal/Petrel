@@ -90,6 +90,11 @@ class TemplateManager:
         self.env.filters['packedRawByteVisitor'] = self.packed_raw_byte_visitor
         self.env.filters['estimateCompactCapacity'] = self.estimate_compact_capacity
         self.env.filters['requiredMaskInfo'] = self.required_mask_info
+        self.env.filters['cborSortedFields'] = self.cbor_sorted_fields
+        self.env.filters['cborPreframedKeyLiteral'] = self.cbor_preframed_key_literal
+        self.env.filters['cborPreframedKeyAndValueLiteral'] = self.cbor_preframed_key_and_value_literal
+        self.env.filters['isCBORTrySpecPrimitive'] = self.is_cbor_try_spec_primitive
+        self.env.filters['estimateCBORCompactCapacity'] = self.estimate_cbor_compact_capacity
         self.main_template = self.env.get_template('mainTemplate.jinja')
         self.properties_template = self.env.get_template('properties.jinja')
         self.query_parameters_template = self.env.get_template('parameters.jinja')
@@ -531,3 +536,101 @@ class TemplateManager:
             f"                #endif\n"
             f"            }}"
         )
+
+    @staticmethod
+    def cbor_canonical_key_sort_key(wire_name: str) -> tuple[int, bytes]:
+        """IPLD DAG-CBOR canonical map key order: `(utf8_byte_length, utf8_bytes)`."""
+        raw = str(wire_name).encode('utf-8')
+        return (len(raw), raw)
+
+    @staticmethod
+    def cbor_text_header_bytes(length: int) -> bytes:
+        """Canonical CBOR major-3 text string header bytes for `length` UTF-8 bytes."""
+        if length < 0:
+            raise ValueError(f"CBOR text length must be non-negative, got {length}")
+        if length <= 23:
+            return bytes([0x60 | length])
+        if length <= 0xFF:
+            return bytes([0x78, length])
+        if length <= 0xFFFF:
+            return bytes([0x79, (length >> 8) & 0xFF, length & 0xFF])
+        return bytes([0x7A, (length >> 24) & 0xFF, (length >> 16) & 0xFF, (length >> 8) & 0xFF, length & 0xFF])
+
+    @staticmethod
+    def cbor_preframed_key_literal(wire_name: str):
+        """Swift StaticString literal containing canonical CBOR major-3 header + UTF-8 key bytes.
+
+        Returns None if `wire_name` is empty (1-scalar StaticString has no pointer representation)
+        or > 127 UTF-8 bytes (length byte >= 0x80 cannot be encoded in a UTF-8 Swift string literal).
+        """
+        s = str(wire_name)
+        raw = s.encode('utf-8')
+        if len(raw) == 0 or len(raw) > 127:
+            return None
+        hdr = TemplateManager.cbor_text_header_bytes(len(raw))
+        hdr_esc = ''.join(f'\\u{{{b:02x}}}' for b in hdr)
+        return f'"{hdr_esc}{escape_swift_string_literal(s)}"'
+
+    @staticmethod
+    def cbor_preframed_key_and_value_literal(wire_name: str, value: str):
+        """Swift StaticString literal containing canonical CBOR major-3 key + major-3 value."""
+        ks = str(wire_name)
+        vs = str(value)
+        k_raw = ks.encode('utf-8')
+        v_raw = vs.encode('utf-8')
+        if len(k_raw) > 127 or len(v_raw) > 127:
+            return None
+        k_hdr = ''.join(f'\\u{{{b:02x}}}' for b in TemplateManager.cbor_text_header_bytes(len(k_raw)))
+        v_hdr = ''.join(f'\\u{{{b:02x}}}' for b in TemplateManager.cbor_text_header_bytes(len(v_raw)))
+        return (
+            f'"{k_hdr}{escape_swift_string_literal(ks)}'
+            f'{v_hdr}{escape_swift_string_literal(vs)}"'
+        )
+
+    @staticmethod
+    def cbor_sorted_fields(properties, include_dollar_type: bool = True):
+        """Return struct properties (plus `$type` when `include_dollar_type`) sorted in
+        canonical IPLD DAG-CBOR `(len(utf8), utf8)` order, preserving original schema index."""
+        entries = []
+        for idx, prop in enumerate(properties):
+            wire_name = prop['name'] if isinstance(prop, dict) else prop.name
+            entries.append({
+                'kind': 'prop',
+                'wire_name': wire_name,
+                'prop': prop,
+                'orig_index': idx,
+                'preframed_key_literal': TemplateManager.cbor_preframed_key_literal(wire_name),
+            })
+        if include_dollar_type and not any(e['wire_name'] == '$type' for e in entries):
+            entries.append({
+                'kind': 'dollar_type',
+                'wire_name': '$type',
+                'prop': None,
+                'orig_index': len(properties),
+                'preframed_key_literal': TemplateManager.cbor_preframed_key_literal('$type'),
+            })
+        entries.sort(key=lambda e: TemplateManager.cbor_canonical_key_sort_key(e['wire_name']))
+        return entries
+
+    @staticmethod
+    def is_cbor_try_spec_primitive(swift_type: str) -> bool:
+        return swift_type in (
+            'String', 'Swift.String',
+            'Int', 'Swift.Int',
+            'Int64', 'Swift.Int64',
+            'Int32', 'Swift.Int32',
+            'UInt64', 'Swift.UInt64',
+            'UInt32', 'Swift.UInt32',
+            'Bool', 'Swift.Bool',
+            'Double', 'Swift.Double',
+        )
+
+    @staticmethod
+    def estimate_cbor_compact_capacity(properties, encodes_type: bool = False, keeps_tag: bool = False) -> int:
+        total = 4
+        if encodes_type or keeps_tag:
+            total += 36
+        for prop in properties:
+            name = prop['name'] if isinstance(prop, dict) else prop.name
+            total += len(str(name).encode('utf-8')) + 12
+        return min(total, 1024)
