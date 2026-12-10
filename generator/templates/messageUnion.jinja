@@ -175,6 +175,7 @@ public enum Message: Codable, Sendable, XRPCSubscriptionMessage {
         }
     }
 
+    {%- if direct_subscription %}
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     {% if inlinable_new_codable %}@inlinable
     {% endif %}public static func decodeEventStreamPayload(
@@ -184,12 +185,16 @@ public enum Message: Codable, Sendable, XRPCSubscriptionMessage {
         switch try _NewCodableTypeTagVisitor().visitUTF8Bytes(typeTag) {
 {% for variant in variants %}
         case .{{ variant.case_name }}:
-            return .{{ variant.case_name }}(try decoder.decode({{ variant.type }}.self))
+            var payload = try {{ variant.type }}._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+            payload.wireTypeTag = "{{ variant.type_id | escapeStringLiteral }}"
+            return .{{ variant.case_name }}(payload)
 {% endfor %}
         case let ._petrelUnknown(type):
             throw CodingError.dataCorrupted(at: decoder.codingPath, debugDescription: "Unknown message type: \(type)")
         }
     }
+
+    {%- endif %}
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     {% if inlinable_new_codable %}@inlinable

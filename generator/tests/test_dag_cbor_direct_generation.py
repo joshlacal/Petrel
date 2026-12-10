@@ -161,7 +161,9 @@ class DagCborDirectGenerationTests(unittest.TestCase):
         ).convert()
 
         # Subscription Message union implements _PetrelCBOREventStreamMessage and direct dispatch
-        self.assertIn("public protocol _PetrelCBOREventStreamMessage" if False else "_PetrelCBOREventStreamMessage", generated)
+        self.assertIn("_PetrelCBOREventStreamMessage", generated)
+        self.assertIn("try Commit._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)", generated)
+        self.assertIn('payload.wireTypeTag = "com.example.sync.subscribeRepos#commit"', generated)
         self.assertIn("public static func decodeEventStreamPayload(", generated)
         self.assertIn("typeTag: UTF8Span,", generated)
         self.assertIn("from decoder: inout CBORParserDecoder", generated)
@@ -174,6 +176,15 @@ class DagCborDirectGenerationTests(unittest.TestCase):
         commit_cbor_encode = generated.split("public func _encodeDAGCBOR(")[1].split("public func hash(")[0]
         self.assertNotIn("base64", commit_cbor_encode.lower())
         self.assertIn("_appendPreformattedCBOR(\"\\u{66}blocks\")", commit_cbor_encode)
+
+    def test_external_subscription_payload_uses_header_injecting_bridge(self):
+        lex = _data_and_bytes_lexicon()
+        lex["defs"]["main"]["message"]["schema"]["refs"].append("com.example.external#event")
+        generated = SwiftCodeGenerator(lex).convert()
+        self.assertNotIn("_PetrelCBOREventStreamMessage", generated)
+        self.assertNotIn("func decodeEventStreamPayload", generated)
+        self.assertNotIn("Message: _PetrelFastDAGCBORCodable", generated)
+        self.assertIn("public enum Message: Codable, Sendable, XRPCSubscriptionMessage", generated)
 
     def test_prop_type_data_uses_major2_bstr_helpers_never_base64(self):
         # Exercise a property with explicit Swift type `Data` through objectMembers.jinja directly

@@ -169,7 +169,7 @@ public enum CARRepository {
         guard major == 4 || major == 5 else {
             throw CARReaderError.decodingFailed("CBOR root is not a map or array")
         }
-        return try ATProtocolUnknown._decodeRecordDAGCBOR(
+        return try ATProtocolUnknown._decodePrevalidatedRecordDAGCBOR(
             from: data,
             limits: limits,
             stringifyUnsignedAboveIntMax: true

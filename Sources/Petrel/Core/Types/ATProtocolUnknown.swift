@@ -242,7 +242,7 @@ class _TypedRecordBox<Value: ATProtocolValue>: _ATProtocolUnknownBox, @unchecked
             do {
                 let cborValue = try toCBORValue()
                 let encoded = try DAGCBOR.encodeValue(cborValue)
-                try encoder._appendUncheckedRawCBOR(encoded.bytes)
+                try encoder.encodeRawCBOR(encoded.bytes)
             } catch let encError as CodingError.Encoding {
                 throw encError
             } catch {
@@ -1307,7 +1307,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
 
     /// Decodes a validated repository record block into `ATProtocolUnknown`, applying repository
     /// limits and `stringifyUnsignedAboveIntMax` without `SwiftCBOR`.
-    static func _decodeRecordDAGCBOR(
+    static func _decodePrevalidatedRecordDAGCBOR(
         from data: Data,
         limits: DAGCBOR.PreflightLimits,
         stringifyUnsignedAboveIntMax: Bool
@@ -1315,9 +1315,8 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
-            return try _decodeRecordDAGCBORNC(
+            return try _decodePrevalidatedRecordDAGCBORNC(
                 from: data,
-                limits: limits,
                 stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax
             )
         }

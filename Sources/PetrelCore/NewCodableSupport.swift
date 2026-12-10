@@ -318,7 +318,7 @@ private struct _PetrelBridgedCodingKey: CodingKey {
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 @inline(never)
 @usableFromInline
-func _petrelBridgeDecodingError(_ error: CodingError.Decoding) -> DecodingError {
+package func _petrelBridgeDecodingError(_ error: CodingError.Decoding) -> DecodingError {
     let path: [any CodingKey] = (error.codingPath?.components ?? []).map { comp in
         switch comp {
         case let .stringKey(s): _PetrelBridgedCodingKey(stringValue: s)

@@ -158,7 +158,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
         public let {{ ctx.extra_name }}: [String: ATProtoData]
         {%- endif %}
         {%- if keeps_tag %}
-        {% if ctx.inlinable_new_codable %}@usableFromInline {% endif %}internal let wireTypeTag: String?
+        {% if ctx.inlinable_new_codable %}@usableFromInline {% endif %}internal {% if ctx.subscription_payload %}var{% else %}let{% endif %} wireTypeTag: String?
         {%- endif %}
 
         {% if ctx.inlinable_new_codable %}@inlinable

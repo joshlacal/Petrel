@@ -50,7 +50,7 @@ extension {{ type_name }}: _PetrelFastJSONCodable {
         return nil
     }
 }
-{%- if '_PetrelCBOREventStreamMessage' not in cbor_proto %}
+{%- if not (message_union and type_name == struct_name ~ '.Message') %}
 
 extension {{ type_name }}: _PetrelFastDAGCBORCodable {
     {#- Intentionally non-@inlinable: concrete `Self` specializes `NewCBORDecoder`/`NewCBOREncoder`

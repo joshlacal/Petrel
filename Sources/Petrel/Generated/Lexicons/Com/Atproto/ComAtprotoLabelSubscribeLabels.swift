@@ -16,7 +16,7 @@ public struct ComAtprotoLabelSubscribeLabels {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             seq: Int,
@@ -534,7 +534,7 @@ public struct ComAtprotoLabelSubscribeLabels {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             name: String,
@@ -1283,10 +1283,14 @@ public struct ComAtprotoLabelSubscribeLabels {
         ) throws(CodingError.Decoding) -> Message {
             switch try _NewCodableTypeTagVisitor().visitUTF8Bytes(typeTag) {
             case .labels:
-                return try .labels(decoder.decode(Labels.self))
+                var payload = try Labels._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "com.atproto.label.subscribeLabels#labels"
+                return .labels(payload)
 
             case .info:
-                return try .info(decoder.decode(Info.self))
+                var payload = try Info._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "com.atproto.label.subscribeLabels#info"
+                return .info(payload)
 
             case let ._petrelUnknown(type):
                 throw CodingError.dataCorrupted(at: decoder.codingPath, debugDescription: "Unknown message type: \(type)")
