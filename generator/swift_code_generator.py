@@ -427,6 +427,8 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 'name': name,
                 'ident': ident,
                 'ident_bare': ident_bare,
+                # Only inout retains its keyword meaning in a Swift call-site label.
+                'argument_label': ident if ident_bare == 'inout' else ident_bare,
                 'key': ident,
                 'key_needs_raw_value': ident_bare != name,
                 'var': ident_bare,
@@ -452,7 +454,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
     def simple_property(name: str, swift_type: str) -> Dict[str, Any]:
         """A required property outside any Lexicon schema (the `data` of a binary body)."""
         return {
-            'name': name, 'ident': name, 'ident_bare': name, 'key': name,
+            'name': name, 'ident': name, 'ident_bare': name, 'argument_label': name, 'key': name,
             'key_needs_raw_value': False, 'var': name, 'tri_state': False,
             'wrapped_type': swift_type, 'type': swift_type, 'optional': False,
             'wire_optional': False, 'required_nullable': False, 'nullable': False,

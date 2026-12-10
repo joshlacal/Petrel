@@ -518,7 +518,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                 {%- endfor %}
                 return Self(
                     {%- for prop in properties %}
-                    {{ prop.ident }}: _nc_{{ prop.ident_bare }}{% if not loop.last or ctx.extra_fields or keeps_tag or has_boxed %},{% endif %}
+                    {{ prop.argument_label }}: _nc_{{ prop.ident_bare }}{% if not loop.last or ctx.extra_fields or keeps_tag or has_boxed %},{% endif %}
                     {%- endfor %}
                     {%- if ctx.extra_fields %}
                     {{ ctx.extra_name }}: _ncExtraFields{% if keeps_tag or has_boxed %},{% endif %}
@@ -864,7 +864,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                 {%- endif %}
                 return Self(
                     {%- for prop in properties %}
-                    {{ prop.ident }}: _nc_{{ prop.ident_bare }}{% if req_mask and (not prop.optional) and (not prop.required_nullable) %}.unsafelyUnwrapped{% endif %}{% if not loop.last or ctx.extra_fields or keeps_tag or has_boxed %},{% endif %}
+                    {{ prop.argument_label }}: _nc_{{ prop.ident_bare }}{% if req_mask and (not prop.optional) and (not prop.required_nullable) %}.unsafelyUnwrapped{% endif %}{% if not loop.last or ctx.extra_fields or keeps_tag or has_boxed %},{% endif %}
                     {%- endfor %}
                     {%- if ctx.extra_fields %}
                     {{ ctx.extra_name }}: _ncExtraFields{% if keeps_tag or has_boxed %},{% endif %}
@@ -1173,7 +1173,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                 {%- endfor %}
                 return Self(
                     {%- for prop in properties %}
-                    {{ prop.ident }}: _nc_{{ prop.ident_bare }}{% if not loop.last or ctx.extra_fields or keeps_tag or has_boxed %},{% endif %}
+                    {{ prop.argument_label }}: _nc_{{ prop.ident_bare }}{% if not loop.last or ctx.extra_fields or keeps_tag or has_boxed %},{% endif %}
                     {%- endfor %}
                     {%- if ctx.extra_fields %}
                     {{ ctx.extra_name }}: _ncExtraFields{% if keeps_tag or has_boxed %},{% endif %}
@@ -1523,7 +1523,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                 {%- endif %}
                 return Self(
                     {%- for prop in properties %}
-                    {{ prop.ident }}: _nc_{{ prop.ident_bare }}{% if req_mask and (not prop.optional) and (not prop.required_nullable) %}.unsafelyUnwrapped{% endif %}{% if not loop.last or ctx.extra_fields or keeps_tag or has_boxed %},{% endif %}
+                    {{ prop.argument_label }}: _nc_{{ prop.ident_bare }}{% if req_mask and (not prop.optional) and (not prop.required_nullable) %}.unsafelyUnwrapped{% endif %}{% if not loop.last or ctx.extra_fields or keeps_tag or has_boxed %},{% endif %}
                     {%- endfor %}
                     {%- if ctx.extra_fields %}
                     {{ ctx.extra_name }}: _ncExtraFields{% if keeps_tag or has_boxed %},{% endif %}
