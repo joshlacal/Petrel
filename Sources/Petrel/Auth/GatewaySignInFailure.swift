@@ -36,10 +36,11 @@ public enum GatewaySignInFailure: Sendable, Hashable {
     /// A saved sign-in may exist, but secure storage could not read it.
     case pendingStateUnreadable
 
-    /// Before the first sign-in request was sent, the gateway's host name resolved to a private
-    /// or reserved address, so the client's address safety check refused to connect. Nothing
-    /// reached the gateway. A VPN, proxy or content filter that answers DNS with placeholder
-    /// addresses causes this.
+    /// Before the first sign-in request was sent, the client's address safety check refused to
+    /// connect to the gateway. Nothing reached the gateway. This applies to a gateway the check
+    /// still covers: one given as an IP literal, or as a host name that is not `https`. A
+    /// gateway named by an `https` host name is exempt from the check, so a VPN, proxy or
+    /// content filter that answers DNS with placeholder addresses does not cause this for it.
     case preflightAddressRefused
 
     /// The address safety check refused a request after the first one was cleared to go: when the
