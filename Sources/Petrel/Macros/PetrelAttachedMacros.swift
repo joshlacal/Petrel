@@ -1,5 +1,5 @@
 import Foundation
-import NewCodable
+import SIMDSerialization
 import PetrelCore
 
 // MARK: - Supporting Types & Helpers for Attached Macros

@@ -1,5 +1,5 @@
 import Foundation
-import NewCodable
+import SIMDSerialization
 import PetrelCore
 
 extension ATProtoData: _PetrelFastJSONCodable {

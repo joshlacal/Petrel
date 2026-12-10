@@ -1,5 +1,5 @@
 import Foundation
-import NewCodable
+import SIMDSerialization
 import PetrelCore
 
 // Support types for generated Lexicon model decoding and encoding.

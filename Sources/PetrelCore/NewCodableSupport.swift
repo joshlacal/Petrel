@@ -6,7 +6,7 @@
     import Musl
 #endif
 import Foundation
-import NewCodable
+import SIMDSerialization
 import Synchronization
 
 // MARK: - Thread-Local Pure Decode Box Cache

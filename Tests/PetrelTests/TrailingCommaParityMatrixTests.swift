@@ -1,5 +1,5 @@
 import Foundation
-import NewCodable
+import SIMDSerialization
 @testable import Petrel
 import PetrelCore
 import Testing

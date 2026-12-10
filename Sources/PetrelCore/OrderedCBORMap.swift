@@ -79,6 +79,7 @@ public struct OrderedCBORMap: DAGCBOREncodable {
     }
 }
 
+// `Iterable` and `BorrowingIteratorAdapter` require Swift 6.4 stdlib OS 27 availability; keep at 27.
 @available(macOS 27, iOS 27, tvOS 27, *)
 extension OrderedCBORMap: Sequence, Iterable {
     public typealias Element = (key: String, value: Any)

@@ -184,7 +184,7 @@ let package = Package(
                 "PetrelCrypto",
                 "SwiftCBOR",
                 .product(name: "Crypto", package: "swift-crypto"),
-                .product(name: "NewCodable", package: "swift-serialization-simd"),
+                .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
@@ -224,7 +224,7 @@ let package = Package(
                 .product(name: "AsyncDNSResolver", package: "swift-async-dns-resolver"),
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "Logging", package: "swift-log"),
-                .product(name: "NewCodable", package: "swift-serialization-simd"),
+                .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
                 .target(name: "CLibSecretShim", condition: .when(platforms: [.linux])),
             ],
             swiftSettings: [
@@ -351,7 +351,7 @@ let package = Package(
             name: "PetrelOzone",
             dependencies: [
                 "Petrel",
-                .product(name: "NewCodable", package: "swift-serialization-simd"),
+                .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
@@ -443,7 +443,7 @@ let package = Package(
                 "Petrel",
                 "PetrelCrypto",
                 .product(name: "Logging", package: "swift-log"),
-                .product(name: "NewCodable", package: "swift-serialization-simd"),
+                .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
             ],
             resources: [.copy("Vectors")]
         ),
@@ -537,7 +537,7 @@ let package = Package(
             name: "PetrelLexiconFixture",
             dependencies: [
                 "Petrel",
-                .product(name: "NewCodable", package: "swift-serialization-simd"),
+                .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
             ],
             path: "Tests/LexiconFixture/Generated",
             swiftSettings: [
@@ -559,7 +559,7 @@ let package = Package(
                 .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax"),
                 .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
                 .product(name: "SwiftSyntaxMacrosTestSupport", package: "swift-syntax"),
-                .product(name: "NewCodable", package: "swift-serialization-simd"),
+                .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
