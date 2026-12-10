@@ -1,5 +1,5 @@
 {
-  "originHash" : "b4595b894bc77ad84eacb0fbb52d92b3e39d0153663f273f8a31d10e5f00be10",
+  "originHash" : "125731dd98d5a4f4aabd1e1d4240d64948488369585222d797854d5b41c61d4b",
   "pins" : [
     {
       "identity" : "swift-asn1",
@@ -60,8 +60,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/joshlacal/swift-serialization-simd.git",
       "state" : {
-        "revision" : "55d39850692a1a163e65d99a49eb465cc72df139",
-        "version" : "0.1.0"
+        "revision" : "e57f9fb8989370a62ec1d3f8aa788c325363de6e",
+        "version" : "0.2.0"
       }
     },
     {

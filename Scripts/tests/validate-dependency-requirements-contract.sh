@@ -44,13 +44,13 @@ expected = {
         "0.25.0",
         "0.26.0",
     ),
-    # Petrel's NewCodable JSON backend (Sources/PetrelCore, Petrel, PetrelOzone)
+    # Petrel's JSON and DAG-CBOR backend (Sources/PetrelCore, Petrel, PetrelOzone)
     # builds against joshlacal/swift-serialization-simd, a pre-1.0 fork of
-    # swiftlang/swift-serialization. Bounded to the reviewed 0.1.x minor range.
+    # swiftlang/swift-serialization. Bounded to the reviewed 0.2.x minor range.
     "swift-serialization-simd": (
         "https://github.com/joshlacal/swift-serialization-simd.git",
-        "0.1.0",
         "0.2.0",
+        "0.3.0",
     ),
 }
 # No dependency is currently held to one exact release. The mechanism stays
