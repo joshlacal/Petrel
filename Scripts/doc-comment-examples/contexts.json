@@ -121,6 +121,10 @@
       "starts": "let gateway = try GatewayConfiguration(",
       "parameters": "oauthConfig: OAuthConfig"
     },
+    "Sources/Petrel/Auth/GatewaySignInFailure.swift#1": {
+      "starts": "do {",
+      "parameters": "client: ATProtoClient, url: URL, report: (GatewaySignInFailure) -> Void"
+    },
     "Sources/Petrel/Network/ATProtoWebSocketFrameDecoder.swift#1": {
       "starts": "do {",
       "parameters": "subscription: EventStreamSubscription<ComAtprotoSyncSubscribeRepos.Message>"
