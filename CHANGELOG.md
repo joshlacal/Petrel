@@ -17,6 +17,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- Generated Swift records can read and write canonical DAG-CBOR directly on macOS 26,
+  iOS 26 and later, and on Linux. Subscription clients can decode supported binary messages
+  directly. Older supported Apple systems continue to use the existing binary decoding path.
+- The Swift serialization dependency now exports the `SIMDSerialization` module. Clients
+  that name the fork's SwiftPM product, write `import NewCodable`, or qualify a type such as
+  `NewCodable.JSONParserDecoder` should use `SIMDSerialization` in those places and rebuild.
+  Petrel retains the `PetrelJSON.decodeNewCodable` and `encodeNewCodable` method names.
 - **Dual license (`MIT OR Apache-2.0`):** Petrel (Swift, Rust, Kotlin, and `petrel-gen`) is now
   consistently declared and packaged under `MIT OR Apache-2.0` (`LICENSE-MIT` and
   `LICENSE-APACHE`, with `LICENSE` retaining the MIT text; copyright `2023-2026 Josh LaCalamito`),
