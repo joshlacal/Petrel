@@ -19,6 +19,13 @@ import Foundation
 /// Both callback URLs must be absolute `https` URLs with a host and no user info, query or
 /// fragment.
 ///
+/// Because the app names the gateway itself, Petrel does not apply its private/reserved address
+/// policy to an `https` gateway hostname: a request to it goes ahead whatever address the name
+/// resolves to, and the connection is authenticated by TLS for that name. This keeps sign-in
+/// working behind proxy and VPN apps that answer DNS with placeholder addresses. The policy
+/// still applies to every other host, to a gateway given as an IP literal, and to redirects
+/// that leave the gateway host.
+///
 /// ```swift
 /// let gateway = try GatewayConfiguration(
 ///     gatewayURL: URL(string: "https://api.example.com")!,
@@ -61,6 +68,13 @@ public struct GatewayConfiguration: Sendable, Equatable {
         self.gatewayURL = gatewayURL
         self.callbackURL = callbackURL
         self.permissionCallbackURL = permissionCallbackURL
+    }
+
+    /// The hosts Petrel exempts from its private/reserved address policy for this gateway:
+    /// the gateway's hostname when ``gatewayURL`` is `https` and names its host by DNS name,
+    /// and none otherwise. See ``AddressPolicyExemption``.
+    package var addressPolicyExemptHosts: Set<String> {
+        AddressPolicyExemption.hosts(forFirstPartyOrigin: gatewayURL)
     }
 
     /// The web origin of ``callbackURL`` (`https://host[:port]`), sent as `Origin` on the

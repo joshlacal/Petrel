@@ -616,34 +616,78 @@ struct GatewayLoginSessionSwapTests {
         }
     }
 
-    @Test("Step 3: Transport DNS rebinding to private IP fails with security violation")
-    func testTransportDNSRebindingSecurityViolation() async throws {
+    /// The gateway host is named by the app and authenticated by TLS, so it is exempt from the
+    /// private/reserved address policy. Before the exemption, a proxy or VPN app that answers
+    /// DNS with a placeholder address made the code exchange fail before it was sent.
+    @Test(
+        "Sign-in completes when the gateway host resolves to a private or placeholder address",
+        arguments: ["198.18.0.7", "10.0.0.1"], [false, true]
+    )
+    func signInCompletesBehindPlaceholderDNS(address: String, productionSession: Bool) async throws {
         let backend = InMemorySecureStorage()
         let handler: @Sendable (URLRequest) -> (HTTPURLResponse, Data) = { req in
             let url = req.url!
             if url.path.hasSuffix("/auth/exchange") {
                 let json = "{\"session_id\":\"\(sampleSessionID)\"}"
                 return (makeHTTPResponse(url: url, statusCode: 200), Data(json.utf8))
+            } else if url.path.hasSuffix("/auth/session") {
+                let json = "{\"active\":true,\"did\":\"\(aliceDID)\"}"
+                return (makeHTTPResponse(url: url, statusCode: 200), Data(json.utf8))
             }
             return (makeHTTPResponse(url: url, statusCode: 404), Data("{}".utf8))
         }
 
         try await withGatewayLoginTransport(backend, handler: handler) {
-            let storage = KeychainStorage(namespace: "test.gateway.dns_rebinding")
+            let storage = KeychainStorage(namespace: "test.gateway.placeholder_dns.\(UUID().uuidString)")
             let accountManager = await AccountManager(storage: storage)
-            let strategy = makeStrategy(storage: storage, accountManager: accountManager)
+            // `productionSession` exercises the hardened delegate the strategy builds for itself.
+            let strategy = productionSession
+                ? ConfidentialGatewayStrategy(gatewayURL: gatewayURL, storage: storage, accountManager: accountManager)
+                : makeStrategy(storage: storage, accountManager: accountManager)
 
             _ = try await strategy.startOAuthFlow(identifier: "alice.test")
+            NetworkService.dnsResolverOverride = { _ in [address] }
 
-            // Override DNS resolver to return private IP range
-            NetworkService.dnsResolverOverride = { _ in ["10.0.0.1"] }
+            let callbackURL = URL(string: "\(callbackBase)?code=\(validCode)")!
+            let result = try await strategy.handleOAuthCallback(url: callbackURL)
+            #expect(result.did == aliceDID)
+            #expect(try await storage.getGatewaySession(for: aliceDID) != nil)
+            let exchanges = GatewayLoginTestURLProtocol.recordedRequests().filter { $0.url?.path.hasSuffix("/auth/exchange") == true }
+            #expect(exchanges.count == 1)
+        }
+    }
 
+    @Test("A gateway given as a private IP literal is still refused")
+    func gatewayAsPrivateIPLiteralIsRefused() async throws {
+        let backend = InMemorySecureStorage()
+        let handler: @Sendable (URLRequest) -> (HTTPURLResponse, Data) = { req in
+            let url = req.url!
+            if url.path.hasSuffix("/auth/exchange") {
+                let json = "{\"session_id\":\"\(sampleSessionID)\"}"
+                return (makeHTTPResponse(url: url, statusCode: 200), Data(json.utf8))
+            } else if url.path.hasSuffix("/auth/session") {
+                let json = "{\"active\":true,\"did\":\"\(aliceDID)\"}"
+                return (makeHTTPResponse(url: url, statusCode: 200), Data(json.utf8))
+            }
+            return (makeHTTPResponse(url: url, statusCode: 404), Data("{}".utf8))
+        }
+
+        try await withGatewayLoginTransport(backend, handler: handler) {
+            let storage = KeychainStorage(namespace: "test.gateway.ip_literal.\(UUID().uuidString)")
+            let accountManager = await AccountManager(storage: storage)
+            let strategy = try makeStrategy(
+                storage: storage,
+                accountManager: accountManager,
+                configuration: .legacyEquivalent(gatewayURL: #require(URL(string: "https://10.0.0.1")))
+            )
+
+            _ = try await strategy.startOAuthFlow(identifier: "alice.test")
             let callbackURL = URL(string: "\(callbackBase)?code=\(validCode)")!
             await #expect(throws: (any Error).self) {
                 try await strategy.handleOAuthCallback(url: callbackURL)
             }
-
             #expect(try await storage.getGatewaySession(for: aliceDID) == nil)
+            #expect(GatewayLoginTestURLProtocol.recordedRequests().isEmpty)
         }
     }
 

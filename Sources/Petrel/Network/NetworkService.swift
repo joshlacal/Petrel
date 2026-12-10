@@ -2146,10 +2146,14 @@ public actor NetworkService: NetworkServiceProtocol {
             if let fixture = delegate.fixtureTransport {
                 addresses = try fixture.approvedAddresses(for: url)
             } else {
-                addresses = try await Self.resolveApprovedAddresses(host: host, isLocal: isLocal)
+                addresses = try await Self.resolveApprovedAddresses(
+                    host: host, isLocal: isLocal, exemptHosts: delegate.addressPolicyExemptHosts(covering: url)
+                )
             }
         #else
-            addresses = try await Self.resolveApprovedAddresses(host: host, isLocal: isLocal)
+            addresses = try await Self.resolveApprovedAddresses(
+                host: host, isLocal: isLocal, exemptHosts: delegate.addressPolicyExemptHosts(covering: url)
+            )
         #endif
         let task = targetSession.dataTask(with: request)
         // Register before anything can cancel the task. URLSession reports a task cancelled
@@ -2212,10 +2216,14 @@ public actor NetworkService: NetworkServiceProtocol {
             if let fixture = delegate.fixtureTransport {
                 addresses = try fixture.approvedAddresses(for: url)
             } else {
-                addresses = try await Self.resolveApprovedAddresses(host: host, isLocal: isLocal)
+                addresses = try await Self.resolveApprovedAddresses(
+                    host: host, isLocal: isLocal, exemptHosts: delegate.addressPolicyExemptHosts(covering: url)
+                )
             }
         #else
-            addresses = try await Self.resolveApprovedAddresses(host: host, isLocal: isLocal)
+            addresses = try await Self.resolveApprovedAddresses(
+                host: host, isLocal: isLocal, exemptHosts: delegate.addressPolicyExemptHosts(covering: url)
+            )
         #endif
         var rawRequest = request
         rawRequest.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
@@ -2964,7 +2972,11 @@ public actor NetworkService: NetworkServiceProtocol {
         }()
         let websocketHost = resolvedURL.host?.lowercased() ?? ""
         let websocketIsLocal = websocketHost == "localhost" || websocketHost == "127.0.0.1" || websocketHost == "::1"
-        let websocketAddresses = try await Self.resolveApprovedAddresses(host: websocketHost, isLocal: websocketIsLocal)
+        let websocketAddresses = try await Self.resolveApprovedAddresses(
+            host: websocketHost,
+            isLocal: websocketIsLocal,
+            exemptHosts: sessionDelegate.addressPolicyExemptHosts(covering: resolvedURL)
+        )
         if let urlSessionTask = webSocketTask as? URLSessionTask {
             sessionDelegate.contextManager.setApprovedAddresses(websocketAddresses, for: urlSessionTask)
         }
@@ -3140,13 +3152,25 @@ public actor NetworkService: NetworkServiceProtocol {
                 return fixture.permits(url)
             }
         #endif
-        return try await Self.validateURL(url)
+        return try await Self.validateURL(url, addressPolicyExemptHosts: sessionDelegate.addressPolicyExemptHosts)
+    }
+
+    /// Sets the hosts this service's transports exempt from the private/reserved address
+    /// policy. Pass only hosts taken from the app's own configuration, never a host read from
+    /// the network; see ``AddressPolicyExemption``.
+    package nonisolated func setAddressPolicyExemptHosts(_ hosts: Set<String>) {
+        sessionDelegate.setAddressPolicyExemptHosts(hosts)
+        exactAuthSessionDelegate.setAddressPolicyExemptHosts(hosts)
+        anonymousSessionDelegate.setAddressPolicyExemptHosts(hosts)
     }
 
     /// Validates the URL for security against scheme policy and DNS rebinding / private ranges.
-    /// - Parameter url: The URL to validate.
+    /// - Parameters:
+    ///   - url: The URL to validate.
+    ///   - addressPolicyExemptHosts: Hosts the app names as its own backend. An `https` or
+    ///     `wss` URL on one of them skips the private/reserved range check, not the scheme check.
     /// - Returns: A boolean indicating whether the URL is valid.
-    package static func validateURL(_ url: URL) async throws -> Bool {
+    package static func validateURL(_ url: URL, addressPolicyExemptHosts: Set<String> = []) async throws -> Bool {
         guard let scheme = url.scheme?.lowercased() else {
             LogManager.logError("Missing URL scheme")
             return false
@@ -3168,13 +3192,25 @@ public actor NetworkService: NetworkServiceProtocol {
             return false
         }
 
-        _ = try await Self.resolveApprovedAddresses(host: normalizedHost, isLocal: isLocalTarget)
+        _ = try await Self.resolveApprovedAddresses(
+            host: normalizedHost,
+            isLocal: isLocalTarget,
+            exemptHosts: AddressPolicyExemption.covers(url, hosts: addressPolicyExemptHosts) ? addressPolicyExemptHosts : []
+        )
         return true
     }
 
     /// Resolves and validates host IP addresses against private and reserved ranges.
     /// Returns the set of approved normalized IP addresses, or throws `NetworkError.securityViolation`.
-    package static func resolveApprovedAddresses(host: String, isLocal: Bool) async throws -> Set<String> {
+    ///
+    /// A host in `exemptHosts` must still resolve, but its answers are approved whatever range
+    /// they fall in. Callers pass exempt hosts only for an `https` or `wss` request; see
+    /// ``AddressPolicyExemption``.
+    package static func resolveApprovedAddresses(
+        host: String,
+        isLocal: Bool,
+        exemptHosts: Set<String> = []
+    ) async throws -> Set<String> {
         let normalizedHost = host.lowercased()
         let rawAddresses: [String]
         #if canImport(Network)
@@ -3200,6 +3236,8 @@ public actor NetworkService: NetworkServiceProtocol {
             guard addresses.allSatisfy({ $0 == "127.0.0.1" || $0 == "::1" }) else {
                 throw NetworkError.securityViolation
             }
+        } else if AddressPolicyExemption.covers(host: normalizedHost, hosts: exemptHosts) {
+            return addresses
         } else {
             guard !addresses.contains(where: IPAddress.isPrivateOrReservedAddress) else {
                 throw NetworkError.securityViolation

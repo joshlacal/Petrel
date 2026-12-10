@@ -303,8 +303,20 @@ private func effectivePort(for url: URL) -> Int? {
 /// `GatewayConfiguration`; there are no built-in hosts.
 actor ConfidentialGatewayStrategy: AuthStrategy {
     enum GatewayError: Error, LocalizedError {
+        /// Why a sign-in callback was refused before any request was made. Diagnostic detail
+        /// only: every value is the same refusal to callers. See `GatewaySignInFailure`.
+        enum CallbackRefusal: Sendable, Equatable {
+            /// Not a sign-in callback this client can use, or its code is missing or too long.
+            case malformed
+            /// Answers a sign-in already declined here, or arrived at another redirect address.
+            case rejected
+            case pendingStateMissing
+            case pendingStateExpired
+            case pendingStateUnreadable
+        }
+
         case missingSession
-        case invalidCallbackURL
+        case invalidCallbackURL(CallbackRefusal)
         case invalidGatewayURL
         case invalidSession
         case sessionExpired
@@ -316,6 +328,8 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         /// The gateway answered `/auth/session` with a rate limit (429) or a server error
         /// (5xx). The session itself may be fine, so this must never be read as sign-out.
         case temporarilyUnavailable(statusCode: Int)
+        /// The gateway answered the sign-in code exchange with an error status other than 401.
+        case exchangeRejected(statusCode: Int)
         case upgradeFailed(String)
         var errorDescription: String? {
             switch self {
@@ -337,6 +351,8 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
                 return "Gateway upgrade is temporarily unavailable. Please try again later."
             case .temporarilyUnavailable:
                 return "The sign-in server is busy. Please try again in a moment."
+            case let .exchangeRejected(statusCode):
+                return "The sign-in server refused the sign-in (HTTP \(statusCode))."
             case let .upgradeFailed(message):
                 return message
             }
@@ -549,7 +565,11 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
                     config.protocolClasses = testClasses
                 }
             #endif
-            let delegate = HardenedURLSessionDelegate(allowsRedirects: false, limits: .default)
+            let delegate = HardenedURLSessionDelegate(
+                allowsRedirects: false,
+                limits: .default,
+                addressPolicyExemptHosts: configuration.addressPolicyExemptHosts
+            )
             sessionDelegate = delegate
             #if DEBUG && canImport(Network) && canImport(Security)
                 if let fixture = delegate.fixtureTransport {
@@ -569,10 +589,14 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             if let fixture = sessionDelegate?.fixtureTransport {
                 approved = fixture.permits(url)
             } else {
-                approved = try await NetworkService.validateURL(url)
+                approved = try await NetworkService.validateURL(
+                    url, addressPolicyExemptHosts: configuration.addressPolicyExemptHosts
+                )
             }
         #else
-            approved = try await NetworkService.validateURL(url)
+            approved = try await NetworkService.validateURL(
+                url, addressPolicyExemptHosts: configuration.addressPolicyExemptHosts
+            )
         #endif
         guard approved else { throw GatewayError.networkError(NetworkError.securityViolation) }
         guard let delegate = sessionDelegate else {
@@ -820,12 +844,23 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         }
     #endif
 
+    /// Names why saved sign-in state could not be consumed, without the state token or its value.
+    private static func callbackRefusal(forPendingStateError error: any Error) -> GatewayError.CallbackRefusal {
+        if case KeychainError.expiredState = error {
+            return .pendingStateExpired
+        }
+        if KeychainManager.isItemNotFound(error) {
+            return .pendingStateMissing
+        }
+        return .pendingStateUnreadable
+    }
+
     private func handleOAuthCallbackLocked(url: URL) async throws -> (did: String, handle: String?, pdsURL: URL) {
         // Legacy fragment session path is strictly rejected
         guard url.fragment == nil, configuration.isSignInCallback(url), let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let queryItems = components.queryItems
         else {
-            throw GatewayError.invalidCallbackURL
+            throw GatewayError.invalidCallbackURL(.malformed)
         }
 
         // On error callback, consume and purge pending state ONLY IF matching active flow
@@ -834,11 +869,14 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
                   !stateParam.isEmpty
             else {
                 logger.debug("ConfidentialGatewayStrategy: Received error callback without state parameter; ignoring.")
-                throw GatewayError.invalidCallbackURL
+                throw GatewayError.invalidCallbackURL(.malformed)
             }
-            guard let pending = try? await storage.consumePendingGatewayLogin(stateParam) else {
+            let pending: PendingGatewayLoginState
+            do {
+                pending = try await storage.consumePendingGatewayLogin(stateParam)
+            } catch {
                 logger.debug("ConfidentialGatewayStrategy: Received error callback with unmatched state parameter; ignoring.")
-                throw GatewayError.invalidCallbackURL
+                throw GatewayError.invalidCallbackURL(Self.callbackRefusal(forPendingStateError: error))
             }
             recordDeniedStateToken(pending.stateToken)
             try? await storage.deletePendingGatewayLogin(for: pending.stateToken)
@@ -853,12 +891,12 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
               !code.isEmpty,
               code.count <= 512
         else {
-            throw GatewayError.invalidCallbackURL
+            throw GatewayError.invalidCallbackURL(.malformed)
         }
 
         let stateParam = queryItems.first(where: { $0.name == "state" })?.value
         if let stateParam, !stateParam.isEmpty, consumeDeniedStateTokenIfPresent(stateParam) {
-            throw GatewayError.invalidCallbackURL
+            throw GatewayError.invalidCallbackURL(.rejected)
         }
         let stateKey = (stateParam != nil && !stateParam!.isEmpty) ? stateParam! : gatewayStateKey()
         // Atomically consume state before any network calls
@@ -874,11 +912,11 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             inFlightLoginStateTokens.remove(pendingState.stateToken)
             inFlightLoginStateTokens.remove(gatewayStateKey())
         } catch {
-            throw GatewayError.invalidCallbackURL
+            throw GatewayError.invalidCallbackURL(Self.callbackRefusal(forPendingStateError: error))
         }
 
         if consumeDeniedStateTokenIfPresent(pendingState.stateToken) {
-            throw GatewayError.invalidCallbackURL
+            throw GatewayError.invalidCallbackURL(.rejected)
         }
 
         // Validate callback redirect URI against the persisted initiating redirect URI
@@ -888,7 +926,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
               components.port == expectedRedirect.port,
               (components.path.isEmpty ? "/" : components.path) == (expectedRedirect.path.isEmpty ? "/" : expectedRedirect.path)
         else {
-            throw GatewayError.invalidCallbackURL
+            throw GatewayError.invalidCallbackURL(.rejected)
         }
 
         // Exchange code with browser nonce
@@ -910,7 +948,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             if httpResponse.statusCode == 401 {
                 throw GatewayError.sessionExpired
             }
-            throw GatewayError.invalidSession
+            throw GatewayError.exchangeRejected(statusCode: httpResponse.statusCode)
         }
 
         let exchangeResp: GatewayExchangeResponseBody
