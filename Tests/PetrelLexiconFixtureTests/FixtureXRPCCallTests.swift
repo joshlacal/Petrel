@@ -289,6 +289,28 @@ final class FixtureXRPCCallTests: XCTestCase {
         } catch is DecodingError {}
     }
 
+    /// A caller's own message type is decoded with the service's JSON decoder, which reads
+    /// ISO-8601 date strings into Foundation `Date` values.
+    func testSubscriptionDecodesFoundationDatesInACustomMessageType() async throws {
+        struct CustomEvent: Codable, Sendable {
+            let seq: Int
+            let time: Date
+        }
+        let data = try frame(
+            header: ["op": 1, "t": "#custom"],
+            payload: ["seq": 11, "time": "2026-12-10T12:34:56Z"]
+        )
+
+        let message = try await service().decodeSubscriptionFrame(
+            data,
+            as: CustomEvent.self,
+            endpoint: "com.example.widget.subscribeThings"
+        )
+
+        XCTAssertEqual(message?.seq, 11)
+        XCTAssertEqual(message?.time, Date(timeIntervalSince1970: 1_796_906_096))
+    }
+
     func testOverlayTypeNSIDAndWireRenamedQueryParametersMatchMirrorParity() throws {
         XCTAssertEqual(ComExampleWidgetNote.typeNSID, try NSID(nsidString: "com.example.widget.note"))
         XCTAssertEqual(ComExampleWidgetNote.typeNSID.authority, "com.example.widget")

@@ -3084,11 +3084,12 @@ public actor NetworkService: NetworkServiceProtocol {
         as messageType: Message.Type,
         endpoint: String
     ) throws -> Message? {
-        switch try ATProtoWebSocketFrameDecoder._petrelDecodeEventStreamFrame(
+        switch try ATProtoWebSocketFrameDecoder._decodeEventStreamFrame(
             data,
             as: messageType,
             defaultLexicon: endpoint,
-            includeSequence: false
+            includeSequence: false,
+            fallback: jsonDecoder
         ) {
         case let .message(decoded, _, _):
             return decoded

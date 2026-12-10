@@ -210,6 +210,43 @@ public enum ATProtoWebSocketFrameDecoder {
         defaultLexicon: String? = nil,
         includeSequence: Bool = false
     ) throws -> _PetrelDirectEventStreamFrame<Message> {
+        try _decodeEventStreamFrame(
+            bytes,
+            as: messageType,
+            defaultLexicon: defaultLexicon,
+            includeSequence: includeSequence,
+            fallback: nil
+        )
+    }
+
+    /// Decodes an event-stream frame. `fallback` is the Foundation decoder used for a message
+    /// type that Petrel's own JSON backend does not handle, such as a caller's `Codable` type
+    /// with Foundation `Date` fields; `nil` uses a default `JSONDecoder`.
+    static func _decodeEventStreamFrame<Message: Decodable & Sendable>(
+        _ data: Data,
+        as messageType: Message.Type,
+        defaultLexicon: String?,
+        includeSequence: Bool,
+        fallback: JSONDecoder?
+    ) throws -> _PetrelDirectEventStreamFrame<Message> {
+        try data.withUnsafeBytes { raw in
+            try _decodeEventStreamFrame(
+                RawSpan(_unsafeBytes: raw),
+                as: messageType,
+                defaultLexicon: defaultLexicon,
+                includeSequence: includeSequence,
+                fallback: fallback
+            )
+        }
+    }
+
+    static func _decodeEventStreamFrame<Message: Decodable & Sendable>(
+        _ bytes: RawSpan,
+        as messageType: Message.Type,
+        defaultLexicon: String?,
+        includeSequence: Bool,
+        fallback: JSONDecoder?
+    ) throws -> _PetrelDirectEventStreamFrame<Message> {
         let count = bytes.byteCount
         guard count > 0 else {
             throw NetworkError.invalidResponse(description: "Empty WebSocket frame")
@@ -243,7 +280,11 @@ public enum ATProtoWebSocketFrameDecoder {
                 return .unknownMessageType(frame.messageType, sequence: includeSequence ? frame.sequence : nil)
             }
             do {
-                let decoded = try PetrelJSON.decode(Message.self, from: frame.jsonData)
+                let decoded = if let fallback {
+                    try PetrelJSON.decode(Message.self, from: frame.jsonData, fallback: fallback)
+                } else {
+                    try PetrelJSON.decode(Message.self, from: frame.jsonData)
+                }
                 return .message(decoded, messageType: frame.messageType, sequence: includeSequence ? frame.sequence : nil)
             } catch {
                 return .undecodablePayload(messageType: frame.messageType, sequence: includeSequence ? frame.sequence : nil, error: error)
