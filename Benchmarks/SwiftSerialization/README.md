@@ -120,6 +120,28 @@ The byte checks covered 79 posts and all 1,868 record blocks in the signed repos
 
 For the same 50 typed posts, the compatibility encoder took 67.99 µs and the forced SwiftCBOR plus JSON fallback decoder took 460.14 µs. The direct encoder took 5.02 µs and the direct typed decoder took 17.59 µs. The JSON bridge and the direct binary subscription decoder returned the same typed messages in 5.23 and 1.05 µs per frame, respectively. The lower W4 direct-dispatch and lazy-capture numbers measure individual blocks. The CAR API additionally enforces its record compatibility rules. Archive opening and signature verification are timed in separate rows.
 
+### Review fixes to the candidate
+
+A review of the candidate above found two costs in Petrel and one in the serializer. JSON encoding built an error path for every date it wrote, which took a 50-post timeline from 10 heap allocations on `main` to 742. Dates and language tags stored `Foundation.Date` and `Locale.Language` inline; both are resilient types, so every generated record that held one lost its fixed layout and was copied through runtime calls. The serializer initialised a 3 KB scratch buffer for every value it skipped. The revision after the candidate fixes all three, built against `swift-serialization-simd` revision `8cb1e8cd`.
+
+The table compares the candidate (`6578fff5` with serializer `01b6bb09`) with the fixed code on the same M4 Max. Each figure is the best median of three interleaved `--quick --filter 'W1a|W3'` runs. Other builds were running on the machine at the time, so read the ratios rather than the absolute times. All 16 parity checks passed in every run. The first round of each build is stored in `Results/2026-12-10-m4-max-review-fixes-candidate.json` and `Results/2026-12-10-m4-max-review-fixes.json`.
+
+| Suite | Work per operation | Candidate p50 (µs) | Fixed p50 (µs) | Heap allocations |
+|---|---|---:|---:|---:|
+| W1a | 50-post JSON timeline, eager decode | 200.97 | 157.84 | 1,180 |
+| W1a | 50-post JSON timeline, encode | 81.30 | 34.66 | 742 → 10 |
+| W1a | 50-post minified JSON timeline, eager decode | 182.82 | 134.93 | 1,180 |
+| W1a | 29-post real JSON timeline, eager decode | 185.53 | 149.01 | 1,052 |
+| W1a | 29-post real JSON timeline, encode | 87.10 | 39.76 | 768 → 10 |
+| W3 | 50 posts, direct binary encode | 5.40 | 5.58 | 100 |
+| W3 | 50 posts, direct typed binary decode | 17.41 | 10.29 | 100 |
+| W3 | 50 posts, preflight only | 5.77 | 3.98 | 0 |
+| W3 | 29 real posts, direct binary encode | 9.26 | 9.60 | 123 |
+| W3 | 29 real posts, direct typed binary decode | 20.89 | 17.25 | 162 |
+| W3 | 29 real posts, preflight only | 6.97 | 5.85 | 0 |
+
+Direct binary encode measured 3 to 4% slower than the candidate in these runs; the cause has not been isolated. W2 and W4 to W6 were not re-measured for this table.
+
 ### Archive optimization measurements
 
 Three release executables ran the same 15-sample W4 hydration workload back-to-back. The CAR path reuses a validated root during record materialization. The final validator avoids per-record heap allocations while checking canonical bytes. Several correctness fixes landed between builds, so the table reports each full revision pair.
