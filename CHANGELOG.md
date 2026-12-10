@@ -20,6 +20,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- **Gateway sign-in keeps each account's service DIDs:** `ConfidentialGatewayStrategy` now saves the
+  `bskyAppViewDID` and `bskyChatDID` passed to `startOAuthFlow`, `startOAuthFlowWithState` and
+  `startOAuthFlowForSignUp` to the signed-in account. When the caller passes `nil`, a returning
+  account keeps the values already saved for it instead of being reset to Bluesky's defaults.
+  `PendingGatewayLoginState` gains optional `bskyAppViewDID` and `bskyChatDID` fields; pending
+  states saved by older versions decode with both `nil`.
 - **Release API compatibility gate (`api-breakage-allowlist.txt`):** Added the intentional `3.0.0`
   `Parametrizable.asQueryItems()` protocol requirement and redundant `isEqual(to:)` removal
   entries to `api-breakage-allowlist.txt` for the `0.1.0` baseline check.

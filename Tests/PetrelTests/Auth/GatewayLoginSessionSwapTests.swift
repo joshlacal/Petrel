@@ -873,6 +873,91 @@ struct GatewayLoginSessionSwapTests {
             }
         }
     }
+
+    private func aliceSessionHandler() -> @Sendable (URLRequest) -> (HTTPURLResponse, Data) {
+        let sessionID = sampleSessionID
+        let did = aliceDID
+        return { req in
+            let url = req.url!
+            if url.path.hasSuffix("/auth/exchange") {
+                let json = "{\"session_id\":\"\(sessionID)\"}"
+                return (makeHTTPResponse(url: url, statusCode: 200), Data(json.utf8))
+            } else if url.path.hasSuffix("/auth/session") {
+                let json = "{\"did\":\"\(did)\",\"handle\":\"alice.test\",\"active\":true,\"granted_scopes\":[\"atproto\"]}"
+                return (makeHTTPResponse(url: url, statusCode: 200), Data(json.utf8))
+            }
+            return (makeHTTPResponse(url: url, statusCode: 404), Data("{}".utf8))
+        }
+    }
+
+    @Test("Sign-in saves the AppView and chat service DIDs the caller chose")
+    func signInSavesChosenServiceDIDs() async throws {
+        let backend = InMemorySecureStorage()
+        try await withGatewayLoginTransport(backend, handler: aliceSessionHandler()) {
+            let storage = KeychainStorage(namespace: "test.gateway.service_dids_chosen")
+            let accountManager = await AccountManager(storage: storage)
+            let strategy = makeStrategy(storage: storage, accountManager: accountManager)
+
+            let (_, stateToken) = try await strategy.startOAuthFlowWithState(
+                identifier: "alice.test",
+                bskyAppViewDID: "did:web:appview.example.com#bsky_appview",
+                bskyChatDID: "did:web:chat.example.com#bsky_chat"
+            )
+            let callbackURL = URL(string: "\(callbackBase)?code=\(validCode)&state=\(stateToken)")!
+            _ = try await strategy.handleOAuthCallback(url: callbackURL)
+
+            let account = try #require(try await storage.getAccount(for: aliceDID))
+            #expect(account.bskyAppViewDID == "did:web:appview.example.com#bsky_appview")
+            #expect(account.bskyChatDID == "did:web:chat.example.com#bsky_chat")
+        }
+    }
+
+    @Test("Signing in again without chosen service DIDs keeps the account's saved ones")
+    func signInAgainKeepsSavedServiceDIDs() async throws {
+        let backend = InMemorySecureStorage()
+        try await withGatewayLoginTransport(backend, handler: aliceSessionHandler()) {
+            let storage = KeychainStorage(namespace: "test.gateway.service_dids_kept")
+            let accountManager = await AccountManager(storage: storage)
+            let strategy = makeStrategy(storage: storage, accountManager: accountManager)
+
+            let (_, firstState) = try await strategy.startOAuthFlowWithState(
+                identifier: "alice.test",
+                bskyAppViewDID: "did:web:appview.example.com#bsky_appview",
+                bskyChatDID: "did:web:chat.example.com#bsky_chat"
+            )
+            _ = try await strategy.handleOAuthCallback(
+                url: URL(string: "\(callbackBase)?code=\(validCode)&state=\(firstState)")!
+            )
+
+            let (_, secondState) = try await strategy.startOAuthFlowWithState(identifier: "alice.test")
+            _ = try await strategy.handleOAuthCallback(
+                url: URL(string: "\(callbackBase)?code=\(validCode)&state=\(secondState)")!
+            )
+
+            let account = try #require(try await storage.getAccount(for: aliceDID))
+            #expect(account.bskyAppViewDID == "did:web:appview.example.com#bsky_appview")
+            #expect(account.bskyChatDID == "did:web:chat.example.com#bsky_chat")
+        }
+    }
+
+    @Test("A first sign-in without chosen service DIDs saves Bluesky's defaults")
+    func firstSignInUsesDefaultServiceDIDs() async throws {
+        let backend = InMemorySecureStorage()
+        try await withGatewayLoginTransport(backend, handler: aliceSessionHandler()) {
+            let storage = KeychainStorage(namespace: "test.gateway.service_dids_default")
+            let accountManager = await AccountManager(storage: storage)
+            let strategy = makeStrategy(storage: storage, accountManager: accountManager)
+
+            let (_, stateToken) = try await strategy.startOAuthFlowWithState(identifier: "alice.test")
+            _ = try await strategy.handleOAuthCallback(
+                url: URL(string: "\(callbackBase)?code=\(validCode)&state=\(stateToken)")!
+            )
+
+            let account = try #require(try await storage.getAccount(for: aliceDID))
+            #expect(account.bskyAppViewDID == "did:web:api.bsky.app#bsky_appview")
+            #expect(account.bskyChatDID == "did:web:api.bsky.chat#bsky_chat")
+        }
+    }
 }
 
 // Older toolchains require the explicit conformance for strict-concurrency;
