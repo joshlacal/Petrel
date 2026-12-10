@@ -72,6 +72,7 @@
 
         private static let gatewayURL = URL(string: "https://gateway.catbird.test")!
         private static let gatewayStateKey = "https://gateway.catbird.test"
+        private static let privateAddressGatewayURL = URL(string: "https://10.0.0.1")!
         private static let callbackBase = "https://catbird.blue/oauth/callback"
         private static let validCode = "code_1234567890123456789012345678901234567"
         private static let sessionID = "123e4567-e89b-12d3-a456-426614174000"
@@ -183,10 +184,11 @@
             }
         }
 
-        @Test("A gateway host that resolves to a reserved address is refused before the exchange is sent")
+        @Test("A gateway at a private address is refused before the exchange is sent")
         func preflightAddressRefused() async throws {
-            // 198.18.0.0/15 is what VPN and proxy apps hand out as placeholder DNS answers.
-            try await withGateway(dns: ["198.18.0.1"]) { strategy, _ in
+            // The gateway is given as an address, not a name, so the refusal does not depend on
+            // how the DNS answer for a named gateway is treated.
+            try await withGateway(gatewayURL: Self.privateAddressGatewayURL) { strategy, _ in
                 _ = try await strategy.startOAuthFlow(identifier: "alice.test")
                 let failure = await signInFailure(strategy, callback: "\(Self.callbackBase)?code=\(Self.validCode)")
                 #expect(failure == .preflightAddressRefused)
@@ -263,6 +265,7 @@
         }
 
         private func withGateway(
+            gatewayURL: URL = GatewaySignInFailureTests.gatewayURL,
             dns: [String] = [GatewaySignInFailureTests.publicAddress],
             answer: @escaping @Sendable (URLRequest) -> StubbedGatewayAnswer = { _ in .http(status: 500, body: "{}") },
             _ body: @escaping (ConfidentialGatewayStrategy, KeychainStorage) async throws -> Void
@@ -284,7 +287,7 @@
                 let config = URLSessionConfiguration.ephemeral
                 config.protocolClasses = [SignInFailureURLProtocol.self]
                 let strategy = ConfidentialGatewayStrategy(
-                    configuration: .legacyEquivalent(gatewayURL: Self.gatewayURL),
+                    configuration: .legacyEquivalent(gatewayURL: gatewayURL),
                     storage: storage,
                     accountManager: accountManager,
                     urlSession: URLSession(configuration: config)
