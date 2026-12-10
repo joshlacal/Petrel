@@ -768,15 +768,22 @@ public enum PetrelDAGCBOR: Sendable {
         guard !bytes.isEmpty else {
             throw DAGCBORError.decodingFailed("Cannot decode empty data")
         }
-        var options = NewCBORDecoder.Options.dagCBOR
-        options.maximumRecursionDepth = limits.maximumDepth
-        options.maximumNodeCount = limits.maximumNodes
-        options.maximumContainerElements = limits.maximumContainerElements
-        options.allowTrailingBytes = allowTrailingBytes
-        do {
-            _ = try NewCBORDecoder.validateDAGCBOR(bytes, options: options)
-        } catch {
-            throw _petrelBridgeCBORDecodingError(error)
+        if limits.maximumDepth >= 0, limits.maximumContainerElements >= 0 {
+            var options = NewCBORDecoder.Options.dagCBOR
+            options.maximumRecursionDepth = limits.maximumDepth
+            options.maximumNodeCount = limits.maximumNodes
+            options.maximumContainerElements = limits.maximumContainerElements
+            options.allowTrailingBytes = allowTrailingBytes
+            do {
+                _ = try NewCBORDecoder.validateDAGCBOR(bytes, options: options)
+                return
+            } catch {
+                let reason = _petrelBridgeCBORDecodingError(error)
+                guard reason == .nodeLimitExceeded || reason == .depthLimitExceeded else { throw reason }
+            }
         }
+        // SIMDSerialization also counts wire map keys and tag payloads. At a boundary,
+        // let Petrel's logical-value scanner enforce the public limits exactly.
+        try DAGCBOR._validateWithPetrelLimits(bytes, limits: limits, allowTrailingBytes: allowTrailingBytes)
     }
 }

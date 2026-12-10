@@ -1116,6 +1116,15 @@ public class DAGCBOR {
             try PetrelDAGCBOR.validateDAGCBOR(bytes, limits: limits, allowTrailingBytes: allowTrailingBytes)
             return
         }
+        try _validateWithPetrelLimits(bytes, limits: limits, allowTrailingBytes: allowTrailingBytes)
+    }
+
+    // A Petrel node is a logical value. A map key and the byte string inside a CID tag do
+    // not consume a separate node. Depth is the distance of a value from the root.
+    @usableFromInline
+    static func _validateWithPetrelLimits(
+        _ bytes: RawSpan, limits: PreflightLimits, allowTrailingBytes: Bool
+    ) throws {
         try bytes.withUnsafeBytes { rawBuf in
             let span = Span<UInt8>(_unsafeElements: rawBuf.bindMemory(to: UInt8.self))
             var scanner = PreflightScanner(limits: limits)
@@ -1478,7 +1487,8 @@ public class DAGCBOR {
             throw DAGCBORError.decodingFailed("Cannot decode empty data")
         }
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
-           _PetrelSerializationBackendControl.shouldUseNewCodable
+           _PetrelSerializationBackendControl.shouldUseNewCodable,
+           limits.maximumDepth >= 0, limits.maximumContainerElements >= 0
         {
             var opts = NewCBORDecoder.Options.dagCBOR
             opts.maximumRecursionDepth = limits.maximumDepth
@@ -1488,11 +1498,12 @@ public class DAGCBOR {
             do {
                 return try NewCBORDecoder(options: opts).decode(_DAGCBORAnyBox.self, from: bytes).value
             } catch {
-                throw _petrelBridgeCBORDecodingError(error)
+                let reason = _petrelBridgeCBORDecodingError(error)
+                guard reason == .nodeLimitExceeded || reason == .depthLimitExceeded else { throw reason }
             }
         }
 
-        try decodeCBORPreflight(bytes, limits: limits, allowTrailingBytes: allowTrailingBytes)
+        try _validateWithPetrelLimits(bytes, limits: limits, allowTrailingBytes: allowTrailingBytes)
         return try bytes.withUnsafeBytes { rawBuf in
             let span = Span<UInt8>(_unsafeElements: rawBuf.bindMemory(to: UInt8.self))
             var reader = _ValidatedSpanAnyReader()

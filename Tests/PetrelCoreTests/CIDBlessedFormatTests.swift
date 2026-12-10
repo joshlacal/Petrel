@@ -99,6 +99,34 @@ struct CIDBlessedFormatTests {
         #expect(!raw.matchesContent(Data()))
     }
 
+    @Test("Preflight and generic decoding count logical values consistently on both backends")
+    func preflightLogicalValueLimits() throws {
+        let map = try DAGCBOR.encodeValue(["key": 1])
+        let link = try DAGCBOR.encodeValue(ATProtoLink(cid: dagCBOR))
+        let empty = Data([0x80])
+
+        func checkLimits() throws {
+            let twoNodes = DAGCBOR.PreflightLimits(maximumDepth: 1, maximumNodes: 2)
+            try DAGCBOR.decodeCBORPreflight(map, limits: twoNodes)
+            #expect(try (DAGCBOR.decodeAny(map, limits: twoNodes) as? [String: Any])?.count == 1)
+
+            let oneNode = DAGCBOR.PreflightLimits(maximumDepth: 1, maximumNodes: 1)
+            #expect(throws: DAGCBORError.nodeLimitExceeded) { try DAGCBOR.decodeCBORPreflight(map, limits: oneNode) }
+            #expect(throws: DAGCBORError.nodeLimitExceeded) { try DAGCBOR.decodeAny(map, limits: oneNode) }
+
+            let rootOnly = DAGCBOR.PreflightLimits(maximumDepth: 0, maximumNodes: 1)
+            try DAGCBOR.decodeCBORPreflight(link, limits: rootOnly)
+            #expect(try DAGCBOR.decodeAny(link, limits: rootOnly) as? CID == dagCBOR)
+            try DAGCBOR.decodeCBORPreflight(empty, limits: rootOnly)
+            #expect(try (DAGCBOR.decodeAny(empty, limits: rootOnly) as? [Any])?.isEmpty == true)
+            #expect(throws: DAGCBORError.depthLimitExceeded) { try DAGCBOR.decodeCBORPreflight(map, limits: rootOnly) }
+            #expect(throws: DAGCBORError.depthLimitExceeded) { try DAGCBOR.decodeAny(map, limits: rootOnly) }
+        }
+
+        try checkLimits()
+        try _PetrelSerializationBackendControl.withFoundationFallback { try checkLimits() }
+    }
+
     @Test("repositoryBlock decode limits admit a large legal block that the standard limits refuse")
     func repositoryBlockLimits() throws {
         // An array of 20,000 small integers inside a map: about 20 KB,
