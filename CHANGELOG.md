@@ -5,6 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Added
+
+- **`GatewaySignInFailure`:** `GatewaySignInFailure(error)` names why
+  `ATProtoClient.handleOAuthCallback(url:)` failed in gateway mode: the saved sign-in was missing
+  or expired, the address safety check refused the gateway's host before or after the first
+  request, the host name did not resolve, the request failed in transit (with its `URLError`
+  code), or the gateway answered with an error status (with the status). A value carries no
+  account, URL, code or nonce. The errors thrown are unchanged, except that a non-200, non-401
+  answer to the code exchange is now reported with its status instead of as an invalid session.
+
 ### Changed
 
 - **Dual license (`MIT OR Apache-2.0`):** Petrel (Swift, Rust, Kotlin, and `petrel-gen`) is now
