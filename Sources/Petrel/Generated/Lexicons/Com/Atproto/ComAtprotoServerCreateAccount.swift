@@ -428,6 +428,254 @@ public struct ComAtprotoServerCreateAccount {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_email: String?
+                var _nc_handle: Handle?
+                var _nc_did: DID?
+                var _nc_inviteCode: String?
+                var _nc_verificationCode: String?
+                var _nc_verificationPhone: String?
+                var _nc_password: String?
+                var _nc_recoveryKey: String?
+                var _nc_plcOp: ATProtocolUnknown?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .email:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_email = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "email", from: &valueDecoder, strict: strict)
+                    case .handle:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_handle = try valueDecoder.decode(Handle.self)
+                    case .did:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_did = try _LexiconCBORHelpers.decodeOptionalNonNullable(DID.self, name: "did", from: &valueDecoder, strict: strict)
+                    case .inviteCode:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_inviteCode = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "inviteCode", from: &valueDecoder, strict: strict)
+                    case .verificationCode:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_verificationCode = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "verificationCode", from: &valueDecoder, strict: strict)
+                    case .verificationPhone:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_verificationPhone = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "verificationPhone", from: &valueDecoder, strict: strict)
+                    case .password:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_password = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "password", from: &valueDecoder, strict: strict)
+                    case .recoveryKey:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_recoveryKey = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "recoveryKey", from: &valueDecoder, strict: strict)
+                    case .plcOp:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
+                        _nc_plcOp = try _LexiconCBORHelpers.decodeOptionalNonNullable(ATProtocolUnknown.self, name: "plcOp", from: &valueDecoder, strict: strict)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_handle else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("handle", at: structDecoder.codingPath)
+                }
+                return Self(
+                    email: _nc_email,
+                    handle: _nc_handle,
+                    did: _nc_did,
+                    inviteCode: _nc_inviteCode,
+                    verificationCode: _nc_verificationCode,
+                    verificationPhone: _nc_verificationPhone,
+                    password: _nc_password,
+                    recoveryKey: _nc_recoveryKey,
+                    plcOp: _nc_plcOp
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public static func _decodeDAGCBOR(
+            from decoder: inout CBORParserDecoder,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_email: String?
+                var _nc_handle: Handle?
+                var _nc_did: DID?
+                var _nc_inviteCode: String?
+                var _nc_verificationCode: String?
+                var _nc_verificationPhone: String?
+                var _nc_password: String?
+                var _nc_recoveryKey: String?
+                var _nc_plcOp: ATProtocolUnknown?
+                var _ncSeen: UInt32 = 0
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    case .email:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_email = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "email", from: &_d, strict: strict)
+                        }
+                    case .handle:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            _nc_handle = try _d.decode(Handle.self)
+                        }
+                    case .did:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            _nc_did = try _LexiconCBORHelpers.decodeOptionalNonNullable(DID.self, name: "did", from: &_d, strict: strict)
+                        }
+                    case .inviteCode:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            _nc_inviteCode = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "inviteCode", from: &_d, strict: strict)
+                        }
+                    case .verificationCode:
+                        if (_ncSeen & (1 << 4)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 4
+                            _nc_verificationCode = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "verificationCode", from: &_d, strict: strict)
+                        }
+                    case .verificationPhone:
+                        if (_ncSeen & (1 << 5)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 5
+                            _nc_verificationPhone = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "verificationPhone", from: &_d, strict: strict)
+                        }
+                    case .password:
+                        if (_ncSeen & (1 << 6)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 6
+                            _nc_password = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "password", from: &_d, strict: strict)
+                        }
+                    case .recoveryKey:
+                        if (_ncSeen & (1 << 7)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 7
+                            _nc_recoveryKey = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "recoveryKey", from: &_d, strict: strict)
+                        }
+                    case .plcOp:
+                        if (_ncSeen & (1 << 8)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 8
+                            _nc_plcOp = try _LexiconCBORHelpers.decodeOptionalNonNullable(ATProtocolUnknown.self, name: "plcOp", from: &_d, strict: strict)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                guard let _nc_handle else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("handle", at: _d.codingPath)
+                }
+                return Self(
+                    email: _nc_email,
+                    handle: _nc_handle,
+                    did: _nc_did,
+                    inviteCode: _nc_inviteCode,
+                    verificationCode: _nc_verificationCode,
+                    verificationPhone: _nc_verificationPhone,
+                    password: _nc_password,
+                    recoveryKey: _nc_recoveryKey,
+                    plcOp: _nc_plcOp
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public func _encodeDAGCBOR(
+            to encoder: inout CBORDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            var _mapCount = 1
+            _mapCount &+= (typeTag != nil ? 1 : 0)
+            _mapCount &+= (email != nil ? 1 : 0)
+            _mapCount &+= (did != nil ? 1 : 0)
+            _mapCount &+= (inviteCode != nil ? 1 : 0)
+            _mapCount &+= (verificationCode != nil ? 1 : 0)
+            _mapCount &+= (verificationPhone != nil ? 1 : 0)
+            _mapCount &+= (password != nil ? 1 : 0)
+            _mapCount &+= (recoveryKey != nil ? 1 : 0)
+            _mapCount &+= (plcOp != nil ? 1 : 0)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 193)
+            if let value = did {
+                encoder._appendPreformattedCBOR("\u{63}did")
+                try encoder.encode(value)
+            }
+            if let typeTag {
+                encoder._appendPreformattedCBOR("\u{65}$type")
+                try encoder.encodeString(typeTag)
+            }
+            if let value = email {
+                encoder._appendPreformattedCBOR("\u{65}email")
+                try encoder.encode(value)
+            }
+            if let value = plcOp {
+                encoder._appendPreformattedCBOR("\u{65}plcOp")
+                try encoder.encode(value)
+            }
+            encoder._appendPreformattedCBOR("\u{66}handle")
+            try encoder.encode(handle)
+            if let value = password {
+                encoder._appendPreformattedCBOR("\u{68}password")
+                try encoder.encode(value)
+            }
+            if let value = inviteCode {
+                encoder._appendPreformattedCBOR("\u{6a}inviteCode")
+                try encoder.encode(value)
+            }
+            if let value = recoveryKey {
+                encoder._appendPreformattedCBOR("\u{6b}recoveryKey")
+                try encoder.encode(value)
+            }
+            if let value = verificationCode {
+                encoder._appendPreformattedCBOR("\u{70}verificationCode")
+                try encoder.encode(value)
+            }
+            if let value = verificationPhone {
+                encoder._appendPreformattedCBOR("\u{71}verificationPhone")
+                try encoder.encode(value)
+            }
+            encoder._endCanonicalMap()
+        }
+
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 9)
             if let value = email {
@@ -782,6 +1030,178 @@ public struct ComAtprotoServerCreateAccount {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_accessJwt: String?
+                var _nc_refreshJwt: String?
+                var _nc_handle: Handle?
+                var _nc_did: DID?
+                var _nc_didDoc: DIDDocument?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .accessJwt:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_accessJwt = try valueDecoder.decode(String.self)
+                    case .refreshJwt:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_refreshJwt = try valueDecoder.decode(String.self)
+                    case .handle:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_handle = try valueDecoder.decode(Handle.self)
+                    case .did:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_did = try valueDecoder.decode(DID.self)
+                    case .didDoc:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_didDoc = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(DIDDocument.self, name: "didDoc", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_accessJwt else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("accessJwt", at: structDecoder.codingPath)
+                }
+                guard let _nc_refreshJwt else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("refreshJwt", at: structDecoder.codingPath)
+                }
+                guard let _nc_handle else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("handle", at: structDecoder.codingPath)
+                }
+                guard let _nc_did else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("did", at: structDecoder.codingPath)
+                }
+                return Self(
+                    accessJwt: _nc_accessJwt,
+                    refreshJwt: _nc_refreshJwt,
+                    handle: _nc_handle,
+                    did: _nc_did,
+                    didDoc: _nc_didDoc
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public static func _decodeDAGCBOR(
+            from decoder: inout CBORParserDecoder,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_accessJwt: String?
+                var _nc_refreshJwt: String?
+                var _nc_handle: Handle?
+                var _nc_did: DID?
+                var _nc_didDoc: DIDDocument?
+                var _ncSeen: UInt32 = 0
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    case .accessJwt:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            try _d._decodeField(into: &_nc_accessJwt)
+                        }
+                    case .refreshJwt:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            try _d._decodeField(into: &_nc_refreshJwt)
+                        }
+                    case .handle:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            _nc_handle = try _d.decode(Handle.self)
+                        }
+                    case .did:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            _nc_did = try _d.decode(DID.self)
+                        }
+                    case .didDoc:
+                        if (_ncSeen & (1 << 4)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 4
+                            _nc_didDoc = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(DIDDocument.self, name: "didDoc", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                if _slowPath((_ncSeen & 0xF) != 0xF) {
+                    try _LexiconCBORHelpers.throwMissingRequiredField(
+                        missingBit: (0xF & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "accessJwt\0refreshJwt\0handle\0did",
+                        at: _d.codingPath
+                    )
+                }
+                return Self(
+                    accessJwt: _nc_accessJwt.unsafelyUnwrapped,
+                    refreshJwt: _nc_refreshJwt.unsafelyUnwrapped,
+                    handle: _nc_handle.unsafelyUnwrapped,
+                    did: _nc_did.unsafelyUnwrapped,
+                    didDoc: _nc_didDoc
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public func _encodeDAGCBOR(
+            to encoder: inout CBORDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            var _mapCount = 4
+            _mapCount &+= (typeTag != nil ? 1 : 0)
+            _mapCount &+= (didDoc != nil ? 1 : 0)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 98)
+            encoder._appendPreformattedCBOR("\u{63}did")
+            try encoder.encode(did)
+            if let typeTag {
+                encoder._appendPreformattedCBOR("\u{65}$type")
+                try encoder.encodeString(typeTag)
+            }
+            if let value = didDoc {
+                encoder._appendPreformattedCBOR("\u{66}didDoc")
+                try encoder.encode(value)
+            }
+            encoder._appendPreformattedCBOR("\u{66}handle")
+            try encoder.encode(handle)
+            encoder._appendPreformattedCBOR("\u{69}accessJwt")
+            try encoder.encode(accessJwt)
+            encoder._appendPreformattedCBOR("\u{6a}refreshJwt")
+            try encoder.encode(refreshJwt)
+            encoder._endCanonicalMap()
+        }
+
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 5)
             let accessJwtValue = try accessJwt.toCBORValue()
@@ -902,7 +1322,7 @@ public extension ATProtoClient.Com.Atproto.Server {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ComAtprotoServerCreateAccount.Input: _LexiconObjectNewCodable {}
+extension ComAtprotoServerCreateAccount.Input: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
 
 extension ComAtprotoServerCreateAccount.Input: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -920,8 +1340,24 @@ extension ComAtprotoServerCreateAccount.Input: _PetrelFastJSONCodable {
     }
 }
 
+extension ComAtprotoServerCreateAccount.Input: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ComAtprotoServerCreateAccount.Output: _LexiconObjectNewCodable {}
+extension ComAtprotoServerCreateAccount.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
 
 extension ComAtprotoServerCreateAccount.Output: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -934,6 +1370,22 @@ extension ComAtprotoServerCreateAccount.Output: _PetrelFastJSONCodable {
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
+extension ComAtprotoServerCreateAccount.Output: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
         }
         return nil
     }

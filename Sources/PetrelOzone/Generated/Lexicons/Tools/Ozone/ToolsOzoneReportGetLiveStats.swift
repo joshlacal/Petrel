@@ -166,6 +166,92 @@ public struct ToolsOzoneReportGetLiveStats {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_stats: ToolsOzoneReportDefs.LiveStats?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .stats:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_stats = try valueDecoder.decode(ToolsOzoneReportDefs.LiveStats.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_stats else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("stats", at: structDecoder.codingPath)
+                }
+                return Self(
+                    stats: _nc_stats
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public static func _decodeDAGCBOR(
+            from decoder: inout CBORParserDecoder,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_stats: ToolsOzoneReportDefs.LiveStats?
+                var _ncSeen: UInt32 = 0
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    case .stats:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_stats = try _d.decode(ToolsOzoneReportDefs.LiveStats.self)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                guard let _nc_stats else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("stats", at: _d.codingPath)
+                }
+                return Self(
+                    stats: _nc_stats
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public func _encodeDAGCBOR(
+            to encoder: inout CBORDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            var _mapCount = 1
+            _mapCount &+= (typeTag != nil ? 1 : 0)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 21)
+            if let typeTag {
+                encoder._appendPreformattedCBOR("\u{65}$type")
+                try encoder.encodeString(typeTag)
+            }
+            encoder._appendPreformattedCBOR("\u{65}stats")
+            try encoder.encode(stats)
+            encoder._endCanonicalMap()
+        }
+
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 1)
             let statsValue = try stats.toCBORValue()
@@ -235,7 +321,7 @@ public extension ATProtoClient.Tools.Ozone.Report {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ToolsOzoneReportGetLiveStats.Output: _LexiconObjectNewCodable {}
+extension ToolsOzoneReportGetLiveStats.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
 
 extension ToolsOzoneReportGetLiveStats.Output: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -248,6 +334,22 @@ extension ToolsOzoneReportGetLiveStats.Output: _PetrelFastJSONCodable {
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
+extension ToolsOzoneReportGetLiveStats.Output: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
         }
         return nil
     }

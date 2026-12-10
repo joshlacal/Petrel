@@ -80,7 +80,10 @@ class RequiredNullableGenerationTests(unittest.TestCase):
 
     def test_swift_required_nullable_json_runtime_contract(self):
         generated = SwiftCodeGenerator(required_nullable_lexicon()).convert()
-        declarations = generated.split("extension ATProtoClient", 1)[0]
+        head, _, tail = generated.partition("extension ATProtoClient")
+        ext_idx = tail.find("\n@available(macOS 26")
+        trailing_exts = tail[ext_idx:] if ext_idx != -1 else ""
+        declarations = head + trailing_exts
         source = textwrap.dedent(
             f"""
             public protocol ATProtocolCodable: Codable {{}}
@@ -109,6 +112,8 @@ class RequiredNullableGenerationTests(unittest.TestCase):
                 }}
                 public func toCBORValue() throws -> Any {{ value }}
             }}
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            extension CIDString: PetrelCBORCodable {{}}
             extension Array {{
                 public func toCBORValue() throws -> Any {{ self }}
             }}

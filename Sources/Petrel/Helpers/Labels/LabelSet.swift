@@ -1,5 +1,4 @@
 import Foundation
-import SwiftCBOR
 
 public extension ComAtprotoLabelDefs.Label {
     /// Whether this label retracts an earlier label with the same source, subject and value.
@@ -166,34 +165,27 @@ public enum LabelStreamDecoder {
     /// - Throws: When the frame is not valid framing, carries an error
     ///   (`op` = -1), or its payload does not match the lexicon.
     public static func decode(frame: Data) throws -> LabelStreamEvent? {
-        guard let header = try? CBOR.decode([UInt8](frame)), case let .map(fields) = header else {
-            throw NetworkError.invalidResponse(description: "Label stream frame has no CBOR header map")
+        switch try ATProtoWebSocketFrameDecoder._petrelDecodeEventStreamFrame(
+            frame,
+            as: ComAtprotoLabelSubscribeLabels.Message.self,
+            defaultLexicon: lexicon,
+            includeSequence: false
+        ) {
+        case .unknownOperation:
+            return nil
+        case .unknownMessageType:
+            return nil
+        case let .error(error):
+            throw error
+        case let .undecodablePayload(_, _, error):
+            throw error
+        case let .message(decoded, _, _):
+            switch decoded {
+            case let .labels(labels):
+                return .labels(seq: labels.seq, labels: labels.labels)
+            case let .info(info):
+                return .info(name: info.name, message: info.message)
+            }
         }
-        switch fields[.utf8String("op")] {
-        case .unsignedInt(1):
-            break
-        case .negativeInt(0):
-            // An error frame ends the stream; the frame decoder turns it into a thrown error.
-            _ = try ATProtoWebSocketFrameDecoder.decodeFrame(frame, defaultLexicon: lexicon)
-            throw NetworkError.invalidResponse(description: "Label stream sent an error frame")
-        case .some(.unsignedInt), .some(.negativeInt):
-            return nil // Unknown operation: ignore the frame.
-        default:
-            throw NetworkError.invalidResponse(description: "Label stream frame header has no integer op")
-        }
-        guard case let .utf8String(type)? = fields[.utf8String("t")] else {
-            throw NetworkError.invalidResponse(description: "Label stream message frame has no type")
-        }
-        guard type == "#labels" || type == "#info" else {
-            return nil // Unknown message type: ignore the frame.
-        }
-
-        let decoded = try ATProtoWebSocketFrameDecoder.decodeFrame(frame, defaultLexicon: lexicon)
-        if type == "#labels" {
-            let labels = try PetrelJSON.decode(ComAtprotoLabelSubscribeLabels.Labels.self, from: decoded.jsonData)
-            return .labels(seq: labels.seq, labels: labels.labels)
-        }
-        let info = try PetrelJSON.decode(ComAtprotoLabelSubscribeLabels.Info.self, from: decoded.jsonData)
-        return .info(name: info.name, message: info.message)
     }
 }

@@ -274,6 +274,114 @@ public struct ToolsOzoneModerationQueryEvents {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_cursor: String?
+                var _nc_events: [ToolsOzoneModerationDefs.ModEventView]?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .cursor:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_cursor = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .events:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_events = try valueDecoder.decode([ToolsOzoneModerationDefs.ModEventView].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_events else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("events", at: structDecoder.codingPath)
+                }
+                return Self(
+                    cursor: _nc_cursor,
+                    events: _nc_events
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public static func _decodeDAGCBOR(
+            from decoder: inout CBORParserDecoder,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_cursor: String?
+                var _nc_events: [ToolsOzoneModerationDefs.ModEventView]?
+                var _ncSeen: UInt32 = 0
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    case .cursor:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_cursor = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(String.self, name: "cursor", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .events:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            _nc_events = try _d.decode([ToolsOzoneModerationDefs.ModEventView].self)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                guard let _nc_events else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("events", at: _d.codingPath)
+                }
+                return Self(
+                    cursor: _nc_cursor,
+                    events: _nc_events
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public func _encodeDAGCBOR(
+            to encoder: inout CBORDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            var _mapCount = 1
+            _mapCount &+= (typeTag != nil ? 1 : 0)
+            _mapCount &+= (cursor != nil ? 1 : 0)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 40)
+            if let typeTag {
+                encoder._appendPreformattedCBOR("\u{65}$type")
+                try encoder.encodeString(typeTag)
+            }
+            if let value = cursor {
+                encoder._appendPreformattedCBOR("\u{66}cursor")
+                try encoder.encode(value)
+            }
+            encoder._appendPreformattedCBOR("\u{66}events")
+            try encoder.encode(events)
+            encoder._endCanonicalMap()
+        }
+
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
             if let value = cursor {
@@ -378,6 +486,21 @@ public struct ToolsOzoneModerationQueryEvents {
             try encoder.encodeString(rawValue)
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ParametersSortDirection {
+            try decoder.decodeString(_NewCodableVisitor())
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> ParametersSortDirection {
+            try decoder.decodeString(_NewCodableVisitor())
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+            try encoder.encodeString(rawValue)
+        }
+
         /// Values are equal when their wire strings are, so `.unknown` holding a known
         /// value equals that value's case.
         public static func == (lhs: Self, rhs: Self) -> Bool {
@@ -463,7 +586,7 @@ extension ToolsOzoneModerationQueryEvents.Parameters: XRPCCursorPaginatedParamet
 extension ToolsOzoneModerationQueryEvents.Output: XRPCCursorPaginatedOutput {}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ToolsOzoneModerationQueryEvents.ParametersSortDirection: PetrelJSONCodable {}
+extension ToolsOzoneModerationQueryEvents.ParametersSortDirection: PetrelJSONCodable, PetrelCBORCodable {}
 
 extension ToolsOzoneModerationQueryEvents.ParametersSortDirection: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -481,8 +604,24 @@ extension ToolsOzoneModerationQueryEvents.ParametersSortDirection: _PetrelFastJS
     }
 }
 
+extension ToolsOzoneModerationQueryEvents.ParametersSortDirection: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ToolsOzoneModerationQueryEvents.Output: _LexiconObjectNewCodable {}
+extension ToolsOzoneModerationQueryEvents.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
 
 extension ToolsOzoneModerationQueryEvents.Output: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -495,6 +634,22 @@ extension ToolsOzoneModerationQueryEvents.Output: _PetrelFastJSONCodable {
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
+extension ToolsOzoneModerationQueryEvents.Output: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
         }
         return nil
     }

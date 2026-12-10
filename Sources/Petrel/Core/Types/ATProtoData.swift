@@ -552,10 +552,96 @@ public enum ATProtoData: ATProtocolCodable, ATProtocolValue, Sendable, Hashable 
         guard !data.isEmpty else {
             throw DAGCBORError.decodingFailed("Cannot decode empty data")
         }
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            do {
+                return try NewCBORDecoder(options: .dagCBOR).decode(ATProtoData.self, fromData: data)
+            } catch {
+                let desc = error.userDebugDescription ?? ""
+                if desc.contains("exceeds the signed 64-bit integer range") {
+                    throw DecodingError.dataCorrupted(
+                        DecodingError.Context(codingPath: [], debugDescription: desc)
+                    )
+                }
+                throw PetrelDAGCBOR.bridgeDecodingError(error)
+            }
+        }
         guard let cborItem = try? CBOR.decode([UInt8](data)) else {
             throw DAGCBORError.decodingFailed("Failed to decode CBOR data. Data: \(data.hexDump())")
         }
         return try fromCBOR(cborItem, stringifyUnsignedAboveIntMax: false)
+    }
+
+    /// Converts an untyped value produced by `DAGCBOR.decodeAny` into `ATProtoData`,
+    /// preserving signed-integer range enforcement and 1-key `$link`/`$bytes` coercion.
+    static func _fromDecodedAny(
+        _ value: Any,
+        stringifyUnsignedAboveIntMax: Bool,
+        depth: Int = 0
+    ) throws -> ATProtoData {
+        guard depth <= maxDecodingDepth else {
+            throw DAGCBORError.decodingFailed("CBOR nesting depth exceeded \(maxDecodingDepth)")
+        }
+        switch value {
+        case let string as String:
+            return .string(string)
+        case let uint as UInt64:
+            if uint <= UInt64(Int.max) {
+                return .integer(Int(uint))
+            } else if stringifyUnsignedAboveIntMax {
+                return .string(String(uint))
+            } else {
+                throw DecodingError.dataCorrupted(
+                    DecodingError.Context(
+                        codingPath: [],
+                        debugDescription: "Unsigned integer \(uint) exceeds the signed 64-bit integer range"
+                    )
+                )
+            }
+        case let int64 as Int64:
+            return .integer(Int(int64))
+        case let bool as Bool:
+            return .bool(bool)
+        case is NSNull:
+            return .null
+        case let data as Data:
+            return .bytes(Bytes(data: data))
+        case let cid as CID:
+            return .link(ATProtoLink(cid: cid))
+        case let array as [Any]:
+            var result: [ATProtoData] = []
+            result.reserveCapacity(array.count)
+            for elem in array {
+                try result.append(_fromDecodedAny(elem, stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax, depth: depth + 1))
+            }
+            return .array(result)
+        case let dict as [String: Any]:
+            var decodedDict = [String: ATProtoData](minimumCapacity: dict.count)
+            for (k, v) in dict {
+                decodedDict[k] = try _fromDecodedAny(v, stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax, depth: depth + 1)
+            }
+            if decodedDict.count == 1 {
+                if let linkVal = decodedDict["$link"] {
+                    guard case let .string(cidString) = linkVal else {
+                        throw DAGCBORError.decodingFailed("Invalid $link value; expected string")
+                    }
+                    return try .link(ATProtoLink(cid: CID.parse(cidString)))
+                }
+                if let bytesVal = decodedDict["$bytes"] {
+                    guard case let .string(base64String) = bytesVal else {
+                        throw DAGCBORError.decodingFailed("Invalid $bytes value; expected base64 string")
+                    }
+                    guard let data = Bytes.decodeRFC4648Base64(base64String) else {
+                        throw DAGCBORError.decodingFailed("Invalid base64 in exact $bytes object")
+                    }
+                    return .bytes(Bytes(data: data))
+                }
+            }
+            return .object(decodedDict)
+        default:
+            throw DAGCBORError.unsupportedType("Unsupported decoded DAG-CBOR value: \(type(of: value))")
+        }
     }
 
     // MARK: - Lossless Round-Trip Fidelity Check

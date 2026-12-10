@@ -6,7 +6,6 @@
 // and DAGCBOR for record decoding.
 
 import Foundation
-import SwiftCBOR
 
 // MARK: - CARRepository
 
@@ -166,19 +165,14 @@ public enum CARRepository {
         } catch {
             throw CARReaderError.decodingFailed("CBOR preflight failed: \(error.localizedDescription)")
         }
-        guard let cborItem = try? CBOR.decode([UInt8](data)) else {
-            throw CARReaderError.decodingFailed("Failed to parse CBOR")
-        }
-        let container = try ATProtocolUnknown.fromCBOR(
-            cborItem,
-            stringifyUnsignedAboveIntMax: true
-        )
-
-        switch cborItem {
-        case .map, .array:
-            return container
-        default:
+        let major = data[data.startIndex] >> 5
+        guard major == 4 || major == 5 else {
             throw CARReaderError.decodingFailed("CBOR root is not a map or array")
         }
+        return try ATProtocolUnknown._decodePrevalidatedRecordDAGCBOR(
+            from: data,
+            limits: limits,
+            stringifyUnsignedAboveIntMax: true
+        )
     }
 }

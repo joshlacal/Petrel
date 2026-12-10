@@ -281,6 +281,214 @@ public struct ToolsOzoneCommunicationUpdateTemplate {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_id: String?
+                var _nc_name: String?
+                var _nc_lang: LanguageCodeContainer?
+                var _nc_contentMarkdown: String?
+                var _nc_subject: String?
+                var _nc_updatedBy: DID?
+                var _nc_disabled: Bool?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .id:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_id = try valueDecoder.decode(String.self)
+                    case .name:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_name = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "name", from: &valueDecoder, strict: strict)
+                    case .lang:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_lang = try _LexiconCBORHelpers.decodeOptionalNonNullable(LanguageCodeContainer.self, name: "lang", from: &valueDecoder, strict: strict)
+                    case .contentMarkdown:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_contentMarkdown = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "contentMarkdown", from: &valueDecoder, strict: strict)
+                    case .subject:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_subject = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "subject", from: &valueDecoder, strict: strict)
+                    case .updatedBy:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_updatedBy = try _LexiconCBORHelpers.decodeOptionalNonNullable(DID.self, name: "updatedBy", from: &valueDecoder, strict: strict)
+                    case .disabled:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_disabled = try _LexiconCBORHelpers.decodeOptionalNonNullable(Bool.self, name: "disabled", from: &valueDecoder, strict: strict)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_id else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("id", at: structDecoder.codingPath)
+                }
+                return Self(
+                    id: _nc_id,
+                    name: _nc_name,
+                    lang: _nc_lang,
+                    contentMarkdown: _nc_contentMarkdown,
+                    subject: _nc_subject,
+                    updatedBy: _nc_updatedBy,
+                    disabled: _nc_disabled
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public static func _decodeDAGCBOR(
+            from decoder: inout CBORParserDecoder,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_id: String?
+                var _nc_name: String?
+                var _nc_lang: LanguageCodeContainer?
+                var _nc_contentMarkdown: String?
+                var _nc_subject: String?
+                var _nc_updatedBy: DID?
+                var _nc_disabled: Bool?
+                var _ncSeen: UInt32 = 0
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    case .id:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            try _d._decodeField(into: &_nc_id)
+                        }
+                    case .name:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            _nc_name = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "name", from: &_d, strict: strict)
+                        }
+                    case .lang:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            _nc_lang = try _LexiconCBORHelpers.decodeOptionalNonNullable(LanguageCodeContainer.self, name: "lang", from: &_d, strict: strict)
+                        }
+                    case .contentMarkdown:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            _nc_contentMarkdown = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "contentMarkdown", from: &_d, strict: strict)
+                        }
+                    case .subject:
+                        if (_ncSeen & (1 << 4)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 4
+                            _nc_subject = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "subject", from: &_d, strict: strict)
+                        }
+                    case .updatedBy:
+                        if (_ncSeen & (1 << 5)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 5
+                            _nc_updatedBy = try _LexiconCBORHelpers.decodeOptionalNonNullable(DID.self, name: "updatedBy", from: &_d, strict: strict)
+                        }
+                    case .disabled:
+                        if (_ncSeen & (1 << 6)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 6
+                            _nc_disabled = try _LexiconCBORHelpers.decodeOptionalNonNullable(Bool.self, name: "disabled", from: &_d, strict: strict)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                guard let _nc_id else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("id", at: _d.codingPath)
+                }
+                return Self(
+                    id: _nc_id,
+                    name: _nc_name,
+                    lang: _nc_lang,
+                    contentMarkdown: _nc_contentMarkdown,
+                    subject: _nc_subject,
+                    updatedBy: _nc_updatedBy,
+                    disabled: _nc_disabled
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public func _encodeDAGCBOR(
+            to encoder: inout CBORDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            var _mapCount = 1
+            _mapCount &+= (typeTag != nil ? 1 : 0)
+            _mapCount &+= (name != nil ? 1 : 0)
+            _mapCount &+= (lang != nil ? 1 : 0)
+            _mapCount &+= (contentMarkdown != nil ? 1 : 0)
+            _mapCount &+= (subject != nil ? 1 : 0)
+            _mapCount &+= (updatedBy != nil ? 1 : 0)
+            _mapCount &+= (disabled != nil ? 1 : 0)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 137)
+            encoder._appendPreformattedCBOR("\u{62}id")
+            try encoder.encode(id)
+            if let value = lang {
+                encoder._appendPreformattedCBOR("\u{64}lang")
+                try encoder.encode(value)
+            }
+            if let value = name {
+                encoder._appendPreformattedCBOR("\u{64}name")
+                try encoder.encode(value)
+            }
+            if let typeTag {
+                encoder._appendPreformattedCBOR("\u{65}$type")
+                try encoder.encodeString(typeTag)
+            }
+            if let value = subject {
+                encoder._appendPreformattedCBOR("\u{67}subject")
+                try encoder.encode(value)
+            }
+            if let value = disabled {
+                encoder._appendPreformattedCBOR("\u{68}disabled")
+                try encoder.encode(value)
+            }
+            if let value = updatedBy {
+                encoder._appendPreformattedCBOR("\u{69}updatedBy")
+                try encoder.encode(value)
+            }
+            if let value = contentMarkdown {
+                encoder._appendPreformattedCBOR("\u{6f}contentMarkdown")
+                try encoder.encode(value)
+            }
+            encoder._endCanonicalMap()
+        }
+
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 7)
             let idValue = try id.toCBORValue()
@@ -413,7 +621,7 @@ public extension ATProtoClient.Tools.Ozone.Communication {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ToolsOzoneCommunicationUpdateTemplate.Input: _LexiconObjectNewCodable {}
+extension ToolsOzoneCommunicationUpdateTemplate.Input: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
 
 extension ToolsOzoneCommunicationUpdateTemplate.Input: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -426,6 +634,22 @@ extension ToolsOzoneCommunicationUpdateTemplate.Input: _PetrelFastJSONCodable {
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
+extension ToolsOzoneCommunicationUpdateTemplate.Input: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
         }
         return nil
     }

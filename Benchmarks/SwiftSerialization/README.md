@@ -1,6 +1,6 @@
 # Petrel Serialization & Protocol Benchmarks
 
-Benchmark, allocation, code-size, and CPU profiling harness for Petrel's production Apple Silicon / Swift 6.4 serialization stack (`JSONCoders` backed by [`joshlacal/swift-serialization-simd`](https://github.com/joshlacal/swift-serialization-simd), pinned to `8cc12b47cf19719c823deefed9409f3bba0deace`), compared against Foundation `JSONDecoder` / `JSONEncoder` fallback across full generated Lexicons (~500 schemas), ATProto syntax validators, canonical DAG-CBOR, authenticated CAR repository import, and Swift macros.
+Benchmark, allocation, code-size, and CPU profiling harness for Petrel's production Apple Silicon / Swift 6.4 serialization stack (`JSONCoders` backed by [`joshlacal/swift-serialization-simd`](https://github.com/joshlacal/swift-serialization-simd)), compared against Foundation `JSONDecoder` / `JSONEncoder` fallback across full generated Lexicons (~500 schemas), ATProto syntax validators, canonical DAG-CBOR, authenticated CAR repository import, and Swift macros.
 
 ## What Is Measured
 
@@ -10,9 +10,10 @@ Benchmark, allocation, code-size, and CPU profiling harness for Petrel's product
 | **W1b** | Explicit 3-tier timeline decode separation (`timeline-valid-50.json`, `timeline-real.json`) | Tier 1 eager typed vs Tier 2 `.lazy` capture vs Tier 3 UI hydration (first 10, all N, 2× repeated uncached access) | Tier 1 eager + O(1) `.decoded(AppBskyFeedPost.self)` |
 | **W1c** | Controlled alternate & adversarial input shapes (`timeline-valid-50.json`, `timeline-real.json`) | `$type`-first, `$type`-last, reversed object keys, `+1 extraField` on every record, unknown `$type` records | `$type`-first compact shape |
 | **W2** | All 8 ATProto syntax validators (`DID`, `Handle`, `NSID`, `TID`, `RecordKey`, `ATProtocolURI`, `ATProtocolDate`, `LanguageTag`) | 580-check valid + invalid batch | — |
-| **W3** | Canonical DAG-CBOR (`50` decoded `AppBskyFeedPost` records) | `DAGCBOR.encodeValue` + `DAGCBOR.decodeCBORPreflight` | Pre-timing NC == Foundation byte equality |
+| **W3** | Canonical DAG-CBOR (50 valid and 29 real timeline posts) | `PetrelDAGCBOR` typed encode/decode and canonical preflight | Legacy encoder bytes, CIDs and typed values |
 | **W4** | Authenticated CAR import (`Tests/PetrelRepoTests/Vectors/real-repo/repo.car`) | `Repository.open(car:verification:.signingKey(key), expectedDID:)` (secp256k1 sig + all 2,388 block SHA-256 CIDs + CBOR preflight + MST walk across 1,868 records + DID match) | Oracle `expected.json` (`carstat.py`) |
 | **W5** | Swift macros (freestanding `#did`..`#languageTag`, `@Parametrizable`, `@ATProtoRecord`, `@ATProtoObject`, `@ATProtoUnion`, `@PetrelWireCodable`) | Compile-time validated literals & macro `NewCodable` paths | Runtime parsing, Foundation fallback, and Wave 5E `@JSONCodable` reference |
+| **W6** | 280 deterministic firehose frames carrying records from the authenticated CAR fixture | Direct binary subscription decode, relay decode and commit-record hydration | JSON bridge and exact payload comparisons |
 | **Floor** | Untyped JSON tree parse (`timeline-real.json`) | `NewCodable.JSONPrimitive` | `Foundation.JSONSerialization` |
 | **Prototype** *(optional, `--include-prototype`)* | Legacy ~40-model prototype in `Sources/PetrelNewCodableModels` | `NewJSONDecoder` / `NewJSONEncoder` on `NGetTimelineOutput` | Retained for continuity with earlier `0.0.1`/`e18222a` measurements; explicitly labeled `[prototype ~40 models]` |
 
@@ -49,23 +50,25 @@ Exact byte sizes and full 64-hex SHA-256 digests are tracked in [`Sources/Serial
 
 ### macOS CLI (with in-process Darwin allocation counts & bytes)
 
-Requires Swift 6.4 on macOS 27+. `Sources/DarwinMallocCount` hooks `malloc_logger` in a separate post-timing pass (zero timing overhead) to measure heap allocations and allocated bytes per op.
+Requires Swift 6.4 on macOS 26+. `Sources/DarwinMallocCount` hooks `malloc_logger` in a separate post-timing pass (zero timing overhead) to measure heap allocations and allocated bytes per op.
 
 ```sh
 cd Benchmarks/SwiftSerialization
-swift run -c release SerializationBench                             # full 15-sample W1-W5 suite
+swift run -c release SerializationBench                             # full 15-sample W1–W6 suite
 swift run -c release SerializationBench --quick                     # 5-sample quick run
+swift run -c release SerializationBench --verify-binary             # check all binary fixtures without timing
+swift run -c release SerializationBench --filter 'W3|W4|W6'         # binary workloads
 swift run -c release SerializationBench --filter W1b                # filter by suite/name
 swift run -c release SerializationBench --json /tmp/petrel.json     # structured JSON report
 swift run -c release SerializationBench --include-prototype         # also include ~40-model prototype
 swift run -c release SerializationBench --profile-op prod-timeline-valid50-decode --profile-ms 4000
 ```
 
-Available `--profile-op` targets: `prod-timeline-valid50-decode`, `prod-timeline-valid50-min-decode`, `prod-timeline-valid50-encode`, `prod-timeline-real-decode`, `prod-timeline-real-encode`, `prod-timeline-valid50-extra1-decode`, `prod-timeline-real-extra1-decode`, `prod-timeline-valid50-lazy-decode`, `prod-timeline-valid50-lazy-hydrate50`.
+Available `--profile-op` targets: `prod-timeline-valid50-decode`, `prod-timeline-valid50-min-decode`, `prod-timeline-valid50-encode`, `prod-timeline-real-decode`, `prod-timeline-real-encode`, `prod-timeline-valid50-extra1-decode`, `prod-timeline-real-extra1-decode`, `prod-timeline-valid50-lazy-decode`, `prod-timeline-valid50-lazy-hydrate50`. Binary targets include `w3-encode`, `w3-decode-typed`, `w3-decode-lazy`, `w3-preflight`, `w4-hydrate-eager`, `w4-hydrate-lazy`, `w4-open`, `w6-ws-typed`, `w6-relay` and `w6-relay-records`.
 
-### Fallback-Compatible Apple Runner (iOS 18.0+ / macOS 15.0+ Host + Embedded OS-27 Engine)
+### Fallback-Compatible Apple Runner (iOS 18.0+ / macOS 15.0+ Host + Embedded OS-26 Engine)
 
-`AppleRunner/AppleRunner.xcodeproj` (regenerated by `AppleRunner/generate_xcodeproj.py`) builds an iOS 18.0 / macOS 15.0 host binary linking only `Petrel` and loading `PetrelNewCodableEngine.framework` via `dlopen` exclusively inside `if #available(iOS 27, macOS 27, *)`:
+`AppleRunner/AppleRunner.xcodeproj` (regenerated by `AppleRunner/generate_xcodeproj.py`) builds an iOS 18.0 / macOS 15.0 host binary linking only `Petrel` and loading `PetrelNewCodableEngine.framework` via `dlopen` exclusively inside `if #available(iOS 26, macOS 26, *)`:
 
 ```sh
 cd Benchmarks/SwiftSerialization/AppleRunner
@@ -82,6 +85,78 @@ docker run --rm -v "$PWD/../..":/petrel -w /petrel/Benchmarks/SwiftSerialization
            clang -O2 -shared -fPIC -o .build/libmalloc_count.so Tools/malloc_count.c -ldl && \
            LD_PRELOAD=$PWD/.build/libmalloc_count.so .build/release/SerializationBench'
 ```
+
+## December 10 binary serialization candidate
+
+Petrel revision `a2496871` uses `swift-serialization-simd` revision `01b6bb09` for the binary measurements below. The native path is available on macOS 26+, iOS 26+ and Linux. Older supported Apple OS versions use the compatibility implementation. These measurements cover only the M4 Max, macOS 27.2.1 (26B131), arm64 and Apple Swift 6.4.2. The harness used a release build with whole-module optimization, 15 samples targeting 120 ms each, and a separate allocation pass. The benchmark held the only occupied build slot at the start of the sweep on a shared host. [Complete 96-row report](Results/2026-12-10-m4-max.json)
+
+The byte checks covered 79 posts and all 1,868 record blocks in the signed repository. Every direct re-encode reproduced the reference bytes and content identifier. The 280 firehose frames also passed direct-versus-JSON payload and wire-field comparisons, including the 480 record operations carried by 240 commits.
+
+| Suite | Work per operation | Mean (µs) | p95 (µs) | Heap allocations |
+|---|---|---:|---:|---:|
+| W1a | 50-post JSON timeline, eager decode | 197.45 | 198.56 | 1,180 |
+| W1a | 50-post JSON timeline, encode | 79.07 | 81.17 | 742 |
+| W1b | 29-post real JSON timeline, lazy capture | 145.62 | 146.92 | 754 |
+| W1c | 29-post real JSON timeline, reversed keys, eager decode | 196.51 | 199.38 | 1,052 |
+| W2 | 580 syntax checks | 4.81 | 4.93 | 0 |
+| W3 | 50 posts, direct binary encode | 5.02 | 5.05 | 100 |
+| W3 | 50 posts, direct typed binary decode | 17.59 | 17.96 | 100 |
+| W3 | 29 real posts, direct binary encode | 8.92 | 8.98 | 123 |
+| W3 | 29 real posts, direct typed binary decode | 20.65 | 20.90 | 162 |
+| W4 | Verify and open the signed repository | 1,541.24 | 1,580.61 | 40 |
+| W4 | 1,868 records, CAR API eager decode | 12,224.83 | 12,438.88 | 94,881 |
+| W4 | 1,868 records, CAR API lazy decode | 2,226.38 | 2,247.83 | 21,405 |
+| W4 | 1,868 blocks, direct typed dispatch | 1,610.97 | 1,646.64 | 11,081 |
+| W4 | 1,868 blocks, direct lazy capture | 449.35 | 454.59 | 3,736 |
+| W4 | 1,868 blocks, preflight only | 354.06 | 358.89 | 0 |
+| W4 | Verify, open and eagerly hydrate the repository | 17,271.94 | 17,678.80 | 113,959 |
+| W5 | Eight literal macros × 100 | 3.88 | 4.01 | 0 |
+| W5 | 50 macro-defined records, JSON decode | 16.92 | 17.07 | 325 |
+| W6 | 280 frames, typed JSON bridge | 1,463.67 | 1,504.53 | 7,690 |
+| W6 | 280 frames, direct typed binary decode | 292.77 | 294.85 | 3,690 |
+| W6 | 280 frames, lenient relay decoder | 221.85 | 228.23 | 3,690 |
+| W6 | 280 frames, strict relay decoder | 484.59 | 491.48 | 6,085 |
+| W6 | 240 commit frames, decode and hydrate 480 operations | 1,376.04 | 1,423.69 | 10,783 |
+
+For the same 50 typed posts, the compatibility encoder took 67.99 µs and the forced SwiftCBOR plus JSON fallback decoder took 460.14 µs. The direct encoder took 5.02 µs and the direct typed decoder took 17.59 µs. The JSON bridge and the direct binary subscription decoder returned the same typed messages in 5.23 and 1.05 µs per frame, respectively. The lower W4 direct-dispatch and lazy-capture numbers measure individual blocks. The CAR API additionally enforces its record compatibility rules. Archive opening and signature verification are timed in separate rows.
+
+### Review fixes to the candidate
+
+A review of the candidate above found two costs in Petrel and one in the serializer. JSON encoding built an error path for every date it wrote, which took a 50-post timeline from 10 heap allocations on `main` to 742. Dates and language tags stored `Foundation.Date` and `Locale.Language` inline; both are resilient types, so every generated record that held one lost its fixed layout and was copied through runtime calls. The serializer initialised a 3 KB scratch buffer for every value it skipped. The revision after the candidate fixes all three, built against `swift-serialization-simd` revision `8cb1e8cd`.
+
+The table compares the candidate (`6578fff5` with serializer `01b6bb09`) with the fixed code on the same M4 Max. Each figure is the best median of three interleaved `--quick --filter 'W1a|W3'` runs. Other builds were running on the machine at the time, so read the ratios rather than the absolute times. All 16 parity checks passed in every run. The first round of each build is stored in `Results/2026-12-10-m4-max-review-fixes-candidate.json` and `Results/2026-12-10-m4-max-review-fixes.json`.
+
+| Suite | Work per operation | Candidate p50 (µs) | Fixed p50 (µs) | Heap allocations |
+|---|---|---:|---:|---:|
+| W1a | 50-post JSON timeline, eager decode | 200.97 | 157.84 | 1,180 |
+| W1a | 50-post JSON timeline, encode | 81.30 | 34.66 | 742 → 10 |
+| W1a | 50-post minified JSON timeline, eager decode | 182.82 | 134.93 | 1,180 |
+| W1a | 29-post real JSON timeline, eager decode | 185.53 | 149.01 | 1,052 |
+| W1a | 29-post real JSON timeline, encode | 87.10 | 39.76 | 768 → 10 |
+| W3 | 50 posts, direct binary encode | 5.40 | 5.58 | 100 |
+| W3 | 50 posts, direct typed binary decode | 17.41 | 10.29 | 100 |
+| W3 | 50 posts, preflight only | 5.77 | 3.98 | 0 |
+| W3 | 29 real posts, direct binary encode | 9.26 | 9.60 | 123 |
+| W3 | 29 real posts, direct typed binary decode | 20.89 | 17.25 | 162 |
+| W3 | 29 real posts, preflight only | 6.97 | 5.85 | 0 |
+
+Direct binary encode measured 3 to 4% slower than the candidate in these runs; the cause has not been isolated. W2 and W4 to W6 were not re-measured for this table.
+
+### Archive optimization measurements
+
+Three release executables ran the same 15-sample W4 hydration workload back-to-back. The CAR path reuses a validated root during record materialization. The final validator avoids per-record heap allocations while checking canonical bytes. Several correctness fixes landed between builds, so the table reports each full revision pair.
+
+| Stage | Petrel / fork | CAR eager (ms) | CAR lazy (ms) | Preflight (µs) | Preflight allocations |
+|---|---|---:|---:|---:|---:|
+| Before scan reuse | `7f97a143` / `fc686a32` | 13.44 | 3.25 | 663.58 | 7,472 |
+| CAR scan reuse | `3ee0bd50` / `8f12d3c0` | 12.57 | 2.54 | 654.02 | 7,472 |
+| Final validator and limit checks | `a2496871` / `01b6bb09` | 12.47 | 2.27 | 348.68 | 0 |
+
+Each of the ten binary profile operations ran for eight seconds, with macOS sampling the executable for three seconds at 1 ms intervals. The pre-optimization eager CAR profile reached the CBOR validator through both record preflight and raw-slice materialization. In the final profiles, canonical scanning remained visible in validation, typed decode and relay work. Signed archive open spent samples validating record maps, and direct typed WebSocket decode spent samples matching canonical CBOR keys.
+
+The earlier SwiftCBOR-era scanner took 234.1 µs on this archive with zero allocations. The final native preflight also allocated nothing and took 354.06 µs in the full sweep. The older scanner remains faster on this workload. Verified open plus eager hydration improved from the historical 28.18 ms to 17.27 ms.
+
+`xcrun size -m .build/release/Petrel.o` measured 31,370,160 bytes in the release object’s `__TEXT,__text` section. The earlier release object measured 21,316,448 bytes. Generated binary codec support and the accompanying SDK changes increased this section by 10,053,712 bytes (47.2%). Application download size depends on the final link.
 
 ## Production Results: Apple M4 Max (Combined Quiet 15-Sample Run)
 

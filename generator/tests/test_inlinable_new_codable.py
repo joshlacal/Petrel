@@ -36,7 +36,7 @@ _FUNC_DECL_RE = re.compile(
     r"^\s*(?:@\w+(?:\([^)]*\))?\s+)*"
     r"(?:(?:public|internal|private|fileprivate|static|class|final|override|mutating|nonmutating)\s+)*"
     r"func\s+"
-    r"(?P<name>_decodeNewCodable|_encodeNewCodable|decode|encode|_petrelFastDecodeJSON|_petrelFastEncodeJSON|field|visitUTF8Bytes)\b"
+    r"(?P<name>_decodeNewCodable|_encodeNewCodable|_decodeDAGCBOR|_encodeDAGCBOR|decode|encode|decodeEventStreamPayload|_petrelFastDecodeJSON|_petrelFastEncodeJSON|_petrelFastDecodeDAGCBOR|_petrelFastEncodeDAGCBOR|field|visitUTF8Bytes)\b"
     r"(?P<rest>.*)$"
 )
 _AT_INLINABLE_RE = re.compile(r"@inlinable\b")
@@ -121,7 +121,7 @@ def audit_generated_lexicon_inlinable(
         # Include the next few signature lines when SwiftFormat wraps parameter lists.
         sig_window = " ".join(l.strip() for l in lines[i : min(i + 5, len(lines))])
 
-        if name in ("_petrelFastDecodeJSON", "_petrelFastEncodeJSON"):
+        if name in ("_petrelFastDecodeJSON", "_petrelFastEncodeJSON", "_petrelFastDecodeDAGCBOR", "_petrelFastEncodeDAGCBOR"):
             counts["fast_hooks"] += 1
             if _declaration_has_inlinable(lines, i):
                 violations.append(f"{label}:{i + 1}: concrete hook {name} must never be @inlinable")
@@ -129,11 +129,11 @@ def audit_generated_lexicon_inlinable(
 
         is_nc_decode_encode = False
         is_nc_helper = False
-        if name in ("_decodeNewCodable", "_encodeNewCodable"):
+        if name in ("_decodeNewCodable", "_encodeNewCodable", "_decodeDAGCBOR", "_encodeDAGCBOR", "decodeEventStreamPayload"):
             is_nc_decode_encode = True
-        elif name == "decode" and "JSONDecoderProtocol" in sig_window:
+        elif name == "decode" and ("JSONDecoderProtocol" in sig_window or "CBORDecoderProtocol" in sig_window or "CBORParserDecoder" in sig_window):
             is_nc_decode_encode = True
-        elif name == "encode" and ("JSONDirectEncoder" in sig_window or "JSONEncoderProtocol" in sig_window):
+        elif name == "encode" and ("JSONDirectEncoder" in sig_window or "JSONEncoderProtocol" in sig_window or "CBORDirectEncoder" in sig_window or "CBOREncoderProtocol" in sig_window):
             is_nc_decode_encode = True
         elif name in ("field", "visitUTF8Bytes") and "UTF8Span" in sig_window:
             is_nc_helper = True
@@ -166,18 +166,21 @@ def audit_registry_inlinable(
     lines = cleaned.splitlines()
     violations: list[str] = []
 
+    has_cbor = "decodeCoreDAGCBOR" in cleaned
     expected_methods = {
         "matchCoreTypeID": re.compile(r"static\s+func\s+matchCoreTypeID\s*\(\s*_\s+span:\s*UTF8Span"),
         "isPureEligibleCoreType": re.compile(r"static\s+func\s+isPureEligibleCoreType\s*\("),
         "decodeCoreNewCodable": re.compile(r"static\s+func\s+decodeCoreNewCodable<"),
     }
+    if has_cbor:
+        expected_methods["decodeCoreDAGCBOR"] = re.compile(r"static\s+func\s+decodeCoreDAGCBOR<")
     found: dict[str, bool] = {name: False for name in expected_methods}
 
     for i, line in enumerate(lines):
         for name, rx in expected_methods.items():
             if rx.search(line):
-                # Distinguish `decodeCoreNewCodable(_ id: CoreTypeID, ...)` from `_ type: String` overload.
-                if name == "decodeCoreNewCodable":
+                # Distinguish `decodeCoreNewCodable(_ id: CoreTypeID, ...)` / `decodeCoreDAGCBOR(_ id: CoreTypeID, ...)` from `_ type: String` overload.
+                if name in ("decodeCoreNewCodable", "decodeCoreDAGCBOR"):
                     window = " ".join(l.strip() for l in lines[i : min(i + 4, len(lines))])
                     if "_ id: CoreTypeID" not in window:
                         continue
@@ -194,12 +197,15 @@ def audit_registry_inlinable(
 
     inlinable_count = len(_AT_INLINABLE_RE.findall(cleaned))
     usable_count = len(_AT_USABLE_FROM_INLINE_RE.findall(cleaned))
-    expected_inlinable_count = 3 if expect_inlinable else 0
+    expected_inlinable_count = (4 if has_cbor else 3) if expect_inlinable else 0
     if inlinable_count != expected_inlinable_count:
         violations.append(
             f"{label}: expected {expected_inlinable_count} @inlinable attributes, found {inlinable_count}"
         )
-    expected_usable_count = 6 if expect_concrete else 5
+    if has_cbor:
+        expected_usable_count = 8 if expect_concrete else 7
+    else:
+        expected_usable_count = 6 if expect_concrete else 5
     if usable_count != expected_usable_count:
         violations.append(
             f"{label}: expected {expected_usable_count} @usableFromInline attributes, found {usable_count}"

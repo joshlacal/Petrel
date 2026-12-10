@@ -30,7 +30,16 @@ public struct ATProtocolDate: Codable, Hashable, Equatable, Sendable, ATProtocol
         try checkedString()
     }
 
-    public let date: Date
+    /// Seconds since the Foundation reference date. A plain Double keeps this type's
+    /// layout fixed; a stored Foundation.Date is resilient, so every copy and destroy
+    /// of a record holding one goes through runtime value witnesses.
+    @usableFromInline
+    internal let _referenceInterval: Double
+
+    @inlinable
+    public var date: Date {
+        Date(timeIntervalSinceReferenceDate: _referenceInterval)
+    }
 
     /// Compact wire-spelling storage. Canonical UTC millisecond (`YYYY-MM-DDTHH:MM:SS.sssZ`)
     /// and whole-second (`YYYY-MM-DDTHH:MM:SSZ`) spellings round-trip losslessly from `date`
@@ -54,36 +63,43 @@ public struct ATProtocolDate: Codable, Hashable, Equatable, Sendable, ATProtocol
     /// cannot be written as an atproto datetime and throws when it is encoded.
     /// Use ``init(validating:)`` to find out at the point of construction.
     public init(date: Date) {
-        self.date = date
+        _referenceInterval = date.timeIntervalSinceReferenceDate
         rawStorage = .none
     }
 
     @usableFromInline
     internal init(date: Date, rawStorage: RawStorage) {
-        self.date = date
+        _referenceInterval = date.timeIntervalSinceReferenceDate
+        self.rawStorage = rawStorage
+    }
+
+    @usableFromInline
+    @inline(__always)
+    internal init(_referenceInterval: Double, rawStorage: RawStorage) {
+        self._referenceInterval = _referenceInterval
         self.rawStorage = rawStorage
     }
 
     init(date: Date, rawString: String) {
-        self.date = date
+        _referenceInterval = date.timeIntervalSinceReferenceDate
         rawStorage = .verbatim(rawString)
     }
 
     @_documentation(visibility: internal)
     public init(_petrelMacroValidatedCanonicalMillisZ timeIntervalSince1970: Double) {
-        date = Date(timeIntervalSince1970: timeIntervalSince1970)
+        _referenceInterval = timeIntervalSince1970 - 978_307_200.0
         rawStorage = .canonicalMillisZ
     }
 
     @_documentation(visibility: internal)
     public init(_petrelMacroValidatedCanonicalSecondsZ timeIntervalSince1970: Double) {
-        date = Date(timeIntervalSince1970: timeIntervalSince1970)
+        _referenceInterval = timeIntervalSince1970 - 978_307_200.0
         rawStorage = .canonicalSecondsZ
     }
 
     @_documentation(visibility: internal)
     public init(_petrelMacroValidatedVerbatim rawString: String, timeIntervalSince1970: Double) {
-        date = Date(timeIntervalSince1970: timeIntervalSince1970)
+        _referenceInterval = timeIntervalSince1970 - 978_307_200.0
         rawStorage = .verbatim(rawString)
     }
 
@@ -93,7 +109,7 @@ public struct ATProtocolDate: Codable, Hashable, Equatable, Sendable, ATProtocol
 
         switch DatetimeSyntax.parseClassified(dateString) {
         case let .success(parsed):
-            date = parsed.date
+            _referenceInterval = parsed.referenceInterval
             switch parsed.kind {
             case .canonicalMillisZ:
                 rawStorage = .canonicalMillisZ
@@ -121,7 +137,7 @@ public struct ATProtocolDate: Codable, Hashable, Equatable, Sendable, ATProtocol
     }
 
     public static func == (lhs: ATProtocolDate, rhs: ATProtocolDate) -> Bool {
-        lhs.date == rhs.date
+        lhs._referenceInterval == rhs._referenceInterval
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -156,11 +172,11 @@ public extension ATProtocolDate {
         }
         switch parsed.kind {
         case .canonicalMillisZ:
-            self.init(date: parsed.date, rawStorage: .canonicalMillisZ)
+            self.init(_referenceInterval: parsed.referenceInterval, rawStorage: .canonicalMillisZ)
         case .canonicalSecondsZ:
-            self.init(date: parsed.date, rawStorage: .canonicalSecondsZ)
+            self.init(_referenceInterval: parsed.referenceInterval, rawStorage: .canonicalSecondsZ)
         case .other:
-            self.init(date: parsed.date, rawStorage: .verbatim(iso8601String))
+            self.init(_referenceInterval: parsed.referenceInterval, rawStorage: .verbatim(iso8601String))
         }
     }
 
@@ -172,11 +188,11 @@ public extension ATProtocolDate {
         case let .success(parsed):
             switch parsed.kind {
             case .canonicalMillisZ:
-                self.init(date: parsed.date, rawStorage: .canonicalMillisZ)
+                self.init(_referenceInterval: parsed.referenceInterval, rawStorage: .canonicalMillisZ)
             case .canonicalSecondsZ:
-                self.init(date: parsed.date, rawStorage: .canonicalSecondsZ)
+                self.init(_referenceInterval: parsed.referenceInterval, rawStorage: .canonicalSecondsZ)
             case .other:
-                self.init(date: parsed.date, rawStorage: .verbatim(datetimeString))
+                self.init(_referenceInterval: parsed.referenceInterval, rawStorage: .verbatim(datetimeString))
             }
         case let .failure(failure):
             throw Self._invalidDatetimeError(datetimeString, failure.reason)
@@ -292,19 +308,24 @@ internal enum DatetimeSyntax {
 
     @usableFromInline
     internal struct ParsedStrict {
-        @usableFromInline let date: Date
+        @usableFromInline let referenceInterval: Double
         @usableFromInline let kind: WireKind
 
         @inlinable
+        var date: Date {
+            Date(timeIntervalSinceReferenceDate: referenceInterval)
+        }
+
+        @inlinable
         init(date: Date, kind: WireKind) {
-            self.date = date
+            referenceInterval = date.timeIntervalSinceReferenceDate
             self.kind = kind
         }
 
         @inline(__always)
         @inlinable
         init(_ parsed: PetrelSyntaxCore.DatetimeSyntax.ParsedStrict) {
-            date = parsed.date
+            referenceInterval = parsed.referenceInterval
             switch parsed.kind {
             case .canonicalMillisZ:
                 kind = .canonicalMillisZ

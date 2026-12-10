@@ -1,1 +1,1 @@
-@_exported import NewCodable
+@_exported import SIMDSerialization

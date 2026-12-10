@@ -869,6 +869,458 @@ public struct NetworkBskyJetstreamGetImportStatus {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_job: String?
+                var _nc_state: String?
+                var _nc_phase: String?
+                var _nc_error: String?
+                var _nc_submittedAt: ATProtocolDate?
+                var _nc_finishedAt: ATProtocolDate?
+                var _nc_bucketed: Bool?
+                var _nc_segmentsToApply: Int?
+                var _nc_segmentsApplied: Int?
+                var _nc_rowsTotal: Int?
+                var _nc_rowsValid: Int?
+                var _nc_rowsRejected: Int?
+                var _nc_segmentsExamined: Int?
+                var _nc_segmentsPatched: Int?
+                var _nc_rowsMutated: Int?
+                var _nc_rowsMatchedAllVersions: Int?
+                var _nc_rowsMatchedSpecific: Int?
+                var _nc_specificCidsUnmatched: Int?
+                var _nc_rowsCorruptOffset: Int?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .job:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_job = try valueDecoder.decode(String.self)
+                    case .state:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_state = try valueDecoder.decode(String.self)
+                    case .phase:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_phase = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(String.self, name: "phase", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .error:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_error = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(String.self, name: "error", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .submittedAt:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_submittedAt = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(ATProtocolDate.self, name: "submittedAt", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .finishedAt:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_finishedAt = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(ATProtocolDate.self, name: "finishedAt", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .bucketed:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_bucketed = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "bucketed", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .segmentsToApply:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
+                        _nc_segmentsToApply = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(Int.self, name: "segmentsToApply", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .segmentsApplied:
+                        if (_ncSeen & (1 << 8)) != 0 { return }
+                        _ncSeen |= 1 << 8
+                        _nc_segmentsApplied = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(Int.self, name: "segmentsApplied", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .rowsTotal:
+                        if (_ncSeen & (1 << 9)) != 0 { return }
+                        _ncSeen |= 1 << 9
+                        _nc_rowsTotal = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsTotal", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .rowsValid:
+                        if (_ncSeen & (1 << 10)) != 0 { return }
+                        _ncSeen |= 1 << 10
+                        _nc_rowsValid = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsValid", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .rowsRejected:
+                        if (_ncSeen & (1 << 11)) != 0 { return }
+                        _ncSeen |= 1 << 11
+                        _nc_rowsRejected = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsRejected", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .segmentsExamined:
+                        if (_ncSeen & (1 << 12)) != 0 { return }
+                        _ncSeen |= 1 << 12
+                        _nc_segmentsExamined = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(Int.self, name: "segmentsExamined", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .segmentsPatched:
+                        if (_ncSeen & (1 << 13)) != 0 { return }
+                        _ncSeen |= 1 << 13
+                        _nc_segmentsPatched = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(Int.self, name: "segmentsPatched", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .rowsMutated:
+                        if (_ncSeen & (1 << 14)) != 0 { return }
+                        _ncSeen |= 1 << 14
+                        _nc_rowsMutated = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsMutated", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .rowsMatchedAllVersions:
+                        if (_ncSeen & (1 << 15)) != 0 { return }
+                        _ncSeen |= 1 << 15
+                        _nc_rowsMatchedAllVersions = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsMatchedAllVersions", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .rowsMatchedSpecific:
+                        if (_ncSeen & (1 << 16)) != 0 { return }
+                        _ncSeen |= 1 << 16
+                        _nc_rowsMatchedSpecific = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsMatchedSpecific", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .specificCidsUnmatched:
+                        if (_ncSeen & (1 << 17)) != 0 { return }
+                        _ncSeen |= 1 << 17
+                        _nc_specificCidsUnmatched = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(Int.self, name: "specificCidsUnmatched", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .rowsCorruptOffset:
+                        if (_ncSeen & (1 << 18)) != 0 { return }
+                        _ncSeen |= 1 << 18
+                        _nc_rowsCorruptOffset = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(Int.self, name: "rowsCorruptOffset", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_job else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("job", at: structDecoder.codingPath)
+                }
+                guard let _nc_state else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("state", at: structDecoder.codingPath)
+                }
+                return Self(
+                    job: _nc_job,
+                    state: _nc_state,
+                    phase: _nc_phase,
+                    error: _nc_error,
+                    submittedAt: _nc_submittedAt,
+                    finishedAt: _nc_finishedAt,
+                    bucketed: _nc_bucketed,
+                    segmentsToApply: _nc_segmentsToApply,
+                    segmentsApplied: _nc_segmentsApplied,
+                    rowsTotal: _nc_rowsTotal,
+                    rowsValid: _nc_rowsValid,
+                    rowsRejected: _nc_rowsRejected,
+                    segmentsExamined: _nc_segmentsExamined,
+                    segmentsPatched: _nc_segmentsPatched,
+                    rowsMutated: _nc_rowsMutated,
+                    rowsMatchedAllVersions: _nc_rowsMatchedAllVersions,
+                    rowsMatchedSpecific: _nc_rowsMatchedSpecific,
+                    specificCidsUnmatched: _nc_specificCidsUnmatched,
+                    rowsCorruptOffset: _nc_rowsCorruptOffset
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public static func _decodeDAGCBOR(
+            from decoder: inout CBORParserDecoder,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_job: String?
+                var _nc_state: String?
+                var _nc_phase: String?
+                var _nc_error: String?
+                var _nc_submittedAt: ATProtocolDate?
+                var _nc_finishedAt: ATProtocolDate?
+                var _nc_bucketed: Bool?
+                var _nc_segmentsToApply: Int?
+                var _nc_segmentsApplied: Int?
+                var _nc_rowsTotal: Int?
+                var _nc_rowsValid: Int?
+                var _nc_rowsRejected: Int?
+                var _nc_segmentsExamined: Int?
+                var _nc_segmentsPatched: Int?
+                var _nc_rowsMutated: Int?
+                var _nc_rowsMatchedAllVersions: Int?
+                var _nc_rowsMatchedSpecific: Int?
+                var _nc_specificCidsUnmatched: Int?
+                var _nc_rowsCorruptOffset: Int?
+                var _ncSeen: UInt32 = 0
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    case .job:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            try _d._decodeField(into: &_nc_job)
+                        }
+                    case .state:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            try _d._decodeField(into: &_nc_state)
+                        }
+                    case .phase:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            _nc_phase = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(String.self, name: "phase", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .error:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            _nc_error = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(String.self, name: "error", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .submittedAt:
+                        if (_ncSeen & (1 << 4)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 4
+                            _nc_submittedAt = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(ATProtocolDate.self, name: "submittedAt", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .finishedAt:
+                        if (_ncSeen & (1 << 5)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 5
+                            _nc_finishedAt = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(ATProtocolDate.self, name: "finishedAt", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .bucketed:
+                        if (_ncSeen & (1 << 6)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 6
+                            _nc_bucketed = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(Bool.self, name: "bucketed", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .segmentsToApply:
+                        if (_ncSeen & (1 << 7)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 7
+                            _nc_segmentsToApply = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "segmentsToApply", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .segmentsApplied:
+                        if (_ncSeen & (1 << 8)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 8
+                            _nc_segmentsApplied = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "segmentsApplied", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .rowsTotal:
+                        if (_ncSeen & (1 << 9)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 9
+                            _nc_rowsTotal = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "rowsTotal", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .rowsValid:
+                        if (_ncSeen & (1 << 10)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 10
+                            _nc_rowsValid = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "rowsValid", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .rowsRejected:
+                        if (_ncSeen & (1 << 11)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 11
+                            _nc_rowsRejected = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "rowsRejected", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .segmentsExamined:
+                        if (_ncSeen & (1 << 12)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 12
+                            _nc_segmentsExamined = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "segmentsExamined", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .segmentsPatched:
+                        if (_ncSeen & (1 << 13)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 13
+                            _nc_segmentsPatched = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "segmentsPatched", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .rowsMutated:
+                        if (_ncSeen & (1 << 14)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 14
+                            _nc_rowsMutated = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "rowsMutated", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .rowsMatchedAllVersions:
+                        if (_ncSeen & (1 << 15)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 15
+                            _nc_rowsMatchedAllVersions = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "rowsMatchedAllVersions", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .rowsMatchedSpecific:
+                        if (_ncSeen & (1 << 16)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 16
+                            _nc_rowsMatchedSpecific = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "rowsMatchedSpecific", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .specificCidsUnmatched:
+                        if (_ncSeen & (1 << 17)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 17
+                            _nc_specificCidsUnmatched = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "specificCidsUnmatched", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .rowsCorruptOffset:
+                        if (_ncSeen & (1 << 18)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 18
+                            _nc_rowsCorruptOffset = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "rowsCorruptOffset", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                if _slowPath((_ncSeen & 0x3) != 0x3) {
+                    try _LexiconCBORHelpers.throwMissingRequiredField(
+                        missingBit: (0x3 & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "job\0state",
+                        at: _d.codingPath
+                    )
+                }
+                return Self(
+                    job: _nc_job.unsafelyUnwrapped,
+                    state: _nc_state.unsafelyUnwrapped,
+                    phase: _nc_phase,
+                    error: _nc_error,
+                    submittedAt: _nc_submittedAt,
+                    finishedAt: _nc_finishedAt,
+                    bucketed: _nc_bucketed,
+                    segmentsToApply: _nc_segmentsToApply,
+                    segmentsApplied: _nc_segmentsApplied,
+                    rowsTotal: _nc_rowsTotal,
+                    rowsValid: _nc_rowsValid,
+                    rowsRejected: _nc_rowsRejected,
+                    segmentsExamined: _nc_segmentsExamined,
+                    segmentsPatched: _nc_segmentsPatched,
+                    rowsMutated: _nc_rowsMutated,
+                    rowsMatchedAllVersions: _nc_rowsMatchedAllVersions,
+                    rowsMatchedSpecific: _nc_rowsMatchedSpecific,
+                    specificCidsUnmatched: _nc_specificCidsUnmatched,
+                    rowsCorruptOffset: _nc_rowsCorruptOffset
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public func _encodeDAGCBOR(
+            to encoder: inout CBORDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            var _mapCount = 2
+            _mapCount &+= (typeTag != nil ? 1 : 0)
+            _mapCount &+= (phase != nil ? 1 : 0)
+            _mapCount &+= (error != nil ? 1 : 0)
+            _mapCount &+= (submittedAt != nil ? 1 : 0)
+            _mapCount &+= (finishedAt != nil ? 1 : 0)
+            _mapCount &+= (bucketed != nil ? 1 : 0)
+            _mapCount &+= (segmentsToApply != nil ? 1 : 0)
+            _mapCount &+= (segmentsApplied != nil ? 1 : 0)
+            _mapCount &+= (rowsTotal != nil ? 1 : 0)
+            _mapCount &+= (rowsValid != nil ? 1 : 0)
+            _mapCount &+= (rowsRejected != nil ? 1 : 0)
+            _mapCount &+= (segmentsExamined != nil ? 1 : 0)
+            _mapCount &+= (segmentsPatched != nil ? 1 : 0)
+            _mapCount &+= (rowsMutated != nil ? 1 : 0)
+            _mapCount &+= (rowsMatchedAllVersions != nil ? 1 : 0)
+            _mapCount &+= (rowsMatchedSpecific != nil ? 1 : 0)
+            _mapCount &+= (specificCidsUnmatched != nil ? 1 : 0)
+            _mapCount &+= (rowsCorruptOffset != nil ? 1 : 0)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 460)
+            encoder._appendPreformattedCBOR("\u{63}job")
+            try encoder.encode(job)
+            if let typeTag {
+                encoder._appendPreformattedCBOR("\u{65}$type")
+                try encoder.encodeString(typeTag)
+            }
+            if let value = error {
+                encoder._appendPreformattedCBOR("\u{65}error")
+                try encoder.encode(value)
+            }
+            if let value = phase {
+                encoder._appendPreformattedCBOR("\u{65}phase")
+                try encoder.encode(value)
+            }
+            encoder._appendPreformattedCBOR("\u{65}state")
+            try encoder.encode(state)
+            if let value = bucketed {
+                encoder._appendPreformattedCBOR("\u{68}bucketed")
+                try encoder.encode(value)
+            }
+            if let value = rowsTotal {
+                encoder._appendPreformattedCBOR("\u{69}rowsTotal")
+                try encoder.encode(value)
+            }
+            if let value = rowsValid {
+                encoder._appendPreformattedCBOR("\u{69}rowsValid")
+                try encoder.encode(value)
+            }
+            if let value = finishedAt {
+                encoder._appendPreformattedCBOR("\u{6a}finishedAt")
+                try encoder.encode(value)
+            }
+            if let value = rowsMutated {
+                encoder._appendPreformattedCBOR("\u{6b}rowsMutated")
+                try encoder.encode(value)
+            }
+            if let value = submittedAt {
+                encoder._appendPreformattedCBOR("\u{6b}submittedAt")
+                try encoder.encode(value)
+            }
+            if let value = rowsRejected {
+                encoder._appendPreformattedCBOR("\u{6c}rowsRejected")
+                try encoder.encode(value)
+            }
+            if let value = segmentsApplied {
+                encoder._appendPreformattedCBOR("\u{6f}segmentsApplied")
+                try encoder.encode(value)
+            }
+            if let value = segmentsPatched {
+                encoder._appendPreformattedCBOR("\u{6f}segmentsPatched")
+                try encoder.encode(value)
+            }
+            if let value = segmentsToApply {
+                encoder._appendPreformattedCBOR("\u{6f}segmentsToApply")
+                try encoder.encode(value)
+            }
+            if let value = segmentsExamined {
+                encoder._appendPreformattedCBOR("\u{70}segmentsExamined")
+                try encoder.encode(value)
+            }
+            if let value = rowsCorruptOffset {
+                encoder._appendPreformattedCBOR("\u{71}rowsCorruptOffset")
+                try encoder.encode(value)
+            }
+            if let value = rowsMatchedSpecific {
+                encoder._appendPreformattedCBOR("\u{73}rowsMatchedSpecific")
+                try encoder.encode(value)
+            }
+            if let value = specificCidsUnmatched {
+                encoder._appendPreformattedCBOR("\u{75}specificCidsUnmatched")
+                try encoder.encode(value)
+            }
+            if let value = rowsMatchedAllVersions {
+                encoder._appendPreformattedCBOR("\u{76}rowsMatchedAllVersions")
+                try encoder.encode(value)
+            }
+            encoder._endCanonicalMap()
+        }
+
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 19)
             let jobValue = try job.toCBORValue()
@@ -1038,7 +1490,7 @@ public extension ATProtoClient.Network.Bsky.Jetstream {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension NetworkBskyJetstreamGetImportStatus.Output: _LexiconObjectNewCodable {}
+extension NetworkBskyJetstreamGetImportStatus.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
 
 extension NetworkBskyJetstreamGetImportStatus.Output: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -1051,6 +1503,22 @@ extension NetworkBskyJetstreamGetImportStatus.Output: _PetrelFastJSONCodable {
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
+extension NetworkBskyJetstreamGetImportStatus.Output: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
         }
         return nil
     }

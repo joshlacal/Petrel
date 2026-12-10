@@ -104,15 +104,32 @@ struct DAGCBORJSONBridgeTests {
             + text("aboveIntMax") + unsigned(aboveIntMax)
             + text("throughIntMax") + unsigned(throughIntMax)
 
-        let decoded = try CARRepository.decodeRecordCBOR(encoded)
-
-        guard case let .object(rootObject)? = decoded.rawData else {
-            #expect(Bool(false), "Expected a CAR object root")
-            return
+        for mode in [ATProtocolUnknownDecodingMode.eager, .lazy] {
+            let decoded = try ATProtoDecoding.withUnknownDecodingMode(mode) {
+                try CARRepository.decodeRecordCBOR(encoded)
+            }
+            guard case let .object(rootObject)? = decoded.rawData else {
+                Issue.record("Expected a CAR object root")
+                continue
+            }
+            #expect(rootObject["throughIntMax"] == .integer(Int.max))
+            #expect(rootObject["aboveIntMax"] == .string(String(aboveIntMax)))
+            #expect(rootObject["uintMax"] == .string(String(UInt64.max)))
         }
-        #expect(rootObject["throughIntMax"] == .integer(Int.max))
-        #expect(rootObject["aboveIntMax"] == .string(String(aboveIntMax)))
-        #expect(rootObject["uintMax"] == .string(String(UInt64.max)))
+    }
+
+    @Test("CAR record decoding enforces the caller's element limit before materialization")
+    func carArrayRootHonorsPreflightLimits() throws {
+        let encoded = try DAGCBOR.encodeValue([1, 2, 3])
+        for mode in [ATProtocolUnknownDecodingMode.eager, .lazy] {
+            try ATProtoDecoding.withUnknownDecodingMode(mode) {
+                let result = try CARRepository.decodeRecordCBOR(encoded, limits: .init(maximumContainerElements: 3))
+                #expect(try result.toData() == .array([.integer(1), .integer(2), .integer(3)]))
+                #expect(throws: CARReaderError.self) {
+                    try CARRepository.decodeRecordCBOR(encoded, limits: .init(maximumContainerElements: 2))
+                }
+            }
+        }
     }
 
     @Test("CAR decoding bridges nested links and bytes in maps and arrays")

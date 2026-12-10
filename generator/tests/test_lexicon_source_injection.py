@@ -143,6 +143,8 @@ class LexiconSourceInjectionTests(unittest.TestCase):
                     "type": "object",
                     "properties": {
                         "default": {"type": "string"},
+                        "public": {"type": "string"},
+                        "inout": {"type": "string"},
                         "class": {"type": "string"},
                         "package": {"type": "string"},
                         "val": {"type": "integer"},
@@ -156,6 +158,9 @@ class LexiconSourceInjectionTests(unittest.TestCase):
         self.assertIn("`default`", swift_code)
         self.assertIn("`class`", swift_code)
         self.assertIn("`self`", swift_code)
+        self.assertIn("public: _nc_public", swift_code)
+        self.assertNotIn("`public`: _nc_public", swift_code)
+        self.assertIn("`inout`: _nc_inout", swift_code)
 
         kotlin_code = KotlinCodeGenerator(lexicon, self.cycle_detector).convert()
         self.assertIn("`class`", kotlin_code)

@@ -213,7 +213,10 @@ class StrictRefUnknownKeysTests(unittest.TestCase):
         generated = SwiftCodeGenerator(
             strict_ref_lexicon(), BoxedStrictRefCycleDetector()
         ).convert()
-        declarations = generated.split("extension ATProtoClient", 1)[0]
+        head, _, tail = generated.partition("extension ATProtoClient")
+        ext_idx = tail.find("\n@available(macOS 26")
+        trailing_exts = tail[ext_idx:] if ext_idx != -1 else ""
+        declarations = head + trailing_exts
         source = textwrap.dedent(
             f"""
             public protocol ATProtocolCodable: Codable {{}}

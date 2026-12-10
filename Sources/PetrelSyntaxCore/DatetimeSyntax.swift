@@ -19,12 +19,23 @@ public enum DatetimeSyntax {
     }
 
     public struct ParsedStrict: Sendable, Equatable {
-        public let date: Date
+        public let referenceInterval: Double
         public let kind: WireKind
 
         @inlinable
+        public var date: Date {
+            Date(timeIntervalSinceReferenceDate: referenceInterval)
+        }
+
+        @inlinable
         public init(date: Date, kind: WireKind) {
-            self.date = date
+            referenceInterval = date.timeIntervalSinceReferenceDate
+            self.kind = kind
+        }
+
+        @inlinable
+        public init(referenceInterval: Double, kind: WireKind) {
+            self.referenceInterval = referenceInterval
             self.kind = kind
         }
     }
@@ -322,8 +333,8 @@ public enum DatetimeSyntax {
                 let ms = Int(f0) &* 100 &+ Int(f1) &* 10 &+ Int(f2)
                 let days = daysFromCivil(year: year, month: month, day: day)
                 let seconds = days &* 86400 &+ Int64(hour &* 3600 &+ minute &* 60 &+ second)
-                let date = Date(timeIntervalSince1970: Double(seconds) + Double(ms) / 1000.0)
-                return .success(ParsedStrict(date: date, kind: .canonicalMillisZ))
+                let unix = Double(seconds) + Double(ms) / 1000.0
+                return .success(ParsedStrict(referenceInterval: unix - 978_307_200.0, kind: .canonicalMillisZ))
             }
             return scanStrictSlow(bytes)
         }
@@ -340,7 +351,7 @@ public enum DatetimeSyntax {
 
             let days = daysFromCivil(year: year, month: month, day: day)
             let seconds = days &* 86400 &+ Int64(hour &* 3600 &+ minute &* 60 &+ second)
-            return .success(ParsedStrict(date: Date(timeIntervalSince1970: Double(seconds)), kind: .canonicalSecondsZ))
+            return .success(ParsedStrict(referenceInterval: Double(seconds) - 978_307_200.0, kind: .canonicalSecondsZ))
         }
 
         // General strict path (arbitrary fractional precision and/or ±HH:MM offset).

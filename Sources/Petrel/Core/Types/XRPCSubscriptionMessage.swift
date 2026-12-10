@@ -1,4 +1,5 @@
 import Foundation
+import SIMDSerialization
 
 /// A generated subscription message union that knows which message types its Lexicon declares.
 ///
@@ -10,4 +11,14 @@ import Foundation
 public protocol XRPCSubscriptionMessage {
     /// The fully-qualified message types (`<nsid>#<name>`) this union can decode.
     static var knownMessageTypes: Set<String> { get }
+}
+
+/// Direct binary DAG-CBOR event-stream payload decoding hook adopted by generated subscription
+/// `Message` unions on Apple OS 26+ / Linux, bypassing the JSON + base64 bridge.
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public protocol _PetrelCBOREventStreamMessage: XRPCSubscriptionMessage {
+    static func decodeEventStreamPayload(
+        typeTag: UTF8Span,
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> Self
 }

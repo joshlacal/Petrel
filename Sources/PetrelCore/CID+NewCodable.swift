@@ -1,5 +1,5 @@
 import Foundation
-import NewCodable
+import SIMDSerialization
 
 // MARK: - ATProtoLink
 
@@ -269,6 +269,193 @@ extension CID: PetrelJSONCodable {
 
     @inlinable
     public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        if multihash.digest.count <= 64 {
+            var buf = InlineArray<112, UInt8>(repeating: 0)
+            let written = writeUTF8Base32(into: &buf)
+            try buf.span.extracting(0 ..< written).withUnsafeBufferPointer { raw throws(CodingError.Encoding) in
+                let utf8 = UTF8Span(unchecked: Span<UInt8>(_unsafeStart: raw.baseAddress!, count: written), isKnownASCII: true)
+                try encoder.encodeString(utf8)
+            }
+            return
+        }
+        try encoder.encodeString(string)
+    }
+}
+
+// MARK: - DAG-CBOR Conformances (ATProtoLink & CID)
+
+extension ATProtoLink: _PetrelFastDAGCBORCodable {
+    @inlinable
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> ATProtoLink? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            return try PetrelDAGCBOR.decodeNewCodable(ATProtoLink.self, from: bytes)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ATProtoLink: PetrelCBORCodable {
+    @usableFromInline
+    struct _Tag42BytesVisitor: DecodingBytesVisitor {
+        @usableFromInline typealias DecodedValue = ATProtoLink
+
+        @inlinable init() {}
+
+        @inlinable
+        func visitBytes(_ bytes: RawSpan) throws(CodingError.Decoding) -> ATProtoLink {
+            guard bytes.byteCount > 1 else {
+                throw CodingError.dataCorrupted(debugDescription: "Tag 42 payload must start with 0x00 and have length > 1")
+            }
+            return try bytes.withUnsafeBytes { rawBuf throws(CodingError.Decoding) in
+                guard rawBuf[0] == 0x00 else {
+                    throw CodingError.dataCorrupted(debugDescription: "Tag 42 payload must start with 0x00")
+                }
+                let slice = UnsafeRawBufferPointer(rebasing: rawBuf.dropFirst())
+                let cidSpan = RawSpan(_unsafeBytes: slice)
+                do {
+                    let parsed = try CID(bytes: cidSpan)
+                    try ATProtoLink.validate(parsed)
+                    return ATProtoLink(cid: parsed)
+                } catch {
+                    throw CodingError.dataCorrupted(debugDescription: "Invalid ATProtoLink CID: \(error)")
+                }
+            }
+        }
+
+        @inlinable
+        func visitBytes(_ bytes: [UInt8]) throws(CodingError.Decoding) -> ATProtoLink {
+            try visitBytes(bytes.span.bytes)
+        }
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> ATProtoLink {
+        let cid: CID = try decoder.decodeTaggedBytes(expectedTag: 42, prefixByte: 0x00) { rawBytes throws(CodingError.Decoding) in
+            do {
+                let parsed = try CID(bytes: rawBytes)
+                try ATProtoLink.validate(parsed)
+                return parsed
+            } catch {
+                throw CodingError.dataCorrupted(debugDescription: "Invalid ATProtoLink CID: \(error)")
+            }
+        }
+        return ATProtoLink(cid: cid)
+    }
+
+    @inlinable
+    public static func decode<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> ATProtoLink {
+        try decoder.decodeTag { tag, inner throws(CodingError.Decoding) in
+            guard tag == 42 else {
+                throw CodingError.dataCorrupted(at: inner.codingPath, debugDescription: "Invalid CID encoding: expected tag 42, got \(tag)")
+            }
+            return try decodeTag42Payload(from: &inner)
+        }
+    }
+
+    @inlinable
+    package static func decodeTag42Payload<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> ATProtoLink {
+        try decoder.decodeBytes(visitor: _Tag42BytesVisitor())
+    }
+
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        do {
+            try Self.validate(cid)
+        } catch let error as DAGCBORError {
+            throw CodingError.invalidEncodedValue(
+                valueDescription: "ATProtoLink",
+                at: encoder.codingPath,
+                debugDescription: "Invalid ATProtoLink CID: \(error)"
+            )
+        } catch {
+            throw CodingError.invalidEncodedValue(
+                valueDescription: "ATProtoLink",
+                at: encoder.codingPath,
+                debugDescription: "Invalid ATProtoLink CID: \(error)"
+            )
+        }
+
+        if cid.multihash.digest.count == 32 {
+            var buf = InlineArray<36, UInt8>(repeating: 0)
+            buf[0] = 0x01
+            buf[1] = cid.codec.rawValue
+            buf[2] = cid.multihash.algorithm
+            buf[3] = cid.multihash.length
+            cid.multihash.digest.withUnsafeBytes { rawBuf in
+                if let ptr = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self) {
+                    for i in 0 ..< 32 {
+                        buf[4 &+ i] = ptr[i]
+                    }
+                }
+            }
+            try encoder.encodeTaggedBytes(tag: 42, prefixByte: 0x00, buf.span.bytes)
+            return
+        }
+
+        let cidBytes = cid.bytes
+        try encoder.encodeTaggedBytes(tag: 42, prefixByte: 0x00, cidBytes.bytes)
+    }
+}
+
+extension CID: _PetrelFastDAGCBORCodable {
+    @inlinable
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> CID? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            return try PetrelDAGCBOR.decodeNewCodable(CID.self, from: bytes)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension CID: PetrelCBORCodable {
+    @inlinable
+    public static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> CID {
+        try decoder.decodeString(_CIDStringVisitor())
+    }
+
+    @inlinable
+    public static func decode<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> CID {
+        try decoder.decodeString(_CIDStringVisitor())
+    }
+
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
         if multihash.digest.count <= 64 {
             var buf = InlineArray<112, UInt8>(repeating: 0)
             let written = writeUTF8Base32(into: &buf)

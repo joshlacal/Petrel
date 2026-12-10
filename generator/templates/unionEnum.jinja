@@ -46,6 +46,27 @@ public struct {{ enum_struct_name }}: Codable, ATProtocolCodable, ATProtocolValu
         try encoder.encode(items)
     }
 
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    {% if not hot_dag_cbor %}@_optimize(size)
+    {% endif %}{% if inlinable_new_codable %}@inlinable
+    {% endif %}public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ enum_struct_name }} {
+        try {{ enum_struct_name }}(items: decoder.decode([{{ name }}].self))
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    {% if not hot_dag_cbor %}@_optimize(size)
+    {% endif %}{% if inlinable_new_codable %}@inlinable
+    {% endif %}public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> {{ enum_struct_name }} {
+        try {{ enum_struct_name }}(items: decoder.decode([{{ name }}].self))
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    {% if not hot_dag_cbor %}@_optimize(size)
+    {% endif %}{% if inlinable_new_codable %}@inlinable
+    {% endif %}public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encode(items)
+    }
+
     public func hash(into hasher: inout Hasher) {
         for item in items {
             hasher.combine(item)
@@ -238,6 +259,110 @@ public {{ 'indirect ' if is_recursive else '' }}enum {{ name }}: Codable, ATProt
         {%- for variant in variants %}
         case .{{ variant | convertRefToSwift | lowerCamelCase }}(let value):
             try _LexiconUnionNewCoding.encodeMember(value, typeTag: "{{ variant | escapeStringLiteral }}", to: &encoder)
+        {%- endfor %}
+        {%- if not closed %}
+        case .unexpected(let container):
+            try container.encode(to: &encoder)
+        {%- endif %}
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    {% if inlinable_new_codable %}@_optimize(size)
+    @inlinable
+    {% else %}@inline(never)
+    @_optimize(size)
+    {% endif %}public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ name }} {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_NewCodableTypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "{{ name }}: missing '$type'")
+            }
+            {%- if closed %}
+            if case let ._petrelUnknown(typeValue) = tag {
+                throw CodingError.dataCorrupted(
+                    at: structDecoder.codingPath,
+                    debugDescription: "'\(typeValue)' is not a member of this closed union"
+                )
+            }
+            {%- else %}
+            if case ._petrelUnknown = tag {
+                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                    .unexpected(try ATProtocolUnknown.decode(from: &d))
+                }
+            }
+            {%- endif %}
+            {%- if variants %}
+            return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                switch tag {
+                {%- for variant in variants %}
+                case .{{ variant | convertRefToSwift | lowerCamelCase }}:
+                    return .{{ variant | convertRefToSwift | lowerCamelCase }}(
+                        try _LexiconUnionCBORCoding.decodeMember({{ variant | convertRefToSwift }}.self, from: &d)
+                    )
+                {%- endfor %}
+                case ._petrelUnknown:
+                    throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "{{ name }}: unexpected unknown tag")
+                }
+            }
+            {%- else %}
+            throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "{{ name }}: empty union")
+            {%- endif %}
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    {% if not hot_dag_cbor %}@_optimize(size)
+    {% endif %}{% if inlinable_new_codable %}@inlinable
+    {% endif %}public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> {{ name }} {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_NewCodableTypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "{{ name }}: missing '$type'")
+            }
+            {%- if closed %}
+            if case let ._petrelUnknown(typeValue) = tag {
+                throw CodingError.dataCorrupted(
+                    at: structDecoder.codingPath,
+                    debugDescription: "'\(typeValue)' is not a member of this closed union"
+                )
+            }
+            {%- else %}
+            if case ._petrelUnknown = tag {
+                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                    .unexpected(try d.decode(ATProtocolUnknown.self))
+                }
+            }
+            {%- endif %}
+            {%- if variants %}
+            return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                switch tag {
+                {%- for variant in variants %}
+                case .{{ variant | convertRefToSwift | lowerCamelCase }}:
+                    return .{{ variant | convertRefToSwift | lowerCamelCase }}(
+                        try _LexiconUnionCBORCoding.decodeMember({{ variant | convertRefToSwift }}.self, from: &d)
+                    )
+                {%- endfor %}
+                case ._petrelUnknown:
+                    throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "{{ name }}: unexpected unknown tag")
+                }
+            }
+            {%- else %}
+            throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "{{ name }}: empty union")
+            {%- endif %}
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    {% if not hot_dag_cbor %}@_optimize(size)
+    {% endif %}{% if inlinable_new_codable %}@inlinable
+    {% endif %}public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        switch self {
+        {%- for variant in variants %}
+        case .{{ variant | convertRefToSwift | lowerCamelCase }}(let value):
+            try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "{{ variant | escapeStringLiteral }}", to: &encoder)
         {%- endfor %}
         {%- if not closed %}
         case .unexpected(let container):

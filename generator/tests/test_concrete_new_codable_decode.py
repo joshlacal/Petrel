@@ -291,7 +291,11 @@ extension String {{
                     src,
                     flags=re.DOTALL,
                 )
-                src = src.replace("import NewCodable\n", "").replace("import PetrelCore\n", "")
+                src = (
+                    src.replace("import NewCodable\n", "")
+                    .replace("import SIMDSerialization\n", "")
+                    .replace("import PetrelCore\n", "")
+                )
                 f = root / f"Gen{idx}.swift"
                 f.write_text(src)
                 gen_files.append(str(f))

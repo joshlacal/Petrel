@@ -29,9 +29,9 @@ import Foundation
 {{ procedure }}
 {{ query }}
 {{ subscription }}
-{% for type_name, proto in new_codable_conformances %}
+{% for type_name, proto, cbor_proto in new_codable_conformances %}
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension {{ type_name }}: {{ proto }} {}
+extension {{ type_name }}: {{ proto }}, {{ cbor_proto }} {}
 
 extension {{ type_name }}: _PetrelFastJSONCodable {
     {#- Intentionally non-@inlinable: concrete `Self` specializes `NewJSONDecoder`/`NewJSONEncoder`
@@ -50,4 +50,24 @@ extension {{ type_name }}: _PetrelFastJSONCodable {
         return nil
     }
 }
+{%- if not (message_union and type_name == struct_name ~ '.Message') %}
+
+extension {{ type_name }}: _PetrelFastDAGCBORCodable {
+    {#- Intentionally non-@inlinable: concrete `Self` specializes `NewCBORDecoder`/`NewCBOREncoder`
+        inside the defining module under WMO without duplicating decode graphs into every client `.o`. #}
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+{%- endif %}
 {% endfor %}

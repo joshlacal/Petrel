@@ -122,12 +122,13 @@ let package = Package(
         // 0.x: every minor may change API, so the range stops at the next
         // minor. Only Sources/PetrelCrypto/K256Backend.swift uses the module.
         .package(url: "https://github.com/21-DOT-DEV/swift-secp256k1.git", .upToNextMinor(from: "0.25.0")),
-        // swift-serialization-simd: the fork of swiftlang/swift-serialization (NewCodable) that Petrel
-        // builds against. Pre-1.0 minor range (`0.1.0..<0.2.0`) covers the tagged hillclimb-v2
-        // SIMD/SWAR/macro encoder & decoder release; the fork README lists every change.
+        // swift-serialization-simd: the fork of swiftlang/swift-serialization that Petrel builds
+        // against. Pre-1.0 minor range (`0.2.1..<0.3.0`): 0.2 renames the module to
+        // `SIMDSerialization` and adds the CBOR and DAG-CBOR coders; 0.2.0 does not compile on
+        // Linux, so the range starts at 0.2.1. The fork README lists every change.
         .package(
             url: "https://github.com/joshlacal/swift-serialization-simd.git",
-            .upToNextMinor(from: "0.1.0")
+            .upToNextMinor(from: "0.2.1")
         ),
         .package(url: "https://github.com/swiftlang/swift-syntax", "604.0.0" ..< "605.0.0"),
         // Pinned to 1.5.7: release tag ships Package.swift with the `libzstd` product.
@@ -184,7 +185,7 @@ let package = Package(
                 "PetrelCrypto",
                 "SwiftCBOR",
                 .product(name: "Crypto", package: "swift-crypto"),
-                .product(name: "NewCodable", package: "swift-serialization-simd"),
+                .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
@@ -224,7 +225,7 @@ let package = Package(
                 .product(name: "AsyncDNSResolver", package: "swift-async-dns-resolver"),
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "Logging", package: "swift-log"),
-                .product(name: "NewCodable", package: "swift-serialization-simd"),
+                .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
                 .target(name: "CLibSecretShim", condition: .when(platforms: [.linux])),
             ],
             swiftSettings: [
@@ -351,7 +352,7 @@ let package = Package(
             name: "PetrelOzone",
             dependencies: [
                 "Petrel",
-                .product(name: "NewCodable", package: "swift-serialization-simd"),
+                .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
@@ -443,7 +444,7 @@ let package = Package(
                 "Petrel",
                 "PetrelCrypto",
                 .product(name: "Logging", package: "swift-log"),
-                .product(name: "NewCodable", package: "swift-serialization-simd"),
+                .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
             ],
             resources: [.copy("Vectors")]
         ),
@@ -537,7 +538,7 @@ let package = Package(
             name: "PetrelLexiconFixture",
             dependencies: [
                 "Petrel",
-                .product(name: "NewCodable", package: "swift-serialization-simd"),
+                .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
             ],
             path: "Tests/LexiconFixture/Generated",
             swiftSettings: [
@@ -559,7 +560,7 @@ let package = Package(
                 .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax"),
                 .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
                 .product(name: "SwiftSyntaxMacrosTestSupport", package: "swift-syntax"),
-                .product(name: "NewCodable", package: "swift-serialization-simd"),
+                .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),

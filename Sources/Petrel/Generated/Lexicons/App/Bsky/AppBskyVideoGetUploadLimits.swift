@@ -325,6 +325,174 @@ public struct AppBskyVideoGetUploadLimits {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_canUpload: Bool?
+                var _nc_remainingDailyVideos: Int?
+                var _nc_remainingDailyBytes: Int?
+                var _nc_message: String?
+                var _nc_error: String?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .canUpload:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_canUpload = try valueDecoder.decode(Bool.self)
+                    case .remainingDailyVideos:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_remainingDailyVideos = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(Int.self, name: "remainingDailyVideos", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .remainingDailyBytes:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_remainingDailyBytes = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(Int.self, name: "remainingDailyBytes", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .message:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_message = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(String.self, name: "message", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .error:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_error = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(String.self, name: "error", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_canUpload else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("canUpload", at: structDecoder.codingPath)
+                }
+                return Self(
+                    canUpload: _nc_canUpload,
+                    remainingDailyVideos: _nc_remainingDailyVideos,
+                    remainingDailyBytes: _nc_remainingDailyBytes,
+                    message: _nc_message,
+                    error: _nc_error
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public static func _decodeDAGCBOR(
+            from decoder: inout CBORParserDecoder,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_canUpload: Bool?
+                var _nc_remainingDailyVideos: Int?
+                var _nc_remainingDailyBytes: Int?
+                var _nc_message: String?
+                var _nc_error: String?
+                var _ncSeen: UInt32 = 0
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    case .canUpload:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            try _d._decodeField(into: &_nc_canUpload)
+                        }
+                    case .remainingDailyVideos:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            _nc_remainingDailyVideos = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "remainingDailyVideos", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .remainingDailyBytes:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            _nc_remainingDailyBytes = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "remainingDailyBytes", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .message:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            _nc_message = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(String.self, name: "message", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .error:
+                        if (_ncSeen & (1 << 4)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 4
+                            _nc_error = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(String.self, name: "error", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                guard let _nc_canUpload else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("canUpload", at: _d.codingPath)
+                }
+                return Self(
+                    canUpload: _nc_canUpload,
+                    remainingDailyVideos: _nc_remainingDailyVideos,
+                    remainingDailyBytes: _nc_remainingDailyBytes,
+                    message: _nc_message,
+                    error: _nc_error
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public func _encodeDAGCBOR(
+            to encoder: inout CBORDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            var _mapCount = 1
+            _mapCount &+= (typeTag != nil ? 1 : 0)
+            _mapCount &+= (remainingDailyVideos != nil ? 1 : 0)
+            _mapCount &+= (remainingDailyBytes != nil ? 1 : 0)
+            _mapCount &+= (message != nil ? 1 : 0)
+            _mapCount &+= (error != nil ? 1 : 0)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 124)
+            if let typeTag {
+                encoder._appendPreformattedCBOR("\u{65}$type")
+                try encoder.encodeString(typeTag)
+            }
+            if let value = error {
+                encoder._appendPreformattedCBOR("\u{65}error")
+                try encoder.encode(value)
+            }
+            if let value = message {
+                encoder._appendPreformattedCBOR("\u{67}message")
+                try encoder.encode(value)
+            }
+            encoder._appendPreformattedCBOR("\u{69}canUpload")
+            try encoder.encode(canUpload)
+            if let value = remainingDailyBytes {
+                encoder._appendPreformattedCBOR("\u{73}remainingDailyBytes")
+                try encoder.encode(value)
+            }
+            if let value = remainingDailyVideos {
+                encoder._appendPreformattedCBOR("\u{74}remainingDailyVideos")
+                try encoder.encode(value)
+            }
+            encoder._endCanonicalMap()
+        }
+
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 5)
             let canUploadValue = try canUpload.toCBORValue()
@@ -413,7 +581,7 @@ public extension ATProtoClient.App.Bsky.Video {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension AppBskyVideoGetUploadLimits.Output: _LexiconObjectNewCodable {}
+extension AppBskyVideoGetUploadLimits.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
 
 extension AppBskyVideoGetUploadLimits.Output: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -426,6 +594,22 @@ extension AppBskyVideoGetUploadLimits.Output: _PetrelFastJSONCodable {
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
+extension AppBskyVideoGetUploadLimits.Output: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
         }
         return nil
     }

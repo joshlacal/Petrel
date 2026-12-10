@@ -1,5 +1,5 @@
 import Foundation
-import NewCodable
+import SIMDSerialization
 import PetrelCore
 
 // Support types for generated Lexicon model decoding and encoding.
@@ -1088,5 +1088,740 @@ public enum _LexiconNewCodableHelpers {
         )
         cursor.hasMore = try decoder._advanceObjectField(&cursor)
         return true
+    }
+}
+
+// MARK: - CBOR Optional & Cold-Path Decoding Helpers
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public enum _LexiconCBORHelpers {
+    @usableFromInline
+    struct _RawDataVisitor: DecodingBytesVisitor {
+        @usableFromInline typealias DecodedValue = Data
+
+        @inlinable init() {}
+
+        @inlinable
+        func visitBytes(_ span: RawSpan) throws(CodingError.Decoding) -> Data {
+            span.withUnsafeBytes { Data($0) }
+        }
+
+        @inlinable
+        func visitBytes(_ bytes: [UInt8]) throws(CodingError.Decoding) -> Data {
+            Data(bytes)
+        }
+    }
+
+    @inline(never)
+    @usableFromInline
+    static func _handleOptionalFailure<D: CBORDecoderProtocol & ~Escapable>(
+        name: StaticString,
+        error: CodingError.Decoding,
+        strict: Bool,
+        decoder: inout D,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) {
+        if strict { throw error }
+        _LexiconDecodeDiagnostics.optionalPropertyDegraded(name, error)
+        if case let .success(raw) = decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try ATProtoData.decode(from: &d)
+        }) {
+            extraFields[name.description] = raw
+        } else {
+            _ = try? decoder.decodeCBORPrimitive()
+        }
+    }
+
+    @inline(never)
+    @usableFromInline
+    static func _handleOptionalFailureNoExtra(
+        name: StaticString,
+        error: CodingError.Decoding,
+        strict: Bool
+    ) throws(CodingError.Decoding) {
+        if strict { throw error }
+        _LexiconDecodeDiagnostics.optionalPropertyDegraded(name, error)
+    }
+
+    @inline(never)
+    @usableFromInline
+    static func _throwNonNullableNull<D: CBORDecoderProtocol & ~Escapable>(
+        name: StaticString,
+        decoder: borrowing D
+    ) throws(CodingError.Decoding) -> Never {
+        throw CodingError.dataCorrupted(
+            at: decoder.codingPath,
+            debugDescription: "Property '\(name)' must not be null"
+        )
+    }
+
+    @inlinable
+    @inline(never)
+    public static func decodeOptionalLenient<T: CBORDecodable, D: CBORDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout D,
+        strict: Bool,
+        rejectingNull: Bool,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) -> T? {
+        if try decoder.decodeNil() {
+            if strict, rejectingNull {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return nil
+        }
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(type)
+        }) {
+        case let .success(val):
+            if !extraFields.isEmpty {
+                extraFields.removeValue(forKey: name.description)
+            }
+            return val
+        case let .failure(err):
+            try _handleOptionalFailure(
+                name: name,
+                error: err,
+                strict: strict,
+                decoder: &decoder,
+                extraFields: &extraFields
+            )
+            return nil
+        }
+    }
+
+    @inlinable
+    @inline(never)
+    public static func decodeOptionalLenientNoExtra<T: CBORDecodable, D: CBORDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout D,
+        strict: Bool,
+        rejectingNull: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        if try decoder.decodeNil() {
+            if strict, rejectingNull {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return nil
+        }
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(type)
+        }) {
+        case let .success(val):
+            return val
+        case let .failure(err):
+            try _handleOptionalFailureNoExtra(name: name, error: err, strict: strict)
+            return nil
+        }
+    }
+
+    @inlinable
+    @inline(never)
+    public static func decodeOptionalNullAware<T: CBORDecodable, D: CBORDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout D,
+        strict: Bool,
+        rejectingNull: Bool,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) -> T? {
+        try decodeOptionalLenient(
+            type,
+            name: name,
+            from: &decoder,
+            strict: strict,
+            rejectingNull: rejectingNull,
+            extraFields: &extraFields
+        )
+    }
+
+    @inlinable
+    @inline(never)
+    public static func decodeOptionalNullAwareNoExtra<T: CBORDecodable, D: CBORDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout D,
+        strict: Bool,
+        rejectingNull: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        try decodeOptionalLenientNoExtra(
+            type,
+            name: name,
+            from: &decoder,
+            strict: strict,
+            rejectingNull: rejectingNull
+        )
+    }
+
+    @inlinable
+    @inline(never)
+    public static func decodeOptionalTriState<T: CBORDecodable, D: CBORDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout D,
+        strict: Bool,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) -> T? {
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(type)
+        }) {
+        case let .success(val):
+            if !extraFields.isEmpty {
+                extraFields.removeValue(forKey: name.description)
+            }
+            return val
+        case let .failure(err):
+            try _handleOptionalFailure(
+                name: name,
+                error: err,
+                strict: strict,
+                decoder: &decoder,
+                extraFields: &extraFields
+            )
+            return nil
+        }
+    }
+
+    @inlinable
+    @inline(never)
+    public static func decodeOptionalTriStateNoExtra<T: CBORDecodable, D: CBORDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout D,
+        strict: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(type)
+        }) {
+        case let .success(val):
+            return val
+        case let .failure(err):
+            try _handleOptionalFailureNoExtra(name: name, error: err, strict: strict)
+            return nil
+        }
+    }
+
+    @inlinable
+    @inline(__always)
+    public static func decodeOptionalNonNullable<T: CBORDecodable, D: CBORDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout D,
+        strict: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        if try decoder.decodeNil() {
+            if strict {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return nil
+        }
+        return try decoder.decode(type)
+    }
+
+    @inline(never)
+    @inlinable
+    public static func decodeWireTypeTag<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D
+    ) -> String? {
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(String.self)
+        }) {
+        case let .success(tag):
+            return tag
+        case .failure:
+            _PetrelPureDecodeScope.markImpure()
+            return nil
+        }
+    }
+
+    @inline(never)
+    @_optimize(size)
+    public static func throwMissingRequiredField(
+        _ key: StaticString,
+        at path: CodingPath
+    ) throws(CodingError.Decoding) -> Never {
+        try _LexiconNewCodableHelpers.throwMissingRequiredField(key, at: path)
+    }
+
+    @inline(never)
+    @_optimize(size)
+    public static func throwMissingRequiredField(
+        missingBit: Int,
+        nulSeparatedNames: StaticString,
+        at path: CodingPath
+    ) throws(CodingError.Decoding) -> Never {
+        try _LexiconNewCodableHelpers.throwMissingRequiredField(
+            missingBit: missingBit,
+            nulSeparatedNames: nulSeparatedNames,
+            at: path
+        )
+    }
+
+    @inline(never)
+    @_optimize(size)
+    public static func decodeRequiredData<D: CBORDecoderProtocol & ~Escapable>(
+        name _: StaticString,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> Data {
+        try decoder.decodeBytes(visitor: _RawDataVisitor())
+    }
+
+    @inline(never)
+    @_optimize(size)
+    public static func decodeOptionalData<D: CBORDecoderProtocol & ~Escapable>(
+        name: StaticString,
+        from decoder: inout D,
+        strict: Bool,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) -> Data? {
+        if try decoder.decodeNil() {
+            if strict {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return nil
+        }
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decodeBytes(visitor: _RawDataVisitor())
+        }) {
+        case let .success(raw):
+            return raw
+        case let .failure(err):
+            try _handleOptionalFailure(
+                name: name,
+                error: err,
+                strict: strict,
+                decoder: &decoder,
+                extraFields: &extraFields
+            )
+            return nil
+        }
+    }
+
+    @inline(never)
+    @_optimize(size)
+    public static func decodeOptionalDataNoExtra<D: CBORDecoderProtocol & ~Escapable>(
+        name: StaticString,
+        from decoder: inout D,
+        strict: Bool
+    ) throws(CodingError.Decoding) -> Data? {
+        if try decoder.decodeNil() {
+            if strict {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return nil
+        }
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decodeBytes(visitor: _RawDataVisitor())
+        }) {
+        case let .success(raw):
+            return raw
+        case let .failure(err):
+            try _handleOptionalFailureNoExtra(name: name, error: err, strict: strict)
+            return nil
+        }
+    }
+
+    @inline(never)
+    @_optimize(size)
+    public static func decodeWireTypeTagFast(
+        from decoder: inout CBORParserDecoder,
+        cursor: inout _CBORStructCursor
+    ) throws(CodingError.Decoding) -> String? {
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(String.self)
+        }) {
+        case let .success(tag):
+            return tag
+        case .failure:
+            _PetrelPureDecodeScope.markImpure()
+            try decoder._skipUnknownValue(&cursor)
+            return nil
+        }
+    }
+
+    @inline(never)
+    @_optimize(size)
+    public static func decodeUnknownExtraFieldFast(
+        from decoder: inout CBORParserDecoder,
+        cursor: inout _CBORStructCursor,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) {
+        let pathComponents = decoder.codingPath.components
+        guard case let .stringKey(key) = pathComponents.last else {
+            throw CodingError.dataCorrupted(
+                at: decoder.codingPath,
+                debugDescription: "Unknown field value arrived without its key"
+            )
+        }
+        if extraFields.index(forKey: key) == nil {
+            extraFields[key] = try ATProtoData._decodeExtraFieldValue(
+                from: &decoder,
+                codingPathDepth: pathComponents.count
+            )
+        } else {
+            _PetrelPureDecodeScope.markImpure()
+            try decoder._skipUnknownValue(&cursor)
+        }
+    }
+
+    @inline(never)
+    @_optimize(size)
+    @usableFromInline
+    static func _handleOptionalFailureFast(
+        name: StaticString,
+        error: CodingError.Decoding,
+        strict: Bool,
+        decoder: inout CBORParserDecoder,
+        cursor: inout _CBORStructCursor,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) {
+        if strict { throw error }
+        _LexiconDecodeDiagnostics.optionalPropertyDegraded(name, error)
+        if case let .success(raw) = decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try ATProtoData.decode(from: &d)
+        }) {
+            extraFields[name.description] = raw
+        } else {
+            try decoder._skipUnknownValue(&cursor)
+        }
+    }
+
+    @inline(never)
+    @_optimize(size)
+    @usableFromInline
+    static func _handleOptionalFailureNoExtraFast(
+        name: StaticString,
+        error: CodingError.Decoding,
+        strict: Bool,
+        decoder: inout CBORParserDecoder,
+        cursor: inout _CBORStructCursor
+    ) throws(CodingError.Decoding) {
+        if strict { throw error }
+        _LexiconDecodeDiagnostics.optionalPropertyDegraded(name, error)
+        try decoder._skipUnknownValue(&cursor)
+    }
+
+    @inline(never)
+    @_optimize(size)
+    @usableFromInline
+    static func _handleOptionalFailureOrNullFast(
+        name: StaticString,
+        error: CodingError.Decoding,
+        strict: Bool,
+        rejectingNull: Bool,
+        decoder: inout CBORParserDecoder,
+        cursor: inout _CBORStructCursor,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) {
+        if try decoder.decodeNil() {
+            if strict, rejectingNull {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return
+        }
+        try _handleOptionalFailureFast(
+            name: name,
+            error: error,
+            strict: strict,
+            decoder: &decoder,
+            cursor: &cursor,
+            extraFields: &extraFields
+        )
+    }
+
+    @inline(never)
+    @_optimize(size)
+    @usableFromInline
+    static func _handleOptionalFailureOrNullNoExtraFast(
+        name: StaticString,
+        error: CodingError.Decoding,
+        strict: Bool,
+        rejectingNull: Bool,
+        decoder: inout CBORParserDecoder,
+        cursor: inout _CBORStructCursor
+    ) throws(CodingError.Decoding) {
+        if try decoder.decodeNil() {
+            if strict, rejectingNull {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return
+        }
+        try _handleOptionalFailureNoExtraFast(
+            name: name,
+            error: error,
+            strict: strict,
+            decoder: &decoder,
+            cursor: &cursor
+        )
+    }
+
+    @inlinable
+    @inline(never)
+    public static func decodeOptionalLenientFast<T: CBORDecodable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout CBORParserDecoder,
+        cursor: inout _CBORStructCursor,
+        strict: Bool,
+        rejectingNull: Bool,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) -> T? {
+        if try decoder.decodeNil() {
+            if strict, rejectingNull {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return nil
+        }
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(type)
+        }) {
+        case let .success(val):
+            return val
+        case let .failure(err):
+            try _handleOptionalFailureFast(
+                name: name,
+                error: err,
+                strict: strict,
+                decoder: &decoder,
+                cursor: &cursor,
+                extraFields: &extraFields
+            )
+            return nil
+        }
+    }
+
+    @inlinable
+    @inline(never)
+    public static func decodeOptionalLenientNoExtraFast<T: CBORDecodable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout CBORParserDecoder,
+        cursor: inout _CBORStructCursor,
+        strict: Bool,
+        rejectingNull: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        if try decoder.decodeNil() {
+            if strict, rejectingNull {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return nil
+        }
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(type)
+        }) {
+        case let .success(val):
+            return val
+        case let .failure(err):
+            try _handleOptionalFailureNoExtraFast(
+                name: name,
+                error: err,
+                strict: strict,
+                decoder: &decoder,
+                cursor: &cursor
+            )
+            return nil
+        }
+    }
+
+    @inlinable
+    @inline(never)
+    public static func decodeOptionalNullAwareFast<T: CBORDecodable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout CBORParserDecoder,
+        cursor: inout _CBORStructCursor,
+        strict: Bool,
+        rejectingNull: Bool,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) -> T? {
+        if try decoder.decodeNil() {
+            if strict, rejectingNull {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return nil
+        }
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(type)
+        }) {
+        case let .success(val):
+            return val
+        case let .failure(err):
+            try _handleOptionalFailureFast(
+                name: name,
+                error: err,
+                strict: strict,
+                decoder: &decoder,
+                cursor: &cursor,
+                extraFields: &extraFields
+            )
+            return nil
+        }
+    }
+
+    @inlinable
+    @inline(never)
+    public static func decodeOptionalNullAwareNoExtraFast<T: CBORDecodable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout CBORParserDecoder,
+        cursor: inout _CBORStructCursor,
+        strict: Bool,
+        rejectingNull: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        if try decoder.decodeNil() {
+            if strict, rejectingNull {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return nil
+        }
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(type)
+        }) {
+        case let .success(val):
+            return val
+        case let .failure(err):
+            try _handleOptionalFailureNoExtraFast(
+                name: name,
+                error: err,
+                strict: strict,
+                decoder: &decoder,
+                cursor: &cursor
+            )
+            return nil
+        }
+    }
+
+    @inlinable
+    @inline(never)
+    public static func decodeOptionalTriStateFast<T: CBORDecodable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout CBORParserDecoder,
+        cursor: inout _CBORStructCursor,
+        strict: Bool,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) -> T? {
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(type)
+        }) {
+        case let .success(val):
+            return val
+        case let .failure(err):
+            try _handleOptionalFailureFast(
+                name: name,
+                error: err,
+                strict: strict,
+                decoder: &decoder,
+                cursor: &cursor,
+                extraFields: &extraFields
+            )
+            return nil
+        }
+    }
+
+    @inlinable
+    @inline(never)
+    public static func decodeOptionalTriStateNoExtraFast<T: CBORDecodable>(
+        _ type: T.Type,
+        name: StaticString,
+        from decoder: inout CBORParserDecoder,
+        cursor: inout _CBORStructCursor,
+        strict: Bool
+    ) throws(CodingError.Decoding) -> T? {
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decode(type)
+        }) {
+        case let .success(val):
+            return val
+        case let .failure(err):
+            try _handleOptionalFailureNoExtraFast(
+                name: name,
+                error: err,
+                strict: strict,
+                decoder: &decoder,
+                cursor: &cursor
+            )
+            return nil
+        }
+    }
+
+    @inline(never)
+    @_optimize(size)
+    public static func decodeRequiredDataFast(
+        name _: StaticString,
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> Data {
+        try decoder.decodeBytes(visitor: _RawDataVisitor())
+    }
+
+    @inline(never)
+    @_optimize(size)
+    public static func decodeOptionalDataFast(
+        name: StaticString,
+        from decoder: inout CBORParserDecoder,
+        cursor: inout _CBORStructCursor,
+        strict: Bool,
+        extraFields: inout [String: ATProtoData]
+    ) throws(CodingError.Decoding) -> Data? {
+        if try decoder.decodeNil() {
+            if strict {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return nil
+        }
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decodeBytes(visitor: _RawDataVisitor())
+        }) {
+        case let .success(raw):
+            return raw
+        case let .failure(err):
+            try _handleOptionalFailureFast(
+                name: name,
+                error: err,
+                strict: strict,
+                decoder: &decoder,
+                cursor: &cursor,
+                extraFields: &extraFields
+            )
+            return nil
+        }
+    }
+
+    @inline(never)
+    @_optimize(size)
+    public static func decodeOptionalDataNoExtraFast(
+        name: StaticString,
+        from decoder: inout CBORParserDecoder,
+        cursor: inout _CBORStructCursor,
+        strict: Bool
+    ) throws(CodingError.Decoding) -> Data? {
+        if try decoder.decodeNil() {
+            if strict {
+                try _throwNonNullableNull(name: name, decoder: decoder)
+            }
+            return nil
+        }
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) in
+            try d.decodeBytes(visitor: _RawDataVisitor())
+        }) {
+        case let .success(raw):
+            return raw
+        case let .failure(err):
+            try _handleOptionalFailureNoExtraFast(
+                name: name,
+                error: err,
+                strict: strict,
+                decoder: &decoder,
+                cursor: &cursor
+            )
+            return nil
+        }
+    }
+
+    @inlinable
+    public static func encodeData(_ value: Data, to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeBytes(value.bytes)
     }
 }

@@ -1,14 +1,14 @@
 // swift-tools-version: 6.4
 //
-// Benchmark: swift-serialization (NewCodable) vs Petrel's Foundation Codable
+// Benchmark: SIMDSerialization vs Petrel's Foundation Codable
 // path, on the same AT Protocol payloads.
 
 import PackageDescription
 
 let package = Package(
     name: "PetrelSerializationBench",
-    // swift-serialization 0.0.1 declares Apple OS 27 as its minimum.
-    platforms: [.macOS("27"), .iOS("27")],
+    // The benchmark calls the OS 26 serialization entry points directly.
+    platforms: [.macOS("26"), .iOS("26")],
     products: [
         .library(
             name: "NewCodableEngine",
@@ -22,8 +22,8 @@ let package = Package(
     dependencies: [
         .package(name: "Petrel", path: "../.."),
         // Same fork and version bound as the root Package.swift: a package graph can hold only one
-        // package that provides the NewCodable module.
-        .package(url: "https://github.com/joshlacal/swift-serialization-simd.git", .upToNextMinor(from: "0.1.0")),
+        // package that provides the SIMDSerialization module.
+        .package(url: "https://github.com/joshlacal/swift-serialization-simd.git", .upToNextMinor(from: "0.2.1")),
     ],
     targets: [
         .target(
@@ -34,7 +34,7 @@ let package = Package(
             name: "PetrelNewCodableModels",
             dependencies: [
                 .product(name: "Petrel", package: "Petrel"),
-                .product(name: "NewCodable", package: "swift-serialization-simd"),
+                .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
             ],
             swiftSettings: [
                 .enableExperimentalFeature("Lifetimes"),
@@ -47,7 +47,7 @@ let package = Package(
                 "PetrelNewCodableModels",
                 .product(name: "Petrel", package: "Petrel"),
                 .product(name: "PetrelCore", package: "Petrel"),
-                .product(name: "NewCodable", package: "swift-serialization-simd"),
+                .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
             ],
             swiftSettings: [
                 .enableExperimentalFeature("Lifetimes"),
@@ -63,7 +63,8 @@ let package = Package(
                 .product(name: "PetrelCore", package: "Petrel"),
                 .product(name: "PetrelRepo", package: "Petrel"),
                 .product(name: "PetrelCrypto", package: "Petrel"),
-                .product(name: "NewCodable", package: "swift-serialization-simd"),
+                .product(name: "PetrelFirehose", package: "Petrel"),
+                .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
             ],
             resources: [.copy("Fixtures")],
             swiftSettings: [

@@ -1,7 +1,6 @@
 import CoreFoundation
 import Foundation
 import PetrelCrypto
-import SwiftCBOR
 
 public enum SpaceVerificationError: Error, Sendable, Equatable {
     case malformedHeader
@@ -99,9 +98,7 @@ public enum SpaceSTAR {
     }
 
     static func canonicalObject(_ bytes: Data) throws -> [String: Any] {
-        try DAGCBOR.decodeCBORPreflight(bytes)
-        guard let cbor = try CBOR.decode(Array(bytes)),
-              let object = try DAGCBOR.decodeCBORItem(cbor) as? [String: Any],
+        guard let object = try DAGCBOR.decodeAny(bytes) as? [String: Any],
               try DAGCBOR.encodeValue(cborValue(object)) == bytes else { throw SpaceVerificationError.invalidRecord }
         return object
     }

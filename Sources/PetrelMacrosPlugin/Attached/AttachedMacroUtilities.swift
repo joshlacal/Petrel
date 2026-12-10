@@ -524,6 +524,85 @@ func estimateCompactEncodeCapacity(
     return min(total, 1024)
 }
 
+func cborCanonicalLessThan(_ lhs: String, _ rhs: String) -> Bool {
+    let lBytes = Array(lhs.utf8)
+    let rBytes = Array(rhs.utf8)
+    if lBytes.count != rBytes.count {
+        return lBytes.count < rBytes.count
+    }
+    return lBytes.lexicographicallyPrecedes(rBytes)
+}
+
+func cborTextHeaderBytes(length: Int) -> [UInt8] {
+    if length < 24 {
+        return [0x60 + UInt8(length)]
+    }
+    if length <= 0xFF {
+        return [0x78, UInt8(length)]
+    }
+    if length <= 0xFFFF {
+        return [0x79, UInt8((length >> 8) & 0xFF), UInt8(length & 0xFF)]
+    }
+    return [
+        0x7A,
+        UInt8((length >> 24) & 0xFF),
+        UInt8((length >> 16) & 0xFF),
+        UInt8((length >> 8) & 0xFF),
+        UInt8(length & 0xFF),
+    ]
+}
+
+private func hexEscapeBytes(_ bytes: [UInt8]) -> String {
+    bytes.map { String(format: "\\u{%02x}", $0) }.joined()
+}
+
+func cborPreframedKeyLiteral(_ wireName: String) -> String? {
+    let utf8Count = wireName.utf8.count
+    guard utf8Count > 0, utf8Count <= 127 else { return nil }
+    let hdr = hexEscapeBytes(cborTextHeaderBytes(length: utf8Count))
+    return "\"\(hdr)\(escapeSwiftString(wireName))\""
+}
+
+func cborPreframedKeyAndValueLiteral(_ wireName: String, value: String) -> String? {
+    let keyLen = wireName.utf8.count
+    let valLen = value.utf8.count
+    guard keyLen <= 127, valLen <= 127 else { return nil }
+    let kHdr = hexEscapeBytes(cborTextHeaderBytes(length: keyLen))
+    let vHdr = hexEscapeBytes(cborTextHeaderBytes(length: valLen))
+    return "\"\(kHdr)\(escapeSwiftString(wireName))\(vHdr)\(escapeSwiftString(value))\""
+}
+
+func isCBORTrySpecPrimitiveType(_ unwrappedType: String) -> Bool {
+    switch unwrappedType {
+    case "String", "Swift.String",
+         "Int", "Swift.Int",
+         "Int64", "Swift.Int64",
+         "Int32", "Swift.Int32",
+         "UInt64", "Swift.UInt64",
+         "UInt32", "Swift.UInt32",
+         "Bool", "Swift.Bool",
+         "Double", "Swift.Double":
+        return true
+    default:
+        return false
+    }
+}
+
+func estimateCBORCompactCapacity(
+    wireNames: [String],
+    includesDollarType: Bool,
+    typeIdentifierLength: Int
+) -> Int {
+    var total = 4
+    if includesDollarType {
+        total += 10 + typeIdentifierLength
+    }
+    for name in wireNames {
+        total += name.utf8.count + 14
+    }
+    return min(total, 1024)
+}
+
 private func packLE16(_ bytes: ArraySlice<UInt8>) -> UInt16 {
     let i = bytes.startIndex
     return UInt16(bytes[i]) | (UInt16(bytes[i + 1]) << 8)

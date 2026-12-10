@@ -101,8 +101,117 @@ public enum RelayFrameDecoder {
     _ frame: RawSpan,
     mode: RelayFrameDecodingMode = .lenient
   ) throws -> RelayFrame {
+    do {
+      return try _decodeFrameFast(frame, mode: mode)
+    } catch {
+      return try _decodeFrameLegacy(frame, mode: mode)
+    }
+  }
+
+  static func _decodeFrameLegacy(
+    _ frame: RawSpan,
+    mode: RelayFrameDecodingMode = .lenient
+  ) throws -> RelayFrame {
     let parsed = try parse(frame)
     return try decode(parsed, mode: mode)
+  }
+
+  static func _decodeFrameFast(
+    _ frame: RawSpan,
+    mode: RelayFrameDecodingMode = .lenient
+  ) throws -> RelayFrame {
+    guard frame.byteCount <= FirehoseFrameLimits.maximumFrameBytes else {
+      throw RelayVerifierError.frameTooLarge
+    }
+    return try frame.withUnsafeBytes { raw in
+      let span = Span<UInt8>(_unsafeElements: raw.bindMemory(to: UInt8.self))
+      var scanner = CanonicalCBORScanner()
+      let bodyStartOffset: Int
+      do {
+        try scanner.scanValue(from: span, depth: 0)
+        bodyStartOffset = scanner.offset
+        try scanner.scanValue(from: span, depth: 0)
+      } catch let error as RelayCBORReaderError {
+        throw error.publicError
+      }
+      guard scanner.offset == span.count else {
+        throw RelayVerifierError.trailingFrameBytes
+      }
+
+      // Header and body are now 100% validated canonical CBOR.
+      var headerOffset = 0
+      guard span[headerOffset] >> 5 == 5 else {
+        throw RelayVerifierError.invalidFrameHeader
+      }
+      let headerInitial = span[headerOffset]
+      headerOffset &+= 1
+      let headerCount = Int(readValidatedArgument(headerInitial, offset: &headerOffset, in: span))
+      var operation: Int64?
+      var typeRange: Range<Int>?
+      for _ in 0 ..< headerCount {
+        let keyRange = readValidatedTextRange(offset: &headerOffset, in: span)
+        if spanEquals(keyRange, in: span, "op") {
+          operation = readValidatedSignedInteger(offset: &headerOffset, in: span)
+        } else if spanEquals(keyRange, in: span, "t") {
+          if (span[headerOffset] >> 5) == 3 {
+            typeRange = readValidatedTextRange(offset: &headerOffset, in: span)
+          } else {
+            skipValidatedValue(offset: &headerOffset, in: span)
+          }
+        } else {
+          skipValidatedValue(offset: &headerOffset, in: span)
+        }
+      }
+      guard let op = operation else {
+        throw RelayVerifierError.invalidFrameHeader
+      }
+      if op == 1, typeRange == nil {
+        throw RelayVerifierError.invalidFrameHeader
+      }
+
+      let strict = mode == .strict
+      if op == -1 {
+        if strict, headerCount != 1 {
+          throw RelayVerifierError.invalidFrameHeader
+        }
+        return .event(.error(try decodeErrorFast(at: bodyStartOffset, in: span, strict: strict)))
+      }
+      guard op == 1, let resolvedTypeRange = typeRange else {
+        if strict { throw RelayVerifierError.invalidFrameHeader }
+        let typeString = typeRange.map { decodeUTF8($0, in: span) }
+        let seq = extractBodySequenceIfValid(at: bodyStartOffset, in: span)
+        return .ignored(.init(
+          operation: op,
+          type: typeString,
+          sequence: seq,
+          reason: .unknownOperation
+        ))
+      }
+      if strict, headerCount != 2 {
+        throw RelayVerifierError.invalidFrameHeader
+      }
+      if spanEquals(resolvedTypeRange, in: span, "#identity") {
+        return .event(.identity(try decodeIdentityFast(at: bodyStartOffset, in: span, strict: strict)))
+      } else if spanEquals(resolvedTypeRange, in: span, "#account") {
+        return .event(.account(try decodeAccountFast(at: bodyStartOffset, in: span, strict: strict)))
+      } else if spanEquals(resolvedTypeRange, in: span, "#sync") {
+        return .event(.sync(try decodeSyncFast(at: bodyStartOffset, in: span, strict: strict)))
+      } else if spanEquals(resolvedTypeRange, in: span, "#commit") {
+        return .event(.commit(try decodeCommitFast(at: bodyStartOffset, in: span, strict: strict)))
+      } else if spanEquals(resolvedTypeRange, in: span, "#info") {
+        return .event(.info(try decodeInfoFast(at: bodyStartOffset, in: span, strict: strict)))
+      } else {
+        if strict { throw RelayVerifierError.unknownEventKind }
+        let typeString = decodeUTF8(resolvedTypeRange, in: span)
+        let seq = extractBodySequenceIfValid(at: bodyStartOffset, in: span)
+        return .ignored(.init(
+          operation: op,
+          type: typeString,
+          sequence: seq,
+          reason: .unknownType
+        ))
+      }
+    }
   }
 
   /// Header and payload after the hard framing checks.
@@ -479,6 +588,727 @@ public enum RelayFrameDecoder {
       throw RelayVerifierError.invalidRepositoryOperation
     }
   }
+
+  // MARK: - Zero-allocation fast path
+
+  private static func decodeIdentityFast(
+    at bodyStart: Int,
+    in bytes: Span<UInt8>,
+    strict: Bool
+  ) throws -> RelayIdentityEvent {
+    guard (bytes[bodyStart] >> 5) == 5 else { throw RelayVerifierError.invalidEventBody }
+    var offset = bodyStart &+ 1
+    let count = Int(readValidatedArgument(bytes[bodyStart], offset: &offset, in: bytes))
+
+    var seqOffset = -1
+    var didOffset = -1
+    var timeOffset = -1
+    var handleOffset = -1
+    var presentMask: UInt8 = 0
+    var hasUnknown = false
+
+    for _ in 0 ..< count {
+      let keyRange = readValidatedTextRange(offset: &offset, in: bytes)
+      if spanEquals(keyRange, in: bytes, "seq") {
+        presentMask |= 1 << 0
+        seqOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "did") {
+        presentMask |= 1 << 1
+        didOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "time") {
+        presentMask |= 1 << 2
+        timeOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "handle") {
+        presentMask |= 1 << 3
+        handleOffset = offset
+      } else {
+        hasUnknown = true
+      }
+      skipValidatedValue(offset: &offset, in: bytes)
+    }
+
+    guard (presentMask & 0b0111) == 0b0111, !(strict && hasUnknown) else {
+      throw RelayVerifierError.invalidEventBody
+    }
+    return .init(
+      seq: try readValidatedSequence(at: seqOffset, in: bytes),
+      did: try readValidatedDID(at: didOffset, in: bytes),
+      time: try readValidatedRequiredText(at: timeOffset, in: bytes),
+      handle: try readValidatedOptionalText(at: handleOffset, in: bytes)
+    )
+  }
+
+  private static func decodeAccountFast(
+    at bodyStart: Int,
+    in bytes: Span<UInt8>,
+    strict: Bool
+  ) throws -> RelayAccountEvent {
+    guard (bytes[bodyStart] >> 5) == 5 else { throw RelayVerifierError.invalidEventBody }
+    var offset = bodyStart &+ 1
+    let count = Int(readValidatedArgument(bytes[bodyStart], offset: &offset, in: bytes))
+
+    var seqOffset = -1
+    var didOffset = -1
+    var timeOffset = -1
+    var activeOffset = -1
+    var statusOffset = -1
+    var presentMask: UInt8 = 0
+    var hasUnknown = false
+
+    for _ in 0 ..< count {
+      let keyRange = readValidatedTextRange(offset: &offset, in: bytes)
+      if spanEquals(keyRange, in: bytes, "seq") {
+        presentMask |= 1 << 0
+        seqOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "did") {
+        presentMask |= 1 << 1
+        didOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "time") {
+        presentMask |= 1 << 2
+        timeOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "active") {
+        presentMask |= 1 << 3
+        activeOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "status") {
+        presentMask |= 1 << 4
+        statusOffset = offset
+      } else {
+        hasUnknown = true
+      }
+      skipValidatedValue(offset: &offset, in: bytes)
+    }
+
+    guard (presentMask & 0b1111) == 0b1111, !(strict && hasUnknown) else {
+      throw RelayVerifierError.invalidEventBody
+    }
+    let activeByte = bytes[activeOffset]
+    guard activeByte == 0xF4 || activeByte == 0xF5 else {
+      throw RelayVerifierError.invalidEventBody
+    }
+    let active = activeByte == 0xF5
+    let status = try readValidatedOptionalText(at: statusOffset, in: bytes)
+    if strict {
+      guard active == (status == nil), status.map(Self.allowedAccountStatuses.contains) ?? true else {
+        throw RelayVerifierError.invalidAccountStatus
+      }
+    }
+    return .init(
+      seq: try readValidatedSequence(at: seqOffset, in: bytes),
+      did: try readValidatedDID(at: didOffset, in: bytes),
+      time: try readValidatedRequiredText(at: timeOffset, in: bytes),
+      active: active,
+      status: status
+    )
+  }
+
+  private static func decodeSyncFast(
+    at bodyStart: Int,
+    in bytes: Span<UInt8>,
+    strict: Bool
+  ) throws -> RelaySyncEvent {
+    guard (bytes[bodyStart] >> 5) == 5 else { throw RelayVerifierError.invalidEventBody }
+    var offset = bodyStart &+ 1
+    let count = Int(readValidatedArgument(bytes[bodyStart], offset: &offset, in: bytes))
+
+    var seqOffset = -1
+    var didOffset = -1
+    var blocksOffset = -1
+    var revOffset = -1
+    var timeOffset = -1
+    var presentMask: UInt8 = 0
+    var hasUnknown = false
+
+    for _ in 0 ..< count {
+      let keyRange = readValidatedTextRange(offset: &offset, in: bytes)
+      if spanEquals(keyRange, in: bytes, "seq") {
+        presentMask |= 1 << 0
+        seqOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "did") {
+        presentMask |= 1 << 1
+        didOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "blocks") {
+        presentMask |= 1 << 2
+        blocksOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "rev") {
+        presentMask |= 1 << 3
+        revOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "time") {
+        presentMask |= 1 << 4
+        timeOffset = offset
+      } else {
+        hasUnknown = true
+      }
+      skipValidatedValue(offset: &offset, in: bytes)
+    }
+
+    guard (presentMask & 0b11111) == 0b11111, !(strict && hasUnknown) else {
+      throw RelayVerifierError.invalidEventBody
+    }
+    guard (bytes[blocksOffset] >> 5) == 2 else {
+      throw RelayVerifierError.invalidEventBody
+    }
+    var bOff = blocksOffset
+    let blocksRange = readValidatedBytesRange(offset: &bOff, in: bytes)
+    guard blocksRange.count <= FirehoseFrameLimits.maximumSyncBlocksBytes else {
+      throw RelayVerifierError.syncBlocksTooLarge
+    }
+    let rev = try readValidatedRevision(at: revOffset, in: bytes)
+    let seq = try readValidatedSequence(at: seqOffset, in: bytes)
+    let did = try readValidatedDID(at: didOffset, in: bytes)
+    let time = try readValidatedRequiredText(at: timeOffset, in: bytes)
+    let blocks = blocksRange.isEmpty ? Data() : bytes.extracting(blocksRange).withUnsafeBytes { Data($0) }
+    return .init(
+      seq: seq,
+      did: did,
+      blocks: blocks,
+      rev: rev,
+      time: time
+    )
+  }
+
+  private static func decodeCommitFast(
+    at bodyStart: Int,
+    in bytes: Span<UInt8>,
+    strict: Bool
+  ) throws -> RelayCommitEvent {
+    guard (bytes[bodyStart] >> 5) == 5 else { throw RelayVerifierError.invalidEventBody }
+    var offset = bodyStart &+ 1
+    let count = Int(readValidatedArgument(bytes[bodyStart], offset: &offset, in: bytes))
+
+    var seqOffset = -1
+    var repoOffset = -1
+    var commitOffset = -1
+    var revOffset = -1
+    var sinceOffset = -1
+    var blocksOffset = -1
+    var opsOffset = -1
+    var prevDataOffset = -1
+    var timeOffset = -1
+    var rebaseOffset = -1
+    var tooBigOffset = -1
+    var blobsOffset = -1
+    var presentMask: UInt16 = 0
+    var hasUnknown = false
+
+    for _ in 0 ..< count {
+      let keyRange = readValidatedTextRange(offset: &offset, in: bytes)
+      if spanEquals(keyRange, in: bytes, "seq") {
+        presentMask |= 1 << 0; seqOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "repo") {
+        presentMask |= 1 << 1; repoOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "commit") {
+        presentMask |= 1 << 2; commitOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "rev") {
+        presentMask |= 1 << 3; revOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "since") {
+        presentMask |= 1 << 4; sinceOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "blocks") {
+        presentMask |= 1 << 5; blocksOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "ops") {
+        presentMask |= 1 << 6; opsOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "prevData") {
+        presentMask |= 1 << 7; prevDataOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "time") {
+        presentMask |= 1 << 8; timeOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "rebase") {
+        presentMask |= 1 << 9; rebaseOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "tooBig") {
+        presentMask |= 1 << 10; tooBigOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "blobs") {
+        presentMask |= 1 << 11; blobsOffset = offset
+      } else {
+        hasUnknown = true
+      }
+      skipValidatedValue(offset: &offset, in: bytes)
+    }
+
+    if strict {
+      // Required: seq(0), repo(1), commit(2), rev(3), since(4), blocks(5), ops(6), time(8), rebase(9), tooBig(10), blobs(11).
+      // Optional: prevData(7).
+      let strictRequired: UInt16 = 0b1111_0111_1111
+      guard (presentMask & strictRequired) == strictRequired, !hasUnknown else {
+        throw RelayVerifierError.invalidEventBody
+      }
+      guard bytes[rebaseOffset] == 0xF4,
+            bytes[tooBigOffset] == 0xF4,
+            (bytes[blobsOffset] >> 5) == 4 else {
+        throw RelayVerifierError.invalidEventBody
+      }
+      var blobOff = blobsOffset &+ 1
+      let blobCount = Int(readValidatedArgument(bytes[blobsOffset], offset: &blobOff, in: bytes))
+      for _ in 0 ..< blobCount {
+        guard bytes[blobOff] == 0xD8, bytes[blobOff &+ 1] == 0x2A else {
+          throw RelayVerifierError.invalidCIDLink
+        }
+        skipValidatedValue(offset: &blobOff, in: bytes)
+      }
+    } else {
+      // Required: seq(0), repo(1), commit(2), rev(3), blocks(5), ops(6), time(8).
+      let lenientRequired: UInt16 = 0b0001_0110_1111
+      guard (presentMask & lenientRequired) == lenientRequired else {
+        throw RelayVerifierError.invalidEventBody
+      }
+    }
+
+    guard (bytes[blocksOffset] >> 5) == 2, (bytes[opsOffset] >> 5) == 4 else {
+      throw RelayVerifierError.invalidEventBody
+    }
+    var bOff = blocksOffset
+    let blocksRange = readValidatedBytesRange(offset: &bOff, in: bytes)
+    guard blocksRange.count <= FirehoseFrameLimits.maximumCommitBlocksBytes else {
+      throw RelayVerifierError.commitBlocksTooLarge
+    }
+
+    var opOff = opsOffset &+ 1
+    let opsCount = Int(readValidatedArgument(bytes[opsOffset], offset: &opOff, in: bytes))
+    guard opsCount <= FirehoseFrameLimits.maximumOps else {
+      throw RelayVerifierError.tooManyOperations
+    }
+
+    let since: String?
+    if sinceOffset < 0 {
+      since = nil
+    } else if bytes[sinceOffset] == 0xF6 {
+      since = nil
+    } else if (bytes[sinceOffset] >> 5) == 3 {
+      since = try readValidatedRevision(at: sinceOffset, in: bytes)
+    } else {
+      throw RelayVerifierError.invalidEventBody
+    }
+
+    let prevDataCID: CID?
+    if prevDataOffset >= 0 {
+      prevDataCID = try readValidatedRepositoryCID(at: prevDataOffset, in: bytes)
+    } else {
+      prevDataCID = nil
+    }
+
+    let seq = try readValidatedSequence(at: seqOffset, in: bytes)
+    let repo = try readValidatedDID(at: repoOffset, in: bytes)
+    let commitCID = try readValidatedRepositoryCID(at: commitOffset, in: bytes)
+    let rev = try readValidatedRevision(at: revOffset, in: bytes)
+    var ops: [RelayRepoOp] = []
+    if opsCount > 0 {
+      ops.reserveCapacity(opsCount)
+      for _ in 0 ..< opsCount {
+        ops.append(try decodeOperationFast(offset: &opOff, in: bytes, strict: strict))
+      }
+    }
+    let time = try readValidatedRequiredText(at: timeOffset, in: bytes)
+    let blocks = blocksRange.isEmpty ? Data() : bytes.extracting(blocksRange).withUnsafeBytes { Data($0) }
+
+    return .init(
+      seq: seq,
+      repo: repo,
+      commitCID: commitCID,
+      rev: rev,
+      since: since,
+      blocks: blocks,
+      ops: ops,
+      prevDataCID: prevDataCID,
+      time: time
+    )
+  }
+
+  private static func decodeOperationFast(
+    offset: inout Int,
+    in bytes: Span<UInt8>,
+    strict: Bool
+  ) throws -> RelayRepoOp {
+    let opStart = offset
+    guard (bytes[opStart] >> 5) == 5 else {
+      throw RelayVerifierError.invalidRepositoryOperation
+    }
+    offset = opStart &+ 1
+    let count = Int(readValidatedArgument(bytes[opStart], offset: &offset, in: bytes))
+
+    var actionOffset = -1
+    var pathOffset = -1
+    var cidOffset = -1
+    var prevOffset = -1
+    var presentMask: UInt8 = 0
+    var hasUnknown = false
+
+    for _ in 0 ..< count {
+      let keyRange = readValidatedTextRange(offset: &offset, in: bytes)
+      if spanEquals(keyRange, in: bytes, "action") {
+        presentMask |= 1 << 0; actionOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "path") {
+        presentMask |= 1 << 1; pathOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "cid") {
+        presentMask |= 1 << 2; cidOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "prev") {
+        presentMask |= 1 << 3; prevOffset = offset
+      } else {
+        hasUnknown = true
+      }
+      skipValidatedValue(offset: &offset, in: bytes)
+    }
+
+    guard (presentMask & 0b0111) == 0b0111, !(strict && hasUnknown) else {
+      throw RelayVerifierError.invalidRepositoryOperation
+    }
+    guard (bytes[actionOffset] >> 5) == 3, (bytes[pathOffset] >> 5) == 3 else {
+      throw RelayVerifierError.invalidRepositoryOperation
+    }
+    var aOff = actionOffset
+    let actionRange = readValidatedTextRange(offset: &aOff, in: bytes)
+    let action: RelayRepoAction
+    if spanEquals(actionRange, in: bytes, "create") {
+      action = .create
+    } else if spanEquals(actionRange, in: bytes, "update") {
+      action = .update
+    } else if spanEquals(actionRange, in: bytes, "delete") {
+      action = .delete
+    } else {
+      throw RelayVerifierError.invalidRepositoryOperation
+    }
+
+    var pOff = pathOffset
+    let pathRange = readValidatedTextRange(offset: &pOff, in: bytes)
+    let pathText = decodeUTF8(pathRange, in: bytes)
+    if strict {
+      _ = try repositoryPath(pathText)
+    } else {
+      if isASCII(pathRange, in: bytes) {
+        var slashCount = 0
+        var slashPos = -1
+        for i in pathRange {
+          if bytes[i] == 0x2F {
+            slashCount &+= 1
+            slashPos = i
+          }
+        }
+        guard slashCount == 1, slashPos > pathRange.lowerBound, slashPos &+ 1 < pathRange.upperBound else {
+          throw RelayVerifierError.invalidRepositoryOperation
+        }
+      } else {
+        let parts = pathText.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count == 2, parts.allSatisfy({ !$0.isEmpty }) else {
+          throw RelayVerifierError.invalidRepositoryOperation
+        }
+      }
+    }
+
+    let current: CID?
+    if bytes[cidOffset] == 0xF6 {
+      current = nil
+    } else if bytes[cidOffset] == 0xD8, bytes[cidOffset &+ 1] == 0x2A {
+      current = try readValidatedRepositoryCID(at: cidOffset, in: bytes)
+    } else {
+      throw RelayVerifierError.invalidRepositoryOperation
+    }
+
+    let previous: CID?
+    if prevOffset >= 0 {
+      previous = try readValidatedRepositoryCID(at: prevOffset, in: bytes)
+    } else {
+      previous = nil
+    }
+
+    switch action {
+    case .create where current != nil && previous == nil: break
+    case .update where current != nil && (previous != nil || !strict): break
+    case .delete where current == nil && (previous != nil || !strict): break
+    default: throw RelayVerifierError.invalidRepositoryOperation
+    }
+    return .init(action: action, path: pathText, cid: current, prev: previous)
+  }
+
+  private static func decodeInfoFast(
+    at bodyStart: Int,
+    in bytes: Span<UInt8>,
+    strict: Bool
+  ) throws -> RelayInfoEvent {
+    guard (bytes[bodyStart] >> 5) == 5 else { throw RelayVerifierError.invalidEventBody }
+    var offset = bodyStart &+ 1
+    let count = Int(readValidatedArgument(bytes[bodyStart], offset: &offset, in: bytes))
+
+    var nameOffset = -1
+    var messageOffset = -1
+    var presentMask: UInt8 = 0
+    var hasUnknown = false
+
+    for _ in 0 ..< count {
+      let keyRange = readValidatedTextRange(offset: &offset, in: bytes)
+      if spanEquals(keyRange, in: bytes, "name") {
+        presentMask |= 1 << 0; nameOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "message") {
+        presentMask |= 1 << 1; messageOffset = offset
+      } else {
+        hasUnknown = true
+      }
+      skipValidatedValue(offset: &offset, in: bytes)
+    }
+
+    guard (presentMask & 0b01) == 0b01, !(strict && hasUnknown) else {
+      throw RelayVerifierError.invalidEventBody
+    }
+    return .init(
+      name: try readValidatedRequiredText(at: nameOffset, in: bytes),
+      message: try readValidatedOptionalText(at: messageOffset, in: bytes)
+    )
+  }
+
+  private static func decodeErrorFast(
+    at bodyStart: Int,
+    in bytes: Span<UInt8>,
+    strict: Bool
+  ) throws -> RelayErrorEvent {
+    guard (bytes[bodyStart] >> 5) == 5 else { throw RelayVerifierError.invalidEventBody }
+    var offset = bodyStart &+ 1
+    let count = Int(readValidatedArgument(bytes[bodyStart], offset: &offset, in: bytes))
+
+    var errorOffset = -1
+    var messageOffset = -1
+    var presentMask: UInt8 = 0
+    var hasUnknown = false
+
+    for _ in 0 ..< count {
+      let keyRange = readValidatedTextRange(offset: &offset, in: bytes)
+      if spanEquals(keyRange, in: bytes, "error") {
+        presentMask |= 1 << 0; errorOffset = offset
+      } else if spanEquals(keyRange, in: bytes, "message") {
+        presentMask |= 1 << 1; messageOffset = offset
+      } else {
+        hasUnknown = true
+      }
+      skipValidatedValue(offset: &offset, in: bytes)
+    }
+
+    guard (presentMask & 0b01) == 0b01, !(strict && hasUnknown) else {
+      throw RelayVerifierError.invalidEventBody
+    }
+    return .init(
+      error: try readValidatedRequiredText(at: errorOffset, in: bytes),
+      message: try readValidatedOptionalText(at: messageOffset, in: bytes)
+    )
+  }
+
+  private static func extractBodySequenceIfValid(at bodyStart: Int, in bytes: Span<UInt8>) -> Int64? {
+    guard (bytes[bodyStart] >> 5) == 5 else { return nil }
+    var offset = bodyStart &+ 1
+    let count = Int(readValidatedArgument(bytes[bodyStart], offset: &offset, in: bytes))
+    for _ in 0 ..< count {
+      let keyRange = readValidatedTextRange(offset: &offset, in: bytes)
+      if spanEquals(keyRange, in: bytes, "seq") {
+        return try? readValidatedSequence(at: offset, in: bytes)
+      }
+      skipValidatedValue(offset: &offset, in: bytes)
+    }
+    return nil
+  }
+
+  // MARK: - Validated CBOR primitive readers
+
+  @inline(__always)
+  private static func spanEquals(_ range: Range<Int>, in bytes: Span<UInt8>, _ literal: StaticString) -> Bool {
+    literal.withUTF8Buffer { buf in
+      let len = buf.count
+      guard range.count == len else { return false }
+      let start = range.lowerBound
+      for i in 0 ..< len {
+        if bytes[start &+ i] != buf[i] { return false }
+      }
+      return true
+    }
+  }
+
+  @inline(__always)
+  private static func isASCII(_ range: Range<Int>, in bytes: Span<UInt8>) -> Bool {
+    for i in range {
+      if bytes[i] >= 0x80 { return false }
+    }
+    return true
+  }
+
+  @inline(__always)
+  private static func decodeUTF8(_ range: Range<Int>, in bytes: Span<UInt8>) -> String {
+    if range.isEmpty { return "" }
+    return bytes.extracting(range).withUnsafeBytes { String(decoding: $0, as: UTF8.self) }
+  }
+
+  @inline(__always)
+  private static func readValidatedArgument(_ initial: UInt8, offset: inout Int, in bytes: Span<UInt8>) -> UInt64 {
+    switch initial & 0x1F {
+    case 0 ... 23:
+      return UInt64(initial & 0x1F)
+    case 24:
+      let value = UInt64(bytes[offset])
+      offset &+= 1
+      return value
+    case 25:
+      let value = (UInt64(bytes[offset]) << 8) | UInt64(bytes[offset &+ 1])
+      offset &+= 2
+      return value
+    case 26:
+      let value = (UInt64(bytes[offset]) << 24)
+        | (UInt64(bytes[offset &+ 1]) << 16)
+        | (UInt64(bytes[offset &+ 2]) << 8)
+        | UInt64(bytes[offset &+ 3])
+      offset &+= 4
+      return value
+    default: // 27
+      var result: UInt64 = 0
+      for i in 0 ..< 8 {
+        result = (result << 8) | UInt64(bytes[offset &+ i])
+      }
+      offset &+= 8
+      return result
+    }
+  }
+
+  @inline(__always)
+  private static func readValidatedTextRange(offset: inout Int, in bytes: Span<UInt8>) -> Range<Int> {
+    let initial = bytes[offset]
+    offset &+= 1
+    let length = Int(readValidatedArgument(initial, offset: &offset, in: bytes))
+    let start = offset
+    offset &+= length
+    return start ..< offset
+  }
+
+  @inline(__always)
+  private static func readValidatedBytesRange(offset: inout Int, in bytes: Span<UInt8>) -> Range<Int> {
+    let initial = bytes[offset]
+    offset &+= 1
+    let length = Int(readValidatedArgument(initial, offset: &offset, in: bytes))
+    let start = offset
+    offset &+= length
+    return start ..< offset
+  }
+
+  @inline(__always)
+  private static func readValidatedSignedInteger(offset: inout Int, in bytes: Span<UInt8>) -> Int64? {
+    let initial = bytes[offset]
+    let major = initial >> 5
+    switch major {
+    case 0:
+      offset &+= 1
+      let raw = readValidatedArgument(initial, offset: &offset, in: bytes)
+      guard raw <= UInt64(Int64.max) else { return nil }
+      return Int64(raw)
+    case 1:
+      offset &+= 1
+      let raw = readValidatedArgument(initial, offset: &offset, in: bytes)
+      if raw == UInt64(Int64.max) + 1 { return Int64.min }
+      return -1 - Int64(raw)
+    default:
+      skipValidatedValue(offset: &offset, in: bytes)
+      return nil
+    }
+  }
+
+  private static func skipValidatedValue(offset: inout Int, in bytes: Span<UInt8>) {
+    let initial = bytes[offset]
+    offset &+= 1
+    let major = initial >> 5
+    let ai = initial & 0x1F
+    if major == 7 {
+      if ai == 27 { offset &+= 8 }
+      return
+    }
+    let arg = readValidatedArgument(initial, offset: &offset, in: bytes)
+    switch major {
+    case 0, 1:
+      return
+    case 2, 3:
+      offset &+= Int(arg)
+    case 4:
+      for _ in 0 ..< arg {
+        skipValidatedValue(offset: &offset, in: bytes)
+      }
+    case 5:
+      for _ in 0 ..< arg {
+        skipValidatedValue(offset: &offset, in: bytes)
+        skipValidatedValue(offset: &offset, in: bytes)
+      }
+    case 6:
+      skipValidatedValue(offset: &offset, in: bytes)
+    default:
+      return
+    }
+  }
+
+  private static func readValidatedSequence(at startOffset: Int, in bytes: Span<UInt8>) throws -> Int64 {
+    var off = startOffset
+    let initial = bytes[off]
+    let major = initial >> 5
+    let seq: Int64
+    switch major {
+    case 0:
+      off &+= 1
+      let raw = readValidatedArgument(initial, offset: &off, in: bytes)
+      guard raw <= UInt64(Int64.max) else { throw RelayVerifierError.sequenceOutOfRange }
+      seq = Int64(raw)
+    case 1:
+      off &+= 1
+      let raw = readValidatedArgument(initial, offset: &off, in: bytes)
+      seq = raw == UInt64(Int64.max) + 1 ? Int64.min : -1 - Int64(raw)
+    default:
+      throw RelayVerifierError.invalidEventBody
+    }
+    guard seq >= 1, seq <= FirehoseFrameLimits.maximumSequence else {
+      throw RelayVerifierError.sequenceOutOfRange
+    }
+    return seq
+  }
+
+  private static func readValidatedRequiredText(at startOffset: Int, in bytes: Span<UInt8>) throws -> String {
+    guard (bytes[startOffset] >> 5) == 3 else {
+      throw RelayVerifierError.invalidEventBody
+    }
+    var off = startOffset
+    let range = readValidatedTextRange(offset: &off, in: bytes)
+    guard !range.isEmpty else {
+      throw RelayVerifierError.invalidEventBody
+    }
+    return decodeUTF8(range, in: bytes)
+  }
+
+  private static func readValidatedOptionalText(at startOffset: Int, in bytes: Span<UInt8>) throws -> String? {
+    guard startOffset >= 0 else { return nil }
+    if bytes[startOffset] == 0xF6 { return nil }
+    return try readValidatedRequiredText(at: startOffset, in: bytes)
+  }
+
+  private static func readValidatedDID(at startOffset: Int, in bytes: Span<UInt8>) throws -> String {
+    let text = try readValidatedRequiredText(at: startOffset, in: bytes)
+    guard (try? DID(didString: text)) != nil else {
+      throw RelayVerifierError.invalidEventBody
+    }
+    return text
+  }
+
+  private static func readValidatedRevision(at startOffset: Int, in bytes: Span<UInt8>) throws -> String {
+    let text = try readValidatedRequiredText(at: startOffset, in: bytes)
+    guard (try? PublicRepositoryTID(text)) != nil else {
+      throw RelayVerifierError.invalidEventBody
+    }
+    return text
+  }
+
+  private static func readValidatedRepositoryCID(at startOffset: Int, in bytes: Span<UInt8>) throws -> CID {
+    guard bytes[startOffset] == 0xD8, bytes[startOffset &+ 1] == 0x2A else {
+      throw RelayVerifierError.invalidCIDLink
+    }
+    // Canonical tag 42 + 37-byte bstr + 0x00 multibase prefix = 5 bytes before the 36-byte CID.
+    let cidSlice = bytes.extracting((startOffset &+ 5) ..< (startOffset &+ 41))
+    let candidate: CID
+    do {
+      candidate = try cidSlice.withUnsafeBytes { raw in
+        try CID(bytes: RawSpan(_unsafeBytes: raw))
+      }
+    } catch {
+      throw RelayVerifierError.invalidCIDLink
+    }
+    do {
+      try PublicRepositoryCID.validate(candidate)
+    } catch {
+      throw RelayVerifierError.invalidCIDLink
+    }
+    return candidate
+  }
 }
 
 indirect enum RelayCBORValue {
@@ -747,5 +1577,311 @@ struct CanonicalRelayCBORReader: ~Copyable, ~Sendable {
     let end = start + Int(length)
     offset = end
     return start ..< end
+  }
+}
+
+/// Zero-allocation validating CBOR scanner matching ``CanonicalRelayCBORReader`` rules.
+private struct CanonicalCBORScanner: ~Copyable, ~Sendable {
+  private(set) var offset = 0
+  private var nodeCount = 0
+
+  init() {}
+
+  mutating func scanValue(from bytes: Span<UInt8>, depth: Int) throws {
+    guard depth <= FirehoseFrameLimits.maximumDepth else { throw RelayCBORReaderError.invalid }
+    nodeCount &+= 1
+    guard nodeCount <= FirehoseFrameLimits.maximumAggregateNodes else { throw RelayCBORReaderError.invalid }
+    guard offset < bytes.count else { throw RelayCBORReaderError.truncated }
+    let initial = bytes[offset]
+    offset &+= 1
+    let major = initial >> 5
+    if major == 7 {
+      switch initial & 0x1F {
+      case 20, 21, 22:
+        return
+      case 27:
+        let value = Double(bitPattern: try fixed(8, from: bytes))
+        guard value.isFinite else { throw RelayCBORReaderError.invalid }
+        return
+      default:
+        throw RelayCBORReaderError.invalid
+      }
+    }
+    let argument = try readArgument(initial, from: bytes)
+    switch major {
+    case 0:
+      return
+    case 1:
+      if argument == UInt64(Int64.max) + 1 { return }
+      guard argument <= UInt64(Int64.max) else { throw RelayCBORReaderError.invalid }
+    case 2:
+      _ = try payloadRange(argument, from: bytes)
+    case 3:
+      let range = try payloadRange(argument, from: bytes)
+      _ = try Self.validateUTF8(bytes, range: range)
+    case 4:
+      let remainingBytes = bytes.count - offset
+      guard argument <= UInt64(remainingBytes) else { throw RelayCBORReaderError.truncated }
+      guard UInt64(nodeCount) + argument <= UInt64(FirehoseFrameLimits.maximumAggregateNodes) else {
+        throw RelayCBORReaderError.invalid
+      }
+      for _ in 0 ..< argument {
+        try scanValue(from: bytes, depth: depth + 1)
+      }
+    case 5:
+      guard argument <= 128 else { throw RelayCBORReaderError.invalid }
+      let remainingBytes = bytes.count - offset
+      guard argument * 2 <= UInt64(remainingBytes) else { throw RelayCBORReaderError.truncated }
+      guard UInt64(nodeCount) + argument * 2 <= UInt64(FirehoseFrameLimits.maximumAggregateNodes) else {
+        throw RelayCBORReaderError.invalid
+      }
+      let mapStartOffset = offset
+      var prevKeyStart = -1
+      var prevKeyEnd = -1
+      var hasNonASCIIKey = false
+      for _ in 0 ..< argument {
+        guard depth + 1 <= FirehoseFrameLimits.maximumDepth else { throw RelayCBORReaderError.invalid }
+        nodeCount &+= 1
+        guard nodeCount <= FirehoseFrameLimits.maximumAggregateNodes else { throw RelayCBORReaderError.invalid }
+        guard offset < bytes.count else { throw RelayCBORReaderError.truncated }
+        let keyInitial = bytes[offset]
+        offset &+= 1
+        guard (keyInitial >> 5) == 3 else { throw RelayCBORReaderError.invalid }
+        let keyLenArg = try readArgument(keyInitial, from: bytes)
+        let keyRange = try payloadRange(keyLenArg, from: bytes)
+        if prevKeyStart >= 0 {
+          let prevLen = prevKeyEnd - prevKeyStart
+          let currLen = keyRange.count
+          if prevLen > currLen {
+            throw RelayCBORReaderError.nonCanonical
+          }
+          if prevLen == currLen {
+            var less = false
+            for i in 0 ..< currLen {
+              let pb = bytes[prevKeyStart &+ i]
+              let cb = bytes[keyRange.lowerBound &+ i]
+              if pb != cb {
+                less = pb < cb
+                break
+              }
+            }
+            guard less else { throw RelayCBORReaderError.nonCanonical }
+          }
+        }
+        prevKeyStart = keyRange.lowerBound
+        prevKeyEnd = keyRange.upperBound
+        if try Self.validateUTF8(bytes, range: keyRange) {
+          hasNonASCIIKey = true
+        }
+        try scanValue(from: bytes, depth: depth + 1)
+      }
+      if hasNonASCIIKey, argument >= 2 {
+        try Self.checkMapKeyCollisions(mapStartOffset: mapStartOffset, count: Int(argument), in: bytes)
+      }
+    case 6:
+      guard argument == 42 else { throw RelayCBORReaderError.invalid }
+      guard depth + 1 <= FirehoseFrameLimits.maximumDepth else { throw RelayCBORReaderError.invalid }
+      nodeCount &+= 1
+      guard nodeCount <= FirehoseFrameLimits.maximumAggregateNodes else { throw RelayCBORReaderError.invalid }
+      guard offset < bytes.count else { throw RelayCBORReaderError.truncated }
+      let linkInitial = bytes[offset]
+      offset &+= 1
+      guard (linkInitial >> 5) == 2 else { throw RelayCBORReaderError.invalidCID }
+      let linkLenArg = try readArgument(linkInitial, from: bytes)
+      let linkRange = try payloadRange(linkLenArg, from: bytes)
+      guard linkRange.count == 37, bytes[linkRange.lowerBound] == 0 else {
+        throw RelayCBORReaderError.invalidCID
+      }
+      let cidStart = linkRange.lowerBound &+ 1
+      guard bytes[cidStart] == 0x01,
+            CIDCodec(rawValue: bytes[cidStart &+ 1]) != nil,
+            bytes[cidStart &+ 3] == 32 else {
+        throw RelayCBORReaderError.invalidCID
+      }
+    default:
+      throw RelayCBORReaderError.invalid
+    }
+  }
+
+  private mutating func readArgument(_ initial: UInt8, from bytes: Span<UInt8>) throws -> UInt64 {
+    switch initial & 0x1F {
+    case 0 ... 23: return UInt64(initial & 0x1F)
+    case 24:
+      let value = try fixed(1, from: bytes)
+      guard value >= 24 else { throw RelayCBORReaderError.nonCanonical }
+      return value
+    case 25:
+      let value = try fixed(2, from: bytes)
+      guard value > UInt8.max else { throw RelayCBORReaderError.nonCanonical }
+      return value
+    case 26:
+      let value = try fixed(4, from: bytes)
+      guard value > UInt16.max else { throw RelayCBORReaderError.nonCanonical }
+      return value
+    case 27:
+      let value = try fixed(8, from: bytes)
+      guard value > UInt32.max else { throw RelayCBORReaderError.nonCanonical }
+      return value
+    default: throw RelayCBORReaderError.invalid
+    }
+  }
+
+  private mutating func fixed(_ count: Int, from bytes: Span<UInt8>) throws -> UInt64 {
+    guard count <= bytes.count - offset else { throw RelayCBORReaderError.truncated }
+    var result: UInt64 = 0
+    for i in offset ..< (offset + count) {
+      result = (result << 8) | UInt64(bytes[i])
+    }
+    offset &+= count
+    return result
+  }
+
+  private mutating func payloadRange(_ length: UInt64, from bytes: Span<UInt8>) throws -> Range<Int> {
+    guard length <= UInt64(bytes.count - offset) else {
+      throw RelayCBORReaderError.truncated
+    }
+    let start = offset
+    let end = start + Int(length)
+    offset = end
+    return start ..< end
+  }
+
+  /// Validates UTF-8 (RFC 3629) without allocation and reports whether any non-ASCII byte was seen.
+  private static func validateUTF8(_ bytes: Span<UInt8>, range: Range<Int>) throws -> Bool {
+    var i = range.lowerBound
+    let end = range.upperBound
+    var hasNonASCII = false
+    while i &+ 8 <= end {
+      let b0 = bytes[i]
+      let b1 = bytes[i &+ 1]
+      let b2 = bytes[i &+ 2]
+      let b3 = bytes[i &+ 3]
+      let b4 = bytes[i &+ 4]
+      let b5 = bytes[i &+ 5]
+      let b6 = bytes[i &+ 6]
+      let b7 = bytes[i &+ 7]
+      if ((b0 | b1 | b2 | b3 | b4 | b5 | b6 | b7) & 0x80) != 0 {
+        hasNonASCII = true
+        break
+      }
+      i &+= 8
+    }
+    while i < end {
+      let b0 = bytes[i]
+      if b0 < 0x80 {
+        i &+= 1
+        continue
+      }
+      hasNonASCII = true
+      if b0 >= 0xC2, b0 <= 0xDF {
+        guard i &+ 1 < end else { throw RelayCBORReaderError.invalid }
+        guard (bytes[i &+ 1] & 0xC0) == 0x80 else { throw RelayCBORReaderError.invalid }
+        i &+= 2
+      } else if b0 >= 0xE0, b0 <= 0xEF {
+        guard i &+ 2 < end else { throw RelayCBORReaderError.invalid }
+        let b1 = bytes[i &+ 1]
+        guard (bytes[i &+ 2] & 0xC0) == 0x80 else { throw RelayCBORReaderError.invalid }
+        if b0 == 0xE0 {
+          guard b1 >= 0xA0, b1 <= 0xBF else { throw RelayCBORReaderError.invalid }
+        } else if b0 == 0xED {
+          guard b1 >= 0x80, b1 <= 0x9F else { throw RelayCBORReaderError.invalid }
+        } else {
+          guard (b1 & 0xC0) == 0x80 else { throw RelayCBORReaderError.invalid }
+        }
+        i &+= 3
+      } else if b0 >= 0xF0, b0 <= 0xF4 {
+        guard i &+ 3 < end else { throw RelayCBORReaderError.invalid }
+        let b1 = bytes[i &+ 1]
+        guard (bytes[i &+ 2] & 0xC0) == 0x80, (bytes[i &+ 3] & 0xC0) == 0x80 else {
+          throw RelayCBORReaderError.invalid
+        }
+        if b0 == 0xF0 {
+          guard b1 >= 0x90, b1 <= 0xBF else { throw RelayCBORReaderError.invalid }
+        } else if b0 == 0xF4 {
+          guard b1 >= 0x80, b1 <= 0x8F else { throw RelayCBORReaderError.invalid }
+        } else {
+          guard (b1 & 0xC0) == 0x80 else { throw RelayCBORReaderError.invalid }
+        }
+        i &+= 4
+      } else {
+        throw RelayCBORReaderError.invalid
+      }
+    }
+    return hasNonASCII
+  }
+
+  /// Checks for Swift `String` canonical-equivalence collisions (e.g., NFC vs NFD) in a map
+  /// that contains at least one non-ASCII key.
+  private static func checkMapKeyCollisions(
+    mapStartOffset: Int,
+    count: Int,
+    in bytes: Span<UInt8>
+  ) throws {
+    var seen = Set<String>(minimumCapacity: count)
+    var walk = mapStartOffset
+    for _ in 0 ..< count {
+      let initial = bytes[walk]
+      walk &+= 1
+      let len = Int(skipReadArgument(initial, offset: &walk, in: bytes))
+      let keySlice = bytes.extracting(walk ..< (walk &+ len))
+      walk &+= len
+      let key = keySlice.withUnsafeBytes { String(decoding: $0, as: UTF8.self) }
+      guard seen.insert(key).inserted else {
+        throw RelayCBORReaderError.invalid
+      }
+      skipValue(offset: &walk, in: bytes)
+    }
+  }
+
+  private static func skipReadArgument(_ initial: UInt8, offset: inout Int, in bytes: Span<UInt8>) -> UInt64 {
+    switch initial & 0x1F {
+    case 0 ... 23:
+      return UInt64(initial & 0x1F)
+    case 24:
+      let v = UInt64(bytes[offset]); offset &+= 1; return v
+    case 25:
+      let v = (UInt64(bytes[offset]) << 8) | UInt64(bytes[offset &+ 1]); offset &+= 2; return v
+    case 26:
+      let v = (UInt64(bytes[offset]) << 24)
+        | (UInt64(bytes[offset &+ 1]) << 16)
+        | (UInt64(bytes[offset &+ 2]) << 8)
+        | UInt64(bytes[offset &+ 3])
+      offset &+= 4
+      return v
+    default:
+      var r: UInt64 = 0
+      for i in 0 ..< 8 { r = (r << 8) | UInt64(bytes[offset &+ i]) }
+      offset &+= 8
+      return r
+    }
+  }
+
+  private static func skipValue(offset: inout Int, in bytes: Span<UInt8>) {
+    let initial = bytes[offset]
+    offset &+= 1
+    let major = initial >> 5
+    let ai = initial & 0x1F
+    if major == 7 {
+      if ai == 27 { offset &+= 8 }
+      return
+    }
+    let arg = skipReadArgument(initial, offset: &offset, in: bytes)
+    switch major {
+    case 0, 1:
+      return
+    case 2, 3:
+      offset &+= Int(arg)
+    case 4:
+      for _ in 0 ..< arg { skipValue(offset: &offset, in: bytes) }
+    case 5:
+      for _ in 0 ..< arg {
+        skipValue(offset: &offset, in: bytes)
+        skipValue(offset: &offset, in: bytes)
+      }
+    case 6:
+      skipValue(offset: &offset, in: bytes)
+    default:
+      return
+    }
   }
 }

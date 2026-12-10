@@ -6,7 +6,6 @@
 
 import Foundation
 import PetrelCrypto
-import SwiftCBOR
 
 // MARK: - CARReaderError
 
@@ -146,18 +145,14 @@ public class CARReader {
         offset += headerLength
 
         let headerSpan = data.bytes.extracting(headerStart ..< (headerStart + headerLength))
+        let decodedHeader: Any
         do {
-            try DAGCBOR.decodeCBORPreflight(headerSpan)
+            decodedHeader = try DAGCBOR.decodeAny(headerSpan)
         } catch {
             throw CARReaderError.invalidHeader("CBOR preflight failed for header: \(error.localizedDescription)")
         }
 
-        let headerBytes = headerSpan.withUnsafeBytes { Array($0) }
-        guard let cbor = try? CBOR.decode(headerBytes) else {
-            throw CARReaderError.invalidHeader("Failed to decode CBOR header")
-        }
-
-        guard case let .map(map) = cbor else {
+        guard let map = decodedHeader as? [String: Any] else {
             throw CARReaderError.invalidHeader("Header is not a CBOR map")
         }
 
@@ -165,22 +160,20 @@ public class CARReader {
         // `roots` array of CID links. A header missing either, or carrying a
         // root that is not a tag-42 link, is malformed; it is never read as an
         // archive with no roots.
-        guard let versionCBOR = map[.utf8String("version")] else {
+        guard let versionVal = map["version"] else {
             throw CARReaderError.invalidHeader("Missing version field")
         }
-        switch versionCBOR {
-        case let .unsignedInt(v):
-            guard v == 1 else {
-                throw CARReaderError.invalidHeader("Unsupported CAR version: \(v)")
-            }
-        default:
+        guard let v = versionVal as? UInt64 else {
             throw CARReaderError.invalidHeader("Invalid version field type")
         }
+        guard v == 1 else {
+            throw CARReaderError.invalidHeader("Unsupported CAR version: \(v)")
+        }
 
-        guard let rootsCBOR = map[.utf8String("roots")] else {
+        guard let rootsVal = map["roots"] else {
             throw CARReaderError.invalidHeader("Missing roots field")
         }
-        guard case let .array(rootArray) = rootsCBOR else {
+        guard let rootArray = rootsVal as? [Any] else {
             throw CARReaderError.invalidHeader("Roots is not an array")
         }
         guard !rootArray.isEmpty else {
@@ -189,18 +182,10 @@ public class CARReader {
         var parsedRoots: [CID] = []
         parsedRoots.reserveCapacity(rootArray.count)
         for rootItem in rootArray {
-            guard case let .tagged(tag, value) = rootItem, tag.rawValue == 42,
-                  case let .byteString(bytes) = value, bytes.count > 1, bytes[0] == 0x00 else {
+            guard let cid = rootItem as? CID else {
                 throw CARReaderError.invalidHeader("Root is not a CID link")
             }
-            do {
-                let cid = try bytes.withUnsafeBytes { raw in
-                    try CID(bytes: RawSpan(_unsafeBytes: UnsafeRawBufferPointer(rebasing: raw.dropFirst())))
-                }
-                parsedRoots.append(cid)
-            } catch {
-                throw CARReaderError.invalidHeader("Root is not a parseable CID")
-            }
+            parsedRoots.append(cid)
         }
         return parsedRoots
     }
@@ -348,17 +333,12 @@ public class CARReader {
         let blockSpan = data.bytes.extracting(location.dataOffset ..< (location.dataOffset + location.dataLength))
 
         do {
-            try DAGCBOR.decodeCBORPreflight(blockSpan, limits: limits)
+            return try DAGCBOR.decodeAny(blockSpan, limits: limits)
+        } catch let error as CARReaderError {
+            throw error
         } catch {
             throw CARReaderError.decodingFailed("CBOR preflight failed for block \(cidBytes.hexEncodedString()): \(error.localizedDescription)")
         }
-
-        let blockBytes = blockSpan.withUnsafeBytes { Array($0) }
-        guard let cbor = try? CBOR.decode(blockBytes) else {
-            throw CARReaderError.decodingFailed("Failed to decode CBOR for block \(cidBytes.hexEncodedString())")
-        }
-
-        return try DAGCBOR.decodeCBORItem(cbor)
     }
 
     /// Retrieves and decodes the CBOR block for a given CID.
@@ -385,6 +365,21 @@ public class CARReader {
     /// Zero-copy borrowed access to the raw bytes of an indexed block by CID.
     public func withBlockBytes<R>(for cid: borrowing CID, _ body: (RawSpan) throws -> R) throws -> R {
         try withBlockBytes(for: cid.bytes, body)
+    }
+
+    /// Zero-copy borrowed access to the raw bytes of an indexed block by CID, returning `nil` if
+    /// the archive does not contain a block for `cid`. Any error thrown by `body` is rethrown.
+    public func withBlockBytesIfPresent<R>(for cidBytes: Data, _ body: (RawSpan) throws -> R) throws -> R? {
+        guard let location = rawBlockIndex[cidBytes] else {
+            return nil
+        }
+        return try body(data.bytes.extracting(location.dataOffset ..< (location.dataOffset + location.dataLength)))
+    }
+
+    /// Zero-copy borrowed access to the raw bytes of an indexed block by CID, returning `nil` if
+    /// the archive does not contain `cid`. Any error thrown by `body` is rethrown.
+    public func withBlockBytesIfPresent<R>(for cid: borrowing CID, _ body: (RawSpan) throws -> R) throws -> R? {
+        try withBlockBytesIfPresent(for: cid.bytes, body)
     }
 
     /// Returns raw block data for a given CID bytes key.

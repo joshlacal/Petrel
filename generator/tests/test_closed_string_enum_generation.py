@@ -323,7 +323,10 @@ class ClosedStringEnumGenerationTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def _run_swift_named_ref_fixture(self, generated):
-        declarations = generated.split("extension ATProtoClient", 1)[0]
+        head, _, tail = generated.partition("extension ATProtoClient")
+        ext_idx = tail.find("\n@available(macOS 26")
+        trailing_exts = tail[ext_idx:] if ext_idx != -1 else ""
+        declarations = head + trailing_exts
         source = textwrap.dedent(
             f"""
             public protocol ATProtocolCodable: Codable {{}}

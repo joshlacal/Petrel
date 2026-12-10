@@ -642,6 +642,33 @@ private enum LexiconObjectGenerator {
         )
         decls.append(buildEncodeNewCodable(properties: properties, config: config, access: access))
 
+        // 6b. OS 26+ DAG-CBOR (_decodeDAGCBOR generic + concrete, _encodeDAGCBOR)
+        decls.append(
+            buildDecodeDAGCBOR(
+                properties: properties,
+                config: config,
+                access: access,
+                usesStrictFlag: usesStrictFlag
+            )
+        )
+        decls.append(
+            buildDecodeDAGCBORConcrete(
+                properties: properties,
+                config: config,
+                access: access,
+                usesStrictFlag: usesStrictFlag
+            )
+        )
+        if config.preserveExtraFields {
+            decls.append(
+                buildEncodeDAGCBORWithExtraFields(
+                    properties: properties,
+                    config: config
+                )
+            )
+        }
+        decls.append(buildEncodeDAGCBOR(properties: properties, config: config, access: access))
+
         // 7. Hashable, Equatable, ATProtocolValue.isEqual(to:)
         decls.append(buildHashInto(properties: properties, config: config, access: access))
         decls.append(buildIsEqual(properties: properties, config: config, access: access))
@@ -676,6 +703,7 @@ private enum LexiconObjectGenerator {
             "ATProtocolCodable",
             "_LexiconObjectCodable",
             "_PetrelFastJSONCodable",
+            "_PetrelFastDAGCBORCodable",
             "Equatable",
             "Hashable",
             "Sendable",
@@ -687,7 +715,7 @@ private enum LexiconObjectGenerator {
             ? ""
             : ": " + unconditionalProtocols.joined(separator: ", ")
 
-        let fastJSONExt: DeclSyntax = """
+        let fastCodableExt: DeclSyntax = """
         extension \(type.trimmed)\(raw: inheritanceClause) {
             \(raw: access)static func _petrelFastDecodeJSON(from data: _PetrelMacroData) throws -> Self? {
                 if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
@@ -702,9 +730,23 @@ private enum LexiconObjectGenerator {
                 }
                 return nil
             }
+
+            \(raw: access)static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+                if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+                    return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+                }
+                return nil
+            }
+
+            \(raw: access)func _petrelFastEncodeDAGCBOR() throws -> _PetrelMacroData? {
+                if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+                    return try PetrelDAGCBOR.encodeNewCodable(self)
+                }
+                return nil
+            }
         }
         """
-        if let ext = fastJSONExt.as(ExtensionDeclSyntax.self) {
+        if let ext = fastCodableExt.as(ExtensionDeclSyntax.self) {
             extensions.append(ext)
         }
 
@@ -714,6 +756,16 @@ private enum LexiconObjectGenerator {
             extension \(type.trimmed): _LexiconObjectNewCodable {}
             """
             if let ext = ncExt.as(ExtensionDeclSyntax.self) {
+                extensions.append(ext)
+            }
+        }
+
+        if !existing.contains("_LexiconObjectCBORCodable") {
+            let cborExt: DeclSyntax = """
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            extension \(type.trimmed): _LexiconObjectCBORCodable {}
+            """
+            if let ext = cborExt.as(ExtensionDeclSyntax.self) {
                 extensions.append(ext)
             }
         }
@@ -1795,6 +1847,748 @@ private enum LexiconObjectGenerator {
                 try encoder.encodeDictionary { \(raw: dictParam) throws(CodingError.Encoding) in
                     \(raw: lines.joined(separator: "\n        "))
                 }
+            }
+            """
+        )
+    }
+
+    private enum CBORFieldEntry {
+        case dollarType
+        case property(index: Int, prop: LexiconProperty)
+
+        var wireName: String {
+            switch self {
+            case .dollarType: return "$type"
+            case let .property(_, prop): return prop.wireName
+            }
+        }
+    }
+
+    private static func sortedCBOREntries(properties: [LexiconProperty]) -> [CBORFieldEntry] {
+        var entries: [CBORFieldEntry] = properties.enumerated().map { .property(index: $0.offset, prop: $0.element) }
+        if !properties.contains(where: { $0.wireName == "$type" }) {
+            entries.append(.dollarType)
+        }
+        return entries.sorted { cborCanonicalLessThan($0.wireName, $1.wireName) }
+    }
+
+    private static func buildDecodeDAGCBOR(
+        properties: [LexiconProperty],
+        config: LexiconObjectConfig,
+        access: String,
+        usesStrictFlag: Bool
+    ) -> DeclSyntax {
+        let keepsTag = config.keepsTag
+        let hasBoxed = properties.contains { $0.isBoxed }
+        let hidingParam = keepsTag ? "hidingTypeTag: Bool" : "hidingTypeTag _: Bool"
+        let totalSeenBits = properties.count + (keepsTag ? 1 : 0)
+
+        var setupLines: [String] = []
+        for prop in properties {
+            if prop.isBoxed {
+                setupLines.append("var _nc_\(prop.identBare): IndirectBox<\(prop.typeInfo.unwrappedType)>?")
+            } else {
+                setupLines.append("var _nc_\(prop.identBare): \(prop.typeInfo.unwrappedType)?")
+            }
+        }
+        if config.preserveExtraFields {
+            setupLines.append("var _ncExtraFields: [String: ATProtoData] = [:]")
+        }
+        if keepsTag {
+            setupLines.append("var _ncWireTypeTag: String?")
+        }
+        if totalSeenBits > 64 {
+            let wordCount = (totalSeenBits + 63) / 64
+            for w in 0 ..< wordCount {
+                setupLines.append("var _ncSeen\(w): UInt64 = 0")
+            }
+        } else if totalSeenBits > 32 {
+            setupLines.append("var _ncSeen: UInt64 = 0")
+        } else if totalSeenBits > 0 {
+            setupLines.append("var _ncSeen: UInt32 = 0")
+        }
+
+        var switchCases: [String] = []
+        for (idx, prop) in properties.enumerated() {
+            let escapedWire = escapeSwiftString(prop.wireName)
+            let boxMap = prop.isBoxed ? ".map(IndirectBox.init)" : ""
+            let sVar = seenVarName(bitIndex: idx, totalBits: totalSeenBits)
+            let sBit = idx % 64
+            let decodeBody: String
+
+            if prop.typeInfo.isData {
+                if prop.typeInfo.isOptional {
+                    if config.preserveExtraFields {
+                        decodeBody = "_nc_\(prop.identBare) = try _LexiconCBORHelpers.decodeOptionalData(name: \"\(escapedWire)\", from: &valueDecoder, strict: strict, extraFields: &_ncExtraFields)\(boxMap)"
+                    } else {
+                        decodeBody = "_nc_\(prop.identBare) = try _LexiconCBORHelpers.decodeOptionalDataNoExtra(name: \"\(escapedWire)\", from: &valueDecoder, strict: strict)\(boxMap)"
+                    }
+                } else {
+                    decodeBody = "_nc_\(prop.identBare) = \(prop.isBoxed ? "IndirectBox(" : "")try _LexiconCBORHelpers.decodeRequiredData(name: \"\(escapedWire)\", from: &valueDecoder)\(prop.isBoxed ? ")" : "")"
+                }
+            } else if prop.typeInfo.isTriState {
+                if prop.typeInfo.isOptional {
+                    if config.preserveExtraFields {
+                        decodeBody = "_nc_\(prop.identBare) = try _LexiconCBORHelpers.decodeOptionalTriState(\(prop.typeInfo.unwrappedType).self, name: \"\(escapedWire)\", from: &valueDecoder, strict: strict, extraFields: &_ncExtraFields)\(boxMap)"
+                    } else {
+                        decodeBody = "_nc_\(prop.identBare) = try _LexiconCBORHelpers.decodeOptionalTriStateNoExtra(\(prop.typeInfo.unwrappedType).self, name: \"\(escapedWire)\", from: &valueDecoder, strict: strict)\(boxMap)"
+                    }
+                } else {
+                    decodeBody = "_nc_\(prop.identBare) = \(prop.isBoxed ? "IndirectBox(" : "")try valueDecoder.decode(\(prop.typeInfo.unwrappedType).self)\(prop.isBoxed ? ")" : "")"
+                }
+            } else if prop.typeInfo.isOptional {
+                if config.preserveExtraFields {
+                    let helper = prop.typeInfo.isNullAware ? "decodeOptionalNullAware" : "decodeOptionalLenient"
+                    decodeBody = "_nc_\(prop.identBare) = try _LexiconCBORHelpers.\(helper)(\(prop.typeInfo.unwrappedType).self, name: \"\(escapedWire)\", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)\(boxMap)"
+                } else {
+                    let helper = prop.typeInfo.isNullAware ? "decodeOptionalNullAwareNoExtra" : "decodeOptionalLenientNoExtra"
+                    decodeBody = "_nc_\(prop.identBare) = try _LexiconCBORHelpers.\(helper)(\(prop.typeInfo.unwrappedType).self, name: \"\(escapedWire)\", from: &valueDecoder, strict: strict, rejectingNull: true)\(boxMap)"
+                }
+            } else {
+                decodeBody = "_nc_\(prop.identBare) = \(prop.isBoxed ? "IndirectBox(" : "")try valueDecoder.decode(\(prop.typeInfo.unwrappedType).self)\(prop.isBoxed ? ")" : "")"
+            }
+
+            switchCases.append(
+                """
+                case .\(prop.caseName):
+                    if (\(sVar) & (1 << \(sBit))) != 0 { return }
+                    \(sVar) |= 1 << \(sBit)
+                    \(decodeBody)
+                """
+            )
+        }
+
+        if keepsTag {
+            let dtVar = seenVarName(bitIndex: properties.count, totalBits: totalSeenBits)
+            let dtBit = properties.count % 64
+            switchCases.append(
+                """
+                case ._petrelDollarType:
+                    if !hidingTypeTag {
+                        if (\(dtVar) & (1 << \(dtBit))) != 0 { return }
+                        \(dtVar) |= 1 << \(dtBit)
+                        _ncWireTypeTag = _LexiconCBORHelpers.decodeWireTypeTag(from: &valueDecoder)
+                    }
+                """
+            )
+        } else {
+            switchCases.append(
+                """
+                case ._petrelDollarType:
+                    break
+                """
+            )
+        }
+
+        if config.preserveExtraFields {
+            switchCases.append(
+                """
+                case ._petrelUnknown:
+                    guard let _ncKey = _ncUnknownKey else {
+                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                    }
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData._decodeExtraFieldValue(from: &valueDecoder)
+                    }
+                """
+            )
+        } else {
+            switchCases.append(
+                """
+                case ._petrelUnknown:
+                    break
+                """
+            )
+        }
+
+        var requiredChecks: [String] = []
+        for prop in properties where !prop.typeInfo.isOptional {
+            let escapedWire = escapeSwiftString(prop.wireName)
+            requiredChecks.append(
+                """
+                guard let _nc_\(prop.identBare) else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("\(escapedWire)", at: structDecoder.codingPath)
+                }
+                """
+            )
+        }
+
+        var initArgs: [String] = properties.map { "\($0.identBare): _nc_\($0.identBare)" }
+        if config.preserveExtraFields {
+            initArgs.append("extraFields: _ncExtraFields")
+        }
+        if keepsTag {
+            initArgs.append("_wireTypeTag: _ncWireTypeTag")
+        } else if hasBoxed {
+            initArgs.append("_petrelDirectStorage: ()")
+        }
+
+        let strictLine = usesStrictFlag ? "let strict = _PetrelNewCodableStrictScope.isStrict\n    " : ""
+        let constructExpr = initArgs.isEmpty ? "Self()" : "Self(\(initArgs.joined(separator: ", ")))"
+
+        let fieldBindings = """
+        var _field: _NewCodableFields = ._petrelUnknown
+        \(config.preserveExtraFields ? "var _ncUnknownKey: String? = nil\n            " : "")try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+            _field = try fieldDecoder.decode(_NewCodableFields.self)
+            \(config.preserveExtraFields ? "if _field == ._petrelUnknown { _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key }\n            " : "")} andValue: { valueDecoder throws(CodingError.Decoding) in
+            switch _field {
+            \(switchCases.joined(separator: "\n            "))
+            }
+        }
+        """
+
+        return DeclSyntax(
+            """
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            @_optimize(size)
+            \(raw: access)static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+                from decoder: inout D,
+                \(raw: hidingParam)
+            ) throws(CodingError.Decoding) -> Self {
+                \(raw: strictLine)return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                    \(raw: setupLines.joined(separator: "\n        "))
+                    \(raw: fieldBindings)
+                    \(raw: requiredChecks.joined(separator: "\n        "))
+                    return \(raw: constructExpr)
+                }
+            }
+            """
+        )
+    }
+
+    private static func fastDecodeCBORExprForProperty(
+        _ prop: LexiconProperty,
+        preserveExtraFields: Bool
+    ) -> String {
+        let escapedWire = escapeSwiftString(prop.wireName)
+        let boxMap = prop.isBoxed ? ".map(IndirectBox.init)" : ""
+        if prop.typeInfo.isData {
+            if prop.typeInfo.isOptional {
+                if preserveExtraFields {
+                    return "_nc_\(prop.identBare) = try _LexiconCBORHelpers.decodeOptionalDataFast(name: \"\(escapedWire)\", from: &_d, cursor: &_c, strict: strict, extraFields: &_ncExtraFields)\(boxMap)"
+                }
+                return "_nc_\(prop.identBare) = try _LexiconCBORHelpers.decodeOptionalDataNoExtraFast(name: \"\(escapedWire)\", from: &_d, cursor: &_c, strict: strict)\(boxMap)"
+            }
+            return "_nc_\(prop.identBare) = \(prop.isBoxed ? "IndirectBox(" : "")try _LexiconCBORHelpers.decodeRequiredDataFast(name: \"\(escapedWire)\", from: &_d)\(prop.isBoxed ? ")" : "")"
+        }
+        if prop.typeInfo.isTriState {
+            if prop.typeInfo.isOptional {
+                if preserveExtraFields {
+                    return "_nc_\(prop.identBare) = try _LexiconCBORHelpers.decodeOptionalTriStateFast(\(prop.typeInfo.unwrappedType).self, name: \"\(escapedWire)\", from: &_d, cursor: &_c, strict: strict, extraFields: &_ncExtraFields)\(boxMap)"
+                }
+                return "_nc_\(prop.identBare) = try _LexiconCBORHelpers.decodeOptionalTriStateNoExtraFast(\(prop.typeInfo.unwrappedType).self, name: \"\(escapedWire)\", from: &_d, cursor: &_c, strict: strict)\(boxMap)"
+            }
+            return "_nc_\(prop.identBare) = \(prop.isBoxed ? "IndirectBox(" : "")try _d.decode(\(prop.typeInfo.unwrappedType).self)\(prop.isBoxed ? ")" : "")"
+        }
+        if prop.typeInfo.isOptional {
+            if preserveExtraFields {
+                let helper = prop.typeInfo.isNullAware ? "decodeOptionalNullAwareFast" : "decodeOptionalLenientFast"
+                return "_nc_\(prop.identBare) = try _LexiconCBORHelpers.\(helper)(\(prop.typeInfo.unwrappedType).self, name: \"\(escapedWire)\", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)\(boxMap)"
+            }
+            let helper = prop.typeInfo.isNullAware ? "decodeOptionalNullAwareNoExtraFast" : "decodeOptionalLenientNoExtraFast"
+            return "_nc_\(prop.identBare) = try _LexiconCBORHelpers.\(helper)(\(prop.typeInfo.unwrappedType).self, name: \"\(escapedWire)\", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)\(boxMap)"
+        }
+        if !prop.isBoxed && isCBORTrySpecPrimitiveType(prop.typeInfo.unwrappedType) {
+            return "try _d._decodeField(into: &_nc_\(prop.identBare))"
+        }
+        return "_nc_\(prop.identBare) = \(prop.isBoxed ? "IndirectBox(" : "")try _d.decode(\(prop.typeInfo.unwrappedType).self)\(prop.isBoxed ? ")" : "")"
+    }
+
+    private static func buildDecodeDAGCBORConcrete(
+        properties: [LexiconProperty],
+        config: LexiconObjectConfig,
+        access: String,
+        usesStrictFlag: Bool
+    ) -> DeclSyntax {
+        let keepsTag = config.keepsTag
+        let hasBoxed = properties.contains { $0.isBoxed }
+        let hidingParam = keepsTag ? "hidingTypeTag: Bool" : "hidingTypeTag _: Bool"
+        let totalSeenBits = properties.count + (keepsTag ? 1 : 0)
+
+        var setupLines: [String] = []
+        for prop in properties {
+            if prop.isBoxed {
+                setupLines.append("var _nc_\(prop.identBare): IndirectBox<\(prop.typeInfo.unwrappedType)>?")
+            } else {
+                setupLines.append("var _nc_\(prop.identBare): \(prop.typeInfo.unwrappedType)?")
+            }
+        }
+        if config.preserveExtraFields {
+            setupLines.append("var _ncExtraFields: [String: ATProtoData] = [:]")
+        }
+        if keepsTag {
+            setupLines.append("var _ncWireTypeTag: String?")
+        }
+        if totalSeenBits > 64 {
+            let wordCount = (totalSeenBits + 63) / 64
+            for w in 0 ..< wordCount {
+                setupLines.append("var _ncSeen\(w): UInt64 = 0")
+            }
+        } else if totalSeenBits > 32 {
+            setupLines.append("var _ncSeen: UInt64 = 0")
+        } else if totalSeenBits > 0 {
+            setupLines.append("var _ncSeen: UInt32 = 0")
+        }
+
+        let sortedEntries = sortedCBOREntries(properties: properties)
+        var specLines: [String] = []
+        if !properties.isEmpty && properties.count <= 18 {
+            for entry in sortedEntries {
+                guard let keyLit = cborPreframedKeyLiteral(entry.wireName) else {
+                    specLines.append("break spec")
+                    break
+                }
+                switch entry {
+                case .dollarType:
+                    if keepsTag {
+                        let dtVar = seenVarName(bitIndex: properties.count, totalBits: totalSeenBits)
+                        let dtBit = properties.count % 64
+                        specLines.append(
+                            """
+                            if _d._tryMatchCanonicalCBORKey(\(keyLit), cursor: &_c) {
+                                if !hidingTypeTag {
+                                    \(dtVar) |= 1 << \(dtBit)
+                                    _ncWireTypeTag = try _LexiconCBORHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
+                                } else {
+                                    try _d._skipUnknownValue(&_c)
+                                }
+                                _c.hasMore = try _d._advanceObjectField(&_c)
+                                if !_c.hasMore { break spec }
+                            }
+                            """
+                        )
+                    } else {
+                        specLines.append(
+                            """
+                            if _d._tryMatchCanonicalCBORKey(\(keyLit), cursor: &_c) {
+                                try _d._skipUnknownValue(&_c)
+                                _c.hasMore = try _d._advanceObjectField(&_c)
+                                if !_c.hasMore { break spec }
+                            }
+                            """
+                        )
+                    }
+                case let .property(idx, prop):
+                    let sVar = seenVarName(bitIndex: idx, totalBits: totalSeenBits)
+                    let sBit = idx % 64
+                    if !prop.typeInfo.isOptional {
+                        if !prop.isBoxed && !prop.typeInfo.isData && !prop.typeInfo.isTriState && isCBORTrySpecPrimitiveType(prop.typeInfo.unwrappedType) {
+                            specLines.append(
+                                """
+                                if try _d._trySpecField(\(keyLit), into: &_nc_\(prop.identBare), cursor: &_c) {
+                                    \(sVar) |= 1 << \(sBit)
+                                    if !_c.hasMore { break spec }
+                                } else {
+                                    break spec
+                                }
+                                """
+                            )
+                        } else {
+                            let decodeExpr = fastDecodeCBORExprForProperty(prop, preserveExtraFields: config.preserveExtraFields)
+                            specLines.append(
+                                """
+                                if _d._tryMatchCanonicalCBORKey(\(keyLit), cursor: &_c) {
+                                    \(sVar) |= 1 << \(sBit)
+                                    \(decodeExpr)
+                                    _c.hasMore = try _d._advanceObjectField(&_c)
+                                    if !_c.hasMore { break spec }
+                                } else {
+                                    break spec
+                                }
+                                """
+                            )
+                        }
+                    } else {
+                        let decodeExpr = fastDecodeCBORExprForProperty(prop, preserveExtraFields: config.preserveExtraFields)
+                        specLines.append(
+                            """
+                            if _d._tryMatchCanonicalCBORKey(\(keyLit), cursor: &_c) {
+                                \(sVar) |= 1 << \(sBit)
+                                \(decodeExpr)
+                                _c.hasMore = try _d._advanceObjectField(&_c)
+                                if !_c.hasMore { break spec }
+                            }
+                            """
+                        )
+                    }
+                }
+            }
+        }
+
+        var switchCases: [String] = []
+        for (idx, prop) in properties.enumerated() {
+            let sVar = seenVarName(bitIndex: idx, totalBits: totalSeenBits)
+            let sBit = idx % 64
+            let decodeExpr = fastDecodeCBORExprForProperty(prop, preserveExtraFields: config.preserveExtraFields)
+            switchCases.append(
+                """
+                case .\(prop.caseName):
+                    if (\(sVar) & (1 << \(sBit))) != 0 {
+                        try _d._skipUnknownValue(&_c)
+                    } else {
+                        \(sVar) |= 1 << \(sBit)
+                        \(decodeExpr)
+                    }
+                """
+            )
+        }
+
+        if keepsTag {
+            let dtVar = seenVarName(bitIndex: properties.count, totalBits: totalSeenBits)
+            let dtBit = properties.count % 64
+            switchCases.append(
+                """
+                case ._petrelDollarType:
+                    if !hidingTypeTag && (\(dtVar) & (1 << \(dtBit))) == 0 {
+                        \(dtVar) |= 1 << \(dtBit)
+                        _ncWireTypeTag = try _LexiconCBORHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
+                    } else {
+                        try _d._skipUnknownValue(&_c)
+                    }
+                """
+            )
+        } else {
+            switchCases.append(
+                """
+                case ._petrelDollarType:
+                    try _d._skipUnknownValue(&_c)
+                """
+            )
+        }
+
+        if config.preserveExtraFields {
+            switchCases.append(
+                """
+                case ._petrelUnknown:
+                    try _LexiconCBORHelpers.decodeUnknownExtraFieldFast(from: &_d, cursor: &_c, extraFields: &_ncExtraFields)
+                """
+            )
+        } else {
+            switchCases.append(
+                """
+                case ._petrelUnknown:
+                    try _d._skipUnknownValue(&_c)
+                """
+            )
+        }
+
+        let requiredIndexed = properties.enumerated().filter { !$0.element.typeInfo.isOptional }
+        let useBitmaskCheck = totalSeenBits <= 64
+            && requiredIndexed.count >= 2
+            && requiredIndexed.allSatisfy { !$0.element.wireName.contains("\0") }
+
+        var requiredChecks: [String] = []
+        if useBitmaskCheck {
+            var mask: UInt64 = 0
+            for (idx, _) in requiredIndexed {
+                mask |= UInt64(1) << UInt64(idx)
+            }
+            let maxIdx = requiredIndexed.last!.offset
+            var tableSlots: [String] = []
+            for i in 0 ... maxIdx {
+                if !properties[i].typeInfo.isOptional {
+                    tableSlots.append(escapeSwiftString(properties[i].wireName))
+                } else {
+                    tableSlots.append("")
+                }
+            }
+            let maskHex = "0x" + String(mask, radix: 16, uppercase: true)
+            let nulTable = tableSlots.joined(separator: "\\0")
+            requiredChecks.append(
+                """
+                if _slowPath((_ncSeen & \(maskHex)) != \(maskHex)) {
+                    try _LexiconCBORHelpers.throwMissingRequiredField(
+                        missingBit: (\(maskHex) & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "\(nulTable)",
+                        at: _d.codingPath
+                    )
+                }
+                """
+            )
+        } else {
+            for (_, prop) in requiredIndexed {
+                let escapedWire = escapeSwiftString(prop.wireName)
+                requiredChecks.append(
+                    """
+                    guard let _nc_\(prop.identBare) else {
+                        try _LexiconCBORHelpers.throwMissingRequiredField("\(escapedWire)", at: _d.codingPath)
+                    }
+                    """
+                )
+            }
+        }
+
+        var initArgs: [String] = properties.map { prop in
+            if useBitmaskCheck && !prop.typeInfo.isOptional {
+                return "\(prop.identBare): _nc_\(prop.identBare).unsafelyUnwrapped"
+            }
+            return "\(prop.identBare): _nc_\(prop.identBare)"
+        }
+        if config.preserveExtraFields {
+            initArgs.append("extraFields: _ncExtraFields")
+        }
+        if keepsTag {
+            initArgs.append("_wireTypeTag: _ncWireTypeTag")
+        } else if hasBoxed {
+            initArgs.append("_petrelDirectStorage: ()")
+        }
+
+        let strictLine = usesStrictFlag ? "let strict = _PetrelNewCodableStrictScope.isStrict\n    " : ""
+        let constructExpr = initArgs.isEmpty ? "Self()" : "Self(\(initArgs.joined(separator: ", ")))"
+
+        let specBlock = specLines.isEmpty
+            ? ""
+            : """
+            if _c.hasMore {
+                spec: do {
+                    \(specLines.joined(separator: "\n            "))
+                }
+            }
+            """
+
+        return DeclSyntax(
+            """
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            \(raw: access)static func _decodeDAGCBOR(
+                from decoder: inout CBORParserDecoder,
+                \(raw: hidingParam)
+            ) throws(CodingError.Decoding) -> Self {
+                \(raw: strictLine)return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                    \(raw: setupLines.joined(separator: "\n        "))
+                    \(raw: specBlock)
+                    while _c.hasMore {
+                        switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                        \(raw: switchCases.joined(separator: "\n            "))
+                        }
+                        _c.hasMore = try _d._advanceObjectField(&_c)
+                    }
+                    \(raw: requiredChecks.joined(separator: "\n        "))
+                    return \(raw: constructExpr)
+                }
+            }
+            """
+        )
+    }
+
+    private static func buildEncodeDAGCBORWithExtraFields(
+        properties: [LexiconProperty],
+        config: LexiconObjectConfig
+    ) -> DeclSyntax {
+        let typeTagParam = config.isRecord ? "withTypeTag _: String?" : "withTypeTag typeTag: String?"
+        let sortedEntries = sortedCBOREntries(properties: properties)
+        var lines: [String] = []
+
+        for entry in sortedEntries {
+            switch entry {
+            case .dollarType:
+                if config.isRecord {
+                    lines.append("try d.encode(field: _NewCodableFields._petrelDollarType, value: Self.typeIdentifier)")
+                } else if config.keepsTag {
+                    lines.append(
+                        """
+                        if let tag = typeTag ?? self.wireTypeTag {
+                            try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                        }
+                        """
+                    )
+                } else {
+                    lines.append(
+                        """
+                        if let typeTag {
+                            try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                        }
+                        """
+                    )
+                }
+            case let .property(_, prop):
+                if prop.typeInfo.isData {
+                    if prop.typeInfo.isOptional {
+                        lines.append(
+                            """
+                            if let value = \(prop.readExpr()) {
+                                try d.encode(field: _NewCodableFields.\(prop.caseName)) { valEncoder throws(CodingError.Encoding) in
+                                    try _LexiconCBORHelpers.encodeData(value, to: &valEncoder)
+                                }
+                            }
+                            """
+                        )
+                    } else {
+                        lines.append(
+                            """
+                            try d.encode(field: _NewCodableFields.\(prop.caseName)) { valEncoder throws(CodingError.Encoding) in
+                                try _LexiconCBORHelpers.encodeData(\(prop.readExpr()), to: &valEncoder)
+                            }
+                            """
+                        )
+                    }
+                } else if prop.typeInfo.isOptional {
+                    lines.append(
+                        """
+                        if let value = \(prop.readExpr()) {
+                            try d.encode(field: _NewCodableFields.\(prop.caseName), value: value)
+                        }
+                        """
+                    )
+                } else {
+                    lines.append("try d.encode(field: _NewCodableFields.\(prop.caseName), value: \(prop.readExpr()))")
+                }
+            }
+        }
+
+        lines.append(
+            """
+            for (key, value) in self.extraFields {
+                if hasValue(forField: key) { continue }
+                try d.encode(key: key, value: value)
+            }
+            """
+        )
+
+        return DeclSyntax(
+            """
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            @inline(never)
+            @_optimize(size)
+            internal func _encodeDAGCBORWithExtraFields(
+                to encoder: inout CBORDirectEncoder,
+                \(raw: typeTagParam)
+            ) throws(CodingError.Encoding) {
+                try encoder.encodeStructFields(count: nil) { d throws(CodingError.Encoding) in
+                    \(raw: lines.joined(separator: "\n        "))
+                }
+            }
+            """
+        )
+    }
+
+    private static func buildEncodeDAGCBOR(
+        properties: [LexiconProperty],
+        config: LexiconObjectConfig,
+        access: String
+    ) -> DeclSyntax {
+        let typeTagParam = config.isRecord ? "withTypeTag _: String?" : "withTypeTag typeTag: String?"
+        let sortedEntries = sortedCBOREntries(properties: properties)
+        let reqCount = (config.isRecord ? 1 : 0) + properties.filter { !$0.typeInfo.isOptional }.count
+        let capHint = estimateCBORCompactCapacity(
+            wireNames: properties.map(\.wireName),
+            includesDollarType: config.isRecord || config.keepsTag,
+            typeIdentifierLength: config.typeIdentifier.utf8.count
+        )
+
+        var lines: [String] = []
+        if config.preserveExtraFields {
+            let forwardedTag = config.isRecord ? "nil" : "typeTag"
+            lines.append(
+                """
+                if _slowPath(!self.extraFields.isEmpty) {
+                    try _encodeDAGCBORWithExtraFields(to: &encoder, withTypeTag: \(forwardedTag))
+                    return
+                }
+                """
+            )
+        }
+        if config.keepsTag {
+            lines.append("let _cborTag = typeTag ?? self.wireTypeTag")
+        }
+        let hasOptionalCount = config.keepsTag || !config.isRecord || properties.contains { $0.typeInfo.isOptional }
+        if hasOptionalCount {
+            lines.append("var _mapCount = \(reqCount)")
+            if config.keepsTag {
+                lines.append("_mapCount &+= (_cborTag != nil ? 1 : 0)")
+            } else if !config.isRecord {
+                lines.append("_mapCount &+= (typeTag != nil ? 1 : 0)")
+            }
+            for prop in properties where prop.typeInfo.isOptional {
+                lines.append("_mapCount &+= (\(prop.readExpr()) != nil ? 1 : 0)")
+            }
+            lines.append("try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: \(capHint))")
+        } else {
+            lines.append("try encoder._beginCanonicalMap(count: \(reqCount), estimatedCapacity: \(capHint))")
+        }
+
+        let dollarKeyLit = cborPreframedKeyLiteral("$type")
+        let staticTypeKVLit = config.isRecord
+            ? cborPreframedKeyAndValueLiteral("$type", value: config.typeIdentifier)
+            : nil
+
+        for entry in sortedEntries {
+            switch entry {
+            case .dollarType:
+                if config.isRecord {
+                    if let staticTypeKVLit {
+                        lines.append("encoder._appendPreformattedCBOR(\(staticTypeKVLit))")
+                    } else {
+                        if let dollarKeyLit {
+                            lines.append("encoder._appendPreformattedCBOR(\(dollarKeyLit))")
+                        } else {
+                            lines.append("try encoder.encodeString(\"$type\")")
+                        }
+                        lines.append("try encoder.encodeString(Self.typeIdentifier)")
+                    }
+                } else if config.keepsTag {
+                    let keyEmit = dollarKeyLit.map { "encoder._appendPreformattedCBOR(\($0))" } ?? "try encoder.encodeString(\"$type\")"
+                    lines.append(
+                        """
+                        if let _cborTag {
+                            \(keyEmit)
+                            try encoder.encodeString(_cborTag)
+                        }
+                        """
+                    )
+                } else {
+                    let keyEmit = dollarKeyLit.map { "encoder._appendPreformattedCBOR(\($0))" } ?? "try encoder.encodeString(\"$type\")"
+                    lines.append(
+                        """
+                        if let typeTag {
+                            \(keyEmit)
+                            try encoder.encodeString(typeTag)
+                        }
+                        """
+                    )
+                }
+            case let .property(_, prop):
+                let keyEmit = cborPreframedKeyLiteral(prop.wireName)
+                    .map { "encoder._appendPreformattedCBOR(\($0))" }
+                    ?? "try encoder.encodeString(\"\(escapeSwiftString(prop.wireName))\")"
+                if prop.typeInfo.isData {
+                    if prop.typeInfo.isOptional {
+                        lines.append(
+                            """
+                            if let value = \(prop.readExpr()) {
+                                \(keyEmit)
+                                try _LexiconCBORHelpers.encodeData(value, to: &encoder)
+                            }
+                            """
+                        )
+                    } else {
+                        lines.append(keyEmit)
+                        lines.append("try _LexiconCBORHelpers.encodeData(\(prop.readExpr()), to: &encoder)")
+                    }
+                } else if prop.typeInfo.isOptional {
+                    lines.append(
+                        """
+                        if let value = \(prop.readExpr()) {
+                            \(keyEmit)
+                            try encoder.encode(value)
+                        }
+                        """
+                    )
+                } else {
+                    lines.append(keyEmit)
+                    lines.append("try encoder.encode(\(prop.readExpr()))")
+                }
+            }
+        }
+        lines.append("encoder._endCanonicalMap()")
+
+        return DeclSyntax(
+            """
+            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            \(raw: access)func _encodeDAGCBOR(
+                to encoder: inout CBORDirectEncoder,
+                \(raw: typeTagParam)
+            ) throws(CodingError.Encoding) {
+                \(raw: lines.joined(separator: "\n    "))
             }
             """
         )

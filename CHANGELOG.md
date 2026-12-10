@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-10
+
+Petrel 3.1.0 adds direct canonical DAG-CBOR reading and writing for generated records, moves to
+`swift-serialization-simd` 0.2 (module `SIMDSerialization`), and makes JSON and binary decoding
+faster by giving dates and language tags a fixed memory layout.
+
 ### Added
 
 - **`GatewaySignInFailure`:** `GatewaySignInFailure(error)` names why
@@ -17,6 +23,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- Generated Swift records can read and write canonical DAG-CBOR directly on macOS 26,
+  iOS 26 and later, and on Linux. Subscription clients can decode supported binary messages
+  directly. Older supported Apple systems continue to use the existing binary decoding path.
+- The Swift serialization dependency now exports the `SIMDSerialization` module. Clients
+  that name the fork's SwiftPM product, write `import NewCodable`, or qualify a type such as
+  `NewCodable.JSONParserDecoder` should use `SIMDSerialization` in those places and rebuild.
+  Petrel retains the `PetrelJSON.decodeNewCodable` and `encodeNewCodable` method names.
+- Requires [`joshlacal/swift-serialization-simd`](https://github.com/joshlacal/swift-serialization-simd)
+  `0.2.1` (`.upToNextMinor(from: "0.2.1")`). `0.2.0` does not compile on Linux.
+- **Faster decoding of records that hold dates or language tags.** `ATProtocolDate` now stores
+  its instant as a `Double` and `LanguageCodeContainer` keeps its explicit `Locale.Language`
+  behind a reference, so generated records that hold them have a fixed layout. `ATProtocolDate.date`
+  is now a computed property with the same type and value, and
+  `PetrelSyntaxCore.DatetimeSyntax.ParsedStrict` gains `referenceInterval` and
+  `init(referenceInterval:kind:)` beside the existing `date` and `init(date:kind:)`. On an M4 Max,
+  decoding a 50-post timeline went from 201 to 158 µs as JSON and from 17.4 to 10.3 µs as
+  DAG-CBOR.
 - **Dual license (`MIT OR Apache-2.0`):** Petrel (Swift, Rust, Kotlin, and `petrel-gen`) is now
   consistently declared and packaged under `MIT OR Apache-2.0` (`LICENSE-MIT` and
   `LICENSE-APACHE`, with `LICENSE` retaining the MIT text; copyright `2023-2026 Josh LaCalamito`),
@@ -30,6 +53,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- **DAG-CBOR input with nested non-ASCII map keys no longer takes exponential time.** With the
+  first 0.2.0 candidate of the serializer, a record of about 100 bytes holding 26 nested maps
+  with a non-ASCII key took seconds to validate or decode. The released serializer checks such
+  keys in one linear pass.
+- **JSON encoding no longer allocates once per date.** Encoding an `ATProtocolDate` built its
+  error path for every value; a 50-post timeline now encodes with 10 allocations, down from 742.
 - **Gateway sign-in behind proxy and VPN apps (`GatewayConfiguration`):** In gateway mode Petrel
   no longer applies its private/reserved address policy to the configured gateway's `https`
   hostname. Proxy and VPN apps that answer DNS with placeholder addresses (`198.18.0.0/15`), or

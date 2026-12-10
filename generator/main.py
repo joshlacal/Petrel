@@ -8,7 +8,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from base_code_generator import validate_lexicon_schema
-from swift_code_generator import SwiftCodeGenerator, convert_json_to_swift
+from swift_code_generator import SwiftCodeGenerator, compute_dag_cbor_hot_defs, convert_json_to_swift
 from kotlin_code_generator import KotlinCodeGenerator
 from kotlin_type_converter import convert_to_pascal_case
 from rust_type_converter import (
@@ -493,6 +493,10 @@ async def generate_swift_from_lexicons_recursive(
 
     # Detect circular dependencies
     cycle_detector.detect_cycles()
+    hot_dag_cbor_defs = compute_dag_cbor_hot_defs(
+        [lex for _, lex in lexicons + reference_lexicons],
+        seed_ids=HOT_CORE_UNKNOWN_TYPES,
+    )
 
     # Debug output
     print(f"Loaded {len(cycle_detector.type_properties)} types, {len(cycle_detector.union_variants)} unions")
@@ -565,6 +569,7 @@ async def generate_swift_from_lexicons_recursive(
             property_type_overrides=property_type_overrides.pop(lexicon_id, None),
             inlinable_new_codable=inlinable_policy.matches(lexicon_id),
             concrete_new_codable_decode=concrete_decode,
+            hot_dag_cbor_defs=hot_dag_cbor_defs,
         ).convert()
         if overlay:
             # Overlay files compile in a separate module and need the core import.
@@ -787,7 +792,9 @@ def generate_swift_overlay_namespaces(
     def render_new_value_tree(name, sub, depth):
         indent = '    ' * depth
         class_name = namespace_type_name(name)
-        code = f"{indent}public struct {class_name}: Sendable {{\n"
+        # A direct member inherits the public extension's visibility. Nested values do not.
+        visibility = "" if depth == 1 else "public "
+        code = f"{indent}{visibility}struct {class_name}: Sendable {{\n"
         code += f"{indent}    public let networkService: NetworkService\n"
         code += f"{indent}    public init(networkService: NetworkService) {{\n"
         code += f"{indent}        self.networkService = networkService\n"

@@ -37,10 +37,10 @@ struct HostProfileVerification: Codable, Sendable {
     var encodedBytes: Int
 }
 
-// MARK: - Dynamic Loader for OS-27-only PetrelNewCodableEngine.framework
+// MARK: - Dynamic Loader for OS-26-only PetrelNewCodableEngine.framework
 
 /// Wraps `PetrelNewCodableEngine.framework` loaded exclusively via `dlopen`
-/// inside an `if #available(iOS 27, macOS 27, *)` guard.
+/// inside an `if #available(iOS 26, macOS 26, *)` guard.
 ///
 /// The host binary targets iOS 18.0 / macOS 15.0 and NEVER links this framework
 /// or `NewCodable` at build time, so older OS versions launch cleanly without
@@ -112,7 +112,7 @@ final class NewCodableDynamicEngine: @unchecked Sendable {
         self.profileLoopFn = unsafeBitCast(plSym, to: ProfileLoopFn.self)
     }
 
-    @available(iOS 27, macOS 27, *)
+    @available(iOS 26, macOS 26, *)
     static func load(explicitPath: String? = nil) -> Result<NewCodableDynamicEngine, NSError> {
         var candidates: [String] = []
         if let explicitPath {
@@ -303,12 +303,12 @@ enum SerializationBackend: Sendable {
     }
 
     /// Resolves the active serialization backend with full fallback compatibility
-    /// for iOS 18–26 and macOS 15–26.
+    /// for iOS 18–25 and macOS 15.
     static func resolve(forceFallback: Bool = false, explicitEnginePath: String? = nil) -> SerializationBackend {
         if forceFallback {
             return .foundationFallback(reason: "forced fallback mode (--force-fallback)")
         }
-        if #available(iOS 27, macOS 27, *) {
+        if #available(iOS 26, macOS 26, *) {
             switch NewCodableDynamicEngine.load(explicitPath: explicitEnginePath) {
             case let .success(engine):
                 return .newCodable(engine)
@@ -316,7 +316,7 @@ enum SerializationBackend: Sendable {
                 return .foundationFallback(reason: err.localizedDescription)
             }
         } else {
-            return .foundationFallback(reason: "OS < 27 runtime — Foundation JSONDecoder/JSONEncoder active")
+            return .foundationFallback(reason: "OS < 26 runtime — Foundation JSONDecoder/JSONEncoder active")
         }
     }
 }

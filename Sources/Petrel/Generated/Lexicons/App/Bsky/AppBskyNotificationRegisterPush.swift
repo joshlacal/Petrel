@@ -341,6 +341,178 @@ public struct AppBskyNotificationRegisterPush {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_serviceDid: DID?
+                var _nc_token: String?
+                var _nc_platform: String?
+                var _nc_appId: String?
+                var _nc_ageRestricted: Bool?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .serviceDid:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_serviceDid = try valueDecoder.decode(DID.self)
+                    case .token:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_token = try valueDecoder.decode(String.self)
+                    case .platform:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_platform = try valueDecoder.decode(String.self)
+                    case .appId:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_appId = try valueDecoder.decode(String.self)
+                    case .ageRestricted:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_ageRestricted = try _LexiconCBORHelpers.decodeOptionalNonNullable(Bool.self, name: "ageRestricted", from: &valueDecoder, strict: strict)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_serviceDid else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("serviceDid", at: structDecoder.codingPath)
+                }
+                guard let _nc_token else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("token", at: structDecoder.codingPath)
+                }
+                guard let _nc_platform else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("platform", at: structDecoder.codingPath)
+                }
+                guard let _nc_appId else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("appId", at: structDecoder.codingPath)
+                }
+                return Self(
+                    serviceDid: _nc_serviceDid,
+                    token: _nc_token,
+                    platform: _nc_platform,
+                    appId: _nc_appId,
+                    ageRestricted: _nc_ageRestricted
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public static func _decodeDAGCBOR(
+            from decoder: inout CBORParserDecoder,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_serviceDid: DID?
+                var _nc_token: String?
+                var _nc_platform: String?
+                var _nc_appId: String?
+                var _nc_ageRestricted: Bool?
+                var _ncSeen: UInt32 = 0
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    case .serviceDid:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_serviceDid = try _d.decode(DID.self)
+                        }
+                    case .token:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            try _d._decodeField(into: &_nc_token)
+                        }
+                    case .platform:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            try _d._decodeField(into: &_nc_platform)
+                        }
+                    case .appId:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            try _d._decodeField(into: &_nc_appId)
+                        }
+                    case .ageRestricted:
+                        if (_ncSeen & (1 << 4)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 4
+                            _nc_ageRestricted = try _LexiconCBORHelpers.decodeOptionalNonNullable(Bool.self, name: "ageRestricted", from: &_d, strict: strict)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                if _slowPath((_ncSeen & 0xF) != 0xF) {
+                    try _LexiconCBORHelpers.throwMissingRequiredField(
+                        missingBit: (0xF & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "serviceDid\0token\0platform\0appId",
+                        at: _d.codingPath
+                    )
+                }
+                return Self(
+                    serviceDid: _nc_serviceDid.unsafelyUnwrapped,
+                    token: _nc_token.unsafelyUnwrapped,
+                    platform: _nc_platform.unsafelyUnwrapped,
+                    appId: _nc_appId.unsafelyUnwrapped,
+                    ageRestricted: _nc_ageRestricted
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public func _encodeDAGCBOR(
+            to encoder: inout CBORDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            var _mapCount = 4
+            _mapCount &+= (typeTag != nil ? 1 : 0)
+            _mapCount &+= (ageRestricted != nil ? 1 : 0)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 105)
+            if let typeTag {
+                encoder._appendPreformattedCBOR("\u{65}$type")
+                try encoder.encodeString(typeTag)
+            }
+            encoder._appendPreformattedCBOR("\u{65}appId")
+            try encoder.encode(appId)
+            encoder._appendPreformattedCBOR("\u{65}token")
+            try encoder.encode(token)
+            encoder._appendPreformattedCBOR("\u{68}platform")
+            try encoder.encode(platform)
+            encoder._appendPreformattedCBOR("\u{6a}serviceDid")
+            try encoder.encode(serviceDid)
+            if let value = ageRestricted {
+                encoder._appendPreformattedCBOR("\u{6d}ageRestricted")
+                try encoder.encode(value)
+            }
+            encoder._endCanonicalMap()
+        }
+
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 5)
             let serviceDidValue = try serviceDid.toCBORValue()
@@ -422,7 +594,7 @@ public extension ATProtoClient.App.Bsky.Notification {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension AppBskyNotificationRegisterPush.Input: _LexiconObjectNewCodable {}
+extension AppBskyNotificationRegisterPush.Input: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
 
 extension AppBskyNotificationRegisterPush.Input: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -435,6 +607,22 @@ extension AppBskyNotificationRegisterPush.Input: _PetrelFastJSONCodable {
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
+extension AppBskyNotificationRegisterPush.Input: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
         }
         return nil
     }

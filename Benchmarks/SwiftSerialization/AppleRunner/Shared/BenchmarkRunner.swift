@@ -277,7 +277,7 @@ enum BenchmarkRunner {
         var notes: [String] = []
         var rows: [BenchRowReport] = []
 
-        // 1. Explicitly verify fallback compatibility path BEFORE loading OS-27 engine.
+        // 1. Explicitly verify fallback compatibility path BEFORE loading OS-26 engine.
         let forcedFallback = SerializationBackend.resolve(forceFallback: true)
         guard case .foundationFallback = forcedFallback else {
             throw NSError(domain: "BenchmarkRunner", code: 10, userInfo: [
@@ -295,11 +295,11 @@ enum BenchmarkRunner {
                 NSLocalizedDescriptionKey: "Foundation fallback verification failed",
             ])
         }
-        let fbNote = "✓ Fallback compatibility verified (iOS 18+ / macOS 15+ Foundation path decoded & round-tripped 29 items without loading OS-27 engine)"
+        let fbNote = "✓ Fallback compatibility verified (iOS 18+ / macOS 15+ Foundation path decoded & round-tripped 29 items without loading OS-26 engine)"
         notes.append(fbNote)
         log(fbNote)
 
-        // 2. Resolve actual runtime backend (dlopen OS-27 engine only inside #available(iOS 27, macOS 27, *)).
+        // 2. Resolve actual runtime backend (dlopen OS-26 engine only inside #available(iOS 26, macOS 26, *)).
         let backend = SerializationBackend.resolve(
             forceFallback: config.forceFallback,
             explicitEnginePath: config.explicitEnginePath

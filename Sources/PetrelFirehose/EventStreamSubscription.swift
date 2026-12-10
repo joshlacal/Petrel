@@ -64,7 +64,12 @@ public final class EventStreamSubscription<Message: Decodable & Sendable>: Senda
   }
 
   static func step(for data: Data, nsid: String) throws -> EventStreamStep<EventStreamEvent<Message>> {
-    switch try ATProtoWebSocketFrameDecoder.decode(data, defaultLexicon: nsid) {
+    switch try ATProtoWebSocketFrameDecoder._petrelDecodeEventStreamFrame(
+      data,
+      as: Message.self,
+      defaultLexicon: nsid,
+      includeSequence: true
+    ) {
     case let .error(error):
       return .fail(error)
     case let .unknownOperation(operation):
@@ -72,19 +77,24 @@ public final class EventStreamSubscription<Message: Decodable & Sendable>: Senda
         operation: operation, type: nil, sequence: nil, reason: .unknownOperation
       )
       return .deliver(.ignoredFrame(ignored), sequence: nil)
-    case let .message(frame):
-      do {
-        let message = try JSONCoders.decode(Message.self, from: frame.jsonData)
-        return .deliver(.message(message, sequence: frame.sequence), sequence: frame.sequence)
-      } catch {
-        let ignored = EventStreamIgnoredFrame(
-          operation: 1,
-          type: frame.messageType,
-          sequence: frame.sequence,
-          reason: .undecodablePayload(String(describing: error))
-        )
-        return .deliver(.ignoredFrame(ignored), sequence: frame.sequence)
-      }
+    case let .unknownMessageType(resolvedType, sequence):
+      let ignored = EventStreamIgnoredFrame(
+        operation: 1,
+        type: resolvedType,
+        sequence: sequence,
+        reason: .undecodablePayload("Unknown message type: \(resolvedType)")
+      )
+      return .deliver(.ignoredFrame(ignored), sequence: sequence)
+    case let .undecodablePayload(resolvedType, sequence, error):
+      let ignored = EventStreamIgnoredFrame(
+        operation: 1,
+        type: resolvedType,
+        sequence: sequence,
+        reason: .undecodablePayload(String(describing: error))
+      )
+      return .deliver(.ignoredFrame(ignored), sequence: sequence)
+    case let .message(message, _, sequence):
+      return .deliver(.message(message, sequence: sequence), sequence: sequence)
     }
   }
 }

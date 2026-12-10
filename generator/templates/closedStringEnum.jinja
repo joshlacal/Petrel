@@ -84,6 +84,24 @@ public enum {{ enum_name }}: RawRepresentable, Codable, Hashable, ATProtocolCoda
         try encoder.encodeString(rawValue)
     }
 
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    {% if inlinable_new_codable %}@inlinable
+    {% endif %}public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ enum_name }} {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    {% if inlinable_new_codable %}@inlinable
+    {% endif %}public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> {{ enum_name }} {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    {% if inlinable_new_codable %}@inlinable
+    {% endif %}public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeString(rawValue)
+    }
+
     /// Values are equal when their wire strings are, so `.unknown` holding a known
     /// value equals that value's case.
     public static func == (lhs: Self, rhs: Self) -> Bool {

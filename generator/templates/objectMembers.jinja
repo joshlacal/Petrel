@@ -158,7 +158,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
         public let {{ ctx.extra_name }}: [String: ATProtoData]
         {%- endif %}
         {%- if keeps_tag %}
-        {% if ctx.inlinable_new_codable %}@usableFromInline {% endif %}internal let wireTypeTag: String?
+        {% if ctx.inlinable_new_codable %}@usableFromInline {% endif %}internal {% if ctx.subscription_payload %}var{% else %}let{% endif %} wireTypeTag: String?
         {%- endif %}
 
         {% if ctx.inlinable_new_codable %}@inlinable
@@ -518,7 +518,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                 {%- endfor %}
                 return Self(
                     {%- for prop in properties %}
-                    {{ prop.ident }}: _nc_{{ prop.ident_bare }}{% if not loop.last or ctx.extra_fields or keeps_tag or has_boxed %},{% endif %}
+                    {{ prop.argument_label }}: _nc_{{ prop.ident_bare }}{% if not loop.last or ctx.extra_fields or keeps_tag or has_boxed %},{% endif %}
                     {%- endfor %}
                     {%- if ctx.extra_fields %}
                     {{ ctx.extra_name }}: _ncExtraFields{% if keeps_tag or has_boxed %},{% endif %}
@@ -864,7 +864,7 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                 {%- endif %}
                 return Self(
                     {%- for prop in properties %}
-                    {{ prop.ident }}: _nc_{{ prop.ident_bare }}{% if req_mask and (not prop.optional) and (not prop.required_nullable) %}.unsafelyUnwrapped{% endif %}{% if not loop.last or ctx.extra_fields or keeps_tag or has_boxed %},{% endif %}
+                    {{ prop.argument_label }}: _nc_{{ prop.ident_bare }}{% if req_mask and (not prop.optional) and (not prop.required_nullable) %}.unsafelyUnwrapped{% endif %}{% if not loop.last or ctx.extra_fields or keeps_tag or has_boxed %},{% endif %}
                     {%- endfor %}
                     {%- if ctx.extra_fields %}
                     {{ ctx.extra_name }}: _ncExtraFields{% if keeps_tag or has_boxed %},{% endif %}
@@ -978,6 +978,710 @@ if container.contains("{{ prop.name | escapeStringLiteral }}"), try !container.d
                 }
                 {%- endif %}
             }
+        }
+        {%- set cbor_fields = properties | cborSortedFields(true) %}
+        {%- set use_cbor_hot_spec = ctx.hot_dag_cbor and prop_count > 0 and prop_count <= 18 %}
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        {% if ctx.inlinable_new_codable %}@_optimize(size)
+        @inlinable
+        {% else %}@inline(never)
+        @_optimize(size)
+        {% endif %}public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag{% if not keeps_tag %} _{% endif %}: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            {%- if ctx.uses_strict_flag %}
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            {%- endif %}
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                {%- for prop in properties %}
+                {%- if prop.boxed %}
+                var _nc_{{ prop.ident_bare }}: IndirectBox<{{ prop.type }}>?
+                {%- else %}
+                var _nc_{{ prop.ident_bare }}: {{ prop.type }}?
+                {%- endif %}
+                {%- endfor %}
+                {%- if ctx.extra_fields %}
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                {%- endif %}
+                {%- if keeps_tag %}
+                var _ncWireTypeTag: String?
+                {%- endif %}
+                {%- if seen_bit_count > 64 %}
+                {%- for w in range(seen_word_count) %}
+                var _ncSeen{{ w }}: UInt64 = 0
+                {%- endfor %}
+                {%- elif seen_bit_count > 32 %}
+                var _ncSeen: UInt64 = 0
+                {%- elif seen_bit_count > 0 %}
+                var _ncSeen: UInt32 = 0
+                {%- endif %}
+                var _field: _NewCodableFields = ._petrelUnknown
+                {%- if ctx.extra_fields %}
+                var _ncUnknownKey: String?
+                {%- endif %}
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                    {%- if ctx.extra_fields %}
+                    if _field == ._petrelUnknown {
+                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                    }
+                    {%- endif %}
+                } andValue: { {% if properties or keeps_tag or ctx.extra_fields %}valueDecoder{% else %}_{% endif %} throws(CodingError.Decoding) in
+                    switch _field {
+                    {%- for prop in properties %}
+                    {%- set is_null_aware = prop.type in ['ATProtocolUnknown', 'ATProtoData'] %}
+                    {%- set s_var = seen_var(loop.index0, seen_bit_count) %}
+                    {%- set s_bit = seen_bit(loop.index0) %}
+                    {%- set escaped_wire = prop.name | escapeStringLiteral %}
+                    case .{{ prop.key }}:
+                        if ({{ s_var }} & (1 << {{ s_bit }})) != 0 { return }
+                        {{ s_var }} |= 1 << {{ s_bit }}
+                        {%- if prop.type == 'Data' %}
+                        {%- if prop.optional and not prop.required_nullable %}
+                        {%- if ctx.lenient and prop.wire_optional %}
+                        {%- if ctx.keeps_malformed %}
+                        _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.decodeOptionalData(name: "{{ escaped_wire }}", from: &valueDecoder, strict: strict, extraFields: &_ncExtraFields){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                        {%- else %}
+                        _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.decodeOptionalDataNoExtra(name: "{{ escaped_wire }}", from: &valueDecoder, strict: strict){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                        {%- endif %}
+                        {%- else %}
+                        if try valueDecoder.decodeNil() {
+                            if strict {
+                                throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Property '{{ escaped_wire }}' must not be null")
+                            }
+                            _nc_{{ prop.ident_bare }} = nil
+                        } else {
+                            _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _LexiconCBORHelpers.decodeRequiredData(name: "{{ escaped_wire }}", from: &valueDecoder){% if prop.boxed %}){% endif %}
+                        }
+                        {%- endif %}
+                        {%- else %}
+                        _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _LexiconCBORHelpers.decodeRequiredData(name: "{{ escaped_wire }}", from: &valueDecoder){% if prop.boxed %}){% endif %}
+                        {%- endif %}
+                        {%- elif prop.tri_state %}
+                        {%- if ctx.lenient and prop.wire_optional and not prop.strict_decode %}
+                        {%- if ctx.keeps_malformed %}
+                        _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.decodeOptionalTriState({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &valueDecoder, strict: strict, extraFields: &_ncExtraFields){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                        {%- else %}
+                        _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.decodeOptionalTriStateNoExtra({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &valueDecoder, strict: strict){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                        {%- endif %}
+                        {%- else %}
+                        _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try valueDecoder.decode({{ prop.type }}.self){% if prop.boxed %}){% endif %}
+                        {%- endif %}
+                        {%- elif ctx.server_input and prop.wire_optional and not prop.nullable %}
+                        if try valueDecoder.decodeNil() {
+                            throw CodingError.dataCorrupted(
+                                at: valueDecoder.codingPath,
+                                debugDescription: "Property '{{ escaped_wire }}' must not be null"
+                            )
+                        }
+                        {%- if prop.strict_decode %}
+                        _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _LexiconStrictRefCBORCoding.decodeStrictReference(
+                            {{ prop.type }}.self,
+                            from: &valueDecoder,
+                            allowedKeys: [{{ prop.strict_allowed_keys_literal }}],
+                            expectedTypeIdentifier: {{ prop.strict_type_identifier_literal }}
+                        ){% if prop.boxed %}){% endif %}
+                        {%- else %}
+                        _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try valueDecoder.decode({{ prop.type }}.self){% if prop.boxed %}){% endif %}
+                        {%- endif %}
+                        {%- elif prop.strict_decode and prop.optional %}
+                        if try valueDecoder.decodeNil() {
+                            _nc_{{ prop.ident_bare }} = nil
+                        } else {
+                            _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _LexiconStrictRefCBORCoding.decodeStrictReference(
+                                {{ prop.type }}.self,
+                                from: &valueDecoder,
+                                allowedKeys: [{{ prop.strict_allowed_keys_literal }}],
+                                expectedTypeIdentifier: {{ prop.strict_type_identifier_literal }}
+                            ){% if prop.boxed %}){% endif %}
+                        }
+                        {%- elif prop.strict_decode %}
+                        _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _LexiconStrictRefCBORCoding.decodeStrictReference(
+                            {{ prop.type }}.self,
+                            from: &valueDecoder,
+                            allowedKeys: [{{ prop.strict_allowed_keys_literal }}],
+                            expectedTypeIdentifier: {{ prop.strict_type_identifier_literal }}
+                        ){% if prop.boxed %}){% endif %}
+                        {%- elif prop.required_nullable %}
+                        _nc_{{ prop.ident_bare }} = try valueDecoder.decode({{ prop.type }}?.self){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                        {%- elif prop.wire_optional and not prop.nullable %}
+                        {%- if ctx.lenient %}
+                        {%- if ctx.keeps_malformed %}
+                        _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.{{ 'decodeOptionalNullAware' if is_null_aware else 'decodeOptionalLenient' }}({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                        {%- else %}
+                        _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.{{ 'decodeOptionalNullAwareNoExtra' if is_null_aware else 'decodeOptionalLenientNoExtra' }}({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &valueDecoder, strict: strict, rejectingNull: true){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                        {%- endif %}
+                        {%- else %}
+                        _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.decodeOptionalNonNullable({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &valueDecoder, strict: strict){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                        {%- endif %}
+                        {%- elif prop.optional %}
+                        {%- if ctx.lenient and prop.wire_optional %}
+                        {%- if ctx.keeps_malformed %}
+                        _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.{{ 'decodeOptionalNullAware' if is_null_aware else 'decodeOptionalLenient' }}({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &valueDecoder, strict: strict, rejectingNull: false, extraFields: &_ncExtraFields){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                        {%- else %}
+                        _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.{{ 'decodeOptionalNullAwareNoExtra' if is_null_aware else 'decodeOptionalLenientNoExtra' }}({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &valueDecoder, strict: strict, rejectingNull: false){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                        {%- endif %}
+                        {%- else %}
+                        _nc_{{ prop.ident_bare }} = try valueDecoder.decode({{ prop.type }}?.self){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                        {%- endif %}
+                        {%- else %}
+                        _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try valueDecoder.decode({{ prop.type }}.self){% if prop.boxed %}){% endif %}
+                        {%- endif %}
+                    {%- endfor %}
+                    case ._petrelDollarType:
+                        {%- if keeps_tag %}
+                        {%- set dt_var = seen_var(prop_count, seen_bit_count) %}
+                        {%- set dt_bit = seen_bit(prop_count) %}
+                        if !hidingTypeTag {
+                            if ({{ dt_var }} & (1 << {{ dt_bit }})) != 0 { return }
+                            {{ dt_var }} |= 1 << {{ dt_bit }}
+                            _ncWireTypeTag = _LexiconCBORHelpers.decodeWireTypeTag(from: &valueDecoder)
+                        }
+                        {%- else %}
+                        break
+                        {%- endif %}
+                    {%- if ctx.extra_fields %}
+                    case ._petrelUnknown:
+                        guard let _ncKey = _ncUnknownKey else {
+                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                        }
+                        if _ncExtraFields.index(forKey: _ncKey) == nil {
+                            _ncExtraFields[_ncKey] = try ATProtoData._decodeExtraFieldValue(from: &valueDecoder)
+                        } else {
+                            _PetrelPureDecodeScope.markImpure()
+                        }
+                    {%- else %}
+                    case ._petrelUnknown:
+                        break
+                    {%- endif %}
+                    }
+                }
+                {%- for prop in properties %}
+                {%- if prop.required_nullable %}
+                {%- set rn_var = seen_var(loop.index0, seen_bit_count) %}
+                {%- set rn_bit = seen_bit(loop.index0) %}
+                guard ({{ rn_var }} & (1 << {{ rn_bit }})) != 0 else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("{{ prop.name | escapeStringLiteral }}", at: structDecoder.codingPath)
+                }
+                {%- elif not prop.optional %}
+                guard let _nc_{{ prop.ident_bare }} else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("{{ prop.name | escapeStringLiteral }}", at: structDecoder.codingPath)
+                }
+                {%- endif %}
+                {%- endfor %}
+                return Self(
+                    {%- for prop in properties %}
+                    {{ prop.argument_label }}: _nc_{{ prop.ident_bare }}{% if not loop.last or ctx.extra_fields or keeps_tag or has_boxed %},{% endif %}
+                    {%- endfor %}
+                    {%- if ctx.extra_fields %}
+                    {{ ctx.extra_name }}: _ncExtraFields{% if keeps_tag or has_boxed %},{% endif %}
+                    {%- endif %}
+                    {%- if keeps_tag %}
+                    _wireTypeTag: _ncWireTypeTag
+                    {%- elif has_boxed %}
+                    _petrelDirectStorage: ()
+                    {%- endif %}
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        {% if not use_cbor_hot_spec %}@_optimize(size)
+        {% endif %}{% if ctx.inlinable_new_codable %}@inlinable
+        {% endif %}public static func _decodeDAGCBOR(
+            from decoder: inout CBORParserDecoder,
+            hidingTypeTag{% if not keeps_tag %} _{% endif %}: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            {%- if ctx.uses_strict_flag %}
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            {%- endif %}
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                {%- for prop in properties %}
+                {%- if prop.boxed %}
+                var _nc_{{ prop.ident_bare }}: IndirectBox<{{ prop.type }}>?
+                {%- else %}
+                var _nc_{{ prop.ident_bare }}: {{ prop.type }}?
+                {%- endif %}
+                {%- endfor %}
+                {%- if ctx.extra_fields %}
+                var _ncExtraFields: [String: ATProtoData] = [:]
+                {%- endif %}
+                {%- if keeps_tag %}
+                var _ncWireTypeTag: String?
+                {%- endif %}
+                {%- if seen_bit_count > 64 %}
+                {%- for w in range(seen_word_count) %}
+                var _ncSeen{{ w }}: UInt64 = 0
+                {%- endfor %}
+                {%- elif seen_bit_count > 32 %}
+                var _ncSeen: UInt64 = 0
+                {%- elif seen_bit_count > 0 %}
+                var _ncSeen: UInt32 = 0
+                {%- endif %}
+                {%- if use_cbor_hot_spec %}
+                if _c.hasMore {
+                    spec: do {
+                        {%- set cbor_spec_ctrl = namespace(stopped=false) %}
+                        {%- for entry in cbor_fields %}
+                        {%- if not cbor_spec_ctrl.stopped %}
+                        {%- if entry.preframed_key_literal is none %}
+                        break spec
+                        {%- set cbor_spec_ctrl.stopped = true %}
+                        {%- elif entry.kind == 'dollar_type' %}
+                        if _d._tryMatchCanonicalCBORKey({{ entry.preframed_key_literal }}, cursor: &_c) {
+                            {%- if keeps_tag %}
+                            {%- set dt_var = seen_var(prop_count, seen_bit_count) %}
+                            {%- set dt_bit = seen_bit(prop_count) %}
+                            if !hidingTypeTag {
+                                {{ dt_var }} |= 1 << {{ dt_bit }}
+                                _ncWireTypeTag = try _LexiconCBORHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
+                            } else {
+                                try _d._skipUnknownValue(&_c)
+                            }
+                            {%- else %}
+                            try _d._skipUnknownValue(&_c)
+                            {%- endif %}
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        {%- else %}
+                        {%- set prop = entry.prop %}
+                        {%- set is_null_aware = prop.type in ['ATProtocolUnknown', 'ATProtoData'] %}
+                        {%- set s_var = seen_var(entry.orig_index, seen_bit_count) %}
+                        {%- set s_bit = seen_bit(entry.orig_index) %}
+                        {%- set escaped_wire = prop.name | escapeStringLiteral %}
+                        {%- if (not prop.optional) and (not prop.required_nullable) and (not prop.strict_decode) and (not prop.boxed) and (prop.type != 'Data') and (not prop.tri_state) and (prop.type | isCBORTrySpecPrimitive) %}
+                        if try _d._trySpecField({{ entry.preframed_key_literal }}, into: &_nc_{{ prop.ident_bare }}, cursor: &_c) {
+                            {{ s_var }} |= 1 << {{ s_bit }}
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        {%- elif (not prop.optional) or prop.required_nullable %}
+                        if _d._tryMatchCanonicalCBORKey({{ entry.preframed_key_literal }}, cursor: &_c) {
+                            {{ s_var }} |= 1 << {{ s_bit }}
+                            {%- if prop.type == 'Data' %}
+                            _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _LexiconCBORHelpers.decodeRequiredDataFast(name: "{{ escaped_wire }}", from: &_d){% if prop.boxed %}){% endif %}
+                            {%- elif prop.strict_decode %}
+                            _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _LexiconStrictRefCBORCoding.decodeStrictReference(
+                                {{ prop.type }}.self,
+                                from: &_d,
+                                allowedKeys: [{{ prop.strict_allowed_keys_literal }}],
+                                expectedTypeIdentifier: {{ prop.strict_type_identifier_literal }}
+                            ){% if prop.boxed %}){% endif %}
+                            {%- elif prop.required_nullable %}
+                            _nc_{{ prop.ident_bare }} = try _d.decode({{ prop.type }}?.self){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- else %}
+                            _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _d.decode({{ prop.type }}.self){% if prop.boxed %}){% endif %}
+                            {%- endif %}
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        } else {
+                            break spec
+                        }
+                        {%- else %}
+                        if _d._tryMatchCanonicalCBORKey({{ entry.preframed_key_literal }}, cursor: &_c) {
+                            {{ s_var }} |= 1 << {{ s_bit }}
+                            {%- if prop.type == 'Data' %}
+                            {%- if ctx.lenient and prop.wire_optional %}
+                            {%- if ctx.keeps_malformed %}
+                            _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.decodeOptionalDataFast(name: "{{ escaped_wire }}", from: &_d, cursor: &_c, strict: strict, extraFields: &_ncExtraFields){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- else %}
+                            _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.decodeOptionalDataNoExtraFast(name: "{{ escaped_wire }}", from: &_d, cursor: &_c, strict: strict){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- endif %}
+                            {%- else %}
+                            if try _d.decodeNil() {
+                                if strict {
+                                    throw CodingError.dataCorrupted(at: _d.codingPath, debugDescription: "Property '{{ escaped_wire }}' must not be null")
+                                }
+                                _nc_{{ prop.ident_bare }} = nil
+                            } else {
+                                _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _LexiconCBORHelpers.decodeRequiredDataFast(name: "{{ escaped_wire }}", from: &_d){% if prop.boxed %}){% endif %}
+                            }
+                            {%- endif %}
+                            {%- elif prop.tri_state %}
+                            {%- if ctx.lenient and prop.wire_optional and not prop.strict_decode %}
+                            {%- if ctx.keeps_malformed %}
+                            _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.decodeOptionalTriStateFast({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &_d, cursor: &_c, strict: strict, extraFields: &_ncExtraFields){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- else %}
+                            _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.decodeOptionalTriStateNoExtraFast({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &_d, cursor: &_c, strict: strict){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- endif %}
+                            {%- else %}
+                            _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _d.decode({{ prop.type }}.self){% if prop.boxed %}){% endif %}
+                            {%- endif %}
+                            {%- elif ctx.server_input and prop.wire_optional and not prop.nullable %}
+                            if try _d.decodeNil() {
+                                throw CodingError.dataCorrupted(
+                                    at: _d.codingPath,
+                                    debugDescription: "Property '{{ escaped_wire }}' must not be null"
+                                )
+                            }
+                            {%- if prop.strict_decode %}
+                            _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _LexiconStrictRefCBORCoding.decodeStrictReference(
+                                {{ prop.type }}.self,
+                                from: &_d,
+                                allowedKeys: [{{ prop.strict_allowed_keys_literal }}],
+                                expectedTypeIdentifier: {{ prop.strict_type_identifier_literal }}
+                            ){% if prop.boxed %}){% endif %}
+                            {%- else %}
+                            _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _d.decode({{ prop.type }}.self){% if prop.boxed %}){% endif %}
+                            {%- endif %}
+                            {%- elif prop.strict_decode %}
+                            if try _d.decodeNil() {
+                                _nc_{{ prop.ident_bare }} = nil
+                            } else {
+                                _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _LexiconStrictRefCBORCoding.decodeStrictReference(
+                                    {{ prop.type }}.self,
+                                    from: &_d,
+                                    allowedKeys: [{{ prop.strict_allowed_keys_literal }}],
+                                    expectedTypeIdentifier: {{ prop.strict_type_identifier_literal }}
+                                ){% if prop.boxed %}){% endif %}
+                            }
+                            {%- elif prop.wire_optional and not prop.nullable %}
+                            {%- if ctx.lenient %}
+                            {%- if ctx.keeps_malformed %}
+                            _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.{{ 'decodeOptionalNullAwareFast' if is_null_aware else 'decodeOptionalLenientFast' }}({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- else %}
+                            _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.{{ 'decodeOptionalNullAwareNoExtraFast' if is_null_aware else 'decodeOptionalLenientNoExtraFast' }}({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &_d, cursor: &_c, strict: strict, rejectingNull: true){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- endif %}
+                            {%- else %}
+                            _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.decodeOptionalNonNullable({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &_d, strict: strict){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- endif %}
+                            {%- elif ctx.lenient and prop.wire_optional %}
+                            {%- if ctx.keeps_malformed %}
+                            _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.{{ 'decodeOptionalNullAwareFast' if is_null_aware else 'decodeOptionalLenientFast' }}({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &_d, cursor: &_c, strict: strict, rejectingNull: false, extraFields: &_ncExtraFields){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- else %}
+                            _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.{{ 'decodeOptionalNullAwareNoExtraFast' if is_null_aware else 'decodeOptionalLenientNoExtraFast' }}({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &_d, cursor: &_c, strict: strict, rejectingNull: false){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- endif %}
+                            {%- else %}
+                            _nc_{{ prop.ident_bare }} = try _d.decode({{ prop.type }}?.self){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- endif %}
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                            if !_c.hasMore { break spec }
+                        }
+                        {%- endif %}
+                        {%- endif %}
+                        {%- endif %}
+                        {%- endfor %}
+                    }
+                }
+                {%- endif %}
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    {%- for prop in properties %}
+                    {%- set is_null_aware = prop.type in ['ATProtocolUnknown', 'ATProtoData'] %}
+                    {%- set s_var = seen_var(loop.index0, seen_bit_count) %}
+                    {%- set s_bit = seen_bit(loop.index0) %}
+                    {%- set escaped_wire = prop.name | escapeStringLiteral %}
+                    case .{{ prop.key }}:
+                        if ({{ s_var }} & (1 << {{ s_bit }})) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            {{ s_var }} |= 1 << {{ s_bit }}
+                            {%- if prop.type == 'Data' %}
+                            {%- if prop.optional and not prop.required_nullable %}
+                            {%- if ctx.lenient and prop.wire_optional %}
+                            {%- if ctx.keeps_malformed %}
+                            _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.decodeOptionalDataFast(name: "{{ escaped_wire }}", from: &_d, cursor: &_c, strict: strict, extraFields: &_ncExtraFields){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- else %}
+                            _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.decodeOptionalDataNoExtraFast(name: "{{ escaped_wire }}", from: &_d, cursor: &_c, strict: strict){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- endif %}
+                            {%- else %}
+                            if try _d.decodeNil() {
+                                if strict {
+                                    throw CodingError.dataCorrupted(at: _d.codingPath, debugDescription: "Property '{{ escaped_wire }}' must not be null")
+                                }
+                                _nc_{{ prop.ident_bare }} = nil
+                            } else {
+                                _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _LexiconCBORHelpers.decodeRequiredDataFast(name: "{{ escaped_wire }}", from: &_d){% if prop.boxed %}){% endif %}
+                            }
+                            {%- endif %}
+                            {%- else %}
+                            _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _LexiconCBORHelpers.decodeRequiredDataFast(name: "{{ escaped_wire }}", from: &_d){% if prop.boxed %}){% endif %}
+                            {%- endif %}
+                            {%- elif prop.tri_state %}
+                            {%- if ctx.lenient and prop.wire_optional and not prop.strict_decode %}
+                            {%- if ctx.keeps_malformed %}
+                            _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.decodeOptionalTriStateFast({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &_d, cursor: &_c, strict: strict, extraFields: &_ncExtraFields){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- else %}
+                            _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.decodeOptionalTriStateNoExtraFast({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &_d, cursor: &_c, strict: strict){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- endif %}
+                            {%- else %}
+                            _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _d.decode({{ prop.type }}.self){% if prop.boxed %}){% endif %}
+                            {%- endif %}
+                            {%- elif ctx.server_input and prop.wire_optional and not prop.nullable %}
+                            if try _d.decodeNil() {
+                                throw CodingError.dataCorrupted(
+                                    at: _d.codingPath,
+                                    debugDescription: "Property '{{ escaped_wire }}' must not be null"
+                                )
+                            }
+                            {%- if prop.strict_decode %}
+                            _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _LexiconStrictRefCBORCoding.decodeStrictReference(
+                                {{ prop.type }}.self,
+                                from: &_d,
+                                allowedKeys: [{{ prop.strict_allowed_keys_literal }}],
+                                expectedTypeIdentifier: {{ prop.strict_type_identifier_literal }}
+                            ){% if prop.boxed %}){% endif %}
+                            {%- else %}
+                            _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _d.decode({{ prop.type }}.self){% if prop.boxed %}){% endif %}
+                            {%- endif %}
+                            {%- elif prop.strict_decode and prop.optional %}
+                            if try _d.decodeNil() {
+                                _nc_{{ prop.ident_bare }} = nil
+                            } else {
+                                _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _LexiconStrictRefCBORCoding.decodeStrictReference(
+                                    {{ prop.type }}.self,
+                                    from: &_d,
+                                    allowedKeys: [{{ prop.strict_allowed_keys_literal }}],
+                                    expectedTypeIdentifier: {{ prop.strict_type_identifier_literal }}
+                                ){% if prop.boxed %}){% endif %}
+                            }
+                            {%- elif prop.strict_decode %}
+                            _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _LexiconStrictRefCBORCoding.decodeStrictReference(
+                                {{ prop.type }}.self,
+                                from: &_d,
+                                allowedKeys: [{{ prop.strict_allowed_keys_literal }}],
+                                expectedTypeIdentifier: {{ prop.strict_type_identifier_literal }}
+                            ){% if prop.boxed %}){% endif %}
+                            {%- elif prop.required_nullable %}
+                            _nc_{{ prop.ident_bare }} = try _d.decode({{ prop.type }}?.self){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- elif prop.wire_optional and not prop.nullable %}
+                            {%- if ctx.lenient %}
+                            {%- if ctx.keeps_malformed %}
+                            _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.{{ 'decodeOptionalNullAwareFast' if is_null_aware else 'decodeOptionalLenientFast' }}({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- else %}
+                            _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.{{ 'decodeOptionalNullAwareNoExtraFast' if is_null_aware else 'decodeOptionalLenientNoExtraFast' }}({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &_d, cursor: &_c, strict: strict, rejectingNull: true){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- endif %}
+                            {%- else %}
+                            _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.decodeOptionalNonNullable({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &_d, strict: strict){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- endif %}
+                            {%- elif prop.optional %}
+                            {%- if ctx.lenient and prop.wire_optional %}
+                            {%- if ctx.keeps_malformed %}
+                            _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.{{ 'decodeOptionalNullAwareFast' if is_null_aware else 'decodeOptionalLenientFast' }}({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &_d, cursor: &_c, strict: strict, rejectingNull: false, extraFields: &_ncExtraFields){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- else %}
+                            _nc_{{ prop.ident_bare }} = try _LexiconCBORHelpers.{{ 'decodeOptionalNullAwareNoExtraFast' if is_null_aware else 'decodeOptionalLenientNoExtraFast' }}({{ prop.type }}.self, name: "{{ escaped_wire }}", from: &_d, cursor: &_c, strict: strict, rejectingNull: false){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- endif %}
+                            {%- else %}
+                            _nc_{{ prop.ident_bare }} = try _d.decode({{ prop.type }}?.self){% if prop.boxed %}.map(IndirectBox.init){% endif %}
+                            {%- endif %}
+                            {%- elif (not prop.boxed) and (prop.type | isCBORTrySpecPrimitive) %}
+                            try _d._decodeField(into: &_nc_{{ prop.ident_bare }})
+                            {%- else %}
+                            _nc_{{ prop.ident_bare }} = {% if prop.boxed %}IndirectBox({% endif %}try _d.decode({{ prop.type }}.self){% if prop.boxed %}){% endif %}
+                            {%- endif %}
+                        }
+                    {%- endfor %}
+                    case ._petrelDollarType:
+                        {%- if keeps_tag %}
+                        {%- set dt_var = seen_var(prop_count, seen_bit_count) %}
+                        {%- set dt_bit = seen_bit(prop_count) %}
+                        if !hidingTypeTag && ({{ dt_var }} & (1 << {{ dt_bit }})) == 0 {
+                            {{ dt_var }} |= 1 << {{ dt_bit }}
+                            _ncWireTypeTag = try _LexiconCBORHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
+                        } else {
+                            try _d._skipUnknownValue(&_c)
+                        }
+                        {%- else %}
+                        try _d._skipUnknownValue(&_c)
+                        {%- endif %}
+                    {%- if ctx.extra_fields %}
+                    case ._petrelUnknown:
+                        try _LexiconCBORHelpers.decodeUnknownExtraFieldFast(from: &_d, cursor: &_c, extraFields: &_ncExtraFields)
+                    {%- else %}
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    {%- endif %}
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                {%- if req_mask %}
+                if _slowPath((_ncSeen & {{ req_mask.mask_hex }}) != {{ req_mask.mask_hex }}) {
+                    try _LexiconCBORHelpers.throwMissingRequiredField(
+                        missingBit: ({{ req_mask.mask_hex }} & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "{{ req_mask.nul_table }}",
+                        at: _d.codingPath
+                    )
+                }
+                {%- else %}
+                {%- for prop in properties %}
+                {%- if prop.required_nullable %}
+                {%- set rn_var = seen_var(loop.index0, seen_bit_count) %}
+                {%- set rn_bit = seen_bit(loop.index0) %}
+                guard ({{ rn_var }} & (1 << {{ rn_bit }})) != 0 else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("{{ prop.name | escapeStringLiteral }}", at: _d.codingPath)
+                }
+                {%- elif not prop.optional %}
+                guard let _nc_{{ prop.ident_bare }} else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("{{ prop.name | escapeStringLiteral }}", at: _d.codingPath)
+                }
+                {%- endif %}
+                {%- endfor %}
+                {%- endif %}
+                return Self(
+                    {%- for prop in properties %}
+                    {{ prop.argument_label }}: _nc_{{ prop.ident_bare }}{% if req_mask and (not prop.optional) and (not prop.required_nullable) %}.unsafelyUnwrapped{% endif %}{% if not loop.last or ctx.extra_fields or keeps_tag or has_boxed %},{% endif %}
+                    {%- endfor %}
+                    {%- if ctx.extra_fields %}
+                    {{ ctx.extra_name }}: _ncExtraFields{% if keeps_tag or has_boxed %},{% endif %}
+                    {%- endif %}
+                    {%- if keeps_tag %}
+                    _wireTypeTag: _ncWireTypeTag
+                    {%- elif has_boxed %}
+                    _petrelDirectStorage: ()
+                    {%- endif %}
+                )
+            }
+        }
+        {%- if ctx.extra_fields %}
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        {% if ctx.inlinable_new_codable %}@usableFromInline
+        {% endif %}@inline(never)
+        @_optimize(size)
+        internal func _encodeDAGCBORWithExtraFields(
+            to encoder: inout CBORDirectEncoder,
+            withTypeTag {% if ctx.encodes_type %}_{% else %}typeTag{% endif %}: String?
+        ) throws(CodingError.Encoding) {
+            try encoder.encodeStructFields(count: nil) { d throws(CodingError.Encoding) in
+                {%- for entry in cbor_fields %}
+                {%- if entry.kind == 'dollar_type' %}
+                {%- if ctx.encodes_type %}
+                try d.encode(field: _NewCodableFields._petrelDollarType, value: Self.typeIdentifier)
+                {%- elif keeps_tag %}
+                if let tag = typeTag ?? wireTypeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                }
+                {%- else %}
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
+                {%- endif %}
+                {%- else %}
+                {%- set prop = entry.prop %}
+                {%- if prop.type == 'Data' %}
+                {%- if prop.optional and not prop.required_nullable %}
+                if let value = {{ read(prop) }} {
+                    try d.encode(field: _NewCodableFields.{{ prop.key }}) { valEncoder throws(CodingError.Encoding) in
+                        try _LexiconCBORHelpers.encodeData(value, to: &valEncoder)
+                    }
+                }
+                {%- else %}
+                try d.encode(field: _NewCodableFields.{{ prop.key }}) { valEncoder throws(CodingError.Encoding) in
+                    try _LexiconCBORHelpers.encodeData({{ read(prop) }}, to: &valEncoder)
+                }
+                {%- endif %}
+                {%- elif prop.required_nullable %}
+                try d.encode(field: _NewCodableFields.{{ prop.key }}, value: {{ read(prop) }})
+                {%- elif prop.optional %}
+                if let value = {{ read(prop) }} {
+                    try d.encode(field: _NewCodableFields.{{ prop.key }}, value: value)
+                }
+                {%- else %}
+                try d.encode(field: _NewCodableFields.{{ prop.key }}, value: {{ read(prop) }})
+                {%- endif %}
+                {%- endif %}
+                {%- endfor %}
+                for (key, value) in {{ ctx.extra_name }} {
+                    {%- if ctx.keeps_malformed %}
+                    if hasValue(forField: key) { continue }
+                    {%- endif %}
+                    try d.encode(key: key, value: value)
+                }
+            }
+        }
+        {%- endif %}
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        {% if not ctx.hot_dag_cbor %}@_optimize(size)
+        {% endif %}{% if ctx.inlinable_new_codable %}@inlinable
+        {% endif %}public func _encodeDAGCBOR(
+            to encoder: inout CBORDirectEncoder,
+            withTypeTag {% if ctx.encodes_type %}_{% else %}typeTag{% endif %}: String?
+        ) throws(CodingError.Encoding) {
+            {%- if ctx.extra_fields %}
+            if _slowPath(!{{ ctx.extra_name }}.isEmpty) {
+                try _encodeDAGCBORWithExtraFields(to: &encoder, withTypeTag: {{ 'nil' if ctx.encodes_type else 'typeTag' }})
+                return
+            }
+            {%- endif %}
+            {%- set cbor_req_ns = namespace(count=1 if ctx.encodes_type else 0, mut=(keeps_tag or (not ctx.encodes_type))) %}
+            {%- for prop in properties %}
+            {%- if (not prop.optional) or prop.required_nullable %}
+            {%- set cbor_req_ns.count = cbor_req_ns.count + 1 %}
+            {%- else %}
+            {%- set cbor_req_ns.mut = true %}
+            {%- endif %}
+            {%- endfor %}
+            {%- if keeps_tag %}
+            let _cborTag = typeTag ?? wireTypeTag
+            {%- endif %}
+            {%- if cbor_req_ns.mut %}
+            var _mapCount = {{ cbor_req_ns.count }}
+            {%- if keeps_tag %}
+            _mapCount &+= (_cborTag != nil ? 1 : 0)
+            {%- elif not ctx.encodes_type %}
+            _mapCount &+= (typeTag != nil ? 1 : 0)
+            {%- endif %}
+            {%- for prop in properties %}
+            {%- if prop.optional and not prop.required_nullable %}
+            _mapCount &+= ({{ read(prop) }} != nil ? 1 : 0)
+            {%- endif %}
+            {%- endfor %}
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: {{ properties | estimateCBORCompactCapacity(ctx.encodes_type, keeps_tag) }})
+            {%- else %}
+            try encoder._beginCanonicalMap(count: {{ cbor_req_ns.count }}, estimatedCapacity: {{ properties | estimateCBORCompactCapacity(ctx.encodes_type, keeps_tag) }})
+            {%- endif %}
+            {%- for entry in cbor_fields %}
+            {%- if entry.kind == 'dollar_type' %}
+            {%- if ctx.encodes_type %}
+            {%- if ctx.cbor_type_kv_literal is not none %}
+            encoder._appendPreformattedCBOR({{ ctx.cbor_type_kv_literal }})
+            {%- else %}
+            {% if entry.preframed_key_literal %}encoder._appendPreformattedCBOR({{ entry.preframed_key_literal }}){% else %}try encoder.encodeString("$type"){% endif %}
+            try encoder.encodeString(Self.typeIdentifier)
+            {%- endif %}
+            {%- elif keeps_tag %}
+            if let _cborTag {
+                {% if entry.preframed_key_literal %}encoder._appendPreformattedCBOR({{ entry.preframed_key_literal }}){% else %}try encoder.encodeString("$type"){% endif %}
+                try encoder.encodeString(_cborTag)
+            }
+            {%- else %}
+            if let typeTag {
+                {% if entry.preframed_key_literal %}encoder._appendPreformattedCBOR({{ entry.preframed_key_literal }}){% else %}try encoder.encodeString("$type"){% endif %}
+                try encoder.encodeString(typeTag)
+            }
+            {%- endif %}
+            {%- else %}
+            {%- set prop = entry.prop %}
+            {%- if prop.type == 'Data' %}
+            {%- if prop.optional and not prop.required_nullable %}
+            if let value = {{ read(prop) }} {
+                {% if entry.preframed_key_literal %}encoder._appendPreformattedCBOR({{ entry.preframed_key_literal }}){% else %}try encoder.encodeString("{{ prop.name | escapeStringLiteral }}"){% endif %}
+                try _LexiconCBORHelpers.encodeData(value, to: &encoder)
+            }
+            {%- else %}
+            {% if entry.preframed_key_literal %}encoder._appendPreformattedCBOR({{ entry.preframed_key_literal }}){% else %}try encoder.encodeString("{{ prop.name | escapeStringLiteral }}"){% endif %}
+            try _LexiconCBORHelpers.encodeData({{ read(prop) }}, to: &encoder)
+            {%- endif %}
+            {%- elif prop.required_nullable %}
+            {% if entry.preframed_key_literal %}encoder._appendPreformattedCBOR({{ entry.preframed_key_literal }}){% else %}try encoder.encodeString("{{ prop.name | escapeStringLiteral }}"){% endif %}
+            try encoder.encode({{ read(prop) }})
+            {%- elif prop.optional %}
+            if let value = {{ read(prop) }} {
+                {% if entry.preframed_key_literal %}encoder._appendPreformattedCBOR({{ entry.preframed_key_literal }}){% else %}try encoder.encodeString("{{ prop.name | escapeStringLiteral }}"){% endif %}
+                try encoder.encode(value)
+            }
+            {%- else %}
+            {% if entry.preframed_key_literal %}encoder._appendPreformattedCBOR({{ entry.preframed_key_literal }}){% else %}try encoder.encodeString("{{ prop.name | escapeStringLiteral }}"){% endif %}
+            try encoder.encode({{ read(prop) }})
+            {%- endif %}
+            {%- endif %}
+            {%- endfor %}
+            encoder._endCanonicalMap()
         }
         {%- if ctx.value_semantics %}
 

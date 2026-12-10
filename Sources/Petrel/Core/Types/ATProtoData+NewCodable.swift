@@ -1,5 +1,5 @@
 import Foundation
-import NewCodable
+import SIMDSerialization
 import PetrelCore
 
 extension ATProtoData: _PetrelFastJSONCodable {
@@ -324,6 +324,7 @@ extension ATProtoData: PetrelJSONCodable {
     /// and inserts (O(n) total) with zero per-container heap-box allocations.
     private struct _IterativeFrame {
         var isObject: Bool
+        var remaining: Int = 0
         var array: [ATProtoData]
         var dict: [String: ATProtoData]
         var pendingKey: String?
@@ -336,6 +337,16 @@ extension ATProtoData: PetrelJSONCodable {
         @inline(__always)
         static func makeObject(pendingKey: String) -> _IterativeFrame {
             _IterativeFrame(isObject: true, array: [], dict: [:], pendingKey: pendingKey)
+        }
+
+        @inline(__always)
+        static func makeCBORArray(remaining: Int) -> _IterativeFrame {
+            _IterativeFrame(isObject: false, remaining: remaining, array: [], dict: [:], pendingKey: nil)
+        }
+
+        @inline(__always)
+        static func makeCBORMap(remaining: Int) -> _IterativeFrame {
+            _IterativeFrame(isObject: true, remaining: remaining, array: [], dict: [:], pendingKey: nil)
         }
     }
 
@@ -1065,6 +1076,493 @@ extension ATProtoData: PetrelJSONCodable {
         case let .object(dict):
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 for (k, v) in dict {
+                    try d.encode(key: k, value: v)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - DAG-CBOR Support & Conformances (ATProtoData)
+
+extension ATProtoData: _PetrelFastDAGCBORCodable {
+    @inlinable
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ATProtoData: PetrelCBORCodable {
+    /// Parses one complete validated CBOR item from `raw` iteratively (`O(1)` call stack)
+    /// into `ATProtoData`, preserving 1-key `$link`/`$bytes` map coercion and
+    /// `maxDecodingDepth` checks.
+    private static func _parseRawCBORIteratively(
+        _ raw: Span<UInt8>,
+        initialDepth: Int,
+        stringifyUnsignedAboveIntMax: Bool,
+        maxObservedDepth: inout Int
+    ) -> Result<ATProtoData, _IterativeDecodeFailure> {
+        let count = raw.count
+        var offset = 0
+        var stack: [_IterativeFrame] = []
+        var localMaxDepth = initialDepth
+
+        @inline(__always)
+        func fail(
+            _ message: String,
+            trailing: CodingPath.Component? = nil,
+            nestingDepthExceeded: Bool = false
+        ) -> Result<ATProtoData, _IterativeDecodeFailure> {
+            maxObservedDepth = localMaxDepth
+            return .failure(_IterativeDecodeFailure(
+                debugDescription: message,
+                relativePath: ATProtoData._relativeCodingPath(for: stack, trailing: trailing),
+                nestingDepthExceeded: nestingDepthExceeded
+            ))
+        }
+
+        @inline(__always)
+        func readArg() -> UInt64? {
+            guard offset < count else { return nil }
+            let info = raw[offset] & 0x1F
+            offset &+= 1
+            switch info {
+            case 0 ..< 24:
+                return UInt64(info)
+            case 24:
+                guard offset < count else { return nil }
+                let v = UInt64(raw[offset])
+                offset &+= 1
+                return v
+            case 25:
+                guard count &- offset >= 2 else { return nil }
+                let v = (UInt64(raw[offset]) << 8) | UInt64(raw[offset &+ 1])
+                offset &+= 2
+                return v
+            case 26:
+                guard count &- offset >= 4 else { return nil }
+                let v = (UInt64(raw[offset]) << 24)
+                    | (UInt64(raw[offset &+ 1]) << 16)
+                    | (UInt64(raw[offset &+ 2]) << 8)
+                    | UInt64(raw[offset &+ 3])
+                offset &+= 4
+                return v
+            case 27:
+                guard count &- offset >= 8 else { return nil }
+                var v: UInt64 = 0
+                for i in 0 ..< 8 {
+                    v = (v << 8) | UInt64(raw[offset &+ i])
+                }
+                offset &+= 8
+                return v
+            default:
+                return nil
+            }
+        }
+
+        @inline(__always)
+        func readTextString() -> String? {
+            guard offset < count, (raw[offset] >> 5) == 3, let lenArg = readArg(),
+                  lenArg <= UInt64(Int.max)
+            else { return nil }
+            let len = Int(lenArg)
+            guard count &- offset >= len else { return nil }
+            let start = offset
+            offset &+= len
+            return raw.withUnsafeBufferPointer { buf in
+                let sub = UnsafeBufferPointer(start: buf.baseAddress!.advanced(by: start), count: len)
+                return String(decoding: sub, as: UTF8.self)
+            }
+        }
+
+        var rootResult: ATProtoData?
+
+        valueLoop: while true {
+            if let top = stack.last, top.isObject, top.pendingKey == nil {
+                guard let key = readTextString() else {
+                    return fail("CBOR map key must be a text string")
+                }
+                stack[stack.count &- 1].pendingKey = key
+            }
+
+            guard offset < count else {
+                return fail("Unexpected end of CBOR input")
+            }
+
+            let major = raw[offset] >> 5
+            var finishedValue: ATProtoData?
+
+            switch major {
+            case 0:
+                guard let uint = readArg() else {
+                    return fail("Invalid CBOR unsigned integer")
+                }
+                if uint <= UInt64(Int.max) {
+                    finishedValue = .integer(Int(uint))
+                } else if stringifyUnsignedAboveIntMax {
+                    finishedValue = .string(String(uint))
+                } else {
+                    return fail("Unsigned integer \(uint) exceeds the signed 64-bit integer range")
+                }
+
+            case 1:
+                guard let arg = readArg() else {
+                    return fail("Invalid CBOR negative integer")
+                }
+                guard arg <= UInt64(Int64.max) else {
+                    return fail("CBOR negative integer argument exceeds the Int64 decoding boundary")
+                }
+                finishedValue = .integer(Int(-Int64(arg) - 1))
+
+            case 2:
+                guard let lenArg = readArg(), lenArg <= UInt64(Int.max) else {
+                    return fail("Invalid CBOR byte string length")
+                }
+                let len = Int(lenArg)
+                guard count &- offset >= len else {
+                    return fail("CBOR byte string exceeds remaining input")
+                }
+                let start = offset
+                offset &+= len
+                let data = raw.withUnsafeBufferPointer { buf in
+                    Data(bytes: buf.baseAddress!.advanced(by: start), count: len)
+                }
+                finishedValue = .bytes(Bytes(data: data))
+
+            case 3:
+                guard let s = readTextString() else {
+                    return fail("Invalid CBOR text string")
+                }
+                finishedValue = .string(s)
+
+            case 4:
+                guard let countArg = readArg(), countArg <= UInt64(Int.max) else {
+                    return fail("Invalid CBOR array count")
+                }
+                let elemCount = Int(countArg)
+                let nextDepth = initialDepth &+ stack.count &+ 1
+                if nextDepth > localMaxDepth { localMaxDepth = nextDepth }
+                if nextDepth > ATProtoData.maxDecodingDepth {
+                    return fail(
+                        "CBOR nesting depth exceeded \(ATProtoData.maxDecodingDepth)",
+                        nestingDepthExceeded: true
+                    )
+                }
+                if elemCount == 0 {
+                    finishedValue = .array([])
+                } else {
+                    var frame = _IterativeFrame.makeCBORArray(remaining: elemCount)
+                    frame.array.reserveCapacity(min(elemCount, 4096))
+                    stack.append(frame)
+                    continue valueLoop
+                }
+
+            case 5:
+                guard let countArg = readArg(), countArg <= UInt64(Int.max) else {
+                    return fail("Invalid CBOR map count")
+                }
+                let pairCount = Int(countArg)
+                let nextDepth = initialDepth &+ stack.count &+ 1
+                if nextDepth > localMaxDepth { localMaxDepth = nextDepth }
+                if nextDepth > ATProtoData.maxDecodingDepth {
+                    return fail(
+                        "CBOR nesting depth exceeded \(ATProtoData.maxDecodingDepth)",
+                        nestingDepthExceeded: true
+                    )
+                }
+                if pairCount == 0 {
+                    finishedValue = .object([:])
+                } else {
+                    var frame = _IterativeFrame.makeCBORMap(remaining: pairCount)
+                    frame.dict.reserveCapacity(min(pairCount, 4096))
+                    stack.append(frame)
+                    continue valueLoop
+                }
+
+            case 6:
+                guard let tag = readArg() else {
+                    return fail("Invalid CBOR tag")
+                }
+                guard tag == 42 else {
+                    return fail("Unsupported CBOR tag: \(tag)")
+                }
+                guard offset < count, (raw[offset] >> 5) == 2,
+                      let lenArg = readArg(), lenArg <= UInt64(Int.max)
+                else {
+                    return fail("Tag 42 payload must be bytes starting with 0x00")
+                }
+                let len = Int(lenArg)
+                guard count &- offset >= len, len > 1, raw[offset] == 0x00 else {
+                    return fail("Tag 42 payload must be bytes starting with 0x00")
+                }
+                let start = offset
+                offset &+= len
+                do {
+                    let cid: CID = try raw.withUnsafeBufferPointer { buf in
+                        let ptr = buf.baseAddress!.advanced(by: start &+ 1)
+                        let span = RawSpan(_unsafeBytes: UnsafeRawBufferPointer(start: ptr, count: len &- 1))
+                        return try CID(bytes: span)
+                    }
+                    try ATProtoLink.validate(cid)
+                    finishedValue = .link(ATProtoLink(cid: cid))
+                } catch {
+                    return fail("Invalid CID in Tag 42: \(error)")
+                }
+
+            case 7:
+                let info = raw[offset] & 0x1F
+                offset &+= 1
+                switch info {
+                case 20: finishedValue = .bool(false)
+                case 21: finishedValue = .bool(true)
+                case 22: finishedValue = .null
+                default: return fail("Floating-point or unsupported simple CBOR value is not allowed in DAG-CBOR")
+                }
+
+            default:
+                return fail("Unsupported CBOR major type \(major)")
+            }
+
+            while let current = finishedValue {
+                guard !stack.isEmpty else {
+                    rootResult = current
+                    break valueLoop
+                }
+                let topIdx = stack.count &- 1
+                if stack[topIdx].isObject {
+                    let key = stack[topIdx].pendingKey ?? ""
+                    stack[topIdx].pendingKey = nil
+                    ATProtoData._insertFirstWins(current, forKey: key, into: &stack[topIdx].dict)
+                } else {
+                    stack[topIdx].array.append(current)
+                }
+                stack[topIdx].remaining &-= 1
+                if stack[topIdx].remaining > 0 {
+                    finishedValue = nil
+                    break
+                }
+                let closed = stack.removeLast()
+                if closed.isObject {
+                    if closed.dict.count == 1 {
+                        if let linkVal = closed.dict["$link"] {
+                            guard case let .string(cidString) = linkVal,
+                                  let cid = try? CID.parse(cidString)
+                            else {
+                                return fail("Invalid $link value; expected valid CID string")
+                            }
+                            finishedValue = .link(ATProtoLink(cid: cid))
+                            continue
+                        }
+                        if let bytesVal = closed.dict["$bytes"] {
+                            guard case let .string(base64String) = bytesVal,
+                                  let data = Bytes.decodeRFC4648Base64(base64String)
+                            else {
+                                return fail("Invalid base64 in exact $bytes object")
+                            }
+                            finishedValue = .bytes(Bytes(data: data))
+                            continue
+                        }
+                    }
+                    finishedValue = .object(closed.dict)
+                } else {
+                    finishedValue = .array(closed.array)
+                }
+            }
+        }
+
+        maxObservedDepth = localMaxDepth
+        guard let rootResult else {
+            return fail("Empty CBOR value")
+        }
+        guard offset == count else {
+            return fail("Unexpected trailing bytes in CBOR value")
+        }
+        return .success(rootResult)
+    }
+
+    @inline(never)
+    @usableFromInline
+    static func _decodeCBORIteratively<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D,
+        initialDepth: Int,
+        stringifyUnsignedAboveIntMax: Bool = false
+    ) throws(CodingError.Decoding) -> ATProtoData {
+        var maxObserved = initialDepth
+        let result: Result<ATProtoData, _IterativeDecodeFailure> = try decoder.withRawCBORBytes { span throws(CodingError.Decoding) in
+            ATProtoData._parseRawCBORIteratively(
+                span,
+                initialDepth: initialDepth,
+                stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax,
+                maxObservedDepth: &maxObserved
+            )
+        }
+        switch result {
+        case let .success(value):
+            return value
+        case let .failure(failure):
+            try ATProtoData._throwIterativeFailure(failure, parentPath: decoder.codingPath)
+        }
+    }
+
+    @inline(never)
+    @usableFromInline
+    static func _decodeCBORSlotIteratively<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D,
+        stringifyUnsignedAboveIntMax: Bool = false
+    ) throws(CodingError.Decoding) -> (data: ATProtoData, degraded: Bool) {
+        let parsed = try decoder.withRawCBORBytes { span throws(CodingError.Decoding) in
+            Self._parsePrevalidatedCBORSlot(span, stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax)
+        }
+        switch parsed {
+        case let .success(slot):
+            return slot
+        case let .failure(failure):
+            try Self._throwIterativeFailure(failure, parentPath: decoder.codingPath)
+        }
+    }
+
+    /// The caller has validated the complete record against its CAR preflight limits.
+    static func _decodePrevalidatedCBORRecord(
+        _ data: Data,
+        stringifyUnsignedAboveIntMax: Bool
+    ) throws(CodingError.Decoding) -> ATProtoData {
+        let parsed = Self._parsePrevalidatedCBORSlot(
+            Span<UInt8>(_bytes: data.bytes),
+            stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax
+        )
+        switch parsed {
+        case let .success(slot):
+            return slot.data
+        case let .failure(failure):
+            try Self._throwIterativeFailure(failure, parentPath: CodingPath([]))
+        }
+    }
+
+    private static func _parsePrevalidatedCBORSlot(
+        _ span: Span<UInt8>,
+        stringifyUnsignedAboveIntMax: Bool
+    ) -> Result<(data: ATProtoData, degraded: Bool), _IterativeDecodeFailure> {
+        var maxObserved = 0
+        let parsed = Self._parseRawCBORIteratively(
+            span,
+            initialDepth: 0,
+            stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax,
+            maxObservedDepth: &maxObserved
+        )
+        switch parsed {
+        case let .success(value):
+            return .success((value, false))
+        case let .failure(failure):
+            guard failure.nestingDepthExceeded, !_PetrelNewCodableStrictScope.isStrict else {
+                return .failure(failure)
+            }
+            let originalType = try? NewCBORDecoder(options: .dagCBOR).withDecoder(from: span.bytes) { d throws(CodingError.Decoding) -> String? in
+                try d.decodeStruct { s throws(CodingError.Decoding) in
+                    try s.peekField(key: "$type") { val throws(CodingError.Decoding) in
+                        try val.decode(String.self)
+                    }
+                }
+            }
+            let placeholder = ATProtocolDecodingFailure._nestingDepthPlaceholder(originalTypeIdentifier: originalType)
+            return .success((placeholder, true))
+        }
+    }
+
+    @inline(never)
+    public static func _decodeExtraFieldValue<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D,
+        codingPathDepth: Int? = nil
+    ) throws(CodingError.Decoding) -> ATProtoData {
+        let inPureScope = _PetrelPureDecodeScope.current != nil
+        let initialDepth = inPureScope ? 1 : 0
+        var maxObservedDepth = initialDepth
+        let result: Result<ATProtoData, _IterativeDecodeFailure> = try decoder.withRawCBORBytes { span throws(CodingError.Decoding) in
+            ATProtoData._parseRawCBORIteratively(
+                span,
+                initialDepth: initialDepth,
+                stringifyUnsignedAboveIntMax: false,
+                maxObservedDepth: &maxObservedDepth
+            )
+        }
+        switch result {
+        case let .success(value):
+            if inPureScope {
+                let extraDepth = maxObservedDepth &- initialDepth
+                let pathDepth = max(1, codingPathDepth ?? decoder.codingPath.components.count)
+                if _slowPath(extraDepth &+ pathDepth >= ATProtoData.maxDecodingDepth) {
+                    _PetrelPureDecodeScope.markImpure()
+                }
+            }
+            return value
+        case let .failure(failure):
+            try ATProtoData._throwIterativeFailure(failure, parentPath: decoder.codingPath)
+        }
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> ATProtoData {
+        _PetrelPureDecodeScope.markImpure()
+        return try ATProtoData._decodeCBORIteratively(from: &decoder, initialDepth: 0)
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> ATProtoData {
+        _PetrelPureDecodeScope.markImpure()
+        return try ATProtoData._decodeCBORIteratively(from: &decoder, initialDepth: 0)
+    }
+
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        switch self {
+        case .null:
+            try encoder.encodeNil()
+        case let .bool(v):
+            try encoder.encode(v)
+        case let .integer(v):
+            try encoder.encode(v)
+        case .float:
+            throw CodingError.invalidEncodedValue(
+                valueDescription: "Float",
+                at: encoder.codingPath,
+                debugDescription: "Floating-point values are not allowed in DAG-CBOR"
+            )
+        case let .string(v):
+            try encoder.encodeString(v)
+        case let .bytes(v):
+            try v.encode(to: &encoder)
+        case let .link(v):
+            try v.encode(to: &encoder)
+        case let .array(arr):
+            try encoder.encodeArray(elementCount: arr.count) { a throws(CodingError.Encoding) in
+                for item in arr {
+                    try a.encode(item)
+                }
+            }
+        case let .object(dict):
+            var pairs = Array(dict)
+            pairs.sort { DAGCBOR.canonicalKeyPrecedes($0.key, $1.key) }
+            try encoder.encodeDictionary(elementCount: pairs.count) { d throws(CodingError.Encoding) in
+                for (k, v) in pairs {
                     try d.encode(key: k, value: v)
                 }
             }
