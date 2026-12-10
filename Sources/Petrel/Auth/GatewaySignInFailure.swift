@@ -64,6 +64,9 @@ public enum GatewaySignInFailure: Sendable, Hashable {
     /// The failure `error` describes, or `nil` when `error` has no gateway sign-in reading
     /// (a cancellation, a storage failure after the gateway accepted the sign-in, or an error
     /// from another part of the SDK).
+    ///
+    /// A request to the gateway that was cancelled while in flight is a cancellation too, in
+    /// every form the transport reports it, so it also gives `nil`.
     public init?(_ error: any Error) {
         if let gatewayError = error as? ConfidentialGatewayStrategy.GatewayError {
             guard let failure = Self.failure(for: gatewayError) else { return nil }
@@ -104,10 +107,13 @@ public enum GatewaySignInFailure: Sendable, Hashable {
         }
     }
 
-    private static func transportFailure(for underlying: any Error) -> Self {
+    private static func transportFailure(for underlying: any Error) -> Self? {
         // The session lookup wraps an error the request already wrapped, so peel every layer.
         if case let ConfidentialGatewayStrategy.GatewayError.networkError(inner) = underlying {
             return transportFailure(for: inner)
+        }
+        if underlying is CancellationError {
+            return nil
         }
         if let networkError = underlying as? NetworkError {
             switch networkError {
@@ -116,12 +122,15 @@ public enum GatewaySignInFailure: Sendable, Hashable {
             default: return .transport(urlErrorCode: nil)
             }
         }
+        // Cancelling the task that runs the sign-in makes the request fail with the transport's
+        // own "cancelled" code, which the request then wraps like any other error.
+        let cancelled = URLError.Code.cancelled.rawValue
         if let urlError = underlying as? URLError {
-            return .transport(urlErrorCode: urlError.code.rawValue)
+            return urlError.code.rawValue == cancelled ? nil : .transport(urlErrorCode: urlError.code.rawValue)
         }
         let nsError = underlying as NSError
         if nsError.domain == NSURLErrorDomain {
-            return .transport(urlErrorCode: nsError.code)
+            return nsError.code == cancelled ? nil : .transport(urlErrorCode: nsError.code)
         }
         return .transport(urlErrorCode: nil)
     }

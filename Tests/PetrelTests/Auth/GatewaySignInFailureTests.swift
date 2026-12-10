@@ -123,6 +123,19 @@
             #expect(GatewaySignInFailure(GatewayError.invalidSession) == .sessionUnusable)
         }
 
+        @Test("A gateway request cancelled in flight is a cancellation, not a transport failure")
+        func wrappedCancellationIsNotClassified() {
+            #expect(GatewaySignInFailure(GatewayError.networkError(URLError(.cancelled))) == nil)
+            // The session lookup wraps the error its request already wrapped.
+            #expect(GatewaySignInFailure(GatewayError.networkError(GatewayError.networkError(URLError(.cancelled)))) == nil)
+            let bridged = NSError(domain: NSURLErrorDomain, code: URLError.Code.cancelled.rawValue)
+            #expect(GatewaySignInFailure(GatewayError.networkError(bridged)) == nil)
+            #expect(GatewaySignInFailure(GatewayError.networkError(CancellationError())) == nil)
+            // Any other code from the same domain is still a transport failure.
+            let timedOut = NSError(domain: NSURLErrorDomain, code: URLError.Code.timedOut.rawValue)
+            #expect(GatewaySignInFailure(GatewayError.networkError(timedOut)) == .transport(urlErrorCode: URLError.Code.timedOut.rawValue))
+        }
+
         @Test("Errors with no sign-in reading are not given one")
         func unrelatedErrorsAreNotClassified() {
             #expect(GatewaySignInFailure(CancellationError()) == nil)
