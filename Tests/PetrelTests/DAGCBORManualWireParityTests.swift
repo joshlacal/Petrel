@@ -1,5 +1,6 @@
 import Foundation
 @testable import Petrel
+import SIMDSerialization
 import Testing
 
 @Suite("Manual DAG-CBOR wire compatibility")
@@ -39,5 +40,31 @@ struct DAGCBORManualWireParityTests {
         #expect(array.first as? ATProtoLink == link)
         #expect(array.last as? Data == bytes)
         #expect(try PetrelDAGCBOR.encodeNewCodable(decoded) == encoded)
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @Test("Lazy binary capture checks canonical bytes even inside a generic RFC 8949 decoder")
+    func lazyNestedCaptureChecksWireProfile() throws {
+        // An indefinite-length array is valid RFC 8949, but not canonical DAG-CBOR.
+        let noncanonical = Data([0x81, 0x9F, 0x01, 0xFF])
+        let canonical = Data([0x81, 0x81, 0x01])
+        try ATProtoDecoding.withUnknownDecodingMode(.lazy) {
+            #expect(throws: (any Error).self) {
+                _ = try PetrelDAGCBOR.decodeNewCodable([ATProtocolUnknown].self, from: noncanonical, options: .rfc8949)
+            }
+            let values = try PetrelDAGCBOR.decodeNewCodable([ATProtocolUnknown].self, from: canonical, options: .rfc8949)
+            #expect(try PetrelDAGCBOR.encodeNewCodable(values) == canonical)
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @Test("Lazy capture defers a large integer's range check until repository encoding")
+    func lazyIntegerUsesDestinationPolicy() throws {
+        let unsigned = Data([0x1B] + Array(repeating: UInt8.max, count: 8))
+        let value = try ATProtoDecoding.withUnknownDecodingMode(.lazy) {
+            try ATProtocolUnknown.decodedFromDAGCBOR(unsigned)
+        }
+        #expect(try PetrelDAGCBOR.encodeNewCodable(value, options: .dagCBOR) == unsigned)
+        #expect(throws: (any Error).self) { _ = try value.encodedDAGCBOR() }
     }
 }

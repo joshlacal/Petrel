@@ -242,7 +242,7 @@ class _TypedRecordBox<Value: ATProtocolValue>: _ATProtocolUnknownBox, @unchecked
             do {
                 let cborValue = try toCBORValue()
                 let encoded = try DAGCBOR.encodeValue(cborValue)
-                try encoder._appendUncheckedRawCBOR(encoded.bytes)
+                try encoder.encodeRawCBOR(encoded.bytes)
             } catch let encError as CodingError.Encoding {
                 throw encError
             } catch {

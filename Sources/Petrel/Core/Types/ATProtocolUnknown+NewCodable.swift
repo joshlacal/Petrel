@@ -707,12 +707,21 @@ extension ATProtocolUnknown: PetrelCBORCodable {
         }
     }
 
-    /// Zero-copy `.lazy` DAG-CBOR capture capturing one validated CBOR item as `.rawDAGCBOR(Data)`.
+    /// Retains a snapshot of one canonical DAG-CBOR item for deferred decoding.
     @inlinable
     public static func decodeDAGCBORLazy<D: CBORDecoderProtocol & ~Escapable>(
         from decoder: inout D
     ) throws(CodingError.Decoding) -> ATProtocolUnknown {
-        try decoder.withRawCBORBytes { span throws(CodingError.Decoding) in
+        let alreadyCanonical = decoder.rawCBORBytesAreCanonicalDAGCBOR
+        return try decoder.withRawCBORBytes { span throws(CodingError.Decoding) in
+            if !alreadyCanonical {
+                // The source decoder enforces its own limits. Only certify the wire profile here.
+                var options = NewCBORDecoder.Options.dagCBOR
+                options.maximumRecursionDepth = .max
+                options.maximumNodeCount = .max
+                options.maximumContainerElements = .max
+                _ = try NewCBORDecoder.validateDAGCBOR(span.bytes, options: options)
+            }
             let data = span.withUnsafeBufferPointer { Data($0) }
             return ATProtocolUnknown(_storage: .rawDAGCBOR(data))
         }
@@ -781,7 +790,7 @@ extension ATProtocolUnknown: PetrelCBORCodable {
             }
             try rawData.encode(to: &encoder)
         case let .rawDAGCBOR(data):
-            try encoder._appendUncheckedRawCBOR(data.bytes)
+            try encoder.encodeRawCBOR(data.bytes)
         }
     }
 }
