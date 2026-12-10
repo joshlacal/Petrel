@@ -3,6 +3,7 @@
 // Usage:
 //   swift run -c release SerializationBench [--quick] [--filter <substring>] [--json <path>] [--include-prototype]
 //   swift run -c release SerializationBench --profile-op <op> [--profile-ms 3000]
+//   CBOR profile ops: w3-encode w3-decode-typed w3-decode-lazy w3-preflight w4-hydrate-eager w4-hydrate-lazy w4-open w6-ws-typed w6-relay w6-relay-records
 
 import DarwinMallocCount
 import Foundation
@@ -28,7 +29,8 @@ let targetSampleMs = quick ? 40 : 120
 
 func matchesFilter(_ name: String) -> Bool {
     guard let filter else { return true }
-    return name.localizedCaseInsensitiveContains(filter)
+    // `|` separates alternatives: `--filter "W3|W4 car hydrate|W6"`.
+    return filter.split(separator: "|").contains { name.localizedCaseInsensitiveContains($0) }
 }
 
 func check(_ condition: Bool, _ message: @autoclosure () -> String) {
@@ -99,6 +101,9 @@ struct BenchEntry: Codable, Sendable {
     let itersPerSample: Int
     let baselineName: String?
     let speedupVsBaselineMean: Double?
+    /// Logical items per op (e.g. firehose frames) for `items/s` reporting.
+    let itemsPerOp: Int?
+    let itemLabel: String?
 }
 
 struct FullBenchReport: Codable, Sendable {
@@ -122,7 +127,9 @@ func recordEntry(
     bytes: Int? = nil,
     measurement m: EngineMeasurement,
     baselineName: String? = nil,
-    baselineMeasurement: EngineMeasurement? = nil
+    baselineMeasurement: EngineMeasurement? = nil,
+    items: Int? = nil,
+    itemLabel: String? = nil
 ) {
     let mbps = bytes.map { Double($0) / (m.meanNs / 1e9) / 1_000_000.0 }
     let speedup = baselineMeasurement.map { $0.meanNs / m.meanNs }
@@ -143,7 +150,9 @@ func recordEntry(
         samples: m.samples,
         itersPerSample: m.itersPerSample,
         baselineName: baselineName,
-        speedupVsBaselineMean: speedup
+        speedupVsBaselineMean: speedup,
+        itemsPerOp: items,
+        itemLabel: itemLabel
     ))
 }
 
@@ -652,50 +661,7 @@ func benchW2Syntax() throws {
     recordEntry(suite: "W2", tier: "Syntax (580 checks)", name: "all-8 ATProto validators (580 checks/op)", direction: "validate", measurement: mMix)
 }
 
-// MARK: - W3: Canonical DAG-CBOR (50 real AppBskyFeedPost records)
-
-@MainActor
-func benchW3DAGCBOR() throws {
-    let data = BenchFixtures.fixture("timeline-valid-50")
-    let ncTimeline = try JSONCoders.decode(AppBskyFeedGetTimeline.Output.self, from: data)
-    let fdTimeline = try JSONDecoder().decode(AppBskyFeedGetTimeline.Output.self, from: data)
-
-    let ncPosts = ncTimeline.feed.compactMap { $0.post.record.decoded(AppBskyFeedPost.self) }
-    let fdPosts = fdTimeline.feed.compactMap { $0.post.record.decoded(AppBskyFeedPost.self) }
-    check(ncPosts.count == 50 && fdPosts.count == 50, "W3 DAG-CBOR expected 50 posts")
-
-    // Pre-timing canonical byte equality check: NC-decoded and FD-decoded posts encode to IDENTICAL DAG-CBOR bytes
-    var totalCBORBytes = 0
-    var cborBlobs: [Data] = []
-    cborBlobs.reserveCapacity(50)
-    for i in 0 ..< 50 {
-        let b1 = try DAGCBOR.encodeValue(ncPosts[i].toCBORValue())
-        let b2 = try DAGCBOR.encodeValue(fdPosts[i].toCBORValue())
-        check(b1 == b2, "W3 DAG-CBOR canonical byte mismatch at post #\(i)")
-        try DAGCBOR.decodeCBORPreflight(b1)
-        cborBlobs.append(b1)
-        totalCBORBytes += b1.count
-    }
-    print("✓ [W3] Canonical DAG-CBOR OK (50 posts = \(totalCBORBytes) B, NC == FD byte-identical, preflight OK)")
-
-    guard matchesFilter("W3 dag-cbor") else { return }
-
-    let mEnc = try engineMeasure(label: "W3.dagcbor.enc50", samples: samples, targetSampleMs: targetSampleMs) {
-        var total = 0
-        for post in ncPosts {
-            let bytes = try DAGCBOR.encodeValue(post.toCBORValue())
-            total &+= bytes.count
-        }
-        engineBlackHole(total)
-    }
-    let mPreflight = try engineMeasure(label: "W3.dagcbor.preflight50", samples: samples, targetSampleMs: targetSampleMs) {
-        for blob in cborBlobs {
-            try DAGCBOR.decodeCBORPreflight(blob)
-        }
-    }
-    recordEntry(suite: "W3", tier: "DAG-CBOR", name: "50 AppBskyFeedPost canonical encode", direction: "encode", bytes: totalCBORBytes, measurement: mEnc)
-    recordEntry(suite: "W3", tier: "DAG-CBOR", name: "50 AppBskyFeedPost CBOR preflight", direction: "validate", bytes: totalCBORBytes, measurement: mPreflight)
-}
+// W3 (DAG-CBOR), W4 hydration, and W6 (firehose) live in CBORWorkloads.swift.
 
 // MARK: - W4: Authenticated CAR Repository Import (real-repo/repo.car)
 
@@ -902,7 +868,9 @@ func benchPrototypeComparison() throws {
 
 do {
     if let profileOp {
-        try runProfileOp(profileOp, durationMs: profileMs)
+        if try await !runCBORProfileOp(profileOp, durationMs: profileMs) {
+            try runProfileOp(profileOp, durationMs: profileMs)
+        }
         exit(0)
     }
 
@@ -925,8 +893,8 @@ do {
 
     // W2–W5 & untyped floor
     try benchW2Syntax()
-    try benchW3DAGCBOR()
     try await benchW4CARRepo()
+    try await benchCBORSuites()
     try benchW5Macros()
     try benchFloors()
     if includePrototype {
@@ -969,6 +937,21 @@ for e in entries {
     let spStr = e.speedupVsBaselineMean.map { String(format: "%.2f×", $0) } ?? "—"
     let mbpsStr = e.mbPerSecMean.map { String(format: "%.0f MB/s", $0) } ?? "—"
     print("| \(e.suite) | \(e.tier) | \(e.name) | \(e.direction) | \(szStr) | \(fmtOps(e.opsPerSec)) | \(fmtUs(e.meanUs * 1_000.0)) | \(fmtUs(e.p50Us * 1_000.0)) | \(fmtUs(e.p95Us * 1_000.0)) | \(mbpsStr) | \(allocStr) | \(bytesStr) | \(spStr) |")
+}
+
+let itemRows = entries.filter { $0.itemsPerOp != nil }
+if !itemRows.isEmpty {
+    print("")
+    print("| Suite | Benchmark | items/op | items/s | Mean µs/item | p50 µs/item | p95 µs/item | MB/s (mean) | Allocs/item | Alloc Bytes/item |")
+    print("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|")
+    for e in itemRows {
+        let n = Double(e.itemsPerOp ?? 1)
+        let perItem = { (us: Double) in fmtUs(us * 1_000.0 / n) }
+        let allocStr = e.allocations.map { String(format: "%.1f", Double($0) / n) } ?? "n/a"
+        let bytesStr = e.allocatedBytes.map { fmtKB(Int(Double($0) / n)) } ?? "n/a"
+        let mbpsStr = e.mbPerSecMean.map { String(format: "%.0f MB/s", $0) } ?? "—"
+        print("| \(e.suite) | \(e.name) | \(e.itemsPerOp ?? 0) \(e.itemLabel ?? "") | \(fmtOps(e.opsPerSec * n)) | \(perItem(e.meanUs)) | \(perItem(e.p50Us)) | \(perItem(e.p95Us)) | \(mbpsStr) | \(allocStr) | \(bytesStr) |")
+    }
 }
 
 if let jsonOutputPath {

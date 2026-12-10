@@ -63,6 +63,7 @@ let package = Package(
                 .product(name: "PetrelCore", package: "Petrel"),
                 .product(name: "PetrelRepo", package: "Petrel"),
                 .product(name: "PetrelCrypto", package: "Petrel"),
+                .product(name: "PetrelFirehose", package: "Petrel"),
                 .product(name: "NewCodable", package: "swift-serialization-simd"),
             ],
             resources: [.copy("Fixtures")],
