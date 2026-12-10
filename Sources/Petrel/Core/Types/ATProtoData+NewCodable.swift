@@ -1426,22 +1426,52 @@ extension ATProtoData: PetrelCBORCodable {
         from decoder: inout D,
         stringifyUnsignedAboveIntMax: Bool = false
     ) throws(CodingError.Decoding) -> (data: ATProtoData, degraded: Bool) {
-        var degraded = false
+        let parsed = try decoder.withRawCBORBytes { span throws(CodingError.Decoding) in
+            Self._parsePrevalidatedCBORSlot(span, stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax)
+        }
+        switch parsed {
+        case let .success(slot):
+            return slot
+        case let .failure(failure):
+            try Self._throwIterativeFailure(failure, parentPath: decoder.codingPath)
+        }
+    }
+
+    /// The caller has validated the complete record against its CAR preflight limits.
+    static func _decodePrevalidatedCBORRecord(
+        _ data: Data,
+        stringifyUnsignedAboveIntMax: Bool
+    ) throws(CodingError.Decoding) -> ATProtoData {
+        let parsed = Self._parsePrevalidatedCBORSlot(
+            Span<UInt8>(_bytes: data.bytes),
+            stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax
+        )
+        switch parsed {
+        case let .success(slot):
+            return slot.data
+        case let .failure(failure):
+            try Self._throwIterativeFailure(failure, parentPath: CodingPath([]))
+        }
+    }
+
+    private static func _parsePrevalidatedCBORSlot(
+        _ span: Span<UInt8>,
+        stringifyUnsignedAboveIntMax: Bool
+    ) -> Result<(data: ATProtoData, degraded: Bool), _IterativeDecodeFailure> {
         var maxObserved = 0
-        let result: Result<ATProtoData, _IterativeDecodeFailure> = try decoder.withRawCBORBytes { span throws(CodingError.Decoding) in
-            let parsed = ATProtoData._parseRawCBORIteratively(
-                span,
-                initialDepth: 0,
-                stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax,
-                maxObservedDepth: &maxObserved
-            )
-            guard case let .failure(failure) = parsed,
-                  failure.nestingDepthExceeded,
-                  !_PetrelNewCodableStrictScope.isStrict
-            else {
-                return parsed
+        let parsed = Self._parseRawCBORIteratively(
+            span,
+            initialDepth: 0,
+            stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax,
+            maxObservedDepth: &maxObserved
+        )
+        switch parsed {
+        case let .success(value):
+            return .success((value, false))
+        case let .failure(failure):
+            guard failure.nestingDepthExceeded, !_PetrelNewCodableStrictScope.isStrict else {
+                return .failure(failure)
             }
-            degraded = true
             let originalType = try? NewCBORDecoder(options: .dagCBOR).withDecoder(from: span.bytes) { d throws(CodingError.Decoding) -> String? in
                 try d.decodeStruct { s throws(CodingError.Decoding) in
                     try s.peekField(key: "$type") { val throws(CodingError.Decoding) in
@@ -1449,13 +1479,8 @@ extension ATProtoData: PetrelCBORCodable {
                     }
                 }
             }
-            return .success(ATProtocolDecodingFailure._nestingDepthPlaceholder(originalTypeIdentifier: originalType))
-        }
-        switch result {
-        case let .success(value):
-            return (value, degraded)
-        case let .failure(failure):
-            try ATProtoData._throwIterativeFailure(failure, parentPath: decoder.codingPath)
+            let placeholder = ATProtocolDecodingFailure._nestingDepthPlaceholder(originalTypeIdentifier: originalType)
+            return .success((placeholder, true))
         }
     }
 

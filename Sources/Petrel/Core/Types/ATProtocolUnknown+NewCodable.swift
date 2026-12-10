@@ -685,22 +685,15 @@ extension ATProtocolUnknown: PetrelCBORCodable {
         try PetrelDAGCBOR.decodeNewCodable(T.self, from: data.bytes, strict: strict) as! R
     }
 
-    static func _decodeRecordDAGCBORNC(
+    static func _decodePrevalidatedRecordDAGCBORNC(
         from data: Data,
-        limits: DAGCBOR.PreflightLimits,
         stringifyUnsignedAboveIntMax: Bool
     ) throws -> ATProtocolUnknown {
-        var opts = NewCBORDecoder.Options.dagCBOR
-        opts.maximumRecursionDepth = limits.maximumDepth
-        opts.maximumNodeCount = limits.maximumNodes
-        opts.maximumContainerElements = limits.maximumContainerElements
         do {
-            let rawData = try NewCBORDecoder(options: opts).withDecoder(from: data.bytes) { d throws(CodingError.Decoding) in
-                try ATProtoData._decodeCBORSlotIteratively(
-                    from: &d,
-                    stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax
-                ).data
-            }
+            let rawData = try ATProtoData._decodePrevalidatedCBORRecord(
+                data,
+                stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax
+            )
             return _hydrateFromData(rawData)
         } catch {
             throw PetrelDAGCBOR.bridgeDecodingError(error)
