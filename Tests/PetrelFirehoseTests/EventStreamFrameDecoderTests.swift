@@ -108,6 +108,51 @@ struct EventStreamFrameDecoderTests {
     #expect(decoded.messageType == "com.atproto.sync.subscribeRepos#info")
   }
 
+  @Test("subscription header supplies the retained type tag and controls sequence reporting")
+  func subscriptionHeaderTypeAndSequence() throws {
+    let nsid = ComAtprotoSyncSubscribeRepos.typeIdentifier
+    for conflictingType in [false, true] {
+      var fields: [(String, TestDAGCBOR)] = [("name", .text("OutdatedCursor")), ("seq", .unsigned(7))]
+      if conflictingType { fields.append(("$type", .text("wrong#type"))) }
+      let frame = TestDAGCBOR.messageFrame(type: "#info", payload: fields)
+      for includeSequence in [false, true] {
+        func check() throws {
+          let result = try ATProtoWebSocketFrameDecoder._petrelDecodeEventStreamFrame(
+            frame, as: ComAtprotoSyncSubscribeRepos.Message.self,
+            defaultLexicon: nsid, includeSequence: includeSequence
+          )
+          guard case let .message(.info(value), type, sequence) = result else {
+            Issue.record("expected a subscription info event")
+            return
+          }
+          #expect(type == nsid + "#info")
+          #expect(sequence == (includeSequence ? 7 : nil))
+          let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(value)) as? [String: Any]
+          #expect(object?["$type"] as? String == nsid + "#info")
+        }
+        try check()
+        try _PetrelSerializationBackendControl.withFoundationFallback { try check() }
+      }
+    }
+  }
+
+  @Test("a scalar message payload is a framing error for both known and future types")
+  func nonObjectSubscriptionPayload() {
+    for type in ["#info", "#future"] {
+      let frame = TestDAGCBOR.frame(
+        header: .map([("op", .unsigned(1)), ("t", .text(type))]), payload: .unsigned(1)
+      )
+      for includeSequence in [false, true] {
+        #expect(throws: NetworkError.self) {
+          try ATProtoWebSocketFrameDecoder._petrelDecodeEventStreamFrame(
+            frame, as: ComAtprotoSyncSubscribeRepos.Message.self,
+            defaultLexicon: ComAtprotoSyncSubscribeRepos.typeIdentifier, includeSequence: includeSequence
+          )
+        }
+      }
+    }
+  }
+
   @Test("framing errors throw")
   func framingErrors() {
     #expect(throws: (any Error).self) { try ATProtoWebSocketFrameDecoder.decode(Data()) }

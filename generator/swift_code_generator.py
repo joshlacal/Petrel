@@ -228,6 +228,20 @@ class SwiftCodeGenerator(BaseCodeGenerator):
         self.type_converter = TypeConverter(self)
 
         self.main_def = self.handle_main_def()
+        # The event-stream header supplies the discriminator for each payload. Local
+        # object variants can store it directly. External or non-object variants
+        # retain the JSON bridge, which can inject it into any Decodable model.
+        self.direct_subscription_payloads = set()
+        if self.main_def.get("type") == "subscription":
+            schema = self.main_def.get("message", {}).get("schema", {})
+            refs = schema.get("refs", [])
+            local_objects = {
+                self.lexicon_id + "#" + name for name, definition in self.defs.items()
+                if definition.get("type") == "object"
+            }
+            variant_ids = {normalize_ref(ref, self.lexicon_id) for ref in refs}
+            if schema.get("type") == "union" and variant_ids <= local_objects:
+                self.direct_subscription_payloads = variant_ids
         self.server_input_definitions = (
             self.find_server_input_definitions()
             if self.emit_server_contracts
@@ -888,10 +902,12 @@ class SwiftCodeGenerator(BaseCodeGenerator):
         self.register_new_codable(
             f"{self.struct_name}.Message",
             "PetrelJSONCodable",
-            cbor_protocol="PetrelCBORCodable, _PetrelCBOREventStreamMessage",
+            cbor_protocol=("PetrelCBORCodable, _PetrelCBOREventStreamMessage"
+                           if self.direct_subscription_payloads else "PetrelCBORCodable"),
         )
         return self.template_manager.message_union_template.render(
             variants=variants,
+            direct_subscription=bool(self.direct_subscription_payloads),
             inlinable_new_codable=self.inlinable_new_codable,
             concrete_new_codable_decode=self.concrete_new_codable_decode,
         )
@@ -944,7 +960,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                         concrete_new_codable_decode=self.concrete_new_codable_decode,
                         hot_spec_decode=self.hot_spec_decode,
                         hot_dag_cbor=hot_def,
-                    ),
+                    ) | {'subscription_payload': self.lexicon_id + '#' + name in self.direct_subscription_payloads},
                 }
                 self.register_new_codable(f"{self.struct_name}.{current_struct_name}", "_LexiconObjectNewCodable")
             elif def_type == "token":
