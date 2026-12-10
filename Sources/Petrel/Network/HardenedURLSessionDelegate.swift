@@ -17,7 +17,7 @@ import Synchronization
     import FoundationNetworking
 #endif
 
-/// @unchecked Sendable: stored properties are immutable; per-task state lives in the lock-guarded `TaskContextManager`. NSObject subclasses cannot be checked Sendable.
+/// @unchecked Sendable: stored properties are immutable or lock-guarded; per-task state lives in the lock-guarded `TaskContextManager`. NSObject subclasses cannot be checked Sendable.
 package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelegate, URLSessionDataDelegate, @unchecked Sendable {
     #if DEBUG && canImport(Network) && canImport(Security)
         let fixtureTransport = DebugFixtureTransport.current
@@ -27,11 +27,15 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
     package let allowsRedirects: Bool
     package let requirePinnedPeerVerification: Bool
     private let resolver: @Sendable (String) async throws -> [String]
+    private let exemptHosts: Mutex<Set<String>>
 
+    /// - Parameter addressPolicyExemptHosts: Hosts the app names as its own backend, exempt
+    ///   from the private/reserved address policy. See ``AddressPolicyExemption``.
     package init(
         allowsRedirects: Bool = true,
         limits: NetworkResponseLimits = .default,
         requirePinnedPeerVerification: Bool = false,
+        addressPolicyExemptHosts: Set<String> = [],
         resolver: @escaping @Sendable (String) async throws -> [String] = { try await NetworkService.resolveHostIPsOffActor(host: $0) }
     ) {
         #if DEBUG && canImport(Network) && canImport(Security)
@@ -42,7 +46,25 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
         self.limits = limits
         self.requirePinnedPeerVerification = requirePinnedPeerVerification
         self.resolver = resolver
+        exemptHosts = Mutex(addressPolicyExemptHosts)
         super.init()
+    }
+
+    /// Hosts exempt from the private/reserved address policy on this delegate's sessions.
+    package var addressPolicyExemptHosts: Set<String> {
+        exemptHosts.withLock { $0 }
+    }
+
+    /// Replaces the exempt hosts. Pass only hosts taken from the app's own configuration.
+    package func setAddressPolicyExemptHosts(_ hosts: Set<String>) {
+        exemptHosts.withLock { $0 = hosts }
+    }
+
+    /// The exempt hosts if `url` is covered by them, and no hosts otherwise: the value to pass
+    /// to `NetworkService.resolveApprovedAddresses` for a request to `url`.
+    package func addressPolicyExemptHosts(covering url: URL?) -> Set<String> {
+        let hosts = addressPolicyExemptHosts
+        return AddressPolicyExemption.covers(url, hosts: hosts) ? hosts : []
     }
 
     #if DEBUG
@@ -345,6 +367,50 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
         return IPAddress.isPrivateOrReservedAddress(normalized) && !isLocalTarget
     }
 
+    /// What the transport's own record of a finished task says about the peers it connected to.
+    package enum PeerAddressEvaluation: Equatable, Sendable {
+        /// At least one connection reached an acceptable peer, and none reached a refused one.
+        case verified
+        /// Nothing was refused, but no connection could be matched to an approved address.
+        case unverified
+        /// A connection reached a private or reserved address. Carries the address as reported.
+        case privateOrReservedPeer(String)
+        /// Pinned verification is on and a connection reached an address that was not approved.
+        case unapprovedPeer(String)
+    }
+
+    /// Judges the peer addresses of a task's transactions, one per connection or redirect hop.
+    ///
+    /// A hop whose URL is covered by `exemptHosts` is accepted whatever address it reached; see
+    /// ``AddressPolicyExemption``. Every other hop, including a redirect away from an exempt
+    /// host, is held to the address policy.
+    package static func evaluatePeerAddresses(
+        _ peers: [(url: URL?, remoteAddress: String?)],
+        isLocalTarget: Bool,
+        approvedAddresses: Set<String>,
+        exemptHosts: Set<String>,
+        requirePinnedPeerVerification: Bool
+    ) -> PeerAddressEvaluation {
+        var verifiedAny = isLocalTarget
+        for peer in peers {
+            guard let remoteAddress = peer.remoteAddress else { continue }
+            if AddressPolicyExemption.covers(peer.url, hosts: exemptHosts) {
+                verifiedAny = true
+                continue
+            }
+            if isDisallowedRemoteAddress(remoteAddress, isLocalTarget: isLocalTarget) {
+                return .privateOrReservedPeer(remoteAddress)
+            }
+            let cleaned = IPAddress.normalizeIPv4MappedIPv6(extractRemoteIPAddress(from: remoteAddress))
+            if isLocalTarget || approvedAddresses.isEmpty || approvedAddresses.contains(cleaned) {
+                verifiedAny = true
+            } else if requirePinnedPeerVerification {
+                return .unapprovedPeer(remoteAddress)
+            }
+        }
+        return verifiedAny ? .verified : .unverified
+    }
+
     package struct TaskContext {
         var redirectCount = 0
         var wireBytesReceived = 0
@@ -433,7 +499,11 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
             let normalizedHost = host.lowercased()
             let approvedAddresses: Set<String>
             do {
-                approvedAddresses = try await NetworkService.resolveApprovedAddresses(host: normalizedHost, isLocal: isLocalTarget)
+                approvedAddresses = try await NetworkService.resolveApprovedAddresses(
+                    host: normalizedHost,
+                    isLocal: isLocalTarget,
+                    exemptHosts: self.addressPolicyExemptHosts(covering: targetURL)
+                )
             } catch {
                 LogManager.logError("Rejected redirect to invalid/unresolvable host/IP: \(host)")
                 completionHandler(nil)
@@ -513,6 +583,11 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
     }
 
     func serverTrustIsApproved(for task: URLSessionTask, host: String) async -> Bool {
+        // An exempt host is identified by the certificate this handshake goes on to validate,
+        // not by the addresses its name resolves to.
+        if AddressPolicyExemption.covers(host: host, hosts: addressPolicyExemptHosts) {
+            return true
+        }
         do {
             let answers = try await resolver(host)
             let approved = contextManager.getContext(for: task).approvedAddresses
@@ -620,29 +695,26 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
             return host == "localhost" || host == "127.0.0.1" || host == "::1"
         }()
 
-        let approvedAddresses = contextManager.getContext(for: task).approvedAddresses
-        var verifiedAnyMetric = isLocalTarget
-        for transactionMetric in metrics.transactionMetrics {
-            if let remoteAddress = transactionMetric.remoteAddress {
-                if Self.isDisallowedRemoteAddress(remoteAddress, isLocalTarget: isLocalTarget) {
-                    LogManager.logError("Security violation: transport connected to private/reserved address: \(remoteAddress)")
-                    contextManager.recordSecurityViolation(for: task)
-                    task.cancel()
-                    return
-                }
-                let cleaned = IPAddress.normalizeIPv4MappedIPv6(Self.extractRemoteIPAddress(from: remoteAddress))
-                if isLocalTarget || approvedAddresses.isEmpty || approvedAddresses.contains(cleaned) {
-                    verifiedAnyMetric = true
-                } else if requirePinnedPeerVerification {
-                    LogManager.logError("Security violation: transport connected to unapproved peer address: \(remoteAddress)")
-                    contextManager.recordSecurityViolation(for: task)
-                    task.cancel()
-                    return
-                }
-            }
-        }
-        if verifiedAnyMetric {
+        let evaluation = Self.evaluatePeerAddresses(
+            metrics.transactionMetrics.map { (url: $0.request.url, remoteAddress: $0.remoteAddress) },
+            isLocalTarget: isLocalTarget,
+            approvedAddresses: contextManager.getContext(for: task).approvedAddresses,
+            exemptHosts: addressPolicyExemptHosts,
+            requirePinnedPeerVerification: requirePinnedPeerVerification
+        )
+        switch evaluation {
+        case .verified:
             contextManager.updateContext(for: task) { $0.peerAddressVerified = true }
+        case .unverified:
+            break
+        case let .privateOrReservedPeer(remoteAddress):
+            LogManager.logError("Security violation: transport connected to private/reserved address: \(remoteAddress)")
+            contextManager.recordSecurityViolation(for: task)
+            task.cancel()
+        case let .unapprovedPeer(remoteAddress):
+            LogManager.logError("Security violation: transport connected to unapproved peer address: \(remoteAddress)")
+            contextManager.recordSecurityViolation(for: task)
+            task.cancel()
         }
     }
 

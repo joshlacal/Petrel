@@ -20,6 +20,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- **Gateway sign-in behind proxy and VPN apps (`GatewayConfiguration`):** In gateway mode Petrel
+  no longer applies its private/reserved address policy to the configured gateway's `https`
+  hostname. Proxy and VPN apps that answer DNS with placeholder addresses (`198.18.0.0/15`), or
+  that route traffic through a loopback proxy, made every gateway request fail with
+  `NetworkError.securityViolation` before it was sent, so the sign-in code exchange never
+  reached the gateway. The gateway host is named by the app and authenticated by TLS; the
+  policy still applies to every other host, to a gateway given as an IP literal, to cleartext
+  URLs, and to redirects that leave the gateway host.
 - **Release API compatibility gate (`api-breakage-allowlist.txt`):** Added the intentional `3.0.0`
   `Parametrizable.asQueryItems()` protocol requirement and redundant `isEqual(to:)` removal
   entries to `api-breakage-allowlist.txt` for the `0.1.0` baseline check.

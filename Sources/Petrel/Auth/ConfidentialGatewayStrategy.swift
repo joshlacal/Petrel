@@ -549,7 +549,11 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
                     config.protocolClasses = testClasses
                 }
             #endif
-            let delegate = HardenedURLSessionDelegate(allowsRedirects: false, limits: .default)
+            let delegate = HardenedURLSessionDelegate(
+                allowsRedirects: false,
+                limits: .default,
+                addressPolicyExemptHosts: configuration.addressPolicyExemptHosts
+            )
             sessionDelegate = delegate
             #if DEBUG && canImport(Network) && canImport(Security)
                 if let fixture = delegate.fixtureTransport {
@@ -569,10 +573,14 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             if let fixture = sessionDelegate?.fixtureTransport {
                 approved = fixture.permits(url)
             } else {
-                approved = try await NetworkService.validateURL(url)
+                approved = try await NetworkService.validateURL(
+                    url, addressPolicyExemptHosts: configuration.addressPolicyExemptHosts
+                )
             }
         #else
-            approved = try await NetworkService.validateURL(url)
+            approved = try await NetworkService.validateURL(
+                url, addressPolicyExemptHosts: configuration.addressPolicyExemptHosts
+            )
         #endif
         guard approved else { throw GatewayError.networkError(NetworkError.securityViolation) }
         guard let delegate = sessionDelegate else {
