@@ -86,6 +86,56 @@ docker run --rm -v "$PWD/../..":/petrel -w /petrel/Benchmarks/SwiftSerialization
            LD_PRELOAD=$PWD/.build/libmalloc_count.so .build/release/SerializationBench'
 ```
 
+## December 10 binary serialization candidate
+
+Petrel revision `a2496871` uses `swift-serialization-simd` revision `01b6bb09` for the binary measurements below. The native path is available on macOS 26+, iOS 26+ and Linux. Older supported Apple OS versions use the compatibility implementation. These measurements cover only the M4 Max, macOS 27.2.1 (26B131), arm64 and Apple Swift 6.4.2. The harness used a release build with whole-module optimization, 15 samples targeting 120 ms each, and a separate allocation pass. The benchmark held the only occupied build slot at the start of the sweep on a shared host. [Complete 96-row report](Results/2026-12-10-m4-max.json)
+
+The byte checks covered 79 posts and all 1,868 record blocks in the signed repository. Every direct re-encode reproduced the reference bytes and content identifier. The 280 firehose frames also passed direct-versus-JSON payload and wire-field comparisons, including the 480 record operations carried by 240 commits.
+
+| Suite | Work per operation | Mean (µs) | p95 (µs) | Heap allocations |
+|---|---|---:|---:|---:|
+| W1a | 50-post JSON timeline, eager decode | 197.45 | 198.56 | 1,180 |
+| W1a | 50-post JSON timeline, encode | 79.07 | 81.17 | 742 |
+| W1b | 29-post real JSON timeline, lazy capture | 145.62 | 146.92 | 754 |
+| W1c | 29-post real JSON timeline, reversed keys, eager decode | 196.51 | 199.38 | 1,052 |
+| W2 | 580 syntax checks | 4.81 | 4.93 | 0 |
+| W3 | 50 posts, direct binary encode | 5.02 | 5.05 | 100 |
+| W3 | 50 posts, direct typed binary decode | 17.59 | 17.96 | 100 |
+| W3 | 29 real posts, direct binary encode | 8.92 | 8.98 | 123 |
+| W3 | 29 real posts, direct typed binary decode | 20.65 | 20.90 | 162 |
+| W4 | Verify and open the signed repository | 1,541.24 | 1,580.61 | 40 |
+| W4 | 1,868 records, CAR API eager decode | 12,224.83 | 12,438.88 | 94,881 |
+| W4 | 1,868 records, CAR API lazy decode | 2,226.38 | 2,247.83 | 21,405 |
+| W4 | 1,868 blocks, direct typed dispatch | 1,610.97 | 1,646.64 | 11,081 |
+| W4 | 1,868 blocks, direct lazy capture | 449.35 | 454.59 | 3,736 |
+| W4 | 1,868 blocks, preflight only | 354.06 | 358.89 | 0 |
+| W4 | Verify, open and eagerly hydrate the repository | 17,271.94 | 17,678.80 | 113,959 |
+| W5 | Eight literal macros × 100 | 3.88 | 4.01 | 0 |
+| W5 | 50 macro-defined records, JSON decode | 16.92 | 17.07 | 325 |
+| W6 | 280 frames, typed JSON bridge | 1,463.67 | 1,504.53 | 7,690 |
+| W6 | 280 frames, direct typed binary decode | 292.77 | 294.85 | 3,690 |
+| W6 | 280 frames, lenient relay decoder | 221.85 | 228.23 | 3,690 |
+| W6 | 280 frames, strict relay decoder | 484.59 | 491.48 | 6,085 |
+| W6 | 240 commit frames, decode and hydrate 480 operations | 1,376.04 | 1,423.69 | 10,783 |
+
+For the same 50 typed posts, the compatibility encoder took 67.99 µs and the forced SwiftCBOR plus JSON fallback decoder took 460.14 µs. The direct encoder took 5.02 µs and the direct typed decoder took 17.59 µs. The JSON bridge and the direct binary subscription decoder returned the same typed messages in 5.23 and 1.05 µs per frame, respectively. The lower W4 direct-dispatch and lazy-capture numbers measure individual blocks. The CAR API additionally enforces its record compatibility rules. Archive opening and signature verification are timed in separate rows.
+
+### Archive optimization measurements
+
+Three release executables ran the same 15-sample W4 hydration workload back-to-back. The CAR path reuses a validated root during record materialization. The final validator avoids per-record heap allocations while checking canonical bytes. Several correctness fixes landed between builds, so the table reports each full revision pair.
+
+| Stage | Petrel / fork | CAR eager (ms) | CAR lazy (ms) | Preflight (µs) | Preflight allocations |
+|---|---|---:|---:|---:|---:|
+| Before scan reuse | `7f97a143` / `fc686a32` | 13.44 | 3.25 | 663.58 | 7,472 |
+| CAR scan reuse | `3ee0bd50` / `8f12d3c0` | 12.57 | 2.54 | 654.02 | 7,472 |
+| Final validator and limit checks | `a2496871` / `01b6bb09` | 12.47 | 2.27 | 348.68 | 0 |
+
+Each of the ten binary profile operations ran for eight seconds, with macOS sampling the executable for three seconds at 1 ms intervals. The pre-optimization eager CAR profile reached the CBOR validator through both record preflight and raw-slice materialization. In the final profiles, canonical scanning remained visible in validation, typed decode and relay work. Signed archive open spent samples validating record maps, and direct typed WebSocket decode spent samples matching canonical CBOR keys.
+
+The earlier SwiftCBOR-era scanner took 234.1 µs on this archive with zero allocations. The final native preflight also allocated nothing and took 354.06 µs in the full sweep. The older scanner remains faster on this workload. Verified open plus eager hydration improved from the historical 28.18 ms to 17.27 ms.
+
+`xcrun size -m .build/release/Petrel.o` measured 31,370,160 bytes in the release object’s `__TEXT,__text` section. The earlier release object measured 21,316,448 bytes. Generated binary codec support and the accompanying SDK changes increased this section by 10,053,712 bytes (47.2%). Application download size depends on the final link.
+
 ## Production Results: Apple M4 Max (Combined Quiet 15-Sample Run)
 
 Release (`-O`, whole-module optimization), Swift 6.4.2 / macOS 27.2.1 (`arm64`, 16 cores, idle host: 0 competing build slots, ending load 4.80), 15 samples × ~120 ms/sample, `swift-serialization-simd` `8cc12b47`.
