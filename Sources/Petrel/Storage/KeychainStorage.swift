@@ -15,19 +15,27 @@ public struct PendingGatewayLoginState: Codable, Equatable, Sendable {
     public let redirectURI: String
     public let expectedDID: String?
     public let createdAt: Date
+    /// AppView service DID the caller chose for this sign-in. `nil` keeps the account's saved value.
+    public let bskyAppViewDID: String?
+    /// Chat service DID the caller chose for this sign-in. `nil` keeps the account's saved value.
+    public let bskyChatDID: String?
 
     public init(
         browserNonce: String,
         stateToken: String,
         redirectURI: String,
         expectedDID: String? = nil,
-        createdAt: Date
+        createdAt: Date,
+        bskyAppViewDID: String? = nil,
+        bskyChatDID: String? = nil
     ) {
         self.browserNonce = browserNonce
         self.stateToken = stateToken
         self.redirectURI = redirectURI
         self.expectedDID = expectedDID
         self.createdAt = createdAt
+        self.bskyAppViewDID = bskyAppViewDID
+        self.bskyChatDID = bskyChatDID
     }
 }
 

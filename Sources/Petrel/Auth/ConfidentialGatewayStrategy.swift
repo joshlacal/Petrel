@@ -687,7 +687,9 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             stateToken: stateToken,
             redirectURI: configuration.callbackURL.absoluteString,
             expectedDID: expectedDID,
-            createdAt: Date()
+            createdAt: Date(),
+            bskyAppViewDID: bskyAppViewDID,
+            bskyChatDID: bskyChatDID
         )
         let currentGen = cancellationGeneration
         inFlightLoginStateTokens.insert(stateToken)
@@ -762,7 +764,9 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             stateToken: stateToken,
             redirectURI: configuration.callbackURL.absoluteString,
             expectedDID: nil,
-            createdAt: Date()
+            createdAt: Date(),
+            bskyAppViewDID: bskyAppViewDID,
+            bskyChatDID: bskyChatDID
         )
         let currentGen = cancellationGeneration
         inFlightLoginStateTokens.insert(stateToken)
@@ -991,11 +995,20 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
 
         // Store the session ID keyed by DID (for multi-account support)
         try await saveGatewaySession(sessionId, for: sessionInfo.did)
-        let account = Account(
+        // Keep the service DIDs this sign-in chose; otherwise keep the ones already saved for
+        // the account, so signing in again never resets a chosen AppView or chat service.
+        let savedAccount = (try? await storage.getAccount(for: sessionInfo.did)) ?? nil
+        var account = Account(
             did: sessionInfo.did,
             handle: sessionInfo.handle,
             pdsURL: gatewayURL
         )
+        if let appViewDID = pendingState.bskyAppViewDID ?? savedAccount?.bskyAppViewDID {
+            account.bskyAppViewDID = appViewDID
+        }
+        if let chatDID = pendingState.bskyChatDID ?? savedAccount?.bskyChatDID {
+            account.bskyChatDID = chatDID
+        }
         try await storage.saveAccount(account, for: sessionInfo.did)
         try await accountManager.updateAccountFromStorage(did: sessionInfo.did)
         try await accountManager.setCurrentAccount(did: sessionInfo.did)
