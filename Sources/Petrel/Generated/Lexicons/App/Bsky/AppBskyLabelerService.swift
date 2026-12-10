@@ -437,6 +437,290 @@ public struct AppBskyLabelerService: ATProtocolCodable, ATProtocolValue, _Lexico
         }
     }
 
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inline(never)
+    @_optimize(size)
+    public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D,
+        hidingTypeTag _: Bool
+    ) throws(CodingError.Decoding) -> Self {
+        let strict = _PetrelNewCodableStrictScope.isStrict
+        return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            var _nc_policies: AppBskyLabelerDefs.LabelerPolicies?
+            var _nc_labels: AppBskyLabelerServiceLabelsUnion?
+            var _nc_createdAt: ATProtocolDate?
+            var _nc_reasonTypes: [ComAtprotoModerationDefs.ReasonType]?
+            var _nc_subjectTypes: [ComAtprotoModerationDefs.SubjectType]?
+            var _nc_subjectCollections: [NSID]?
+            var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncSeen: UInt32 = 0
+            var _field: _NewCodableFields = ._petrelUnknown
+            var _ncUnknownKey: String?
+            try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                _field = try fieldDecoder.decode(_NewCodableFields.self)
+                if _field == ._petrelUnknown {
+                    _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                }
+            } andValue: { valueDecoder throws(CodingError.Decoding) in
+                switch _field {
+                case .policies:
+                    if (_ncSeen & (1 << 0)) != 0 { return }
+                    _ncSeen |= 1 << 0
+                    _nc_policies = try valueDecoder.decode(AppBskyLabelerDefs.LabelerPolicies.self)
+                case .labels:
+                    if (_ncSeen & (1 << 1)) != 0 { return }
+                    _ncSeen |= 1 << 1
+                    _nc_labels = try _LexiconCBORHelpers.decodeOptionalLenient(AppBskyLabelerServiceLabelsUnion.self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case .createdAt:
+                    if (_ncSeen & (1 << 2)) != 0 { return }
+                    _ncSeen |= 1 << 2
+                    _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
+                case .reasonTypes:
+                    if (_ncSeen & (1 << 3)) != 0 { return }
+                    _ncSeen |= 1 << 3
+                    _nc_reasonTypes = try _LexiconCBORHelpers.decodeOptionalLenient([ComAtprotoModerationDefs.ReasonType].self, name: "reasonTypes", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case .subjectTypes:
+                    if (_ncSeen & (1 << 4)) != 0 { return }
+                    _ncSeen |= 1 << 4
+                    _nc_subjectTypes = try _LexiconCBORHelpers.decodeOptionalLenient([ComAtprotoModerationDefs.SubjectType].self, name: "subjectTypes", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case .subjectCollections:
+                    if (_ncSeen & (1 << 5)) != 0 { return }
+                    _ncSeen |= 1 << 5
+                    _nc_subjectCollections = try _LexiconCBORHelpers.decodeOptionalLenient([NSID].self, name: "subjectCollections", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                case ._petrelDollarType:
+                    break
+                case ._petrelUnknown:
+                    guard let _ncKey = _ncUnknownKey else {
+                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                    }
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData._decodeExtraFieldValue(from: &valueDecoder)
+                    } else {
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
+            }
+            guard let _nc_policies else {
+                try _LexiconCBORHelpers.throwMissingRequiredField("policies", at: structDecoder.codingPath)
+            }
+            guard let _nc_createdAt else {
+                try _LexiconCBORHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
+            }
+            return Self(
+                policies: _nc_policies,
+                labels: _nc_labels,
+                createdAt: _nc_createdAt,
+                reasonTypes: _nc_reasonTypes,
+                subjectTypes: _nc_subjectTypes,
+                subjectCollections: _nc_subjectCollections,
+                extraFields: _ncExtraFields
+            )
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    public static func _decodeDAGCBOR(
+        from decoder: inout CBORParserDecoder,
+        hidingTypeTag _: Bool
+    ) throws(CodingError.Decoding) -> Self {
+        let strict = _PetrelNewCodableStrictScope.isStrict
+        return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+            var _nc_policies: AppBskyLabelerDefs.LabelerPolicies?
+            var _nc_labels: AppBskyLabelerServiceLabelsUnion?
+            var _nc_createdAt: ATProtocolDate?
+            var _nc_reasonTypes: [ComAtprotoModerationDefs.ReasonType]?
+            var _nc_subjectTypes: [ComAtprotoModerationDefs.SubjectType]?
+            var _nc_subjectCollections: [NSID]?
+            var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncSeen: UInt32 = 0
+            if _c.hasMore {
+                spec: do {
+                    if _d._tryMatchCanonicalCBORKey("\u{65}$type", cursor: &_c) {
+                        try _d._skipUnknownValue(&_c)
+                        _c.hasMore = try _d._advanceObjectField(&_c)
+                        if !_c.hasMore { break spec }
+                    }
+                    if _d._tryMatchCanonicalCBORKey("\u{66}labels", cursor: &_c) {
+                        _ncSeen |= 1 << 1
+                        _nc_labels = try _LexiconCBORHelpers.decodeOptionalLenientFast(AppBskyLabelerServiceLabelsUnion.self, name: "labels", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        _c.hasMore = try _d._advanceObjectField(&_c)
+                        if !_c.hasMore { break spec }
+                    }
+                    if _d._tryMatchCanonicalCBORKey("\u{68}policies", cursor: &_c) {
+                        _ncSeen |= 1 << 0
+                        _nc_policies = try _d.decode(AppBskyLabelerDefs.LabelerPolicies.self)
+                        _c.hasMore = try _d._advanceObjectField(&_c)
+                        if !_c.hasMore { break spec }
+                    } else {
+                        break spec
+                    }
+                    if _d._tryMatchCanonicalCBORKey("\u{69}createdAt", cursor: &_c) {
+                        _ncSeen |= 1 << 2
+                        _nc_createdAt = try _d.decode(ATProtocolDate.self)
+                        _c.hasMore = try _d._advanceObjectField(&_c)
+                        if !_c.hasMore { break spec }
+                    } else {
+                        break spec
+                    }
+                    if _d._tryMatchCanonicalCBORKey("\u{6b}reasonTypes", cursor: &_c) {
+                        _ncSeen |= 1 << 3
+                        _nc_reasonTypes = try _LexiconCBORHelpers.decodeOptionalLenientFast([ComAtprotoModerationDefs.ReasonType].self, name: "reasonTypes", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        _c.hasMore = try _d._advanceObjectField(&_c)
+                        if !_c.hasMore { break spec }
+                    }
+                    if _d._tryMatchCanonicalCBORKey("\u{6c}subjectTypes", cursor: &_c) {
+                        _ncSeen |= 1 << 4
+                        _nc_subjectTypes = try _LexiconCBORHelpers.decodeOptionalLenientFast([ComAtprotoModerationDefs.SubjectType].self, name: "subjectTypes", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        _c.hasMore = try _d._advanceObjectField(&_c)
+                        if !_c.hasMore { break spec }
+                    }
+                    if _d._tryMatchCanonicalCBORKey("\u{72}subjectCollections", cursor: &_c) {
+                        _ncSeen |= 1 << 5
+                        _nc_subjectCollections = try _LexiconCBORHelpers.decodeOptionalLenientFast([NSID].self, name: "subjectCollections", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        _c.hasMore = try _d._advanceObjectField(&_c)
+                        if !_c.hasMore { break spec }
+                    }
+                }
+            }
+            while _c.hasMore {
+                switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                case .policies:
+                    if (_ncSeen & (1 << 0)) != 0 {
+                        try _d._skipUnknownValue(&_c)
+                    } else {
+                        _ncSeen |= 1 << 0
+                        _nc_policies = try _d.decode(AppBskyLabelerDefs.LabelerPolicies.self)
+                    }
+                case .labels:
+                    if (_ncSeen & (1 << 1)) != 0 {
+                        try _d._skipUnknownValue(&_c)
+                    } else {
+                        _ncSeen |= 1 << 1
+                        _nc_labels = try _LexiconCBORHelpers.decodeOptionalLenientFast(AppBskyLabelerServiceLabelsUnion.self, name: "labels", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    }
+                case .createdAt:
+                    if (_ncSeen & (1 << 2)) != 0 {
+                        try _d._skipUnknownValue(&_c)
+                    } else {
+                        _ncSeen |= 1 << 2
+                        _nc_createdAt = try _d.decode(ATProtocolDate.self)
+                    }
+                case .reasonTypes:
+                    if (_ncSeen & (1 << 3)) != 0 {
+                        try _d._skipUnknownValue(&_c)
+                    } else {
+                        _ncSeen |= 1 << 3
+                        _nc_reasonTypes = try _LexiconCBORHelpers.decodeOptionalLenientFast([ComAtprotoModerationDefs.ReasonType].self, name: "reasonTypes", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    }
+                case .subjectTypes:
+                    if (_ncSeen & (1 << 4)) != 0 {
+                        try _d._skipUnknownValue(&_c)
+                    } else {
+                        _ncSeen |= 1 << 4
+                        _nc_subjectTypes = try _LexiconCBORHelpers.decodeOptionalLenientFast([ComAtprotoModerationDefs.SubjectType].self, name: "subjectTypes", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    }
+                case .subjectCollections:
+                    if (_ncSeen & (1 << 5)) != 0 {
+                        try _d._skipUnknownValue(&_c)
+                    } else {
+                        _ncSeen |= 1 << 5
+                        _nc_subjectCollections = try _LexiconCBORHelpers.decodeOptionalLenientFast([NSID].self, name: "subjectCollections", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    }
+                case ._petrelDollarType:
+                    try _d._skipUnknownValue(&_c)
+                case ._petrelUnknown:
+                    try _LexiconCBORHelpers.decodeUnknownExtraFieldFast(from: &_d, cursor: &_c, extraFields: &_ncExtraFields)
+                }
+                _c.hasMore = try _d._advanceObjectField(&_c)
+            }
+            if _slowPath((_ncSeen & 0x5) != 0x5) {
+                try _LexiconCBORHelpers.throwMissingRequiredField(
+                    missingBit: (0x5 & ~_ncSeen).trailingZeroBitCount,
+                    nulSeparatedNames: "policies\0\0createdAt",
+                    at: _d.codingPath
+                )
+            }
+            return Self(
+                policies: _nc_policies.unsafelyUnwrapped,
+                labels: _nc_labels,
+                createdAt: _nc_createdAt.unsafelyUnwrapped,
+                reasonTypes: _nc_reasonTypes,
+                subjectTypes: _nc_subjectTypes,
+                subjectCollections: _nc_subjectCollections,
+                extraFields: _ncExtraFields
+            )
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inline(never)
+    @_optimize(size)
+    func _encodeDAGCBORWithExtraFields(
+        to encoder: inout CBORDirectEncoder,
+        withTypeTag _: String?
+    ) throws(CodingError.Encoding) {
+        try encoder.encodeStructFields(count: nil) { d throws(CodingError.Encoding) in
+            try d.encode(field: _NewCodableFields._petrelDollarType, value: Self.typeIdentifier)
+            if let value = self.labels {
+                try d.encode(field: _NewCodableFields.labels, value: value)
+            }
+            try d.encode(field: _NewCodableFields.policies, value: self.policies)
+            try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
+            if let value = self.reasonTypes {
+                try d.encode(field: _NewCodableFields.reasonTypes, value: value)
+            }
+            if let value = self.subjectTypes {
+                try d.encode(field: _NewCodableFields.subjectTypes, value: value)
+            }
+            if let value = self.subjectCollections {
+                try d.encode(field: _NewCodableFields.subjectCollections, value: value)
+            }
+            for (key, value) in extraFields {
+                if hasValue(forField: key) { continue }
+                try d.encode(key: key, value: value)
+            }
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    public func _encodeDAGCBOR(
+        to encoder: inout CBORDirectEncoder,
+        withTypeTag _: String?
+    ) throws(CodingError.Encoding) {
+        if _slowPath(!extraFields.isEmpty) {
+            try _encodeDAGCBORWithExtraFields(to: &encoder, withTypeTag: nil)
+            return
+        }
+        var _mapCount = 3
+        _mapCount &+= (labels != nil ? 1 : 0)
+        _mapCount &+= (reasonTypes != nil ? 1 : 0)
+        _mapCount &+= (subjectTypes != nil ? 1 : 0)
+        _mapCount &+= (subjectCollections != nil ? 1 : 0)
+        try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 176)
+        encoder._appendPreformattedCBOR("\u{65}$type\u{78}\u{18}app.bsky.labeler.service")
+        if let value = labels {
+            encoder._appendPreformattedCBOR("\u{66}labels")
+            try encoder.encode(value)
+        }
+        encoder._appendPreformattedCBOR("\u{68}policies")
+        try encoder.encode(policies)
+        encoder._appendPreformattedCBOR("\u{69}createdAt")
+        try encoder.encode(createdAt)
+        if let value = reasonTypes {
+            encoder._appendPreformattedCBOR("\u{6b}reasonTypes")
+            try encoder.encode(value)
+        }
+        if let value = subjectTypes {
+            encoder._appendPreformattedCBOR("\u{6c}subjectTypes")
+            try encoder.encode(value)
+        }
+        if let value = subjectCollections {
+            encoder._appendPreformattedCBOR("\u{72}subjectCollections")
+            try encoder.encode(value)
+        }
+        encoder._endCanonicalMap()
+    }
+
     public func hash(into hasher: inout Hasher) {
         hasher.combine(policies)
         if let value = labels {
@@ -676,6 +960,70 @@ public struct AppBskyLabelerService: ATProtocolCodable, ATProtocolValue, _Lexico
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> AppBskyLabelerServiceLabelsUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "AppBskyLabelerServiceLabelsUnion: missing '$type'")
+                }
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(ATProtocolUnknown.decode(from: &d))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .comAtprotoLabelDefsSelfLabels:
+                        return try .comAtprotoLabelDefsSelfLabels(
+                            _LexiconUnionCBORCoding.decodeMember(ComAtprotoLabelDefs.SelfLabels.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "AppBskyLabelerServiceLabelsUnion: unexpected unknown tag")
+                    }
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> AppBskyLabelerServiceLabelsUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "AppBskyLabelerServiceLabelsUnion: missing '$type'")
+                }
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(d.decode(ATProtocolUnknown.self))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .comAtprotoLabelDefsSelfLabels:
+                        return try .comAtprotoLabelDefsSelfLabels(
+                            _LexiconUnionCBORCoding.decodeMember(ComAtprotoLabelDefs.SelfLabels.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "AppBskyLabelerServiceLabelsUnion: unexpected unknown tag")
+                    }
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+            switch self {
+            case let .comAtprotoLabelDefsSelfLabels(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "com.atproto.label.defs#selfLabels", to: &encoder)
+            case let .unexpected(container):
+                try container.encode(to: &encoder)
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
             switch self {
             case let .comAtprotoLabelDefsSelfLabels(value):
@@ -723,7 +1071,7 @@ public struct AppBskyLabelerService: ATProtocolCodable, ATProtocolValue, _Lexico
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension AppBskyLabelerService.AppBskyLabelerServiceLabelsUnion: PetrelJSONCodable {}
+extension AppBskyLabelerService.AppBskyLabelerServiceLabelsUnion: PetrelJSONCodable, PetrelCBORCodable {}
 
 extension AppBskyLabelerService.AppBskyLabelerServiceLabelsUnion: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -741,8 +1089,24 @@ extension AppBskyLabelerService.AppBskyLabelerServiceLabelsUnion: _PetrelFastJSO
     }
 }
 
+extension AppBskyLabelerService.AppBskyLabelerServiceLabelsUnion: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension AppBskyLabelerService: _LexiconObjectNewCodable {}
+extension AppBskyLabelerService: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
 
 extension AppBskyLabelerService: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -755,6 +1119,22 @@ extension AppBskyLabelerService: _PetrelFastJSONCodable {
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
+extension AppBskyLabelerService: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
         }
         return nil
     }

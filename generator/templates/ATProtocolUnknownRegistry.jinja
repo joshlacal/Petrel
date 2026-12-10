@@ -1,5 +1,5 @@
 import Foundation
-import NewCodable
+import SIMDSerialization
 import PetrelCore
 
 // Generated lock-free core Lexicon dispatch table for `ATProtocolUnknown.Registry`.
@@ -233,6 +233,89 @@ extension ATProtocolUnknown.Registry {
         {%- for case in group.cases %}
         case .{{ case.id_case }}:
             return try decodeCoreNC({{ case.swift_type }}.self, from: &decoder)
+        {%- endfor %}
+        default:
+            return nil
+        }
+    }
+    {%- endfor %}
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    {% if inlinable_registry %}@inlinable{% else %}@usableFromInline{% endif %}
+    static func decodeCoreDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+        _ id: CoreTypeID,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+        {%- if hot_cases %}
+        if id == .{{ hot_cases[0].id_case }} {
+            return try decodeCoreCBOR({{ hot_cases[0].swift_type }}.self, from: &decoder)
+        }
+        return try _decodeCoreDAGCBORSlow(id, from: &decoder)
+        {%- else %}
+        return try _decodeCoreDAGCBORSlow(id, from: &decoder)
+        {%- endif %}
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    static func decodeCoreDAGCBOR(
+        _ id: CoreTypeID,
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+        {%- if hot_cases %}
+        if id == .{{ hot_cases[0].id_case }} {
+            return try decodeCoreCBOR({{ hot_cases[0].swift_type }}.self, from: &decoder)
+        }
+        return try _decodeCoreDAGCBORSlow(id, from: &decoder)
+        {%- else %}
+        return try _decodeCoreDAGCBORSlow(id, from: &decoder)
+        {%- endif %}
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inline(never)
+    @_optimize(size)
+    {% if inlinable_registry %}@usableFromInline
+    {% endif %}internal static func _decodeCoreDAGCBORSlow<D: CBORDecoderProtocol & ~Escapable>(
+        _ id: CoreTypeID,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+        switch id {
+        {%- for group in dispatch_groups %}
+        {%- if group.cases %}
+        case {% for case in group.cases %}.{{ case.id_case }}{% if not loop.last %}, {% endif %}{% endfor %}:
+            return try decodeCoreDAGCBOR_group{{ group.index }}(id, from: &decoder)
+        {%- endif %}
+        {%- endfor %}
+        {%- if not all_cases %}
+        case ._empty:
+            return nil
+        {%- endif %}
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    static func decodeCoreDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+        _ type: String,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+        guard let id = matchCoreTypeID(type) else {
+            return nil
+        }
+        return try decodeCoreDAGCBOR(id, from: &decoder)
+    }
+
+    {%- for group in dispatch_groups %}
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
+    private static func decodeCoreDAGCBOR_group{{ group.index }}<D: CBORDecoderProtocol & ~Escapable>(
+        _ id: CoreTypeID,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+        switch id {
+        {%- for case in group.cases %}
+        case .{{ case.id_case }}:
+            return try decodeCoreCBOR({{ case.swift_type }}.self, from: &decoder)
         {%- endfor %}
         default:
             return nil

@@ -257,6 +257,114 @@ public struct AppBskyFeedGetPostThread {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_thread: OutputThreadUnion?
+                var _nc_threadgate: AppBskyFeedDefs.ThreadgateView?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .thread:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_thread = try valueDecoder.decode(OutputThreadUnion.self)
+                    case .threadgate:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_threadgate = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(AppBskyFeedDefs.ThreadgateView.self, name: "threadgate", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_thread else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("thread", at: structDecoder.codingPath)
+                }
+                return Self(
+                    thread: _nc_thread,
+                    threadgate: _nc_threadgate
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public static func _decodeDAGCBOR(
+            from decoder: inout CBORParserDecoder,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_thread: OutputThreadUnion?
+                var _nc_threadgate: AppBskyFeedDefs.ThreadgateView?
+                var _ncSeen: UInt32 = 0
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    case .thread:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_thread = try _d.decode(OutputThreadUnion.self)
+                        }
+                    case .threadgate:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            _nc_threadgate = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(AppBskyFeedDefs.ThreadgateView.self, name: "threadgate", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                guard let _nc_thread else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("thread", at: _d.codingPath)
+                }
+                return Self(
+                    thread: _nc_thread,
+                    threadgate: _nc_threadgate
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public func _encodeDAGCBOR(
+            to encoder: inout CBORDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            var _mapCount = 1
+            _mapCount &+= (typeTag != nil ? 1 : 0)
+            _mapCount &+= (threadgate != nil ? 1 : 0)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 44)
+            if let typeTag {
+                encoder._appendPreformattedCBOR("\u{65}$type")
+                try encoder.encodeString(typeTag)
+            }
+            encoder._appendPreformattedCBOR("\u{66}thread")
+            try encoder.encode(thread)
+            if let value = threadgate {
+                encoder._appendPreformattedCBOR("\u{6a}threadgate")
+                try encoder.encode(value)
+            }
+            encoder._endCanonicalMap()
+        }
+
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
             let threadValue = try thread.toCBORValue()
@@ -465,6 +573,92 @@ public struct AppBskyFeedGetPostThread {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputThreadUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "OutputThreadUnion: missing '$type'")
+                }
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(ATProtocolUnknown.decode(from: &d))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .appBskyFeedDefsThreadViewPost:
+                        return try .appBskyFeedDefsThreadViewPost(
+                            _LexiconUnionCBORCoding.decodeMember(AppBskyFeedDefs.ThreadViewPost.self, from: &d)
+                        )
+                    case .appBskyFeedDefsNotFoundPost:
+                        return try .appBskyFeedDefsNotFoundPost(
+                            _LexiconUnionCBORCoding.decodeMember(AppBskyFeedDefs.NotFoundPost.self, from: &d)
+                        )
+                    case .appBskyFeedDefsBlockedPost:
+                        return try .appBskyFeedDefsBlockedPost(
+                            _LexiconUnionCBORCoding.decodeMember(AppBskyFeedDefs.BlockedPost.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "OutputThreadUnion: unexpected unknown tag")
+                    }
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> OutputThreadUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "OutputThreadUnion: missing '$type'")
+                }
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(d.decode(ATProtocolUnknown.self))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .appBskyFeedDefsThreadViewPost:
+                        return try .appBskyFeedDefsThreadViewPost(
+                            _LexiconUnionCBORCoding.decodeMember(AppBskyFeedDefs.ThreadViewPost.self, from: &d)
+                        )
+                    case .appBskyFeedDefsNotFoundPost:
+                        return try .appBskyFeedDefsNotFoundPost(
+                            _LexiconUnionCBORCoding.decodeMember(AppBskyFeedDefs.NotFoundPost.self, from: &d)
+                        )
+                    case .appBskyFeedDefsBlockedPost:
+                        return try .appBskyFeedDefsBlockedPost(
+                            _LexiconUnionCBORCoding.decodeMember(AppBskyFeedDefs.BlockedPost.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "OutputThreadUnion: unexpected unknown tag")
+                    }
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+            switch self {
+            case let .appBskyFeedDefsThreadViewPost(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "app.bsky.feed.defs#threadViewPost", to: &encoder)
+            case let .appBskyFeedDefsNotFoundPost(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "app.bsky.feed.defs#notFoundPost", to: &encoder)
+            case let .appBskyFeedDefsBlockedPost(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "app.bsky.feed.defs#blockedPost", to: &encoder)
+            case let .unexpected(container):
+                try container.encode(to: &encoder)
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
             switch self {
             case let .appBskyFeedDefsThreadViewPost(value):
@@ -593,7 +787,7 @@ public extension ATProtoClient.App.Bsky.Feed {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension AppBskyFeedGetPostThread.OutputThreadUnion: PetrelJSONCodable {}
+extension AppBskyFeedGetPostThread.OutputThreadUnion: PetrelJSONCodable, PetrelCBORCodable {}
 
 extension AppBskyFeedGetPostThread.OutputThreadUnion: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -611,8 +805,24 @@ extension AppBskyFeedGetPostThread.OutputThreadUnion: _PetrelFastJSONCodable {
     }
 }
 
+extension AppBskyFeedGetPostThread.OutputThreadUnion: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension AppBskyFeedGetPostThread.Output: _LexiconObjectNewCodable {}
+extension AppBskyFeedGetPostThread.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
 
 extension AppBskyFeedGetPostThread.Output: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -625,6 +835,22 @@ extension AppBskyFeedGetPostThread.Output: _PetrelFastJSONCodable {
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
+extension AppBskyFeedGetPostThread.Output: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
         }
         return nil
     }

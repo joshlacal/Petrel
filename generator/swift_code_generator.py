@@ -75,6 +75,80 @@ HOT_SPEC_NAMESPACES = (
 )
 
 
+def compute_dag_cbor_hot_defs(
+    lexicons,
+    seed_ids=(),
+) -> frozenset[str]:
+    """Return canonical def IDs (`nsid` or `nsid#frag`) transitively reachable from
+    `record` defs, `subscription` (`message`) defs, and any explicit `seed_ids`
+    (e.g. `HOT_CORE_UNKNOWN_TYPES`).
+
+    Pure HTTP XRPC wrappers (`query`/`procedure` `Parameters`, `Input`, `Output`, and
+    view objects reachable only from them) are excluded so they emit compact
+    `@_optimize(size)` DAG-CBOR code instead of unrolled speculative fast paths.
+    """
+    defs_by_id: Dict[str, tuple[str, Dict[str, Any]]] = {}
+    roots: List[str] = []
+
+    for lexicon in lexicons:
+        lexicon_id = lexicon.get('id', '')
+        defs = lexicon.get('defs', {})
+        if not isinstance(defs, dict):
+            continue
+        for def_name, def_schema in defs.items():
+            if not isinstance(def_schema, dict):
+                continue
+            def_id = lexicon_id if def_name == 'main' else f"{lexicon_id}#{def_name}"
+            defs_by_id[def_id] = (lexicon_id, def_schema)
+            if def_schema.get('type') in ('record', 'subscription'):
+                roots.append(def_id)
+
+    for seed in seed_ids:
+        if seed in defs_by_id:
+            roots.append(seed)
+
+    hot: set[str] = set()
+
+    def visit_node(node: Any, current_nsid: str) -> None:
+        if not isinstance(node, dict):
+            return
+        node_type = node.get('type')
+        if node_type == 'ref' and isinstance(node.get('ref'), str):
+            ref_id = normalize_ref(node['ref'], current_nsid)
+            if ref_id not in hot:
+                hot.add(ref_id)
+                target = defs_by_id.get(ref_id)
+                if target is not None:
+                    visit_node(target[1], target[0])
+        refs = node.get('refs')
+        if isinstance(refs, list):
+            for ref in refs:
+                if isinstance(ref, str):
+                    ref_id = normalize_ref(ref, current_nsid)
+                    if ref_id not in hot:
+                        hot.add(ref_id)
+                        target = defs_by_id.get(ref_id)
+                        if target is not None:
+                            visit_node(target[1], target[0])
+        properties = node.get('properties')
+        if isinstance(properties, dict):
+            for prop_schema in properties.values():
+                visit_node(prop_schema, current_nsid)
+        for child_key in ('items', 'record', 'message', 'schema'):
+            child = node.get(child_key)
+            if isinstance(child, dict):
+                visit_node(child, current_nsid)
+
+    for root_id in roots:
+        if root_id not in hot:
+            hot.add(root_id)
+            target = defs_by_id.get(root_id)
+            if target is not None:
+                visit_node(target[1], target[0])
+
+    return frozenset(hot)
+
+
 class SwiftCodeGenerator(BaseCodeGenerator):
     def __init__(
         self,
@@ -85,6 +159,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
         property_type_overrides: Optional[Dict[str, str]] = None,
         inlinable_new_codable: bool = True,
         concrete_new_codable_decode: bool = False,
+        hot_dag_cbor_defs: Optional[Any] = None,
     ):
         """
         emit_xrpc_error_parsing is accepted for manifest compatibility and ignored:
@@ -101,6 +176,10 @@ class SwiftCodeGenerator(BaseCodeGenerator):
 
         concrete_new_codable_decode controls whether generated `NewCodable` types
         also emit explicit non-`@inlinable` concrete `JSONParserDecoder` entry points.
+
+        hot_dag_cbor_defs is the set of canonical def IDs (`nsid` or `nsid#frag`)
+        reachable from records/subscriptions/hot unknown types. When omitted, local
+        reachability within `lexicon` is computed automatically.
         """
         if not isinstance(inlinable_new_codable, bool):
             raise TypeError(
@@ -119,6 +198,11 @@ class SwiftCodeGenerator(BaseCodeGenerator):
         self.hot_spec_decode = any(
             self.lexicon_id.startswith(prefix) for prefix in HOT_SPEC_NAMESPACES
         )
+        if hot_dag_cbor_defs is None:
+            self.hot_dag_cbor_defs = compute_dag_cbor_hot_defs([self.lexicon])
+        else:
+            self.hot_dag_cbor_defs = frozenset(hot_dag_cbor_defs)
+        self._current_hot_dag_cbor = False
         self.inline_objects = {}
         self.inline_object_names = {}
         self.parameter_properties = []
@@ -153,10 +237,25 @@ class SwiftCodeGenerator(BaseCodeGenerator):
     def get_file_extension(self) -> str:
         return '.swift'
 
-    def register_new_codable(self, type_name: str, protocol: str) -> None:
+    def is_hot_dag_cbor(self, def_name: str = 'main') -> bool:
+        key = self.lexicon_id if def_name == 'main' else f"{self.lexicon_id}#{def_name}"
+        return key in self.hot_dag_cbor_defs
+
+    def register_new_codable(
+        self,
+        type_name: str,
+        protocol: str,
+        cbor_protocol: Optional[str] = None,
+    ) -> None:
         if type_name not in self._new_codable_seen:
             self._new_codable_seen.add(type_name)
-            self.new_codable_conformances.append((type_name, protocol))
+            if cbor_protocol is None:
+                cbor_protocol = (
+                    "_LexiconObjectCBORCodable"
+                    if protocol == "_LexiconObjectNewCodable"
+                    else "PetrelCBORCodable"
+                )
+            self.new_codable_conformances.append((type_name, protocol, cbor_protocol))
     def handle_main_def(self):
         main_def = self.defs.get('main', {})
         main_def_type = main_def.get('type')
@@ -232,6 +331,33 @@ class SwiftCodeGenerator(BaseCodeGenerator):
         return reachable
 
     def generate_properties(
+        self,
+        properties,
+        required_fields,
+        current_struct_name,
+        context_identity=None,
+        nullable_fields=None,
+        server_input=False,
+        tri_state_nullable=True,
+        hot_dag_cbor: Optional[bool] = None,
+    ):
+        prev_hot = self._current_hot_dag_cbor
+        if hot_dag_cbor is not None:
+            self._current_hot_dag_cbor = bool(hot_dag_cbor)
+        try:
+            return self._generate_properties_impl(
+                properties,
+                required_fields,
+                current_struct_name,
+                context_identity=context_identity,
+                nullable_fields=nullable_fields,
+                server_input=server_input,
+                tri_state_nullable=tri_state_nullable,
+            )
+        finally:
+            self._current_hot_dag_cbor = prev_hot
+
+    def _generate_properties_impl(
         self,
         properties,
         required_fields,
@@ -347,6 +473,8 @@ class SwiftCodeGenerator(BaseCodeGenerator):
         inlinable_new_codable: bool = True,
         concrete_new_codable_decode: bool = False,
         hot_spec_decode: bool = False,
+        hot_dag_cbor: bool = False,
+        type_identifier: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Rendering switches for templates/objectMembers.jinja (documented there)."""
         taken = {prop['ident_bare'] for prop in properties}
@@ -377,6 +505,12 @@ class SwiftCodeGenerator(BaseCodeGenerator):
             'inlinable_new_codable': inlinable_new_codable,
             'concrete_new_codable_decode': concrete_new_codable_decode,
             'hot_spec_decode': hot_spec_decode,
+            'hot_dag_cbor': hot_dag_cbor,
+            'cbor_type_kv_literal': (
+                TemplateManager.cbor_preframed_key_and_value_literal('$type', type_identifier)
+                if (encodes_type and type_identifier)
+                else None
+            ),
             'type_tag_key': type_tag_key,
             'cbor_capacity': len(properties) + (1 if encodes_type else 0),
         }
@@ -421,6 +555,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 inlinable_new_codable=self.inlinable_new_codable,
                 concrete_new_codable_decode=self.concrete_new_codable_decode,
                 hot_spec_decode=self.hot_spec_decode,
+                hot_dag_cbor=self._current_hot_dag_cbor,
             ),
         ) + "\n\n"
         self.register_new_codable(f"{self.struct_name}.{struct_name}", "_LexiconObjectNewCodable")
@@ -598,6 +733,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 "Input",
                 nullable_fields=input_schema.get('nullable', []),
                 server_input=self.emit_server_contracts,
+                hot_dag_cbor=False,
             )
             self.input_properties = properties
 
@@ -614,6 +750,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 inlinable_new_codable=self.inlinable_new_codable,
                 concrete_new_codable_decode=self.concrete_new_codable_decode,
                 hot_spec_decode=self.hot_spec_decode,
+                hot_dag_cbor=False,
             ),
         )
 
@@ -664,6 +801,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 output_schema.get('required', []),
                 "Output",
                 nullable_fields=output_schema.get('nullable', []),
+                hot_dag_cbor=False,
             )
         context['inlinable_new_codable'] = self.inlinable_new_codable
         context['concrete_new_codable_decode'] = self.concrete_new_codable_decode
@@ -676,6 +814,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
             inlinable_new_codable=self.inlinable_new_codable,
             concrete_new_codable_decode=self.concrete_new_codable_decode,
             hot_spec_decode=self.hot_spec_decode,
+            hot_dag_cbor=False,
         )
 
         if not context['is_type_alias']:
@@ -746,7 +885,11 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 'type_id': type_id
             })
         
-        self.register_new_codable(f"{self.struct_name}.Message", "PetrelJSONCodable")
+        self.register_new_codable(
+            f"{self.struct_name}.Message",
+            "PetrelJSONCodable",
+            cbor_protocol="PetrelCBORCodable, _PetrelCBOREventStreamMessage",
+        )
         return self.template_manager.message_union_template.render(
             variants=variants,
             inlinable_new_codable=self.inlinable_new_codable,
@@ -772,10 +915,12 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 # Rendered by convert() as the lexicon container itself.
                 continue
             if def_type == "object":
+                hot_def = self.is_hot_dag_cbor(name)
                 properties = self.generate_properties(
                     def_schema.get('properties', {}), def_schema.get('required', []),
                     current_struct_name, context_identity=("definition", name),
                     nullable_fields=def_schema.get('nullable', []),
+                    hot_dag_cbor=hot_def,
                 )
                 server_input = name in self.server_input_definitions
                 lex_definitions[current_struct_name] = {
@@ -798,6 +943,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                         inlinable_new_codable=self.inlinable_new_codable,
                         concrete_new_codable_decode=self.concrete_new_codable_decode,
                         hot_spec_decode=self.hot_spec_decode,
+                        hot_dag_cbor=hot_def,
                     ),
                 }
                 self.register_new_codable(f"{self.struct_name}.{current_struct_name}", "_LexiconObjectNewCodable")
@@ -861,11 +1007,13 @@ class SwiftCodeGenerator(BaseCodeGenerator):
             return ""
         record_schema = self.main_def['record']
         current_struct_name = self.struct_name 
+        hot_def = self.is_hot_dag_cbor('main')
         properties = self.generate_properties(
             record_schema.get('properties', {}),
             record_schema.get('required', []),
             current_struct_name,
             nullable_fields=record_schema.get('nullable', []),
+            hot_dag_cbor=hot_def,
         )
         return self.template_manager.record_template.render(
             struct_name=self.struct_name,
@@ -880,6 +1028,8 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 inlinable_new_codable=self.inlinable_new_codable,
                 concrete_new_codable_decode=self.concrete_new_codable_decode,
                 hot_spec_decode=self.hot_spec_decode,
+                hot_dag_cbor=hot_def,
+                type_identifier=self.lexicon_id,
             ),
         )
 
@@ -964,11 +1114,13 @@ class SwiftCodeGenerator(BaseCodeGenerator):
 
         main_def_type = self.main_def.get('type') if 'main' in self.defs else None
         if main_def_type == 'object':
+            hot_def = self.is_hot_dag_cbor('main')
             properties = self.generate_properties(
                 self.main_def.get('properties', {}),
                 self.main_def.get('required', []),
                 convert_to_camel_case(self.lexicon_id),
                 nullable_fields=self.main_def.get('nullable', []),
+                hot_dag_cbor=hot_def,
             )
             main_properties = self.template_manager.properties_template.render(
                 properties=properties,
@@ -981,6 +1133,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                     inlinable_new_codable=self.inlinable_new_codable,
                     concrete_new_codable_decode=self.concrete_new_codable_decode,
                     hot_spec_decode=self.hot_spec_decode,
+                    hot_dag_cbor=hot_def,
                 ),
             )
             conformance = ": ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable"

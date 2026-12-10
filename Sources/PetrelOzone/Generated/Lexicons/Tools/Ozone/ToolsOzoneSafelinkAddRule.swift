@@ -275,6 +275,223 @@ public struct ToolsOzoneSafelinkAddRule {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_url: String?
+                var _nc_pattern: ToolsOzoneSafelinkDefs.PatternType?
+                var _nc_action: ToolsOzoneSafelinkDefs.ActionType?
+                var _nc_reason: ToolsOzoneSafelinkDefs.ReasonType?
+                var _nc_source: String?
+                var _nc_comment: String?
+                var _nc_createdBy: DID?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .url:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_url = try valueDecoder.decode(String.self)
+                    case .pattern:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_pattern = try valueDecoder.decode(ToolsOzoneSafelinkDefs.PatternType.self)
+                    case .action:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_action = try valueDecoder.decode(ToolsOzoneSafelinkDefs.ActionType.self)
+                    case .reason:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_reason = try valueDecoder.decode(ToolsOzoneSafelinkDefs.ReasonType.self)
+                    case .source:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_source = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "source", from: &valueDecoder, strict: strict)
+                    case .comment:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_comment = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "comment", from: &valueDecoder, strict: strict)
+                    case .createdBy:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_createdBy = try _LexiconCBORHelpers.decodeOptionalNonNullable(DID.self, name: "createdBy", from: &valueDecoder, strict: strict)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_url else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("url", at: structDecoder.codingPath)
+                }
+                guard let _nc_pattern else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("pattern", at: structDecoder.codingPath)
+                }
+                guard let _nc_action else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("action", at: structDecoder.codingPath)
+                }
+                guard let _nc_reason else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("reason", at: structDecoder.codingPath)
+                }
+                return Self(
+                    url: _nc_url,
+                    pattern: _nc_pattern,
+                    action: _nc_action,
+                    reason: _nc_reason,
+                    source: _nc_source,
+                    comment: _nc_comment,
+                    createdBy: _nc_createdBy
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public static func _decodeDAGCBOR(
+            from decoder: inout CBORParserDecoder,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_url: String?
+                var _nc_pattern: ToolsOzoneSafelinkDefs.PatternType?
+                var _nc_action: ToolsOzoneSafelinkDefs.ActionType?
+                var _nc_reason: ToolsOzoneSafelinkDefs.ReasonType?
+                var _nc_source: String?
+                var _nc_comment: String?
+                var _nc_createdBy: DID?
+                var _ncSeen: UInt32 = 0
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    case .url:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            try _d._decodeField(into: &_nc_url)
+                        }
+                    case .pattern:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            _nc_pattern = try _d.decode(ToolsOzoneSafelinkDefs.PatternType.self)
+                        }
+                    case .action:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            _nc_action = try _d.decode(ToolsOzoneSafelinkDefs.ActionType.self)
+                        }
+                    case .reason:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            _nc_reason = try _d.decode(ToolsOzoneSafelinkDefs.ReasonType.self)
+                        }
+                    case .source:
+                        if (_ncSeen & (1 << 4)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 4
+                            _nc_source = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "source", from: &_d, strict: strict)
+                        }
+                    case .comment:
+                        if (_ncSeen & (1 << 5)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 5
+                            _nc_comment = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "comment", from: &_d, strict: strict)
+                        }
+                    case .createdBy:
+                        if (_ncSeen & (1 << 6)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 6
+                            _nc_createdBy = try _LexiconCBORHelpers.decodeOptionalNonNullable(DID.self, name: "createdBy", from: &_d, strict: strict)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                guard let _nc_url else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("url", at: _d.codingPath)
+                }
+                guard let _nc_pattern else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("pattern", at: _d.codingPath)
+                }
+                guard let _nc_action else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("action", at: _d.codingPath)
+                }
+                guard let _nc_reason else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("reason", at: _d.codingPath)
+                }
+                return Self(
+                    url: _nc_url,
+                    pattern: _nc_pattern,
+                    action: _nc_action,
+                    reason: _nc_reason,
+                    source: _nc_source,
+                    comment: _nc_comment,
+                    createdBy: _nc_createdBy
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public func _encodeDAGCBOR(
+            to encoder: inout CBORDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            var _mapCount = 4
+            _mapCount &+= (typeTag != nil ? 1 : 0)
+            _mapCount &+= (source != nil ? 1 : 0)
+            _mapCount &+= (comment != nil ? 1 : 0)
+            _mapCount &+= (createdBy != nil ? 1 : 0)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 132)
+            encoder._appendPreformattedCBOR("\u{63}url")
+            try encoder.encode(url)
+            if let typeTag {
+                encoder._appendPreformattedCBOR("\u{65}$type")
+                try encoder.encodeString(typeTag)
+            }
+            encoder._appendPreformattedCBOR("\u{66}action")
+            try encoder.encode(action)
+            encoder._appendPreformattedCBOR("\u{66}reason")
+            try encoder.encode(reason)
+            if let value = source {
+                encoder._appendPreformattedCBOR("\u{66}source")
+                try encoder.encode(value)
+            }
+            if let value = comment {
+                encoder._appendPreformattedCBOR("\u{67}comment")
+                try encoder.encode(value)
+            }
+            encoder._appendPreformattedCBOR("\u{67}pattern")
+            try encoder.encode(pattern)
+            if let value = createdBy {
+                encoder._appendPreformattedCBOR("\u{69}createdBy")
+                try encoder.encode(value)
+            }
+            encoder._endCanonicalMap()
+        }
+
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 7)
             let urlValue = try url.toCBORValue()
@@ -406,7 +623,7 @@ public extension ATProtoClient.Tools.Ozone.Safelink {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ToolsOzoneSafelinkAddRule.Input: _LexiconObjectNewCodable {}
+extension ToolsOzoneSafelinkAddRule.Input: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
 
 extension ToolsOzoneSafelinkAddRule.Input: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -419,6 +636,22 @@ extension ToolsOzoneSafelinkAddRule.Input: _PetrelFastJSONCodable {
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
+extension ToolsOzoneSafelinkAddRule.Input: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
         }
         return nil
     }

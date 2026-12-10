@@ -305,6 +305,228 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
         }
     }
 
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inline(never)
+    @_optimize(size)
+    public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D,
+        hidingTypeTag _: Bool
+    ) throws(CodingError.Decoding) -> Self {
+        return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            var _nc_accent: SiteStandardThemeBasicAccentUnion?
+            var _nc_accentForeground: SiteStandardThemeBasicAccentForegroundUnion?
+            var _nc_background: SiteStandardThemeBasicBackgroundUnion?
+            var _nc_foreground: SiteStandardThemeBasicForegroundUnion?
+            var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncSeen: UInt32 = 0
+            var _field: _NewCodableFields = ._petrelUnknown
+            var _ncUnknownKey: String?
+            try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                _field = try fieldDecoder.decode(_NewCodableFields.self)
+                if _field == ._petrelUnknown {
+                    _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
+                }
+            } andValue: { valueDecoder throws(CodingError.Decoding) in
+                switch _field {
+                case .accent:
+                    if (_ncSeen & (1 << 0)) != 0 { return }
+                    _ncSeen |= 1 << 0
+                    _nc_accent = try valueDecoder.decode(SiteStandardThemeBasicAccentUnion.self)
+                case .accentForeground:
+                    if (_ncSeen & (1 << 1)) != 0 { return }
+                    _ncSeen |= 1 << 1
+                    _nc_accentForeground = try valueDecoder.decode(SiteStandardThemeBasicAccentForegroundUnion.self)
+                case .background:
+                    if (_ncSeen & (1 << 2)) != 0 { return }
+                    _ncSeen |= 1 << 2
+                    _nc_background = try valueDecoder.decode(SiteStandardThemeBasicBackgroundUnion.self)
+                case .foreground:
+                    if (_ncSeen & (1 << 3)) != 0 { return }
+                    _ncSeen |= 1 << 3
+                    _nc_foreground = try valueDecoder.decode(SiteStandardThemeBasicForegroundUnion.self)
+                case ._petrelDollarType:
+                    break
+                case ._petrelUnknown:
+                    guard let _ncKey = _ncUnknownKey else {
+                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
+                    }
+                    if _ncExtraFields.index(forKey: _ncKey) == nil {
+                        _ncExtraFields[_ncKey] = try ATProtoData._decodeExtraFieldValue(from: &valueDecoder)
+                    } else {
+                        _PetrelPureDecodeScope.markImpure()
+                    }
+                }
+            }
+            guard let _nc_accent else {
+                try _LexiconCBORHelpers.throwMissingRequiredField("accent", at: structDecoder.codingPath)
+            }
+            guard let _nc_accentForeground else {
+                try _LexiconCBORHelpers.throwMissingRequiredField("accentForeground", at: structDecoder.codingPath)
+            }
+            guard let _nc_background else {
+                try _LexiconCBORHelpers.throwMissingRequiredField("background", at: structDecoder.codingPath)
+            }
+            guard let _nc_foreground else {
+                try _LexiconCBORHelpers.throwMissingRequiredField("foreground", at: structDecoder.codingPath)
+            }
+            return Self(
+                accent: _nc_accent,
+                accentForeground: _nc_accentForeground,
+                background: _nc_background,
+                foreground: _nc_foreground,
+                extraFields: _ncExtraFields
+            )
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    public static func _decodeDAGCBOR(
+        from decoder: inout CBORParserDecoder,
+        hidingTypeTag _: Bool
+    ) throws(CodingError.Decoding) -> Self {
+        return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+            var _nc_accent: SiteStandardThemeBasicAccentUnion?
+            var _nc_accentForeground: SiteStandardThemeBasicAccentForegroundUnion?
+            var _nc_background: SiteStandardThemeBasicBackgroundUnion?
+            var _nc_foreground: SiteStandardThemeBasicForegroundUnion?
+            var _ncExtraFields: [String: ATProtoData] = [:]
+            var _ncSeen: UInt32 = 0
+            if _c.hasMore {
+                spec: do {
+                    if _d._tryMatchCanonicalCBORKey("\u{65}$type", cursor: &_c) {
+                        try _d._skipUnknownValue(&_c)
+                        _c.hasMore = try _d._advanceObjectField(&_c)
+                        if !_c.hasMore { break spec }
+                    }
+                    if _d._tryMatchCanonicalCBORKey("\u{66}accent", cursor: &_c) {
+                        _ncSeen |= 1 << 0
+                        _nc_accent = try _d.decode(SiteStandardThemeBasicAccentUnion.self)
+                        _c.hasMore = try _d._advanceObjectField(&_c)
+                        if !_c.hasMore { break spec }
+                    } else {
+                        break spec
+                    }
+                    if _d._tryMatchCanonicalCBORKey("\u{6a}background", cursor: &_c) {
+                        _ncSeen |= 1 << 2
+                        _nc_background = try _d.decode(SiteStandardThemeBasicBackgroundUnion.self)
+                        _c.hasMore = try _d._advanceObjectField(&_c)
+                        if !_c.hasMore { break spec }
+                    } else {
+                        break spec
+                    }
+                    if _d._tryMatchCanonicalCBORKey("\u{6a}foreground", cursor: &_c) {
+                        _ncSeen |= 1 << 3
+                        _nc_foreground = try _d.decode(SiteStandardThemeBasicForegroundUnion.self)
+                        _c.hasMore = try _d._advanceObjectField(&_c)
+                        if !_c.hasMore { break spec }
+                    } else {
+                        break spec
+                    }
+                    if _d._tryMatchCanonicalCBORKey("\u{70}accentForeground", cursor: &_c) {
+                        _ncSeen |= 1 << 1
+                        _nc_accentForeground = try _d.decode(SiteStandardThemeBasicAccentForegroundUnion.self)
+                        _c.hasMore = try _d._advanceObjectField(&_c)
+                        if !_c.hasMore { break spec }
+                    } else {
+                        break spec
+                    }
+                }
+            }
+            while _c.hasMore {
+                switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                case .accent:
+                    if (_ncSeen & (1 << 0)) != 0 {
+                        try _d._skipUnknownValue(&_c)
+                    } else {
+                        _ncSeen |= 1 << 0
+                        _nc_accent = try _d.decode(SiteStandardThemeBasicAccentUnion.self)
+                    }
+                case .accentForeground:
+                    if (_ncSeen & (1 << 1)) != 0 {
+                        try _d._skipUnknownValue(&_c)
+                    } else {
+                        _ncSeen |= 1 << 1
+                        _nc_accentForeground = try _d.decode(SiteStandardThemeBasicAccentForegroundUnion.self)
+                    }
+                case .background:
+                    if (_ncSeen & (1 << 2)) != 0 {
+                        try _d._skipUnknownValue(&_c)
+                    } else {
+                        _ncSeen |= 1 << 2
+                        _nc_background = try _d.decode(SiteStandardThemeBasicBackgroundUnion.self)
+                    }
+                case .foreground:
+                    if (_ncSeen & (1 << 3)) != 0 {
+                        try _d._skipUnknownValue(&_c)
+                    } else {
+                        _ncSeen |= 1 << 3
+                        _nc_foreground = try _d.decode(SiteStandardThemeBasicForegroundUnion.self)
+                    }
+                case ._petrelDollarType:
+                    try _d._skipUnknownValue(&_c)
+                case ._petrelUnknown:
+                    try _LexiconCBORHelpers.decodeUnknownExtraFieldFast(from: &_d, cursor: &_c, extraFields: &_ncExtraFields)
+                }
+                _c.hasMore = try _d._advanceObjectField(&_c)
+            }
+            if _slowPath((_ncSeen & 0xF) != 0xF) {
+                try _LexiconCBORHelpers.throwMissingRequiredField(
+                    missingBit: (0xF & ~_ncSeen).trailingZeroBitCount,
+                    nulSeparatedNames: "accent\0accentForeground\0background\0foreground",
+                    at: _d.codingPath
+                )
+            }
+            return Self(
+                accent: _nc_accent.unsafelyUnwrapped,
+                accentForeground: _nc_accentForeground.unsafelyUnwrapped,
+                background: _nc_background.unsafelyUnwrapped,
+                foreground: _nc_foreground.unsafelyUnwrapped,
+                extraFields: _ncExtraFields
+            )
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inline(never)
+    @_optimize(size)
+    func _encodeDAGCBORWithExtraFields(
+        to encoder: inout CBORDirectEncoder,
+        withTypeTag _: String?
+    ) throws(CodingError.Encoding) {
+        try encoder.encodeStructFields(count: nil) { d throws(CodingError.Encoding) in
+            try d.encode(field: _NewCodableFields._petrelDollarType, value: Self.typeIdentifier)
+            try d.encode(field: _NewCodableFields.accent, value: self.accent)
+            try d.encode(field: _NewCodableFields.background, value: self.background)
+            try d.encode(field: _NewCodableFields.foreground, value: self.foreground)
+            try d.encode(field: _NewCodableFields.accentForeground, value: self.accentForeground)
+            for (key, value) in extraFields {
+                try d.encode(key: key, value: value)
+            }
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    public func _encodeDAGCBOR(
+        to encoder: inout CBORDirectEncoder,
+        withTypeTag _: String?
+    ) throws(CodingError.Encoding) {
+        if _slowPath(!extraFields.isEmpty) {
+            try _encodeDAGCBORWithExtraFields(to: &encoder, withTypeTag: nil)
+            return
+        }
+        try encoder._beginCanonicalMap(count: 5, estimatedCapacity: 130)
+        encoder._appendPreformattedCBOR("\u{65}$type\u{78}\u{19}site.standard.theme.basic")
+        encoder._appendPreformattedCBOR("\u{66}accent")
+        try encoder.encode(accent)
+        encoder._appendPreformattedCBOR("\u{6a}background")
+        try encoder.encode(background)
+        encoder._appendPreformattedCBOR("\u{6a}foreground")
+        try encoder.encode(foreground)
+        encoder._appendPreformattedCBOR("\u{70}accentForeground")
+        try encoder.encode(accentForeground)
+        encoder._endCanonicalMap()
+    }
+
     public func hash(into hasher: inout Hasher) {
         hasher.combine(accent)
         hasher.combine(accentForeground)
@@ -492,6 +714,70 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> SiteStandardThemeBasicAccentUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "SiteStandardThemeBasicAccentUnion: missing '$type'")
+                }
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(ATProtocolUnknown.decode(from: &d))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .siteStandardThemeColorRgb:
+                        return try .siteStandardThemeColorRgb(
+                            _LexiconUnionCBORCoding.decodeMember(SiteStandardThemeColor.Rgb.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "SiteStandardThemeBasicAccentUnion: unexpected unknown tag")
+                    }
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> SiteStandardThemeBasicAccentUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "SiteStandardThemeBasicAccentUnion: missing '$type'")
+                }
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(d.decode(ATProtocolUnknown.self))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .siteStandardThemeColorRgb:
+                        return try .siteStandardThemeColorRgb(
+                            _LexiconUnionCBORCoding.decodeMember(SiteStandardThemeColor.Rgb.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "SiteStandardThemeBasicAccentUnion: unexpected unknown tag")
+                    }
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+            switch self {
+            case let .siteStandardThemeColorRgb(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "site.standard.theme.color#rgb", to: &encoder)
+            case let .unexpected(container):
+                try container.encode(to: &encoder)
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
             switch self {
             case let .siteStandardThemeColorRgb(value):
@@ -663,6 +949,70 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
             switch self {
             case let .siteStandardThemeColorRgb(value):
                 try _LexiconUnionNewCoding.encodeMember(value, typeTag: "site.standard.theme.color#rgb", to: &encoder)
+            case let .unexpected(container):
+                try container.encode(to: &encoder)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> SiteStandardThemeBasicAccentForegroundUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "SiteStandardThemeBasicAccentForegroundUnion: missing '$type'")
+                }
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(ATProtocolUnknown.decode(from: &d))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .siteStandardThemeColorRgb:
+                        return try .siteStandardThemeColorRgb(
+                            _LexiconUnionCBORCoding.decodeMember(SiteStandardThemeColor.Rgb.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "SiteStandardThemeBasicAccentForegroundUnion: unexpected unknown tag")
+                    }
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> SiteStandardThemeBasicAccentForegroundUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "SiteStandardThemeBasicAccentForegroundUnion: missing '$type'")
+                }
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(d.decode(ATProtocolUnknown.self))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .siteStandardThemeColorRgb:
+                        return try .siteStandardThemeColorRgb(
+                            _LexiconUnionCBORCoding.decodeMember(SiteStandardThemeColor.Rgb.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "SiteStandardThemeBasicAccentForegroundUnion: unexpected unknown tag")
+                    }
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+            switch self {
+            case let .siteStandardThemeColorRgb(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "site.standard.theme.color#rgb", to: &encoder)
             case let .unexpected(container):
                 try container.encode(to: &encoder)
             }
@@ -844,6 +1194,70 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> SiteStandardThemeBasicBackgroundUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "SiteStandardThemeBasicBackgroundUnion: missing '$type'")
+                }
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(ATProtocolUnknown.decode(from: &d))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .siteStandardThemeColorRgb:
+                        return try .siteStandardThemeColorRgb(
+                            _LexiconUnionCBORCoding.decodeMember(SiteStandardThemeColor.Rgb.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "SiteStandardThemeBasicBackgroundUnion: unexpected unknown tag")
+                    }
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> SiteStandardThemeBasicBackgroundUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "SiteStandardThemeBasicBackgroundUnion: missing '$type'")
+                }
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(d.decode(ATProtocolUnknown.self))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .siteStandardThemeColorRgb:
+                        return try .siteStandardThemeColorRgb(
+                            _LexiconUnionCBORCoding.decodeMember(SiteStandardThemeColor.Rgb.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "SiteStandardThemeBasicBackgroundUnion: unexpected unknown tag")
+                    }
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+            switch self {
+            case let .siteStandardThemeColorRgb(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "site.standard.theme.color#rgb", to: &encoder)
+            case let .unexpected(container):
+                try container.encode(to: &encoder)
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
             switch self {
             case let .siteStandardThemeColorRgb(value):
@@ -1020,6 +1434,70 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> SiteStandardThemeBasicForegroundUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "SiteStandardThemeBasicForegroundUnion: missing '$type'")
+                }
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(ATProtocolUnknown.decode(from: &d))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .siteStandardThemeColorRgb:
+                        return try .siteStandardThemeColorRgb(
+                            _LexiconUnionCBORCoding.decodeMember(SiteStandardThemeColor.Rgb.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "SiteStandardThemeBasicForegroundUnion: unexpected unknown tag")
+                    }
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> SiteStandardThemeBasicForegroundUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "SiteStandardThemeBasicForegroundUnion: missing '$type'")
+                }
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(d.decode(ATProtocolUnknown.self))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .siteStandardThemeColorRgb:
+                        return try .siteStandardThemeColorRgb(
+                            _LexiconUnionCBORCoding.decodeMember(SiteStandardThemeColor.Rgb.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "SiteStandardThemeBasicForegroundUnion: unexpected unknown tag")
+                    }
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+            switch self {
+            case let .siteStandardThemeColorRgb(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "site.standard.theme.color#rgb", to: &encoder)
+            case let .unexpected(container):
+                try container.encode(to: &encoder)
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
             switch self {
             case let .siteStandardThemeColorRgb(value):
@@ -1067,7 +1545,7 @@ public struct SiteStandardThemeBasic: ATProtocolCodable, ATProtocolValue, _Lexic
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentUnion: PetrelJSONCodable {}
+extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentUnion: PetrelJSONCodable, PetrelCBORCodable {}
 
 extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentUnion: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -1085,8 +1563,24 @@ extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentUnion: _PetrelFastJ
     }
 }
 
+extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentUnion: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentForegroundUnion: PetrelJSONCodable {}
+extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentForegroundUnion: PetrelJSONCodable, PetrelCBORCodable {}
 
 extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentForegroundUnion: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -1104,8 +1598,24 @@ extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentForegroundUnion: _P
     }
 }
 
+extension SiteStandardThemeBasic.SiteStandardThemeBasicAccentForegroundUnion: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension SiteStandardThemeBasic.SiteStandardThemeBasicBackgroundUnion: PetrelJSONCodable {}
+extension SiteStandardThemeBasic.SiteStandardThemeBasicBackgroundUnion: PetrelJSONCodable, PetrelCBORCodable {}
 
 extension SiteStandardThemeBasic.SiteStandardThemeBasicBackgroundUnion: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -1123,8 +1633,24 @@ extension SiteStandardThemeBasic.SiteStandardThemeBasicBackgroundUnion: _PetrelF
     }
 }
 
+extension SiteStandardThemeBasic.SiteStandardThemeBasicBackgroundUnion: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension SiteStandardThemeBasic.SiteStandardThemeBasicForegroundUnion: PetrelJSONCodable {}
+extension SiteStandardThemeBasic.SiteStandardThemeBasicForegroundUnion: PetrelJSONCodable, PetrelCBORCodable {}
 
 extension SiteStandardThemeBasic.SiteStandardThemeBasicForegroundUnion: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -1142,8 +1668,24 @@ extension SiteStandardThemeBasic.SiteStandardThemeBasicForegroundUnion: _PetrelF
     }
 }
 
+extension SiteStandardThemeBasic.SiteStandardThemeBasicForegroundUnion: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension SiteStandardThemeBasic: _LexiconObjectNewCodable {}
+extension SiteStandardThemeBasic: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
 
 extension SiteStandardThemeBasic: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -1156,6 +1698,22 @@ extension SiteStandardThemeBasic: _PetrelFastJSONCodable {
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
+extension SiteStandardThemeBasic: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
         }
         return nil
     }

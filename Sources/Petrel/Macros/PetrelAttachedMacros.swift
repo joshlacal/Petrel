@@ -227,8 +227,8 @@ public enum _PetrelWireValueCoding {
 
 /// Synthesizes full AT Protocol Lexicon record conformances (`ATProtocolValue`, `ATProtocolCodable`,
 /// Foundation `_LexiconObjectCodable`, OS 26+ `_LexiconObjectNewCodable`, `_PetrelFastJSONCodable`,
-/// canonical DAG-CBOR `toCBORValue()`, `extraFields`, memberwise `init`, `Equatable`, `Hashable`,
-/// and `Sendable`) with compile-time NSID validation.
+/// OS 26+ `_LexiconObjectCBORCodable`, `_PetrelFastDAGCBORCodable`, canonical DAG-CBOR `toCBORValue()`,
+/// `extraFields`, memberwise `init`, `Equatable`, `Hashable`, and `Sendable`) with compile-time NSID validation.
 @attached(
     member,
     names:
@@ -241,6 +241,9 @@ public enum _PetrelWireValueCoding {
         named(_NewCodableFields),
         named(_decodeNewCodable),
         named(_encodeNewCodable),
+        named(_decodeDAGCBOR),
+        named(_encodeDAGCBORWithExtraFields),
+        named(_encodeDAGCBOR),
         named(hash),
         named(isEqual),
         named(==),
@@ -257,12 +260,16 @@ public enum _PetrelWireValueCoding {
         _LexiconObjectCodable,
         _LexiconObjectNewCodable,
         _PetrelFastJSONCodable,
+        _LexiconObjectCBORCodable,
+        _PetrelFastDAGCBORCodable,
         Equatable,
         Hashable,
         Sendable,
     names:
         named(_petrelFastDecodeJSON),
-        named(_petrelFastEncodeJSON)
+        named(_petrelFastEncodeJSON),
+        named(_petrelFastDecodeDAGCBOR),
+        named(_petrelFastEncodeDAGCBOR)
 )
 public macro ATProtoRecord(
     _ nsid: String,
@@ -272,8 +279,8 @@ public macro ATProtoRecord(
 
 /// Synthesizes full AT Protocol Lexicon object conformances (`ATProtocolValue`, `ATProtocolCodable`,
 /// Foundation `_LexiconObjectCodable`, OS 26+ `_LexiconObjectNewCodable`, `_PetrelFastJSONCodable`,
-/// canonical DAG-CBOR `toCBORValue()`, `extraFields`, `$type` round-tripping, memberwise `init`,
-/// `Equatable`, `Hashable`, and `Sendable`).
+/// OS 26+ `_LexiconObjectCBORCodable`, `_PetrelFastDAGCBORCodable`, canonical DAG-CBOR `toCBORValue()`,
+/// `extraFields`, `$type` round-tripping, memberwise `init`, `Equatable`, `Hashable`, and `Sendable`).
 @attached(
     member,
     names:
@@ -286,6 +293,9 @@ public macro ATProtoRecord(
         named(_NewCodableFields),
         named(_decodeNewCodable),
         named(_encodeNewCodable),
+        named(_decodeDAGCBOR),
+        named(_encodeDAGCBORWithExtraFields),
+        named(_encodeDAGCBOR),
         named(hash),
         named(isEqual),
         named(==),
@@ -302,12 +312,16 @@ public macro ATProtoRecord(
         _LexiconObjectCodable,
         _LexiconObjectNewCodable,
         _PetrelFastJSONCodable,
+        _LexiconObjectCBORCodable,
+        _PetrelFastDAGCBORCodable,
         Equatable,
         Hashable,
         Sendable,
     names:
         named(_petrelFastDecodeJSON),
-        named(_petrelFastEncodeJSON)
+        named(_petrelFastEncodeJSON),
+        named(_petrelFastDecodeDAGCBOR),
+        named(_petrelFastEncodeDAGCBOR)
 )
 public macro ATProtoObject(
     typeIdentifier: String? = nil,
@@ -326,9 +340,10 @@ public macro LexiconKey(_ name: String) = #externalMacro(module: "PetrelMacrosPl
 public macro Indirect() = #externalMacro(module: "PetrelMacrosPlugin", type: "IndirectMacro")
 
 /// Synthesizes AT Protocol Lexicon `$type`-discriminated union decoding, encoding (Foundation +
-/// OS 26+ `PetrelJSONCodable` + `_PetrelFastJSONCodable`), canonical DAG-CBOR `toCBORValue()`,
-/// `.unexpected(ATProtocolUnknown)` handling (for open unions), optional payload accessor properties,
-/// `ATProtocolValue`, `ATProtocolCodable`, `Equatable`, `Hashable`, and `Sendable`.
+/// OS 26+ `PetrelJSONCodable` + `_PetrelFastJSONCodable` + `PetrelCBORCodable` + `_PetrelFastDAGCBORCodable`),
+/// canonical DAG-CBOR `toCBORValue()`, `.unexpected(ATProtocolUnknown)` handling (for open unions),
+/// optional payload accessor properties, `ATProtocolValue`, `ATProtocolCodable`, `Equatable`, `Hashable`,
+/// and `Sendable`.
 @attached(member, names: arbitrary)
 @attached(
     extension,
@@ -337,12 +352,16 @@ public macro Indirect() = #externalMacro(module: "PetrelMacrosPlugin", type: "In
         ATProtocolCodable,
         PetrelJSONCodable,
         _PetrelFastJSONCodable,
+        PetrelCBORCodable,
+        _PetrelFastDAGCBORCodable,
         Equatable,
         Hashable,
         Sendable,
     names:
         named(_petrelFastDecodeJSON),
-        named(_petrelFastEncodeJSON)
+        named(_petrelFastEncodeJSON),
+        named(_petrelFastDecodeDAGCBOR),
+        named(_petrelFastEncodeDAGCBOR)
 )
 public macro ATProtoUnion(closed: Bool = false) = #externalMacro(module: "PetrelMacrosPlugin", type: "ATProtoUnionMacro")
 

@@ -123,7 +123,81 @@ public enum Message: Codable, Sendable, XRPCSubscriptionMessage {
         switch self {
 {% for variant in variants %}
         case .{{ variant.case_name }}(let value):
-            try value.encode(to: &encoder)
+            try encoder.encode(value)
+{% endfor %}
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    {% if inlinable_new_codable %}@_optimize(size)
+    @inlinable
+    {% else %}@inline(never)
+    @_optimize(size)
+    {% endif %}public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Message {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_NewCodableTypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Message: missing '$type'")
+            }
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+{% for variant in variants %}
+                case .{{ variant.case_name }}:
+                    return .{{ variant.case_name }}(try {{ variant.type }}.decode(from: &d))
+{% endfor %}
+                case let ._petrelUnknown(type):
+                    throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "Unknown message type: \(type)")
+                }
+            }
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    {% if inlinable_new_codable %}@inlinable
+    {% endif %}public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> Message {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                try d.decodeString(_NewCodableTypeTagVisitor())
+            }) else {
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Message: missing '$type'")
+            }
+            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                switch tag {
+{% for variant in variants %}
+                case .{{ variant.case_name }}:
+                    return .{{ variant.case_name }}(try d.decode({{ variant.type }}.self))
+{% endfor %}
+                case let ._petrelUnknown(type):
+                    throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "Unknown message type: \(type)")
+                }
+            }
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    {% if inlinable_new_codable %}@inlinable
+    {% endif %}public static func decodeEventStreamPayload(
+        typeTag: UTF8Span,
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> Message {
+        switch try _NewCodableTypeTagVisitor().visitUTF8Bytes(typeTag) {
+{% for variant in variants %}
+        case .{{ variant.case_name }}:
+            return .{{ variant.case_name }}(try decoder.decode({{ variant.type }}.self))
+{% endfor %}
+        case let ._petrelUnknown(type):
+            throw CodingError.dataCorrupted(at: decoder.codingPath, debugDescription: "Unknown message type: \(type)")
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    {% if inlinable_new_codable %}@inlinable
+    {% endif %}public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        switch self {
+{% for variant in variants %}
+        case .{{ variant.case_name }}(let value):
+            try encoder.encode(value)
 {% endfor %}
         }
     }

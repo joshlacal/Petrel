@@ -247,6 +247,114 @@ public struct ChatBskyConvoGetLog {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_cursor: String?
+                var _nc_logs: [OutputLogsUnion]?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .cursor:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_cursor = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .logs:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_logs = try valueDecoder.decode([OutputLogsUnion].self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_logs else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("logs", at: structDecoder.codingPath)
+                }
+                return Self(
+                    cursor: _nc_cursor,
+                    logs: _nc_logs
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public static func _decodeDAGCBOR(
+            from decoder: inout CBORParserDecoder,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_cursor: String?
+                var _nc_logs: [OutputLogsUnion]?
+                var _ncSeen: UInt32 = 0
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    case .cursor:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_cursor = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(String.self, name: "cursor", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .logs:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            _nc_logs = try _d.decode([OutputLogsUnion].self)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                guard let _nc_logs else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("logs", at: _d.codingPath)
+                }
+                return Self(
+                    cursor: _nc_cursor,
+                    logs: _nc_logs
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public func _encodeDAGCBOR(
+            to encoder: inout CBORDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            var _mapCount = 1
+            _mapCount &+= (typeTag != nil ? 1 : 0)
+            _mapCount &+= (cursor != nil ? 1 : 0)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 38)
+            encoder._appendPreformattedCBOR("\u{64}logs")
+            try encoder.encode(logs)
+            if let typeTag {
+                encoder._appendPreformattedCBOR("\u{65}$type")
+                try encoder.encodeString(typeTag)
+            }
+            if let value = cursor {
+                encoder._appendPreformattedCBOR("\u{66}cursor")
+                try encoder.encode(value)
+            }
+            encoder._endCanonicalMap()
+        }
+
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 2)
             if let value = cursor {
@@ -1134,6 +1242,362 @@ public struct ChatBskyConvoGetLog {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputLogsUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "OutputLogsUnion: missing '$type'")
+                }
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(ATProtocolUnknown.decode(from: &d))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .chatBskyConvoDefsLogBeginConvo:
+                        return try .chatBskyConvoDefsLogBeginConvo(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogBeginConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogAcceptConvo:
+                        return try .chatBskyConvoDefsLogAcceptConvo(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogAcceptConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogLeaveConvo:
+                        return try .chatBskyConvoDefsLogLeaveConvo(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogLeaveConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogMuteConvo:
+                        return try .chatBskyConvoDefsLogMuteConvo(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogMuteConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogUnmuteConvo:
+                        return try .chatBskyConvoDefsLogUnmuteConvo(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogUnmuteConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogCreateMessage:
+                        return try .chatBskyConvoDefsLogCreateMessage(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogCreateMessage.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogDeleteMessage:
+                        return try .chatBskyConvoDefsLogDeleteMessage(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogDeleteMessage.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogReadMessage:
+                        return try .chatBskyConvoDefsLogReadMessage(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogReadMessage.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogAddReaction:
+                        return try .chatBskyConvoDefsLogAddReaction(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogAddReaction.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogRemoveReaction:
+                        return try .chatBskyConvoDefsLogRemoveReaction(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogRemoveReaction.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogReadConvo:
+                        return try .chatBskyConvoDefsLogReadConvo(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogReadConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogAddMember:
+                        return try .chatBskyConvoDefsLogAddMember(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogAddMember.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogRemoveMember:
+                        return try .chatBskyConvoDefsLogRemoveMember(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogRemoveMember.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogMemberJoin:
+                        return try .chatBskyConvoDefsLogMemberJoin(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogMemberJoin.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogMemberLeave:
+                        return try .chatBskyConvoDefsLogMemberLeave(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogMemberLeave.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogLockConvo:
+                        return try .chatBskyConvoDefsLogLockConvo(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogLockConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogUnlockConvo:
+                        return try .chatBskyConvoDefsLogUnlockConvo(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogUnlockConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogLockConvoPermanently:
+                        return try .chatBskyConvoDefsLogLockConvoPermanently(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogLockConvoPermanently.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogEditGroup:
+                        return try .chatBskyConvoDefsLogEditGroup(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogEditGroup.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogCreateJoinLink:
+                        return try .chatBskyConvoDefsLogCreateJoinLink(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogCreateJoinLink.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogEditJoinLink:
+                        return try .chatBskyConvoDefsLogEditJoinLink(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogEditJoinLink.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogEnableJoinLink:
+                        return try .chatBskyConvoDefsLogEnableJoinLink(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogEnableJoinLink.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogDisableJoinLink:
+                        return try .chatBskyConvoDefsLogDisableJoinLink(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogDisableJoinLink.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogIncomingJoinRequest:
+                        return try .chatBskyConvoDefsLogIncomingJoinRequest(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogIncomingJoinRequest.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogApproveJoinRequest:
+                        return try .chatBskyConvoDefsLogApproveJoinRequest(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogApproveJoinRequest.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogRejectJoinRequest:
+                        return try .chatBskyConvoDefsLogRejectJoinRequest(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogRejectJoinRequest.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogOutgoingJoinRequest:
+                        return try .chatBskyConvoDefsLogOutgoingJoinRequest(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogOutgoingJoinRequest.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogWithdrawIncomingJoinRequest:
+                        return try .chatBskyConvoDefsLogWithdrawIncomingJoinRequest(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogWithdrawIncomingJoinRequest.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogWithdrawOutgoingJoinRequest:
+                        return try .chatBskyConvoDefsLogWithdrawOutgoingJoinRequest(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogWithdrawOutgoingJoinRequest.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogReadJoinRequests:
+                        return try .chatBskyConvoDefsLogReadJoinRequests(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogReadJoinRequests.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "OutputLogsUnion: unexpected unknown tag")
+                    }
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> OutputLogsUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "OutputLogsUnion: missing '$type'")
+                }
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(d.decode(ATProtocolUnknown.self))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .chatBskyConvoDefsLogBeginConvo:
+                        return try .chatBskyConvoDefsLogBeginConvo(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogBeginConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogAcceptConvo:
+                        return try .chatBskyConvoDefsLogAcceptConvo(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogAcceptConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogLeaveConvo:
+                        return try .chatBskyConvoDefsLogLeaveConvo(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogLeaveConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogMuteConvo:
+                        return try .chatBskyConvoDefsLogMuteConvo(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogMuteConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogUnmuteConvo:
+                        return try .chatBskyConvoDefsLogUnmuteConvo(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogUnmuteConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogCreateMessage:
+                        return try .chatBskyConvoDefsLogCreateMessage(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogCreateMessage.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogDeleteMessage:
+                        return try .chatBskyConvoDefsLogDeleteMessage(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogDeleteMessage.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogReadMessage:
+                        return try .chatBskyConvoDefsLogReadMessage(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogReadMessage.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogAddReaction:
+                        return try .chatBskyConvoDefsLogAddReaction(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogAddReaction.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogRemoveReaction:
+                        return try .chatBskyConvoDefsLogRemoveReaction(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogRemoveReaction.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogReadConvo:
+                        return try .chatBskyConvoDefsLogReadConvo(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogReadConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogAddMember:
+                        return try .chatBskyConvoDefsLogAddMember(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogAddMember.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogRemoveMember:
+                        return try .chatBskyConvoDefsLogRemoveMember(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogRemoveMember.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogMemberJoin:
+                        return try .chatBskyConvoDefsLogMemberJoin(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogMemberJoin.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogMemberLeave:
+                        return try .chatBskyConvoDefsLogMemberLeave(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogMemberLeave.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogLockConvo:
+                        return try .chatBskyConvoDefsLogLockConvo(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogLockConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogUnlockConvo:
+                        return try .chatBskyConvoDefsLogUnlockConvo(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogUnlockConvo.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogLockConvoPermanently:
+                        return try .chatBskyConvoDefsLogLockConvoPermanently(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogLockConvoPermanently.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogEditGroup:
+                        return try .chatBskyConvoDefsLogEditGroup(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogEditGroup.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogCreateJoinLink:
+                        return try .chatBskyConvoDefsLogCreateJoinLink(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogCreateJoinLink.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogEditJoinLink:
+                        return try .chatBskyConvoDefsLogEditJoinLink(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogEditJoinLink.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogEnableJoinLink:
+                        return try .chatBskyConvoDefsLogEnableJoinLink(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogEnableJoinLink.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogDisableJoinLink:
+                        return try .chatBskyConvoDefsLogDisableJoinLink(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogDisableJoinLink.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogIncomingJoinRequest:
+                        return try .chatBskyConvoDefsLogIncomingJoinRequest(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogIncomingJoinRequest.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogApproveJoinRequest:
+                        return try .chatBskyConvoDefsLogApproveJoinRequest(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogApproveJoinRequest.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogRejectJoinRequest:
+                        return try .chatBskyConvoDefsLogRejectJoinRequest(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogRejectJoinRequest.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogOutgoingJoinRequest:
+                        return try .chatBskyConvoDefsLogOutgoingJoinRequest(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogOutgoingJoinRequest.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogWithdrawIncomingJoinRequest:
+                        return try .chatBskyConvoDefsLogWithdrawIncomingJoinRequest(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogWithdrawIncomingJoinRequest.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogWithdrawOutgoingJoinRequest:
+                        return try .chatBskyConvoDefsLogWithdrawOutgoingJoinRequest(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogWithdrawOutgoingJoinRequest.self, from: &d)
+                        )
+                    case .chatBskyConvoDefsLogReadJoinRequests:
+                        return try .chatBskyConvoDefsLogReadJoinRequests(
+                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.LogReadJoinRequests.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "OutputLogsUnion: unexpected unknown tag")
+                    }
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+            switch self {
+            case let .chatBskyConvoDefsLogBeginConvo(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logBeginConvo", to: &encoder)
+            case let .chatBskyConvoDefsLogAcceptConvo(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logAcceptConvo", to: &encoder)
+            case let .chatBskyConvoDefsLogLeaveConvo(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logLeaveConvo", to: &encoder)
+            case let .chatBskyConvoDefsLogMuteConvo(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logMuteConvo", to: &encoder)
+            case let .chatBskyConvoDefsLogUnmuteConvo(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logUnmuteConvo", to: &encoder)
+            case let .chatBskyConvoDefsLogCreateMessage(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logCreateMessage", to: &encoder)
+            case let .chatBskyConvoDefsLogDeleteMessage(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logDeleteMessage", to: &encoder)
+            case let .chatBskyConvoDefsLogReadMessage(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logReadMessage", to: &encoder)
+            case let .chatBskyConvoDefsLogAddReaction(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logAddReaction", to: &encoder)
+            case let .chatBskyConvoDefsLogRemoveReaction(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logRemoveReaction", to: &encoder)
+            case let .chatBskyConvoDefsLogReadConvo(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logReadConvo", to: &encoder)
+            case let .chatBskyConvoDefsLogAddMember(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logAddMember", to: &encoder)
+            case let .chatBskyConvoDefsLogRemoveMember(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logRemoveMember", to: &encoder)
+            case let .chatBskyConvoDefsLogMemberJoin(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logMemberJoin", to: &encoder)
+            case let .chatBskyConvoDefsLogMemberLeave(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logMemberLeave", to: &encoder)
+            case let .chatBskyConvoDefsLogLockConvo(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logLockConvo", to: &encoder)
+            case let .chatBskyConvoDefsLogUnlockConvo(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logUnlockConvo", to: &encoder)
+            case let .chatBskyConvoDefsLogLockConvoPermanently(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logLockConvoPermanently", to: &encoder)
+            case let .chatBskyConvoDefsLogEditGroup(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logEditGroup", to: &encoder)
+            case let .chatBskyConvoDefsLogCreateJoinLink(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logCreateJoinLink", to: &encoder)
+            case let .chatBskyConvoDefsLogEditJoinLink(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logEditJoinLink", to: &encoder)
+            case let .chatBskyConvoDefsLogEnableJoinLink(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logEnableJoinLink", to: &encoder)
+            case let .chatBskyConvoDefsLogDisableJoinLink(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logDisableJoinLink", to: &encoder)
+            case let .chatBskyConvoDefsLogIncomingJoinRequest(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logIncomingJoinRequest", to: &encoder)
+            case let .chatBskyConvoDefsLogApproveJoinRequest(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logApproveJoinRequest", to: &encoder)
+            case let .chatBskyConvoDefsLogRejectJoinRequest(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logRejectJoinRequest", to: &encoder)
+            case let .chatBskyConvoDefsLogOutgoingJoinRequest(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logOutgoingJoinRequest", to: &encoder)
+            case let .chatBskyConvoDefsLogWithdrawIncomingJoinRequest(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest", to: &encoder)
+            case let .chatBskyConvoDefsLogWithdrawOutgoingJoinRequest(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest", to: &encoder)
+            case let .chatBskyConvoDefsLogReadJoinRequests(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#logReadJoinRequests", to: &encoder)
+            case let .unexpected(container):
+                try container.encode(to: &encoder)
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
             switch self {
             case let .chatBskyConvoDefsLogBeginConvo(value):
@@ -1621,7 +2085,7 @@ extension ChatBskyConvoGetLog.Parameters: XRPCCursorPaginatedParameters {
 extension ChatBskyConvoGetLog.Output: XRPCCursorPaginatedOutput {}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ChatBskyConvoGetLog.OutputLogsUnion: PetrelJSONCodable {}
+extension ChatBskyConvoGetLog.OutputLogsUnion: PetrelJSONCodable, PetrelCBORCodable {}
 
 extension ChatBskyConvoGetLog.OutputLogsUnion: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -1639,8 +2103,24 @@ extension ChatBskyConvoGetLog.OutputLogsUnion: _PetrelFastJSONCodable {
     }
 }
 
+extension ChatBskyConvoGetLog.OutputLogsUnion: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ChatBskyConvoGetLog.Output: _LexiconObjectNewCodable {}
+extension ChatBskyConvoGetLog.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
 
 extension ChatBskyConvoGetLog.Output: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -1653,6 +2133,22 @@ extension ChatBskyConvoGetLog.Output: _PetrelFastJSONCodable {
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
+extension ChatBskyConvoGetLog.Output: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
         }
         return nil
     }

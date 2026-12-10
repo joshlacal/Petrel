@@ -60,6 +60,7 @@ class EnumGenerator:
             inlinable_new_codable=self.swift_code_generator.inlinable_new_codable,
             concrete_new_codable_decode=self.swift_code_generator.concrete_new_codable_decode,
             hot_spec_decode=self.swift_code_generator.hot_spec_decode,
+            hot_dag_cbor=self.swift_code_generator._current_hot_dag_cbor,
         )
         self.swift_code_generator.enums += enum_code + "\n\n"
         self.swift_code_generator.register_new_codable(
@@ -118,6 +119,7 @@ class EnumGenerator:
             inlinable_new_codable=self.swift_code_generator.inlinable_new_codable,
             concrete_new_codable_decode=self.swift_code_generator.concrete_new_codable_decode,
             hot_spec_decode=self.swift_code_generator.hot_spec_decode,
+            hot_dag_cbor=self.swift_code_generator.is_hot_dag_cbor(def_name),
         )
         self.swift_code_generator.enums += enum_code + "\n\n"
         self.swift_code_generator.register_new_codable(
@@ -150,6 +152,7 @@ class EnumGenerator:
             inlinable_new_codable=self.swift_code_generator.inlinable_new_codable,
             concrete_new_codable_decode=self.swift_code_generator.concrete_new_codable_decode,
             hot_spec_decode=self.swift_code_generator.hot_spec_decode,
+            hot_dag_cbor=self.swift_code_generator.is_hot_dag_cbor(name),
         )
         self.swift_code_generator.enums += swift_code + "\n\n"
         swift_union_name = self.swift_code_generator.template_manager.env.filters['convertRefToSwift'](unique_union_name)

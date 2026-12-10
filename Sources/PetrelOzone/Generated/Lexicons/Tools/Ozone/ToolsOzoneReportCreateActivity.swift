@@ -282,6 +282,214 @@ public struct ToolsOzoneReportCreateActivity {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_reportId: Int?
+                var _nc_eventId: Int?
+                var _nc_activity: InputActivityUnion?
+                var _nc_internalNote: String?
+                var _nc_publicNote: String?
+                var _nc_isAutomated: Bool?
+                var _nc_meta: ATProtocolUnknown?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .reportId:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_reportId = try _LexiconCBORHelpers.decodeOptionalNonNullable(Int.self, name: "reportId", from: &valueDecoder, strict: strict)
+                    case .eventId:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_eventId = try _LexiconCBORHelpers.decodeOptionalNonNullable(Int.self, name: "eventId", from: &valueDecoder, strict: strict)
+                    case .activity:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_activity = try valueDecoder.decode(InputActivityUnion.self)
+                    case .internalNote:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_internalNote = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "internalNote", from: &valueDecoder, strict: strict)
+                    case .publicNote:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
+                        _nc_publicNote = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "publicNote", from: &valueDecoder, strict: strict)
+                    case .isAutomated:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_isAutomated = try _LexiconCBORHelpers.decodeOptionalNonNullable(Bool.self, name: "isAutomated", from: &valueDecoder, strict: strict)
+                    case .meta:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
+                        _nc_meta = try _LexiconCBORHelpers.decodeOptionalNonNullable(ATProtocolUnknown.self, name: "meta", from: &valueDecoder, strict: strict)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_activity else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("activity", at: structDecoder.codingPath)
+                }
+                return Self(
+                    reportId: _nc_reportId,
+                    eventId: _nc_eventId,
+                    activity: _nc_activity,
+                    internalNote: _nc_internalNote,
+                    publicNote: _nc_publicNote,
+                    isAutomated: _nc_isAutomated,
+                    meta: _nc_meta
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public static func _decodeDAGCBOR(
+            from decoder: inout CBORParserDecoder,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_reportId: Int?
+                var _nc_eventId: Int?
+                var _nc_activity: InputActivityUnion?
+                var _nc_internalNote: String?
+                var _nc_publicNote: String?
+                var _nc_isAutomated: Bool?
+                var _nc_meta: ATProtocolUnknown?
+                var _ncSeen: UInt32 = 0
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    case .reportId:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_reportId = try _LexiconCBORHelpers.decodeOptionalNonNullable(Int.self, name: "reportId", from: &_d, strict: strict)
+                        }
+                    case .eventId:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            _nc_eventId = try _LexiconCBORHelpers.decodeOptionalNonNullable(Int.self, name: "eventId", from: &_d, strict: strict)
+                        }
+                    case .activity:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            _nc_activity = try _d.decode(InputActivityUnion.self)
+                        }
+                    case .internalNote:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            _nc_internalNote = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "internalNote", from: &_d, strict: strict)
+                        }
+                    case .publicNote:
+                        if (_ncSeen & (1 << 4)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 4
+                            _nc_publicNote = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "publicNote", from: &_d, strict: strict)
+                        }
+                    case .isAutomated:
+                        if (_ncSeen & (1 << 5)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 5
+                            _nc_isAutomated = try _LexiconCBORHelpers.decodeOptionalNonNullable(Bool.self, name: "isAutomated", from: &_d, strict: strict)
+                        }
+                    case .meta:
+                        if (_ncSeen & (1 << 6)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 6
+                            _nc_meta = try _LexiconCBORHelpers.decodeOptionalNonNullable(ATProtocolUnknown.self, name: "meta", from: &_d, strict: strict)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                guard let _nc_activity else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("activity", at: _d.codingPath)
+                }
+                return Self(
+                    reportId: _nc_reportId,
+                    eventId: _nc_eventId,
+                    activity: _nc_activity,
+                    internalNote: _nc_internalNote,
+                    publicNote: _nc_publicNote,
+                    isAutomated: _nc_isAutomated,
+                    meta: _nc_meta
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public func _encodeDAGCBOR(
+            to encoder: inout CBORDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            var _mapCount = 1
+            _mapCount &+= (typeTag != nil ? 1 : 0)
+            _mapCount &+= (reportId != nil ? 1 : 0)
+            _mapCount &+= (eventId != nil ? 1 : 0)
+            _mapCount &+= (internalNote != nil ? 1 : 0)
+            _mapCount &+= (publicNote != nil ? 1 : 0)
+            _mapCount &+= (isAutomated != nil ? 1 : 0)
+            _mapCount &+= (meta != nil ? 1 : 0)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 148)
+            if let value = meta {
+                encoder._appendPreformattedCBOR("\u{64}meta")
+                try encoder.encode(value)
+            }
+            if let typeTag {
+                encoder._appendPreformattedCBOR("\u{65}$type")
+                try encoder.encodeString(typeTag)
+            }
+            if let value = eventId {
+                encoder._appendPreformattedCBOR("\u{67}eventId")
+                try encoder.encode(value)
+            }
+            encoder._appendPreformattedCBOR("\u{68}activity")
+            try encoder.encode(activity)
+            if let value = reportId {
+                encoder._appendPreformattedCBOR("\u{68}reportId")
+                try encoder.encode(value)
+            }
+            if let value = publicNote {
+                encoder._appendPreformattedCBOR("\u{6a}publicNote")
+                try encoder.encode(value)
+            }
+            if let value = isAutomated {
+                encoder._appendPreformattedCBOR("\u{6b}isAutomated")
+                try encoder.encode(value)
+            }
+            if let value = internalNote {
+                encoder._appendPreformattedCBOR("\u{6c}internalNote")
+                try encoder.encode(value)
+            }
+            encoder._endCanonicalMap()
+        }
+
         public func toCBORValue() throws -> Any {
             var map = OrderedCBORMap(minimumCapacity: 7)
             if let value = reportId {
@@ -453,6 +661,92 @@ public struct ToolsOzoneReportCreateActivity {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+            from decoder: inout D,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var _nc_activity: ToolsOzoneReportDefs.ReportActivityView?
+                var _ncSeen: UInt32 = 0
+                var _field: _NewCodableFields = ._petrelUnknown
+                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(_NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .activity:
+                        if (_ncSeen & (1 << 0)) != 0 { return }
+                        _ncSeen |= 1 << 0
+                        _nc_activity = try valueDecoder.decode(ToolsOzoneReportDefs.ReportActivityView.self)
+                    case ._petrelDollarType:
+                        break
+                    case ._petrelUnknown:
+                        break
+                    }
+                }
+                guard let _nc_activity else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("activity", at: structDecoder.codingPath)
+                }
+                return Self(
+                    activity: _nc_activity
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public static func _decodeDAGCBOR(
+            from decoder: inout CBORParserDecoder,
+            hidingTypeTag _: Bool
+        ) throws(CodingError.Decoding) -> Self {
+            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var _nc_activity: ToolsOzoneReportDefs.ReportActivityView?
+                var _ncSeen: UInt32 = 0
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    case .activity:
+                        if (_ncSeen & (1 << 0)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 0
+                            _nc_activity = try _d.decode(ToolsOzoneReportDefs.ReportActivityView.self)
+                        }
+                    case ._petrelDollarType:
+                        try _d._skipUnknownValue(&_c)
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                guard let _nc_activity else {
+                    try _LexiconCBORHelpers.throwMissingRequiredField("activity", at: _d.codingPath)
+                }
+                return Self(
+                    activity: _nc_activity
+                )
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public func _encodeDAGCBOR(
+            to encoder: inout CBORDirectEncoder,
+            withTypeTag typeTag: String?
+        ) throws(CodingError.Encoding) {
+            var _mapCount = 1
+            _mapCount &+= (typeTag != nil ? 1 : 0)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 24)
+            if let typeTag {
+                encoder._appendPreformattedCBOR("\u{65}$type")
+                try encoder.encodeString(typeTag)
+            }
+            encoder._appendPreformattedCBOR("\u{68}activity")
+            try encoder.encode(activity)
+            encoder._endCanonicalMap()
         }
 
         public func toCBORValue() throws -> Any {
@@ -698,6 +992,122 @@ public struct ToolsOzoneReportCreateActivity {
             }
         }
 
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inline(never)
+        @_optimize(size)
+        public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> InputActivityUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "InputActivityUnion: missing '$type'")
+                }
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(ATProtocolUnknown.decode(from: &d))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .toolsOzoneReportDefsQueueActivity:
+                        return try .toolsOzoneReportDefsQueueActivity(
+                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneReportDefs.QueueActivity.self, from: &d)
+                        )
+                    case .toolsOzoneReportDefsAssignmentActivity:
+                        return try .toolsOzoneReportDefsAssignmentActivity(
+                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneReportDefs.AssignmentActivity.self, from: &d)
+                        )
+                    case .toolsOzoneReportDefsEscalationActivity:
+                        return try .toolsOzoneReportDefsEscalationActivity(
+                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneReportDefs.EscalationActivity.self, from: &d)
+                        )
+                    case .toolsOzoneReportDefsCloseActivity:
+                        return try .toolsOzoneReportDefsCloseActivity(
+                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneReportDefs.CloseActivity.self, from: &d)
+                        )
+                    case .toolsOzoneReportDefsReopenActivity:
+                        return try .toolsOzoneReportDefsReopenActivity(
+                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneReportDefs.ReopenActivity.self, from: &d)
+                        )
+                    case .toolsOzoneReportDefsNoteActivity:
+                        return try .toolsOzoneReportDefsNoteActivity(
+                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneReportDefs.NoteActivity.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "InputActivityUnion: unexpected unknown tag")
+                    }
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> InputActivityUnion {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
+                    try d.decodeString(_NewCodableTypeTagVisitor())
+                }) else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "InputActivityUnion: missing '$type'")
+                }
+                if case ._petrelUnknown = tag {
+                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        try .unexpected(d.decode(ATProtocolUnknown.self))
+                    }
+                }
+                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
+                    switch tag {
+                    case .toolsOzoneReportDefsQueueActivity:
+                        return try .toolsOzoneReportDefsQueueActivity(
+                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneReportDefs.QueueActivity.self, from: &d)
+                        )
+                    case .toolsOzoneReportDefsAssignmentActivity:
+                        return try .toolsOzoneReportDefsAssignmentActivity(
+                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneReportDefs.AssignmentActivity.self, from: &d)
+                        )
+                    case .toolsOzoneReportDefsEscalationActivity:
+                        return try .toolsOzoneReportDefsEscalationActivity(
+                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneReportDefs.EscalationActivity.self, from: &d)
+                        )
+                    case .toolsOzoneReportDefsCloseActivity:
+                        return try .toolsOzoneReportDefsCloseActivity(
+                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneReportDefs.CloseActivity.self, from: &d)
+                        )
+                    case .toolsOzoneReportDefsReopenActivity:
+                        return try .toolsOzoneReportDefsReopenActivity(
+                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneReportDefs.ReopenActivity.self, from: &d)
+                        )
+                    case .toolsOzoneReportDefsNoteActivity:
+                        return try .toolsOzoneReportDefsNoteActivity(
+                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneReportDefs.NoteActivity.self, from: &d)
+                        )
+                    case ._petrelUnknown:
+                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "InputActivityUnion: unexpected unknown tag")
+                    }
+                }
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+            switch self {
+            case let .toolsOzoneReportDefsQueueActivity(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#queueActivity", to: &encoder)
+            case let .toolsOzoneReportDefsAssignmentActivity(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#assignmentActivity", to: &encoder)
+            case let .toolsOzoneReportDefsEscalationActivity(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#escalationActivity", to: &encoder)
+            case let .toolsOzoneReportDefsCloseActivity(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#closeActivity", to: &encoder)
+            case let .toolsOzoneReportDefsReopenActivity(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#reopenActivity", to: &encoder)
+            case let .toolsOzoneReportDefsNoteActivity(value):
+                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "tools.ozone.report.defs#noteActivity", to: &encoder)
+            case let .unexpected(container):
+                try container.encode(to: &encoder)
+            }
+        }
+
         public func hash(into hasher: inout Hasher) {
             switch self {
             case let .toolsOzoneReportDefsQueueActivity(value):
@@ -885,7 +1295,7 @@ public extension ATProtoClient.Tools.Ozone.Report {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ToolsOzoneReportCreateActivity.InputActivityUnion: PetrelJSONCodable {}
+extension ToolsOzoneReportCreateActivity.InputActivityUnion: PetrelJSONCodable, PetrelCBORCodable {}
 
 extension ToolsOzoneReportCreateActivity.InputActivityUnion: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -903,8 +1313,24 @@ extension ToolsOzoneReportCreateActivity.InputActivityUnion: _PetrelFastJSONCoda
     }
 }
 
+extension ToolsOzoneReportCreateActivity.InputActivityUnion: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ToolsOzoneReportCreateActivity.Input: _LexiconObjectNewCodable {}
+extension ToolsOzoneReportCreateActivity.Input: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
 
 extension ToolsOzoneReportCreateActivity.Input: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -922,8 +1348,24 @@ extension ToolsOzoneReportCreateActivity.Input: _PetrelFastJSONCodable {
     }
 }
 
+extension ToolsOzoneReportCreateActivity.Input: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ToolsOzoneReportCreateActivity.Output: _LexiconObjectNewCodable {}
+extension ToolsOzoneReportCreateActivity.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
 
 extension ToolsOzoneReportCreateActivity.Output: _PetrelFastJSONCodable {
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
@@ -936,6 +1378,22 @@ extension ToolsOzoneReportCreateActivity.Output: _PetrelFastJSONCodable {
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
             return try PetrelJSON.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
+extension ToolsOzoneReportCreateActivity.Output: _PetrelFastDAGCBORCodable {
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
         }
         return nil
     }
