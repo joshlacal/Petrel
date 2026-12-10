@@ -450,11 +450,11 @@ extension ATProtocolDate: PetrelJSONCodable {
             case let .success(parsed):
                 switch parsed.kind {
                 case .canonicalMillisZ:
-                    return ATProtocolDate(date: parsed.date, rawStorage: .canonicalMillisZ)
+                    return ATProtocolDate(_referenceInterval: parsed.referenceInterval, rawStorage: .canonicalMillisZ)
                 case .canonicalSecondsZ:
-                    return ATProtocolDate(date: parsed.date, rawStorage: .canonicalSecondsZ)
+                    return ATProtocolDate(_referenceInterval: parsed.referenceInterval, rawStorage: .canonicalSecondsZ)
                 case .other:
-                    return ATProtocolDate(date: parsed.date, rawStorage: .verbatim(String(copying: buffer)))
+                    return ATProtocolDate(_referenceInterval: parsed.referenceInterval, rawStorage: .verbatim(String(copying: buffer)))
                 }
             case let .failure(failure):
                 throw CodingError.dataCorrupted(debugDescription: "Invalid datetime: \(failure.reason)")
@@ -467,11 +467,11 @@ extension ATProtocolDate: PetrelJSONCodable {
             case let .success(parsed):
                 switch parsed.kind {
                 case .canonicalMillisZ:
-                    return ATProtocolDate(date: parsed.date, rawStorage: .canonicalMillisZ)
+                    return ATProtocolDate(_referenceInterval: parsed.referenceInterval, rawStorage: .canonicalMillisZ)
                 case .canonicalSecondsZ:
-                    return ATProtocolDate(date: parsed.date, rawStorage: .canonicalSecondsZ)
+                    return ATProtocolDate(_referenceInterval: parsed.referenceInterval, rawStorage: .canonicalSecondsZ)
                 case .other:
-                    return ATProtocolDate(date: parsed.date, rawStorage: .verbatim(string))
+                    return ATProtocolDate(_referenceInterval: parsed.referenceInterval, rawStorage: .verbatim(string))
                 }
             case let .failure(failure):
                 throw CodingError.dataCorrupted(debugDescription: "Invalid datetime \(syntaxExcerpt(string)): \(failure.reason)")
@@ -488,20 +488,36 @@ extension ATProtocolDate: PetrelJSONCodable {
 
     @inlinable
     public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
-        try _encodeATProtocolDate(at: encoder.codingPath) { span throws(CodingError.Encoding) in
+        let encoded = try _encodeATProtocolDate { span throws(CodingError.Encoding) in
             try encoder.encodeString(span)
+        }
+        if !encoded {
+            throw _unrepresentableDateError(at: encoder.codingPath)
         }
     }
 
+    /// Built only when encoding fails. `encoder.codingPath` assembles an array of path
+    /// components, so the encoders read it here and not on the way into every date.
+    @usableFromInline
+    @inline(never)
+    func _unrepresentableDateError(at codingPath: CodingPath) -> CodingError.Encoding {
+        CodingError.invalidEncodedValue(
+            valueDescription: "Date \(date.timeIntervalSince1970) is outside years 0000-9999 and has no atproto datetime form",
+            at: codingPath
+        )
+    }
+
+    /// Writes the wire spelling through `body` and returns `true`, or returns `false`
+    /// without calling `body` when the date has no atproto datetime form.
     @usableFromInline
     func _encodeATProtocolDate(
-        at codingPath: CodingPath,
         _ body: (UTF8Span) throws(CodingError.Encoding) -> Void
-    ) throws(CodingError.Encoding) {
+    ) throws(CodingError.Encoding) -> Bool {
         switch rawStorage {
         case let .verbatim(rawString):
             let span = rawString.utf8Span
             try body(span)
+            return true
         case .canonicalMillisZ, .none:
             var storage: (UInt64, UInt64, UInt64) = (0, 0, 0)
             let count = withUnsafeMutableBytes(of: &storage) { rawBuf -> Int in
@@ -512,16 +528,14 @@ extension ATProtocolDate: PetrelJSONCodable {
                 )
             }
             guard count == 24 else {
-                throw CodingError.invalidEncodedValue(
-                    valueDescription: "Date \(date.timeIntervalSince1970) is outside years 0000-9999 and has no atproto datetime form",
-                    at: codingPath
-                )
+                return false
             }
             try withUnsafeBytes(of: &storage) { rawBuf throws(CodingError.Encoding) in
                 let ptr = rawBuf.baseAddress!.assumingMemoryBound(to: UInt8.self)
                 let utf8 = UTF8Span(unchecked: Span<UInt8>(_unsafeStart: ptr, count: 24), isKnownASCII: true)
                 try body(utf8)
             }
+            return true
         case .canonicalSecondsZ:
             var storage: (UInt64, UInt64, UInt64) = (0, 0, 0)
             let count = withUnsafeMutableBytes(of: &storage) { rawBuf -> Int in
@@ -532,16 +546,14 @@ extension ATProtocolDate: PetrelJSONCodable {
                 )
             }
             guard count == 20 else {
-                throw CodingError.invalidEncodedValue(
-                    valueDescription: "Date \(date.timeIntervalSince1970) is outside years 0000-9999 and has no atproto datetime form",
-                    at: codingPath
-                )
+                return false
             }
             try withUnsafeBytes(of: &storage) { rawBuf throws(CodingError.Encoding) in
                 let ptr = rawBuf.baseAddress!.assumingMemoryBound(to: UInt8.self)
                 let utf8 = UTF8Span(unchecked: Span<UInt8>(_unsafeStart: ptr, count: 20), isKnownASCII: true)
                 try body(utf8)
             }
+            return true
         }
     }
 }
@@ -2398,8 +2410,11 @@ extension ATProtocolDate: PetrelCBORCodable {
 
     @inlinable
     public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
-        try _encodeATProtocolDate(at: encoder.codingPath) { span throws(CodingError.Encoding) in
+        let encoded = try _encodeATProtocolDate { span throws(CodingError.Encoding) in
             try encoder.encodeString(span)
+        }
+        if !encoded {
+            throw _unrepresentableDateError(at: encoder.codingPath)
         }
     }
 }

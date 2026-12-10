@@ -174,14 +174,25 @@ public struct LanguageCodeContainer: Codable, ATProtocolCodable, Hashable, Senda
         try checkedLanguageTag()
     }
 
-    private var explicitLang: Locale.Language?
+    private final class _LanguageBox: Sendable {
+        let value: Locale.Language
+        init(_ value: Locale.Language) { self.value = value }
+    }
+
+    /// Held by reference: Locale.Language is a resilient Foundation type, and storing
+    /// it inline makes every copy of this struct go through runtime value witnesses.
+    private var explicitLangBox: _LanguageBox?
+
+    private var explicitLang: Locale.Language? {
+        explicitLangBox?.value
+    }
 
     public var lang: Locale.Language {
         get {
             explicitLang ?? Locale.Language(bcp47LanguageTag: wireTag ?? "")
         }
         set {
-            explicitLang = newValue
+            explicitLangBox = _LanguageBox(newValue)
             wireTag = nil
             wireValidated = false
         }
@@ -231,7 +242,7 @@ public struct LanguageCodeContainer: Codable, ATProtocolCodable, Hashable, Senda
 
     /// Standard initializer
     public init(lang: Locale.Language) {
-        explicitLang = lang
+        explicitLangBox = _LanguageBox(lang)
         wireTag = nil
         wireValidated = false
     }
@@ -240,7 +251,7 @@ public struct LanguageCodeContainer: Codable, ATProtocolCodable, Hashable, Senda
     /// well-formed BCP 47 tag is kept as written and fails when it is encoded;
     /// use ``init(validating:)`` to find out at the point of construction.
     public init(languageCode: String) {
-        explicitLang = nil
+        explicitLangBox = nil
         wireTag = languageCode
         wireValidated = LanguageTag.isWellFormed(languageCode)
     }
@@ -249,14 +260,14 @@ public struct LanguageCodeContainer: Codable, ATProtocolCodable, Hashable, Senda
     /// throwing ``ATProtocolError/invalidLanguage(_:)`` if it is not a valid tag.
     public init(validating languageTag: String) throws {
         _ = try LanguageTag(languageTag)
-        explicitLang = nil
+        explicitLangBox = nil
         wireTag = languageTag
         wireValidated = true
     }
 
     @usableFromInline
     internal init(uncheckedWellFormed wireTag: String) {
-        explicitLang = nil
+        explicitLangBox = nil
         self.wireTag = wireTag
         wireValidated = true
     }
@@ -275,7 +286,7 @@ public struct LanguageCodeContainer: Codable, ATProtocolCodable, Hashable, Senda
                 )
             )
         }
-        explicitLang = nil
+        explicitLangBox = nil
         wireTag = languageTag
         wireValidated = true
     }
