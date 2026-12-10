@@ -3084,26 +3084,24 @@ public actor NetworkService: NetworkServiceProtocol {
         as messageType: Message.Type,
         endpoint: String
     ) throws -> Message? {
-        let decoded: ATProtoWebSocketFrameDecoder.DecodedFrame
-        switch try ATProtoWebSocketFrameDecoder.decode(data, defaultLexicon: endpoint) {
-        case let .message(frame):
-            decoded = frame
+        switch try ATProtoWebSocketFrameDecoder._petrelDecodeEventStreamFrame(
+            data,
+            as: messageType,
+            defaultLexicon: endpoint,
+            includeSequence: false
+        ) {
+        case let .message(decoded, _, _):
+            return decoded
         case let .error(error):
             throw error
         case let .unknownOperation(operation):
             LogManager.logDebug("Skipping event-stream frame with unknown operation \(operation) on \(endpoint)")
             return nil
-        }
-        if let declared = (Message.self as? any XRPCSubscriptionMessage.Type)?.knownMessageTypes,
-           !declared.contains(decoded.messageType)
-        {
-            LogManager.logDebug("Skipping event-stream message of unknown type \(decoded.messageType) on \(endpoint)")
+        case let .unknownMessageType(resolvedType, _):
+            LogManager.logDebug("Skipping event-stream message of unknown type \(resolvedType) on \(endpoint)")
             return nil
-        }
-        do {
-            return try PetrelJSON.decode(Message.self, from: decoded.jsonData, fallback: jsonDecoder)
-        } catch {
-            LogManager.logError("Failed to decode JSON payload (\(decoded.jsonData.count) bytes) for message type: \(decoded.messageType)")
+        case let .undecodablePayload(resolvedType, _, error):
+            LogManager.logError("Failed to decode payload for message type: \(resolvedType)")
             throw error
         }
     }

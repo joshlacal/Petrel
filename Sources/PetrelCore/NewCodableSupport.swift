@@ -73,6 +73,25 @@ public protocol _PetrelFastJSONEncodable: Encodable {
 
 public typealias _PetrelFastJSONCodable = _PetrelFastJSONDecodable & _PetrelFastJSONEncodable
 
+/// Static fast-path DAG-CBOR decode hook available from Petrel's iOS 18 / macOS 15 floor.
+public protocol _PetrelFastDAGCBORDecodable: DAGCBORDecodable {
+    static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self?
+}
+
+public extension _PetrelFastDAGCBORDecodable {
+    @inlinable
+    static func _petrelFastDecodeDAGCBOR(from data: Data) throws -> Self? {
+        try _petrelFastDecodeDAGCBOR(from: data.bytes)
+    }
+}
+
+/// Static fast-path DAG-CBOR encode hook available from Petrel's iOS 18 / macOS 15 floor.
+public protocol _PetrelFastDAGCBOREncodable: DAGCBOREncodable {
+    func _petrelFastEncodeDAGCBOR() throws -> Data?
+}
+
+public typealias _PetrelFastDAGCBORCodable = _PetrelFastDAGCBORDecodable & _PetrelFastDAGCBOREncodable
+
 // MARK: - Foundation Data Bridge
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -87,6 +106,25 @@ public extension NewJSONDecoder {
 public extension NewJSONEncoder {
     @inlinable
     func encodeToData(_ value: some JSONEncodable) throws(CodingError.Encoding) -> Data {
+        let bytes: GrowableEncodingBytes = try encode(value)
+        let (storage, count) = bytes.deconstruct()
+        guard let pointer = storage.baseAddress else { return Data() }
+        return Data(bytesNoCopy: pointer, count: count, deallocator: .free)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public extension NewCBORDecoder {
+    @inlinable
+    func decode<T: CBORDecodable & ~Copyable>(_ type: T.Type, fromData data: Data) throws(CodingError.Decoding) -> T {
+        try decode(type, from: data.bytes)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public extension NewCBOREncoder {
+    @inlinable
+    func encodeToData(_ value: borrowing some CBOREncodable & ~Copyable) throws(CodingError.Encoding) -> Data {
         let bytes: GrowableEncodingBytes = try encode(value)
         let (storage, count) = bytes.deconstruct()
         guard let pointer = storage.baseAddress else { return Data() }
@@ -149,6 +187,60 @@ extension Array: PetrelJSONEncodable where Element: JSONEncodable {}
 extension Dictionary: PetrelJSONDecodable where Key: CodingStringKeyRepresentable, Value: JSONDecodable {}
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension Dictionary: PetrelJSONEncodable where Key: CodingStringKeyRepresentable, Value: JSONEncodable {}
+
+/// Copyable refinement of `CBORDecodable` enabling dynamic existential dispatch from
+/// iOS 18 / macOS 15 generic APIs into `NewCBORDecoder` when running on OS 26+.
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public protocol PetrelCBORDecodable: CBORDecodable {}
+
+/// Copyable refinement of `CBOREncodable` enabling dynamic existential dispatch from
+/// iOS 18 / macOS 15 generic APIs into `NewCBOREncoder` when running on OS 26+.
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public protocol PetrelCBOREncodable: CBOREncodable {}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public typealias PetrelCBORCodable = PetrelCBORDecodable & PetrelCBOREncodable
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension String: PetrelCBORCodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Int: PetrelCBORCodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Int8: PetrelCBORCodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Int16: PetrelCBORCodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Int32: PetrelCBORCodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Int64: PetrelCBORCodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension UInt: PetrelCBORCodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension UInt8: PetrelCBORCodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension UInt16: PetrelCBORCodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension UInt32: PetrelCBORCodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension UInt64: PetrelCBORCodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Float: PetrelCBORCodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Double: PetrelCBORCodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Bool: PetrelCBORCodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Optional: PetrelCBORDecodable where Wrapped: CBORDecodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Optional: PetrelCBOREncodable where Wrapped: CBOREncodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Array: PetrelCBORDecodable where Element: CBORDecodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Array: PetrelCBOREncodable where Element: CBOREncodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Dictionary: PetrelCBORDecodable where Key: CodingStringKeyRepresentable, Value: CBORDecodable {}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Dictionary: PetrelCBOREncodable where Key: CodingStringKeyRepresentable, Value: CBOREncodable {}
 
 // MARK: - Strict Mode & Backend Control Scopes
 
@@ -510,6 +602,181 @@ public enum PetrelJSON: Sendable {
             return try NewJSONEncoder(options: options).encodeToData(value)
         } catch {
             throw _petrelBridgeEncodingError(error)
+        }
+    }
+}
+
+// MARK: - Unified Availability-Gated DAG-CBOR Entry Points
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+@inline(never)
+@usableFromInline
+func _petrelBridgeCBORDecodingError(_ error: CodingError.Decoding) -> DAGCBORError {
+    let desc = error.userDebugDescription ?? "\(error)"
+    if desc.contains("nesting depth") || desc.contains("depth limit") {
+        return .depthLimitExceeded
+    }
+    if desc.contains("node count") {
+        return .nodeLimitExceeded
+    }
+    if desc.contains("trailing bytes") {
+        return .unconsumedTrailingBytes
+    }
+    if desc.contains("Floating-point") || desc.contains("floating-point") {
+        return .floatingPointNotAllowed
+    }
+    if desc.contains("Tag 42") || desc.contains("Invalid CID") || desc.contains("ATProtoLink") {
+        return .invalidCIDEncoding(desc)
+    }
+    if desc.contains("length exceeds remaining") {
+        return .invalidLength
+    }
+    if desc.contains("map key must be a text string") || desc.contains("Invalid map key") {
+        return .invalidMapKey
+    }
+    if desc.contains("Disallowed CBOR tag") || desc.contains("Indefinite-length") || desc.contains("Unsupported") {
+        return .unsupportedType(desc)
+    }
+    return .decodingFailed(desc)
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+@inline(never)
+@usableFromInline
+func _petrelBridgeCBOREncodingError(_ error: CodingError.Encoding) -> DAGCBORError {
+    let desc = error.userDebugDescription ?? "\(error)"
+    if desc.contains("Floating-point") || desc.contains("floating-point") || desc.contains("Floats are disallowed") {
+        return .floatingPointNotAllowed
+    }
+    if desc.contains("ATProtoLink") || desc.contains("Invalid CID") {
+        return .invalidCIDEncoding(desc)
+    }
+    if desc.contains("depth") {
+        return .depthLimitExceeded
+    }
+    return .encodingFailed(desc)
+}
+
+/// Availability-gated DAG-CBOR coding entry points for Petrel.
+///
+/// On Apple OS 26+ (and Linux), types conforming to `PetrelCBORDecodable` / `PetrelCBOREncodable`
+/// decode and encode directly via `SIMDSerialization` (`NewCBORDecoder` / `NewCBOREncoder`).
+/// On iOS 18–25 and macOS 15, or when legacy fallback is active, callers use the legacy
+/// `SwiftCBOR` / `DAGCBOR.encodeValue` paths.
+public enum PetrelDAGCBOR: Sendable {
+    /// Whether `SIMDSerialization` (`NewCBORDecoder` / `NewCBOREncoder`) is active on this OS and task.
+    public static var isUsingNewCodable: Bool {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return _PetrelSerializationBackendControl.shouldUseNewCodable
+        }
+        return false
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    static func _openAndDecode<T: PetrelCBORDecodable, R>(
+        _ type: T.Type,
+        from data: Data,
+        as _: R.Type
+    ) throws -> R {
+        try decodeNewCodable(type, from: data) as! R
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    static func _openAndEncode<T: PetrelCBOREncodable, V>(
+        _: T.Type,
+        value: V
+    ) throws -> Data {
+        try encodeNewCodable(value as! T)
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    static func _openEncode<T: PetrelCBOREncodable>(_ value: T) throws -> Data {
+        try encodeNewCodable(value)
+    }
+
+    /// Static fast-path decode for callers already inside `if #available(macOS 26, ...)`.
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func decodeNewCodable<T: CBORDecodable>(
+        _ type: T.Type,
+        from data: Data,
+        options: NewCBORDecoder.Options = .dagCBOR,
+        strict: Bool = false
+    ) throws -> T {
+        try decodeNewCodable(type, from: data.bytes, options: options, strict: strict)
+    }
+
+    /// Static fast-path decode from raw bytes with optional strict mode.
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func decodeNewCodable<T: CBORDecodable>(
+        _ type: T.Type,
+        from bytes: RawSpan,
+        options: NewCBORDecoder.Options = .dagCBOR,
+        strict: Bool = false
+    ) throws -> T {
+        guard !bytes.isEmpty else {
+            throw DAGCBORError.decodingFailed("Cannot decode empty data")
+        }
+        if strict {
+            return try _PetrelNewCodableStrictScope.withStrict {
+                do {
+                    return try NewCBORDecoder(options: options).decode(type, from: bytes)
+                } catch let error as CodingError.Decoding {
+                    throw _petrelBridgeCBORDecodingError(error)
+                }
+            }
+        }
+        do {
+            return try NewCBORDecoder(options: options).decode(type, from: bytes)
+        } catch {
+            throw _petrelBridgeCBORDecodingError(error)
+        }
+    }
+
+    /// Static fast-path encode for callers already inside `if #available(macOS 26, ...)`.
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func encodeNewCodable<T: CBOREncodable>(
+        _ value: T,
+        options: NewCBOREncoder.Options = .dagCBORRepositoryBlock
+    ) throws -> Data {
+        do {
+            return try NewCBOREncoder(options: options).encodeToData(value)
+        } catch {
+            throw _petrelBridgeCBOREncodingError(error)
+        }
+    }
+
+    /// Validates raw DAG-CBOR bytes via `NewCBORDecoder.validateDAGCBOR` using `limits`.
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func bridgeDecodingError(_ error: CodingError.Decoding) -> DAGCBORError {
+        _petrelBridgeCBORDecodingError(error)
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inlinable
+    public static func validateDAGCBOR(
+        _ bytes: RawSpan,
+        limits: DAGCBOR.PreflightLimits = .standard,
+        allowTrailingBytes: Bool = false
+    ) throws {
+        guard !bytes.isEmpty else {
+            throw DAGCBORError.decodingFailed("Cannot decode empty data")
+        }
+        var options = NewCBORDecoder.Options.dagCBOR
+        options.maximumRecursionDepth = limits.maximumDepth
+        options.maximumNodeCount = limits.maximumNodes
+        options.maximumContainerElements = limits.maximumContainerElements
+        options.allowTrailingBytes = allowTrailingBytes
+        do {
+            _ = try NewCBORDecoder.validateDAGCBOR(bytes, options: options)
+        } catch {
+            throw _petrelBridgeCBORDecodingError(error)
         }
     }
 }

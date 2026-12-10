@@ -1,5 +1,6 @@
 import Foundation
 import PetrelCore
+import SIMDSerialization
 
 /// An error frame (`op: -1`) received on an AT Protocol event stream.
 ///
@@ -170,6 +171,416 @@ public enum ATProtoWebSocketFrameDecoder {
             throw error
         case let .unknownOperation(operation):
             throw NetworkError.invalidResponse(description: "Unknown operation code: \(operation)")
+        }
+    }
+
+    // MARK: - Direct Binary Event Stream Frame Decoding
+
+    /// Direct binary result for event-stream frame decoding (bypassing JSON re-encoding on OS 26+).
+    public enum _PetrelDirectEventStreamFrame<Message: Sendable>: Sendable {
+        case message(Message, messageType: String, sequence: Int64?)
+        case error(EventStreamError)
+        case unknownOperation(Int64)
+        case unknownMessageType(String, sequence: Int64?)
+        case undecodablePayload(messageType: String, sequence: Int64?, error: any Error)
+    }
+
+    /// Decodes a binary event-stream WebSocket frame directly into `Message` on OS 26+/Linux when
+    /// `Message` adopts `_PetrelCBOREventStreamMessage`, falling back to the JSON bridge otherwise.
+    public static func _petrelDecodeEventStreamFrame<Message: Decodable & Sendable>(
+        _ data: Data,
+        as messageType: Message.Type,
+        defaultLexicon: String? = nil,
+        includeSequence: Bool = false
+    ) throws -> _PetrelDirectEventStreamFrame<Message> {
+        try data.withUnsafeBytes { raw in
+            try _petrelDecodeEventStreamFrame(
+                RawSpan(_unsafeBytes: raw),
+                as: messageType,
+                defaultLexicon: defaultLexicon,
+                includeSequence: includeSequence
+            )
+        }
+    }
+
+    /// Zero-copy `RawSpan` overload of `_petrelDecodeEventStreamFrame`.
+    public static func _petrelDecodeEventStreamFrame<Message: Decodable & Sendable>(
+        _ bytes: RawSpan,
+        as messageType: Message.Type,
+        defaultLexicon: String? = nil,
+        includeSequence: Bool = false
+    ) throws -> _PetrelDirectEventStreamFrame<Message> {
+        let count = bytes.byteCount
+        guard count > 0 else {
+            throw NetworkError.invalidResponse(description: "Empty WebSocket frame")
+        }
+        guard count <= maximumFrameBytes else {
+            throw NetworkError.invalidResponse(description: "WebSocket frame exceeds the 5 MB event stream limit")
+        }
+
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable,
+           let cborMsgType = Message.self as? any _PetrelCBOREventStreamMessage.Type
+        {
+            return try _decodeDirectEventStreamFrameCBOR(
+                bytes,
+                as: cborMsgType,
+                resultType: Message.self,
+                defaultLexicon: defaultLexicon,
+                includeSequence: includeSequence
+            )
+        }
+
+        switch try decode(bytes, defaultLexicon: defaultLexicon) {
+        case let .error(error):
+            return .error(error)
+        case let .unknownOperation(op):
+            return .unknownOperation(op)
+        case let .message(frame):
+            if let declared = (Message.self as? any XRPCSubscriptionMessage.Type)?.knownMessageTypes,
+               !declared.contains(frame.messageType)
+            {
+                return .unknownMessageType(frame.messageType, sequence: frame.sequence)
+            }
+            do {
+                let decoded = try PetrelJSON.decode(Message.self, from: frame.jsonData)
+                return .message(decoded, messageType: frame.messageType, sequence: frame.sequence)
+            } catch {
+                return .undecodablePayload(messageType: frame.messageType, sequence: frame.sequence, error: error)
+            }
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private enum _EventStreamHeaderFields: CBOROptimizedDecodingField, _CBORRawKeyDecodingField {
+        case op
+        case t
+        case unknown
+
+        var staticString: StaticString {
+            switch self {
+            case .op: "op"
+            case .t: "t"
+            case .unknown: fatalError()
+            }
+        }
+
+        static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> Self {
+            if _count == 2, _base[0] == 0x6F, _base[1] == 0x70 { return .op } // "op"
+            if _count == 1, _base[0] == 0x74 { return .t } // "t"
+            return .unknown
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private struct _EventStreamHeader: CBORDecodable {
+        let op: Int64
+        let t: String?
+
+        static func decode<D: CBORDecoderProtocol & ~Escapable>(
+            from decoder: inout D
+        ) throws(CodingError.Decoding) -> Self {
+            try decoder.decodeStruct { s throws(CodingError.Decoding) in
+                var opVal: Int64?
+                var tVal: String?
+                var field: _EventStreamHeaderFields = .unknown
+                try s.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    field = try fieldDecoder.decode(_EventStreamHeaderFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch field {
+                    case .op:
+                        if opVal == nil {
+                            opVal = try valueDecoder.decode(Int64.self)
+                        }
+                    case .t:
+                        if tVal == nil,
+                           case let .success(str) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in try d.decode(String.self) })
+                        {
+                            tVal = str
+                        }
+                    case .unknown:
+                        break
+                    }
+                }
+                guard let opVal else {
+                    throw CodingError.dataCorrupted(at: s.codingPath, debugDescription: "Missing or invalid 'op' in header")
+                }
+                return Self(op: opVal, t: tVal)
+            }
+        }
+
+        static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> Self {
+            try decoder._decodeStructFast { d, c throws(CodingError.Decoding) in
+                var opVal: Int64?
+                var tVal: String?
+                while c.hasMore {
+                    switch try d._readFieldKey(_EventStreamHeaderFields.self, cursor: &c) {
+                    case .op:
+                        if opVal == nil {
+                            opVal = try d.decode(Int64.self)
+                        } else {
+                            try d._skipUnknownValue(&c)
+                        }
+                    case .t:
+                        if tVal == nil {
+                            if case let .success(str) = d.tryDecode({ inner throws(CodingError.Decoding) in
+                                try inner.decode(String.self)
+                            }) {
+                                tVal = str
+                            } else {
+                                try d._skipUnknownValue(&c)
+                            }
+                        } else {
+                            try d._skipUnknownValue(&c)
+                        }
+                    case .unknown:
+                        try d._skipUnknownValue(&c)
+                    }
+                    c.hasMore = try d._advanceObjectField(&c)
+                }
+                guard let opVal else {
+                    throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "Missing or invalid 'op' in header")
+                }
+                return Self(op: opVal, t: tVal)
+            }
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private enum _EventStreamErrorPayloadFields: CBOROptimizedDecodingField, _CBORRawKeyDecodingField {
+        case error
+        case message
+        case unknown
+
+        var staticString: StaticString {
+            switch self {
+            case .error: "error"
+            case .message: "message"
+            case .unknown: fatalError()
+            }
+        }
+
+        static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> Self {
+            if _count == 5,
+               _base[0] == 0x65, _base[1] == 0x72, _base[2] == 0x72, _base[3] == 0x6F, _base[4] == 0x72
+            {
+                return .error
+            }
+            if _count == 7,
+               _base[0] == 0x6D, _base[1] == 0x65, _base[2] == 0x73, _base[3] == 0x73,
+               _base[4] == 0x61, _base[5] == 0x67, _base[6] == 0x65
+            {
+                return .message
+            }
+            return .unknown
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private struct _EventStreamErrorPayload: CBORDecodable {
+        let error: String
+        let message: String?
+
+        static func decode<D: CBORDecoderProtocol & ~Escapable>(
+            from decoder: inout D
+        ) throws(CodingError.Decoding) -> Self {
+            try decoder.decodeStruct { s throws(CodingError.Decoding) in
+                var errVal: String?
+                var msgVal: String?
+                var field: _EventStreamErrorPayloadFields = .unknown
+                try s.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    field = try fieldDecoder.decode(_EventStreamErrorPayloadFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch field {
+                    case .error:
+                        if errVal == nil,
+                           case let .success(str) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in try d.decode(String.self) })
+                        {
+                            errVal = str
+                        }
+                    case .message:
+                        if msgVal == nil,
+                           case let .success(str) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in try d.decode(String.self) })
+                        {
+                            msgVal = str
+                        }
+                    case .unknown:
+                        break
+                    }
+                }
+                guard let errVal else {
+                    throw CodingError.dataCorrupted(at: s.codingPath, debugDescription: "Error frame without an error name")
+                }
+                return Self(error: errVal, message: msgVal)
+            }
+        }
+
+        static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> Self {
+            try decoder._decodeStructFast { d, c throws(CodingError.Decoding) in
+                var errVal: String?
+                var msgVal: String?
+                while c.hasMore {
+                    switch try d._readFieldKey(_EventStreamErrorPayloadFields.self, cursor: &c) {
+                    case .error:
+                        if errVal == nil {
+                            if case let .success(str) = d.tryDecode({ inner throws(CodingError.Decoding) in
+                                try inner.decode(String.self)
+                            }) {
+                                errVal = str
+                            } else {
+                                try d._skipUnknownValue(&c)
+                            }
+                        } else {
+                            try d._skipUnknownValue(&c)
+                        }
+                    case .message:
+                        if msgVal == nil {
+                            if case let .success(str) = d.tryDecode({ inner throws(CodingError.Decoding) in
+                                try inner.decode(String.self)
+                            }) {
+                                msgVal = str
+                            } else {
+                                try d._skipUnknownValue(&c)
+                            }
+                        } else {
+                            try d._skipUnknownValue(&c)
+                        }
+                    case .unknown:
+                        try d._skipUnknownValue(&c)
+                    }
+                    c.hasMore = try d._advanceObjectField(&c)
+                }
+                guard let errVal else {
+                    throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "Error frame without an error name")
+                }
+                return Self(error: errVal, message: msgVal)
+            }
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private struct _EventStreamSeqPeek: CBORDecodable {
+        let seq: Int64?
+
+        static func decode<D: CBORDecoderProtocol & ~Escapable>(
+            from decoder: inout D
+        ) throws(CodingError.Decoding) -> Self {
+            try decoder.decodeStruct { s throws(CodingError.Decoding) in
+                let seqVal = try? s.peekField(key: "seq") { val throws(CodingError.Decoding) in
+                    try val.decode(Int64.self)
+                }
+                return Self(seq: seqVal)
+            }
+        }
+
+        static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> Self {
+            try decoder.decodeStruct { s throws(CodingError.Decoding) in
+                let seqVal = try? s.peekField(key: "seq") { val throws(CodingError.Decoding) in
+                    try val.decode(Int64.self)
+                }
+                return Self(seq: seqVal)
+            }
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func _openDecodePayload<M: _PetrelCBOREventStreamMessage, R>(
+        _ type: M.Type,
+        typeTag: UTF8Span,
+        from decoder: inout CBORParserDecoder,
+        as _: R.Type
+    ) throws(CodingError.Decoding) -> R {
+        try type.decodeEventStreamPayload(typeTag: typeTag, from: &decoder) as! R
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func _decodeDirectEventStreamFrameCBOR<R>(
+        _ bytes: RawSpan,
+        as cborType: any _PetrelCBOREventStreamMessage.Type,
+        resultType: R.Type,
+        defaultLexicon: String?,
+        includeSequence: Bool
+    ) throws -> _PetrelDirectEventStreamFrame<R> {
+        let header: _EventStreamHeader
+        let bodyOffset: Int
+        do {
+            (header, bodyOffset) = try NewCBORDecoder(options: .dagCBORStreamFrame).decodePrefix(
+                _EventStreamHeader.self,
+                from: bytes
+            )
+        } catch {
+            throw NetworkError.invalidResponse(description: error.userDebugDescription ?? "\(error)")
+        }
+
+        switch header.op {
+        case -1:
+            guard bodyOffset < bytes.byteCount else {
+                throw NetworkError.invalidResponse(description: "Missing payload in WebSocket frame")
+            }
+            let payloadSpan = bytes.extracting(bodyOffset ..< bytes.byteCount)
+            let errPayload: _EventStreamErrorPayload
+            do {
+                errPayload = try NewCBORDecoder(options: .dagCBOR).decode(_EventStreamErrorPayload.self, from: payloadSpan)
+            } catch {
+                throw NetworkError.invalidResponse(description: error.userDebugDescription ?? "\(error)")
+            }
+            return .error(EventStreamError(name: errPayload.error, message: errPayload.message))
+
+        case 1:
+            guard let rawType = header.t else {
+                throw NetworkError.invalidResponse(description: "Missing message type in header")
+            }
+            guard bodyOffset < bytes.byteCount else {
+                throw NetworkError.invalidResponse(description: "Missing payload in WebSocket frame")
+            }
+            let resolvedType: String
+            if rawType.hasPrefix("#"), let defaultLexicon {
+                resolvedType = defaultLexicon + rawType
+            } else {
+                resolvedType = rawType
+            }
+            let payloadSpan = bytes.extracting(bodyOffset ..< bytes.byteCount)
+
+            let sequence: Int64?
+            if includeSequence {
+                do {
+                    sequence = try NewCBORDecoder(options: .dagCBOR).decode(_EventStreamSeqPeek.self, from: payloadSpan).seq
+                } catch {
+                    throw NetworkError.invalidResponse(description: error.userDebugDescription ?? "\(error)")
+                }
+            } else {
+                sequence = nil
+            }
+
+            if !cborType.knownMessageTypes.contains(resolvedType) {
+                if !includeSequence {
+                    do {
+                        _ = try NewCBORDecoder.validateDAGCBOR(payloadSpan, options: .dagCBOR)
+                    } catch {
+                        throw NetworkError.invalidResponse(description: error.userDebugDescription ?? "\(error)")
+                    }
+                }
+                return .unknownMessageType(resolvedType, sequence: sequence)
+            }
+
+            do {
+                let decoded = try NewCBORDecoder(options: .dagCBOR).withDecoder(from: payloadSpan) { d throws(CodingError.Decoding) in
+                    let utf8 = resolvedType.utf8Span
+                    return try _openDecodePayload(cborType, typeTag: utf8, from: &d, as: resultType)
+                }
+                return .message(decoded, messageType: resolvedType, sequence: sequence)
+            } catch let decodeError {
+                // Distinguish corrupt DAG-CBOR framing from Lexicon payload schema failure.
+                do {
+                    _ = try NewCBORDecoder.validateDAGCBOR(payloadSpan, options: .dagCBOR)
+                } catch {
+                    throw NetworkError.invalidResponse(description: error.userDebugDescription ?? "\(error)")
+                }
+                return .undecodablePayload(messageType: resolvedType, sequence: sequence, error: decodeError)
+            }
+
+        default:
+            return .unknownOperation(header.op)
         }
     }
 }

@@ -488,9 +488,20 @@ extension ATProtocolDate: PetrelJSONCodable {
 
     @inlinable
     public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        try _encodeATProtocolDate(at: encoder.codingPath) { span throws(CodingError.Encoding) in
+            try encoder.encodeString(span)
+        }
+    }
+
+    @usableFromInline
+    internal func _encodeATProtocolDate(
+        at codingPath: CodingPath,
+        _ body: (UTF8Span) throws(CodingError.Encoding) -> Void
+    ) throws(CodingError.Encoding) {
         switch rawStorage {
         case let .verbatim(rawString):
-            try encoder.encodeString(rawString)
+            let span = rawString.utf8Span
+            try body(span)
         case .canonicalMillisZ, .none:
             var storage: (UInt64, UInt64, UInt64) = (0, 0, 0)
             let count = withUnsafeMutableBytes(of: &storage) { rawBuf -> Int in
@@ -503,13 +514,13 @@ extension ATProtocolDate: PetrelJSONCodable {
             guard count == 24 else {
                 throw CodingError.invalidEncodedValue(
                     valueDescription: "Date \(date.timeIntervalSince1970) is outside years 0000-9999 and has no atproto datetime form",
-                    at: encoder.codingPath
+                    at: codingPath
                 )
             }
             try withUnsafeBytes(of: &storage) { rawBuf throws(CodingError.Encoding) in
                 let ptr = rawBuf.baseAddress!.assumingMemoryBound(to: UInt8.self)
                 let utf8 = UTF8Span(unchecked: Span<UInt8>(_unsafeStart: ptr, count: 24), isKnownASCII: true)
-                try encoder.encodeString(utf8)
+                try body(utf8)
             }
         case .canonicalSecondsZ:
             var storage: (UInt64, UInt64, UInt64) = (0, 0, 0)
@@ -523,13 +534,13 @@ extension ATProtocolDate: PetrelJSONCodable {
             guard count == 20 else {
                 throw CodingError.invalidEncodedValue(
                     valueDescription: "Date \(date.timeIntervalSince1970) is outside years 0000-9999 and has no atproto datetime form",
-                    at: encoder.codingPath
+                    at: codingPath
                 )
             }
             try withUnsafeBytes(of: &storage) { rawBuf throws(CodingError.Encoding) in
                 let ptr = rawBuf.baseAddress!.assumingMemoryBound(to: UInt8.self)
                 let utf8 = UTF8Span(unchecked: Span<UInt8>(_unsafeStart: ptr, count: 20), isKnownASCII: true)
-                try encoder.encodeString(utf8)
+                try body(utf8)
             }
         }
     }
@@ -2048,3 +2059,772 @@ extension TokenResponse: PetrelJSONDecodable {
 
 // ProtectedResourceMetadata and AuthorizationServerMetadata synthesize their NewCodable
 // conformances via `@PetrelWireCodable(keyStrategy: .snakeCase)`.
+
+// MARK: - Generated Lexicon Object & Union CBOR Protocols
+
+/// DAG-CBOR counterpart of `_LexiconObjectNewCodable` adopted by generated Lexicon
+/// object, record, input, and output structs.
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public protocol _LexiconObjectCBORCodable: PetrelCBORCodable {
+    static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D,
+        hidingTypeTag: Bool
+    ) throws(CodingError.Decoding) -> Self
+
+    static func _decodeDAGCBOR(
+        from decoder: inout CBORParserDecoder,
+        hidingTypeTag: Bool
+    ) throws(CodingError.Decoding) -> Self
+
+    func _encodeDAGCBOR(
+        to encoder: inout CBORDirectEncoder,
+        withTypeTag typeTag: String?
+    ) throws(CodingError.Encoding)
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public extension _LexiconObjectCBORCodable {
+    @inlinable
+    @inline(__always)
+    static func _decodeDAGCBOR(
+        from decoder: inout CBORParserDecoder,
+        hidingTypeTag: Bool
+    ) throws(CodingError.Decoding) -> Self {
+        try _decodeDAGCBORFromGeneric(from: &decoder, hidingTypeTag: hidingTypeTag)
+    }
+
+    @inlinable
+    @inline(__always)
+    internal static func _decodeDAGCBORFromGeneric<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D,
+        hidingTypeTag: Bool
+    ) throws(CodingError.Decoding) -> Self {
+        try _decodeDAGCBOR(from: &decoder, hidingTypeTag: hidingTypeTag)
+    }
+
+    @inlinable
+    static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> Self {
+        try _decodeDAGCBOR(from: &decoder, hidingTypeTag: false)
+    }
+
+    @inlinable
+    @inline(__always)
+    static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> Self {
+        try _decodeDAGCBOR(from: &decoder, hidingTypeTag: false)
+    }
+
+    @inlinable
+    func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        try _encodeDAGCBOR(to: &encoder, withTypeTag: nil)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+@usableFromInline
+struct _LexiconUnionMemberCBORAdapter<T: _LexiconObjectCBORCodable>: CBORDecodable {
+    @usableFromInline
+    let value: T
+
+    @inlinable
+    @inline(__always)
+    init(_ value: T) {
+        self.value = value
+    }
+
+    @inlinable
+    @inline(__always)
+    static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> Self {
+        try Self(T._decodeDAGCBOR(from: &decoder, hidingTypeTag: true))
+    }
+
+    @inlinable
+    @inline(__always)
+    static func decode<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> Self {
+        try Self(T._decodeDAGCBOR(from: &decoder, hidingTypeTag: true))
+    }
+}
+
+/// Static overload-resolved union member helpers for DAG-CBOR.
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public enum _LexiconUnionCBORCoding {
+    @inlinable
+    @inline(__always)
+    public static func decodeMember<T: _LexiconObjectCBORCodable>(
+        _ type: T.Type,
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> T {
+        try type._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+    }
+
+    @inlinable
+    @inline(__always)
+    public static func decodeMember<T: _LexiconObjectCBORCodable, D: CBORDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> T {
+        try decoder.decode(_LexiconUnionMemberCBORAdapter<T>.self).value
+    }
+
+    @inlinable
+    public static func decodeMember<T: CBORDecodable, D: CBORDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> T {
+        _PetrelPureDecodeScope.markImpure()
+        return try decoder.decode(type)
+    }
+
+    @inlinable
+    @inline(__always)
+    public static func encodeMember<T: _LexiconObjectCBORCodable>(
+        _ value: T,
+        typeTag: String,
+        to encoder: inout CBORDirectEncoder
+    ) throws(CodingError.Encoding) {
+        try value._encodeDAGCBOR(to: &encoder, withTypeTag: typeTag)
+    }
+
+    @inlinable
+    public static func encodeMember<T: CBOREncodable>(
+        _ value: T,
+        typeTag: String,
+        to encoder: inout CBORDirectEncoder
+    ) throws(CodingError.Encoding) {
+        let bytes = try NewCBOREncoder(options: .dagCBORRepositoryBlock).encode(value)
+        let primitive: CBORPrimitive
+        do {
+            primitive = try NewCBORDecoder(options: .dagCBOR).decode(CBORPrimitive.self, from: bytes.bytes)
+        } catch {
+            throw _LexiconUnionNewCoding._memberEncodingError(
+                typeTag: typeTag,
+                reason: "its encoded CBOR could not be re-read (\(error))",
+                at: encoder.codingPath
+            )
+        }
+        guard case var .map(pairs) = primitive else {
+            throw _LexiconUnionNewCoding._memberEncodingError(
+                typeTag: typeTag,
+                reason: "it did not encode to a CBOR map",
+                at: encoder.codingPath
+            )
+        }
+        pairs.removeAll {
+            if case .textString("$type") = $0.key { return true }
+            return false
+        }
+        pairs.append((key: .textString("$type"), value: .textString(typeTag)))
+        pairs.sort { lhs, rhs in
+            guard case let .textString(lk) = lhs.key, case let .textString(rk) = rhs.key else {
+                return false
+            }
+            return DAGCBOR.canonicalKeyPrecedes(lk, rk)
+        }
+        try CBORPrimitive.map(pairs).encode(to: &encoder)
+    }
+}
+
+/// Helper for Lexicon `strict_decode` reference properties under DAG-CBOR.
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public enum _LexiconStrictRefCBORCoding {
+    @inlinable
+    public static func decodeStrictReference<T: CBORDecodable, D: CBORDecoderProtocol & ~Escapable>(
+        _ type: T.Type,
+        from decoder: inout D,
+        allowedKeys: Set<String>,
+        expectedTypeIdentifier: String
+    ) throws(CodingError.Decoding) -> T {
+        let primitive = try decoder.decodeCBORPrimitive()
+        guard case let .map(pairs) = primitive else {
+            throw CodingError.dataCorrupted(at: decoder.codingPath, debugDescription: "Strict reference must be a CBOR map")
+        }
+        var unknownKeys: [String] = []
+        var firstTypeValue: CBORPrimitive?
+        for (k, v) in pairs {
+            guard case let .textString(keyStr) = k else {
+                throw CodingError.dataCorrupted(at: decoder.codingPath, debugDescription: "Strict reference map key must be a text string")
+            }
+            if keyStr == "$type" {
+                if firstTypeValue == nil {
+                    firstTypeValue = v
+                }
+            } else if !allowedKeys.contains(keyStr) {
+                unknownKeys.append(keyStr)
+            }
+        }
+        guard unknownKeys.isEmpty else {
+            throw CodingError.dataCorrupted(
+                at: decoder.codingPath,
+                debugDescription: "Strict reference contains unknown keys: \(unknownKeys.sorted())"
+            )
+        }
+        if let typeVal = firstTypeValue {
+            guard case let .textString(actualType) = typeVal else {
+                throw CodingError.dataCorrupted(
+                    at: decoder.codingPath,
+                    debugDescription: "Strict reference $type must be a string"
+                )
+            }
+            guard actualType == expectedTypeIdentifier else {
+                throw CodingError.dataCorrupted(
+                    at: decoder.codingPath,
+                    debugDescription: "Strict reference discriminator mismatch"
+                )
+            }
+        }
+        var primDecoder = CBORPrimitiveDecoder(value: primitive)
+        return try type.decode(from: &primDecoder)
+    }
+}
+
+// MARK: - ATProto Leaf Type CBOR Conformances
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ATProtocolURI: PetrelCBORCodable {
+    @inlinable
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> ATProtocolURI {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> ATProtocolURI {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeString(uriString())
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension SpaceRef: PetrelCBORCodable {
+    @inlinable
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> SpaceRef {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> SpaceRef {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeString(uriString())
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension URI: PetrelCBORCodable {
+    @inlinable
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> URI {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> URI {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        let checked: String
+        do {
+            checked = try checkedString()
+        } catch {
+            throw _petrelLeafEncodeError(error, at: encoder.codingPath)
+        }
+        try encoder.encodeString(checked)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension CIDString: PetrelCBORCodable {
+    @inlinable
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> CIDString {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> CIDString {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeString(string)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ATProtocolDate: PetrelCBORCodable {
+    @inlinable
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> ATProtocolDate {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> ATProtocolDate {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        try _encodeATProtocolDate(at: encoder.codingPath) { span throws(CodingError.Encoding) in
+            try encoder.encodeString(span)
+        }
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension DID: PetrelCBORCodable {
+    @inlinable
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> DID {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> DID {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeString(didString())
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Handle: PetrelCBORCodable {
+    @inlinable
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> Handle {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> Handle {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeString(wireValue)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ATIdentifier: PetrelCBORCodable {
+    @inlinable
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> ATIdentifier {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> ATIdentifier {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeString(wireValue)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension NSID: PetrelCBORCodable {
+    @inlinable
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> NSID {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> NSID {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeString(nsidString())
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension RecordKey: PetrelCBORCodable {
+    @inlinable
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> RecordKey {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> RecordKey {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeString(value)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension TID: PetrelCBORCodable {
+    @inlinable
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> TID {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> TID {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeString(description)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension LanguageCodeContainer: PetrelCBORCodable {
+    @inlinable
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> LanguageCodeContainer {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> LanguageCodeContainer {
+        try decoder.decodeString(_NewCodableVisitor())
+    }
+
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        let checked: String
+        do {
+            checked = try checkedLanguageTag()
+        } catch {
+            throw _petrelLeafEncodeError(error, at: encoder.codingPath)
+        }
+        try encoder.encodeString(checked)
+    }
+}
+
+// MARK: - Blob, Bytes, ATProtoNullable CBOR Conformances
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Blob: PetrelCBORCodable {
+    @inlinable
+    @_optimize(size)
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> Blob {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            var hasType = false
+            var typeValue: String?
+            var refValue: ATProtoLink?
+            var mimeTypeValue: String?
+            var sizeValue: Int?
+            var hasCid = false
+            var cidValue: String?
+            var fieldCount = 0
+            var seen: UInt32 = 0
+            var _field: _NewCodableFields = .unknown
+
+            try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                _field = try fieldDecoder.decode(_NewCodableFields.self)
+            } andValue: { valueDecoder throws(CodingError.Decoding) in
+                fieldCount += 1
+                switch _field {
+                case .dollarType:
+                    guard _petrelClaimFirstField(&seen, bit: 0) else { return }
+                    hasType = true
+                    typeValue = try valueDecoder.decode(String.self)
+                case .ref:
+                    guard _petrelClaimFirstField(&seen, bit: 1) else { return }
+                    refValue = try valueDecoder.decode(ATProtoLink.self)
+                case .mimeType:
+                    guard _petrelClaimFirstField(&seen, bit: 2) else { return }
+                    mimeTypeValue = try valueDecoder.decode(String.self)
+                case .size:
+                    guard _petrelClaimFirstField(&seen, bit: 3) else { return }
+                    sizeValue = try valueDecoder.decode(Int.self)
+                case .cid:
+                    guard _petrelClaimFirstField(&seen, bit: 4) else { return }
+                    hasCid = true
+                    cidValue = try valueDecoder.decode(String?.self)
+                case .unknown:
+                    break
+                }
+            }
+
+            return try _finalizeBlob(
+                hasType: hasType,
+                typeValue: typeValue,
+                refValue: refValue,
+                mimeTypeValue: mimeTypeValue,
+                sizeValue: sizeValue,
+                hasCid: hasCid,
+                cidValue: cidValue,
+                fieldCount: fieldCount,
+                codingPath: { structDecoder.codingPath }
+            )
+        }
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> Blob {
+        try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+            var hasType = false
+            var typeValue: String?
+            var refValue: ATProtoLink?
+            var mimeTypeValue: String?
+            var sizeValue: Int?
+            var hasCid = false
+            var cidValue: String?
+            var fieldCount = 0
+            var seen: UInt32 = 0
+
+            // Speculative canonical DAG-CBOR modern-blob order: ref (3), size (4), $type (5), mimeType (8)
+            if _d._tryMatchCanonicalCBORKey("ref", cursor: &_c) {
+                refValue = try ATProtoLink.decode(from: &_d)
+                seen |= 1 << 1
+                fieldCount &+= 1
+                _c.hasMore = try _d._advanceObjectField(&_c)
+                if _d._tryMatchCanonicalCBORKey("size", cursor: &_c) {
+                    sizeValue = try Int.decode(from: &_d)
+                    seen |= 1 << 3
+                    fieldCount &+= 1
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                    if _d._tryMatchCanonicalCBORKey("$type", cursor: &_c) {
+                        typeValue = try String.decode(from: &_d)
+                        hasType = true
+                        seen |= 1 << 0
+                        fieldCount &+= 1
+                        _c.hasMore = try _d._advanceObjectField(&_c)
+                        if _d._tryMatchCanonicalCBORKey("mimeType", cursor: &_c) {
+                            mimeTypeValue = try String.decode(from: &_d)
+                            seen |= 1 << 2
+                            fieldCount &+= 1
+                            _c.hasMore = try _d._advanceObjectField(&_c)
+                        }
+                    }
+                }
+            }
+
+            while _c.hasMore {
+                fieldCount &+= 1
+                switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                case .dollarType:
+                    if _petrelClaimFirstField(&seen, bit: 0) {
+                        hasType = true
+                        try _d._decodeField(into: &typeValue)
+                    } else {
+                        try _d._skipUnknownValue(&_c)
+                    }
+                case .ref:
+                    if _petrelClaimFirstField(&seen, bit: 1) {
+                        refValue = try ATProtoLink.decode(from: &_d)
+                    } else {
+                        try _d._skipUnknownValue(&_c)
+                    }
+                case .mimeType:
+                    if _petrelClaimFirstField(&seen, bit: 2) {
+                        try _d._decodeField(into: &mimeTypeValue)
+                    } else {
+                        try _d._skipUnknownValue(&_c)
+                    }
+                case .size:
+                    if _petrelClaimFirstField(&seen, bit: 3) {
+                        try _d._decodeField(into: &sizeValue)
+                    } else {
+                        try _d._skipUnknownValue(&_c)
+                    }
+                case .cid:
+                    if _petrelClaimFirstField(&seen, bit: 4) {
+                        hasCid = true
+                        try _d._decodeOptionalField(into: &cidValue)
+                    } else {
+                        try _d._skipUnknownValue(&_c)
+                    }
+                case .unknown:
+                    try _d._skipUnknownValue(&_c)
+                }
+                _c.hasMore = try _d._advanceObjectField(&_c)
+            }
+
+            return try _finalizeBlob(
+                hasType: hasType,
+                typeValue: typeValue,
+                refValue: refValue,
+                mimeTypeValue: mimeTypeValue,
+                sizeValue: sizeValue,
+                hasCid: hasCid,
+                cidValue: cidValue,
+                fieldCount: fieldCount,
+                codingPath: { _d.codingPath }
+            )
+        }
+    }
+
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        if isLegacy, let cid {
+            try encoder.encodeStructFields(count: 2) { d throws(CodingError.Encoding) in
+                try d.encode(field: _NewCodableFields.cid, value: cid)
+                try d.encode(field: _NewCodableFields.mimeType, value: mimeType)
+            }
+            return
+        }
+        guard size >= 0 else {
+            throw CodingError.invalidEncodedValue(
+                valueDescription: "A blob's size must not be negative",
+                at: encoder.codingPath
+            )
+        }
+        let fieldCount = 3 + (cid != nil ? 1 : 0) + (ref != nil ? 1 : 0)
+        // Canonical DAG-CBOR key order: cid (3) < ref (3) < size (4) < $type (5) < mimeType (8)
+        try encoder.encodeStructFields(count: fieldCount) { d throws(CodingError.Encoding) in
+            if let cid {
+                try d.encode(field: _NewCodableFields.cid, value: cid)
+            }
+            if let ref {
+                try d.encode(field: _NewCodableFields.ref, value: ref)
+            }
+            try d.encode(field: _NewCodableFields.size, value: size)
+            try d.encode(field: _NewCodableFields.dollarType, value: type)
+            try d.encode(field: _NewCodableFields.mimeType, value: mimeType)
+        }
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Bytes: PetrelCBORCodable {
+    @usableFromInline
+    struct _CBORBytesVisitor: DecodingBytesVisitor {
+        @usableFromInline typealias DecodedValue = Bytes
+
+        @inlinable init() {}
+
+        @inlinable
+        func visitBytes(_ span: RawSpan) throws(CodingError.Decoding) -> Bytes {
+            Bytes(data: span.withUnsafeBytes { Data($0) })
+        }
+
+        @inlinable
+        func visitBytes(_ bytes: [UInt8]) throws(CodingError.Decoding) -> Bytes {
+            Bytes(data: Data(bytes))
+        }
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> Bytes {
+        try decoder.decodeBytes(visitor: _CBORBytesVisitor())
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> Bytes {
+        try decoder.decodeBytes(visitor: _CBORBytesVisitor())
+    }
+
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeBytes(data.bytes)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ATProtoNullable: PetrelCBORDecodable, CBORDecodable where Wrapped: CBORDecodable {
+    @inlinable
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> ATProtoNullable<Wrapped> {
+        if try decoder.decodeNil() {
+            return .null
+        }
+        return try .value(decoder.decode(Wrapped.self))
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> ATProtoNullable<Wrapped> {
+        if try decoder.decodeNil() {
+            return .null
+        }
+        return try .value(decoder.decode(Wrapped.self))
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ATProtoNullable: PetrelCBOREncodable, CBOREncodable where Wrapped: CBOREncodable {
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        switch self {
+        case .null:
+            try encoder.encodeNil()
+        case let .value(wrapped):
+            try wrapped.encode(to: &encoder)
+        }
+    }
+}

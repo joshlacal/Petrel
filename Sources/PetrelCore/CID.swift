@@ -232,8 +232,7 @@ public struct ATProtoLink: Codable, DAGCBORCodable, Hashable, Equatable, Sendabl
         return CIDAsLink(cid: cid, representation: .link)
     }
 
-    @usableFromInline
-    internal static func validate(_ cid: CID) throws {
+    public static func validate(_ cid: CID) throws {
         // The blessed-format rule lives in `CID.blessedKind`; this only maps
         // its verdict onto the encoder's error vocabulary.
         guard cid.codec == .raw || cid.codec == .dagCBOR else {
@@ -713,6 +712,18 @@ public class DAGCBOR {
 
     /// Encode a DAGCBOREncodable value to canonical DAG-CBOR bytes.
     public static func encode(_ value: DAGCBOREncodable) throws -> Data {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            if let fast = value as? any _PetrelFastDAGCBOREncodable,
+               let data = try fast._petrelFastEncodeDAGCBOR()
+            {
+                return data
+            }
+            if let nc = value as? any PetrelCBOREncodable {
+                return try PetrelDAGCBOR._openEncode(nc)
+            }
+        }
         let intermediateValue = try value.toCBORValue()
         return try encodeValue(intermediateValue)
     }
@@ -790,7 +801,7 @@ public class DAGCBOR {
     }
 
     @inline(__always)
-    package static func canonicalKeyPrecedes(_ lhs: String, _ rhs: String) -> Bool {
+    public static func canonicalKeyPrecedes(_ lhs: String, _ rhs: String) -> Bool {
         let lu = lhs.utf8
         let ru = rhs.utf8
         let lc = lu.count
@@ -1098,6 +1109,12 @@ public class DAGCBOR {
     ) throws {
         guard !bytes.isEmpty else {
             throw DAGCBORError.decodingFailed("Cannot decode empty data")
+        }
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            try PetrelDAGCBOR.validateDAGCBOR(bytes, limits: limits, allowTrailingBytes: allowTrailingBytes)
+            return
         }
         try bytes.withUnsafeBytes { rawBuf in
             let span = Span<UInt8>(_unsafeElements: rawBuf.bindMemory(to: UInt8.self))
@@ -1446,6 +1463,257 @@ public class DAGCBOR {
             return Int(arg)
         }
     }
+
+    // MARK: - Generic Any Decoding (No SwiftCBOR)
+
+    /// Decodes a canonical DAG-CBOR item directly from `bytes` into Cocoa/Swift dynamic values
+    /// (`[String: Any]`, `[Any]`, `String`, `Data`, `UInt64`, `Int64`, `Bool`, `NSNull`, `CID`),
+    /// enforcing `limits` and canonical DAG-CBOR rules in a single pass on OS 26+.
+    public static func decodeAny(
+        _ bytes: RawSpan,
+        limits: PreflightLimits = .standard,
+        allowTrailingBytes: Bool = false
+    ) throws -> Any {
+        guard !bytes.isEmpty else {
+            throw DAGCBORError.decodingFailed("Cannot decode empty data")
+        }
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            var opts = NewCBORDecoder.Options.dagCBOR
+            opts.maximumRecursionDepth = limits.maximumDepth
+            opts.maximumNodeCount = limits.maximumNodes
+            opts.maximumContainerElements = limits.maximumContainerElements
+            opts.allowTrailingBytes = allowTrailingBytes
+            do {
+                return try NewCBORDecoder(options: opts).decode(_DAGCBORAnyBox.self, from: bytes).value
+            } catch {
+                throw _petrelBridgeCBORDecodingError(error)
+            }
+        }
+
+        try decodeCBORPreflight(bytes, limits: limits, allowTrailingBytes: allowTrailingBytes)
+        return try bytes.withUnsafeBytes { rawBuf in
+            let span = Span<UInt8>(_unsafeElements: rawBuf.bindMemory(to: UInt8.self))
+            var reader = _ValidatedSpanAnyReader()
+            return try reader.readItem(span)
+        }
+    }
+
+    /// Convenience `Data` overload for `decodeAny(_:limits:allowTrailingBytes:)`.
+    public static func decodeAny(
+        _ data: borrowing Data,
+        limits: PreflightLimits = .standard,
+        allowTrailingBytes: Bool = false
+    ) throws -> Any {
+        try decodeAny(data.bytes, limits: limits, allowTrailingBytes: allowTrailingBytes)
+    }
+
+    private struct _ValidatedSpanAnyReader: ~Copyable, ~Sendable {
+        var offset = 0
+
+        mutating func readArgument(_ bytes: Span<UInt8>) throws -> UInt64 {
+            let info = bytes[offset] & 0x1F
+            offset += 1
+            switch info {
+            case 0 ..< 24:
+                return UInt64(info)
+            case 24:
+                let v = UInt64(bytes[offset])
+                offset += 1
+                return v
+            case 25:
+                let v = (UInt64(bytes[offset]) << 8) | UInt64(bytes[offset + 1])
+                offset += 2
+                return v
+            case 26:
+                let v = (UInt64(bytes[offset]) << 24)
+                    | (UInt64(bytes[offset + 1]) << 16)
+                    | (UInt64(bytes[offset + 2]) << 8)
+                    | UInt64(bytes[offset + 3])
+                offset += 4
+                return v
+            case 27:
+                var v: UInt64 = 0
+                for i in 0 ..< 8 {
+                    v = (v << 8) | UInt64(bytes[offset + i])
+                }
+                offset += 8
+                return v
+            default:
+                throw DAGCBORError.decodingFailed("Invalid CBOR argument info \(info)")
+            }
+        }
+
+        mutating func readItem(_ bytes: Span<UInt8>) throws -> Any {
+            let major = bytes[offset] >> 5
+            switch major {
+            case 0:
+                return try readArgument(bytes)
+            case 1:
+                let arg = try readArgument(bytes)
+                guard arg <= UInt64(Int64.max) else {
+                    throw DAGCBORError.decodingFailed(
+                        "CBOR negative integer argument exceeds the Int64 decoding boundary"
+                    )
+                }
+                return -Int64(arg) - 1
+            case 2:
+                let length = Int(try readArgument(bytes))
+                let start = offset
+                offset += length
+                return bytes.withUnsafeBufferPointer { buf in
+                    Data(bytes: buf.baseAddress!.advanced(by: start), count: length)
+                }
+            case 3:
+                let length = Int(try readArgument(bytes))
+                let start = offset
+                offset += length
+                return bytes.withUnsafeBufferPointer { buf in
+                    let sub = UnsafeBufferPointer(start: buf.baseAddress!.advanced(by: start), count: length)
+                    return String(decoding: sub, as: UTF8.self)
+                }
+            case 4:
+                let count = Int(try readArgument(bytes))
+                var result: [Any] = []
+                result.reserveCapacity(min(count, 4096))
+                for _ in 0 ..< count {
+                    result.append(try readItem(bytes))
+                }
+                return result
+            case 5:
+                let count = Int(try readArgument(bytes))
+                var result: [String: Any] = [:]
+                result.reserveCapacity(min(count, 4096))
+                for _ in 0 ..< count {
+                    let keyLen = Int(try readArgument(bytes))
+                    let keyStart = offset
+                    offset += keyLen
+                    let key = bytes.withUnsafeBufferPointer { buf in
+                        let sub = UnsafeBufferPointer(start: buf.baseAddress!.advanced(by: keyStart), count: keyLen)
+                        return String(decoding: sub, as: UTF8.self)
+                    }
+                    result[key] = try readItem(bytes)
+                }
+                return result
+            case 6:
+                let tag = try readArgument(bytes)
+                guard tag == 42 else {
+                    throw DAGCBORError.unsupportedType("Unsupported CBOR tag: \(tag)")
+                }
+                let length = Int(try readArgument(bytes))
+                let start = offset
+                offset += length
+                return try bytes.withUnsafeBufferPointer { buf in
+                    let ptr = buf.baseAddress!.advanced(by: start)
+                    let cidSpan = RawSpan(_unsafeBytes: UnsafeRawBufferPointer(start: ptr + 1, count: length - 1))
+                    return try CID(bytes: cidSpan)
+                }
+            case 7:
+                let info = bytes[offset] & 0x1F
+                offset += 1
+                switch info {
+                case 20: return false
+                case 21: return true
+                case 22: return NSNull()
+                default: throw DAGCBORError.floatingPointNotAllowed
+                }
+            default:
+                throw DAGCBORError.unsupportedType("Unsupported major type \(major)")
+            }
+        }
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+private struct _DAGCBORAnyBox: CBORDecodable {
+    let value: Any
+
+    static func decode<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> _DAGCBORAnyBox {
+        _DAGCBORAnyBox(value: try decoder.decodeAny(_DAGCBORAnyVisitor()))
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+private struct _DAGCBORAnyTag42Visitor: DecodingBytesVisitor {
+    typealias DecodedValue = Any
+
+    func visitBytes(_ span: RawSpan) throws(CodingError.Decoding) -> Any {
+        guard span.byteCount > 1 else {
+            throw CodingError.dataCorrupted(debugDescription: "Tag 42 payload must start with 0x00 and length > 1")
+        }
+        return try span.withUnsafeBytes { rawBuf throws(CodingError.Decoding) in
+            guard rawBuf[0] == 0x00 else {
+                throw CodingError.dataCorrupted(debugDescription: "Tag 42 payload must start with 0x00")
+            }
+            let slice = UnsafeRawBufferPointer(rebasing: rawBuf.dropFirst())
+            do {
+                return try CID(bytes: RawSpan(_unsafeBytes: slice))
+            } catch {
+                throw CodingError.dataCorrupted(debugDescription: "Invalid CID bytes in Tag 42: \(error)")
+            }
+        }
+    }
+
+    func visitBytes(_ array: [UInt8]) throws(CodingError.Decoding) -> Any {
+        try visitBytes(array.span.bytes)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+private struct _DAGCBORAnyVisitor: CBORDecodingVisitor {
+    typealias DecodedValue = Any
+
+    func visit(_ bool: Bool) throws(CodingError.Decoding) -> Any { bool }
+    func visit(_ integer: Int64) throws(CodingError.Decoding) -> Any { integer }
+    func visit(_ integer: Int128) throws(CodingError.Decoding) -> Any {
+        throw CodingError.dataCorrupted(debugDescription: "CBOR negative integer argument exceeds the Int64 decoding boundary")
+    }
+    func visit(_ integer: UInt64) throws(CodingError.Decoding) -> Any { integer }
+    func visit(_ integer: UInt128) throws(CodingError.Decoding) -> Any {
+        throw CodingError.dataCorrupted(debugDescription: "CBOR unsigned integer exceeds UInt64 range")
+    }
+    func visit(_ double: Double) throws(CodingError.Decoding) -> Any {
+        throw CodingError.dataCorrupted(debugDescription: "Floating-point values are not allowed in DAG-CBOR")
+    }
+    func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> Any { String(copying: buffer) }
+    func visitString(_ string: String) throws(CodingError.Decoding) -> Any { string }
+    func visitBytes(_ span: RawSpan) throws(CodingError.Decoding) -> Any {
+        span.withUnsafeBytes { Data($0) }
+    }
+    func visitBytes(_ array: [UInt8]) throws(CodingError.Decoding) -> Any { Data(array) }
+    func visitNone() throws(CodingError.Decoding) -> Any { NSNull() }
+
+    func visitTag(_ tag: UInt64, decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Any {
+        guard tag == 42 else {
+            throw CodingError.dataCorrupted(at: decoder.codingPath, debugDescription: "Disallowed CBOR tag \(tag)")
+        }
+        return try decoder.decodeBytes(visitor: _DAGCBORAnyTag42Visitor())
+    }
+
+    func visit(decoder: inout some CBORArrayDecoder & ~Escapable) throws(CodingError.Decoding) -> Any {
+        var result: [Any] = []
+        if let hint = decoder.sizeHint {
+            result.reserveCapacity(min(hint, 4096))
+        }
+        try decoder.decodeEachElement { elem throws(CodingError.Decoding) in
+            result.append(try elem.decodeAny(_DAGCBORAnyVisitor()))
+        }
+        return result
+    }
+
+    func visit(decoder: inout some CBORDictionaryDecoder & ~Escapable) throws(CodingError.Decoding) -> Any {
+        var result: [String: Any] = [:]
+        if let hint = decoder.sizeHint {
+            result.reserveCapacity(min(hint, 4096))
+        }
+        try decoder.decodeEachKeyAndValue { key, val throws(CodingError.Decoding) in
+            result[key] = try val.decodeAny(_DAGCBORAnyVisitor())
+        }
+        return result
+    }
 }
 
 /// Default implementation for DAGCBORDecodable using standard Decodable
@@ -1453,6 +1721,18 @@ public class DAGCBOR {
 /// Might need customization if direct CBOR -> Struct mapping is required.
 public extension DAGCBORDecodable where Self: Decodable {
     static func decodedFromDAGCBOR(_ data: Data) throws -> Self {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            if let fastType = Self.self as? any _PetrelFastDAGCBORDecodable.Type,
+               let decoded = try fastType._petrelFastDecodeDAGCBOR(from: data) as? Self
+            {
+                return decoded
+            }
+            if let ncType = Self.self as? any PetrelCBORDecodable.Type {
+                return try PetrelDAGCBOR._openAndDecode(ncType, from: data, as: Self.self)
+            }
+        }
         try DAGCBOR.decodeCBORPreflight(data)
         guard let cborItem = try? CBOR.decode([UInt8](data)) else {
             throw DAGCBORError.decodingFailed("Failed to decode CBOR data")
@@ -1468,6 +1748,18 @@ public extension DAGCBORDecodable where Self: Decodable {
 /// Default implementation of DAGCBOREncodable
 public extension DAGCBOREncodable {
     func encodedDAGCBOR() throws -> Data {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            if let fast = self as? any _PetrelFastDAGCBOREncodable,
+               let data = try fast._petrelFastEncodeDAGCBOR()
+            {
+                return data
+            }
+            if let nc = self as? any PetrelCBOREncodable {
+                return try PetrelDAGCBOR._openEncode(nc)
+            }
+        }
         let value = try toCBORValue()
         return try DAGCBOR.encodeValue(value)
     }

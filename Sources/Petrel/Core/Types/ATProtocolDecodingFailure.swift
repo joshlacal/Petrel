@@ -113,6 +113,11 @@ public extension ATProtocolUnknown {
                 return nil
             }
             return (try? Self._decodeRawJSONToData(bytes))?.decodingFailure
+        case let .rawDAGCBOR(data):
+            guard data.count <= ATProtocolDecodingFailure._maxPlaceholderJSONBytes else {
+                return nil
+            }
+            return (try? Self._decodeRawDAGCBORToData(data))?.decodingFailure
         }
     }
 }

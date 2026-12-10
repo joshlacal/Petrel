@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate AppleRunner.xcodeproj with:
-  1. PetrelNewCodableEngine.framework (iOS 27.0 / macOS 27.0, dynamic)
-  2. SerializationBenchApp (iOS 18.0 app, embeds framework, NEVER links it — dlopen behind #available(iOS 27, *))
-  3. SerializationBenchMacHost (macOS 15.0 CLI, depends on framework, NEVER links it — dlopen behind #available(macOS 27, *))
+  1. PetrelNewCodableEngine.framework (iOS 26.0 / macOS 26.0, dynamic)
+  2. SerializationBenchApp (iOS 18.0 app, embeds framework, NEVER links it — dlopen behind #available(iOS 26, *))
+  3. SerializationBenchMacHost (macOS 15.0 CLI, depends on framework, NEVER links it — dlopen behind #available(macOS 26, *))
 """
 
 import hashlib
@@ -525,14 +525,14 @@ pbxproj = f"""// !$*UTF8*$!
 				DYLIB_INSTALL_NAME_BASE = "@rpath";
 				INFOPLIST_FILE = Engine/Info.plist;
 				INSTALL_PATH = "@rpath";
-				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
 				MACH_O_TYPE = mh_dylib;
-				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-Wl,-u,_petrel_nc_abi_version",
@@ -565,14 +565,14 @@ pbxproj = f"""// !$*UTF8*$!
 				DYLIB_INSTALL_NAME_BASE = "@rpath";
 				INFOPLIST_FILE = Engine/Info.plist;
 				INSTALL_PATH = "@rpath";
-				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
 				MACH_O_TYPE = mh_dylib;
-				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-Wl,-u,_petrel_nc_abi_version",

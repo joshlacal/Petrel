@@ -53,6 +53,16 @@ class _ATProtocolUnknownBox: @unchecked Sendable {
         )
     }
 
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    func encodeDAGCBOR(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        throw CodingError.invalidEncodedValue(
+            valueDescription: "abstract ATProtocolUnknown box",
+            at: encoder.codingPath,
+            debugDescription: "_ATProtocolUnknownBox.encodeDAGCBOR(to:) is abstract"
+        )
+    }
+
     @usableFromInline
     func toCBORValue() throws -> Any {
         throw EncodingError.invalidValue(
@@ -188,6 +198,59 @@ class _TypedRecordBox<Value: ATProtocolValue>: _ATProtocolUnknownBox, @unchecked
                 try JSONPrimitive.dictionary(pairs).encode(to: &encoder)
             } else {
                 try primitive.encode(to: &encoder)
+            }
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func _encodeLexiconDAGCBOR<T: ATProtocolValue & _LexiconObjectCBORCodable>(
+        _: T.Type,
+        box: _ATProtocolUnknownBox,
+        to encoder: inout CBORDirectEncoder
+    ) throws(CodingError.Encoding) {
+        let typed = unsafeDowncast(box, to: _TypedRecordBox<T>.self)
+        let typeID = T.typeIdentifier
+        try typed.value._encodeDAGCBOR(
+            to: &encoder,
+            withTypeTag: typeID.isEmpty ? nil : typeID
+        )
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    private static func _encodePetrelCBORDAGCBOR<T: ATProtocolValue & PetrelCBOREncodable>(
+        _: T.Type,
+        box: _ATProtocolUnknownBox,
+        to encoder: inout CBORDirectEncoder
+    ) throws(CodingError.Encoding) {
+        let typed = unsafeDowncast(box, to: _TypedRecordBox<T>.self)
+        let typeID = T.typeIdentifier
+        if typeID.isEmpty {
+            try typed.value.encode(to: &encoder)
+        } else {
+            try _LexiconUnionCBORCoding.encodeMember(typed.value, typeTag: typeID, to: &encoder)
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    override func encodeDAGCBOR(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        if let lexiconType = Value.self as? any (ATProtocolValue & _LexiconObjectCBORCodable).Type {
+            try Self._encodeLexiconDAGCBOR(lexiconType, box: self, to: &encoder)
+        } else if let cborType = Value.self as? any (ATProtocolValue & PetrelCBOREncodable).Type {
+            try Self._encodePetrelCBORDAGCBOR(cborType, box: self, to: &encoder)
+        } else {
+            do {
+                let cborValue = try toCBORValue()
+                let encoded = try DAGCBOR.encodeValue(cborValue)
+                try encoder._appendUncheckedRawCBOR(encoded.bytes)
+            } catch let encError as CodingError.Encoding {
+                throw encError
+            } catch {
+                throw CodingError.invalidEncodedValue(
+                    valueDescription: String(describing: error),
+                    at: encoder.codingPath,
+                    debugDescription: String(describing: error)
+                )
             }
         }
     }
@@ -337,6 +400,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         case typed(_ATProtocolUnknownBox)
         case data(ATProtoData)
         case rawJSON([UInt8])
+        case rawDAGCBOR(Data)
     }
 
     @usableFromInline
@@ -443,6 +507,8 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
             return try raw.decode(as: T.self, strict: strict)
         case let .rawJSON(bytes):
             return try Self._decodeRawJSON(bytes, as: T.self, strict: strict)
+        case let .rawDAGCBOR(data):
+            return try Self._decodeRawDAGCBOR(data, as: T.self, strict: strict)
         }
     }
 
@@ -458,6 +524,9 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
             if case let .rawJSON(bytes) = _storage {
                 return try Self._decodeRawJSONToData(bytes, strict: strict) as! T
             }
+            if case let .rawDAGCBOR(data) = _storage {
+                return try Self._decodeRawDAGCBORToData(data, strict: strict) as! T
+            }
             return try toData() as! T
         }
         switch _storage {
@@ -471,9 +540,12 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
             return try raw.decode(as: T.self, strict: strict)
         case let .rawJSON(bytes):
             return try Self._decodeRawJSON(bytes, as: T.self, strict: strict)
+        case let .rawDAGCBOR(data):
+            return try Self._decodeRawDAGCBOR(data, as: T.self, strict: strict)
         }
     }
 
+    @usableFromInline
     static func _decodeRawJSONToData(
         _ bytes: [UInt8],
         strict: Bool = false
@@ -509,6 +581,41 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         return (try? _decodeRawJSONToData(bytes))?.typeIdentifier
     }
 
+    @usableFromInline
+    static func _decodeRawDAGCBORToData(
+        _ data: Data,
+        strict: Bool = false
+    ) throws -> ATProtoData {
+        if strict {
+            return try _PetrelNewCodableStrictScope.withStrict {
+                try ATProtoData.decodedFromDAGCBOR(data)
+            }
+        }
+        return try ATProtoData.decodedFromDAGCBOR(data)
+    }
+
+    static func _decodeRawDAGCBOR<T: Decodable>(
+        _ data: Data,
+        as _: T.Type,
+        strict: Bool
+    ) throws -> T {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable,
+           let cborType = T.self as? any PetrelCBORDecodable.Type
+        {
+            return try _openDecodeRawDAGCBORNC(cborType, data: data, strict: strict, as: T.self)
+        }
+        return try _decodeRawDAGCBORToData(data, strict: strict).decode(as: T.self, strict: strict)
+    }
+
+    static func _peekRawDAGCBORTypeIdentifier(_ data: Data) -> String? {
+        guard let first = data.first, (first >> 5) == 5 else { return nil }
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return _peekRawDAGCBORTypeIdentifierNC(data)
+        }
+        return (try? _decodeRawDAGCBORToData(data))?.typeIdentifier
+    }
+
     /// Whether this slot holds an eagerly decoded typed record (as opposed to raw ``ATProtoData``).
     @inlinable
     public var isTyped: Bool {
@@ -527,6 +634,8 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
             return raw.typeIdentifier
         case let .rawJSON(bytes):
             return Self._peekRawJSONTypeIdentifier(bytes)
+        case let .rawDAGCBOR(data):
+            return Self._peekRawDAGCBORTypeIdentifier(data)
         }
     }
 
@@ -548,6 +657,11 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
             case let .success(data): return data
             case .failure: return nil
             }
+        case let .rawDAGCBOR(data):
+            switch Self._lazyDAGCBORSemanticValue(data) {
+            case let .success(decoded): return decoded
+            case .failure: return nil
+            }
         }
     }
 
@@ -559,6 +673,11 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         Result { try _decodeRawJSONToData(bytes) }
     }
 
+    @usableFromInline
+    static func _lazyDAGCBORSemanticValue(_ data: Data) -> Result<ATProtoData, any Error> {
+        Result { try _decodeRawDAGCBORToData(data) }
+    }
+
     /// The erased `ATProtocolValue` if eagerly decoded as a typed record; `nil` otherwise.
     public var erasedValue: (any ATProtocolValue)? {
         if case let .typed(box) = _storage {
@@ -568,7 +687,7 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
     }
 
     /// Projects this slot to pure ``ATProtoData`` (O(1) when already `.data`; converts via
-    /// `toCBORValue()` when `.typed`; decodes lazily when `.rawJSON`).
+    /// `toCBORValue()` when `.typed`; decodes lazily when `.rawJSON` or `.rawDAGCBOR`).
     public func toData() throws -> ATProtoData {
         switch _storage {
         case let .data(raw):
@@ -577,6 +696,8 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
             return try ATProtoData.fromCBORValue(box.toCBORValue())
         case let .rawJSON(bytes):
             return try Self._decodeRawJSONToData(bytes)
+        case let .rawDAGCBOR(data):
+            return try Self._decodeRawDAGCBORToData(data)
         }
     }
 
@@ -596,11 +717,25 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
                   case let .success(db) = _lazySemanticValue(b)
             else { return false }
             return da == db
+        case let (.rawDAGCBOR(a), .rawDAGCBOR(b)):
+            if a == b { return true }
+            guard case let .success(da) = _lazyDAGCBORSemanticValue(a),
+                  case let .success(db) = _lazyDAGCBORSemanticValue(b)
+            else { return false }
+            return da == db
         case let (.rawJSON(bytes), .data(data)), let (.data(data), .rawJSON(bytes)):
             guard case let .success(decoded) = _lazySemanticValue(bytes) else { return false }
             return decoded == data
+        case let (.rawDAGCBOR(cbor), .data(data)), let (.data(data), .rawDAGCBOR(cbor)):
+            guard case let .success(decoded) = _lazyDAGCBORSemanticValue(cbor) else { return false }
+            return decoded == data
+        case let (.rawDAGCBOR(cbor), .rawJSON(json)), let (.rawJSON(json), .rawDAGCBOR(cbor)):
+            guard case let .success(da) = _lazyDAGCBORSemanticValue(cbor),
+                  case let .success(db) = _lazySemanticValue(json)
+            else { return false }
+            return da == db
         default:
-            // A typed record never equals a raw (`.data` / `.rawJSON`) slot, even when it
+            // A typed record never equals a raw (`.data` / `.rawJSON` / `.rawDAGCBOR`) slot, even when it
             // projects to the same data: `hash(into:)` hashes typed boxes by value, and
             // projecting every typed value for hashing would cost a CBOR round-trip.
             return false
@@ -625,6 +760,15 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
             case .failure:
                 hasher.combine(2 as UInt8)
                 hasher.combine(bytes)
+            }
+        case let .rawDAGCBOR(data):
+            switch Self._lazyDAGCBORSemanticValue(data) {
+            case let .success(raw):
+                hasher.combine(1 as UInt8)
+                hasher.combine(raw)
+            case .failure:
+                hasher.combine(3 as UInt8)
+                hasher.combine(data)
             }
         }
     }
@@ -818,6 +962,51 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         @inlinable
         @inline(__always)
         static func decodeCoreNC<T: ATProtocolValue & Decodable, D: JSONDecoderProtocol & ~Escapable>(
+            _: T.Type,
+            from _: inout D
+        ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+            nil
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        @inline(__always)
+        static func decodeCoreCBOR<
+            T: ATProtocolValue & _LexiconObjectCodable & _LexiconObjectNewCodable & _LexiconObjectCBORCodable,
+            D: CBORDecoderProtocol & ~Escapable
+        >(
+            _: T.Type,
+            from decoder: inout D
+        ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+            try _LexiconTypedRecordBox(decoder.decode(T.self))
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        @inline(__always)
+        static func decodeCoreCBOR<
+            T: ATProtocolValue & _LexiconObjectCodable & _LexiconObjectNewCodable & _LexiconObjectCBORCodable
+        >(
+            _: T.Type,
+            from decoder: inout CBORParserDecoder
+        ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+            try _LexiconTypedRecordBox(T._decodeDAGCBOR(from: &decoder, hidingTypeTag: false))
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        @inline(__always)
+        static func decodeCoreCBOR<T: ATProtocolValue & PetrelCBORDecodable, D: CBORDecoderProtocol & ~Escapable>(
+            _: T.Type,
+            from decoder: inout D
+        ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+            try _TypedRecordBox(decoder.decode(T.self))
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @inlinable
+        @inline(__always)
+        static func decodeCoreCBOR<T: ATProtocolValue & Decodable, D: CBORDecoderProtocol & ~Escapable>(
             _: T.Type,
             from _: inout D
         ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
@@ -1059,6 +1248,8 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
             try raw.encode(to: encoder)
         case let .rawJSON(bytes):
             try Self._decodeRawJSONToData(bytes).encode(to: encoder)
+        case let .rawDAGCBOR(data):
+            try Self._decodeRawDAGCBORToData(data).encode(to: encoder)
         }
     }
 
@@ -1072,6 +1263,8 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
             return try raw.toCBORValue()
         case let .rawJSON(bytes):
             return try Self._decodeRawJSONToData(bytes).toCBORValue()
+        case let .rawDAGCBOR(data):
+            return try Self._decodeRawDAGCBORToData(data).toCBORValue()
         }
     }
 
@@ -1090,7 +1283,49 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
 
     /// Decodes raw DAG-CBOR bytes into `ATProtocolUnknown`.
     public static func decodedFromDAGCBOR(_ data: Data) throws -> ATProtocolUnknown {
+        guard !data.isEmpty else {
+            throw DAGCBORError.decodingFailed("Cannot decode empty data")
+        }
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            do {
+                return try NewCBORDecoder(options: .dagCBOR).decode(ATProtocolUnknown.self, fromData: data)
+            } catch {
+                let desc = error.userDebugDescription ?? ""
+                if desc.contains("exceeds the signed 64-bit integer range") {
+                    throw DecodingError.dataCorrupted(
+                        DecodingError.Context(codingPath: [], debugDescription: desc)
+                    )
+                }
+                throw PetrelDAGCBOR.bridgeDecodingError(error)
+            }
+        }
         let rawData = try ATProtoData.decodedFromDAGCBOR(data)
+        return _hydrateFromData(rawData)
+    }
+
+    /// Decodes a validated repository record block into `ATProtocolUnknown`, applying repository
+    /// limits and `stringifyUnsignedAboveIntMax` without `SwiftCBOR`.
+    static func _decodeRecordDAGCBOR(
+        from data: Data,
+        limits: DAGCBOR.PreflightLimits,
+        stringifyUnsignedAboveIntMax: Bool
+    ) throws -> ATProtocolUnknown {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            return try _decodeRecordDAGCBORNC(
+                from: data,
+                limits: limits,
+                stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax
+            )
+        }
+        let anyVal = try DAGCBOR.decodeAny(data, limits: limits)
+        let rawData = try ATProtoData._fromDecodedAny(
+            anyVal,
+            stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax
+        )
         return _hydrateFromData(rawData)
     }
 }

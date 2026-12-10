@@ -49,11 +49,17 @@ public extension RelayCommitEvent {
       let parts = op.path.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false)
       guard parts.count == 2 else { throw RelayVerifierError.invalidRepositoryOperation }
       var record: ATProtocolUnknown?
-      if let cid = op.cid, let reader, let bytes = try? reader.rawBlockData(for: cid) {
-        guard CID.fromDAGCBOR(bytes) == cid else {
-          throw RelayVerifierError.invalidRepositoryCAR
+      if let cid = op.cid, let reader {
+        record = try reader.withBlockBytesIfPresent(for: cid) { blockSpan in
+          if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+             _PetrelSerializationBackendControl.shouldUseNewCodable
+          {
+            return try PetrelDAGCBOR.decodeNewCodable(ATProtocolUnknown.self, from: blockSpan)
+          }
+          return try blockSpan.withUnsafeBytes { raw in
+            try ATProtocolUnknown.decodedFromDAGCBOR(Data(raw))
+          }
         }
-        record = try ATProtocolUnknown.decodedFromDAGCBOR(bytes)
       }
       return RelayRecordOperation(
         action: op.action,

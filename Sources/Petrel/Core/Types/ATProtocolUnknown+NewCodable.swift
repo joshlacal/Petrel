@@ -497,6 +497,258 @@ extension ATProtocolUnknown: PetrelJSONCodable {
             // Lazy captures come from `decodeRawJSONBytes()`, which validated the bytes as one
             // complete JSON value; they are re-emitted verbatim (not canonicalized).
             try encoder.encodeUncheckedRawJSON(bytes.span)
+        case let .rawDAGCBOR(data):
+            let rawData: ATProtoData
+            do {
+                rawData = try Self._decodeRawDAGCBORToData(data)
+            } catch {
+                throw CodingError.invalidEncodedValue(
+                    valueDescription: String(describing: error),
+                    at: encoder.codingPath,
+                    debugDescription: String(describing: error)
+                )
+            }
+            try rawData.encode(to: &encoder)
+        }
+    }
+}
+
+// MARK: - DAG-CBOR Support & Conformances (ATProtocolUnknown)
+
+extension ATProtocolUnknown: _PetrelFastDAGCBORCodable {
+    @inlinable
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    @inlinable
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            return try PetrelDAGCBOR.encodeNewCodable(self)
+        }
+        return nil
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ATProtocolUnknown: PetrelCBORCodable {
+    @inline(never)
+    @usableFromInline
+    static func _decodeDAGCBORFallbackObject<D: CBORDictionaryDecoder & ~Escapable>(
+        from decoder: inout D,
+        peekedCoreID: ATProtocolUnknown.Registry.CoreTypeID?,
+        peekedOtherType: String?,
+        impureCandidateBox: _ATProtocolUnknownBox?,
+        attemptedCoreCBOR: Bool
+    ) throws(CodingError.Decoding) -> ATProtocolUnknown {
+        var impureTypedCandidate: (typeValue: String?, coreID: ATProtocolUnknown.Registry.CoreTypeID?, box: _ATProtocolUnknownBox)?
+        if let impureCandidateBox {
+            impureTypedCandidate = (peekedOtherType, peekedCoreID, impureCandidateBox)
+        }
+        let (rawData, degraded) = try decoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+            try ATProtoData._decodeCBORSlotIteratively(from: &d)
+        }
+        if degraded {
+            return ATProtocolUnknown(data: rawData)
+        }
+        return _hydrateFallbackObject(
+            rawData: rawData,
+            peekedCoreID: peekedCoreID,
+            peekedOtherType: peekedOtherType,
+            impureTypedCandidate: impureTypedCandidate,
+            attemptedNC: attemptedCoreCBOR
+        )
+    }
+
+    @inlinable
+    static func _decodeEagerDAGCBORObject<D: CBORDictionaryDecoder & ~Escapable>(
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> ATProtocolUnknown {
+        if _PetrelPureDecodeScope.current == nil {
+            let allowCore = !ATProtocolUnknown.registry.hasCoreOverrideFast
+            let peekedTag = try? decoder.peekField(key: "$type") { d throws(CodingError.Decoding) in
+                try d.decodeString(_PeekedTypeTagVisitor(allowCoreFastPath: allowCore))
+            }
+            switch peekedTag {
+            case let .core(coreID):
+                // TODO(step9): wire ATProtocolUnknown.Registry.decodeCoreDAGCBOR(coreID, from: &inner)
+                _ = coreID
+                return try ATProtocolUnknown._decodeDAGCBORFallbackObject(
+                    from: &decoder,
+                    peekedCoreID: coreID,
+                    peekedOtherType: nil,
+                    impureCandidateBox: nil,
+                    attemptedCoreCBOR: false
+                )
+
+            case let .other(typeValue):
+                return try ATProtocolUnknown._decodeDAGCBORFallbackObject(
+                    from: &decoder,
+                    peekedCoreID: nil,
+                    peekedOtherType: typeValue,
+                    impureCandidateBox: nil,
+                    attemptedCoreCBOR: false
+                )
+
+            case nil:
+                return try ATProtocolUnknown._decodeDAGCBORFallbackObject(
+                    from: &decoder,
+                    peekedCoreID: nil,
+                    peekedOtherType: nil,
+                    impureCandidateBox: nil,
+                    attemptedCoreCBOR: false
+                )
+            }
+        }
+
+        return try ATProtocolUnknown._decodeDAGCBORFallbackObject(
+            from: &decoder,
+            peekedCoreID: nil,
+            peekedOtherType: nil,
+            impureCandidateBox: nil,
+            attemptedCoreCBOR: false
+        )
+    }
+
+    @usableFromInline
+    struct _RawCBORTypeTagPeek: CBORDecodable {
+        @usableFromInline let typeID: String?
+
+        @inlinable
+        init(typeID: String?) {
+            self.typeID = typeID
+        }
+
+        @inlinable
+        static func decode<D: CBORDecoderProtocol & ~Escapable>(
+            from decoder: inout D
+        ) throws(CodingError.Decoding) -> Self {
+            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                let found = try? structDecoder.peekField(key: "$type") { valueDecoder throws(CodingError.Decoding) in
+                    try valueDecoder.decode(String.self)
+                }
+                return Self(typeID: found)
+            }
+        }
+    }
+
+    static func _peekRawDAGCBORTypeIdentifierNC(_ data: Data) -> String? {
+        (try? NewCBORDecoder(options: .dagCBOR).decode(_RawCBORTypeTagPeek.self, fromData: data))?.typeID
+    }
+
+    static func _openDecodeRawDAGCBORNC<T: PetrelCBORDecodable, R>(
+        _: T.Type,
+        data: Data,
+        strict: Bool,
+        as _: R.Type
+    ) throws -> R {
+        try PetrelDAGCBOR.decodeNewCodable(T.self, from: data.bytes, strict: strict) as! R
+    }
+
+    static func _decodeRecordDAGCBORNC(
+        from data: Data,
+        limits: DAGCBOR.PreflightLimits,
+        stringifyUnsignedAboveIntMax: Bool
+    ) throws -> ATProtocolUnknown {
+        var opts = NewCBORDecoder.Options.dagCBOR
+        opts.maximumRecursionDepth = limits.maximumDepth
+        opts.maximumNodeCount = limits.maximumNodes
+        opts.maximumContainerElements = limits.maximumContainerElements
+        do {
+            let rawData = try NewCBORDecoder(options: opts).withDecoder(from: data.bytes) { d throws(CodingError.Decoding) in
+                try ATProtoData._decodeCBORSlotIteratively(
+                    from: &d,
+                    stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax
+                ).data
+            }
+            return _hydrateFromData(rawData)
+        } catch {
+            throw PetrelDAGCBOR.bridgeDecodingError(error)
+        }
+    }
+
+    /// Zero-copy `.lazy` DAG-CBOR capture capturing one validated CBOR item as `.rawDAGCBOR(Data)`.
+    @inlinable
+    public static func decodeDAGCBORLazy<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> ATProtocolUnknown {
+        try decoder.withRawCBORBytes { span throws(CodingError.Decoding) in
+            let data = span.withUnsafeBufferPointer { Data($0) }
+            return ATProtocolUnknown(_storage: .rawDAGCBOR(data))
+        }
+    }
+
+    @inlinable
+    @inline(__always)
+    static func _decodeDAGCBORImpl<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> ATProtocolUnknown {
+        _PetrelPureDecodeScope.markImpure()
+        if _PetrelUnknownModeScope.isLazy {
+            if !_PetrelNewCodableStrictScope.isStrict {
+                return try decodeDAGCBORLazy(from: &decoder)
+            }
+            return try ATProtocolUnknown(data: ATProtoData.decode(from: &decoder))
+        }
+        var enteredObject = false
+        let objectResult = decoder.tryDecode { d throws(CodingError.Decoding) in
+            try d.decodeStruct { dictDecoder throws(CodingError.Decoding) in
+                enteredObject = true
+                return try ATProtocolUnknown._decodeEagerDAGCBORObject(from: &dictDecoder)
+            }
+        }
+        switch objectResult {
+        case let .success(value):
+            return value
+        case let .failure(error):
+            if enteredObject {
+                throw error
+            }
+            return try ATProtocolUnknown(data: ATProtoData._decodeCBORSlotIteratively(from: &decoder).data)
+        }
+    }
+
+    @inlinable
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> ATProtocolUnknown {
+        try _decodeDAGCBORImpl(from: &decoder)
+    }
+
+    public static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> ATProtocolUnknown {
+        try _decodeDAGCBORImpl(from: &decoder)
+    }
+
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        switch _storage {
+        case let .typed(box):
+            try box.encodeDAGCBOR(to: &encoder)
+        case let .data(raw):
+            try raw.encode(to: &encoder)
+        case let .rawJSON(bytes):
+            let rawData: ATProtoData
+            do {
+                rawData = try Self._decodeRawJSONToData(bytes)
+            } catch {
+                throw CodingError.invalidEncodedValue(
+                    valueDescription: String(describing: error),
+                    at: encoder.codingPath,
+                    debugDescription: String(describing: error)
+                )
+            }
+            try rawData.encode(to: &encoder)
+        case let .rawDAGCBOR(data):
+            try encoder._appendUncheckedRawCBOR(data.bytes)
         }
     }
 }
