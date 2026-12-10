@@ -365,8 +365,15 @@ extension ATProtoLink: PetrelCBORCodable {
             guard tag == 42 else {
                 throw CodingError.dataCorrupted(at: inner.codingPath, debugDescription: "Invalid CID encoding: expected tag 42, got \(tag)")
             }
-            return try inner.decodeBytes(visitor: _Tag42BytesVisitor())
+            return try decodeTag42Payload(from: &inner)
         }
+    }
+
+    @inlinable
+    package static func decodeTag42Payload<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> ATProtoLink {
+        try decoder.decodeBytes(visitor: _Tag42BytesVisitor())
     }
 
     @inlinable

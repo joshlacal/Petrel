@@ -3086,17 +3086,25 @@ extension DIDDocument: PetrelCBORCodable {
     }
 
     public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
-        try encoder._beginCanonicalMap(count: 5, estimatedCapacity: 256)
+        // Match toCBORValue(): @context is required, even when empty.
+        let count = 2 + (service.isEmpty ? 0 : 1) + (alsoKnownAs.isEmpty ? 0 : 1) + (verificationMethod.isEmpty ? 0 : 1)
+        try encoder._beginCanonicalMap(count: count, estimatedCapacity: 256)
         encoder._appendPreformattedCBOR("\u{62}id")
         try encoder.encodeString(id)
-        encoder._appendPreformattedCBOR("\u{67}service")
-        try encoder.encode(service)
+        if !service.isEmpty {
+            encoder._appendPreformattedCBOR("\u{67}service")
+            try encoder.encode(service)
+        }
         encoder._appendPreformattedCBOR("\u{68}@context")
         try encoder.encode(context)
-        encoder._appendPreformattedCBOR("\u{6b}alsoKnownAs")
-        try encoder.encode(alsoKnownAs)
-        encoder._appendPreformattedCBOR("\u{72}verificationMethod")
-        try encoder.encode(verificationMethod)
+        if !alsoKnownAs.isEmpty {
+            encoder._appendPreformattedCBOR("\u{6b}alsoKnownAs")
+            try encoder.encode(alsoKnownAs)
+        }
+        if !verificationMethod.isEmpty {
+            encoder._appendPreformattedCBOR("\u{72}verificationMethod")
+            try encoder.encode(verificationMethod)
+        }
         encoder._endCanonicalMap()
     }
 }
@@ -3157,7 +3165,7 @@ extension JSONValue: PetrelCBORCodable {
             guard tag == 42 else {
                 throw CodingError.dataCorrupted(debugDescription: "Unsupported CBOR tag \(tag)")
             }
-            return try decoder.decode(ATProtoLink.self)
+            return try ATProtoLink.decodeTag42Payload(from: &decoder)
         }
 
         func visit(decoder: inout some CBORArrayDecoder & ~Escapable) throws(CodingError.Decoding) -> Any {
