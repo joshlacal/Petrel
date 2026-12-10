@@ -1,6 +1,6 @@
 import Foundation
-import SIMDSerialization
 import PetrelCore
+import SIMDSerialization
 
 extension ATProtocolUnknown: _PetrelFastJSONCodable {
     @inlinable
@@ -578,14 +578,47 @@ extension ATProtocolUnknown: PetrelCBORCodable {
             }
             switch peekedTag {
             case let .core(coreID):
-                // TODO(step9): wire ATProtocolUnknown.Registry.decodeCoreDAGCBOR(coreID, from: &inner)
-                _ = coreID
+                let pureBox = _PetrelPureBoxTLS.borrowReset()
+                var candidateBox: _ATProtocolUnknownBox?
+                var coreUnsupported = false
+                let isPureEligible = ATProtocolUnknown.Registry.isPureEligibleCoreType(coreID)
+                let fastResult: Result<ATProtocolUnknown, CodingError.Decoding> =
+                    try decoder.withWrappingDecoder { d throws(CodingError.Decoding) in
+                        d.tryDecode { inner throws(CodingError.Decoding) in
+                            let decodedBox: _ATProtocolUnknownBox
+                            do {
+                                decodedBox = try _PetrelPureDecodeScope.$current.withValue(pureBox) { () throws(CodingError.Decoding) in
+                                    guard let value = try ATProtocolUnknown.Registry.decodeCoreDAGCBOR(
+                                        coreID,
+                                        from: &inner
+                                    ) else {
+                                        coreUnsupported = true
+                                        throw CodingError.dataCorrupted(debugDescription: "__petrel_nc_unsupported")
+                                    }
+                                    return value
+                                }
+                            } catch let decodeErr as CodingError.Decoding {
+                                throw decodeErr
+                            } catch {
+                                throw CodingError.dataCorrupted(at: inner.codingPath, debugDescription: String(describing: error))
+                            }
+
+                            if isPureEligible, pureBox.isPure {
+                                return ATProtocolUnknown(_storage: .typed(decodedBox))
+                            }
+                            candidateBox = decodedBox
+                            throw CodingError.dataCorrupted(debugDescription: "__petrel_impure_rewind")
+                        }
+                    }
+                if case let .success(pureResult) = fastResult {
+                    return pureResult
+                }
                 return try ATProtocolUnknown._decodeDAGCBORFallbackObject(
                     from: &decoder,
                     peekedCoreID: coreID,
                     peekedOtherType: nil,
-                    impureCandidateBox: nil,
-                    attemptedCoreCBOR: false
+                    impureCandidateBox: candidateBox,
+                    attemptedCoreCBOR: !coreUnsupported
                 )
 
             case let .other(typeValue):

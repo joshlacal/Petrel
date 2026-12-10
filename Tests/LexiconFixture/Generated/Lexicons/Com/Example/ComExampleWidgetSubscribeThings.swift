@@ -1090,22 +1090,6 @@ extension ComExampleWidgetSubscribeThings.Message: _PetrelFastJSONCodable {
     }
 }
 
-extension ComExampleWidgetSubscribeThings.Message: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ComExampleWidgetSubscribeThings.Created: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
 

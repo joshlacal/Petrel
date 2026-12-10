@@ -1,6 +1,6 @@
 import Foundation
-import SIMDSerialization
 import PetrelCore
+import SIMDSerialization
 
 // MARK: - Generated Lexicon Object & Union Protocols
 
@@ -494,7 +494,7 @@ extension ATProtocolDate: PetrelJSONCodable {
     }
 
     @usableFromInline
-    internal func _encodeATProtocolDate(
+    func _encodeATProtocolDate(
         at codingPath: CodingPath,
         _ body: (UTF8Span) throws(CodingError.Encoding) -> Void
     ) throws(CodingError.Encoding) {
@@ -1002,34 +1002,34 @@ extension Blob: PetrelJSONCodable {
         @usableFromInline
         static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
             #if _endian(little)
-            switch _count {
-            case 3:
-                switch _NewCodableMacroSupport.loadU24(_base) {
-                case 0x666572: return .ref
-                case 0x646963: return .cid
+                switch _count {
+                case 3:
+                    switch _NewCodableMacroSupport.loadU24(_base) {
+                    case 0x666572: return .ref
+                    case 0x646963: return .cid
+                    default: break
+                    }
+                case 4:
+                    if _NewCodableMacroSupport.loadU32(_base) == 0x657A_6973 { return .size }
+                case 5:
+                    if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return .dollarType }
+                case 8:
+                    if _NewCodableMacroSupport.loadU64(_base) == 0x6570_7954_656D_696D { return .mimeType }
                 default: break
                 }
-            case 4:
-                if _NewCodableMacroSupport.loadU32(_base) == 0x657A_6973 { return .size }
-            case 5:
-                if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return .dollarType }
-            case 8:
-                if _NewCodableMacroSupport.loadU64(_base) == 0x6570_7954_656D_696D { return .mimeType }
-            default: break
-            }
             #else
-            switch _count {
-            case 3:
-                if _NewCodableMacroSupport.rawBytesEqual(_base, "ref", count: 3) { return .ref }
-                if _NewCodableMacroSupport.rawBytesEqual(_base, "cid", count: 3) { return .cid }
-            case 4:
-                if _NewCodableMacroSupport.rawBytesEqual(_base, "size", count: 4) { return .size }
-            case 5:
-                if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return .dollarType }
-            case 8:
-                if _NewCodableMacroSupport.rawBytesEqual(_base, "mimeType", count: 8) { return .mimeType }
-            default: break
-            }
+                switch _count {
+                case 3:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "ref", count: 3) { return .ref }
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "cid", count: 3) { return .cid }
+                case 4:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "size", count: 4) { return .size }
+                case 5:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return .dollarType }
+                case 8:
+                    if _NewCodableMacroSupport.rawBytesEqual(_base, "mimeType", count: 8) { return .mimeType }
+                default: break
+                }
             #endif
             return .unknown
         }
@@ -1286,13 +1286,13 @@ extension Bytes: PetrelJSONCodable {
         @usableFromInline
         static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
             #if _endian(little)
-            if _count == 6, _NewCodableMacroSupport.loadPacked5to7(_base, count: 6) == 0x7365_7479_7479_6224 {
-                return .dollarBytes
-            }
+                if _count == 6, _NewCodableMacroSupport.loadPacked5to7(_base, count: 6) == 0x7365_7479_7479_6224 {
+                    return .dollarBytes
+                }
             #else
-            if _count == 6, _NewCodableMacroSupport.rawBytesEqual(_base, "$bytes", count: 6) {
-                return .dollarBytes
-            }
+                if _count == 6, _NewCodableMacroSupport.rawBytesEqual(_base, "$bytes", count: 6) {
+                    return .dollarBytes
+                }
             #endif
             return .unknown
         }
@@ -2826,5 +2826,410 @@ extension ATProtoNullable: PetrelCBOREncodable, CBOREncodable where Wrapped: CBO
         case let .value(wrapped):
             try wrapped.encode(to: &encoder)
         }
+    }
+}
+
+// MARK: - DIDDocument, Service, VerificationMethod, JSONValue, TokenType (CBOR)
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension Service: PetrelCBORCodable {
+    @inlinable
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> Service {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            var id: String?
+            var type: String?
+            var serviceEndpoint: String?
+            var seen: UInt32 = 0
+            var _field: _NewCodableFields = .unknown
+            try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                _field = try fieldDecoder.decode(_NewCodableFields.self)
+            } andValue: { valueDecoder throws(CodingError.Decoding) in
+                switch _field {
+                case .id:
+                    guard _petrelClaimFirstField(&seen, bit: 0) else { return }
+                    id = try valueDecoder.decode(String.self)
+                case .type:
+                    guard _petrelClaimFirstField(&seen, bit: 1) else { return }
+                    type = try valueDecoder.decode(String.self)
+                case .serviceEndpoint:
+                    guard _petrelClaimFirstField(&seen, bit: 2) else { return }
+                    serviceEndpoint = try valueDecoder.decode(String.self)
+                case .unknown:
+                    break
+                }
+            }
+            guard let id else {
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Service missing 'id'")
+            }
+            guard let type else {
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Service missing 'type'")
+            }
+            guard let serviceEndpoint else {
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Service missing 'serviceEndpoint'")
+            }
+            return Service(id: id, type: type, serviceEndpoint: serviceEndpoint)
+        }
+    }
+
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        try encoder._beginCanonicalMap(count: 3, estimatedCapacity: 96)
+        encoder._appendPreformattedCBOR("\u{62}id")
+        try encoder.encodeString(id)
+        encoder._appendPreformattedCBOR("\u{64}type")
+        try encoder.encodeString(type)
+        encoder._appendPreformattedCBOR("\u{6f}serviceEndpoint")
+        try encoder.encodeString(serviceEndpoint)
+        encoder._endCanonicalMap()
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension VerificationMethod: PetrelCBORCodable {
+    @inlinable
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> VerificationMethod {
+        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            var id: String?
+            var type: String?
+            var controller: String?
+            var publicKeyMultibase: String?
+            var seen: UInt32 = 0
+            var _field: _NewCodableFields = .unknown
+            try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                _field = try fieldDecoder.decode(_NewCodableFields.self)
+            } andValue: { valueDecoder throws(CodingError.Decoding) in
+                switch _field {
+                case .id:
+                    guard _petrelClaimFirstField(&seen, bit: 0) else { return }
+                    id = try valueDecoder.decode(String.self)
+                case .type:
+                    guard _petrelClaimFirstField(&seen, bit: 1) else { return }
+                    type = try valueDecoder.decode(String.self)
+                case .controller:
+                    guard _petrelClaimFirstField(&seen, bit: 2) else { return }
+                    controller = try valueDecoder.decode(String.self)
+                case .publicKeyMultibase:
+                    guard _petrelClaimFirstField(&seen, bit: 3) else { return }
+                    publicKeyMultibase = try valueDecoder.decode(String?.self)
+                case .unknown:
+                    break
+                }
+            }
+            guard let id else {
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationMethod missing 'id'")
+            }
+            guard let type else {
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationMethod missing 'type'")
+            }
+            guard let controller else {
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationMethod missing 'controller'")
+            }
+            return VerificationMethod(id: id, type: type, controller: controller, publicKeyMultibase: publicKeyMultibase ?? "")
+        }
+    }
+
+    @inlinable
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        try encoder._beginCanonicalMap(count: 4, estimatedCapacity: 160)
+        encoder._appendPreformattedCBOR("\u{62}id")
+        try encoder.encodeString(id)
+        encoder._appendPreformattedCBOR("\u{64}type")
+        try encoder.encodeString(type)
+        encoder._appendPreformattedCBOR("\u{6a}controller")
+        try encoder.encodeString(controller)
+        encoder._appendPreformattedCBOR("\u{72}publicKeyMultibase")
+        try encoder.encodeString(publicKeyMultibase)
+        encoder._endCanonicalMap()
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension DIDDocument: PetrelCBORCodable {
+    private enum _CBORServiceSlot: CBORDecodable {
+        case readable(Service)
+        case unreadable(id: String, type: String?)
+
+        static func decode(
+            from decoder: inout some CBORDecoderProtocol & ~Escapable
+        ) throws(CodingError.Decoding) -> _CBORServiceSlot {
+            if case let .success(service) = decoder.tryDecode({ d throws(CodingError.Decoding) in
+                try d.decode(Service.self)
+            }) {
+                return .readable(service)
+            }
+            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+                var id: String?
+                var type: String?
+                var seen: UInt32 = 0
+                var _field: Service._NewCodableFields = .unknown
+                try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                    _field = try fieldDecoder.decode(Service._NewCodableFields.self)
+                } andValue: { valueDecoder throws(CodingError.Decoding) in
+                    switch _field {
+                    case .id:
+                        guard _petrelClaimFirstField(&seen, bit: 0) else { return }
+                        id = try valueDecoder.decode(String.self)
+                    case .type:
+                        guard _petrelClaimFirstField(&seen, bit: 1) else { return }
+                        if case let .success(t) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                            try d.decode(String.self)
+                        }) {
+                            type = t
+                        }
+                    case .serviceEndpoint, .unknown:
+                        break
+                    }
+                }
+                guard let id else {
+                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Service slot missing 'id'")
+                }
+                return .unreadable(id: id, type: type)
+            }
+        }
+    }
+
+    private static func decodeTolerantCBORArray<Element: CBORDecodable, D: CBORDecoderProtocol & ~Escapable>(
+        _ type: Element.Type,
+        from decoder: inout D
+    ) -> [Element] {
+        switch decoder.tryDecode({ d throws(CodingError.Decoding) -> [Element] in
+            var result: [Element] = []
+            try d.decodeArray { arrayDecoder throws(CodingError.Decoding) in
+                try arrayDecoder.decodeEachElement { elemDecoder throws(CodingError.Decoding) in
+                    if case let .success(elem) = elemDecoder.tryDecode({ inner throws(CodingError.Decoding) in
+                        try inner.decode(type)
+                    }) {
+                        result.append(elem)
+                    } else {
+                        _ = try elemDecoder.decode(CBORPrimitive.self)
+                    }
+                }
+            }
+            return result
+        }) {
+        case let .success(arr):
+            return arr
+        case .failure:
+            return []
+        }
+    }
+
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> DIDDocument {
+        _PetrelPureDecodeScope.markImpure()
+        return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
+            var context: [String] = []
+            var id: String?
+            var alsoKnownAs: [String] = []
+            var verificationMethod: [VerificationMethod] = []
+            var serviceSlots: [_CBORServiceSlot] = []
+            var seen: UInt32 = 0
+            var _field: _NewCodableFields = .unknown
+
+            try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
+                _field = try fieldDecoder.decode(_NewCodableFields.self)
+            } andValue: { valueDecoder throws(CodingError.Decoding) in
+                guard _field != .unknown, _petrelClaimFirstField(&seen, bit: _field.rawValue) else {
+                    return
+                }
+                switch _field {
+                case .context:
+                    if case let .success(single) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
+                        try d.decode(String.self)
+                    }) {
+                        context = [single]
+                    } else {
+                        context = Self.decodeTolerantCBORArray(String.self, from: &valueDecoder)
+                    }
+                case .id:
+                    id = try valueDecoder.decode(String.self)
+                case .alsoKnownAs:
+                    alsoKnownAs = Self.decodeTolerantCBORArray(String.self, from: &valueDecoder)
+                case .verificationMethod:
+                    verificationMethod = Self.decodeTolerantCBORArray(VerificationMethod.self, from: &valueDecoder)
+                case .service:
+                    serviceSlots = Self.decodeTolerantCBORArray(_CBORServiceSlot.self, from: &valueDecoder)
+                case .unknown:
+                    break
+                }
+            }
+
+            guard let id else {
+                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "DIDDocument missing 'id'")
+            }
+
+            var readable: [Service] = []
+            var unreadable: [UnreadableService] = []
+            for (position, slot) in serviceSlots.enumerated() {
+                switch slot {
+                case let .readable(svc):
+                    readable.append(svc)
+                case let .unreadable(slotId, slotType):
+                    unreadable.append(UnreadableService(position: position, id: slotId, type: slotType))
+                }
+            }
+
+            return DIDDocument(
+                context: context,
+                id: id,
+                alsoKnownAs: alsoKnownAs,
+                verificationMethod: verificationMethod,
+                service: readable,
+                unreadableServices: unreadable
+            )
+        }
+    }
+
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        try encoder._beginCanonicalMap(count: 5, estimatedCapacity: 256)
+        encoder._appendPreformattedCBOR("\u{62}id")
+        try encoder.encodeString(id)
+        encoder._appendPreformattedCBOR("\u{67}service")
+        try encoder.encode(service)
+        encoder._appendPreformattedCBOR("\u{68}@context")
+        try encoder.encode(context)
+        encoder._appendPreformattedCBOR("\u{6b}alsoKnownAs")
+        try encoder.encode(alsoKnownAs)
+        encoder._appendPreformattedCBOR("\u{72}verificationMethod")
+        try encoder.encode(verificationMethod)
+        encoder._endCanonicalMap()
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension JSONValue: PetrelCBORCodable {
+    private struct _CBORVisitor: CBORDecodingVisitor {
+        typealias DecodedValue = Any
+
+        func visitNone() throws(CodingError.Decoding) -> Any {
+            NSNull()
+        }
+
+        func visitUndefined() throws(CodingError.Decoding) -> Any {
+            throw CodingError.dataCorrupted(debugDescription: "CBOR undefined is not allowed in DAG-CBOR JSONValue")
+        }
+
+        func visitSimple(_ value: UInt8) throws(CodingError.Decoding) -> Any {
+            throw CodingError.dataCorrupted(debugDescription: "Unsupported CBOR simple value \(value)")
+        }
+
+        func visit(_ bool: Bool) throws(CodingError.Decoding) -> Any {
+            bool
+        }
+
+        func visit(_ int: Int) throws(CodingError.Decoding) -> Any {
+            int
+        }
+
+        func visit(_ int: Int64) throws(CodingError.Decoding) -> Any {
+            Int(int)
+        }
+
+        func visit(_ int: UInt64) throws(CodingError.Decoding) -> Any {
+            guard int <= UInt64(Int.max) else {
+                throw CodingError.dataCorrupted(debugDescription: "CBOR unsigned integer \(int) exceeds Int.max")
+            }
+            return Int(int)
+        }
+
+        func visit(_ double: Double) throws(CodingError.Decoding) -> Any {
+            double
+        }
+
+        func visitUTF8Bytes(_ buffer: UTF8Span) throws(CodingError.Decoding) -> Any {
+            String(copying: buffer)
+        }
+
+        func visitBytes(_ span: RawSpan) throws(CodingError.Decoding) -> Any {
+            span.withUnsafeBytes { Data($0) }
+        }
+
+        func visitBytes(_ bytes: [UInt8]) throws(CodingError.Decoding) -> Any {
+            Data(bytes)
+        }
+
+        func visitTag(_ tag: UInt64, decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Any {
+            guard tag == 42 else {
+                throw CodingError.dataCorrupted(debugDescription: "Unsupported CBOR tag \(tag)")
+            }
+            return try decoder.decode(ATProtoLink.self)
+        }
+
+        func visit(decoder: inout some CBORArrayDecoder & ~Escapable) throws(CodingError.Decoding) -> Any {
+            var arr: [Any] = []
+            try decoder.decodeEachElement { elem throws(CodingError.Decoding) in
+                try arr.append(elem.decodeAny(_CBORVisitor()))
+            }
+            return arr
+        }
+
+        func visit(decoder: inout some CBORDictionaryDecoder & ~Escapable) throws(CodingError.Decoding) -> Any {
+            var dict: [String: Any] = [:]
+            try decoder.decodeEachKeyAndValue { key, val throws(CodingError.Decoding) in
+                try ATProtoData._insertFirstWins(val.decodeAny(_CBORVisitor()), forKey: key, into: &dict)
+            }
+            return dict
+        }
+    }
+
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> JSONValue {
+        try JSONValue(decoder.decodeAny(_CBORVisitor()))
+    }
+
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        switch value {
+        case is NSNull:
+            try encoder.encodeNil()
+        case let bool as Bool:
+            try encoder.encode(bool)
+        case let int as Int:
+            try encoder.encode(int)
+        case let string as String:
+            try encoder.encodeString(string)
+        case let data as Data:
+            try encoder.encodeBytes(data.bytes)
+        case let link as ATProtoLink:
+            try link.encode(to: &encoder)
+        case let array as [Any]:
+            try encoder.encodeArray(elementCount: array.count) { arr throws(CodingError.Encoding) in
+                for elem in array {
+                    try arr.encode(JSONValue(elem))
+                }
+            }
+        case let dict as [String: Any]:
+            var pairs = Array(dict)
+            pairs.sort { DAGCBOR.canonicalKeyPrecedes($0.key, $1.key) }
+            try encoder.encodeDictionary(elementCount: pairs.count) { d throws(CodingError.Encoding) in
+                for (k, v) in pairs {
+                    try d.encode(key: k, value: JSONValue(v))
+                }
+            }
+        default:
+            throw CodingError.invalidEncodedValue(valueDescription: "Invalid CBOR value in JSONValue", at: encoder.codingPath)
+        }
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension TokenType: PetrelCBORCodable {
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> TokenType {
+        let s = try decoder.decode(String.self)
+        guard let v = TokenType(rawValue: s) else {
+            throw CodingError.dataCorrupted(at: decoder.codingPath, debugDescription: "Invalid TokenType: \(s)")
+        }
+        return v
+    }
+
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        try encoder.encodeString(rawValue)
     }
 }
