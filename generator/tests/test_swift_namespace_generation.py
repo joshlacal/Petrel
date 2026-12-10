@@ -170,8 +170,8 @@ class SwiftNamespaceGenerationTests(unittest.TestCase):
                     f"{{ {child}(networkService: networkService) }}",
                     generated,
                 )
-                self.assertIn(f"public struct {child}: Sendable {{", generated)
-                self.assertEqual(generated.count(f"public struct {child}: Sendable"), 1)
+                self.assertIn(f"\n    struct {child}: Sendable {{", generated)
+                self.assertEqual(generated.count(f"struct {child}: Sendable"), 1)
                 self.assertEqual(generated.count(f"var {child_property}: {child}"), 1)
                 self.assertIn(
                     "public var test: Test { Test(networkService: networkService) }",
@@ -233,7 +233,7 @@ class SwiftNamespaceGenerationTests(unittest.TestCase):
             "ATProtoClient+LegacyOverlay.swift",
         )
         self.assertIn("public extension ATProtoClient {", overlay)
-        self.assertIn("public struct Blue: Sendable {", overlay)
+        self.assertIn("\n    struct Blue: Sendable {", overlay)
         self.assertNotIn("public extension ATProtoClient.Blue {", overlay)
 
     def test_overlay_without_key_inherits_core_root_via_package_graph(self):
@@ -273,7 +273,7 @@ class SwiftNamespaceGenerationTests(unittest.TestCase):
         )
         overlay = self._client_source(overlay_output, "ATProtoClient+PetrelBluemoji.swift")
         self.assertIn("public extension ATProtoClient.Blue {", overlay)
-        self.assertNotIn("public struct Blue: Sendable {", overlay)
+        self.assertNotIn("struct Blue: Sendable {", overlay)
         self.assertNotIn("final class Blue", overlay)
 
     def test_malformed_package_graph_degrades_to_manifest_roots_without_failing(self):
@@ -308,7 +308,7 @@ class SwiftNamespaceGenerationTests(unittest.TestCase):
                     run_manifest(str(manifest), language="swift", graph_path=str(graph))
                 )
                 overlay = self._client_source(output, "ATProtoClient+MalformedOverlay.swift")
-                self.assertIn("public struct Blue: Sendable {", overlay)
+                self.assertIn("\n    struct Blue: Sendable {", overlay)
                 self.assertNotIn("public extension ATProtoClient.Blue {", overlay)
 
     def test_relative_graph_paths_resolve_against_cwd(self):
@@ -350,7 +350,7 @@ class SwiftNamespaceGenerationTests(unittest.TestCase):
             os.chdir(previous_cwd)
         overlay = self._client_source(overlay_output, "ATProtoClient+RelCwdOverlay.swift")
         self.assertIn("public extension ATProtoClient.Blue {", overlay)
-        self.assertNotIn("public struct Blue: Sendable {", overlay)
+        self.assertNotIn("struct Blue: Sendable {", overlay)
 
     def test_roots_are_deduplicated_and_sorted_before_rendering(self):
         self.assertEqual(

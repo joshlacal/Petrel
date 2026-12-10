@@ -792,7 +792,9 @@ def generate_swift_overlay_namespaces(
     def render_new_value_tree(name, sub, depth):
         indent = '    ' * depth
         class_name = namespace_type_name(name)
-        code = f"{indent}public struct {class_name}: Sendable {{\n"
+        # A direct member inherits the public extension's visibility. Nested values do not.
+        visibility = "" if depth == 1 else "public "
+        code = f"{indent}{visibility}struct {class_name}: Sendable {{\n"
         code += f"{indent}    public let networkService: NetworkService\n"
         code += f"{indent}    public init(networkService: NetworkService) {{\n"
         code += f"{indent}        self.networkService = networkService\n"
