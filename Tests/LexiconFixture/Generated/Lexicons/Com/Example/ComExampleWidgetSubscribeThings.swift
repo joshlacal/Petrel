@@ -17,7 +17,7 @@ public struct ComExampleWidgetSubscribeThings {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             seq: Int,
@@ -450,7 +450,7 @@ public struct ComExampleWidgetSubscribeThings {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             seq: Int,
@@ -1015,10 +1015,14 @@ public struct ComExampleWidgetSubscribeThings {
         ) throws(CodingError.Decoding) -> Message {
             switch try _NewCodableTypeTagVisitor().visitUTF8Bytes(typeTag) {
             case .created:
-                return try .created(decoder.decode(Created.self))
+                var payload = try Created._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "com.example.widget.subscribeThings#created"
+                return .created(payload)
 
             case .deleted:
-                return try .deleted(decoder.decode(Deleted.self))
+                var payload = try Deleted._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "com.example.widget.subscribeThings#deleted"
+                return .deleted(payload)
 
             case let ._petrelUnknown(type):
                 throw CodingError.dataCorrupted(at: decoder.codingPath, debugDescription: "Unknown message type: \(type)")

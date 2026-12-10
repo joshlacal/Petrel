@@ -23,7 +23,7 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             convoId: String,
@@ -833,7 +833,7 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             actorDid: DID,
@@ -1809,7 +1809,7 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             actorDid: DID,
@@ -2916,7 +2916,7 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             actorDid: DID,
@@ -3953,7 +3953,7 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             actorDid: DID,
@@ -4988,7 +4988,7 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             actorDid: DID,
@@ -5960,7 +5960,7 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             actorDid: DID,
@@ -6933,7 +6933,7 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             actorDid: DID,
@@ -7975,7 +7975,7 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             actorDid: DID,
@@ -9025,7 +9025,7 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             actorDid: DID,
@@ -10505,7 +10505,7 @@ public struct ChatBskyModerationSubscribeModEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             actorDid: DID,
@@ -11642,37 +11642,59 @@ public struct ChatBskyModerationSubscribeModEvents {
         ) throws(CodingError.Decoding) -> Message {
             switch try _NewCodableTypeTagVisitor().visitUTF8Bytes(typeTag) {
             case .eventConvoFirstMessage:
-                return try .eventConvoFirstMessage(decoder.decode(EventConvoFirstMessage.self))
+                var payload = try EventConvoFirstMessage._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "chat.bsky.moderation.subscribeModEvents#eventConvoFirstMessage"
+                return .eventConvoFirstMessage(payload)
 
             case .eventGroupChatCreated:
-                return try .eventGroupChatCreated(decoder.decode(EventGroupChatCreated.self))
+                var payload = try EventGroupChatCreated._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "chat.bsky.moderation.subscribeModEvents#eventGroupChatCreated"
+                return .eventGroupChatCreated(payload)
 
             case .eventGroupChatMemberAdded:
-                return try .eventGroupChatMemberAdded(decoder.decode(EventGroupChatMemberAdded.self))
+                var payload = try EventGroupChatMemberAdded._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberAdded"
+                return .eventGroupChatMemberAdded(payload)
 
             case .eventGroupChatMemberJoined:
-                return try .eventGroupChatMemberJoined(decoder.decode(EventGroupChatMemberJoined.self))
+                var payload = try EventGroupChatMemberJoined._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberJoined"
+                return .eventGroupChatMemberJoined(payload)
 
             case .eventGroupChatJoinRequest:
-                return try .eventGroupChatJoinRequest(decoder.decode(EventGroupChatJoinRequest.self))
+                var payload = try EventGroupChatJoinRequest._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequest"
+                return .eventGroupChatJoinRequest(payload)
 
             case .eventGroupChatJoinRequestApproved:
-                return try .eventGroupChatJoinRequestApproved(decoder.decode(EventGroupChatJoinRequestApproved.self))
+                var payload = try EventGroupChatJoinRequestApproved._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestApproved"
+                return .eventGroupChatJoinRequestApproved(payload)
 
             case .eventGroupChatJoinRequestRejected:
-                return try .eventGroupChatJoinRequestRejected(decoder.decode(EventGroupChatJoinRequestRejected.self))
+                var payload = try EventGroupChatJoinRequestRejected._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestRejected"
+                return .eventGroupChatJoinRequestRejected(payload)
 
             case .eventChatAccepted:
-                return try .eventChatAccepted(decoder.decode(EventChatAccepted.self))
+                var payload = try EventChatAccepted._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "chat.bsky.moderation.subscribeModEvents#eventChatAccepted"
+                return .eventChatAccepted(payload)
 
             case .eventGroupChatMemberLeft:
-                return try .eventGroupChatMemberLeft(decoder.decode(EventGroupChatMemberLeft.self))
+                var payload = try EventGroupChatMemberLeft._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberLeft"
+                return .eventGroupChatMemberLeft(payload)
 
             case .eventGroupChatUpdated:
-                return try .eventGroupChatUpdated(decoder.decode(EventGroupChatUpdated.self))
+                var payload = try EventGroupChatUpdated._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "chat.bsky.moderation.subscribeModEvents#eventGroupChatUpdated"
+                return .eventGroupChatUpdated(payload)
 
             case .eventRateLimitExceeded:
-                return try .eventRateLimitExceeded(decoder.decode(EventRateLimitExceeded.self))
+                var payload = try EventRateLimitExceeded._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "chat.bsky.moderation.subscribeModEvents#eventRateLimitExceeded"
+                return .eventRateLimitExceeded(payload)
 
             case let ._petrelUnknown(type):
                 throw CodingError.dataCorrupted(at: decoder.codingPath, debugDescription: "Unknown message type: \(type)")

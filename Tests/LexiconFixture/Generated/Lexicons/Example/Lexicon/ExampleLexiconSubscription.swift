@@ -17,7 +17,7 @@ public struct ExampleLexiconSubscription {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             seq: Int,
@@ -449,7 +449,7 @@ public struct ExampleLexiconSubscription {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             name: String,
@@ -1099,10 +1099,14 @@ public struct ExampleLexiconSubscription {
         ) throws(CodingError.Decoding) -> Message {
             switch try _NewCodableTypeTagVisitor().visitUTF8Bytes(typeTag) {
             case .yo:
-                return try .yo(decoder.decode(Yo.self))
+                var payload = try Yo._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "example.lexicon.subscription#yo"
+                return .yo(payload)
 
             case .info:
-                return try .info(decoder.decode(Info.self))
+                var payload = try Info._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "example.lexicon.subscription#info"
+                return .info(payload)
 
             case let ._petrelUnknown(type):
                 throw CodingError.dataCorrupted(at: decoder.codingPath, debugDescription: "Unknown message type: \(type)")

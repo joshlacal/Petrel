@@ -31,7 +31,7 @@ public struct NetworkBskyJetstreamSubscribeEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             seq: Int,
@@ -1045,7 +1045,7 @@ public struct NetworkBskyJetstreamSubscribeEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             seq: Int,
@@ -1677,7 +1677,7 @@ public struct NetworkBskyJetstreamSubscribeEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             seq: Int,
@@ -2309,7 +2309,7 @@ public struct NetworkBskyJetstreamSubscribeEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             seq: Int,
@@ -2938,7 +2938,7 @@ public struct NetworkBskyJetstreamSubscribeEvents {
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
-        let wireTypeTag: String?
+        var wireTypeTag: String?
 
         public init(
             name: String,
@@ -3783,19 +3783,29 @@ public struct NetworkBskyJetstreamSubscribeEvents {
         ) throws(CodingError.Decoding) -> Message {
             switch try _NewCodableTypeTagVisitor().visitUTF8Bytes(typeTag) {
             case .commit:
-                return try .commit(decoder.decode(Commit.self))
+                var payload = try Commit._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "network.bsky.jetstream.subscribeEvents#commit"
+                return .commit(payload)
 
             case .identity:
-                return try .identity(decoder.decode(Identity.self))
+                var payload = try Identity._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "network.bsky.jetstream.subscribeEvents#identity"
+                return .identity(payload)
 
             case .account:
-                return try .account(decoder.decode(Account.self))
+                var payload = try Account._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "network.bsky.jetstream.subscribeEvents#account"
+                return .account(payload)
 
             case .sync:
-                return try .sync(decoder.decode(Sync.self))
+                var payload = try Sync._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "network.bsky.jetstream.subscribeEvents#sync"
+                return .sync(payload)
 
             case .info:
-                return try .info(decoder.decode(Info.self))
+                var payload = try Info._decodeDAGCBOR(from: &decoder, hidingTypeTag: true)
+                payload.wireTypeTag = "network.bsky.jetstream.subscribeEvents#info"
+                return .info(payload)
 
             case let ._petrelUnknown(type):
                 throw CodingError.dataCorrupted(at: decoder.codingPath, debugDescription: "Unknown message type: \(type)")

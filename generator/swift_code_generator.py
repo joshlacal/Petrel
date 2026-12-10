@@ -488,6 +488,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
         concrete_new_codable_decode: bool = False,
         hot_spec_decode: bool = False,
         hot_dag_cbor: bool = False,
+        subscription_payload: bool = False,
         type_identifier: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Rendering switches for templates/objectMembers.jinja (documented there)."""
@@ -526,6 +527,7 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                 else None
             ),
             'type_tag_key': type_tag_key,
+            'subscription_payload': subscription_payload,
             'cbor_capacity': len(properties) + (1 if encodes_type else 0),
         }
 
@@ -960,7 +962,8 @@ class SwiftCodeGenerator(BaseCodeGenerator):
                         concrete_new_codable_decode=self.concrete_new_codable_decode,
                         hot_spec_decode=self.hot_spec_decode,
                         hot_dag_cbor=hot_def,
-                    ) | {'subscription_payload': self.lexicon_id + '#' + name in self.direct_subscription_payloads},
+                        subscription_payload=f'{self.lexicon_id}#{name}' in self.direct_subscription_payloads,
+                    ),
                 }
                 self.register_new_codable(f"{self.struct_name}.{current_struct_name}", "_LexiconObjectNewCodable")
             elif def_type == "token":
