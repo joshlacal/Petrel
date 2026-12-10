@@ -91,6 +91,7 @@ actor AuthManager: AuthStrategy, AuthContinuityProviding {
             oauthConfig: oauthConfig,
             didResolver: didResolver
         )
+        networkService.setAddressPolicyExemptHosts(mode.addressPolicyExemptHosts)
 
         // Removing an account must end its session at the authorization server,
         // not only forget it locally.
@@ -130,6 +131,7 @@ actor AuthManager: AuthStrategy, AuthContinuityProviding {
         authContinuity.commitMode(mode.authMode)
         activeStrategy = newStrategy
         currentMode = mode
+        networkService.setAddressPolicyExemptHosts(mode.addressPolicyExemptHosts)
     }
 
     // MARK: - Strategy Factory
@@ -629,6 +631,16 @@ private extension AuthManager.Mode {
 }
 
 extension AuthManager.Mode {
+    /// The hosts the network service exempts from the private/reserved address policy in this
+    /// mode: the configured gateway's host in gateway mode, none in any other mode, where
+    /// requests go to hosts that come from identity resolution.
+    var addressPolicyExemptHosts: Set<String> {
+        if case let .gateway(configuration) = self {
+            return configuration.addressPolicyExemptHosts
+        }
+        return []
+    }
+
     /// Whether this is gateway mode, whatever its configuration.
     var isGateway: Bool {
         if case .gateway = self {
