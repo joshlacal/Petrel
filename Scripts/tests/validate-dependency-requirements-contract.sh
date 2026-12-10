@@ -49,7 +49,7 @@ expected = {
     # swiftlang/swift-serialization. Bounded to the reviewed 0.2.x minor range.
     "swift-serialization-simd": (
         "https://github.com/joshlacal/swift-serialization-simd.git",
-        "0.2.0",
+        "0.2.1",
         "0.3.0",
     ),
 }

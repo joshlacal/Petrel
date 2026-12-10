@@ -8,7 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 ## [3.1.0] - 2026-12-10
 
 Petrel 3.1.0 adds direct canonical DAG-CBOR reading and writing for generated records, moves to
-`swift-serialization-simd` 0.2.0 (module `SIMDSerialization`), and makes JSON and binary decoding
+`swift-serialization-simd` 0.2 (module `SIMDSerialization`), and makes JSON and binary decoding
 faster by giving dates and language tags a fixed memory layout.
 
 ### Added
@@ -31,7 +31,7 @@ faster by giving dates and language tags a fixed memory layout.
   `NewCodable.JSONParserDecoder` should use `SIMDSerialization` in those places and rebuild.
   Petrel retains the `PetrelJSON.decodeNewCodable` and `encodeNewCodable` method names.
 - Requires [`joshlacal/swift-serialization-simd`](https://github.com/joshlacal/swift-serialization-simd)
-  `0.2.0` (`.upToNextMinor(from: "0.2.0")`).
+  `0.2.1` (`.upToNextMinor(from: "0.2.1")`). `0.2.0` does not compile on Linux.
 - **Faster decoding of records that hold dates or language tags.** `ATProtocolDate` now stores
   its instant as a `Double` and `LanguageCodeContainer` keeps its explicit `Locale.Language`
   behind a reference, so generated records that hold them have a fixed layout. `ATProtocolDate.date`

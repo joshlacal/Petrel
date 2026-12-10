@@ -123,12 +123,12 @@ let package = Package(
         // minor. Only Sources/PetrelCrypto/K256Backend.swift uses the module.
         .package(url: "https://github.com/21-DOT-DEV/swift-secp256k1.git", .upToNextMinor(from: "0.25.0")),
         // swift-serialization-simd: the fork of swiftlang/swift-serialization that Petrel builds
-        // against. Pre-1.0 minor range (`0.2.0..<0.3.0`): 0.2.0 renames the module to
-        // `SIMDSerialization` and adds the CBOR and DAG-CBOR coders; the fork README lists
-        // every change.
+        // against. Pre-1.0 minor range (`0.2.1..<0.3.0`): 0.2 renames the module to
+        // `SIMDSerialization` and adds the CBOR and DAG-CBOR coders; 0.2.0 does not compile on
+        // Linux, so the range starts at 0.2.1. The fork README lists every change.
         .package(
             url: "https://github.com/joshlacal/swift-serialization-simd.git",
-            .upToNextMinor(from: "0.2.0")
+            .upToNextMinor(from: "0.2.1")
         ),
         .package(url: "https://github.com/swiftlang/swift-syntax", "604.0.0" ..< "605.0.0"),
         // Pinned to 1.5.7: release tag ships Package.swift with the `libzstd` product.
