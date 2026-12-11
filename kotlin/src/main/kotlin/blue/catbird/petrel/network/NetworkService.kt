@@ -21,6 +21,8 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.InflaterInputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlin.random.Random
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -669,6 +671,11 @@ open class NetworkService(
 
         val proxyDid = if (isOriginAuthorized) getServiceDID(endpoint) else null
 
+        val collector = currentCoroutineContext()[ResponseMetadataCollector]
+        val mayRetry = body == null && (method.equals("GET", true) || method.equals("HEAD", true))
+        var lastMetadata: XrpcResponseMetadata? = null
+        var callerSigned = false
+
         suspend fun send(signed: Map<String, String>): OAuthClient.ResourceAttempt<ATProtoResponse<T>> =
             (if (signed.isEmpty()) client else requireNotNull(directSession).client.http).prepareRequest(targetUrlString) {
                 attributes.put(NETWORK_SERVICE_OWNER_KEY, this@NetworkService)
@@ -714,6 +721,9 @@ open class NetworkService(
                 }
             }.execute { response ->
                 val statusCode = response.status.value
+                lastMetadata = XrpcResponseMetadata(statusCode, response.headers)
+                collector?.latest = lastMetadata
+                callerSigned = signed.isEmpty() && response.request.headers.contains("DPoP")
 
                 val result: ATProtoResponse<T> = if (statusCode in 200..299) {
                     try {
@@ -745,6 +755,8 @@ open class NetworkService(
                             truncate = true
                         )
                         errorBytes.decodeToString()
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (_: Exception) {
                         null
                     }
@@ -766,10 +778,27 @@ open class NetworkService(
             }
 
         try {
-            return if (directSession != null && shouldAttachAuth && explicitAuthHeader == null) {
-                directSession.client.withResourceAuthorization(directSession.did, method, targetUrlString, ::send)
-            } else {
-                send(emptyMap()).result
+            var attempts = 0
+            while (true) {
+                attempts++
+                val result = if (directSession != null && shouldAttachAuth && explicitAuthHeader == null) {
+                    // Re-enter authorization on each attempt to mint a fresh proof and use its latest nonce.
+                    directSession.client.withResourceAuthorization(directSession.did, method, targetUrlString, ::send)
+                } else {
+                    send(emptyMap()).result
+                }
+                if (!mayRetry || callerSigned || attempts >= 3 || result.responseCode !in 500..599 || result.responseCode == 501) {
+                    return result
+                }
+
+                val seconds = lastMetadata?.retryAfterSeconds?.coerceAtMost(30.0)
+                    ?: (1 shl attempts) * Random.nextDouble(0.8, 1.2)
+                delay((seconds * 1000).toLong())
+                // An account can change while waiting. Never revive its stale request after sign-out.
+                if (directOAuthSession !== directSession ||
+                    (isOriginAuthorized && authorizedOrigin?.matches(targetUrl) != true) ||
+                    (shouldAttachAuth && explicitAuthHeader == null && directSession == null && authorizationHeader != effectiveAuth)
+                ) return result
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e

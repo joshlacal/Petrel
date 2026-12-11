@@ -221,6 +221,7 @@ class OAuthClientTest {
             val revokedTokens = Collections.synchronizedList(ArrayList<String>())
             val seenAssertionJtis = Collections.synchronizedSet(HashSet<String>())
             var includeResourceNonce = true
+            var transientProofId: String? = null
             var savedState: String? = null
             var savedCodeChallenge: String? = null
             var issuedRefreshCount = 0
@@ -405,7 +406,14 @@ class OAuthClientTest {
                                             "DPoP-Nonce" to listOf("pds-nonce-2"),
                                         ),
                                     )
+                                } else if (transientProofId == null) {
+                                    transientProofId = dpopClaims.getValue("jti").jsonPrimitive.content
+                                    respond("busy", HttpStatusCode.ServiceUnavailable, headersOf(
+                                        HttpHeaders.RetryAfter to listOf("0"),
+                                        "DPoP-Nonce" to listOf("pds-nonce-busy"),
+                                    ))
                                 } else {
+                                    assertNotEquals(transientProofId, dpopClaims.getValue("jti").jsonPrimitive.content)
                                     respond(
                                         content = """{"did":"$USER_DID","handle":"$USER_HANDLE"}""",
                                         status = HttpStatusCode.OK,
@@ -463,6 +471,7 @@ class OAuthClientTest {
             val resource = atprotoClient.com.atproto.server.getSession()
             assertEquals(200, resource.responseCode, resource.errorBody)
             assertEquals(USER_DID, resource.data?.did?.value)
+            assertNotNull(transientProofId)
             assertEquals(1, refreshCount.get(), "401 should have triggered 1 single-flight refresh")
 
             includeResourceNonce = false

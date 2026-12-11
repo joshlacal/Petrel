@@ -22,3 +22,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "petrel-kotlin"
+include(":petrel-ozone-kotlin")
+project(":petrel-ozone-kotlin").projectDir = file("ozone")

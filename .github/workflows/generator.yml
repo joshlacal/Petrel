@@ -77,6 +77,12 @@ jobs:
           Scripts/regenerate-generated.sh
           git diff --exit-code -- Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Tests/LexiconFixture/Generated
           test -z "$(git status --porcelain --untracked-files=all -- Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Tests/LexiconFixture/Generated)"
+      - name: Verify Kotlin core and Ozone projections
+        shell: bash
+        run: |
+          set -euo pipefail
+          PYTHONPATH=generator "$PETREL_PYTHON" -m cli generate --manifest generator/manifests/petrel-core.json --language kotlin --check
+          PYTHONPATH=generator "$PETREL_PYTHON" -m cli generate --manifest generator/manifests/petrel-ozone.json --language kotlin --check
       - name: Regenerate Rust twice and require a clean projection
         shell: bash
         run: |

@@ -24,6 +24,8 @@ dependencies {
 }
 ```
 
+The optional Ozone module provides typed moderation-service endpoints such as `client.tools.ozone.inbox.listNotifications(...)`. With the composite build above, add `implementation("blue.catbird:petrel-ozone-kotlin")` and import the namespace and endpoint from `blue.catbird.petrel.generated`. Both modules use the same client, session and transport. [Ozone schema manifest](../generator/manifests/petrel-ozone.json)
+
 For integration testing with a local Maven repository, run `./gradlew publishToMavenLocal` from `kotlin/`. Add `mavenLocal()`, `mavenCentral()`, and `google()` to the consuming build’s dependency repositories and use `implementation("blue.catbird:petrel-kotlin:3.1.0")`. This version is the default for this source checkout; it comes from `petrelVersion` in `kotlin/gradle.properties`. The publication includes Kotlin sources and the HTML API reference in the `javadoc` archive.
 
 ### secp256k1 native library
@@ -65,6 +67,8 @@ suspend fun displayName(handle: String): String? {
     }
 }
 ```
+
+Wrap a generated call in `withResponseMetadata { ... }` from `blue.catbird.petrel.network` to read its response headers alongside the result. The metadata includes the quota, remaining requests, reset timestamp and numeric `Retry-After` when the service supplies them. A 429 reaches the caller immediately. Bodyless GET and HEAD requests retry transient 5xx responses up to twice, with a fresh SDK-managed DPoP proof on each attempt. Cancelling the coroutine cancels the wait.
 
 ## Direct OAuth
 

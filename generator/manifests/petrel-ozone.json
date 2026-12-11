@@ -13,6 +13,9 @@
     "$comment_inlinable_new_codable": "Ozone moderation types are cold; omitting @inlinable cuts PetrelOzone clean Release build time by ~31% and shrinks its .swiftmodule while keeping full JSONCoders/ATProtoClient speed via WMO.",
     "inlinable_new_codable": "none"
   },
+  "kotlin": {
+    "output": "kotlin/ozone/src/main/kotlin/blue/catbird/petrel/generated"
+  },
   "rust": {
     "output": "rust/petrel-ozone/src/generated",
     "crate": "petrel_ozone",
