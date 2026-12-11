@@ -55,7 +55,7 @@ swift package --allow-writing-to-package-directory --allow-network-connections a
 `--manifest` defaults to `lexgen.json`; `--verbose` prints the generator's
 output. The plugin needs Python 3 on `PATH` (or `--python <path>`). On first use
 it creates a virtual environment in its own work directory and installs the
-generator's three Python dependencies (jinja2, aiofiles, orjson) into it, which
+generator's two Python dependencies (jinja2, aiofiles) into it, which
 is what the network permission is for; later runs need no network.
 
 Without the plugin, run the generator from a Petrel checkout:

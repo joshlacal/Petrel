@@ -1,4 +1,4 @@
-import orjson
+import json_io
 import sys
 import os
 import asyncio
@@ -297,7 +297,7 @@ def normalize_core_namespace_roots(
 def load_manifest(path):
     """Load a generation manifest (JSON). Paths inside are relative to CWD."""
     with open(path, 'rb') as f:
-        return orjson.loads(f.read())
+        return json_io.loads(f.read())
 
 def resolve_owned_namespace_roots(graph_path):
     """Namespace roots the core package declares owned, read from a package graph.
@@ -390,7 +390,7 @@ async def load_lexicons(dirs, exclude_namespaces, cycle_detector, skip_ids=()):
                 filepath = os.path.join(root, filename)
                 async with aiofiles.open(filepath, 'rb') as f:
                     content = await f.read()
-                lexicon = orjson.loads(content)
+                lexicon = json_io.loads(content)
                 lexicon_id = lexicon.get('id', '')
 
                 if is_excluded(lexicon_id, exclude_namespaces):
@@ -671,7 +671,7 @@ def render_lexicon_documents(lexicons, type_name='BundledLexiconDocuments', acce
     modifier = 'public ' if access == 'public' else ''
     ordered = sorted(lexicons, key=lambda lexicon: lexicon.get('id', ''))
     literals = [
-        escape_swift_string_literal(orjson.dumps(lexicon).decode('utf-8'))
+        escape_swift_string_literal(json_io.dumps_compact(lexicon))
         for lexicon in ordered
     ]
     chunks = [literals[i:i + LEXICON_DOCUMENT_CHUNK] for i in range(0, len(literals), LEXICON_DOCUMENT_CHUNK)]
@@ -1300,7 +1300,7 @@ def render_rust_lexicon_documents(
     vis = 'pub ' if access == 'public' else 'pub(crate) '
     ordered = sorted(lexicons, key=lambda lexicon: lexicon.get('id', ''))
     literals = [
-        rust_string_literal(orjson.dumps(lexicon).decode('utf-8'))
+        rust_string_literal(json_io.dumps_compact(lexicon))
         for lexicon in ordered
     ]
     lines = [

@@ -20,11 +20,7 @@ _GENERATOR_DIR = os.path.dirname(os.path.abspath(__file__))
 if _GENERATOR_DIR not in sys.path:
     sys.path.insert(0, _GENERATOR_DIR)
 
-try:
-    import orjson as _orjson
-except ImportError:  # pragma: no cover - pure-Python fallback (e.g. minimal WASM env)
-    _orjson = None
-
+import json_io
 from cycle_detector import CycleDetector
 from generated_projection import GENERATED_KOTLIN_HEADER, GENERATED_RUST_HEADER, GENERATED_SWIFT_HEADER
 from kotlin_code_generator import KotlinCodeGenerator
@@ -81,9 +77,7 @@ _PACKAGE_NAME_PATTERN = re.compile(r"\A[A-Z][A-Za-z0-9_]*\Z")
 
 
 def _loads_json_bytes(payload: bytes) -> Any:
-    if _orjson is not None:
-        return _orjson.loads(payload)
-    return json.loads(payload.decode("utf-8"))
+    return json_io.loads(payload)
 
 
 def load_bundled_core_namespace_roots() -> tuple[str, ...]:

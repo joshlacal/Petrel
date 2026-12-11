@@ -26,13 +26,12 @@ import sys
 if sys.version_info[:2] != (3, 12):
     raise SystemExit(f"release generator requires Python 3.12.x, got {sys.version.split()[0]}")
 
-for module in ("jinja2", "aiofiles", "orjson", "markupsafe"):
+for module in ("jinja2", "aiofiles", "markupsafe"):
     importlib.import_module(module)
 
 expected = {
     "jinja2": "3.1.6",
     "aiofiles": "25.1.0",
-    "orjson": "3.13.0",
     "markupsafe": "3.0.4",
 }
 allowed_bootstrap = {"pip", "setuptools", "wheel"}
