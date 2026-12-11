@@ -42,6 +42,26 @@ pub enum JetstreamWireFrame {
     },
 }
 
+/// Wire fields that [`JetstreamEvent`] does not carry, returned next to each decoded frame.
+///
+/// Values that are absent, of the wrong JSON type or out of range are reported as `None`; they
+/// never change whether a frame decodes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct JetstreamFrameMetadata {
+    /// Top-level `cursor` of a legacy `/subscribe` frame, as served by Jetstream v2 hosts.
+    ///
+    /// It is a stream position on that host and differs from `time_us`, which the legacy decoder
+    /// reports as the event `seq` and which the subscription keeps using to resume. Always
+    /// `None` for v2 frames, whose `seq` is the cursor.
+    pub cursor: Option<i64>,
+    /// v2 payload `witnessedAt` (when Jetstream received the event) in Unix microseconds.
+    ///
+    /// The payload `time` (surfaced as `time_us`) can differ for imported commits. Always `None`
+    /// for legacy frames.
+    pub witnessed_at_us: Option<i64>,
+}
+
 /// Decoder for Jetstream v2 JSON envelopes and legacy v1 `/subscribe` objects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct JetstreamWire;
@@ -50,17 +70,37 @@ impl JetstreamWire {
     /// Decodes a v2 `xrpc.v1.json` frame:
     /// `{"$type":"message","payload":{...}}` or `{"$type":"error","error":...,"message":...}`.
     pub fn decode_frame(data: &[u8]) -> Result<JetstreamWireFrame, JetstreamWireError> {
-        match crate::wire_fast::decode_frame(data) {
-            Some(frame) => Ok(frame),
+        match crate::wire_fast::decode_frame(data, false) {
+            Some((frame, _)) => Ok(frame),
+            None => Self::decode_frame_value(data).map(|(frame, _)| frame),
+        }
+    }
+
+    /// [`Self::decode_frame`] plus the wire fields the event does not carry (`witnessedAt`).
+    pub fn decode_frame_with_metadata(
+        data: &[u8],
+    ) -> Result<(JetstreamWireFrame, JetstreamFrameMetadata), JetstreamWireError> {
+        match crate::wire_fast::decode_frame(data, true) {
+            Some(decoded) => Ok(decoded),
             None => Self::decode_frame_value(data),
         }
     }
 
     /// Decodes a legacy v1 `/subscribe` frame (`{"did":...,"time_us":...,"kind":...}`),
     /// surfacing `seq == time_us` so cursor tracking works identically across dialects.
+    ///
+    /// Jetstream v2 hosts also send a separate top-level `cursor`; it is returned by
+    /// [`Self::decode_legacy_frame_with_metadata`].
     pub fn decode_legacy_frame(data: &[u8]) -> Result<JetstreamWireFrame, JetstreamWireError> {
+        Self::decode_legacy_frame_with_metadata(data).map(|(frame, _)| frame)
+    }
+
+    /// [`Self::decode_legacy_frame`] plus the wire fields the event does not carry (`cursor`).
+    pub fn decode_legacy_frame_with_metadata(
+        data: &[u8],
+    ) -> Result<(JetstreamWireFrame, JetstreamFrameMetadata), JetstreamWireError> {
         match crate::wire_fast::decode_legacy_frame(data) {
-            Some(frame) => Ok(frame),
+            Some(decoded) => Ok(decoded),
             None => Self::decode_legacy_frame_value(data),
         }
     }
@@ -69,7 +109,7 @@ impl JetstreamWire {
     /// (it owns the exact `MalformedFrame` messages) and as the differential-test oracle.
     pub(crate) fn decode_frame_value(
         data: &[u8],
-    ) -> Result<JetstreamWireFrame, JetstreamWireError> {
+    ) -> Result<(JetstreamWireFrame, JetstreamFrameMetadata), JetstreamWireError> {
         let root_val: JsonValue = serde_json::from_slice(data)
             .map_err(|e| JetstreamWireError::MalformedFrame(format!("invalid JSON: {e}")))?;
         let Some(root) = root_val.as_object() else {
@@ -77,7 +117,25 @@ impl JetstreamWire {
                 "frame is not a JSON object".to_owned(),
             ));
         };
+        let frame = Self::decode_root_value(root)?;
+        let witnessed_at_us = if root.get("$type").and_then(JsonValue::as_str) == Some("message") {
+            root.get("payload")
+                .and_then(|payload| payload.get("witnessedAt"))
+                .and_then(JsonValue::as_str)
+                .and_then(microseconds_from_rfc3339)
+        } else {
+            None
+        };
+        let metadata = JetstreamFrameMetadata {
+            cursor: None,
+            witnessed_at_us,
+        };
+        Ok((frame, metadata))
+    }
 
+    fn decode_root_value(
+        root: &serde_json::Map<String, JsonValue>,
+    ) -> Result<JetstreamWireFrame, JetstreamWireError> {
         match root.get("$type").and_then(JsonValue::as_str) {
             Some("message") => {
                 let Some(payload) = root.get("payload").and_then(JsonValue::as_object) else {
@@ -112,7 +170,7 @@ impl JetstreamWire {
     /// `Value`-tree legacy decoder (fallback and differential-test oracle).
     pub(crate) fn decode_legacy_frame_value(
         data: &[u8],
-    ) -> Result<JetstreamWireFrame, JetstreamWireError> {
+    ) -> Result<(JetstreamWireFrame, JetstreamFrameMetadata), JetstreamWireError> {
         let root_val: JsonValue = serde_json::from_slice(data)
             .map_err(|e| JetstreamWireError::MalformedFrame(format!("invalid JSON: {e}")))?;
         let Some(root) = root_val.as_object() else {
@@ -120,7 +178,18 @@ impl JetstreamWire {
                 "frame is not a JSON object".to_owned(),
             ));
         };
+        let metadata = JetstreamFrameMetadata {
+            cursor: positive_integer(root.get("cursor")),
+            witnessed_at_us: None,
+        };
+        Ok((Self::decode_legacy_root_value(root)?, metadata))
+    }
 
+    // Returns `Result` so the historical legacy body stays unchanged next to its v2 twin.
+    #[allow(clippy::unnecessary_wraps)]
+    fn decode_legacy_root_value(
+        root: &serde_json::Map<String, JsonValue>,
+    ) -> Result<JetstreamWireFrame, JetstreamWireError> {
         let kind = root.get("kind").and_then(JsonValue::as_str);
         let time_us = positive_integer(root.get("time_us"));
         let did = root.get("did").and_then(JsonValue::as_str);
@@ -418,6 +487,12 @@ mod differential_tests {
                 r#"{{"$type":"message","payload":{{"$type":"{P}identity","seq":10,"did":"did:plc:a","time":"{time}","identity":{ident}}}}}"#
             ),
             format!(
+                r#"{{"$type":"message","payload":{{"$type":"{P}identity","seq":15,"did":"did:plc:a","time":"{time}","witnessedAt":"{time}","identity":{ident}}}}}"#
+            ),
+            format!(
+                r#"{{"$type":"message","payload":{{"$type":"{P}commit","seq":16,"did":"did:plc:abc","time":"{time}","witnessedAt":"2026-12-10T16:02:50.421020Z","rev":"3k7","operation":"delete","collection":"c","rkey":"k"}}}}"#
+            ),
+            format!(
                 r#"{{"$type":"message","payload":{{"$type":"{P}account","seq":11,"did":"did:plc:a","time":"{time}","account":{acct}}}}}"#
             ),
             format!(
@@ -447,6 +522,8 @@ mod differential_tests {
             r#"{"did":"did:plc:a","time_us":1700000000000004,"kind":"mystery","mystery":{}}"#.to_owned(),
             r#"{"did":"did:plc:a","time_us":1.5,"kind":"commit"}"#.to_owned(),
             r#"{"did":"did:plc:a","time_us":5,"kind":"commit","commit":[1]}"#.to_owned(),
+            format!(r#"{{"did":"did:plc:a","time_us":1700000000000005,"cursor":28462861146,"kind":"identity","identity":{ident}}}"#),
+            r#"{"did":"did:plc:a","time_us":1700000000000006,"cursor":1.5,"kind":"mystery"}"#.to_owned(),
         ];
         v.extend(legacy);
         v
@@ -479,6 +556,10 @@ mod differential_tests {
         "\"payload\":[],",
         "\"operation\":\"bogus\",",
         "\"time\":\"2026-13-01T00:00:00Z\",",
+        "\"cursor\":42,",
+        "\"cursor\":\"42\",",
+        "\"witnessedAt\":\"2026-01-01T00:00:00.5Z\",",
+        "\"witnessedAt\":7,",
     ];
 
     fn mutate(rng: &mut Rng, s: &str) -> Vec<u8> {
@@ -516,7 +597,7 @@ mod differential_tests {
     fn check(input: &[u8], fast_ok: &mut usize) {
         for (fast, slow) in [
             (
-                crate::wire_fast::decode_frame(input),
+                crate::wire_fast::decode_frame(input, true),
                 JetstreamWire::decode_frame_value(input),
             ),
             (
@@ -525,9 +606,14 @@ mod differential_tests {
             ),
         ] {
             match fast {
-                Some(frame) => {
+                Some(decoded) => {
                     *fast_ok += 1;
-                    assert_eq!(Ok(frame), slow, "input {}", String::from_utf8_lossy(input));
+                    assert_eq!(
+                        Ok(decoded),
+                        slow,
+                        "input {}",
+                        String::from_utf8_lossy(input)
+                    );
                 }
                 None => assert!(
                     slow.is_err(),
@@ -538,12 +624,20 @@ mod differential_tests {
         }
         // The public entry points are the composition of both paths.
         assert_eq!(
-            JetstreamWire::decode_frame(input),
+            JetstreamWire::decode_frame_with_metadata(input),
             JetstreamWire::decode_frame_value(input)
         );
         assert_eq!(
-            JetstreamWire::decode_legacy_frame(input),
+            JetstreamWire::decode_legacy_frame_with_metadata(input),
             JetstreamWire::decode_legacy_frame_value(input)
+        );
+        assert_eq!(
+            JetstreamWire::decode_frame(input),
+            JetstreamWire::decode_frame_value(input).map(|(frame, _)| frame)
+        );
+        assert_eq!(
+            JetstreamWire::decode_legacy_frame(input),
+            JetstreamWire::decode_legacy_frame_value(input).map(|(frame, _)| frame)
         );
     }
 
