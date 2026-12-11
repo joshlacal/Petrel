@@ -30,17 +30,29 @@ public struct SwiftGenerator {
     }
 
     /// The whole-tree files the Python generator writes next to the per-lexicon files.
+    /// An overlay package writes its namespace extensions and its registration function
+    /// instead (`Client/ATProtoClient+<Package>.swift`, `Client/<Package>Lexicons.swift`).
     public func wholeTreeFiles() throws -> [(path: String, content: String)] {
-        guard lexicons.manifest.kind == .core else {
-            throw LexiconModelError.invalidManifest("overlay manifests are not ported to the Swift generator yet")
-        }
         let registry = lexicons.swiftTypeRegistry
-        let files: [(String, String)] = [
-            ("Core/Types/ATProtocolUnknownRegistry.swift",
-             RegistryEmitter.render(registry: registry, inlinable: try inlinableRegistry(registry), concrete: concreteDecode)),
-            ("Client/ATProtoClient+Generated.swift", ClientEmitter.renderClient(lexicons.emitNamespaceTree)),
-            ("Compatibility/Petrel020Compatibility.swift", ClientEmitter.renderCompatibility()),
-        ]
+        let files: [(String, String)]
+        switch lexicons.manifest.kind {
+        case .core:
+            files = [
+                ("Core/Types/ATProtocolUnknownRegistry.swift",
+                 RegistryEmitter.render(registry: registry, inlinable: try inlinableRegistry(registry), concrete: concreteDecode)),
+                ("Client/ATProtoClient+Generated.swift", ClientEmitter.renderClient(lexicons.emitNamespaceTree)),
+                ("Compatibility/Petrel020Compatibility.swift", ClientEmitter.renderCompatibility()),
+            ]
+        case .overlay:
+            let package = lexicons.manifest.packageName
+            files = [
+                ("Client/ATProtoClient+\(package).swift",
+                 OverlayEmitter.renderClient(packageName: package, emit: lexicons.emitNamespaceTree,
+                                             reference: lexicons.referenceNamespaceTree,
+                                             coreNamespaceRoots: lexicons.coreNamespaceRoots)),
+                ("Client/\(package)Lexicons.swift", OverlayEmitter.renderRegistration(packageName: package, registry: registry)),
+            ]
+        }
         return try files.map { path, body in
             let content = SwiftSource.withHeader(body)
             try SwiftSource.parse(content, path: path)
@@ -71,9 +83,6 @@ public struct SwiftGenerator {
     /// `generate_swift_from_lexicons_recursive`: every emitted and referenced definition is
     /// registered with the cycle detector first, then each emitted lexicon is converted in order.
     public func lexiconBodies(templatesDirectory: String, observe: RenderObserver? = nil) throws -> [(id: String, path: String, body: String)] {
-        guard lexicons.manifest.kind == .core else {
-            throw LexiconModelError.invalidManifest("overlay manifests are not ported to the Swift generator yet")
-        }
         let cycles = CycleDetector()
         for document in lexicons.emit + lexicons.reference {
             for (name, schema) in document.definitions.entries {
@@ -123,7 +132,11 @@ public struct SwiftGenerator {
             if let observe {
                 generator.recorder = { template, context, output in observe(id, template, context, output) }
             }
-            let body = try generator.convert()
+            var body = try generator.convert()
+            if lexicons.manifest.kind == .overlay, let range = body.range(of: "import Foundation") {
+                // Overlay files compile in a separate module and need the core import.
+                body.replaceSubrange(range, with: "import Foundation\nimport Petrel")
+            }
             let path = "Lexicons/\(Naming.namespacePath(id))/\(Naming.camelCase(id)).swift"
             guard paths.insert(path).inserted else {
                 throw LexiconModelError.invalidManifest("duplicate generated Swift target: \(path)")
