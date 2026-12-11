@@ -606,7 +606,10 @@ class OverlayManifestTests(unittest.TestCase):
             namespaces = (output / "Client" / "ATProtoClient+Pins.swift").read_text()
             # `com` exists in Petrel; only the new nodes are declared.
             self.assertIn("public extension ATProtoClient.Com {", namespaces)
-            self.assertIn("public struct Example: Sendable {", namespaces)
+            # Declarations in a `public extension` inherit its visibility, so the
+            # generator leaves the redundant modifier off the top-level node.
+            self.assertIn("\n    struct Example: Sendable {", namespaces)
+            self.assertNotIn("public struct Example", namespaces)
             self.assertNotIn("struct Atproto", namespaces)
             registration = (output / "Client" / "PinsLexicons.swift").read_text()
             self.assertNotIn("registerDecoder", registration.split("public static func register()")[1].split("}")[0])
