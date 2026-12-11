@@ -170,7 +170,7 @@ fun parseBinaryFrame(data: ByteArray, limits: CborLimits = CborLimits()): CborFr
  * Fast zero-copy parser for definite-length CBOR header maps (`{"op": 1, "t": "#commit"}`).
  * Returns `null` for indefinite/exotic headers so the caller falls back to `Cbor.decodeFromByteArray`.
  */
-private fun tryParseHeaderInPlace(data: ByteArray, budget: CborBudget): Pair<CborFrameHeader, Int>? {
+internal fun tryParseHeaderInPlace(data: ByteArray, budget: CborBudget): Pair<CborFrameHeader, Int>? {
     val first = data[0].toInt() and 0xFF
     val major = first ushr 5
     val ai = first and 0x1F
@@ -396,7 +396,7 @@ internal object CborItemScanner {
 // Single-pass CBOR -> JsonElement decoder (no intermediate Value AST)
 // ---------------------------------------------------------------------------
 
-private class CborDirectJsonDecoder(
+internal class CborDirectJsonDecoder(
     private val data: ByteArray,
     var pos: Int,
     private val endLimit: Int,
@@ -680,7 +680,7 @@ private class CborDirectJsonDecoder(
     }
 }
 
-private fun takeIfExceedsByteBudget(argValue: Long, budget: CborBudget): CborLimitExceeded? {
+internal fun takeIfExceedsByteBudget(argValue: Long, budget: CborBudget): CborLimitExceeded? {
     if (argValue < 0 || argValue > budget.limits.maxDecodedBytes) {
         return CborLimitExceeded(CborLimitExceeded.Reason.DECODED_BYTES)
     }
