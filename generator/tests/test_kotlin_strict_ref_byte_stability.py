@@ -144,8 +144,9 @@ class KotlinStrictRefByteStabilityTests(unittest.TestCase):
             "blue.catbird.test.ordinaryObject": (
                 "6bf6e818edb27f050143c584b17d808fd7b42cb9cf21ecb82619d14ef8898618"
             ),
+            # An endpoint without a description omits its empty KDoc paragraph.
             "blue.catbird.test.ordinaryProcedure": (
-                "f9fe4e12c75b26355686422bd94a1d300f925de2dc1a27c0ebe62864362249f2"
+                "cd4f40638b8fb156dd72afb2232cb68c0e68e0fa686f0fc7dd2657c61424da6c"
             ),
             # Re-pinned for standalone record `$type` parity (ctl#113): `record.jinja`
             # populates `TYPE_IDENTIFIER = "<lexicon_id>"` and wraps `generatedSerializer()`

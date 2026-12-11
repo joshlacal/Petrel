@@ -1,0 +1,85 @@
+{% set klass = class_name + "Input" %}
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = {{ klass }}Serializer::class)
+data class {{ klass }}(
+{% for prop in properties %}
+{% if prop.description %}    /** {{ prop.description | escapeComment }} */
+{% endif %}    @SerialName("{{ prop.name | escapeStringLiteral }}")
+    val {{ prop.name | sanitizeKeyword }}: {{ prop.type }}{% if prop.optional %} = null{% endif %},
+{% endfor %}
+{% for prop in presence %}
+    /** When {{ prop.name }} is null, include an explicit null on the wire. */
+    @Transient val {{ prop.flag }}: Boolean = false,
+{% endfor %}
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+{% for prop in properties %}
+        {{ prop.name | sanitizeKeyword }}: {{ prop.type }}{% if prop.optional %} = null{% endif %},
+{% endfor %}
+    ) : this(
+{% for prop in properties %}
+        {{ prop.name | sanitizeKeyword }},
+{% endfor %}
+{% for prop in presence %}
+        false,
+{% endfor %}
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+{% for prop in properties %}
+        {{ prop.name | sanitizeKeyword }}: {{ prop.type }} = this.{{ prop.name | sanitizeKeyword }},
+{% endfor %}
+    ): {{ klass }} = copy(
+{% for prop in properties %}
+        {{ prop.name | sanitizeKeyword }} = {{ prop.name | sanitizeKeyword }},
+{% endfor %}
+{% for prop in presence %}
+        {{ prop.flag }} = this.{{ prop.flag }},
+{% endfor %}
+    )
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+@SerialName("blue.catbird.petrel.generated.{{ klass }}")
+private data class {{ klass }}Wire(
+{% for prop in properties %}
+{% if prop.flag %}    @EncodeDefault(EncodeDefault.Mode.NEVER)
+{% endif %}{% if prop.strict_decode and not prop.flag %}    @Serializable(with = {{ prop.strict_serializer }}::class)
+{% endif %}    @SerialName("{{ prop.name | escapeStringLiteral }}")
+    val {{ prop.name | sanitizeKeyword }}: {% if prop.flag %}OptionalNullable<{% if prop.strict_decode %}@Serializable(with = {{ prop.strict_serializer }}::class) {% endif %}{{ prop.type.rstrip('?') }}> = OptionalNullable.Absent{% else %}{{ prop.type }}{% if prop.optional %} = null{% endif %}{% endif %},
+{% endfor %}
+)
+
+object {{ klass }}Serializer : KSerializer<{{ klass }}> {
+    private val wire = {{ klass }}Wire.serializer()
+    override val descriptor = wire.descriptor
+
+    override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: {{ klass }}) {
+        val fields = {{ klass }}Wire(
+{% for prop in properties %}
+            {{ prop.name | sanitizeKeyword }} = {% if prop.flag %}when {
+                value.{{ prop.name | sanitizeKeyword }} != null -> OptionalNullable.Value(value.{{ prop.name | sanitizeKeyword }})
+                value.{{ prop.flag }} -> OptionalNullable.Null
+                else -> OptionalNullable.Absent
+            }{% else %}value.{{ prop.name | sanitizeKeyword }}{% endif %},
+{% endfor %}
+        )
+        encoder.encodeSerializableValue(wire, fields)
+    }
+
+    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): {{ klass }} {
+        val fields = decoder.decodeSerializableValue(wire)
+        return {{ klass }}(
+{% for prop in properties %}
+            {{ prop.name | sanitizeKeyword }} = fields.{{ prop.name | sanitizeKeyword }}{% if prop.flag %}.valueOrNull(){% endif %},
+{% endfor %}
+{% for prop in presence %}
+            {{ prop.flag }} = fields.{{ prop.name | sanitizeKeyword }} === OptionalNullable.Null,
+{% endfor %}
+        )
+    }
+}

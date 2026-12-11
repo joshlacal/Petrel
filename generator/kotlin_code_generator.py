@@ -149,6 +149,7 @@ class KotlinCodeGenerator(BaseCodeGenerator):
         current_struct_name: str,
         context_identity=None,
         nullable_fields=None,
+        preserve_optional_nulls=False,
     ) -> List[Dict[str, Any]]:
         """Generate property definitions."""
         nullable_fields = nullable_fields or []
@@ -182,7 +183,7 @@ class KotlinCodeGenerator(BaseCodeGenerator):
                 serializer_source = self.template_manager.strict_ref_serializer_template.render(
                     serializer_name=strict_serializer,
                     target_type=kotlin_type.rstrip('?'),
-                    nullable=is_optional or is_nullable,
+                    nullable=(is_optional or is_nullable) and not (preserve_optional_nulls and is_optional and is_nullable),
                     allowed_keys_literal=", ".join(
                         json.dumps(key) for key in allowed_keys
                     ),
@@ -461,8 +462,23 @@ class KotlinCodeGenerator(BaseCodeGenerator):
                 input_schema.get('required', []),
                 self.class_name + "Input",
                 nullable_fields=input_schema.get('nullable', []),
+                preserve_optional_nulls=True,
             )
 
+        # Keep nullable and omitted procedure arguments distinct on the wire.
+        nullable_optional = set(input_schema.get('nullable', ())) - set(input_schema.get('required', ()))
+        if nullable_optional:
+            used = {prop['name'] for prop in properties}
+            presence = [prop for prop in properties if prop['name'] in nullable_optional]
+            for prop in presence:
+                flag = prop['name'] + 'IsExplicitNull'
+                while flag in used:
+                    flag += '_'
+                used.add(flag)
+                prop['flag'] = flag
+            return self.template_manager.env.get_template('optionalNullableInput.jinja').render(
+                class_name=self.class_name, properties=properties, presence=presence,
+            )
         return self.template_manager.input_template.render(
             properties=properties,
             class_name=self.class_name
