@@ -19,7 +19,16 @@ plugins {
 }
 
 group = "blue.catbird"
-version = providers.gradleProperty("version").orNull?.takeIf { it != "unspecified" } ?: "2.1.0"
+// The release version lives in this directory's gradle.properties (petrelVersion). It is read from
+// the file so the value also applies when the Android app includes this directory as a subproject.
+val petrelVersion: String = providers.fileContents(layout.projectDirectory.file("gradle.properties")).asText.get()
+    .lineSequence()
+    .map { it.trim() }
+    .firstOrNull { it.startsWith("petrelVersion=") }
+    ?.substringAfter('=')
+    ?.trim()
+    ?: error("kotlin/gradle.properties must define petrelVersion")
+version = providers.gradleProperty("version").orNull?.takeIf { it != "unspecified" } ?: petrelVersion
 
 // JMH requires classes annotated with @State to be non-final
 allOpen {

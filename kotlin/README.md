@@ -24,7 +24,7 @@ dependencies {
 }
 ```
 
-For integration testing with a local Maven repository, run `./gradlew publishToMavenLocal` from `kotlin/`. Add `mavenLocal()`, `mavenCentral()`, and `google()` to the consuming build’s dependency repositories and use `implementation("blue.catbird:petrel-kotlin:2.1.0")`. This version is the default for this source checkout. The publication includes Kotlin sources and the HTML API reference in the `javadoc` archive.
+For integration testing with a local Maven repository, run `./gradlew publishToMavenLocal` from `kotlin/`. Add `mavenLocal()`, `mavenCentral()`, and `google()` to the consuming build’s dependency repositories and use `implementation("blue.catbird:petrel-kotlin:3.1.0")`. This version is the default for this source checkout; it comes from `petrelVersion` in `kotlin/gradle.properties`. The publication includes Kotlin sources and the HTML API reference in the `javadoc` archive.
 
 ### secp256k1 native library
 
@@ -33,7 +33,7 @@ Petrel signs with K-256 (secp256k1) keys through bitcoin-core libsecp256k1, usin
 ```kotlin
 // build.gradle.kts in an Android application module
 dependencies {
-    implementation("blue.catbird:petrel-kotlin:2.1.0") {
+    implementation("blue.catbird:petrel-kotlin:3.1.0") {
         exclude(group = "fr.acinq.secp256k1", module = "secp256k1-kmp-jni-jvm-linux")
         exclude(group = "fr.acinq.secp256k1", module = "secp256k1-kmp-jni-jvm-darwin")
         exclude(group = "fr.acinq.secp256k1", module = "secp256k1-kmp-jni-jvm-mingw")

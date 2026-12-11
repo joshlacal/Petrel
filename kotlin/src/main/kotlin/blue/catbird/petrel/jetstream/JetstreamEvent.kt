@@ -32,6 +32,12 @@ sealed interface JetstreamEvent {
     val did: String
     val timeUs: Long
 
+    /**
+     * The frame's `cursor` field, when the server sends one: a resume position the server reports
+     * separately from [timeUs]. Null when the frame has no cursor or it is not a positive integer.
+     */
+    val cursor: Long?
+
     /** A record create, update or delete. [record] and [cid] are absent for deletes. */
     data class Commit(
         override val did: String,
@@ -42,6 +48,7 @@ sealed interface JetstreamEvent {
         val rkey: String,
         val record: JsonObject?,
         val cid: String?,
+        override val cursor: Long? = null,
     ) : JetstreamEvent
 
     /** Identity change; [identity] is `null` when the detail object does not match the lexicon. */
@@ -50,6 +57,7 @@ sealed interface JetstreamEvent {
         override val timeUs: Long,
         val identity: ComAtprotoSyncSubscribeReposIdentity?,
         val raw: JsonObject?,
+        override val cursor: Long? = null,
     ) : JetstreamEvent
 
     /** Account status change; [account] is `null` when the detail object does not match the lexicon. */
@@ -58,6 +66,7 @@ sealed interface JetstreamEvent {
         override val timeUs: Long,
         val account: ComAtprotoSyncSubscribeReposAccount?,
         val raw: JsonObject?,
+        override val cursor: Long? = null,
     ) : JetstreamEvent
 
     /** A well-formed event of a kind this client does not know, or a commit missing required fields. */
@@ -67,6 +76,7 @@ sealed interface JetstreamEvent {
         val kind: String,
         val reason: String,
         val raw: JsonObject,
+        override val cursor: Long? = null,
     ) : JetstreamEvent
 }
 
@@ -113,22 +123,23 @@ internal object JetstreamWire {
         if (did == null || validateDidRange(did) < 0 || timeUs == null || kind == null || !isBoundedAsciiToken(kind, MAX_KIND_LENGTH)) {
             throw JetstreamProtocolException("Jetstream event without valid did, time_us or kind")
         }
+        val cursor = (root["cursor"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it > 0 }
         return when (kind) {
-            "commit" -> decodeCommit(root, did, timeUs)
+            "commit" -> decodeCommit(root, did, timeUs, cursor)
             "identity" -> {
                 val detail = root["identity"] as? JsonObject
-                JetstreamEvent.Identity(did, timeUs, detail?.let { decodeOrNull(ComAtprotoSyncSubscribeReposIdentity.serializer(), it) }, detail)
+                JetstreamEvent.Identity(did, timeUs, detail?.let { decodeOrNull(ComAtprotoSyncSubscribeReposIdentity.serializer(), it) }, detail, cursor)
             }
             "account" -> {
                 val detail = root["account"] as? JsonObject
-                JetstreamEvent.Account(did, timeUs, detail?.let { decodeOrNull(ComAtprotoSyncSubscribeReposAccount.serializer(), it) }, detail)
+                JetstreamEvent.Account(did, timeUs, detail?.let { decodeOrNull(ComAtprotoSyncSubscribeReposAccount.serializer(), it) }, detail, cursor)
             }
-            else -> JetstreamEvent.Unrecognized(did, timeUs, kind, "unknown event kind", root)
+            else -> JetstreamEvent.Unrecognized(did, timeUs, kind, "unknown event kind", root, cursor)
         }
     }
 
-    private fun decodeCommit(root: JsonObject, did: String, timeUs: Long): JetstreamEvent {
-        fun unrecognized(reason: String) = JetstreamEvent.Unrecognized(did, timeUs, "commit", reason, root)
+    private fun decodeCommit(root: JsonObject, did: String, timeUs: Long, cursor: Long?): JetstreamEvent {
+        fun unrecognized(reason: String) = JetstreamEvent.Unrecognized(did, timeUs, "commit", reason, root, cursor)
         val commit = root["commit"] as? JsonObject ?: return unrecognized("commit event without a commit object")
         val rev = commit.string("rev") ?: return unrecognized("commit without rev")
         if (!isBoundedAsciiToken(rev, MAX_REV_LENGTH)) return unrecognized("commit with invalid rev")
@@ -149,6 +160,7 @@ internal object JetstreamWire {
             rkey = rkey,
             record = commit["record"] as? JsonObject,
             cid = cid,
+            cursor = cursor,
         )
     }
 

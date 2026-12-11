@@ -960,9 +960,15 @@ object LanguageSerializer : KSerializer<Language> {
 
 // MARK: - Blob
 
+/**
+ * A blob reference. `"$type": "blob"` is a wire discriminator, so it is written under every Json
+ * configuration, including ones with `encodeDefaults` off such as `DEFAULT_JSON`.
+ */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class Blob(
     @SerialName("\$type")
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val type: String = "blob",
     val ref: ATProtoLink? = null,
     val mimeType: String,

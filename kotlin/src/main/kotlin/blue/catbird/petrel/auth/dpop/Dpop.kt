@@ -10,6 +10,8 @@ import java.net.URI
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 /**
@@ -27,9 +29,13 @@ sealed class DpopException(message: String, cause: Throwable? = null) : Exceptio
  * Public P-256 EC JWK (`kty = "EC"`, `crv = "P-256"`) with RFC 7638 SHA-256 thumbprint (`jkt`)
  * and conversion to/from [ATProtoCrypto.PublicKey].
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class EcPublicJwk(
+    // Required JWK members: written under every Json configuration, even with encodeDefaults off.
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val kty: String = "EC",
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val crv: String = "P-256",
     val x: String,
     val y: String,

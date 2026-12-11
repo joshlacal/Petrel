@@ -18,6 +18,7 @@ The SDK publishes as `blue.catbird:petrel-kotlin`. A release is a signed bundle 
 
 ## Each release
 
+1. Set `petrelVersion` in `kotlin/gradle.properties` to the version to release and land that change on `main`. It is the version local and composite builds use when no `-Pversion` is given, and the release workflow refuses a requested version that differs from it.
 1. Run the **Kotlin release** workflow from `main` with the version to release. It runs the tests, stages the signed bundle and uploads it with `publishingType=USER_MANAGED`. The job ends when the Portal reports `VALIDATED` and fails when it reports `FAILED`.
 2. Open [Deployments](https://central.sonatype.com/publishing/deployments), review the validated deployment and press **Publish**. A published version cannot be changed or removed. Press **Drop** instead to discard it.
 3. After the Portal reports `PUBLISHED`, confirm a clean consumer resolves `implementation("blue.catbird:petrel-kotlin:<version>")` from `mavenCentral()`.
@@ -29,9 +30,9 @@ cd kotlin
 python3 scripts/central-bundle.py stage --allow-unsigned        # layout check, no key needed
 ORG_GRADLE_PROJECT_signingKey="$(gpg --armor --export-secret-keys <KEYID>)" \
 ORG_GRADLE_PROJECT_signingPassword=<passphrase> \
-  python3 scripts/central-bundle.py stage --version 2.1.0       # build/central-bundle-2.1.0.zip
+  python3 scripts/central-bundle.py stage --version 3.1.0       # build/central-bundle-3.1.0.zip
 CENTRAL_TOKEN_USERNAME=<name> CENTRAL_TOKEN_PASSWORD=<password> \
-  python3 scripts/central-bundle.py upload build/central-bundle-2.1.0.zip
+  python3 scripts/central-bundle.py upload build/central-bundle-3.1.0.zip
 ```
 
 `stage` checks what Central validates before anything leaves the machine: a release version, the required POM fields, the binary, sources and API reference archives, MD5 and SHA-1 checksums that match their files, and an armored signature for every file. `upload` refuses a bundle that is missing signatures.
