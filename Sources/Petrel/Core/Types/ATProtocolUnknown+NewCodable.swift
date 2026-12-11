@@ -693,9 +693,16 @@ extension ATProtocolUnknown: PetrelCBORCodable {
         from data: Data,
         stringifyUnsignedAboveIntMax: Bool
     ) throws -> ATProtocolUnknown {
+        try _decodePrevalidatedRecordDAGCBORNC(from: data.bytes, stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax)
+    }
+
+    static func _decodePrevalidatedRecordDAGCBORNC(
+        from bytes: RawSpan,
+        stringifyUnsignedAboveIntMax: Bool
+    ) throws -> ATProtocolUnknown {
         do {
             let rawData = try ATProtoData._decodePrevalidatedCBORRecord(
-                data,
+                bytes,
                 stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax
             )
             return _hydrateFromData(rawData)

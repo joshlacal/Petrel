@@ -5,6 +5,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Added
+
+- **Borrowed record walk:** `MSTTraverser.walkRecordBlocks(commitCID:_:)` walks a repository like
+  `walkRepository(commitCID:onRecord:)` and hands each record's path, CID and block bytes to the
+  closure as a `RawSpan` borrowed from the archive, so no `Data` is made per record. The tree
+  checks are unchanged, and a record CID with no block throws `CARReaderError.blockNotFound`, as
+  `CARReader.rawBlockData(for:)` does.
+- **`RawSpan` record decoders:** `CARRepository.decodeRecordCBOR(_:)` and
+  `decodeRecordCBOR(_:limits:)` take a `RawSpan`, and `ATProtoData.decodedFromDAGCBOR(_:)` takes a
+  `RawSpan`. Each accepts, rejects and reports errors as its `Data` overload does; the `Data`
+  overloads of `decodeRecordCBOR` now call the `RawSpan` ones.
+
 ### Changed
 
 - **Petrel requires `swift-serialization-simd` 0.3** (`0.3.0..<0.4.0`). That release fixes
@@ -15,6 +27,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   off for its decoders, so its behaviour is unchanged: the first occurrence is kept, on the
   `SIMDSerialization` backend and on the Foundation backend alike. A program that builds its
   own `NewJSONDecoder()` gets the serializer's new default and refuses such a document.
+- **MST walk:** `MSTTraverser` checks that a key is `collection/rkey` on its UTF-8 bytes instead of
+  splitting the key string. The same keys are accepted and rejected, with the same error. On a
+  4.9 MB, 13,236-record archive (M4 Max, release build) the walk without record decoding went from
+  28.2 ms to 20.8 ms.
 
 ## [3.1.1] - 2026-12-11
 

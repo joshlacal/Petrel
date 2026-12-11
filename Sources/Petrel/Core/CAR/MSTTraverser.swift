@@ -99,9 +99,10 @@ public class MSTTraverser {
                     )
                 }
 
-                // Validate path structure: must be exactly collection/rkey (no additional slashes)
-                let parts = fullKey.split(separator: "/", omittingEmptySubsequences: false)
-                guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else {
+                // Validate path structure: must be exactly collection/rkey (no additional slashes).
+                // Checked on the UTF-8 bytes: '/' is ASCII, so this is the same test as splitting
+                // the string on "/" and requiring two non-empty parts.
+                guard Self.isCollectionSlashRecordKey(stack[frameIndex].keyBytes) else {
                     throw CARReaderError.decodingFailed(
                         "MST node \(CARReader.cidHex(from: stack[frameIndex].cid)) entry \(entryIndex) has invalid path structure: '\(fullKey)'"
                     )
@@ -137,6 +138,36 @@ public class MSTTraverser {
                 stack.removeLast()
             }
         }
+    }
+
+    /// Walks the repository like ``walkRepository(commitCID:onRecord:)`` and hands `body`
+    /// each record's path, CID and block bytes, borrowed from the archive.
+    ///
+    /// The bytes are the block as the archive holds it, already checked against its CID
+    /// when the `CARReader` indexed the archive, and valid only for the duration of the call.
+    /// Decode them in place with `CARRepository.decodeRecordCBOR(_:)` or
+    /// `ATProtoData.decodedFromDAGCBOR(_:)`, both of which take a `RawSpan`, or copy them
+    /// if they must outlive the call. Nothing is copied per record otherwise.
+    ///
+    /// The tree checks are those of ``walkRepository(commitCID:onRecord:)``. A record CID
+    /// with no block in the archive throws `CARReaderError.blockNotFound`, the error
+    /// `CARReader.rawBlockData(for:)` throws for it.
+    public func walkRecordBlocks(
+        commitCID: CID,
+        _ body: (_ path: String, _ cid: CID, _ bytes: RawSpan) throws -> Void
+    ) throws {
+        try walkRepository(commitCID: commitCID) { path, cid in
+            try reader.withBlockBytes(for: cid.bytes) { bytes in
+                try body(path, cid, bytes)
+            }
+        }
+    }
+
+    /// Whether `key` is `collection/rkey`: exactly one `/`, with bytes on both sides.
+    static func isCollectionSlashRecordKey(_ key: [UInt8]) -> Bool {
+        guard let slash = key.firstIndex(of: UInt8(ascii: "/")) else { return false }
+        guard slash > key.startIndex, slash < key.endIndex - 1 else { return false }
+        return !key[(slash + 1)...].contains(UInt8(ascii: "/"))
     }
 
     // MARK: - Frame Construction

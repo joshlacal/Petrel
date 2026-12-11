@@ -547,6 +547,32 @@ public enum ATProtoData: ATProtocolCodable, ATProtocolValue, Sendable, Hashable 
         }
     }
 
+    /// Decodes borrowed DAG-CBOR bytes into pure `ATProtoData`, without copying them into a
+    /// `Data` first. Accepts, rejects and reports errors exactly as
+    /// the `Data` overload does for the same bytes.
+    public static func decodedFromDAGCBOR(_ bytes: RawSpan) throws -> ATProtoData {
+        guard !bytes.isEmpty else {
+            throw DAGCBORError.decodingFailed("Cannot decode empty data")
+        }
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
+           _PetrelSerializationBackendControl.shouldUseNewCodable
+        {
+            do {
+                return try NewCBORDecoder(options: .dagCBOR).decode(ATProtoData.self, from: bytes)
+            } catch {
+                let desc = error.userDebugDescription ?? ""
+                if desc.contains("exceeds the signed 64-bit integer range") {
+                    throw DecodingError.dataCorrupted(
+                        DecodingError.Context(codingPath: [], debugDescription: desc)
+                    )
+                }
+                throw PetrelDAGCBOR.bridgeDecodingError(error)
+            }
+        }
+        // The SwiftCBOR fallback parses an array copy either way.
+        return try decodedFromDAGCBOR(bytes.withUnsafeBytes { Data($0) })
+    }
+
     /// Decodes raw DAG-CBOR bytes into pure `ATProtoData`.
     public static func decodedFromDAGCBOR(_ data: Data) throws -> ATProtoData {
         guard !data.isEmpty else {
