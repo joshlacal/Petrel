@@ -81,7 +81,8 @@ object AppBskyUnspeccedGetAtmosphereRecommendedActivityItemViewUnionSerializer :
     @Serializable
     data class AppBskyUnspeccedGetAtmosphereRecommendedActivityItem(
         @SerialName("view")
-        val view: AppBskyUnspeccedGetAtmosphereRecommendedActivityItemViewUnion    ) {
+        val view: AppBskyUnspeccedGetAtmosphereRecommendedActivityItemViewUnion,        @SerialName("feedContext")
+        val feedContext: String? = null    ) {
         companion object {
             const val TYPE_IDENTIFIER = "app.bsky.unspecced.getAtmosphereRecommendedActivity#item"
         }

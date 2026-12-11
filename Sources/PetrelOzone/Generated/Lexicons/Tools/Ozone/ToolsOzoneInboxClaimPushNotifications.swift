@@ -17,6 +17,8 @@ public struct ToolsOzoneInboxClaimPushNotifications {
         public let reason: String
         public let category: String
         public let target: ItemTargetUnion
+        /// Original duration of an account suspension, when available.
+        public let suspensionDurationHours: Int?
         public let createdAt: ATProtocolDate
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
@@ -30,6 +32,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             reason: String,
             category: String,
             target: ItemTargetUnion,
+            suspensionDurationHours: Int? = nil,
             createdAt: ATProtocolDate,
             extraFields: [String: ATProtoData] = [:]
         ) {
@@ -39,6 +42,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             self.reason = reason
             self.category = category
             self.target = target
+            self.suspensionDurationHours = suspensionDurationHours
             self.createdAt = createdAt
             self.extraFields = extraFields
             wireTypeTag = nil
@@ -51,6 +55,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             reason: String,
             category: String,
             target: ItemTargetUnion,
+            suspensionDurationHours: Int?,
             createdAt: ATProtocolDate,
             extraFields: [String: ATProtoData],
             _wireTypeTag: String?
@@ -61,6 +66,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             self.reason = reason
             self.category = category
             self.target = target
+            self.suspensionDurationHours = suspensionDurationHours
             self.createdAt = createdAt
             self.extraFields = extraFields
             wireTypeTag = _wireTypeTag
@@ -85,17 +91,26 @@ public struct ToolsOzoneInboxClaimPushNotifications {
 
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
-            strict _: Bool,
+            strict: Bool,
             hidingTypeTag: Bool
         ) throws {
+            var malformedFields: Swift.Set<String> = []
             id = try container.decode(Int.self, forKey: "id")
             leaseToken = try container.decode(String.self, forKey: "leaseToken")
             recipientDid = try container.decode(DID.self, forKey: "recipientDid")
             reason = try container.decode(String.self, forKey: "reason")
             category = try container.decode(String.self, forKey: "category")
             target = try container.decode(ItemTargetUnion.self, forKey: "target")
+            do {
+                suspensionDurationHours = try container.decodeIfPresent(Int.self, forKey: "suspensionDurationHours", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("suspensionDurationHours", error)
+                suspensionDurationHours = nil
+                malformedFields.insert("suspensionDurationHours")
+            }
             createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
-            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -111,9 +126,12 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             try container.encode(reason, forKey: .reason)
             try container.encode(category, forKey: .category)
             try container.encode(target, forKey: .target)
+            if let value = suspensionDurationHours {
+                try container.encode(value, forKey: .suspensionDurationHours)
+            }
             try container.encode(createdAt, forKey: .createdAt)
             if !extraFields.isEmpty {
-                try ATProtoData.encodeExtraFields(extraFields, to: encoder)
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -128,6 +146,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             case reason
             case category
             case target
+            case suspensionDurationHours
             case createdAt
             case _petrelDollarType
             case _petrelUnknown
@@ -141,6 +160,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                 case .reason: "reason"
                 case .category: "category"
                 case .target: "target"
+                case .suspensionDurationHours: "suspensionDurationHours"
                 case .createdAt: "createdAt"
                 case ._petrelDollarType: "$type"
                 // Decode-only classification: decode reads raw keys, and generated encoders never
@@ -171,6 +191,8 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                         if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6B6F_5465_7361_656C) | (_NewCodableMacroSupport.loadU64(_base, offset: 2) ^ 0x6E65_6B6F_5465_7361)) == 0 { return Self.leaseToken }
                     case 12:
                         if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6E65_6970_6963_6572) | (_NewCodableMacroSupport.loadU64(_base, offset: 4) ^ 0x6469_4474_6E65_6970)) == 0 { return Self.recipientDid }
+                    case 23:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "suspensionDurationHours", count: 23) { return Self.suspensionDurationHours }
                     default: break
                     }
                     return _petrelUnknown
@@ -191,6 +213,8 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "leaseToken", count: 10) { return Self.leaseToken }
                     case 12:
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "recipientDid", count: 12) { return Self.recipientDid }
+                    case 23:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "suspensionDurationHours", count: 23) { return Self.suspensionDurationHours }
                     default: break
                     }
                     return _petrelUnknown
@@ -205,6 +229,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             from decoder: inout D,
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_id: Int?
                 var _nc_leaseToken: String?
@@ -212,6 +237,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                 var _nc_reason: String?
                 var _nc_category: String?
                 var _nc_target: ItemTargetUnion?
+                var _nc_suspensionDurationHours: Int?
                 var _nc_createdAt: ATProtocolDate?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
@@ -249,14 +275,18 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                         if (_ncSeen & (1 << 5)) != 0 { return }
                         _ncSeen |= 1 << 5
                         _nc_target = try valueDecoder.decode(ItemTargetUnion.self)
-                    case .createdAt:
+                    case .suspensionDurationHours:
                         if (_ncSeen & (1 << 6)) != 0 { return }
                         _ncSeen |= 1 << 6
+                        _nc_suspensionDurationHours = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "suspensionDurationHours", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .createdAt:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
                         _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            if (_ncSeen & (1 << 7)) != 0 { return }
-                            _ncSeen |= 1 << 7
+                            if (_ncSeen & (1 << 8)) != 0 { return }
+                            _ncSeen |= 1 << 8
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
@@ -298,6 +328,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                     reason: _nc_reason,
                     category: _nc_category,
                     target: _nc_target,
+                    suspensionDurationHours: _nc_suspensionDurationHours,
                     createdAt: _nc_createdAt,
                     extraFields: _ncExtraFields,
                     _wireTypeTag: _ncWireTypeTag
@@ -311,16 +342,20 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(209)
+                d._reserveCompactCapacity(248)
                 try d._encodePreformatted("\"id\":", value: self.id)
                 try d._encodePreformatted(",\"leaseToken\":", value: self.leaseToken)
                 try d._encodePreformatted(",\"recipientDid\":", value: self.recipientDid)
                 try d._encodePreformatted(",\"reason\":", value: self.reason)
                 try d._encodePreformatted(",\"category\":", value: self.category)
                 try d.encode(field: _NewCodableFields.target, value: self.target)
+                if let value = self.suspensionDurationHours {
+                    try d._encodePreformatted(",\"suspensionDurationHours\":", value: value)
+                }
                 try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -337,6 +372,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             from decoder: inout D,
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_id: Int?
                 var _nc_leaseToken: String?
@@ -344,6 +380,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                 var _nc_reason: String?
                 var _nc_category: String?
                 var _nc_target: ItemTargetUnion?
+                var _nc_suspensionDurationHours: Int?
                 var _nc_createdAt: ATProtocolDate?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
@@ -381,14 +418,18 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                         if (_ncSeen & (1 << 5)) != 0 { return }
                         _ncSeen |= 1 << 5
                         _nc_target = try valueDecoder.decode(ItemTargetUnion.self)
-                    case .createdAt:
+                    case .suspensionDurationHours:
                         if (_ncSeen & (1 << 6)) != 0 { return }
                         _ncSeen |= 1 << 6
+                        _nc_suspensionDurationHours = try _LexiconCBORHelpers.decodeOptionalLenient(Int.self, name: "suspensionDurationHours", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .createdAt:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
                         _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            if (_ncSeen & (1 << 7)) != 0 { return }
-                            _ncSeen |= 1 << 7
+                            if (_ncSeen & (1 << 8)) != 0 { return }
+                            _ncSeen |= 1 << 8
                             _ncWireTypeTag = _LexiconCBORHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
@@ -430,6 +471,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                     reason: _nc_reason,
                     category: _nc_category,
                     target: _nc_target,
+                    suspensionDurationHours: _nc_suspensionDurationHours,
                     createdAt: _nc_createdAt,
                     extraFields: _ncExtraFields,
                     _wireTypeTag: _ncWireTypeTag
@@ -443,6 +485,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             from decoder: inout CBORParserDecoder,
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_id: Int?
                 var _nc_leaseToken: String?
@@ -450,6 +493,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                 var _nc_reason: String?
                 var _nc_category: String?
                 var _nc_target: ItemTargetUnion?
+                var _nc_suspensionDurationHours: Int?
                 var _nc_createdAt: ATProtocolDate?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
@@ -498,16 +542,23 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                             _ncSeen |= 1 << 5
                             _nc_target = try _d.decode(ItemTargetUnion.self)
                         }
-                    case .createdAt:
+                    case .suspensionDurationHours:
                         if (_ncSeen & (1 << 6)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 6
+                            _nc_suspensionDurationHours = try _LexiconCBORHelpers.decodeOptionalLenientFast(Int.self, name: "suspensionDurationHours", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case .createdAt:
+                        if (_ncSeen & (1 << 7)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 7
                             _nc_createdAt = try _d.decode(ATProtocolDate.self)
                         }
                     case ._petrelDollarType:
-                        if !hidingTypeTag && (_ncSeen & (1 << 7)) == 0 {
-                            _ncSeen |= 1 << 7
+                        if !hidingTypeTag && (_ncSeen & (1 << 8)) == 0 {
+                            _ncSeen |= 1 << 8
                             _ncWireTypeTag = try _LexiconCBORHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
                         } else {
                             try _d._skipUnknownValue(&_c)
@@ -545,6 +596,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                     reason: _nc_reason,
                     category: _nc_category,
                     target: _nc_target,
+                    suspensionDurationHours: _nc_suspensionDurationHours,
                     createdAt: _nc_createdAt,
                     extraFields: _ncExtraFields,
                     _wireTypeTag: _ncWireTypeTag
@@ -570,7 +622,11 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                 try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
                 try d.encode(field: _NewCodableFields.leaseToken, value: self.leaseToken)
                 try d.encode(field: _NewCodableFields.recipientDid, value: self.recipientDid)
+                if let value = self.suspensionDurationHours {
+                    try d.encode(field: _NewCodableFields.suspensionDurationHours, value: value)
+                }
                 for (key, value) in extraFields {
+                    if hasValue(forField: key) { continue }
                     try d.encode(key: key, value: value)
                 }
             }
@@ -589,7 +645,8 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             let _cborTag = typeTag ?? wireTypeTag
             var _mapCount = 7
             _mapCount &+= (_cborTag != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 177)
+            _mapCount &+= (suspensionDurationHours != nil ? 1 : 0)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 212)
             encoder._appendPreformattedCBOR("\u{62}id")
             try encoder.encode(id)
             if let _cborTag {
@@ -608,6 +665,10 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             try encoder.encode(leaseToken)
             encoder._appendPreformattedCBOR("\u{6c}recipientDid")
             try encoder.encode(recipientDid)
+            if let value = suspensionDurationHours {
+                encoder._appendPreformattedCBOR("\u{77}suspensionDurationHours")
+                try encoder.encode(value)
+            }
             encoder._endCanonicalMap()
         }
 
@@ -618,6 +679,11 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             hasher.combine(reason)
             hasher.combine(category)
             hasher.combine(target)
+            if let value = suspensionDurationHours {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
             hasher.combine(createdAt)
             hasher.combine(extraFields)
         }
@@ -646,6 +712,9 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             if lhs.target != rhs.target {
                 return false
             }
+            if lhs.suspensionDurationHours != rhs.suspensionDurationHours {
+                return false
+            }
             if lhs.createdAt != rhs.createdAt {
                 return false
             }
@@ -653,7 +722,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 7)
+            var map = OrderedCBORMap(minimumCapacity: 8)
             let idValue = try id.toCBORValue()
             map.append(key: "id", value: idValue)
             let leaseTokenValue = try leaseToken.toCBORValue()
@@ -666,15 +735,35 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             map.append(key: "category", value: categoryValue)
             let targetValue = try target.toCBORValue()
             map.append(key: "target", value: targetValue)
+            if let value = suspensionDurationHours {
+                let suspensionDurationHoursValue = try value.toCBORValue()
+                map.append(key: "suspensionDurationHours", value: suspensionDurationHoursValue)
+            }
             let createdAtValue = try createdAt.toCBORValue()
             map.append(key: "createdAt", value: createdAtValue)
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "id", "leaseToken", "recipientDid", "reason", "category", "target", "createdAt"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "id", "leaseToken", "recipientDid", "reason", "category", "target", "suspensionDurationHours", "createdAt"]
+
+        /// Whether this value writes the wire field `name` itself. An extra field of the
+        /// same name (a malformed value kept from decoding) is written only when it is not.
+        func hasValue(forField name: String) -> Bool {
+            switch name {
+            case "id": return true
+            case "leaseToken": return true
+            case "recipientDid": return true
+            case "reason": return true
+            case "category": return true
+            case "target": return true
+            case "suspensionDurationHours": return suspensionDurationHours != nil
+            case "createdAt": return true
+            default: return false
+            }
+        }
 
         private enum CodingKeys: String, CodingKey {
             case typeIdentifier = "$type"
@@ -684,6 +773,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             case reason
             case category
             case target
+            case suspensionDurationHours
             case createdAt
         }
     }

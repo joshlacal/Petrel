@@ -12,6 +12,7 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
         public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereActivityRecommendations#item"
 
         public let uri: ATProtocolURI
+        public let feedContext: String?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
         public let extraFields: [String: ATProtoData]
@@ -19,19 +20,23 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
 
         public init(
             uri: ATProtocolURI,
+            feedContext: String? = nil,
             extraFields: [String: ATProtoData] = [:]
         ) {
             self.uri = uri
+            self.feedContext = feedContext
             self.extraFields = extraFields
             wireTypeTag = nil
         }
 
         init(
             uri: ATProtocolURI,
+            feedContext: String?,
             extraFields: [String: ATProtoData],
             _wireTypeTag: String?
         ) {
             self.uri = uri
+            self.feedContext = feedContext
             self.extraFields = extraFields
             wireTypeTag = _wireTypeTag
         }
@@ -55,11 +60,20 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
 
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
-            strict _: Bool,
+            strict: Bool,
             hidingTypeTag: Bool
         ) throws {
+            var malformedFields: Swift.Set<String> = []
             uri = try container.decode(ATProtocolURI.self, forKey: "uri")
-            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
+            do {
+                feedContext = try container.decodeIfPresent(String.self, forKey: "feedContext", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("feedContext", error)
+                feedContext = nil
+                malformedFields.insert("feedContext")
+            }
+            extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
@@ -70,8 +84,11 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(uri, forKey: .uri)
+            if let value = feedContext {
+                try container.encode(value, forKey: .feedContext)
+            }
             if !extraFields.isEmpty {
-                try ATProtoData.encodeExtraFields(extraFields, to: encoder)
+                try ATProtoData.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
             if let tag = typeTag ?? wireTypeTag {
                 try container.encode(tag, forKey: .typeIdentifier)
@@ -81,6 +98,7 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case uri
+            case feedContext
             case _petrelDollarType
             case _petrelUnknown
 
@@ -88,6 +106,7 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
             var staticString: StaticString {
                 switch self {
                 case .uri: "uri"
+                case .feedContext: "feedContext"
                 case ._petrelDollarType: "$type"
                 // Decode-only classification: decode reads raw keys, and generated encoders never
                 // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
@@ -103,6 +122,8 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
                         if _NewCodableMacroSupport.loadU24(_base) == 0x697275 { return Self.uri }
                     case 5:
                         if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    case 11:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x746E_6F43_6465_6566) | (_NewCodableMacroSupport.loadU64(_base, offset: 3) ^ 0x7478_6574_6E6F_4364)) == 0 { return Self.feedContext }
                     default: break
                     }
                     return _petrelUnknown
@@ -112,6 +133,8 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "uri", count: 3) { return Self.uri }
                     case 5:
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 11:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "feedContext", count: 11) { return Self.feedContext }
                     default: break
                     }
                     return _petrelUnknown
@@ -126,8 +149,10 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
             from decoder: inout D,
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_uri: ATProtocolURI?
+                var _nc_feedContext: String?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
@@ -144,10 +169,14 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
                         if (_ncSeen & (1 << 0)) != 0 { return }
                         _ncSeen |= 1 << 0
                         _nc_uri = try valueDecoder.decode(ATProtocolURI.self)
+                    case .feedContext:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_feedContext = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "feedContext", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            if (_ncSeen & (1 << 1)) != 0 { return }
-                            _ncSeen |= 1 << 1
+                            if (_ncSeen & (1 << 2)) != 0 { return }
+                            _ncSeen |= 1 << 2
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
@@ -166,6 +195,7 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
                 }
                 return Self(
                     uri: _nc_uri,
+                    feedContext: _nc_feedContext,
                     extraFields: _ncExtraFields,
                     _wireTypeTag: _ncWireTypeTag
                 )
@@ -178,8 +208,10 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_uri: ATProtocolURI?
+                var _nc_feedContext: String?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
@@ -192,9 +224,16 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
                             _ncSeen |= 1 << 0
                             _nc_uri = try _d.decode(ATProtocolURI.self)
                         }
-                    case ._petrelDollarType:
-                        if !hidingTypeTag && (_ncSeen & (1 << 1)) == 0 {
+                    case .feedContext:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
                             _ncSeen |= 1 << 1
+                            _nc_feedContext = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(String.self, name: "feedContext", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case ._petrelDollarType:
+                        if !hidingTypeTag && (_ncSeen & (1 << 2)) == 0 {
+                            _ncSeen |= 1 << 2
                             _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
                         } else {
                             try _d._skipUnknownValue(&_c)
@@ -209,6 +248,7 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
                 }
                 return Self(
                     uri: _nc_uri,
+                    feedContext: _nc_feedContext,
                     extraFields: _ncExtraFields,
                     _wireTypeTag: _ncWireTypeTag
                 )
@@ -222,8 +262,12 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 try d._encodePreformatted("\"uri\":", value: self.uri)
+                if let value = self.feedContext {
+                    try d._encodePreformatted(",\"feedContext\":", value: value)
+                }
                 if !extraFields.isEmpty {
                     for (key, value) in extraFields {
+                        if hasValue(forField: key) { continue }
                         try d.encode(key: key, value: value)
                     }
                 }
@@ -240,8 +284,10 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
             from decoder: inout D,
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_uri: ATProtocolURI?
+                var _nc_feedContext: String?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
@@ -258,10 +304,14 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
                         if (_ncSeen & (1 << 0)) != 0 { return }
                         _ncSeen |= 1 << 0
                         _nc_uri = try valueDecoder.decode(ATProtocolURI.self)
+                    case .feedContext:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_feedContext = try _LexiconCBORHelpers.decodeOptionalLenient(String.self, name: "feedContext", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            if (_ncSeen & (1 << 1)) != 0 { return }
-                            _ncSeen |= 1 << 1
+                            if (_ncSeen & (1 << 2)) != 0 { return }
+                            _ncSeen |= 1 << 2
                             _ncWireTypeTag = _LexiconCBORHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
@@ -280,6 +330,7 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
                 }
                 return Self(
                     uri: _nc_uri,
+                    feedContext: _nc_feedContext,
                     extraFields: _ncExtraFields,
                     _wireTypeTag: _ncWireTypeTag
                 )
@@ -292,8 +343,10 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
             from decoder: inout CBORParserDecoder,
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_uri: ATProtocolURI?
+                var _nc_feedContext: String?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
@@ -306,9 +359,16 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
                             _ncSeen |= 1 << 0
                             _nc_uri = try _d.decode(ATProtocolURI.self)
                         }
-                    case ._petrelDollarType:
-                        if !hidingTypeTag && (_ncSeen & (1 << 1)) == 0 {
+                    case .feedContext:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
                             _ncSeen |= 1 << 1
+                            _nc_feedContext = try _LexiconCBORHelpers.decodeOptionalLenientFast(String.self, name: "feedContext", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case ._petrelDollarType:
+                        if !hidingTypeTag && (_ncSeen & (1 << 2)) == 0 {
+                            _ncSeen |= 1 << 2
                             _ncWireTypeTag = try _LexiconCBORHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
                         } else {
                             try _d._skipUnknownValue(&_c)
@@ -323,6 +383,7 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
                 }
                 return Self(
                     uri: _nc_uri,
+                    feedContext: _nc_feedContext,
                     extraFields: _ncExtraFields,
                     _wireTypeTag: _ncWireTypeTag
                 )
@@ -341,7 +402,11 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
                 if let tag = typeTag ?? wireTypeTag {
                     try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
                 }
+                if let value = self.feedContext {
+                    try d.encode(field: _NewCodableFields.feedContext, value: value)
+                }
                 for (key, value) in extraFields {
+                    if hasValue(forField: key) { continue }
                     try d.encode(key: key, value: value)
                 }
             }
@@ -360,18 +425,28 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
             let _cborTag = typeTag ?? wireTypeTag
             var _mapCount = 1
             _mapCount &+= (_cborTag != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 55)
+            _mapCount &+= (feedContext != nil ? 1 : 0)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 78)
             encoder._appendPreformattedCBOR("\u{63}uri")
             try encoder.encode(uri)
             if let _cborTag {
                 encoder._appendPreformattedCBOR("\u{65}$type")
                 try encoder.encodeString(_cborTag)
             }
+            if let value = feedContext {
+                encoder._appendPreformattedCBOR("\u{6b}feedContext")
+                try encoder.encode(value)
+            }
             encoder._endCanonicalMap()
         }
 
         public func hash(into hasher: inout Hasher) {
             hasher.combine(uri)
+            if let value = feedContext {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
             hasher.combine(extraFields)
         }
 
@@ -384,24 +459,42 @@ public struct AppBskyUnspeccedGetAtmosphereActivityRecommendations {
             if lhs.uri != rhs.uri {
                 return false
             }
+            if lhs.feedContext != rhs.feedContext {
+                return false
+            }
             return lhs.extraFields == rhs.extraFields
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 1)
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let uriValue = try uri.toCBORValue()
             map.append(key: "uri", value: uriValue)
+            if let value = feedContext {
+                let feedContextValue = try value.toCBORValue()
+                map.append(key: "feedContext", value: feedContextValue)
+            }
             if extraFields.isEmpty, wireTypeTag == nil {
                 return map
             }
-            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map))
+            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "uri"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "uri", "feedContext"]
+
+        /// Whether this value writes the wire field `name` itself. An extra field of the
+        /// same name (a malformed value kept from decoding) is written only when it is not.
+        func hasValue(forField name: String) -> Bool {
+            switch name {
+            case "uri": return true
+            case "feedContext": return feedContext != nil
+            default: return false
+            }
+        }
 
         private enum CodingKeys: String, CodingKey {
             case typeIdentifier = "$type"
             case uri
+            case feedContext
         }
     }
 

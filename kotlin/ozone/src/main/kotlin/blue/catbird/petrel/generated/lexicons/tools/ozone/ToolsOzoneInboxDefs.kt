@@ -384,7 +384,9 @@ object ToolsOzoneInboxDefsSubjectRefSubjectUnionSerializer : kotlinx.serializati
         val state: String,        @SerialName("appealedAt")
         val appealedAt: ATProtocolDate? = null,/** When the appeal's report was closed. */        @SerialName("resolvedAt")
         val resolvedAt: ATProtocolDate? = null,/** Decision on a resolved appeal. */        @SerialName("outcome")
-        val outcome: String? = null,        @SerialName("appealableUntil")
+        val outcome: String? = null,/** The action linked when the appeal was filed, when known. */        @SerialName("appealedAction")
+        val appealedAction: String? = null,/** The corrective action linked to an approved appeal, when known. */        @SerialName("resolutionAction")
+        val resolutionAction: String? = null,        @SerialName("appealableUntil")
         val appealableUntil: ATProtocolDate? = null    ) {
         companion object {
             const val TYPE_IDENTIFIER = "tools.ozone.inbox.defs#appealView"

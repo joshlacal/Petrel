@@ -685,13 +685,17 @@ pub struct AppealView {
     pub resolved_at: Option<petrel_core::Datetime>,
     /// Decision on a resolved appeal.
     pub outcome: Option<String>,
+    /// The action linked when the appeal was filed, when known.
+    pub appealed_action: Option<String>,
+    /// The corrective action linked to an approved appeal, when known.
+    pub resolution_action: Option<String>,
     pub appealable_until: Option<petrel_core::Datetime>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
 }
 
 impl AppealView {
     pub const TYPE_IDENTIFIER: &'static str = "tools.ozone.inbox.defs#appealView";
-    pub const DECLARED_FIELDS: &'static [&'static str] = &["state", "appealedAt", "resolvedAt", "outcome", "appealableUntil"];
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["state", "appealedAt", "resolvedAt", "outcome", "appealedAction", "resolutionAction", "appealableUntil"];
 
     pub fn new(state: String) -> Self {
         Self {
@@ -699,6 +703,8 @@ impl AppealView {
             appealed_at: None,
             resolved_at: None,
             outcome: None,
+            appealed_action: None,
+            resolution_action: None,
             appealable_until: None,
             extra_data: None,
         }
@@ -734,6 +740,20 @@ impl AppealView {
         petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "outcome");
     }
 
+    /// Clears `appealed_action` and removes any degraded raw `"appealedAction"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_appealed_action(&mut self) {
+        self.appealed_action = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "appealedAction");
+    }
+
+    /// Clears `resolution_action` and removes any degraded raw `"resolutionAction"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_resolution_action(&mut self) {
+        self.resolution_action = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "resolutionAction");
+    }
+
     /// Clears `appealable_until` and removes any degraded raw `"appealableUntil"`
     /// entry from `extra_data` so re-encoding will not resurrect it.
     pub fn clear_appealable_until(&mut self) {
@@ -749,6 +769,8 @@ impl AppealView {
         writer.optional("appealedAt", &self.appealed_at)?;
         writer.optional("resolvedAt", &self.resolved_at)?;
         writer.optional("outcome", &self.outcome)?;
+        writer.optional("appealedAction", &self.appealed_action)?;
+        writer.optional("resolutionAction", &self.resolution_action)?;
         writer.optional("appealableUntil", &self.appealable_until)?;
         writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
@@ -762,6 +784,8 @@ impl petrel_core::ToValue for AppealView {
         writer.optional("appealedAt", &self.appealed_at)?;
         writer.optional("resolvedAt", &self.resolved_at)?;
         writer.optional("outcome", &self.outcome)?;
+        writer.optional("appealedAction", &self.appealed_action)?;
+        writer.optional("resolutionAction", &self.resolution_action)?;
         writer.optional("appealableUntil", &self.appealable_until)?;
         writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
@@ -774,7 +798,7 @@ impl petrel_core::ToValue for AppealView {
                 serializer,
             );
         }
-        let len = 1usize + usize::from(self.appealed_at.is_some()) + usize::from(self.resolved_at.is_some()) + usize::from(self.outcome.is_some()) + usize::from(self.appealable_until.is_some());
+        let len = 1usize + usize::from(self.appealed_at.is_some()) + usize::from(self.resolved_at.is_some()) + usize::from(self.outcome.is_some()) + usize::from(self.appealed_action.is_some()) + usize::from(self.resolution_action.is_some()) + usize::from(self.appealable_until.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, None)?;
         serde::ser::SerializeMap::end(map)
@@ -795,7 +819,7 @@ impl petrel_core::ToValue for AppealView {
                 serializer,
             );
         }
-        let len = 2 + usize::from(self.appealed_at.is_some()) + usize::from(self.resolved_at.is_some()) + usize::from(self.outcome.is_some()) + usize::from(self.appealable_until.is_some());
+        let len = 2 + usize::from(self.appealed_at.is_some()) + usize::from(self.resolved_at.is_some()) + usize::from(self.outcome.is_some()) + usize::from(self.appealed_action.is_some()) + usize::from(self.resolution_action.is_some()) + usize::from(self.appealable_until.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, Some(type_id))?;
         serde::ser::SerializeMap::end(map)
@@ -812,8 +836,10 @@ impl AppealView {
             map.serialize_entry("$type", tag)?;
         }
         petrel_core::serde_bridge::ser_optional(map, "appealableUntil", &self.appealable_until)?;
+        petrel_core::serde_bridge::ser_optional(map, "appealedAction", &self.appealed_action)?;
         petrel_core::serde_bridge::ser_optional(map, "appealedAt", &self.appealed_at)?;
         petrel_core::serde_bridge::ser_optional(map, "outcome", &self.outcome)?;
+        petrel_core::serde_bridge::ser_optional(map, "resolutionAction", &self.resolution_action)?;
         petrel_core::serde_bridge::ser_optional(map, "resolvedAt", &self.resolved_at)?;
         petrel_core::serde_bridge::ser_field(map, "state", &self.state)?;
         Ok(())
@@ -827,6 +853,8 @@ impl AppealView {
             appealed_at: reader.optional("appealedAt")?,
             resolved_at: reader.optional("resolvedAt")?,
             outcome: reader.optional("outcome")?,
+            appealed_action: reader.optional("appealedAction")?,
+            resolution_action: reader.optional("resolutionAction")?,
             appealable_until: reader.optional("appealableUntil")?,
             extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
@@ -848,6 +876,8 @@ impl petrel_core::serde_bridge::StreamLenientMap for AppealView {
         let mut f_2 = None;
         let mut f_3 = None;
         let mut f_4 = None;
+        let mut f_5 = None;
+        let mut f_6 = None;
         while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
             state.note_key();
             match &*key {
@@ -880,12 +910,26 @@ impl petrel_core::serde_bridge::StreamLenientMap for AppealView {
                     seen_mask |= 1_u64 << 3;
                     f_3 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "outcome", 3, &mut state)?;
                 }
-                "appealableUntil" => {
+                "appealedAction" => {
                     if (seen_mask & (1_u64 << 4)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 4;
-                    f_4 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "appealableUntil", 4, &mut state)?;
+                    f_4 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "appealedAction", 4, &mut state)?;
+                }
+                "resolutionAction" => {
+                    if (seen_mask & (1_u64 << 5)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 5;
+                    f_5 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "resolutionAction", 5, &mut state)?;
+                }
+                "appealableUntil" => {
+                    if (seen_mask & (1_u64 << 6)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 6;
+                    f_6 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "appealableUntil", 6, &mut state)?;
                 }
                 _ => state.read_unknown(&mut access, key)?,
             }
@@ -902,7 +946,9 @@ impl petrel_core::serde_bridge::StreamLenientMap for AppealView {
             petrel_core::serde_bridge::recover_field(&mut map, "appealedAt", f_1.as_ref());
             petrel_core::serde_bridge::recover_field(&mut map, "resolvedAt", f_2.as_ref());
             petrel_core::serde_bridge::recover_field(&mut map, "outcome", f_3.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "appealableUntil", f_4.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "appealedAction", f_4.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "resolutionAction", f_5.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "appealableUntil", f_6.as_ref());
             return Ok(Err(petrel_core::Value::Object(map)));
         }
         Ok(Ok(Self {
@@ -910,7 +956,9 @@ impl petrel_core::serde_bridge::StreamLenientMap for AppealView {
             appealed_at: f_1,
             resolved_at: f_2,
             outcome: f_3,
-            appealable_until: f_4,
+            appealed_action: f_4,
+            resolution_action: f_5,
+            appealable_until: f_6,
             extra_data: state.finish_extra(),
         }))
     }

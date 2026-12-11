@@ -16,7 +16,11 @@ public struct ToolsOzoneInboxDefs {
         public let src: DID
         public let subject: SubjectViewSubjectUnion
         public let enforcement: EnforcementView
-        public let appeal: AppealView?
+        let _appeal: IndirectBox<AppealView>?
+        public var appeal: AppealView? {
+            _appeal?.value
+        }
+
         public let availableActions: [String]?
         let _latestAction: IndirectBox<ActionView>?
         public var latestAction: ActionView? {
@@ -48,7 +52,7 @@ public struct ToolsOzoneInboxDefs {
             self.src = src
             self.subject = subject
             self.enforcement = enforcement
-            self.appeal = appeal
+            _appeal = appeal.map { IndirectBox($0) }
             self.availableActions = availableActions
             _latestAction = latestAction.map { IndirectBox($0) }
             self.actionCount = actionCount
@@ -63,7 +67,7 @@ public struct ToolsOzoneInboxDefs {
             src: DID,
             subject: SubjectViewSubjectUnion,
             enforcement: EnforcementView,
-            appeal: AppealView?,
+            appeal: IndirectBox<AppealView>?,
             availableActions: [String]?,
             latestAction: IndirectBox<ActionView>?,
             actionCount: Int?,
@@ -76,7 +80,7 @@ public struct ToolsOzoneInboxDefs {
             self.src = src
             self.subject = subject
             self.enforcement = enforcement
-            self.appeal = appeal
+            _appeal = appeal
             self.availableActions = availableActions
             _latestAction = latestAction
             self.actionCount = actionCount
@@ -114,11 +118,11 @@ public struct ToolsOzoneInboxDefs {
             subject = try container.decode(SubjectViewSubjectUnion.self, forKey: "subject")
             enforcement = try container.decode(EnforcementView.self, forKey: "enforcement")
             do {
-                appeal = try container.decodeIfPresent(AppealView.self, forKey: "appeal", rejectingNull: strict)
+                _appeal = try (container.decodeIfPresent(AppealView.self, forKey: "appeal", rejectingNull: strict)).map { IndirectBox($0) }
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("appeal", error)
-                appeal = nil
+                _appeal = nil
                 malformedFields.insert("appeal")
             }
             do {
@@ -161,7 +165,7 @@ public struct ToolsOzoneInboxDefs {
             try container.encode(src, forKey: .src)
             try container.encode(subject, forKey: .subject)
             try container.encode(enforcement, forKey: .enforcement)
-            if let value = appeal {
+            if let value = _appeal?.value {
                 try container.encode(value, forKey: .appeal)
             }
             if let value = availableActions {
@@ -298,7 +302,7 @@ public struct ToolsOzoneInboxDefs {
                 var _nc_src: DID?
                 var _nc_subject: SubjectViewSubjectUnion?
                 var _nc_enforcement: EnforcementView?
-                var _nc_appeal: AppealView?
+                var _nc_appeal: IndirectBox<AppealView>?
                 var _nc_availableActions: [String]?
                 var _nc_latestAction: IndirectBox<ActionView>?
                 var _nc_actionCount: Int?
@@ -332,7 +336,7 @@ public struct ToolsOzoneInboxDefs {
                     case .appeal:
                         if (_ncSeen & (1 << 3)) != 0 { return }
                         _ncSeen |= 1 << 3
-                        _nc_appeal = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppealView.self, name: "appeal", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        _nc_appeal = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppealView.self, name: "appeal", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                     case .availableActions:
                         if (_ncSeen & (1 << 4)) != 0 { return }
                         _ncSeen |= 1 << 4
@@ -419,7 +423,7 @@ public struct ToolsOzoneInboxDefs {
                 try d._encodePreformatted("\"src\":", value: self.src)
                 try d.encode(field: _NewCodableFields.subject, value: self.subject)
                 try d.encode(field: _NewCodableFields.enforcement, value: self.enforcement)
-                if let value = self.appeal {
+                if let value = self._appeal?.value {
                     try d.encode(field: _NewCodableFields.appeal, value: value)
                 }
                 if let value = self.availableActions {
@@ -458,7 +462,7 @@ public struct ToolsOzoneInboxDefs {
                 var _nc_src: DID?
                 var _nc_subject: SubjectViewSubjectUnion?
                 var _nc_enforcement: EnforcementView?
-                var _nc_appeal: AppealView?
+                var _nc_appeal: IndirectBox<AppealView>?
                 var _nc_availableActions: [String]?
                 var _nc_latestAction: IndirectBox<ActionView>?
                 var _nc_actionCount: Int?
@@ -492,7 +496,7 @@ public struct ToolsOzoneInboxDefs {
                     case .appeal:
                         if (_ncSeen & (1 << 3)) != 0 { return }
                         _ncSeen |= 1 << 3
-                        _nc_appeal = try _LexiconCBORHelpers.decodeOptionalLenient(AppealView.self, name: "appeal", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        _nc_appeal = try _LexiconCBORHelpers.decodeOptionalLenient(AppealView.self, name: "appeal", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                     case .availableActions:
                         if (_ncSeen & (1 << 4)) != 0 { return }
                         _ncSeen |= 1 << 4
@@ -580,7 +584,7 @@ public struct ToolsOzoneInboxDefs {
                 var _nc_src: DID?
                 var _nc_subject: SubjectViewSubjectUnion?
                 var _nc_enforcement: EnforcementView?
-                var _nc_appeal: AppealView?
+                var _nc_appeal: IndirectBox<AppealView>?
                 var _nc_availableActions: [String]?
                 var _nc_latestAction: IndirectBox<ActionView>?
                 var _nc_actionCount: Int?
@@ -618,7 +622,7 @@ public struct ToolsOzoneInboxDefs {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 3
-                            _nc_appeal = try _LexiconCBORHelpers.decodeOptionalLenientFast(AppealView.self, name: "appeal", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_appeal = try _LexiconCBORHelpers.decodeOptionalLenientFast(AppealView.self, name: "appeal", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                         }
                     case .availableActions:
                         if (_ncSeen & (1 << 4)) != 0 {
@@ -721,7 +725,7 @@ public struct ToolsOzoneInboxDefs {
                 if let tag = typeTag ?? wireTypeTag {
                     try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
                 }
-                if let value = self.appeal {
+                if let value = self._appeal?.value {
                     try d.encode(field: _NewCodableFields.appeal, value: value)
                 }
                 try d.encode(field: _NewCodableFields.isRead, value: self.isRead)
@@ -758,7 +762,7 @@ public struct ToolsOzoneInboxDefs {
             let _cborTag = typeTag ?? wireTypeTag
             var _mapCount = 6
             _mapCount &+= (_cborTag != nil ? 1 : 0)
-            _mapCount &+= (appeal != nil ? 1 : 0)
+            _mapCount &+= (_appeal?.value != nil ? 1 : 0)
             _mapCount &+= (availableActions != nil ? 1 : 0)
             _mapCount &+= (_latestAction?.value != nil ? 1 : 0)
             _mapCount &+= (actionCount != nil ? 1 : 0)
@@ -769,7 +773,7 @@ public struct ToolsOzoneInboxDefs {
                 encoder._appendPreformattedCBOR("\u{65}$type")
                 try encoder.encodeString(_cborTag)
             }
-            if let value = appeal {
+            if let value = _appeal?.value {
                 encoder._appendPreformattedCBOR("\u{66}appeal")
                 try encoder.encode(value)
             }
@@ -802,7 +806,7 @@ public struct ToolsOzoneInboxDefs {
             hasher.combine(src)
             hasher.combine(subject)
             hasher.combine(enforcement)
-            if let value = appeal {
+            if let value = _appeal?.value {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -843,7 +847,7 @@ public struct ToolsOzoneInboxDefs {
             if lhs.enforcement != rhs.enforcement {
                 return false
             }
-            if lhs.appeal != rhs.appeal {
+            if lhs._appeal?.value != rhs._appeal?.value {
                 return false
             }
             if lhs.availableActions != rhs.availableActions {
@@ -875,7 +879,7 @@ public struct ToolsOzoneInboxDefs {
             map.append(key: "subject", value: subjectValue)
             let enforcementValue = try enforcement.toCBORValue()
             map.append(key: "enforcement", value: enforcementValue)
-            if let value = appeal {
+            if let value = _appeal?.value {
                 let appealValue = try value.toCBORValue()
                 map.append(key: "appeal", value: appealValue)
             }
@@ -912,7 +916,7 @@ public struct ToolsOzoneInboxDefs {
             case "src": return true
             case "subject": return true
             case "enforcement": return true
-            case "appeal": return appeal != nil
+            case "appeal": return _appeal?.value != nil
             case "availableActions": return availableActions != nil
             case "latestAction": return _latestAction?.value != nil
             case "actionCount": return actionCount != nil
@@ -1523,6 +1527,10 @@ public struct ToolsOzoneInboxDefs {
         public let resolvedAt: ATProtocolDate?
         /// Decision on a resolved appeal.
         public let outcome: String?
+        /// The action linked when the appeal was filed, when known.
+        public let appealedAction: String?
+        /// The corrective action linked to an approved appeal, when known.
+        public let resolutionAction: String?
         public let appealableUntil: ATProtocolDate?
         /// Wire fields this Lexicon revision does not declare. They are kept on decode and
         /// written back on encode, so re-serializing data never drops them.
@@ -1534,6 +1542,8 @@ public struct ToolsOzoneInboxDefs {
             appealedAt: ATProtocolDate? = nil,
             resolvedAt: ATProtocolDate? = nil,
             outcome: String? = nil,
+            appealedAction: String? = nil,
+            resolutionAction: String? = nil,
             appealableUntil: ATProtocolDate? = nil,
             extraFields: [String: ATProtoData] = [:]
         ) {
@@ -1541,6 +1551,8 @@ public struct ToolsOzoneInboxDefs {
             self.appealedAt = appealedAt
             self.resolvedAt = resolvedAt
             self.outcome = outcome
+            self.appealedAction = appealedAction
+            self.resolutionAction = resolutionAction
             self.appealableUntil = appealableUntil
             self.extraFields = extraFields
             wireTypeTag = nil
@@ -1551,6 +1563,8 @@ public struct ToolsOzoneInboxDefs {
             appealedAt: ATProtocolDate?,
             resolvedAt: ATProtocolDate?,
             outcome: String?,
+            appealedAction: String?,
+            resolutionAction: String?,
             appealableUntil: ATProtocolDate?,
             extraFields: [String: ATProtoData],
             _wireTypeTag: String?
@@ -1559,6 +1573,8 @@ public struct ToolsOzoneInboxDefs {
             self.appealedAt = appealedAt
             self.resolvedAt = resolvedAt
             self.outcome = outcome
+            self.appealedAction = appealedAction
+            self.resolutionAction = resolutionAction
             self.appealableUntil = appealableUntil
             self.extraFields = extraFields
             wireTypeTag = _wireTypeTag
@@ -1613,6 +1629,22 @@ public struct ToolsOzoneInboxDefs {
                 malformedFields.insert("outcome")
             }
             do {
+                appealedAction = try container.decodeIfPresent(String.self, forKey: "appealedAction", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("appealedAction", error)
+                appealedAction = nil
+                malformedFields.insert("appealedAction")
+            }
+            do {
+                resolutionAction = try container.decodeIfPresent(String.self, forKey: "resolutionAction", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("resolutionAction", error)
+                resolutionAction = nil
+                malformedFields.insert("resolutionAction")
+            }
+            do {
                 appealableUntil = try container.decodeIfPresent(ATProtocolDate.self, forKey: "appealableUntil", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
@@ -1640,6 +1672,12 @@ public struct ToolsOzoneInboxDefs {
             if let value = outcome {
                 try container.encode(value, forKey: .outcome)
             }
+            if let value = appealedAction {
+                try container.encode(value, forKey: .appealedAction)
+            }
+            if let value = resolutionAction {
+                try container.encode(value, forKey: .resolutionAction)
+            }
             if let value = appealableUntil {
                 try container.encode(value, forKey: .appealableUntil)
             }
@@ -1657,6 +1695,8 @@ public struct ToolsOzoneInboxDefs {
             case appealedAt
             case resolvedAt
             case outcome
+            case appealedAction
+            case resolutionAction
             case appealableUntil
             case _petrelDollarType
             case _petrelUnknown
@@ -1668,6 +1708,8 @@ public struct ToolsOzoneInboxDefs {
                 case .appealedAt: "appealedAt"
                 case .resolvedAt: "resolvedAt"
                 case .outcome: "outcome"
+                case .appealedAction: "appealedAction"
+                case .resolutionAction: "resolutionAction"
                 case .appealableUntil: "appealableUntil"
                 case ._petrelDollarType: "$type"
                 // Decode-only classification: decode reads raw keys, and generated encoders never
@@ -1696,8 +1738,12 @@ public struct ToolsOzoneInboxDefs {
                             if _NewCodableMacroSupport.loadU64(_base, offset: 2) == 0x7441_6465_766C_6F73 { return Self.resolvedAt }
                         default: break
                         }
+                    case 14:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6465_6C61_6570_7061) | (_NewCodableMacroSupport.loadU64(_base, offset: 6) ^ 0x6E6F_6974_6341_6465)) == 0 { return Self.appealedAction }
                     case 15:
                         if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6261_6C61_6570_7061) | (_NewCodableMacroSupport.loadU64(_base, offset: 7) ^ 0x6C69_746E_5565_6C62)) == 0 { return Self.appealableUntil }
+                    case 16:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x6974_756C_6F73_6572) | (_NewCodableMacroSupport.loadU64(_base, offset: 8) ^ 0x6E6F_6974_6341_6E6F)) == 0 { return Self.resolutionAction }
                     default: break
                     }
                     return _petrelUnknown
@@ -1711,8 +1757,12 @@ public struct ToolsOzoneInboxDefs {
                     case 10:
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "appealedAt", count: 10) { return Self.appealedAt }
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "resolvedAt", count: 10) { return Self.resolvedAt }
+                    case 14:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "appealedAction", count: 14) { return Self.appealedAction }
                     case 15:
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "appealableUntil", count: 15) { return Self.appealableUntil }
+                    case 16:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "resolutionAction", count: 16) { return Self.resolutionAction }
                     default: break
                     }
                     return _petrelUnknown
@@ -1733,6 +1783,8 @@ public struct ToolsOzoneInboxDefs {
                 var _nc_appealedAt: ATProtocolDate?
                 var _nc_resolvedAt: ATProtocolDate?
                 var _nc_outcome: String?
+                var _nc_appealedAction: String?
+                var _nc_resolutionAction: String?
                 var _nc_appealableUntil: ATProtocolDate?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
@@ -1762,14 +1814,22 @@ public struct ToolsOzoneInboxDefs {
                         if (_ncSeen & (1 << 3)) != 0 { return }
                         _ncSeen |= 1 << 3
                         _nc_outcome = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "outcome", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .appealableUntil:
+                    case .appealedAction:
                         if (_ncSeen & (1 << 4)) != 0 { return }
                         _ncSeen |= 1 << 4
+                        _nc_appealedAction = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "appealedAction", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .resolutionAction:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_resolutionAction = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "resolutionAction", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .appealableUntil:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
                         _nc_appealableUntil = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "appealableUntil", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            if (_ncSeen & (1 << 5)) != 0 { return }
-                            _ncSeen |= 1 << 5
+                            if (_ncSeen & (1 << 7)) != 0 { return }
+                            _ncSeen |= 1 << 7
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
@@ -1791,6 +1851,8 @@ public struct ToolsOzoneInboxDefs {
                     appealedAt: _nc_appealedAt,
                     resolvedAt: _nc_resolvedAt,
                     outcome: _nc_outcome,
+                    appealedAction: _nc_appealedAction,
+                    resolutionAction: _nc_resolutionAction,
                     appealableUntil: _nc_appealableUntil,
                     extraFields: _ncExtraFields,
                     _wireTypeTag: _ncWireTypeTag
@@ -1804,7 +1866,7 @@ public struct ToolsOzoneInboxDefs {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(171)
+                d._reserveCompactCapacity(233)
                 try d._encodePreformatted("\"state\":", value: self.state)
                 if let value = self.appealedAt {
                     try d.encode(field: _NewCodableFields.appealedAt, value: value)
@@ -1814,6 +1876,12 @@ public struct ToolsOzoneInboxDefs {
                 }
                 if let value = self.outcome {
                     try d._encodePreformatted(",\"outcome\":", value: value)
+                }
+                if let value = self.appealedAction {
+                    try d._encodePreformatted(",\"appealedAction\":", value: value)
+                }
+                if let value = self.resolutionAction {
+                    try d._encodePreformatted(",\"resolutionAction\":", value: value)
                 }
                 if let value = self.appealableUntil {
                     try d.encode(field: _NewCodableFields.appealableUntil, value: value)
@@ -1843,6 +1911,8 @@ public struct ToolsOzoneInboxDefs {
                 var _nc_appealedAt: ATProtocolDate?
                 var _nc_resolvedAt: ATProtocolDate?
                 var _nc_outcome: String?
+                var _nc_appealedAction: String?
+                var _nc_resolutionAction: String?
                 var _nc_appealableUntil: ATProtocolDate?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
@@ -1872,14 +1942,22 @@ public struct ToolsOzoneInboxDefs {
                         if (_ncSeen & (1 << 3)) != 0 { return }
                         _ncSeen |= 1 << 3
                         _nc_outcome = try _LexiconCBORHelpers.decodeOptionalLenient(String.self, name: "outcome", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .appealableUntil:
+                    case .appealedAction:
                         if (_ncSeen & (1 << 4)) != 0 { return }
                         _ncSeen |= 1 << 4
+                        _nc_appealedAction = try _LexiconCBORHelpers.decodeOptionalLenient(String.self, name: "appealedAction", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .resolutionAction:
+                        if (_ncSeen & (1 << 5)) != 0 { return }
+                        _ncSeen |= 1 << 5
+                        _nc_resolutionAction = try _LexiconCBORHelpers.decodeOptionalLenient(String.self, name: "resolutionAction", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .appealableUntil:
+                        if (_ncSeen & (1 << 6)) != 0 { return }
+                        _ncSeen |= 1 << 6
                         _nc_appealableUntil = try _LexiconCBORHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "appealableUntil", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            if (_ncSeen & (1 << 5)) != 0 { return }
-                            _ncSeen |= 1 << 5
+                            if (_ncSeen & (1 << 7)) != 0 { return }
+                            _ncSeen |= 1 << 7
                             _ncWireTypeTag = _LexiconCBORHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
@@ -1901,6 +1979,8 @@ public struct ToolsOzoneInboxDefs {
                     appealedAt: _nc_appealedAt,
                     resolvedAt: _nc_resolvedAt,
                     outcome: _nc_outcome,
+                    appealedAction: _nc_appealedAction,
+                    resolutionAction: _nc_resolutionAction,
                     appealableUntil: _nc_appealableUntil,
                     extraFields: _ncExtraFields,
                     _wireTypeTag: _ncWireTypeTag
@@ -1920,6 +2000,8 @@ public struct ToolsOzoneInboxDefs {
                 var _nc_appealedAt: ATProtocolDate?
                 var _nc_resolvedAt: ATProtocolDate?
                 var _nc_outcome: String?
+                var _nc_appealedAction: String?
+                var _nc_resolutionAction: String?
                 var _nc_appealableUntil: ATProtocolDate?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
@@ -1954,16 +2036,30 @@ public struct ToolsOzoneInboxDefs {
                             _ncSeen |= 1 << 3
                             _nc_outcome = try _LexiconCBORHelpers.decodeOptionalLenientFast(String.self, name: "outcome", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .appealableUntil:
+                    case .appealedAction:
                         if (_ncSeen & (1 << 4)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 4
+                            _nc_appealedAction = try _LexiconCBORHelpers.decodeOptionalLenientFast(String.self, name: "appealedAction", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case .resolutionAction:
+                        if (_ncSeen & (1 << 5)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 5
+                            _nc_resolutionAction = try _LexiconCBORHelpers.decodeOptionalLenientFast(String.self, name: "resolutionAction", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case .appealableUntil:
+                        if (_ncSeen & (1 << 6)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 6
                             _nc_appealableUntil = try _LexiconCBORHelpers.decodeOptionalLenientFast(ATProtocolDate.self, name: "appealableUntil", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
                     case ._petrelDollarType:
-                        if !hidingTypeTag && (_ncSeen & (1 << 5)) == 0 {
-                            _ncSeen |= 1 << 5
+                        if !hidingTypeTag && (_ncSeen & (1 << 7)) == 0 {
+                            _ncSeen |= 1 << 7
                             _ncWireTypeTag = try _LexiconCBORHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
                         } else {
                             try _d._skipUnknownValue(&_c)
@@ -1981,6 +2077,8 @@ public struct ToolsOzoneInboxDefs {
                     appealedAt: _nc_appealedAt,
                     resolvedAt: _nc_resolvedAt,
                     outcome: _nc_outcome,
+                    appealedAction: _nc_appealedAction,
+                    resolutionAction: _nc_resolutionAction,
                     appealableUntil: _nc_appealableUntil,
                     extraFields: _ncExtraFields,
                     _wireTypeTag: _ncWireTypeTag
@@ -2009,8 +2107,14 @@ public struct ToolsOzoneInboxDefs {
                 if let value = self.resolvedAt {
                     try d.encode(field: _NewCodableFields.resolvedAt, value: value)
                 }
+                if let value = self.appealedAction {
+                    try d.encode(field: _NewCodableFields.appealedAction, value: value)
+                }
                 if let value = self.appealableUntil {
                     try d.encode(field: _NewCodableFields.appealableUntil, value: value)
+                }
+                if let value = self.resolutionAction {
+                    try d.encode(field: _NewCodableFields.resolutionAction, value: value)
                 }
                 for (key, value) in extraFields {
                     if hasValue(forField: key) { continue }
@@ -2035,8 +2139,10 @@ public struct ToolsOzoneInboxDefs {
             _mapCount &+= (appealedAt != nil ? 1 : 0)
             _mapCount &+= (resolvedAt != nil ? 1 : 0)
             _mapCount &+= (outcome != nil ? 1 : 0)
+            _mapCount &+= (appealedAction != nil ? 1 : 0)
+            _mapCount &+= (resolutionAction != nil ? 1 : 0)
             _mapCount &+= (appealableUntil != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 147)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 201)
             if let _cborTag {
                 encoder._appendPreformattedCBOR("\u{65}$type")
                 try encoder.encodeString(_cborTag)
@@ -2055,8 +2161,16 @@ public struct ToolsOzoneInboxDefs {
                 encoder._appendPreformattedCBOR("\u{6a}resolvedAt")
                 try encoder.encode(value)
             }
+            if let value = appealedAction {
+                encoder._appendPreformattedCBOR("\u{6e}appealedAction")
+                try encoder.encode(value)
+            }
             if let value = appealableUntil {
                 encoder._appendPreformattedCBOR("\u{6f}appealableUntil")
+                try encoder.encode(value)
+            }
+            if let value = resolutionAction {
+                encoder._appendPreformattedCBOR("\u{70}resolutionAction")
                 try encoder.encode(value)
             }
             encoder._endCanonicalMap()
@@ -2075,6 +2189,16 @@ public struct ToolsOzoneInboxDefs {
                 hasher.combine(nil as Int?)
             }
             if let value = outcome {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            if let value = appealedAction {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            if let value = resolutionAction {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -2105,6 +2229,12 @@ public struct ToolsOzoneInboxDefs {
             if lhs.outcome != rhs.outcome {
                 return false
             }
+            if lhs.appealedAction != rhs.appealedAction {
+                return false
+            }
+            if lhs.resolutionAction != rhs.resolutionAction {
+                return false
+            }
             if lhs.appealableUntil != rhs.appealableUntil {
                 return false
             }
@@ -2112,7 +2242,7 @@ public struct ToolsOzoneInboxDefs {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 5)
+            var map = OrderedCBORMap(minimumCapacity: 7)
             let stateValue = try state.toCBORValue()
             map.append(key: "state", value: stateValue)
             if let value = appealedAt {
@@ -2127,6 +2257,14 @@ public struct ToolsOzoneInboxDefs {
                 let outcomeValue = try value.toCBORValue()
                 map.append(key: "outcome", value: outcomeValue)
             }
+            if let value = appealedAction {
+                let appealedActionValue = try value.toCBORValue()
+                map.append(key: "appealedAction", value: appealedActionValue)
+            }
+            if let value = resolutionAction {
+                let resolutionActionValue = try value.toCBORValue()
+                map.append(key: "resolutionAction", value: resolutionActionValue)
+            }
             if let value = appealableUntil {
                 let appealableUntilValue = try value.toCBORValue()
                 map.append(key: "appealableUntil", value: appealableUntilValue)
@@ -2137,7 +2275,7 @@ public struct ToolsOzoneInboxDefs {
             return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "state", "appealedAt", "resolvedAt", "outcome", "appealableUntil"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "state", "appealedAt", "resolvedAt", "outcome", "appealedAction", "resolutionAction", "appealableUntil"]
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
@@ -2147,6 +2285,8 @@ public struct ToolsOzoneInboxDefs {
             case "appealedAt": return appealedAt != nil
             case "resolvedAt": return resolvedAt != nil
             case "outcome": return outcome != nil
+            case "appealedAction": return appealedAction != nil
+            case "resolutionAction": return resolutionAction != nil
             case "appealableUntil": return appealableUntil != nil
             default: return false
             }
@@ -2158,6 +2298,8 @@ public struct ToolsOzoneInboxDefs {
             case appealedAt
             case resolvedAt
             case outcome
+            case appealedAction
+            case resolutionAction
             case appealableUntil
         }
     }
@@ -3466,7 +3608,11 @@ public struct ToolsOzoneInboxDefs {
         /// Best-effort current profile information for an account subject.
         public let account: AccountPreview?
         public let enforcement: EnforcementView
-        public let appeal: AppealView?
+        let _appeal: IndirectBox<AppealView>?
+        public var appeal: AppealView? {
+            _appeal?.value
+        }
+
         public let availableActions: [String]?
         /// A page of action history, most recent first. Reversal timestamps include changes outside this page.
         public let actions: [ActionView]
@@ -3503,7 +3649,7 @@ public struct ToolsOzoneInboxDefs {
             self.record = record
             self.account = account
             self.enforcement = enforcement
-            self.appeal = appeal
+            _appeal = appeal.map { IndirectBox($0) }
             self.availableActions = availableActions
             self.actions = actions
             self.cursor = cursor
@@ -3521,7 +3667,7 @@ public struct ToolsOzoneInboxDefs {
             record: ATProtocolUnknown?,
             account: AccountPreview?,
             enforcement: EnforcementView,
-            appeal: AppealView?,
+            appeal: IndirectBox<AppealView>?,
             availableActions: [String]?,
             actions: [ActionView],
             cursor: String?,
@@ -3537,7 +3683,7 @@ public struct ToolsOzoneInboxDefs {
             self.record = record
             self.account = account
             self.enforcement = enforcement
-            self.appeal = appeal
+            _appeal = appeal
             self.availableActions = availableActions
             self.actions = actions
             self.cursor = cursor
@@ -3592,11 +3738,11 @@ public struct ToolsOzoneInboxDefs {
             }
             enforcement = try container.decode(EnforcementView.self, forKey: "enforcement")
             do {
-                appeal = try container.decodeIfPresent(AppealView.self, forKey: "appeal", rejectingNull: strict)
+                _appeal = try (container.decodeIfPresent(AppealView.self, forKey: "appeal", rejectingNull: strict)).map { IndirectBox($0) }
             } catch {
                 guard !strict else { throw error }
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("appeal", error)
-                appeal = nil
+                _appeal = nil
                 malformedFields.insert("appeal")
             }
             do {
@@ -3646,7 +3792,7 @@ public struct ToolsOzoneInboxDefs {
                 try container.encode(value, forKey: .account)
             }
             try container.encode(enforcement, forKey: .enforcement)
-            if let value = appeal {
+            if let value = _appeal?.value {
                 try container.encode(value, forKey: .appeal)
             }
             if let value = availableActions {
@@ -3794,7 +3940,7 @@ public struct ToolsOzoneInboxDefs {
                 var _nc_record: ATProtocolUnknown?
                 var _nc_account: AccountPreview?
                 var _nc_enforcement: EnforcementView?
-                var _nc_appeal: AppealView?
+                var _nc_appeal: IndirectBox<AppealView>?
                 var _nc_availableActions: [String]?
                 var _nc_actions: [ActionView]?
                 var _nc_cursor: String?
@@ -3840,7 +3986,7 @@ public struct ToolsOzoneInboxDefs {
                     case .appeal:
                         if (_ncSeen & (1 << 6)) != 0 { return }
                         _ncSeen |= 1 << 6
-                        _nc_appeal = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppealView.self, name: "appeal", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        _nc_appeal = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppealView.self, name: "appeal", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                     case .availableActions:
                         if (_ncSeen & (1 << 7)) != 0 { return }
                         _ncSeen |= 1 << 7
@@ -3940,7 +4086,7 @@ public struct ToolsOzoneInboxDefs {
                     try d.encode(field: _NewCodableFields.account, value: value)
                 }
                 try d.encode(field: _NewCodableFields.enforcement, value: self.enforcement)
-                if let value = self.appeal {
+                if let value = self._appeal?.value {
                     try d.encode(field: _NewCodableFields.appeal, value: value)
                 }
                 if let value = self.availableActions {
@@ -3982,7 +4128,7 @@ public struct ToolsOzoneInboxDefs {
                 var _nc_record: ATProtocolUnknown?
                 var _nc_account: AccountPreview?
                 var _nc_enforcement: EnforcementView?
-                var _nc_appeal: AppealView?
+                var _nc_appeal: IndirectBox<AppealView>?
                 var _nc_availableActions: [String]?
                 var _nc_actions: [ActionView]?
                 var _nc_cursor: String?
@@ -4028,7 +4174,7 @@ public struct ToolsOzoneInboxDefs {
                     case .appeal:
                         if (_ncSeen & (1 << 6)) != 0 { return }
                         _ncSeen |= 1 << 6
-                        _nc_appeal = try _LexiconCBORHelpers.decodeOptionalLenient(AppealView.self, name: "appeal", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        _nc_appeal = try _LexiconCBORHelpers.decodeOptionalLenient(AppealView.self, name: "appeal", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                     case .availableActions:
                         if (_ncSeen & (1 << 7)) != 0 { return }
                         _ncSeen |= 1 << 7
@@ -4125,7 +4271,7 @@ public struct ToolsOzoneInboxDefs {
                 var _nc_record: ATProtocolUnknown?
                 var _nc_account: AccountPreview?
                 var _nc_enforcement: EnforcementView?
-                var _nc_appeal: AppealView?
+                var _nc_appeal: IndirectBox<AppealView>?
                 var _nc_availableActions: [String]?
                 var _nc_actions: [ActionView]?
                 var _nc_cursor: String?
@@ -4184,7 +4330,7 @@ public struct ToolsOzoneInboxDefs {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 6
-                            _nc_appeal = try _LexiconCBORHelpers.decodeOptionalLenientFast(AppealView.self, name: "appeal", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_appeal = try _LexiconCBORHelpers.decodeOptionalLenientFast(AppealView.self, name: "appeal", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                         }
                     case .availableActions:
                         if (_ncSeen & (1 << 7)) != 0 {
@@ -4293,7 +4439,7 @@ public struct ToolsOzoneInboxDefs {
                 if let tag = typeTag ?? wireTypeTag {
                     try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
                 }
-                if let value = self.appeal {
+                if let value = self._appeal?.value {
                     try d.encode(field: _NewCodableFields.appeal, value: value)
                 }
                 if let value = self.cursor {
@@ -4339,7 +4485,7 @@ public struct ToolsOzoneInboxDefs {
             _mapCount &+= (_cborTag != nil ? 1 : 0)
             _mapCount &+= (record != nil ? 1 : 0)
             _mapCount &+= (account != nil ? 1 : 0)
-            _mapCount &+= (appeal != nil ? 1 : 0)
+            _mapCount &+= (_appeal?.value != nil ? 1 : 0)
             _mapCount &+= (availableActions != nil ? 1 : 0)
             _mapCount &+= (cursor != nil ? 1 : 0)
             _mapCount &+= (reports != nil ? 1 : 0)
@@ -4350,7 +4496,7 @@ public struct ToolsOzoneInboxDefs {
                 encoder._appendPreformattedCBOR("\u{65}$type")
                 try encoder.encodeString(_cborTag)
             }
-            if let value = appeal {
+            if let value = _appeal?.value {
                 encoder._appendPreformattedCBOR("\u{66}appeal")
                 try encoder.encode(value)
             }
@@ -4404,7 +4550,7 @@ public struct ToolsOzoneInboxDefs {
                 hasher.combine(nil as Int?)
             }
             hasher.combine(enforcement)
-            if let value = appeal {
+            if let value = _appeal?.value {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -4454,7 +4600,7 @@ public struct ToolsOzoneInboxDefs {
             if lhs.enforcement != rhs.enforcement {
                 return false
             }
-            if lhs.appeal != rhs.appeal {
+            if lhs._appeal?.value != rhs._appeal?.value {
                 return false
             }
             if lhs.availableActions != rhs.availableActions {
@@ -4496,7 +4642,7 @@ public struct ToolsOzoneInboxDefs {
             }
             let enforcementValue = try enforcement.toCBORValue()
             map.append(key: "enforcement", value: enforcementValue)
-            if let value = appeal {
+            if let value = _appeal?.value {
                 let appealValue = try value.toCBORValue()
                 map.append(key: "appeal", value: appealValue)
             }
@@ -4536,7 +4682,7 @@ public struct ToolsOzoneInboxDefs {
             case "record": return record != nil
             case "account": return account != nil
             case "enforcement": return true
-            case "appeal": return appeal != nil
+            case "appeal": return _appeal?.value != nil
             case "availableActions": return availableActions != nil
             case "actions": return true
             case "cursor": return cursor != nil

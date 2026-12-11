@@ -99,7 +99,8 @@ object ToolsOzoneInboxClaimPushNotificationsItemTargetUnionSerializer : kotlinx.
         val recipientDid: DID,        @SerialName("reason")
         val reason: String,        @SerialName("category")
         val category: String,        @SerialName("target")
-        val target: ToolsOzoneInboxClaimPushNotificationsItemTargetUnion,        @SerialName("createdAt")
+        val target: ToolsOzoneInboxClaimPushNotificationsItemTargetUnion,/** Original duration of an account suspension, when available. */        @SerialName("suspensionDurationHours")
+        val suspensionDurationHours: Long? = null,        @SerialName("createdAt")
         val createdAt: ATProtocolDate    ) {
         companion object {
             const val TYPE_IDENTIFIER = "tools.ozone.inbox.claimPushNotifications#item"
