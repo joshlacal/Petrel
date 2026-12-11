@@ -6,8 +6,7 @@ use std::collections::BTreeMap;
 use petrel_core::{Cid, Value, dagcbor};
 use petrel_repo::block_store::{BlockSource as _, InMemoryBlockStore, RepositoryBlock};
 use petrel_repo::car::{
-    CARByteSource as _, CARReader, CARRepository, DataCARByteSink, DataCARByteSource,
-    PublicRepositoryCAR, varint,
+    CARByteSource as _, CARReader, DataCARByteSink, DataCARByteSource, PublicRepositoryCAR, varint,
 };
 use petrel_repo::error::{CARError, CARReaderError};
 use petrel_repo::limits::RepositoryLimits;
@@ -243,7 +242,7 @@ fn car_repository_detects_mst_cycles_depth_and_ordering() {
 
     let car = common::encode_raw_car(std::slice::from_ref(&commit_cid), &blocks);
     assert!(matches!(
-        CARRepository::parse(&car),
+        common::parse_repo_differential(&car, &RepositoryLimits::network_scale()),
         Err(CARReaderError::MstDepthLimitExceeded)
     ));
     let _ = empty_cid;
@@ -624,11 +623,11 @@ fn car_reader_and_car_repository_enforce_limits() {
     let repo_car = common::encode_raw_car(std::slice::from_ref(&commit_cid), &repo_blocks);
 
     assert!(matches!(
-        CARRepository::parse_with_limits(&repo_car, &one_block_limits),
+        common::parse_repo_differential(&repo_car, &one_block_limits),
         Err(CARReaderError::Limit(LimitError::Exceeded { .. }))
     ));
     let parsed_repo =
-        CARRepository::parse_with_limits(&repo_car, &RepositoryLimits::standard()).unwrap();
+        common::parse_repo_differential(&repo_car, &RepositoryLimits::standard()).unwrap();
     assert_eq!(parsed_repo.records.len(), 2);
 
     // 5. Partial CAR omitting record payloads still counts visited MST leaf entries toward
@@ -647,7 +646,7 @@ fn car_reader_and_car_repository_enforce_limits() {
         ..RepositoryLimits::standard()
     };
     assert!(matches!(
-        CARRepository::parse_with_limits(&partial_car, &partial_one_record),
+        common::parse_repo_differential(&partial_car, &partial_one_record),
         Err(CARReaderError::Limit(LimitError::Exceeded {
             kind: LimitKind::RecordCount,
             observed: 2,
@@ -655,7 +654,7 @@ fn car_reader_and_car_repository_enforce_limits() {
         }))
     ));
     let parsed_partial =
-        CARRepository::parse_with_limits(&partial_car, &RepositoryLimits::standard()).unwrap();
+        common::parse_repo_differential(&partial_car, &RepositoryLimits::standard()).unwrap();
     assert_eq!(parsed_partial.collections["app.bsky.feed.post"].len(), 2);
     assert!(parsed_partial.records.is_empty());
 
@@ -693,7 +692,7 @@ fn car_reader_and_car_repository_enforce_limits() {
         max_mst_depth: 1,
         ..RepositoryLimits::standard()
     };
-    assert!(CARRepository::parse_with_limits(&deep_car, &depth_1_limits).is_ok());
+    assert!(common::parse_repo_differential(&deep_car, &depth_1_limits).is_ok());
     // Wrap once more so depth hits 2 > max_mst_depth=1.
     let (wrap_cid, wrap_bytes) = encode_mst_node(&MstNodeView {
         left: Some(deep_mst.root_cid().clone()),
@@ -716,7 +715,7 @@ fn car_reader_and_car_repository_enforce_limits() {
     deep_blocks.push((depth2_commit_cid.as_bytes().to_vec(), depth2_commit_bytes));
     let depth2_car = common::encode_raw_car(std::slice::from_ref(&depth2_commit_cid), &deep_blocks);
     assert!(matches!(
-        CARRepository::parse_with_limits(&depth2_car, &depth_1_limits),
+        common::parse_repo_differential(&depth2_car, &depth_1_limits),
         Err(CARReaderError::MstDepthLimitExceeded)
     ));
 }
@@ -777,7 +776,7 @@ fn car_repository_parses_mst_node_exceeding_10k_cbor_values() {
             (rec_cid.as_bytes().to_vec(), rec_bytes),
         ],
     );
-    let parsed = CARRepository::parse_with_limits(&car, &RepositoryLimits::standard()).unwrap();
+    let parsed = common::parse_repo_differential(&car, &RepositoryLimits::standard()).unwrap();
     assert_eq!(parsed.collections["app.bsky.feed.post"].len(), 2_050);
     assert_eq!(parsed.records.len(), 2_050);
 }
@@ -846,7 +845,7 @@ fn car_repository_rejects_oversized_prefix_compressed_mst_keys_and_unblessed_cid
         ],
     );
     assert!(matches!(
-        CARRepository::parse_with_limits(&bomb_car, &RepositoryLimits::standard()),
+        common::parse_repo_differential(&bomb_car, &RepositoryLimits::standard()),
         Err(CARReaderError::InvalidMstNode(_))
     ));
 
@@ -872,7 +871,7 @@ fn car_repository_rejects_oversized_prefix_compressed_mst_keys_and_unblessed_cid
         ],
     );
     assert!(matches!(
-        CARRepository::parse_with_limits(&over_car, &RepositoryLimits::standard()),
+        common::parse_repo_differential(&over_car, &RepositoryLimits::standard()),
         Err(CARReaderError::InvalidMstNode(_))
     ));
 
@@ -886,7 +885,7 @@ fn car_repository_rejects_oversized_prefix_compressed_mst_keys_and_unblessed_cid
         &[(raw_cid.as_bytes().to_vec(), raw_bytes.clone())],
     );
     assert!(matches!(
-        CARRepository::parse_with_limits(&raw_root_car, &RepositoryLimits::standard()),
+        common::parse_repo_differential(&raw_root_car, &RepositoryLimits::standard()),
         Err(CARReaderError::InvalidCid(_))
     ));
 
@@ -904,7 +903,7 @@ fn car_repository_rejects_oversized_prefix_compressed_mst_keys_and_unblessed_cid
         ],
     );
     assert!(matches!(
-        CARRepository::parse_with_limits(&raw_data_car, &RepositoryLimits::standard()),
+        common::parse_repo_differential(&raw_data_car, &RepositoryLimits::standard()),
         Err(CARReaderError::InvalidCid(_))
     ));
 
@@ -929,7 +928,7 @@ fn car_repository_rejects_oversized_prefix_compressed_mst_keys_and_unblessed_cid
         ],
     );
     assert!(matches!(
-        CARRepository::parse_with_limits(&raw_val_car, &RepositoryLimits::standard()),
+        common::parse_repo_differential(&raw_val_car, &RepositoryLimits::standard()),
         Err(CARReaderError::InvalidCid(_))
     ));
 }
@@ -993,7 +992,7 @@ async fn shared_cid_record_cloning_bomb_is_deduplicated_and_bounded() {
         ..RepositoryLimits::standard()
     };
     assert!(matches!(
-        CARRepository::parse_with_limits(&car, &tight),
+        common::parse_repo_differential(&car, &tight),
         Err(CARReaderError::Limit(LimitError::Exceeded {
             kind: LimitKind::ImportCarBytes,
             limit: 524_288,
@@ -1040,7 +1039,7 @@ async fn shared_cid_record_cloning_bomb_is_deduplicated_and_bounded() {
 
     // 2. Under standard limits (64 MiB > 4 MiB), CARRepository shares the single Arc<[u8]>
     //    allocation across all 64 keys with zero payload cloning.
-    let parsed = CARRepository::parse_with_limits(&car, &RepositoryLimits::standard()).unwrap();
+    let parsed = common::parse_repo_differential(&car, &RepositoryLimits::standard()).unwrap();
     assert_eq!(parsed.records.len(), 64);
     let first = &parsed.records["app.bsky.feed.post/r0000"];
     let last = &parsed.records["app.bsky.feed.post/r0063"];
