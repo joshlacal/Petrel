@@ -1,9 +1,11 @@
 //! Native test harness for the Petrel Rust client and Swift test servers.
 //!
-//! Build `petrel-oauth-server-example` and `petrel-cab-server` from the Swift
-//! `Server` package. Set `PETREL_E2E_SERVER_BIN_DIR` to the directory with both
+//! Build `petrel-oauth-server-example`, `petrel-cab-server` and
+//! `petrel-swift-client-probe` from the Swift `Server` package. The probe
+//! exercises the Swift client against the Rust server. Set
+//! `PETREL_E2E_SERVER_BIN_DIR` to the directory containing the three
 //! executables and run `cargo test -p petrel-e2e` from `rust/`. Set
-//! `PETREL_E2E_REQUIRED=1` to fail when the binaries are unavailable.
+//! `PETREL_E2E_REQUIRED=1` to fail when a required binary is missing.
 
 #![cfg(not(target_arch = "wasm32"))]
 

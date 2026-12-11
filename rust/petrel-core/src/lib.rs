@@ -1,25 +1,21 @@
 //! `petrel-core`: the AT Protocol data model for Petrel's Rust target.
 //!
 //! This crate holds everything the generated API crate (`petrel-api`) and the
-//! runtime crate (`petrel`) agree on, and nothing that needs a network or a
+//! runtime (`petrel-atproto`, usually imported as `petrel`) agree on, and nothing that needs a network or a
 //! key: identifier newtypes, the data-model [`Value`], a strict DAG-CBOR codec,
 //! the typed-to-[`Value`] bridge that generated types are written against, and
 //! the XRPC endpoint traits.
 //!
 //! # One model, two codecs
 //!
-//! Every generated type implements [`ToValue`] and [`FromValue`]. JSON and
-//! DAG-CBOR are both reached through [`Value`]:
+//! Use [`to_json`] and [`from_json`] for JSON. Generated records can stream
+//! fields directly through Serde. Lenient decoding falls back to [`Value`]
+//! when a typed decoder cannot consume the complete input.
 //!
-//! ```text
-//!   typed struct  <-- FromValue / ToValue -->  Value  <-->  JSON text
-//!                                                     <-->  DAG-CBOR bytes
-//! ```
-//!
-//! [`to_json`], [`from_json`], [`to_dag_cbor`] and [`from_dag_cbor`] are the
-//! four entry points. Because nothing passes through serde's private buffering
-//! (`#[serde(flatten)]`, internally tagged enums), a `$link` stays a CID link
-//! (CBOR tag 42) and `$bytes` stays a byte string in both directions.
+//! Use [`to_dag_cbor`] and [`from_dag_cbor`] for canonical DAG-CBOR. These
+//! convert between typed records and [`Value`] through [`ToValue`] and
+//! [`FromValue`]. A JSON `$link` maps to a CID link (CBOR tag 42), and
+//! `$bytes` maps to a byte string.
 
 pub mod cid;
 pub mod dagcbor;
