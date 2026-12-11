@@ -264,7 +264,35 @@ hostOverride: String? = null,
     // array-valued query params rely on (e.g. `?collections=a&collections=b`).
     val queryItems = parameters?.toQueryItems().orEmpty()
 
-    client.openSubscription(endpoint, queryItems, hostOverride, websocketClient) { frame ->
+    // Known message types decode straight from CBOR into the generated model. Every other
+    // frame, and any payload the direct decoder does not take, goes through `frame` below.
+    client.openSubscription<ComAtprotoSyncSubscribeReposMessageUnion>(
+        endpoint,
+        queryItems,
+        hostOverride,
+        websocketClient,
+        decodeDirect = { type, payload ->
+            when (type) {
+                "#commit" -> ComAtprotoSyncSubscribeReposMessageUnion.Commit(
+                    payload.decode(blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposCommit.serializer())
+                )
+                "#sync" -> ComAtprotoSyncSubscribeReposMessageUnion.Sync(
+                    payload.decode(blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposSync.serializer())
+                )
+                "#identity" -> ComAtprotoSyncSubscribeReposMessageUnion.Identity(
+                    payload.decode(blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposIdentity.serializer())
+                )
+                "#account" -> ComAtprotoSyncSubscribeReposMessageUnion.Account(
+                    payload.decode(blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposAccount.serializer())
+                )
+                "#info" -> ComAtprotoSyncSubscribeReposMessageUnion.Info(
+                    payload.decode(blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposInfo.serializer())
+                )
+                else -> null
+            }
+        },
+        onDirect = { emit(it) },
+    ) { frame ->
         val decoded: ComAtprotoSyncSubscribeReposMessageUnion = when (frame) {
             is blue.catbird.petrel.runtime.subscription.CborFrame.Error ->
                 ComAtprotoSyncSubscribeReposMessageUnionError(frame.name, frame.message)

@@ -34,7 +34,31 @@ fun {{ receiver_type }}.{{ function_name }}(
     val queryItems: List<Pair<String, String>> = emptyList()
     {% endif %}
 
+    {% if is_union %}
+    // Known message types decode straight from CBOR into the generated model. Every other
+    // frame, and any payload the direct decoder does not take, goes through `frame` below.
+    client.openSubscription<{{ message_type }}>(
+        endpoint,
+        queryItems,
+        hostOverride,
+        websocketClient,
+        decodeDirect = { type, payload ->
+            when (type) {
+                {% for variant in variants %}
+                {% if variant.decodable %}
+                "{{ variant.header_tag | escapeStringLiteral }}" -> {{ message_union }}.{{ variant.short_name }}(
+                    payload.decode(blue.catbird.petrel.generated.{{ variant.payload_type }}.serializer())
+                )
+                {% endif %}
+                {% endfor %}
+                else -> null
+            }
+        },
+        onDirect = { emit(it) },
+    ) { frame ->
+    {% else %}
     client.openSubscription(endpoint, queryItems, hostOverride, websocketClient) { frame ->
+    {% endif %}
         {% if is_union %}
         val decoded: {{ message_type }} = when (frame) {
             is blue.catbird.petrel.runtime.subscription.CborFrame.Error ->

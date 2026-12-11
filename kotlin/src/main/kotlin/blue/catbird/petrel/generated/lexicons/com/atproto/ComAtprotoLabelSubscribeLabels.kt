@@ -149,7 +149,26 @@ hostOverride: String? = null,
     // array-valued query params rely on (e.g. `?collections=a&collections=b`).
     val queryItems = parameters?.toQueryItems().orEmpty()
 
-    client.openSubscription(endpoint, queryItems, hostOverride, websocketClient) { frame ->
+    // Known message types decode straight from CBOR into the generated model. Every other
+    // frame, and any payload the direct decoder does not take, goes through `frame` below.
+    client.openSubscription<ComAtprotoLabelSubscribeLabelsMessageUnion>(
+        endpoint,
+        queryItems,
+        hostOverride,
+        websocketClient,
+        decodeDirect = { type, payload ->
+            when (type) {
+                "#labels" -> ComAtprotoLabelSubscribeLabelsMessageUnion.Labels(
+                    payload.decode(blue.catbird.petrel.generated.ComAtprotoLabelSubscribeLabelsLabels.serializer())
+                )
+                "#info" -> ComAtprotoLabelSubscribeLabelsMessageUnion.Info(
+                    payload.decode(blue.catbird.petrel.generated.ComAtprotoLabelSubscribeLabelsInfo.serializer())
+                )
+                else -> null
+            }
+        },
+        onDirect = { emit(it) },
+    ) { frame ->
         val decoded: ComAtprotoLabelSubscribeLabelsMessageUnion = when (frame) {
             is blue.catbird.petrel.runtime.subscription.CborFrame.Error ->
                 ComAtprotoLabelSubscribeLabelsMessageUnionError(frame.name, frame.message)

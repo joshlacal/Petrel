@@ -470,7 +470,53 @@ hostOverride: String? = null,
     // array-valued query params rely on (e.g. `?collections=a&collections=b`).
     val queryItems = parameters?.toQueryItems().orEmpty()
 
-    client.openSubscription(endpoint, queryItems, hostOverride, websocketClient) { frame ->
+    // Known message types decode straight from CBOR into the generated model. Every other
+    // frame, and any payload the direct decoder does not take, goes through `frame` below.
+    client.openSubscription<ChatBskyModerationSubscribeModEventsMessageUnion>(
+        endpoint,
+        queryItems,
+        hostOverride,
+        websocketClient,
+        decodeDirect = { type, payload ->
+            when (type) {
+                "#eventConvoFirstMessage" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventConvoFirstMessage(
+                    payload.decode(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventConvoFirstMessage.serializer())
+                )
+                "#eventGroupChatCreated" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatCreated(
+                    payload.decode(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatCreated.serializer())
+                )
+                "#eventGroupChatMemberAdded" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatMemberAdded(
+                    payload.decode(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatMemberAdded.serializer())
+                )
+                "#eventGroupChatMemberJoined" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatMemberJoined(
+                    payload.decode(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatMemberJoined.serializer())
+                )
+                "#eventGroupChatJoinRequest" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatJoinRequest(
+                    payload.decode(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatJoinRequest.serializer())
+                )
+                "#eventGroupChatJoinRequestApproved" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatJoinRequestApproved(
+                    payload.decode(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatJoinRequestApproved.serializer())
+                )
+                "#eventGroupChatJoinRequestRejected" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatJoinRequestRejected(
+                    payload.decode(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatJoinRequestRejected.serializer())
+                )
+                "#eventChatAccepted" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventChatAccepted(
+                    payload.decode(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventChatAccepted.serializer())
+                )
+                "#eventGroupChatMemberLeft" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatMemberLeft(
+                    payload.decode(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatMemberLeft.serializer())
+                )
+                "#eventGroupChatUpdated" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventGroupChatUpdated(
+                    payload.decode(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventGroupChatUpdated.serializer())
+                )
+                "#eventRateLimitExceeded" -> ChatBskyModerationSubscribeModEventsMessageUnion.EventRateLimitExceeded(
+                    payload.decode(blue.catbird.petrel.generated.ChatBskyModerationSubscribeModEventsEventRateLimitExceeded.serializer())
+                )
+                else -> null
+            }
+        },
+        onDirect = { emit(it) },
+    ) { frame ->
         val decoded: ChatBskyModerationSubscribeModEventsMessageUnion = when (frame) {
             is blue.catbird.petrel.runtime.subscription.CborFrame.Error ->
                 ChatBskyModerationSubscribeModEventsMessageUnionError(frame.name, frame.message)

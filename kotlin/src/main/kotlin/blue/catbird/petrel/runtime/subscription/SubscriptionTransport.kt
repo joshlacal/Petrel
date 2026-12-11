@@ -49,6 +49,48 @@ suspend fun ATProtoClient.openSubscription(
     limits: CborLimits = CborLimits(),
     onFrame: suspend (CborFrame) -> Unit,
 ) {
+    openSubscriptionLoop(endpoint, queryItems, hostOverride, websocketClient, limits) { data, effectiveLimits ->
+        parseBinaryFrame(data, effectiveLimits)?.let { onFrame(it) }
+    }
+}
+
+/**
+ * [openSubscription] with a direct decode step, used by the generated `subscribe*` functions.
+ *
+ * For each binary message with a well-formed `op = 1` header, [decodeDirect] is given the
+ * header type and a [CborPayload] it can decode straight into a generated model. A non-null
+ * result goes to [onDirect]. A `null` result, any exception from [decodeDirect], and every
+ * other message (error frames, malformed or over-limit input) take the [parseBinaryFrame]
+ * route to [onFrame], exactly as [openSubscription] would.
+ */
+suspend fun <T : Any> ATProtoClient.openSubscription(
+    endpoint: String,
+    queryItems: List<Pair<String, String>>,
+    hostOverride: String?,
+    websocketClient: HttpClient?,
+    limits: CborLimits = CborLimits(),
+    decodeDirect: (type: String, payload: CborPayload) -> T?,
+    onDirect: suspend (T) -> Unit,
+    onFrame: suspend (CborFrame) -> Unit,
+) {
+    openSubscriptionLoop(endpoint, queryItems, hostOverride, websocketClient, limits) { data, effectiveLimits ->
+        val direct = decodeFrameDirect(data, effectiveLimits, decodeDirect)
+        if (direct != null) {
+            onDirect(direct)
+        } else {
+            parseBinaryFrame(data, effectiveLimits)?.let { onFrame(it) }
+        }
+    }
+}
+
+private suspend fun ATProtoClient.openSubscriptionLoop(
+    endpoint: String,
+    queryItems: List<Pair<String, String>>,
+    hostOverride: String?,
+    websocketClient: HttpClient?,
+    limits: CborLimits,
+    onBinary: suspend (ByteArray, CborLimits) -> Unit,
+) {
     val wsUrl = buildSubscriptionUrl(
         baseUrl = networkService.getBaseUrl(),
         endpoint = endpoint,
@@ -64,7 +106,7 @@ suspend fun ATProtoClient.openSubscription(
     withStreamSocket(wsUrl, websocketClient, config, effectiveLimits.maxFrameBytes, ::subscriptionFrameTooBig) { socket ->
         while (true) {
             when (val message = socket.receive() ?: break) {
-                is SocketMessage.Binary -> parseBinaryFrame(message.data, effectiveLimits)?.let { onFrame(it) }
+                is SocketMessage.Binary -> onBinary(message.data, effectiveLimits)
                 is SocketMessage.Text -> transportLogger.fine("Ignoring text frame of ${message.text.length} chars")
             }
         }
