@@ -5,6 +5,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-11
+
+Petrel 3.1.1 is a maintenance release for the code generator and its tests. The Swift and Kotlin
+libraries and the generated sources are the same as in 3.1.0.
+
+### Changed
+
+- **The code generator no longer depends on `orjson`.** It reads and writes Lexicon JSON with
+  Python's standard `json` module through a new `generator/json_io.py`, which keeps the earlier
+  behaviour: compact output that preserves non-ASCII text, and rejection of invalid UTF-8, a byte
+  order mark, `NaN`/`Infinity` and numbers that overflow. Generated output is byte-identical.
+  `orjson` is gone from `pyproject.toml`, `requirements.txt`, the hashed release lock and both
+  build plugins, so the plugins no longer ask for it to be installed.
+
+### Fixed
+
+- **The generator unit tests pass again.** One assertion still expected `public struct` on the
+  first namespace node of an overlay package's client extension. Since 3.1.0 the generator
+  leaves that modifier off, because a declaration in a `public extension` is already public.
+  The stale assertion failed the Python unit test step of the release gates for the 3.1.0 tag.
+
 ## [3.1.0] - 2026-12-10
 
 Petrel 3.1.0 adds direct canonical DAG-CBOR reading and writing for generated records, moves to
