@@ -96,7 +96,13 @@ Jetstream hosts speak one or both of these. ``JetstreamSubscription`` picks by U
 | Change filters while connected | reconnect | ``JetstreamSubscription/updateOptions(_:)`` |
 
 On the legacy API events have no sequence number, so ``JetstreamEvent/seq`` is the event's
-`time_us` there. Cursor handling is otherwise identical.
+`time_us` there. Cursor handling is otherwise identical. Some legacy hosts add a separate
+integer `cursor` field to each event; it is kept as ``JetstreamCommitEvent/legacyCursor``
+(and on the other event types) for inspection, and resuming still sends `time_us`.
+
+v2 events also carry ``JetstreamCommitEvent/witnessedAtUS``, the time Jetstream witnessed the
+event. It equals ``JetstreamCommitEvent/timeUS`` unless an operator timestamp import changed
+the display time, and it is the time a v2 timestamp cursor is matched against.
 
 <!-- compile-example: jetstream-legacy-api -->
 ```swift

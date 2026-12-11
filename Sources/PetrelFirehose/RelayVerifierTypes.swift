@@ -109,6 +109,16 @@ public struct RelaySyncEvent: Sendable, Equatable {
   }
 }
 
+/// A `#commit` frame body, reduced to what relay verification uses.
+///
+/// The deprecated `rebase`, `tooBig` and `blobs` fields of the wire body are intentionally
+/// not stored. Verification does not read them: in ``RelayFrameDecodingMode/lenient`` mode
+/// they are ignored, as the event-stream specification asks of consumers, and in
+/// ``RelayFrameDecodingMode/strict`` mode the decoder only checks that `rebase` and `tooBig`
+/// are `false` and that every `blobs` entry is a CID link before returning this type. A strict
+/// decode therefore implies those two flags were `false`. To read the full wire body, including
+/// those fields, decode the stream as the generated `ComAtprotoSyncSubscribeRepos.Message`
+/// with `EventStreamSubscription`.
 public struct RelayCommitEvent: Sendable, Equatable {
   public let seq: Int64
   public let repo: String

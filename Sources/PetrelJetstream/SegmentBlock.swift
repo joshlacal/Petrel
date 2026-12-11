@@ -31,6 +31,11 @@ struct SegmentEvent: Sendable {
         indexedAtUS != 0 ? indexedAtUS : witnessedAtUS
     }
 
+    /// `witnessed_at` for the public event; nil when the column is zero (unset).
+    var witnessedAtOrNil: Int64? {
+        witnessedAtUS != 0 ? witnessedAtUS : nil
+    }
+
     /// Converts this raw segment row into a high-level `JetstreamEvent`, validating
     /// DAG-CBOR depth, node count, canonical encoding, and container cardinality first.
     /// Throws `SegmentBlockError.malformedEventPayload` if non-empty CBOR fails validation.
@@ -48,7 +53,9 @@ struct SegmentEvent: Sendable {
                     collection: collection,
                     rkey: rkey,
                     cid: nil,
-                    recordJSON: recordJSON
+                    recordJSON: recordJSON,
+                    witnessedAtUS: witnessedAtOrNil,
+                    legacyCursor: nil
                 )
             )
         case 2:
@@ -63,7 +70,9 @@ struct SegmentEvent: Sendable {
                     collection: collection,
                     rkey: rkey,
                     cid: nil,
-                    recordJSON: recordJSON
+                    recordJSON: recordJSON,
+                    witnessedAtUS: witnessedAtOrNil,
+                    legacyCursor: nil
                 )
             )
         case 3:
@@ -80,7 +89,9 @@ struct SegmentEvent: Sendable {
                     collection: collection,
                     rkey: rkey,
                     cid: nil,
-                    recordJSON: nil
+                    recordJSON: nil,
+                    witnessedAtUS: witnessedAtOrNil,
+                    legacyCursor: nil
                 )
             )
         case 4:
@@ -90,7 +101,9 @@ struct SegmentEvent: Sendable {
                     seq: seq,
                     did: did,
                     timeUS: timeUS,
-                    identity: identity
+                    identity: identity,
+                    witnessedAtUS: witnessedAtOrNil,
+                    legacyCursor: nil
                 )
             )
         case 5:
@@ -100,7 +113,9 @@ struct SegmentEvent: Sendable {
                     seq: seq,
                     did: did,
                     timeUS: timeUS,
-                    account: account
+                    account: account,
+                    witnessedAtUS: witnessedAtOrNil,
+                    legacyCursor: nil
                 )
             )
         case 6:
@@ -110,7 +125,9 @@ struct SegmentEvent: Sendable {
                     seq: seq,
                     did: did,
                     timeUS: timeUS,
-                    sync: sync
+                    sync: sync,
+                    witnessedAtUS: witnessedAtOrNil,
+                    legacyCursor: nil
                 )
             )
         default:

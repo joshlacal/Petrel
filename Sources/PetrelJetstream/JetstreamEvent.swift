@@ -5,11 +5,21 @@ import PetrelFirehose
 /// One record mutation from the Jetstream v2 stream or archive.
 public struct JetstreamCommitEvent: Sendable {
     /// Jetstream's monotonic per-event sequence number; the stream cursor. On the legacy
-    /// `/subscribe` API, which has no sequence numbers, this is the event's `time_us`.
+    /// `/subscribe` API, which has no sequence numbers, this is the event's `time_us`, and that
+    /// is the value ``JetstreamSubscription`` sends back as `cursor` when it resumes.
     public let seq: Int64
     public let did: String
     /// Display timestamp, unix microseconds.
     public let timeUS: Int64
+    /// When Jetstream witnessed the event, unix microseconds: the v2 payload's `witnessedAt`, or
+    /// the `witnessed_at` column of an archive row. `timeUS` can differ from it after an operator
+    /// timestamp import; v2 timestamp cursors translate against this value. Nil on the legacy
+    /// API and when the field is absent or not a valid RFC 3339 time.
+    public let witnessedAtUS: Int64?
+    /// The separate integer `cursor` field some legacy `/subscribe` hosts add to each event.
+    /// Informational only: resume uses ``seq`` (`time_us`), the cursor the legacy API documents.
+    /// Nil on the v2 API, where ``seq`` is the cursor, and when a host omits it.
+    public let legacyCursor: Int64?
     /// Repo rev of the commit that produced this op.
     public let rev: String
     public let operation: RelayRepoAction
@@ -25,6 +35,18 @@ public struct JetstreamCommitEvent: Sendable {
         seq: Int64, did: String, timeUS: Int64, rev: String, operation: RelayRepoAction,
         collection: String, rkey: String, cid: String? = nil, recordJSON: Data? = nil
     ) {
+        self.init(
+            seq: seq, did: did, timeUS: timeUS, rev: rev, operation: operation,
+            collection: collection, rkey: rkey, cid: cid, recordJSON: recordJSON,
+            witnessedAtUS: nil, legacyCursor: nil
+        )
+    }
+
+    public init(
+        seq: Int64, did: String, timeUS: Int64, rev: String, operation: RelayRepoAction,
+        collection: String, rkey: String, cid: String?, recordJSON: Data?,
+        witnessedAtUS: Int64?, legacyCursor: Int64?
+    ) {
         self.seq = seq
         self.did = did
         self.timeUS = timeUS
@@ -34,6 +56,8 @@ public struct JetstreamCommitEvent: Sendable {
         self.rkey = rkey
         self.cid = cid
         self.recordJSON = recordJSON
+        self.witnessedAtUS = witnessedAtUS
+        self.legacyCursor = legacyCursor
     }
 
     /// Decode `recordJSON` into Petrel's `ATProtocolUnknown` record slot.
@@ -44,45 +68,113 @@ public struct JetstreamCommitEvent: Sendable {
 }
 
 public struct JetstreamIdentityEvent: Sendable {
+    /// Jetstream's monotonic per-event sequence number; the stream cursor. On the legacy
+    /// `/subscribe` API, which has no sequence numbers, this is the event's `time_us`, and that
+    /// is the value ``JetstreamSubscription`` sends back as `cursor` when it resumes.
     public let seq: Int64
     public let did: String
+    /// Display timestamp, unix microseconds.
     public let timeUS: Int64
+    /// When Jetstream witnessed the event, unix microseconds: the v2 payload's `witnessedAt`, or
+    /// the `witnessed_at` column of an archive row. `timeUS` can differ from it after an operator
+    /// timestamp import; v2 timestamp cursors translate against this value. Nil on the legacy
+    /// API and when the field is absent or not a valid RFC 3339 time.
+    public let witnessedAtUS: Int64?
+    /// The separate integer `cursor` field some legacy `/subscribe` hosts add to each event.
+    /// Informational only: resume uses ``seq`` (`time_us`), the cursor the legacy API documents.
+    /// Nil on the v2 API, where ``seq`` is the cursor, and when a host omits it.
+    public let legacyCursor: Int64?
     /// Wrapped upstream event; nil when its decode failed (envelope fields remain valid).
     public let identity: ComAtprotoSyncSubscribeRepos.Identity?
 
     public init(seq: Int64, did: String, timeUS: Int64, identity: ComAtprotoSyncSubscribeRepos.Identity?) {
+        self.init(seq: seq, did: did, timeUS: timeUS, identity: identity, witnessedAtUS: nil, legacyCursor: nil)
+    }
+
+    public init(
+        seq: Int64, did: String, timeUS: Int64, identity: ComAtprotoSyncSubscribeRepos.Identity?,
+        witnessedAtUS: Int64?, legacyCursor: Int64?
+    ) {
         self.seq = seq
         self.did = did
         self.timeUS = timeUS
         self.identity = identity
+        self.witnessedAtUS = witnessedAtUS
+        self.legacyCursor = legacyCursor
     }
 }
 
 public struct JetstreamAccountEvent: Sendable {
+    /// Jetstream's monotonic per-event sequence number; the stream cursor. On the legacy
+    /// `/subscribe` API, which has no sequence numbers, this is the event's `time_us`, and that
+    /// is the value ``JetstreamSubscription`` sends back as `cursor` when it resumes.
     public let seq: Int64
     public let did: String
+    /// Display timestamp, unix microseconds.
     public let timeUS: Int64
+    /// When Jetstream witnessed the event, unix microseconds: the v2 payload's `witnessedAt`, or
+    /// the `witnessed_at` column of an archive row. `timeUS` can differ from it after an operator
+    /// timestamp import; v2 timestamp cursors translate against this value. Nil on the legacy
+    /// API and when the field is absent or not a valid RFC 3339 time.
+    public let witnessedAtUS: Int64?
+    /// The separate integer `cursor` field some legacy `/subscribe` hosts add to each event.
+    /// Informational only: resume uses ``seq`` (`time_us`), the cursor the legacy API documents.
+    /// Nil on the v2 API, where ``seq`` is the cursor, and when a host omits it.
+    public let legacyCursor: Int64?
+    /// Wrapped upstream event; nil when its decode failed (envelope fields remain valid).
     public let account: ComAtprotoSyncSubscribeRepos.Account?
 
     public init(seq: Int64, did: String, timeUS: Int64, account: ComAtprotoSyncSubscribeRepos.Account?) {
+        self.init(seq: seq, did: did, timeUS: timeUS, account: account, witnessedAtUS: nil, legacyCursor: nil)
+    }
+
+    public init(
+        seq: Int64, did: String, timeUS: Int64, account: ComAtprotoSyncSubscribeRepos.Account?,
+        witnessedAtUS: Int64?, legacyCursor: Int64?
+    ) {
         self.seq = seq
         self.did = did
         self.timeUS = timeUS
         self.account = account
+        self.witnessedAtUS = witnessedAtUS
+        self.legacyCursor = legacyCursor
     }
 }
 
 public struct JetstreamSyncEvent: Sendable {
+    /// Jetstream's monotonic per-event sequence number; the stream cursor. On the legacy
+    /// `/subscribe` API, which has no sequence numbers, this is the event's `time_us`, and that
+    /// is the value ``JetstreamSubscription`` sends back as `cursor` when it resumes.
     public let seq: Int64
     public let did: String
+    /// Display timestamp, unix microseconds.
     public let timeUS: Int64
+    /// When Jetstream witnessed the event, unix microseconds: the v2 payload's `witnessedAt`, or
+    /// the `witnessed_at` column of an archive row. `timeUS` can differ from it after an operator
+    /// timestamp import; v2 timestamp cursors translate against this value. Nil on the legacy
+    /// API and when the field is absent or not a valid RFC 3339 time.
+    public let witnessedAtUS: Int64?
+    /// The separate integer `cursor` field some legacy `/subscribe` hosts add to each event.
+    /// Informational only: resume uses ``seq`` (`time_us`), the cursor the legacy API documents.
+    /// Nil on the v2 API, where ``seq`` is the cursor, and when a host omits it.
+    public let legacyCursor: Int64?
+    /// Wrapped upstream event; nil when its decode failed (envelope fields remain valid).
     public let sync: ComAtprotoSyncSubscribeRepos.Sync?
 
     public init(seq: Int64, did: String, timeUS: Int64, sync: ComAtprotoSyncSubscribeRepos.Sync?) {
+        self.init(seq: seq, did: did, timeUS: timeUS, sync: sync, witnessedAtUS: nil, legacyCursor: nil)
+    }
+
+    public init(
+        seq: Int64, did: String, timeUS: Int64, sync: ComAtprotoSyncSubscribeRepos.Sync?,
+        witnessedAtUS: Int64?, legacyCursor: Int64?
+    ) {
         self.seq = seq
         self.did = did
         self.timeUS = timeUS
         self.sync = sync
+        self.witnessedAtUS = witnessedAtUS
+        self.legacyCursor = legacyCursor
     }
 }
 
