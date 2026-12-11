@@ -4,7 +4,7 @@ import Testing
 
 /// Minimal CBOR writer. The production encoder rejects the malformed shapes these
 /// tests need, so fixtures are assembled byte by byte.
-private enum TestCBOR {
+enum TestCBOR {
     static func header(major: UInt8, argument: UInt64) -> Data {
         let prefix = major << 5
         var result = Data()
@@ -69,7 +69,7 @@ private enum TestCBOR {
 }
 
 /// Assembles CAR v1 archives from hand-built blocks.
-private struct TestCARBuilder {
+struct TestCARBuilder {
     private var blocks: [(cid: CID, payload: Data)] = []
 
     static func varint(_ value: Int) -> Data {

@@ -1312,15 +1312,29 @@ public struct ATProtocolUnknown: ATProtocolCodable, ATProtocolValue, Sendable, H
         limits: DAGCBOR.PreflightLimits,
         stringifyUnsignedAboveIntMax: Bool
     ) throws -> ATProtocolUnknown {
+        try _decodePrevalidatedRecordDAGCBOR(
+            from: data.bytes,
+            limits: limits,
+            stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax
+        )
+    }
+
+    /// Borrowed-bytes form of
+    /// ``_decodePrevalidatedRecordDAGCBOR(from:limits:stringifyUnsignedAboveIntMax:)``.
+    static func _decodePrevalidatedRecordDAGCBOR(
+        from bytes: RawSpan,
+        limits: DAGCBOR.PreflightLimits,
+        stringifyUnsignedAboveIntMax: Bool
+    ) throws -> ATProtocolUnknown {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
             return try _decodePrevalidatedRecordDAGCBORNC(
-                from: data,
+                from: bytes,
                 stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax
             )
         }
-        let anyVal = try DAGCBOR.decodeAny(data, limits: limits)
+        let anyVal = try DAGCBOR.decodeAny(bytes, limits: limits)
         let rawData = try ATProtoData._fromDecodedAny(
             anyVal,
             stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax

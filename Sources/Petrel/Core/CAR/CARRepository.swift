@@ -157,20 +157,42 @@ public enum CARRepository {
         _ data: Data,
         limits: DAGCBOR.PreflightLimits
     ) throws -> ATProtocolUnknown {
-        guard !data.isEmpty else {
+        try decodeRecordCBOR(data.bytes, limits: limits)
+    }
+
+    /// Decodes one record block from borrowed bytes, such as the `RawSpan` that
+    /// ``MSTTraverser/walkRecordBlocks(commitCID:_:)`` or
+    /// `CARReader.withBlockBytes(for:_:)` hands out, without copying it into a `Data`.
+    ///
+    /// Applies the same repository limits, preflight and root-shape checks as
+    /// the `Data` overload and throws the same errors.
+    public static func decodeRecordCBOR(_ bytes: RawSpan) throws -> ATProtocolUnknown {
+        try decodeRecordCBOR(bytes, limits: .repositoryBlock)
+    }
+
+    /// Decodes one record block from borrowed bytes under explicit decode limits.
+    ///
+    /// - Parameters:
+    ///   - bytes: One record block.
+    ///   - limits: Depth, node-count and container bounds for the block.
+    public static func decodeRecordCBOR(
+        _ bytes: RawSpan,
+        limits: DAGCBOR.PreflightLimits
+    ) throws -> ATProtocolUnknown {
+        guard !bytes.isEmpty else {
             throw CARReaderError.decodingFailed("Empty CBOR data")
         }
         do {
-            try DAGCBOR.decodeCBORPreflight(data, limits: limits)
+            try DAGCBOR.decodeCBORPreflight(bytes, limits: limits)
         } catch {
             throw CARReaderError.decodingFailed("CBOR preflight failed: \(error.localizedDescription)")
         }
-        let major = data[data.startIndex] >> 5
+        let major = bytes.unsafeLoad(fromByteOffset: 0, as: UInt8.self) >> 5
         guard major == 4 || major == 5 else {
             throw CARReaderError.decodingFailed("CBOR root is not a map or array")
         }
         return try ATProtocolUnknown._decodePrevalidatedRecordDAGCBOR(
-            from: data,
+            from: bytes,
             limits: limits,
             stringifyUnsignedAboveIntMax: true
         )

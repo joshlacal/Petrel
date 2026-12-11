@@ -1442,8 +1442,16 @@ extension ATProtoData: PetrelCBORCodable {
         _ data: Data,
         stringifyUnsignedAboveIntMax: Bool
     ) throws(CodingError.Decoding) -> ATProtoData {
+        try _decodePrevalidatedCBORRecord(data.bytes, stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax)
+    }
+
+    /// Borrowed-bytes form of ``_decodePrevalidatedCBORRecord(_:stringifyUnsignedAboveIntMax:)``.
+    static func _decodePrevalidatedCBORRecord(
+        _ bytes: RawSpan,
+        stringifyUnsignedAboveIntMax: Bool
+    ) throws(CodingError.Decoding) -> ATProtoData {
         let parsed = Self._parsePrevalidatedCBORSlot(
-            Span<UInt8>(_bytes: data.bytes),
+            Span<UInt8>(_bytes: bytes),
             stringifyUnsignedAboveIntMax: stringifyUnsignedAboveIntMax
         )
         switch parsed {

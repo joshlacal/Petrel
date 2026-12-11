@@ -2,6 +2,7 @@
 //
 // Usage:
 //   swift run -c release SerializationBench [--quick] [--filter <substring>] [--json <path>] [--include-prototype]
+//   swift run -c release SerializationBench --car-walk [--car-walk-rounds N]   (see CARWalkWorkloads.swift)
 //   swift run -c release SerializationBench --profile-op <op> [--profile-ms 3000]
 //   CBOR profile ops: w3-encode w3-decode-typed w3-decode-lazy w3-preflight w4-hydrate-eager w4-hydrate-lazy w4-open w6-ws-typed w6-relay w6-relay-records
 
@@ -873,7 +874,15 @@ do {
         try await benchCBORSuites()
         exit(0)
     }
+    if args.contains("--car-walk") {
+        let rounds = args.firstIndex(of: "--car-walk-rounds").flatMap { $0 + 1 < args.count ? Int(args[$0 + 1]) : nil } ?? 30
+        try runCARWalkComparison(rounds: rounds)
+        exit(0)
+    }
     if let profileOp {
+        if try runCARWalkProfileOp(profileOp, durationMs: profileMs) {
+            exit(0)
+        }
         if try await !runCBORProfileOp(profileOp, durationMs: profileMs) {
             try runProfileOp(profileOp, durationMs: profileMs)
         }
