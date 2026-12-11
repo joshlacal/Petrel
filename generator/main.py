@@ -1,4 +1,6 @@
+import copy
 import json_io
+import lexicon_model
 import sys
 import os
 import asyncio
@@ -381,38 +383,52 @@ async def load_lexicons(dirs, exclude_namespaces, cycle_detector, skip_ids=()):
     """
     loaded = []
     for folder_path in resolve_lexicon_dirs(dirs):
-        for root, dirnames, files in os.walk(folder_path):
-            dirnames.sort()   # deterministic traversal so generated output is byte-stable
-            files.sort()
-            for filename in files:
-                if not filename.endswith('.json'):
-                    continue
-                filepath = os.path.join(root, filename)
-                async with aiofiles.open(filepath, 'rb') as f:
-                    content = await f.read()
-                lexicon = json_io.loads(content)
-                lexicon_id = lexicon.get('id', '')
+        async for filepath, lexicon in _read_lexicon_dir(folder_path):
+            lexicon_id = lexicon.get('id', '')
 
-                if is_excluded(lexicon_id, exclude_namespaces):
-                    continue
-                if lexicon_id in skip_ids:
-                    continue
+            if is_excluded(lexicon_id, exclude_namespaces):
+                continue
+            if lexicon_id in skip_ids:
+                continue
 
-                # Register types with cycle detector
-                defs = lexicon.get('defs', {})
-                for def_name, def_schema in defs.items():
-                    cycle_detector.add_type(lexicon_id, def_name, def_schema)
+            # Register types with cycle detector
+            defs = lexicon.get('defs', {})
+            for def_name, def_schema in defs.items():
+                cycle_detector.add_type(lexicon_id, def_name, def_schema)
 
-                # Also register query/procedure output unions
-                main_def = defs.get('main', {})
-                if main_def.get('type') in ['query', 'procedure']:
-                    output = main_def.get('output')
-                    output_schema = output.get('schema') if isinstance(output, dict) else None
-                    if isinstance(output_schema, dict) and output_schema.get('type') == 'object':
-                        cycle_detector.add_output_type(lexicon_id, output_schema)
+            # Also register query/procedure output unions
+            main_def = defs.get('main', {})
+            if main_def.get('type') in ['query', 'procedure']:
+                output = main_def.get('output')
+                output_schema = output.get('schema') if isinstance(output, dict) else None
+                if isinstance(output_schema, dict) and output_schema.get('type') == 'object':
+                    cycle_detector.add_output_type(lexicon_id, output_schema)
 
-                loaded.append((filepath, lexicon))
+            loaded.append((filepath, lexicon))
     return loaded
+
+
+async def _read_lexicon_dir(folder_path):
+    """Yields `(filepath, lexicon)` for every JSON file under `folder_path`.
+
+    With PETREL_LEXICON_MODEL set, the documents come from the Swift generator's
+    shared lexicon model (see lexicon_model.py) in the same order.
+    """
+    from_model = lexicon_model.documents_in(folder_path)
+    if from_model is not None:
+        for filepath, lexicon in from_model:
+            yield filepath, copy.deepcopy(lexicon)
+        return
+    for root, dirnames, files in os.walk(folder_path):
+        dirnames.sort()   # deterministic traversal so generated output is byte-stable
+        files.sort()
+        for filename in files:
+            if not filename.endswith('.json'):
+                continue
+            filepath = os.path.join(root, filename)
+            async with aiofiles.open(filepath, 'rb') as f:
+                content = await f.read()
+            yield filepath, json_io.loads(content)
 
 def namespace_segments(lexicon_id):
     """Namespace path of a lexicon: every NSID segment except the final name.
