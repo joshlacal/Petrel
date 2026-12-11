@@ -91,57 +91,197 @@ object AppBskyRichtextFacetFeaturesUnionSerializer : kotlinx.serialization.KSeri
     }
 }
 
-    /**
-     * Facet feature for mention of another account. The text is usually a handle, including a '@' prefix, but the facet reference is a DID.
-     */
-    @Serializable
-    data class AppBskyRichtextFacetMention(
-        @SerialName("did")
-        val did: DID    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.richtext.facet#mention"
-        }
-    }
+/** Facet feature for mention of another account. The text is usually a handle, including a '@' prefix, but the facet reference is a DID. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyRichtextFacetMentionSerializer::class)
+data class AppBskyRichtextFacetMention(
+    @SerialName("did")
+    val did: DID,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        did: DID,
+    ) : this(
+        did,
+        emptyMap(),
+    )
 
-    /**
-     * Facet feature for a URL. The text URL may have been simplified or truncated, but the facet reference should be a complete URL.
-     */
-    @Serializable
-    data class AppBskyRichtextFacetLink(
-        @SerialName("uri")
-        val uri: URI    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.richtext.facet#link"
-        }
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        did: DID = this.did,
+    ): AppBskyRichtextFacetMention = copy(
+        did = did,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.richtext.facet#mention"
     }
+}
 
-    /**
-     * Facet feature for a hashtag. The text usually includes a '#' prefix, but the facet reference should not (except in the case of 'double hash tags').
-     */
-    @Serializable
-    data class AppBskyRichtextFacetTag(
-        @SerialName("tag")
-        val tag: String    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.richtext.facet#tag"
-        }
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyRichtextFacetMentionSerializer : ExtensibleLexiconSerializer<AppBskyRichtextFacetMention>(
+"",
+    AppBskyRichtextFacetMention.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
+/** Facet feature for a URL. The text URL may have been simplified or truncated, but the facet reference should be a complete URL. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyRichtextFacetLinkSerializer::class)
+data class AppBskyRichtextFacetLink(
+    @SerialName("uri")
+    val uri: URI,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        uri: URI,
+    ) : this(
+        uri,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        uri: URI = this.uri,
+    ): AppBskyRichtextFacetLink = copy(
+        uri = uri,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.richtext.facet#link"
     }
+}
 
-    /**
-     * Specifies the sub-string range a facet feature applies to. Start index is inclusive, end index is exclusive. Indices are zero-indexed, counting bytes of the UTF-8 encoded text. NOTE: some languages, like Javascript, use UTF-16 or Unicode codepoints for string slice indexing; in these languages, convert to byte arrays before working with facets.
-     */
-    @Serializable
-    data class AppBskyRichtextFacetByteSlice(
-        @SerialName("byteStart")
-        val byteStart: Long,        @SerialName("byteEnd")
-        val byteEnd: Long    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.richtext.facet#byteSlice"
-        }
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyRichtextFacetLinkSerializer : ExtensibleLexiconSerializer<AppBskyRichtextFacetLink>(
+"",
+    AppBskyRichtextFacetLink.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
+/** Facet feature for a hashtag. The text usually includes a '#' prefix, but the facet reference should not (except in the case of 'double hash tags'). */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyRichtextFacetTagSerializer::class)
+data class AppBskyRichtextFacetTag(
+    @SerialName("tag")
+    val tag: String,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        tag: String,
+    ) : this(
+        tag,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        tag: String = this.tag,
+    ): AppBskyRichtextFacetTag = copy(
+        tag = tag,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.richtext.facet#tag"
     }
+}
 
-@Serializable
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyRichtextFacetTagSerializer : ExtensibleLexiconSerializer<AppBskyRichtextFacetTag>(
+"",
+    AppBskyRichtextFacetTag.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
+/** Specifies the sub-string range a facet feature applies to. Start index is inclusive, end index is exclusive. Indices are zero-indexed, counting bytes of the UTF-8 encoded text. NOTE: some languages, like Javascript, use UTF-16 or Unicode codepoints for string slice indexing; in these languages, convert to byte arrays before working with facets. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyRichtextFacetByteSliceSerializer::class)
+data class AppBskyRichtextFacetByteSlice(
+    @SerialName("byteStart")
+    val byteStart: Long,
+    @SerialName("byteEnd")
+    val byteEnd: Long,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        byteStart: Long,
+        byteEnd: Long,
+    ) : this(
+        byteStart,
+        byteEnd,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        byteStart: Long = this.byteStart,
+        byteEnd: Long = this.byteEnd,
+    ): AppBskyRichtextFacetByteSlice = copy(
+        byteStart = byteStart,
+        byteEnd = byteEnd,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.richtext.facet#byteSlice"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyRichtextFacetByteSliceSerializer : ExtensibleLexiconSerializer<AppBskyRichtextFacetByteSlice>(
+"",
+    AppBskyRichtextFacetByteSlice.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
+
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyRichtextFacetSerializer::class)
 data class AppBskyRichtextFacet(
     @SerialName("index")
-    val index: AppBskyRichtextFacetByteSlice,    @SerialName("features")
-    val features: List<AppBskyRichtextFacetFeaturesUnion>)
+    val index: AppBskyRichtextFacetByteSlice,
+    @SerialName("features")
+    val features: List<AppBskyRichtextFacetFeaturesUnion>,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        index: AppBskyRichtextFacetByteSlice,
+        features: List<AppBskyRichtextFacetFeaturesUnion>,
+    ) : this(
+        index,
+        features,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        index: AppBskyRichtextFacetByteSlice = this.index,
+        features: List<AppBskyRichtextFacetFeaturesUnion> = this.features,
+    ): AppBskyRichtextFacet = copy(
+        index = index,
+        features = features,
+        extraFields = this.extraFields,
+    )
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyRichtextFacetSerializer : ExtensibleLexiconSerializer<AppBskyRichtextFacet>(
+"",
+    AppBskyRichtextFacet.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

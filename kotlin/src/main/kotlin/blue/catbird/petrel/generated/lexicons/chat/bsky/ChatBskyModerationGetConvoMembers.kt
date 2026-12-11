@@ -21,13 +21,15 @@ object ChatBskyModerationGetConvoMembersDefs {
         @SerialName("convoId")
         val convoId: String,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ChatBskyModerationGetConvoMembersParameters> {
+        override fun withCursor(cursor: String?): ChatBskyModerationGetConvoMembersParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ChatBskyModerationGetConvoMembersOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("members")
-        val members: List<ChatBskyActorDefsProfileViewBasic>    )
+        override val cursor: String? = null,        @SerialName("members")
+        val members: List<ChatBskyActorDefsProfileViewBasic>    ) : XrpcCursorPage
 
 sealed class ChatBskyModerationGetConvoMembersError(val name: String, val description: String?) {
         object InvalidConvo: ChatBskyModerationGetConvoMembersError("InvalidConvo", null)

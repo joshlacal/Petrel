@@ -16,8 +16,44 @@ object ComAtprotoManagedspacePolicyDefs {
     const val TYPE_IDENTIFIER = "com.atproto.managedspace.policy"
 }
 
-@Serializable
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = ComAtprotoManagedspacePolicySerializer::class)
 data class ComAtprotoManagedspacePolicy(
-// The `did#serviceId` reference of the managing app.    @SerialName("managingApp")
-    val managingApp: String,// Publish the policy as a com.atproto.space.policy record in the space.    @SerialName("publishPolicy")
-    val publishPolicy: Boolean? = null)
+    /** The `did#serviceId` reference of the managing app. */
+    @SerialName("managingApp")
+    val managingApp: String,
+    /** Publish the policy as a com.atproto.space.policy record in the space. */
+    @SerialName("publishPolicy")
+    val publishPolicy: Boolean? = null,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        managingApp: String,
+        publishPolicy: Boolean? = null,
+    ) : this(
+        managingApp,
+        publishPolicy,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        managingApp: String = this.managingApp,
+        publishPolicy: Boolean? = this.publishPolicy,
+    ): ComAtprotoManagedspacePolicy = copy(
+        managingApp = managingApp,
+        publishPolicy = publishPolicy,
+        extraFields = this.extraFields,
+    )
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object ComAtprotoManagedspacePolicySerializer : ExtensibleLexiconSerializer<ComAtprotoManagedspacePolicy>(
+"",
+    ComAtprotoManagedspacePolicy.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

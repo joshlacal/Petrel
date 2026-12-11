@@ -79,7 +79,7 @@ jobs:
           set -euo pipefail
           export PETREL_TS_INTEROP_DIR=/tmp/kt-ts-interop
           export PETREL_TS_INTEROP_TRANSCRIPT="$GITHUB_WORKSPACE/kotlin-ts-interop-transcript-${GITHUB_SHA}.log"
-          ./gradlew test --tests "blue.catbird.petrel.oauth.server.OAuthAuthorizationServerTest.referenceTypeScriptAtprotoOAuthClientNodeLiveInterop"
+          ./gradlew :test --tests "blue.catbird.petrel.oauth.server.OAuthAuthorizationServerTest.referenceTypeScriptAtprotoOAuthClientNodeLiveInterop"
       - name: Upload interop transcript
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -123,7 +123,7 @@ jobs:
           npm install --ignore-scripts --prefix /tmp/repo-ts-interop --no-audit --no-fund
       - name: Write repositories, diffs and proofs with Petrel Kotlin
         working-directory: kotlin
-        run: ./gradlew test --tests 'blue.catbird.petrel.core.repo.RepositoryTsInteropExportTest'
+        run: ./gradlew :test --tests 'blue.catbird.petrel.core.repo.RepositoryTsInteropExportTest'
       - name: Verify them with the TypeScript reference
         shell: bash
         run: |

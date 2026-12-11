@@ -16,16 +16,48 @@ object AppBskyEmbedVideoDefs {
     const val TYPE_IDENTIFIER = "app.bsky.embed.video"
 }
 
-    @Serializable
-    data class AppBskyEmbedVideoCaption(
-        @SerialName("lang")
-        val lang: Language,        @SerialName("file")
-        val `file`: Blob    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.embed.video#caption"
-        }
-    }
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyEmbedVideoCaptionSerializer::class)
+data class AppBskyEmbedVideoCaption(
+    @SerialName("lang")
+    val lang: Language,
+    @SerialName("file")
+    val `file`: Blob,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        lang: Language,
+        `file`: Blob,
+    ) : this(
+        lang,
+        `file`,
+        emptyMap(),
+    )
 
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        lang: Language = this.lang,
+        `file`: Blob = this.`file`,
+    ): AppBskyEmbedVideoCaption = copy(
+        lang = lang,
+        `file` = `file`,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.embed.video#caption"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyEmbedVideoCaptionSerializer : ExtensibleLexiconSerializer<AppBskyEmbedVideoCaption>(
+"",
+    AppBskyEmbedVideoCaption.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
     @Serializable
     data class AppBskyEmbedVideoView(
         @SerialName("cid")
@@ -40,11 +72,63 @@ object AppBskyEmbedVideoDefs {
         }
     }
 
-@Serializable
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyEmbedVideoSerializer::class)
 data class AppBskyEmbedVideo(
-// The mp4 video file. May be up to 300mb, formerly limited to 100mb.    @SerialName("video")
-    val video: Blob,    @SerialName("captions")
-    val captions: List<AppBskyEmbedVideoCaption>? = null,// Alt text description of the video, for accessibility.    @SerialName("alt")
-    val alt: String? = null,    @SerialName("aspectRatio")
-    val aspectRatio: AppBskyEmbedDefsAspectRatio? = null,// A hint to the client about how to present the video.    @SerialName("presentation")
-    val presentation: String? = null)
+    /** The mp4 video file. May be up to 300mb, formerly limited to 100mb. */
+    @SerialName("video")
+    val video: Blob,
+    @SerialName("captions")
+    val captions: List<AppBskyEmbedVideoCaption>? = null,
+    /** Alt text description of the video, for accessibility. */
+    @SerialName("alt")
+    val alt: String? = null,
+    @SerialName("aspectRatio")
+    val aspectRatio: AppBskyEmbedDefsAspectRatio? = null,
+    /** A hint to the client about how to present the video. */
+    @SerialName("presentation")
+    val presentation: String? = null,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        video: Blob,
+        captions: List<AppBskyEmbedVideoCaption>? = null,
+        alt: String? = null,
+        aspectRatio: AppBskyEmbedDefsAspectRatio? = null,
+        presentation: String? = null,
+    ) : this(
+        video,
+        captions,
+        alt,
+        aspectRatio,
+        presentation,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        video: Blob = this.video,
+        captions: List<AppBskyEmbedVideoCaption>? = this.captions,
+        alt: String? = this.alt,
+        aspectRatio: AppBskyEmbedDefsAspectRatio? = this.aspectRatio,
+        presentation: String? = this.presentation,
+    ): AppBskyEmbedVideo = copy(
+        video = video,
+        captions = captions,
+        alt = alt,
+        aspectRatio = aspectRatio,
+        presentation = presentation,
+        extraFields = this.extraFields,
+    )
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyEmbedVideoSerializer : ExtensibleLexiconSerializer<AppBskyEmbedVideo>(
+"",
+    AppBskyEmbedVideo.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

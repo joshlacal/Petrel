@@ -9,9 +9,11 @@
         {% if prop.description %}// {{ prop.description | escapeLineComment }}{% endif %}
         {% endif %}
         @SerialName("{{ prop.name | escapeStringLiteral }}")
-        val {{ prop.name | sanitizeKeyword }}: {{ prop.type }}{% if prop.optional %} = null{% endif %}{% if not loop.last %},{% endif %}
+        {{ 'override ' if paginated and prop.name == 'cursor' else '' }}val {{ prop.name | sanitizeKeyword }}: {{ prop.type }}{% if prop.optional %} = null{% endif %}{% if not loop.last %},{% endif %}
         {% endfor %}
-    )
+    ){% if paginated %} : XrpcCursorParameters<{{ class_name }}Parameters> {
+        override fun withCursor(cursor: String?): {{ class_name }}Parameters = copy(cursor = cursor)
+    }{% endif %}{{ '\n' -}}
 {% else %}
     class {{ class_name }}Parameters
 {% endif %}

@@ -21,15 +21,17 @@ object AppBskyFeedGetTimelineDefs {
 // Variant 'algorithm' for timeline. Implementation-specific. NOTE: most feed flexibility has been moved to feed generator mechanism.        @SerialName("algorithm")
         val algorithm: String? = null,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null,// Return only items newer than the position identified by this cursor value, newest first. Use the startCursor from a previous response. The item at that position is not returned because the caller already holds it. When the bounded range is exhausted, the returned cursor equals this value so that pagination continues below the boundary.        @SerialName("since")
-        val since: String? = null    )
+        override val cursor: String? = null,// Return only items newer than the position identified by this cursor value, newest first. Use the startCursor from a previous response. The item at that position is not returned because the caller already holds it. When the bounded range is exhausted, the returned cursor equals this value so that pagination continues below the boundary.        @SerialName("since")
+        val since: String? = null    ) : XrpcCursorParameters<AppBskyFeedGetTimelineParameters> {
+        override fun withCursor(cursor: String?): AppBskyFeedGetTimelineParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyFeedGetTimelineOutput(
         @SerialName("cursor")
-        val cursor: String? = null,// Cursor identifying the newest item in this page. Pass it as since on a later request to fetch only newer content.        @SerialName("startCursor")
+        override val cursor: String? = null,// Cursor identifying the newest item in this page. Pass it as since on a later request to fetch only newer content.        @SerialName("startCursor")
         val startCursor: String? = null,        @SerialName("feed")
-        val feed: List<AppBskyFeedDefsFeedViewPost>    )
+        val feed: List<AppBskyFeedDefsFeedViewPost>    ) : XrpcCursorPage
 
 /**
  * Get a view of the requesting account's home timeline. This is expected to be some form of reverse-chronological feed.

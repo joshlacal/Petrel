@@ -22,13 +22,15 @@ object ComAtprotoLabelQueryLabelsDefs {
         val uriPatterns: List<String>,// Optional list of label sources (DIDs) to filter on.        @SerialName("sources")
         val sources: List<DID>? = null,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ComAtprotoLabelQueryLabelsParameters> {
+        override fun withCursor(cursor: String?): ComAtprotoLabelQueryLabelsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ComAtprotoLabelQueryLabelsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("labels")
-        val labels: List<ComAtprotoLabelDefsLabel>    )
+        override val cursor: String? = null,        @SerialName("labels")
+        val labels: List<ComAtprotoLabelDefsLabel>    ) : XrpcCursorPage
 
 /**
  * Find labels relevant to the provided AT-URI patterns. Public endpoint for moderation services, though may return different or additional results with auth.

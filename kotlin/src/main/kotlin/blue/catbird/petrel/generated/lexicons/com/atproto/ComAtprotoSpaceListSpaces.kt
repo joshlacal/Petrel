@@ -34,13 +34,15 @@ object ComAtprotoSpaceListSpacesDefs {
         val spaceDid: DID? = null,        @SerialName("spaceType")
         val spaceType: NSID? = null,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ComAtprotoSpaceListSpacesParameters> {
+        override fun withCursor(cursor: String?): ComAtprotoSpaceListSpacesParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ComAtprotoSpaceListSpacesOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("spaces")
-        val spaces: List<ComAtprotoSpaceListSpacesSpaceView>    )
+        override val cursor: String? = null,        @SerialName("spaces")
+        val spaces: List<ComAtprotoSpaceListSpacesSpaceView>    ) : XrpcCursorPage
 
 sealed class ComAtprotoSpaceListSpacesError(val name: String, val description: String?) {
         object InvalidCursor: ComAtprotoSpaceListSpacesError("InvalidCursor", null)

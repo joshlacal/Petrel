@@ -33,13 +33,15 @@ object ComAtprotoSyncListReposDefs {
     data class ComAtprotoSyncListReposParameters(
         @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ComAtprotoSyncListReposParameters> {
+        override fun withCursor(cursor: String?): ComAtprotoSyncListReposParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ComAtprotoSyncListReposOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("repos")
-        val repos: List<ComAtprotoSyncListReposRepo>    )
+        override val cursor: String? = null,        @SerialName("repos")
+        val repos: List<ComAtprotoSyncListReposRepo>    ) : XrpcCursorPage
 
 /**
  * Enumerates all the DID, rev, and commit CID for all repos hosted by this service. Does not require auth; implemented by PDS and Relay.

@@ -96,14 +96,16 @@ object ChatBskyConvoGetMessagesOutputMessagesUnionSerializer : kotlinx.serializa
         @SerialName("convoId")
         val convoId: String,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ChatBskyConvoGetMessagesParameters> {
+        override fun withCursor(cursor: String?): ChatBskyConvoGetMessagesParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ChatBskyConvoGetMessagesOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("messages")
+        override val cursor: String? = null,        @SerialName("messages")
         val messages: List<ChatBskyConvoGetMessagesOutputMessagesUnion>,// Set of all members who authored or reacted to the returned messages. Members referred to by system messages are also included.        @SerialName("relatedProfiles")
-        val relatedProfiles: List<ChatBskyActorDefsProfileViewBasic>? = null    )
+        val relatedProfiles: List<ChatBskyActorDefsProfileViewBasic>? = null    ) : XrpcCursorPage
 
 sealed class ChatBskyConvoGetMessagesError(val name: String, val description: String?) {
         object InvalidConvo: ChatBskyConvoGetMessagesError("InvalidConvo", null)

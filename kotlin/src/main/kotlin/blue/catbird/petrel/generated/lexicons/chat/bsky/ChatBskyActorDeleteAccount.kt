@@ -20,8 +20,6 @@ object ChatBskyActorDeleteAccountDefs {
     class ChatBskyActorDeleteAccountOutput
 
 /**
- * 
- *
  * Endpoint: chat.bsky.actor.deleteAccount
  */
 suspend fun ATProtoClient.Chat.Bsky.Actor.deleteAccount(

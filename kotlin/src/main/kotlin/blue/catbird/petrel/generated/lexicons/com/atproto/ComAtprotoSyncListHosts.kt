@@ -32,13 +32,15 @@ object ComAtprotoSyncListHostsDefs {
     data class ComAtprotoSyncListHostsParameters(
         @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ComAtprotoSyncListHostsParameters> {
+        override fun withCursor(cursor: String?): ComAtprotoSyncListHostsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ComAtprotoSyncListHostsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,// Sort order is not formally specified. Recommended order is by time host was first seen by the server, with oldest first.        @SerialName("hosts")
-        val hosts: List<ComAtprotoSyncListHostsHost>    )
+        override val cursor: String? = null,// Sort order is not formally specified. Recommended order is by time host was first seen by the server, with oldest first.        @SerialName("hosts")
+        val hosts: List<ComAtprotoSyncListHostsHost>    ) : XrpcCursorPage
 
 /**
  * Enumerates upstream hosts (eg, PDS or relay instances) that this service consumes from. Implemented by relays.

@@ -22,13 +22,15 @@ object ComAtprotoSyncListBlobsDefs {
         val did: DID,// Optional revision of the repo to list blobs since.        @SerialName("since")
         val since: String? = null,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ComAtprotoSyncListBlobsParameters> {
+        override fun withCursor(cursor: String?): ComAtprotoSyncListBlobsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ComAtprotoSyncListBlobsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("cids")
-        val cids: List<CID>    )
+        override val cursor: String? = null,        @SerialName("cids")
+        val cids: List<CID>    ) : XrpcCursorPage
 
 sealed class ComAtprotoSyncListBlobsError(val name: String, val description: String?) {
         object RepoNotFound: ComAtprotoSyncListBlobsError("RepoNotFound", null)

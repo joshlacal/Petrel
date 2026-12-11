@@ -10,6 +10,8 @@ import java.net.URI
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -157,7 +159,8 @@ class SoftwareDpopSigner(
 
     override val publicJwk: EcPublicJwk = EcPublicJwk.fromPublicKey(keyPair.publicKey)
 
-    override suspend fun sign(signingInput: ByteArray): ByteArray = keyPair.sign(signingInput)
+    override suspend fun sign(signingInput: ByteArray): ByteArray =
+        withContext(Dispatchers.Default) { keyPair.sign(signingInput) }
 
     fun toPrivateKeyBytes(): ByteArray = keyPair.privateKeyBytes
 
@@ -180,20 +183,26 @@ interface DpopKeyStore {
 }
 
 class InMemoryDpopKeyStore : DpopKeyStore {
-    private val keys = ConcurrentHashMap<String, ByteArray>()
+    private val keys = mutableMapOf<String, ByteArray>()
 
     override suspend fun create(id: String): DpopSigner {
-        val signer = SoftwareDpopSigner.generate()
-        keys[id] = signer.toPrivateKeyBytes()
+        val signer = withContext(Dispatchers.Default) { SoftwareDpopSigner.generate() }
+        synchronized(keys) { keys.put(id, signer.toPrivateKeyBytes())?.fill(0) }
         return signer
     }
 
-    override suspend fun get(id: String): DpopSigner? =
-        keys[id]?.let { SoftwareDpopSigner.fromPrivateKeyBytes(it) }
+    override suspend fun get(id: String): DpopSigner? = withContext(Dispatchers.Default) {
+        // Key derivation can outlive the map entry when another coroutine signs out.
+        val snapshot = synchronized(keys) { keys[id]?.copyOf() } ?: return@withContext null
+        try {
+            SoftwareDpopSigner.fromPrivateKeyBytes(snapshot)
+        } finally {
+            snapshot.fill(0)
+        }
+    }
 
     override suspend fun delete(id: String) {
-        keys[id]?.fill(0)
-        keys.remove(id)
+        synchronized(keys) { keys.remove(id)?.fill(0) }
     }
 }
 

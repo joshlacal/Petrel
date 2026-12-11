@@ -16,17 +16,54 @@ object SiteStandardThemeColorDefs {
     const val TYPE_IDENTIFIER = "site.standard.theme.color"
 }
 
-    @Serializable
-    data class SiteStandardThemeColorRgb(
-        @SerialName("b")
-        val b: Int,        @SerialName("g")
-        val g: Int,        @SerialName("r")
-        val r: Int    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "site.standard.theme.color#rgb"
-        }
-    }
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = SiteStandardThemeColorRgbSerializer::class)
+data class SiteStandardThemeColorRgb(
+    @SerialName("b")
+    val b: Int,
+    @SerialName("g")
+    val g: Int,
+    @SerialName("r")
+    val r: Int,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        b: Int,
+        g: Int,
+        r: Int,
+    ) : this(
+        b,
+        g,
+        r,
+        emptyMap(),
+    )
 
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        b: Int = this.b,
+        g: Int = this.g,
+        r: Int = this.r,
+    ): SiteStandardThemeColorRgb = copy(
+        b = b,
+        g = g,
+        r = r,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "site.standard.theme.color#rgb"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object SiteStandardThemeColorRgbSerializer : ExtensibleLexiconSerializer<SiteStandardThemeColorRgb>(
+"",
+    SiteStandardThemeColorRgb.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
     @Serializable
     data class SiteStandardThemeColorRgba(
         @SerialName("a")

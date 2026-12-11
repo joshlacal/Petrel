@@ -382,13 +382,15 @@ object AppBskyUnspeccedGetAtmosphereTimelineActivitySubjectViewUnionSerializer :
 @Serializable
     data class AppBskyUnspeccedGetAtmosphereTimelineParameters(
         @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyUnspeccedGetAtmosphereTimelineParameters> {
+        override fun withCursor(cursor: String?): AppBskyUnspeccedGetAtmosphereTimelineParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyUnspeccedGetAtmosphereTimelineOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("feed")
-        val feed: List<AppBskyUnspeccedGetAtmosphereTimelineOutputFeedUnion>    )
+        override val cursor: String? = null,        @SerialName("feed")
+        val feed: List<AppBskyUnspeccedGetAtmosphereTimelineOutputFeedUnion>    ) : XrpcCursorPage
 
 /**
  * Get the authenticated viewer's Atmosphere activity timeline. Groups contain visible activities from the returned page.

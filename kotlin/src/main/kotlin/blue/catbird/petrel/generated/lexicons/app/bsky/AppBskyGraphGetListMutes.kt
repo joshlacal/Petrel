@@ -20,13 +20,15 @@ object AppBskyGraphGetListMutesDefs {
     data class AppBskyGraphGetListMutesParameters(
         @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyGraphGetListMutesParameters> {
+        override fun withCursor(cursor: String?): AppBskyGraphGetListMutesParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyGraphGetListMutesOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("lists")
-        val lists: List<AppBskyGraphDefsListView>    )
+        override val cursor: String? = null,        @SerialName("lists")
+        val lists: List<AppBskyGraphDefsListView>    ) : XrpcCursorPage
 
 /**
  * Enumerates mod lists that the requesting account (actor) currently has muted. Requires auth.

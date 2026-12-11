@@ -21,13 +21,15 @@ object AppBskyGraphGetActorStarterPacksDefs {
         @SerialName("actor")
         val actor: ATIdentifier,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyGraphGetActorStarterPacksParameters> {
+        override fun withCursor(cursor: String?): AppBskyGraphGetActorStarterPacksParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyGraphGetActorStarterPacksOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("starterPacks")
-        val starterPacks: List<AppBskyGraphDefsStarterPackViewBasic>    )
+        override val cursor: String? = null,        @SerialName("starterPacks")
+        val starterPacks: List<AppBskyGraphDefsStarterPackViewBasic>    ) : XrpcCursorPage
 
 /**
  * Get a list of starter packs created by the actor.

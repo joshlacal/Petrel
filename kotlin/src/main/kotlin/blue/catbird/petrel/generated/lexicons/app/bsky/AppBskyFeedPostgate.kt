@@ -65,35 +65,82 @@ object AppBskyFeedPostgateEmbeddingRulesUnionSerializer : kotlinx.serialization.
     }
 }
 
-    /**
-     * Disables embedding of this post.
-     */
-    @Serializable
-    class AppBskyFeedPostgateDisableRule {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.feed.postgate#disableRule"
-        }
+/** Disables embedding of this post. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyFeedPostgateDisableRuleSerializer::class)
+class AppBskyFeedPostgateDisableRule(
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.feed.postgate#disableRule"
     }
+}
 
-    /**
-     * Record defining interaction rules for a post. The record key (rkey) of the postgate record must match the record key of the post, and that record must be in the same repository.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = AppBskyFeedPostgateSerializer::class)
-    data class AppBskyFeedPostgate(
-        @SerialName("createdAt")
-        val createdAt: ATProtocolDate,/** Reference (AT-URI) to the post record. */        @SerialName("post")
-        val post: ATProtocolURI,/** List of AT-URIs embedding this post that the author has detached from. */        @SerialName("detachedEmbeddingUris")
-        val detachedEmbeddingUris: List<ATProtocolURI>? = null,/** List of rules defining who can embed this post. If value is an empty array or is undefined, no particular rules apply and anyone can embed. */        @SerialName("embeddingRules")
-        val embeddingRules: List<AppBskyFeedPostgateEmbeddingRulesUnion>? = null    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.feed.postgate"
-        }
-    }
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyFeedPostgateDisableRuleSerializer : ExtensibleLexiconSerializer<AppBskyFeedPostgateDisableRule>(
+"",
+    AppBskyFeedPostgateDisableRule.generatedSerializer(),
+    { it.extraFields },
+{ _, fields -> AppBskyFeedPostgateDisableRule(extraFields = fields) },
+)
 
-    @OptIn(ExperimentalSerializationApi::class)
-    object AppBskyFeedPostgateSerializer : RecordTaggedSerializer<AppBskyFeedPostgate>(
-        AppBskyFeedPostgate.TYPE_IDENTIFIER,
-        AppBskyFeedPostgate.generatedSerializer(),
+/** Record defining interaction rules for a post. The record key (rkey) of the postgate record must match the record key of the post, and that record must be in the same repository. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyFeedPostgateSerializer::class)
+data class AppBskyFeedPostgate(
+    @SerialName("createdAt")
+    val createdAt: ATProtocolDate,
+    /** Reference (AT-URI) to the post record. */
+    @SerialName("post")
+    val post: ATProtocolURI,
+    /** List of AT-URIs embedding this post that the author has detached from. */
+    @SerialName("detachedEmbeddingUris")
+    val detachedEmbeddingUris: List<ATProtocolURI>? = null,
+    /** List of rules defining who can embed this post. If value is an empty array or is undefined, no particular rules apply and anyone can embed. */
+    @SerialName("embeddingRules")
+    val embeddingRules: List<AppBskyFeedPostgateEmbeddingRulesUnion>? = null,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        createdAt: ATProtocolDate,
+        post: ATProtocolURI,
+        detachedEmbeddingUris: List<ATProtocolURI>? = null,
+        embeddingRules: List<AppBskyFeedPostgateEmbeddingRulesUnion>? = null,
+    ) : this(
+        createdAt,
+        post,
+        detachedEmbeddingUris,
+        embeddingRules,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        createdAt: ATProtocolDate = this.createdAt,
+        post: ATProtocolURI = this.post,
+        detachedEmbeddingUris: List<ATProtocolURI>? = this.detachedEmbeddingUris,
+        embeddingRules: List<AppBskyFeedPostgateEmbeddingRulesUnion>? = this.embeddingRules,
+    ): AppBskyFeedPostgate = copy(
+        createdAt = createdAt,
+        post = post,
+        detachedEmbeddingUris = detachedEmbeddingUris,
+        embeddingRules = embeddingRules,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.feed.postgate"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyFeedPostgateSerializer : ExtensibleLexiconSerializer<AppBskyFeedPostgate>(
+AppBskyFeedPostgate.TYPE_IDENTIFIER,
+    AppBskyFeedPostgate.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

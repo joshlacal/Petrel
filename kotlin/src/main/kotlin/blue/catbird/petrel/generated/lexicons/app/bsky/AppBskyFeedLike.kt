@@ -16,24 +16,52 @@ object AppBskyFeedLikeDefs {
     const val TYPE_IDENTIFIER = "app.bsky.feed.like"
 }
 
-    /**
-     * Record declaring a 'like' of a piece of subject content.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = AppBskyFeedLikeSerializer::class)
-    data class AppBskyFeedLike(
-        @SerialName("subject")
-        val subject: ComAtprotoRepoStrongRef,        @SerialName("createdAt")
-        val createdAt: ATProtocolDate,        @SerialName("via")
-        val via: ComAtprotoRepoStrongRef? = null    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.feed.like"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object AppBskyFeedLikeSerializer : RecordTaggedSerializer<AppBskyFeedLike>(
-        AppBskyFeedLike.TYPE_IDENTIFIER,
-        AppBskyFeedLike.generatedSerializer(),
+/** Record declaring a 'like' of a piece of subject content. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyFeedLikeSerializer::class)
+data class AppBskyFeedLike(
+    @SerialName("subject")
+    val subject: ComAtprotoRepoStrongRef,
+    @SerialName("createdAt")
+    val createdAt: ATProtocolDate,
+    @SerialName("via")
+    val via: ComAtprotoRepoStrongRef? = null,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        subject: ComAtprotoRepoStrongRef,
+        createdAt: ATProtocolDate,
+        via: ComAtprotoRepoStrongRef? = null,
+    ) : this(
+        subject,
+        createdAt,
+        via,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        subject: ComAtprotoRepoStrongRef = this.subject,
+        createdAt: ATProtocolDate = this.createdAt,
+        via: ComAtprotoRepoStrongRef? = this.via,
+    ): AppBskyFeedLike = copy(
+        subject = subject,
+        createdAt = createdAt,
+        via = via,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.feed.like"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyFeedLikeSerializer : ExtensibleLexiconSerializer<AppBskyFeedLike>(
+AppBskyFeedLike.TYPE_IDENTIFIER,
+    AppBskyFeedLike.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

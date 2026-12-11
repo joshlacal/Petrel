@@ -815,15 +815,17 @@ object AppBskyNotificationGetGroupedNotificationsGroupKindUnionSerializer : kotl
 // Which notification feed to return. Grouping behavior varies by feed: notifications about follows might be grouped in 'all' and ungrouped (or rather, in single-item groups) in 'followers'.        @SerialName("feed")
         val feed: String? = null,// Maximum number of groups to return.        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyNotificationGetGroupedNotificationsParameters> {
+        override fun withCursor(cursor: String?): AppBskyNotificationGetGroupedNotificationsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyNotificationGetGroupedNotificationsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,// Notification groups or individual notifications, newest first. Clients should ignore kinds they do not recognize. Grouping behavior depends on the kind and selected feed.        @SerialName("groups")
+        override val cursor: String? = null,// Notification groups or individual notifications, newest first. Clients should ignore kinds they do not recognize. Grouping behavior depends on the kind and selected feed.        @SerialName("groups")
         val groups: List<AppBskyNotificationGetGroupedNotificationsGroup>,        @SerialName("seenAt")
         val seenAt: ATProtocolDate? = null,// Reusable views referenced by notifications. Views shared across notifications appear once to avoid duplication. Each group contributes only its first 10 of each related view to this array. Ex: for a group containing likes in a post, we might have a large number of likeItem (e.g., 50) in a group, but only the profile views for the newest 10 items will be included here.        @SerialName("relatedViews")
-        val relatedViews: List<AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion>? = null    )
+        val relatedViews: List<AppBskyNotificationGetGroupedNotificationsOutputRelatedViewsUnion>? = null    ) : XrpcCursorPage
 
 /**
  * [UNSTABLE - DO NOT USE THIS ENDPOINT WHILE THIS NOTE IS HERE] Enumerate notifications for the requesting account, pre-grouped for rendering. Supersedes listNotifications. Requires auth.

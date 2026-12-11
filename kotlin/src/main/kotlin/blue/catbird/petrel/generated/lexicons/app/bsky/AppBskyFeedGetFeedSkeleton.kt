@@ -21,14 +21,16 @@ object AppBskyFeedGetFeedSkeletonDefs {
 // Reference to feed generator record describing the specific feed being requested.        @SerialName("feed")
         val feed: ATProtocolURI,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyFeedGetFeedSkeletonParameters> {
+        override fun withCursor(cursor: String?): AppBskyFeedGetFeedSkeletonParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyFeedGetFeedSkeletonOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("feed")
+        override val cursor: String? = null,        @SerialName("feed")
         val feed: List<AppBskyFeedDefsSkeletonFeedPost>,// Unique identifier per request that may be passed back alongside interactions.        @SerialName("reqId")
-        val reqId: String? = null    )
+        val reqId: String? = null    ) : XrpcCursorPage
 
 sealed class AppBskyFeedGetFeedSkeletonError(val name: String, val description: String?) {
         object UnknownFeed: AppBskyFeedGetFeedSkeletonError("UnknownFeed", null)

@@ -21,13 +21,15 @@ object AppBskyFeedGetFeedDefs {
         @SerialName("feed")
         val feed: ATProtocolURI,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyFeedGetFeedParameters> {
+        override fun withCursor(cursor: String?): AppBskyFeedGetFeedParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyFeedGetFeedOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("feed")
-        val feed: List<AppBskyFeedDefsFeedViewPost>    )
+        override val cursor: String? = null,        @SerialName("feed")
+        val feed: List<AppBskyFeedDefsFeedViewPost>    ) : XrpcCursorPage
 
 sealed class AppBskyFeedGetFeedError(val name: String, val description: String?) {
         object UnknownFeed: AppBskyFeedGetFeedError("UnknownFeed", null)

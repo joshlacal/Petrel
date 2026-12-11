@@ -65,37 +65,121 @@ object SiteStandardPublicationLabelsUnionSerializer : kotlinx.serialization.KSer
     }
 }
 
-    @Serializable
-    data class SiteStandardPublicationPreferences(
-/** Boolean which decides whether the publication should appear in discovery feeds. */        @SerialName("showInDiscover")
-        val showInDiscover: Boolean? = null    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "site.standard.publication#preferences"
-        }
-    }
-
-    /**
-     * A publication record representing a blog, website, or content platform. Publications serve as containers for documents and define the overall branding and settings.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = SiteStandardPublicationSerializer::class)
-    data class SiteStandardPublication(
-/** Simplified publication theme for tools and apps to utilize when displaying content. */        @SerialName("basicTheme")
-        val basicTheme: SiteStandardThemeBasic? = null,/** Brief description of the publication. */        @SerialName("description")
-        val description: String? = null,/** Square image to identify the publication. Should be at least 256x256. */        @SerialName("icon")
-        val icon: Blob? = null,/** Self-label values for this publication. Effectively content warnings. */        @SerialName("labels")
-        val labels: SiteStandardPublicationLabelsUnion? = null,/** Name of the publication. */        @SerialName("name")
-        val name: String,/** Object containing platform specific preferences (with a few shared properties). */        @SerialName("preferences")
-        val preferences: SiteStandardPublicationPreferences? = null,/** Base publication url (ex: https://standard.site). The canonical document URL is formed by combining this value with the document path. */        @SerialName("url")
-        val url: URI    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "site.standard.publication"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object SiteStandardPublicationSerializer : RecordTaggedSerializer<SiteStandardPublication>(
-        SiteStandardPublication.TYPE_IDENTIFIER,
-        SiteStandardPublication.generatedSerializer(),
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = SiteStandardPublicationPreferencesSerializer::class)
+data class SiteStandardPublicationPreferences(
+    /** Boolean which decides whether the publication should appear in discovery feeds. */
+    @SerialName("showInDiscover")
+    val showInDiscover: Boolean? = null,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        showInDiscover: Boolean? = null,
+    ) : this(
+        showInDiscover,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        showInDiscover: Boolean? = this.showInDiscover,
+    ): SiteStandardPublicationPreferences = copy(
+        showInDiscover = showInDiscover,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "site.standard.publication#preferences"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object SiteStandardPublicationPreferencesSerializer : ExtensibleLexiconSerializer<SiteStandardPublicationPreferences>(
+"",
+    SiteStandardPublicationPreferences.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
+
+/** A publication record representing a blog, website, or content platform. Publications serve as containers for documents and define the overall branding and settings. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = SiteStandardPublicationSerializer::class)
+data class SiteStandardPublication(
+    /** Simplified publication theme for tools and apps to utilize when displaying content. */
+    @SerialName("basicTheme")
+    val basicTheme: SiteStandardThemeBasic? = null,
+    /** Brief description of the publication. */
+    @SerialName("description")
+    val description: String? = null,
+    /** Square image to identify the publication. Should be at least 256x256. */
+    @SerialName("icon")
+    val icon: Blob? = null,
+    /** Self-label values for this publication. Effectively content warnings. */
+    @SerialName("labels")
+    val labels: SiteStandardPublicationLabelsUnion? = null,
+    /** Name of the publication. */
+    @SerialName("name")
+    val name: String,
+    /** Object containing platform specific preferences (with a few shared properties). */
+    @SerialName("preferences")
+    val preferences: SiteStandardPublicationPreferences? = null,
+    /** Base publication url (ex: https://standard.site). The canonical document URL is formed by combining this value with the document path. */
+    @SerialName("url")
+    val url: URI,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        basicTheme: SiteStandardThemeBasic? = null,
+        description: String? = null,
+        icon: Blob? = null,
+        labels: SiteStandardPublicationLabelsUnion? = null,
+        name: String,
+        preferences: SiteStandardPublicationPreferences? = null,
+        url: URI,
+    ) : this(
+        basicTheme,
+        description,
+        icon,
+        labels,
+        name,
+        preferences,
+        url,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        basicTheme: SiteStandardThemeBasic? = this.basicTheme,
+        description: String? = this.description,
+        icon: Blob? = this.icon,
+        labels: SiteStandardPublicationLabelsUnion? = this.labels,
+        name: String = this.name,
+        preferences: SiteStandardPublicationPreferences? = this.preferences,
+        url: URI = this.url,
+    ): SiteStandardPublication = copy(
+        basicTheme = basicTheme,
+        description = description,
+        icon = icon,
+        labels = labels,
+        name = name,
+        preferences = preferences,
+        url = url,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "site.standard.publication"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object SiteStandardPublicationSerializer : ExtensibleLexiconSerializer<SiteStandardPublication>(
+SiteStandardPublication.TYPE_IDENTIFIER,
+    SiteStandardPublication.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

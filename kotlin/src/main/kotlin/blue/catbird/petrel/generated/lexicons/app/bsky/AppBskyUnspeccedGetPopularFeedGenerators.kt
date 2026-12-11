@@ -20,14 +20,16 @@ object AppBskyUnspeccedGetPopularFeedGeneratorsDefs {
     data class AppBskyUnspeccedGetPopularFeedGeneratorsParameters(
         @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("query")
-        val query: String? = null    )
+        override val cursor: String? = null,        @SerialName("query")
+        val query: String? = null    ) : XrpcCursorParameters<AppBskyUnspeccedGetPopularFeedGeneratorsParameters> {
+        override fun withCursor(cursor: String?): AppBskyUnspeccedGetPopularFeedGeneratorsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyUnspeccedGetPopularFeedGeneratorsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("feeds")
-        val feeds: List<AppBskyFeedDefsGeneratorView>    )
+        override val cursor: String? = null,        @SerialName("feeds")
+        val feeds: List<AppBskyFeedDefsGeneratorView>    ) : XrpcCursorPage
 
 /**
  * An unspecced view of globally popular feed generators.

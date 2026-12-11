@@ -16,23 +16,47 @@ object AppBskyGraphReferencelistoptoutDefs {
     const val TYPE_IDENTIFIER = "app.bsky.graph.referencelistoptout"
 }
 
-    /**
-     * Record requesting that its author be omitted from the public presentation of a reference list. This record is only enforced when the subject list's current purpose is app.bsky.graph.defs#referencelist. AppView indexes at most one record per actor and list pair, and ignores duplicate records.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = AppBskyGraphReferencelistoptoutSerializer::class)
-    data class AppBskyGraphReferencelistoptout(
-/** Canonical, DID-based AT URI of the app.bsky.graph.list record from which the author requests omission. */        @SerialName("subject")
-        val subject: ATProtocolURI,        @SerialName("createdAt")
-        val createdAt: ATProtocolDate    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.graph.referencelistoptout"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object AppBskyGraphReferencelistoptoutSerializer : RecordTaggedSerializer<AppBskyGraphReferencelistoptout>(
-        AppBskyGraphReferencelistoptout.TYPE_IDENTIFIER,
-        AppBskyGraphReferencelistoptout.generatedSerializer(),
+/** Record requesting that its author be omitted from the public presentation of a reference list. This record is only enforced when the subject list's current purpose is app.bsky.graph.defs#referencelist. AppView indexes at most one record per actor and list pair, and ignores duplicate records. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyGraphReferencelistoptoutSerializer::class)
+data class AppBskyGraphReferencelistoptout(
+    /** Canonical, DID-based AT URI of the app.bsky.graph.list record from which the author requests omission. */
+    @SerialName("subject")
+    val subject: ATProtocolURI,
+    @SerialName("createdAt")
+    val createdAt: ATProtocolDate,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        subject: ATProtocolURI,
+        createdAt: ATProtocolDate,
+    ) : this(
+        subject,
+        createdAt,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        subject: ATProtocolURI = this.subject,
+        createdAt: ATProtocolDate = this.createdAt,
+    ): AppBskyGraphReferencelistoptout = copy(
+        subject = subject,
+        createdAt = createdAt,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.graph.referencelistoptout"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyGraphReferencelistoptoutSerializer : ExtensibleLexiconSerializer<AppBskyGraphReferencelistoptout>(
+AppBskyGraphReferencelistoptout.TYPE_IDENTIFIER,
+    AppBskyGraphReferencelistoptout.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

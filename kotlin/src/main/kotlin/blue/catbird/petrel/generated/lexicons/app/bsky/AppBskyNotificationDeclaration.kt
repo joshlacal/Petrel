@@ -16,22 +16,41 @@ object AppBskyNotificationDeclarationDefs {
     const val TYPE_IDENTIFIER = "app.bsky.notification.declaration"
 }
 
-    /**
-     * A declaration of the user's choices related to notifications that can be produced by them.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = AppBskyNotificationDeclarationSerializer::class)
-    data class AppBskyNotificationDeclaration(
-/** A declaration of the user's preference for allowing activity subscriptions from other users. Absence of a record implies 'followers'. */        @SerialName("allowSubscriptions")
-        val allowSubscriptions: String    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.notification.declaration"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object AppBskyNotificationDeclarationSerializer : RecordTaggedSerializer<AppBskyNotificationDeclaration>(
-        AppBskyNotificationDeclaration.TYPE_IDENTIFIER,
-        AppBskyNotificationDeclaration.generatedSerializer(),
+/** A declaration of the user's choices related to notifications that can be produced by them. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyNotificationDeclarationSerializer::class)
+data class AppBskyNotificationDeclaration(
+    /** A declaration of the user's preference for allowing activity subscriptions from other users. Absence of a record implies 'followers'. */
+    @SerialName("allowSubscriptions")
+    val allowSubscriptions: String,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        allowSubscriptions: String,
+    ) : this(
+        allowSubscriptions,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        allowSubscriptions: String = this.allowSubscriptions,
+    ): AppBskyNotificationDeclaration = copy(
+        allowSubscriptions = allowSubscriptions,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.notification.declaration"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyNotificationDeclarationSerializer : ExtensibleLexiconSerializer<AppBskyNotificationDeclaration>(
+AppBskyNotificationDeclaration.TYPE_IDENTIFIER,
+    AppBskyNotificationDeclaration.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

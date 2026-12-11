@@ -65,30 +65,90 @@ object AppBskyFeedGeneratorLabelsUnionSerializer : kotlinx.serialization.KSerial
     }
 }
 
-    /**
-     * Record declaring of the existence of a feed generator, and containing metadata about it. The record can exist in any repository.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = AppBskyFeedGeneratorSerializer::class)
-    data class AppBskyFeedGenerator(
-        @SerialName("did")
-        val did: DID,        @SerialName("displayName")
-        val displayName: String,        @SerialName("description")
-        val description: String? = null,        @SerialName("descriptionFacets")
-        val descriptionFacets: List<AppBskyRichtextFacet>? = null,        @SerialName("avatar")
-        val avatar: Blob? = null,/** Declaration that a feed accepts feedback interactions from a client through app.bsky.feed.sendInteractions */        @SerialName("acceptsInteractions")
-        val acceptsInteractions: Boolean? = null,/** Self-label values */        @SerialName("labels")
-        val labels: AppBskyFeedGeneratorLabelsUnion? = null,        @SerialName("contentMode")
-        val contentMode: String? = null,        @SerialName("createdAt")
-        val createdAt: ATProtocolDate    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.feed.generator"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object AppBskyFeedGeneratorSerializer : RecordTaggedSerializer<AppBskyFeedGenerator>(
-        AppBskyFeedGenerator.TYPE_IDENTIFIER,
-        AppBskyFeedGenerator.generatedSerializer(),
+/** Record declaring of the existence of a feed generator, and containing metadata about it. The record can exist in any repository. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyFeedGeneratorSerializer::class)
+data class AppBskyFeedGenerator(
+    @SerialName("did")
+    val did: DID,
+    @SerialName("displayName")
+    val displayName: String,
+    @SerialName("description")
+    val description: String? = null,
+    @SerialName("descriptionFacets")
+    val descriptionFacets: List<AppBskyRichtextFacet>? = null,
+    @SerialName("avatar")
+    val avatar: Blob? = null,
+    /** Declaration that a feed accepts feedback interactions from a client through app.bsky.feed.sendInteractions */
+    @SerialName("acceptsInteractions")
+    val acceptsInteractions: Boolean? = null,
+    /** Self-label values */
+    @SerialName("labels")
+    val labels: AppBskyFeedGeneratorLabelsUnion? = null,
+    @SerialName("contentMode")
+    val contentMode: String? = null,
+    @SerialName("createdAt")
+    val createdAt: ATProtocolDate,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        did: DID,
+        displayName: String,
+        description: String? = null,
+        descriptionFacets: List<AppBskyRichtextFacet>? = null,
+        avatar: Blob? = null,
+        acceptsInteractions: Boolean? = null,
+        labels: AppBskyFeedGeneratorLabelsUnion? = null,
+        contentMode: String? = null,
+        createdAt: ATProtocolDate,
+    ) : this(
+        did,
+        displayName,
+        description,
+        descriptionFacets,
+        avatar,
+        acceptsInteractions,
+        labels,
+        contentMode,
+        createdAt,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        did: DID = this.did,
+        displayName: String = this.displayName,
+        description: String? = this.description,
+        descriptionFacets: List<AppBskyRichtextFacet>? = this.descriptionFacets,
+        avatar: Blob? = this.avatar,
+        acceptsInteractions: Boolean? = this.acceptsInteractions,
+        labels: AppBskyFeedGeneratorLabelsUnion? = this.labels,
+        contentMode: String? = this.contentMode,
+        createdAt: ATProtocolDate = this.createdAt,
+    ): AppBskyFeedGenerator = copy(
+        did = did,
+        displayName = displayName,
+        description = description,
+        descriptionFacets = descriptionFacets,
+        avatar = avatar,
+        acceptsInteractions = acceptsInteractions,
+        labels = labels,
+        contentMode = contentMode,
+        createdAt = createdAt,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.feed.generator"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyFeedGeneratorSerializer : ExtensibleLexiconSerializer<AppBskyFeedGenerator>(
+AppBskyFeedGenerator.TYPE_IDENTIFIER,
+    AppBskyFeedGenerator.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

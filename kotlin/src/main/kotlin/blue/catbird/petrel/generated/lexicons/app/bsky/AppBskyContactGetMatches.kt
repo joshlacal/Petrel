@@ -20,13 +20,15 @@ object AppBskyContactGetMatchesDefs {
     data class AppBskyContactGetMatchesParameters(
         @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyContactGetMatchesParameters> {
+        override fun withCursor(cursor: String?): AppBskyContactGetMatchesParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyContactGetMatchesOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("matches")
-        val matches: List<AppBskyActorDefsProfileView>    )
+        override val cursor: String? = null,        @SerialName("matches")
+        val matches: List<AppBskyActorDefsProfileView>    ) : XrpcCursorPage
 
 sealed class AppBskyContactGetMatchesError(val name: String, val description: String?) {
         object InvalidDid: AppBskyContactGetMatchesError("InvalidDid", null)

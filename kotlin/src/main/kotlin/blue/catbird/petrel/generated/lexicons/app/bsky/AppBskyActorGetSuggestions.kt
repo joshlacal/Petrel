@@ -20,15 +20,17 @@ object AppBskyActorGetSuggestionsDefs {
     data class AppBskyActorGetSuggestionsParameters(
         @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyActorGetSuggestionsParameters> {
+        override fun withCursor(cursor: String?): AppBskyActorGetSuggestionsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyActorGetSuggestionsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("actors")
+        override val cursor: String? = null,        @SerialName("actors")
         val actors: List<AppBskyActorDefsProfileView>,// DEPRECATED: use recIdStr instead.        @SerialName("recId")
         val recId: Long? = null,// Snowflake for this recommendation, use when submitting recommendation events.        @SerialName("recIdStr")
-        val recIdStr: String? = null    )
+        val recIdStr: String? = null    ) : XrpcCursorPage
 
 /**
  * Get a list of suggested actors. Expected use is discovery of accounts to follow during new account onboarding.

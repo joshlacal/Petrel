@@ -59,12 +59,47 @@ object AppBskyLabelerDefsDefs {
         }
     }
 
-    @Serializable
-    data class AppBskyLabelerDefsLabelerPolicies(
-/** The label values which this labeler publishes. May include global or custom labels. */        @SerialName("labelValues")
-        val labelValues: List<ComAtprotoLabelDefsLabelValue>,/** Label values created by this labeler and scoped exclusively to it. Labels defined here will override global label definitions for this labeler. */        @SerialName("labelValueDefinitions")
-        val labelValueDefinitions: List<ComAtprotoLabelDefsLabelValueDefinition>? = null    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.labeler.defs#labelerPolicies"
-        }
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyLabelerDefsLabelerPoliciesSerializer::class)
+data class AppBskyLabelerDefsLabelerPolicies(
+    /** The label values which this labeler publishes. May include global or custom labels. */
+    @SerialName("labelValues")
+    val labelValues: List<ComAtprotoLabelDefsLabelValue>,
+    /** Label values created by this labeler and scoped exclusively to it. Labels defined here will override global label definitions for this labeler. */
+    @SerialName("labelValueDefinitions")
+    val labelValueDefinitions: List<ComAtprotoLabelDefsLabelValueDefinition>? = null,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        labelValues: List<ComAtprotoLabelDefsLabelValue>,
+        labelValueDefinitions: List<ComAtprotoLabelDefsLabelValueDefinition>? = null,
+    ) : this(
+        labelValues,
+        labelValueDefinitions,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        labelValues: List<ComAtprotoLabelDefsLabelValue> = this.labelValues,
+        labelValueDefinitions: List<ComAtprotoLabelDefsLabelValueDefinition>? = this.labelValueDefinitions,
+    ): AppBskyLabelerDefsLabelerPolicies = copy(
+        labelValues = labelValues,
+        labelValueDefinitions = labelValueDefinitions,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.labeler.defs#labelerPolicies"
     }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyLabelerDefsLabelerPoliciesSerializer : ExtensibleLexiconSerializer<AppBskyLabelerDefsLabelerPolicies>(
+"",
+    AppBskyLabelerDefsLabelerPolicies.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

@@ -16,23 +16,46 @@ object ComAtprotoMemberspaceMemberDefs {
     const val TYPE_IDENTIFIER = "com.atproto.memberspace.member"
 }
 
-    /**
-     * A published entry in a space's member list, keyed by the member's DID. Only authoritative in the space authority's repo.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = ComAtprotoMemberspaceMemberSerializer::class)
-    data class ComAtprotoMemberspaceMember(
-        @SerialName("read")
-        val read: Boolean,        @SerialName("write")
-        val write: Boolean    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "com.atproto.memberspace.member"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object ComAtprotoMemberspaceMemberSerializer : RecordTaggedSerializer<ComAtprotoMemberspaceMember>(
-        ComAtprotoMemberspaceMember.TYPE_IDENTIFIER,
-        ComAtprotoMemberspaceMember.generatedSerializer(),
+/** A published entry in a space's member list, keyed by the member's DID. Only authoritative in the space authority's repo. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = ComAtprotoMemberspaceMemberSerializer::class)
+data class ComAtprotoMemberspaceMember(
+    @SerialName("read")
+    val read: Boolean,
+    @SerialName("write")
+    val write: Boolean,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        read: Boolean,
+        write: Boolean,
+    ) : this(
+        read,
+        write,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        read: Boolean = this.read,
+        write: Boolean = this.write,
+    ): ComAtprotoMemberspaceMember = copy(
+        read = read,
+        write = write,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "com.atproto.memberspace.member"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object ComAtprotoMemberspaceMemberSerializer : ExtensibleLexiconSerializer<ComAtprotoMemberspaceMember>(
+ComAtprotoMemberspaceMember.TYPE_IDENTIFIER,
+    ComAtprotoMemberspaceMember.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

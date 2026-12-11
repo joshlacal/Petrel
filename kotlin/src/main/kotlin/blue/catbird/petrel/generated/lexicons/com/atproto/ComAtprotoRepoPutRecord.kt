@@ -16,16 +16,131 @@ object ComAtprotoRepoPutRecordDefs {
     const val TYPE_IDENTIFIER = "com.atproto.repo.putRecord"
 }
 
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = ComAtprotoRepoPutRecordInputSerializer::class)
+data class ComAtprotoRepoPutRecordInput(
+    /** The handle or DID of the repo (aka, current account). */
+    @SerialName("repo")
+    val repo: ATIdentifier,
+    /** The NSID of the record collection. */
+    @SerialName("collection")
+    val collection: NSID,
+    /** The Record Key. */
+    @SerialName("rkey")
+    val rkey: String,
+    /** Can be set to 'false' to skip Lexicon schema validation of record data, 'true' to require it, or leave unset to validate only for known Lexicons. */
+    @SerialName("validate")
+    val validate: Boolean? = null,
+    /** The record to write. */
+    @SerialName("record")
+    val record: JsonElement,
+    /** Compare and swap with the previous record by CID. WARNING: nullable and optional field; may cause problems with golang implementation */
+    @SerialName("swapRecord")
+    val swapRecord: CID? = null,
+    /** Compare and swap with the previous commit by CID. */
+    @SerialName("swapCommit")
+    val swapCommit: CID? = null,
+    /** When swapRecord is null, include an explicit null on the wire. */
+    @Transient val swapRecordIsExplicitNull: Boolean = false,
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        repo: ATIdentifier,
+        collection: NSID,
+        rkey: String,
+        validate: Boolean? = null,
+        record: JsonElement,
+        swapRecord: CID? = null,
+        swapCommit: CID? = null,
+    ) : this(
+        repo,
+        collection,
+        rkey,
+        validate,
+        record,
+        swapRecord,
+        swapCommit,
+        false,
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        repo: ATIdentifier = this.repo,
+        collection: NSID = this.collection,
+        rkey: String = this.rkey,
+        validate: Boolean? = this.validate,
+        record: JsonElement = this.record,
+        swapRecord: CID? = this.swapRecord,
+        swapCommit: CID? = this.swapCommit,
+    ): ComAtprotoRepoPutRecordInput = copy(
+        repo = repo,
+        collection = collection,
+        rkey = rkey,
+        validate = validate,
+        record = record,
+        swapRecord = swapRecord,
+        swapCommit = swapCommit,
+        swapRecordIsExplicitNull = this.swapRecordIsExplicitNull,
+    )
+}
+
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
-    data class ComAtprotoRepoPutRecordInput(
-// The handle or DID of the repo (aka, current account).        @SerialName("repo")
-        val repo: ATIdentifier,// The NSID of the record collection.        @SerialName("collection")
-        val collection: NSID,// The Record Key.        @SerialName("rkey")
-        val rkey: String,// Can be set to 'false' to skip Lexicon schema validation of record data, 'true' to require it, or leave unset to validate only for known Lexicons.        @SerialName("validate")
-        val validate: Boolean? = null,// The record to write.        @SerialName("record")
-        val record: JsonElement,// Compare and swap with the previous record by CID. WARNING: nullable and optional field; may cause problems with golang implementation        @SerialName("swapRecord")
-        val swapRecord: CID? = null,// Compare and swap with the previous commit by CID.        @SerialName("swapCommit")
-        val swapCommit: CID? = null    )
+@SerialName("blue.catbird.petrel.generated.ComAtprotoRepoPutRecordInput")
+private data class ComAtprotoRepoPutRecordInputWire(
+    @SerialName("repo")
+    val repo: ATIdentifier,
+    @SerialName("collection")
+    val collection: NSID,
+    @SerialName("rkey")
+    val rkey: String,
+    @SerialName("validate")
+    val validate: Boolean? = null,
+    @SerialName("record")
+    val record: JsonElement,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("swapRecord")
+    val swapRecord: OptionalNullable<CID> = OptionalNullable.Absent,
+    @SerialName("swapCommit")
+    val swapCommit: CID? = null,
+)
+
+object ComAtprotoRepoPutRecordInputSerializer : KSerializer<ComAtprotoRepoPutRecordInput> {
+    private val wire = ComAtprotoRepoPutRecordInputWire.serializer()
+    override val descriptor = wire.descriptor
+
+    override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: ComAtprotoRepoPutRecordInput) {
+        val fields = ComAtprotoRepoPutRecordInputWire(
+            repo = value.repo,
+            collection = value.collection,
+            rkey = value.rkey,
+            validate = value.validate,
+            record = value.record,
+            swapRecord = when {
+                value.swapRecord != null -> OptionalNullable.Value(value.swapRecord)
+                value.swapRecordIsExplicitNull -> OptionalNullable.Null
+                else -> OptionalNullable.Absent
+            },
+            swapCommit = value.swapCommit,
+        )
+        encoder.encodeSerializableValue(wire, fields)
+    }
+
+    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ComAtprotoRepoPutRecordInput {
+        val fields = decoder.decodeSerializableValue(wire)
+        return ComAtprotoRepoPutRecordInput(
+            repo = fields.repo,
+            collection = fields.collection,
+            rkey = fields.rkey,
+            validate = fields.validate,
+            record = fields.record,
+            swapRecord = fields.swapRecord.valueOrNull(),
+            swapCommit = fields.swapCommit,
+            swapRecordIsExplicitNull = fields.swapRecord === OptionalNullable.Null,
+        )
+    }
+}
 
     @Serializable
     data class ComAtprotoRepoPutRecordOutput(

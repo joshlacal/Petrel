@@ -16,11 +16,65 @@ object ComAtprotoMemberspacePolicyDefs {
     const val TYPE_IDENTIFIER = "com.atproto.memberspace.policy"
 }
 
-@Serializable
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = ComAtprotoMemberspacePolicySerializer::class)
 data class ComAtprotoMemberspacePolicy(
-// If true, anyone may read the space. Otherwise, only members with read access.    @SerialName("publicRead")
-    val publicRead: Boolean? = null,// If true, any account's writes are tracked in the writer set, except members without write access. Otherwise, only members with write access.    @SerialName("publicWrite")
-    val publicWrite: Boolean? = null,// If set, only these apps (by OAuth client ID) may read the space.    @SerialName("allowedApps")
-    val allowedApps: List<URI>? = null,// Publish the policy as a com.atproto.space.policy record in the space.    @SerialName("publishPolicy")
-    val publishPolicy: Boolean? = null,// Publish the member list as com.atproto.memberspace.member records in the space.    @SerialName("publishMembers")
-    val publishMembers: Boolean? = null)
+    /** If true, anyone may read the space. Otherwise, only members with read access. */
+    @SerialName("publicRead")
+    val publicRead: Boolean? = null,
+    /** If true, any account's writes are tracked in the writer set, except members without write access. Otherwise, only members with write access. */
+    @SerialName("publicWrite")
+    val publicWrite: Boolean? = null,
+    /** If set, only these apps (by OAuth client ID) may read the space. */
+    @SerialName("allowedApps")
+    val allowedApps: List<URI>? = null,
+    /** Publish the policy as a com.atproto.space.policy record in the space. */
+    @SerialName("publishPolicy")
+    val publishPolicy: Boolean? = null,
+    /** Publish the member list as com.atproto.memberspace.member records in the space. */
+    @SerialName("publishMembers")
+    val publishMembers: Boolean? = null,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        publicRead: Boolean? = null,
+        publicWrite: Boolean? = null,
+        allowedApps: List<URI>? = null,
+        publishPolicy: Boolean? = null,
+        publishMembers: Boolean? = null,
+    ) : this(
+        publicRead,
+        publicWrite,
+        allowedApps,
+        publishPolicy,
+        publishMembers,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        publicRead: Boolean? = this.publicRead,
+        publicWrite: Boolean? = this.publicWrite,
+        allowedApps: List<URI>? = this.allowedApps,
+        publishPolicy: Boolean? = this.publishPolicy,
+        publishMembers: Boolean? = this.publishMembers,
+    ): ComAtprotoMemberspacePolicy = copy(
+        publicRead = publicRead,
+        publicWrite = publicWrite,
+        allowedApps = allowedApps,
+        publishPolicy = publishPolicy,
+        publishMembers = publishMembers,
+        extraFields = this.extraFields,
+    )
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object ComAtprotoMemberspacePolicySerializer : ExtensibleLexiconSerializer<ComAtprotoMemberspacePolicy>(
+"",
+    ComAtprotoMemberspacePolicy.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

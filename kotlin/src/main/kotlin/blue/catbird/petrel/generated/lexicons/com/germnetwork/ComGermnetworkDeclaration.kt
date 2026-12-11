@@ -16,36 +16,114 @@ object ComGermnetworkDeclarationDefs {
     const val TYPE_IDENTIFIER = "com.germnetwork.declaration"
 }
 
-    @Serializable
-    data class ComGermnetworkDeclarationMessageMe(
-/** A URL to present to an account that does not have its own com.germnetwork.declaration record, must have an empty fragment component, where the app should fill in the fragment component with the DIDs of the two accounts who wish to message each other */        @SerialName("messageMeUrl")
-        val messageMeUrl: URI,/** The policy of who can message the account, this value is included in the keyPackage, but is duplicated here to allow applications to decide if they should show a 'Message on Germ' button to the viewer. */        @SerialName("showButtonTo")
-        val showButtonTo: String    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "com.germnetwork.declaration#messageMe"
-        }
-    }
-
-    /**
-     * A declaration of a Germ Network account
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = ComGermnetworkDeclarationSerializer::class)
-    data class ComGermnetworkDeclaration(
-/** Semver version number, without pre-release or build information, for the format of opaque content */        @SerialName("version")
-        val version: String,/** Opaque value, an ed25519 public key prefixed with a byte enum */        @SerialName("currentKey")
-        val currentKey: Bytes,/** Controls who can message this account */        @SerialName("messageMe")
-        val messageMe: ComGermnetworkDeclarationMessageMe? = null,/** Opaque value, contains MLS KeyPackage(s), and other signature data, and is signed by the currentKey */        @SerialName("keyPackage")
-        val keyPackage: Bytes? = null,/** Array of opaque values to allow for key rolling */        @SerialName("continuityProofs")
-        val continuityProofs: List<JsonElement>? = null    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "com.germnetwork.declaration"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object ComGermnetworkDeclarationSerializer : RecordTaggedSerializer<ComGermnetworkDeclaration>(
-        ComGermnetworkDeclaration.TYPE_IDENTIFIER,
-        ComGermnetworkDeclaration.generatedSerializer(),
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = ComGermnetworkDeclarationMessageMeSerializer::class)
+data class ComGermnetworkDeclarationMessageMe(
+    /** A URL to present to an account that does not have its own com.germnetwork.declaration record, must have an empty fragment component, where the app should fill in the fragment component with the DIDs of the two accounts who wish to message each other */
+    @SerialName("messageMeUrl")
+    val messageMeUrl: URI,
+    /** The policy of who can message the account, this value is included in the keyPackage, but is duplicated here to allow applications to decide if they should show a 'Message on Germ' button to the viewer. */
+    @SerialName("showButtonTo")
+    val showButtonTo: String,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        messageMeUrl: URI,
+        showButtonTo: String,
+    ) : this(
+        messageMeUrl,
+        showButtonTo,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        messageMeUrl: URI = this.messageMeUrl,
+        showButtonTo: String = this.showButtonTo,
+    ): ComGermnetworkDeclarationMessageMe = copy(
+        messageMeUrl = messageMeUrl,
+        showButtonTo = showButtonTo,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "com.germnetwork.declaration#messageMe"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object ComGermnetworkDeclarationMessageMeSerializer : ExtensibleLexiconSerializer<ComGermnetworkDeclarationMessageMe>(
+"",
+    ComGermnetworkDeclarationMessageMe.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
+
+/** A declaration of a Germ Network account */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = ComGermnetworkDeclarationSerializer::class)
+data class ComGermnetworkDeclaration(
+    /** Semver version number, without pre-release or build information, for the format of opaque content */
+    @SerialName("version")
+    val version: String,
+    /** Opaque value, an ed25519 public key prefixed with a byte enum */
+    @SerialName("currentKey")
+    val currentKey: Bytes,
+    /** Controls who can message this account */
+    @SerialName("messageMe")
+    val messageMe: ComGermnetworkDeclarationMessageMe? = null,
+    /** Opaque value, contains MLS KeyPackage(s), and other signature data, and is signed by the currentKey */
+    @SerialName("keyPackage")
+    val keyPackage: Bytes? = null,
+    /** Array of opaque values to allow for key rolling */
+    @SerialName("continuityProofs")
+    val continuityProofs: List<JsonElement>? = null,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        version: String,
+        currentKey: Bytes,
+        messageMe: ComGermnetworkDeclarationMessageMe? = null,
+        keyPackage: Bytes? = null,
+        continuityProofs: List<JsonElement>? = null,
+    ) : this(
+        version,
+        currentKey,
+        messageMe,
+        keyPackage,
+        continuityProofs,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        version: String = this.version,
+        currentKey: Bytes = this.currentKey,
+        messageMe: ComGermnetworkDeclarationMessageMe? = this.messageMe,
+        keyPackage: Bytes? = this.keyPackage,
+        continuityProofs: List<JsonElement>? = this.continuityProofs,
+    ): ComGermnetworkDeclaration = copy(
+        version = version,
+        currentKey = currentKey,
+        messageMe = messageMe,
+        keyPackage = keyPackage,
+        continuityProofs = continuityProofs,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "com.germnetwork.declaration"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object ComGermnetworkDeclarationSerializer : ExtensibleLexiconSerializer<ComGermnetworkDeclaration>(
+ComGermnetworkDeclaration.TYPE_IDENTIFIER,
+    ComGermnetworkDeclaration.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

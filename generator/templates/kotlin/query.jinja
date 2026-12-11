@@ -1,7 +1,7 @@
 /**
- * {{ description | escapeComment }}
+{% if description %} * {{ description | escapeComment }}
  *
- * Endpoint: {{ endpoint | escapeStringLiteral }}
+{% endif %} * Endpoint: {{ endpoint | escapeStringLiteral }}
  */
 suspend fun {{ receiver_type }}.{{ function_name }}(
     {% if has_parameters %}parameters: {{ parameters_type }}{% endif %}

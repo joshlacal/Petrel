@@ -65,32 +65,107 @@ object AppBskyActorProfileLabelsUnionSerializer : kotlinx.serialization.KSeriali
     }
 }
 
-    /**
-     * A declaration of a Bluesky account profile.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = AppBskyActorProfileSerializer::class)
-    data class AppBskyActorProfile(
-        @SerialName("displayName")
-        val displayName: String? = null,/** Free-form profile description text. */        @SerialName("description")
-        val description: String? = null,/** Free-form pronouns text. */        @SerialName("pronouns")
-        val pronouns: String? = null,/** Deprecated: use links instead. */        @SerialName("website")
-        val website: URI? = null,/** Small image to be displayed next to posts from account. AKA, 'profile picture' */        @SerialName("avatar")
-        val avatar: Blob? = null,/** Larger horizontal image to display behind profile view. */        @SerialName("banner")
-        val banner: Blob? = null,/** Self-label values, specific to the Bluesky application, on the overall account. */        @SerialName("labels")
-        val labels: AppBskyActorProfileLabelsUnion? = null,        @SerialName("joinedViaStarterPack")
-        val joinedViaStarterPack: ComAtprotoRepoStrongRef? = null,        @SerialName("pinnedPost")
-        val pinnedPost: ComAtprotoRepoStrongRef? = null,/** Links shown on the profile, in display order. Each ref points to an app.bsky.actor.link record in this repo. */        @SerialName("links")
-        val links: List<ComAtprotoRepoStrongRef>? = null,        @SerialName("createdAt")
-        val createdAt: ATProtocolDate? = null    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.actor.profile"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object AppBskyActorProfileSerializer : RecordTaggedSerializer<AppBskyActorProfile>(
-        AppBskyActorProfile.TYPE_IDENTIFIER,
-        AppBskyActorProfile.generatedSerializer(),
+/** A declaration of a Bluesky account profile. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyActorProfileSerializer::class)
+data class AppBskyActorProfile(
+    @SerialName("displayName")
+    val displayName: String? = null,
+    /** Free-form profile description text. */
+    @SerialName("description")
+    val description: String? = null,
+    /** Free-form pronouns text. */
+    @SerialName("pronouns")
+    val pronouns: String? = null,
+    /** Deprecated: use links instead. */
+    @SerialName("website")
+    val website: URI? = null,
+    /** Small image to be displayed next to posts from account. AKA, 'profile picture' */
+    @SerialName("avatar")
+    val avatar: Blob? = null,
+    /** Larger horizontal image to display behind profile view. */
+    @SerialName("banner")
+    val banner: Blob? = null,
+    /** Self-label values, specific to the Bluesky application, on the overall account. */
+    @SerialName("labels")
+    val labels: AppBskyActorProfileLabelsUnion? = null,
+    @SerialName("joinedViaStarterPack")
+    val joinedViaStarterPack: ComAtprotoRepoStrongRef? = null,
+    @SerialName("pinnedPost")
+    val pinnedPost: ComAtprotoRepoStrongRef? = null,
+    /** Links shown on the profile, in display order. Each ref points to an app.bsky.actor.link record in this repo. */
+    @SerialName("links")
+    val links: List<ComAtprotoRepoStrongRef>? = null,
+    @SerialName("createdAt")
+    val createdAt: ATProtocolDate? = null,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        displayName: String? = null,
+        description: String? = null,
+        pronouns: String? = null,
+        website: URI? = null,
+        avatar: Blob? = null,
+        banner: Blob? = null,
+        labels: AppBskyActorProfileLabelsUnion? = null,
+        joinedViaStarterPack: ComAtprotoRepoStrongRef? = null,
+        pinnedPost: ComAtprotoRepoStrongRef? = null,
+        links: List<ComAtprotoRepoStrongRef>? = null,
+        createdAt: ATProtocolDate? = null,
+    ) : this(
+        displayName,
+        description,
+        pronouns,
+        website,
+        avatar,
+        banner,
+        labels,
+        joinedViaStarterPack,
+        pinnedPost,
+        links,
+        createdAt,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        displayName: String? = this.displayName,
+        description: String? = this.description,
+        pronouns: String? = this.pronouns,
+        website: URI? = this.website,
+        avatar: Blob? = this.avatar,
+        banner: Blob? = this.banner,
+        labels: AppBskyActorProfileLabelsUnion? = this.labels,
+        joinedViaStarterPack: ComAtprotoRepoStrongRef? = this.joinedViaStarterPack,
+        pinnedPost: ComAtprotoRepoStrongRef? = this.pinnedPost,
+        links: List<ComAtprotoRepoStrongRef>? = this.links,
+        createdAt: ATProtocolDate? = this.createdAt,
+    ): AppBskyActorProfile = copy(
+        displayName = displayName,
+        description = description,
+        pronouns = pronouns,
+        website = website,
+        avatar = avatar,
+        banner = banner,
+        labels = labels,
+        joinedViaStarterPack = joinedViaStarterPack,
+        pinnedPost = pinnedPost,
+        links = links,
+        createdAt = createdAt,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.actor.profile"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyActorProfileSerializer : ExtensibleLexiconSerializer<AppBskyActorProfile>(
+AppBskyActorProfile.TYPE_IDENTIFIER,
+    AppBskyActorProfile.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

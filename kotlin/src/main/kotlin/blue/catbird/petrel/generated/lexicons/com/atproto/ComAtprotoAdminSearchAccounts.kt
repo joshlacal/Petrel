@@ -20,14 +20,16 @@ object ComAtprotoAdminSearchAccountsDefs {
     data class ComAtprotoAdminSearchAccountsParameters(
         @SerialName("email")
         val email: String? = null,        @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("limit")
-        val limit: Int? = null    )
+        override val cursor: String? = null,        @SerialName("limit")
+        val limit: Int? = null    ) : XrpcCursorParameters<ComAtprotoAdminSearchAccountsParameters> {
+        override fun withCursor(cursor: String?): ComAtprotoAdminSearchAccountsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ComAtprotoAdminSearchAccountsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("accounts")
-        val accounts: List<ComAtprotoAdminDefsAccountView>    )
+        override val cursor: String? = null,        @SerialName("accounts")
+        val accounts: List<ComAtprotoAdminDefsAccountView>    ) : XrpcCursorPage
 
 /**
  * Get list of accounts that matches your search query.

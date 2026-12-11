@@ -16,22 +16,41 @@ object AppBskyActorContentVisibilityDeclarationDefs {
     const val TYPE_IDENTIFIER = "app.bsky.actor.contentVisibilityDeclaration"
 }
 
-    /**
-     * A declaration of an account's preferences for appearing in content discovery surfaces.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = AppBskyActorContentVisibilityDeclarationSerializer::class)
-    data class AppBskyActorContentVisibilityDeclaration(
-/** Whether the account requests that its posts be hidden from algorithmic recommendations. Consumers must treat a missing record as false. */        @SerialName("hideFromAlgorithmicRecommendations")
-        val hideFromAlgorithmicRecommendations: Boolean    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.actor.contentVisibilityDeclaration"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object AppBskyActorContentVisibilityDeclarationSerializer : RecordTaggedSerializer<AppBskyActorContentVisibilityDeclaration>(
-        AppBskyActorContentVisibilityDeclaration.TYPE_IDENTIFIER,
-        AppBskyActorContentVisibilityDeclaration.generatedSerializer(),
+/** A declaration of an account's preferences for appearing in content discovery surfaces. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyActorContentVisibilityDeclarationSerializer::class)
+data class AppBskyActorContentVisibilityDeclaration(
+    /** Whether the account requests that its posts be hidden from algorithmic recommendations. Consumers must treat a missing record as false. */
+    @SerialName("hideFromAlgorithmicRecommendations")
+    val hideFromAlgorithmicRecommendations: Boolean,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        hideFromAlgorithmicRecommendations: Boolean,
+    ) : this(
+        hideFromAlgorithmicRecommendations,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        hideFromAlgorithmicRecommendations: Boolean = this.hideFromAlgorithmicRecommendations,
+    ): AppBskyActorContentVisibilityDeclaration = copy(
+        hideFromAlgorithmicRecommendations = hideFromAlgorithmicRecommendations,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.actor.contentVisibilityDeclaration"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyActorContentVisibilityDeclarationSerializer : ExtensibleLexiconSerializer<AppBskyActorContentVisibilityDeclaration>(
+AppBskyActorContentVisibilityDeclaration.TYPE_IDENTIFIER,
+    AppBskyActorContentVisibilityDeclaration.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

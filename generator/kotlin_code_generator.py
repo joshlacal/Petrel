@@ -9,6 +9,37 @@ from kotlin_enum_generator import KotlinEnumGenerator
 from kotlin_templates import KotlinTemplateManager
 
 
+def record_value_refs(registry):
+    """Named definitions reachable from repository records, including array and union members."""
+    pending = [key for key, schema in registry.items() if schema.get('type') == 'record']
+    visited = set()
+
+    def references(schema):
+        kind = schema.get('type')
+        if kind == 'record':
+            yield from references(schema['record'])
+        elif kind == 'object':
+            for prop in schema.get('properties', {}).values():
+                yield from references(prop)
+        elif kind == 'array':
+            yield from references(schema['items'])
+        elif kind == 'ref':
+            yield schema['ref']
+        elif kind == 'union':
+            yield from schema.get('refs', [])
+
+    while pending:
+        key = pending.pop()
+        if key in visited or key not in registry:
+            continue
+        visited.add(key)
+        nsid = key.split('#')[0]
+        for ref in references(registry[key]):
+            target = nsid + ref if ref.startswith('#') else ref
+            pending.append(target.removesuffix('#main'))
+    return visited
+
+
 class KotlinCodeGenerator(BaseCodeGenerator):
     """Generates Kotlin code from lexicons."""
 
@@ -18,6 +49,11 @@ class KotlinCodeGenerator(BaseCodeGenerator):
 
         self.class_name = convert_to_pascal_case(self.lexicon_id)
         self.object_name = self.class_name + "Defs"
+        registry = getattr(cycle_detector, 'schemas_by_ref', None) or {
+            self.lexicon_id if name == 'main' else f"{self.lexicon_id}#{name}": schema
+            for name, schema in self.defs.items()
+        }
+        self.record_values = record_value_refs(registry)
         self.sealed_interfaces = ""
         self.enum_classes = ""
         self.strict_ref_serializers = {}
@@ -149,6 +185,7 @@ class KotlinCodeGenerator(BaseCodeGenerator):
         current_struct_name: str,
         context_identity=None,
         nullable_fields=None,
+        preserve_optional_nulls=False,
     ) -> List[Dict[str, Any]]:
         """Generate property definitions."""
         nullable_fields = nullable_fields or []
@@ -182,7 +219,7 @@ class KotlinCodeGenerator(BaseCodeGenerator):
                 serializer_source = self.template_manager.strict_ref_serializer_template.render(
                     serializer_name=strict_serializer,
                     target_type=kotlin_type.rstrip('?'),
-                    nullable=is_optional or is_nullable,
+                    nullable=(is_optional or is_nullable) and not (preserve_optional_nulls and is_optional and is_nullable),
                     allowed_keys_literal=", ".join(
                         json.dumps(key) for key in allowed_keys
                     ),
@@ -260,6 +297,8 @@ class KotlinCodeGenerator(BaseCodeGenerator):
             properties, required, self.class_name, nullable_fields=nullable
         )
 
+        if self.lexicon_id in self.record_values:
+            return self.record_value(self.class_name, props)
         return self.template_manager.properties_template.render(
             properties=props,
             class_name=self.class_name
@@ -298,6 +337,13 @@ class KotlinCodeGenerator(BaseCodeGenerator):
                     context_identity=("definition", name),
                     nullable_fields=def_schema.get('nullable', []),
                 )
+                ref = f"{self.lexicon_id}#{name}"
+                if ref in self.record_values:
+                    definitions.append({
+                        'type': 'record_value',
+                        'code': self.record_value(class_name, properties, def_schema.get('description', ''), ref),
+                    })
+                    continue
                 definitions.append({
                     'name': class_name,
                     'type': 'data_class',
@@ -392,12 +438,31 @@ class KotlinCodeGenerator(BaseCodeGenerator):
             nullable_fields=record_schema.get('nullable', []),
         )
 
+        return self.record_value(self.class_name, properties, self.description, self.lexicon_id, tagged=True)
+
+    def record_value(self, class_name, properties, description='', type_identifier=None, tagged=False):
+        extras = 'extraFields'
+        while any(prop['name'] == extras for prop in properties):
+            extras += '_'
         return self.template_manager.record_template.render(
-            lexicon_id=self.lexicon_id,
-            class_name=self.class_name,
-            properties=properties,
-            description=self.description
+            class_name=class_name, properties=properties, description=description,
+            extra_fields=extras, type_identifier=type_identifier, tagged=tagged,
         )
+
+    def is_cursor_paginated(self) -> bool:
+        """Match queries with an optional, opaque string cursor on both sides."""
+        output = self.main_def.get('output', {})
+        schema = output.get('schema', {})
+        if (self.main_def.get('type') != 'query'
+                or output.get('encoding', 'application/json') != 'application/json'
+                or schema.get('type') != 'object'):
+            return False
+        for obj in (self.main_def.get('parameters', {}), schema):
+            cursor = obj.get('properties', {}).get('cursor', {})
+            if (cursor.get('type') != 'string' or 'cursor' in obj.get('required', [])
+                    or any(key in cursor for key in ('format', 'enum', 'knownValues'))):
+                return False
+        return 'cursor' not in schema.get('nullable', [])
 
     def generate_parameters(self, parameters: Optional[Dict[str, Any]]) -> str:
         """Generate query parameters data class."""
@@ -412,6 +477,7 @@ class KotlinCodeGenerator(BaseCodeGenerator):
         )
 
         return self.template_manager.parameters_template.render(
+            paginated=self.is_cursor_paginated(),
             properties=properties,
             class_name=self.class_name
         )
@@ -445,8 +511,23 @@ class KotlinCodeGenerator(BaseCodeGenerator):
                 input_schema.get('required', []),
                 self.class_name + "Input",
                 nullable_fields=input_schema.get('nullable', []),
+                preserve_optional_nulls=True,
             )
 
+        # Keep nullable and omitted procedure arguments distinct on the wire.
+        nullable_optional = set(input_schema.get('nullable', ())) - set(input_schema.get('required', ()))
+        if nullable_optional:
+            used = {prop['name'] for prop in properties}
+            presence = [prop for prop in properties if prop['name'] in nullable_optional]
+            for prop in presence:
+                flag = prop['name'] + 'IsExplicitNull'
+                while flag in used:
+                    flag += '_'
+                used.add(flag)
+                prop['flag'] = flag
+            return self.template_manager.env.get_template('optionalNullableInput.jinja').render(
+                class_name=self.class_name, properties=properties, presence=presence,
+            )
         return self.template_manager.input_template.render(
             properties=properties,
             class_name=self.class_name
@@ -503,6 +584,7 @@ class KotlinCodeGenerator(BaseCodeGenerator):
             properties = []
 
         return self.template_manager.output_template.render(
+            paginated=self.is_cursor_paginated(),
             is_type_alias=False,
             type_alias_target=None,
             properties=properties,

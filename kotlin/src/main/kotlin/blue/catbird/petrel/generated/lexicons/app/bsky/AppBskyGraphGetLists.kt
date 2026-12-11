@@ -21,14 +21,16 @@ object AppBskyGraphGetListsDefs {
 // The account (actor) to enumerate lists from.        @SerialName("actor")
         val actor: ATIdentifier,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null,// Optional filter by list purpose. If not specified, all supported types are returned.        @SerialName("purposes")
-        val purposes: List<String>? = null    )
+        override val cursor: String? = null,// Optional filter by list purpose. If not specified, all supported types are returned.        @SerialName("purposes")
+        val purposes: List<String>? = null    ) : XrpcCursorParameters<AppBskyGraphGetListsParameters> {
+        override fun withCursor(cursor: String?): AppBskyGraphGetListsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyGraphGetListsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("lists")
-        val lists: List<AppBskyGraphDefsListView>    )
+        override val cursor: String? = null,        @SerialName("lists")
+        val lists: List<AppBskyGraphDefsListView>    ) : XrpcCursorPage
 
 /**
  * Enumerates the lists created by a specified account (actor).

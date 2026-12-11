@@ -16,36 +16,109 @@ object AppBskyGraphStarterpackDefs {
     const val TYPE_IDENTIFIER = "app.bsky.graph.starterpack"
 }
 
-    @Serializable
-    data class AppBskyGraphStarterpackFeedItem(
-        @SerialName("uri")
-        val uri: ATProtocolURI    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.graph.starterpack#feedItem"
-        }
-    }
-
-    /**
-     * Record defining a starter pack of actors and feeds for new users.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = AppBskyGraphStarterpackSerializer::class)
-    data class AppBskyGraphStarterpack(
-/** Display name for starter pack; can not be empty. */        @SerialName("name")
-        val name: String,        @SerialName("description")
-        val description: String? = null,        @SerialName("descriptionFacets")
-        val descriptionFacets: List<AppBskyRichtextFacet>? = null,/** Reference (AT-URI) to the list record. */        @SerialName("list")
-        val list: ATProtocolURI,        @SerialName("feeds")
-        val feeds: List<AppBskyGraphStarterpackFeedItem>? = null,        @SerialName("createdAt")
-        val createdAt: ATProtocolDate    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.graph.starterpack"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object AppBskyGraphStarterpackSerializer : RecordTaggedSerializer<AppBskyGraphStarterpack>(
-        AppBskyGraphStarterpack.TYPE_IDENTIFIER,
-        AppBskyGraphStarterpack.generatedSerializer(),
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyGraphStarterpackFeedItemSerializer::class)
+data class AppBskyGraphStarterpackFeedItem(
+    @SerialName("uri")
+    val uri: ATProtocolURI,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        uri: ATProtocolURI,
+    ) : this(
+        uri,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        uri: ATProtocolURI = this.uri,
+    ): AppBskyGraphStarterpackFeedItem = copy(
+        uri = uri,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.graph.starterpack#feedItem"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyGraphStarterpackFeedItemSerializer : ExtensibleLexiconSerializer<AppBskyGraphStarterpackFeedItem>(
+"",
+    AppBskyGraphStarterpackFeedItem.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
+
+/** Record defining a starter pack of actors and feeds for new users. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyGraphStarterpackSerializer::class)
+data class AppBskyGraphStarterpack(
+    /** Display name for starter pack; can not be empty. */
+    @SerialName("name")
+    val name: String,
+    @SerialName("description")
+    val description: String? = null,
+    @SerialName("descriptionFacets")
+    val descriptionFacets: List<AppBskyRichtextFacet>? = null,
+    /** Reference (AT-URI) to the list record. */
+    @SerialName("list")
+    val list: ATProtocolURI,
+    @SerialName("feeds")
+    val feeds: List<AppBskyGraphStarterpackFeedItem>? = null,
+    @SerialName("createdAt")
+    val createdAt: ATProtocolDate,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        name: String,
+        description: String? = null,
+        descriptionFacets: List<AppBskyRichtextFacet>? = null,
+        list: ATProtocolURI,
+        feeds: List<AppBskyGraphStarterpackFeedItem>? = null,
+        createdAt: ATProtocolDate,
+    ) : this(
+        name,
+        description,
+        descriptionFacets,
+        list,
+        feeds,
+        createdAt,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        name: String = this.name,
+        description: String? = this.description,
+        descriptionFacets: List<AppBskyRichtextFacet>? = this.descriptionFacets,
+        list: ATProtocolURI = this.list,
+        feeds: List<AppBskyGraphStarterpackFeedItem>? = this.feeds,
+        createdAt: ATProtocolDate = this.createdAt,
+    ): AppBskyGraphStarterpack = copy(
+        name = name,
+        description = description,
+        descriptionFacets = descriptionFacets,
+        list = list,
+        feeds = feeds,
+        createdAt = createdAt,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.graph.starterpack"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyGraphStarterpackSerializer : ExtensibleLexiconSerializer<AppBskyGraphStarterpack>(
+AppBskyGraphStarterpack.TYPE_IDENTIFIER,
+    AppBskyGraphStarterpack.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

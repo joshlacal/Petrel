@@ -22,13 +22,15 @@ object ComAtprotoSpaceListBlobsDefs {
         val space: SpaceRef,        @SerialName("repo")
         val repo: DID,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ComAtprotoSpaceListBlobsParameters> {
+        override fun withCursor(cursor: String?): ComAtprotoSpaceListBlobsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ComAtprotoSpaceListBlobsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("cids")
-        val cids: List<CID>    )
+        override val cursor: String? = null,        @SerialName("cids")
+        val cids: List<CID>    ) : XrpcCursorPage
 
 sealed class ComAtprotoSpaceListBlobsError(val name: String, val description: String?) {
         object SpaceNotFound: ComAtprotoSpaceListBlobsError("SpaceNotFound", null)

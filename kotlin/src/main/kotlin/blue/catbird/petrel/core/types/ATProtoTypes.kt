@@ -196,6 +196,10 @@ fun <T> encodeTypedUnionVariant(
     serializer: KSerializer<T>,
     value: T,
 ) {
+    if (serializer is ExtensibleLexiconSerializer<T>) {
+        serializer.serializeJson(jsonEncoder, value, typeDiscriminator)
+        return
+    }
     val effective = if (serializer is RecordTaggedSerializer<T>) serializer.generated else serializer
     val kind = effective.descriptor.kind
     if (

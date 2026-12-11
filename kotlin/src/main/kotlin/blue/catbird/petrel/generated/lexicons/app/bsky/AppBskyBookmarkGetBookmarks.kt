@@ -20,13 +20,15 @@ object AppBskyBookmarkGetBookmarksDefs {
     data class AppBskyBookmarkGetBookmarksParameters(
         @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyBookmarkGetBookmarksParameters> {
+        override fun withCursor(cursor: String?): AppBskyBookmarkGetBookmarksParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyBookmarkGetBookmarksOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("bookmarks")
-        val bookmarks: List<AppBskyBookmarkDefsBookmarkView>    )
+        override val cursor: String? = null,        @SerialName("bookmarks")
+        val bookmarks: List<AppBskyBookmarkDefsBookmarkView>    ) : XrpcCursorPage
 
 /**
  * Gets views of records bookmarked by the authenticated user. Requires authentication.

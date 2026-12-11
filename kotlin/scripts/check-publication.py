@@ -1,7 +1,6 @@
 """Stage the SDK locally and compile a consumer that only depends on Petrel."""
 import json
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 from xml.etree import ElementTree
@@ -51,8 +50,9 @@ def check():
                        cwd=SDK, check=True)
         version = verify_archives(repository)
 
-        # Reuse the SDK's Kotlin plugin version and dependency repositories.
-        shutil.copyfile(SDK / "settings.gradle.kts", root / "settings.gradle.kts")
+        # Reuse plugin and dependency resolution, excluding the SDK's project tree.
+        settings_prefix = (SDK / "settings.gradle.kts").read_text().split("rootProject.name =", 1)[0]
+        (root / "settings.gradle.kts").write_text(settings_prefix)
         with (root / "settings.gradle.kts").open("a") as settings:
             settings.write('''
 rootProject.name = "external-package-check"
@@ -76,17 +76,38 @@ import blue.catbird.petrel.client.ATProtoClient
 import blue.catbird.petrel.core.cbor.AtprotoDataValue
 import blue.catbird.petrel.core.crypto.ATProtoCrypto
 import blue.catbird.petrel.core.crypto.ATProtoCurve
+import blue.catbird.petrel.generated.AppBskyFeedGetTimelineParameters
+import blue.catbird.petrel.generated.AppBskyFeedPost
+import blue.catbird.petrel.generated.ComAtprotoRepoPutRecordInput
 import blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposMessageUnion
+import blue.catbird.petrel.generated.getTimeline
+import blue.catbird.petrel.network.xrpcPages
 import blue.catbird.petrel.generated.subscribeRepos
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.count
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 fun main() {
     val client = ATProtoClient()
     val transport = HttpClient()
     try {
+        val pages = xrpcPages(AppBskyFeedGetTimelineParameters(), maxPages = 0, fetch = client.app.bsky.feed::getTimeline)
+        runBlocking { check(pages.count() == 0) }
+        val form = ComAtprotoRepoPutRecordInput.serializer()
+        val input = Json.decodeFromString(form, """{"repo":"did:plc:a","collection":"app.bsky.feed.post","rkey":"self","record":{}}""")
+        check(Json.encodeToJsonElement(form, input.copy(swapRecordIsExplicitNull = true)).jsonObject["swapRecord"] === JsonNull)
+        val postCodec = AppBskyFeedPost.serializer()
+        val jsonWithExtensions = Json { ignoreUnknownKeys = true }
+        val post = jsonWithExtensions.decodeFromString(postCodec,
+            """{"text":"before","createdAt":"2024-01-01T00:00:00.000Z","future":{"version":2}}""")
+        check(jsonWithExtensions.encodeToJsonElement(postCodec, post.copy(text = "after")).jsonObject["future"] == post.extraFields["future"])
+        check("future" in post.extraFields)
         // Subscriptions are cold. Constructing one exercises the generated API without dialing a relay.
         val events: Flow<ComAtprotoSyncSubscribeReposMessageUnion> =
             client.com.atproto.sync.subscribeRepos(websocketClient = transport)

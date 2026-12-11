@@ -16,25 +16,62 @@ object AppBskyGraphVerificationDefs {
     const val TYPE_IDENTIFIER = "app.bsky.graph.verification"
 }
 
-    /**
-     * Record declaring a verification relationship between two accounts. Verifications are only considered valid by an app if issued by an account the app considers trusted.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = AppBskyGraphVerificationSerializer::class)
-    data class AppBskyGraphVerification(
-/** DID of the subject the verification applies to. */        @SerialName("subject")
-        val subject: DID,/** Handle of the subject the verification applies to at the moment of verifying, which might not be the same at the time of viewing. The verification is only valid if the current handle matches the one at the time of verifying. */        @SerialName("handle")
-        val handle: Handle,/** Display name of the subject the verification applies to at the moment of verifying, which might not be the same at the time of viewing. The verification is only valid if the current displayName matches the one at the time of verifying. */        @SerialName("displayName")
-        val displayName: String,/** Date of when the verification was created. */        @SerialName("createdAt")
-        val createdAt: ATProtocolDate    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.graph.verification"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object AppBskyGraphVerificationSerializer : RecordTaggedSerializer<AppBskyGraphVerification>(
-        AppBskyGraphVerification.TYPE_IDENTIFIER,
-        AppBskyGraphVerification.generatedSerializer(),
+/** Record declaring a verification relationship between two accounts. Verifications are only considered valid by an app if issued by an account the app considers trusted. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyGraphVerificationSerializer::class)
+data class AppBskyGraphVerification(
+    /** DID of the subject the verification applies to. */
+    @SerialName("subject")
+    val subject: DID,
+    /** Handle of the subject the verification applies to at the moment of verifying, which might not be the same at the time of viewing. The verification is only valid if the current handle matches the one at the time of verifying. */
+    @SerialName("handle")
+    val handle: Handle,
+    /** Display name of the subject the verification applies to at the moment of verifying, which might not be the same at the time of viewing. The verification is only valid if the current displayName matches the one at the time of verifying. */
+    @SerialName("displayName")
+    val displayName: String,
+    /** Date of when the verification was created. */
+    @SerialName("createdAt")
+    val createdAt: ATProtocolDate,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        subject: DID,
+        handle: Handle,
+        displayName: String,
+        createdAt: ATProtocolDate,
+    ) : this(
+        subject,
+        handle,
+        displayName,
+        createdAt,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        subject: DID = this.subject,
+        handle: Handle = this.handle,
+        displayName: String = this.displayName,
+        createdAt: ATProtocolDate = this.createdAt,
+    ): AppBskyGraphVerification = copy(
+        subject = subject,
+        handle = handle,
+        displayName = displayName,
+        createdAt = createdAt,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.graph.verification"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyGraphVerificationSerializer : ExtensibleLexiconSerializer<AppBskyGraphVerification>(
+AppBskyGraphVerification.TYPE_IDENTIFIER,
+    AppBskyGraphVerification.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

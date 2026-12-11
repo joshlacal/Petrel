@@ -1,38 +1,55 @@
 {% if description %}
-    /**
-     * {{ description | escapeComment }}
-     */
+/** {{ description | escapeComment }} */
 {% endif %}
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = {{ class_name }}Serializer::class)
-    {% if properties %}
-    data class {{ class_name }}(
-        {% for prop in properties %}
-        {% if prop.strict_decode %}
-        {% if prop.description %}/** {{ prop.description | escapeComment }} */{{ '\n        ' -}}{% endif %}
-        @Serializable(with = {{ prop.strict_serializer }}::class){{ '\n' -}}
-        {% else %}
-        {% if prop.description %}/** {{ prop.description | escapeComment }} */{% endif %}
-        {% endif %}
-        @SerialName("{{ prop.name | escapeStringLiteral }}")
-        val {{ prop.name | sanitizeKeyword }}: {{ prop.type }}{% if prop.optional %} = null{% endif %}{% if not loop.last %},{% endif %}
-        {% endfor %}
-    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "{{ lexicon_id | escapeStringLiteral }}"
-        }
-    }
-    {% else %}
-    class {{ class_name }} {
-        companion object {
-            const val TYPE_IDENTIFIER = "{{ lexicon_id | escapeStringLiteral }}"
-        }
-    }
-    {% endif %}
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object {{ class_name }}Serializer : RecordTaggedSerializer<{{ class_name }}>(
-        {{ class_name }}.TYPE_IDENTIFIER,
-        {{ class_name }}.generatedSerializer(),
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = {{ class_name }}Serializer::class)
+{% if properties %}data {% endif %}class {{ class_name }}(
+{% for prop in properties %}
+{% if prop.description %}    /** {{ prop.description | escapeComment }} */
+{% endif %}{% if prop.strict_decode %}    @Serializable(with = {{ prop.strict_serializer }}::class)
+{% endif %}    @SerialName("{{ prop.name | escapeStringLiteral }}")
+    val {{ prop.name | sanitizeKeyword }}: {{ prop.type }}{% if prop.optional %} = null{% endif %},
+{% endfor %}
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val {{ extra_fields }}: Map<String, JsonElement> = emptyMap(),
+) {
+{% if properties %}
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+{% for prop in properties %}
+        {{ prop.name | sanitizeKeyword }}: {{ prop.type }}{% if prop.optional %} = null{% endif %},
+{% endfor %}
+    ) : this(
+{% for prop in properties %}
+        {{ prop.name | sanitizeKeyword }},
+{% endfor %}
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+{% for prop in properties %}
+        {{ prop.name | sanitizeKeyword }}: {{ prop.type }} = this.{{ prop.name | sanitizeKeyword }},
+{% endfor %}
+    ): {{ class_name }} = copy(
+{% for prop in properties %}
+        {{ prop.name | sanitizeKeyword }} = {{ prop.name | sanitizeKeyword }},
+{% endfor %}
+        {{ extra_fields }} = this.{{ extra_fields }},
+    )
+{% endif %}
+{% if type_identifier %}
+    companion object {
+        const val TYPE_IDENTIFIER = "{{ type_identifier | escapeStringLiteral }}"
+    }
+{% endif %}
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object {{ class_name }}Serializer : ExtensibleLexiconSerializer<{{ class_name }}>(
+    {% if tagged %}{{ class_name }}.TYPE_IDENTIFIER{% else %}""{% endif %},
+    {{ class_name }}.generatedSerializer(),
+    { it.{{ extra_fields }} },
+    {% if properties %}{ value, fields -> value.copy({{ extra_fields }} = fields) }{% else %}{ _, fields -> {{ class_name }}({{ extra_fields }} = fields) }{% endif %},
+)

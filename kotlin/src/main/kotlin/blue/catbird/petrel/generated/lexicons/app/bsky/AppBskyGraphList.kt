@@ -65,28 +65,78 @@ object AppBskyGraphListLabelsUnionSerializer : kotlinx.serialization.KSerializer
     }
 }
 
-    /**
-     * Record representing a list of accounts (actors). Scope includes both moderation-oriented lists and curration-oriented lists.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = AppBskyGraphListSerializer::class)
-    data class AppBskyGraphList(
-/** Defines the purpose of the list (aka, moderation-oriented or curration-oriented) */        @SerialName("purpose")
-        val purpose: AppBskyGraphDefsListPurpose,/** Display name for list; can not be empty. */        @SerialName("name")
-        val name: String,        @SerialName("description")
-        val description: String? = null,        @SerialName("descriptionFacets")
-        val descriptionFacets: List<AppBskyRichtextFacet>? = null,        @SerialName("avatar")
-        val avatar: Blob? = null,        @SerialName("labels")
-        val labels: AppBskyGraphListLabelsUnion? = null,        @SerialName("createdAt")
-        val createdAt: ATProtocolDate    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.graph.list"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object AppBskyGraphListSerializer : RecordTaggedSerializer<AppBskyGraphList>(
-        AppBskyGraphList.TYPE_IDENTIFIER,
-        AppBskyGraphList.generatedSerializer(),
+/** Record representing a list of accounts (actors). Scope includes both moderation-oriented lists and curration-oriented lists. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyGraphListSerializer::class)
+data class AppBskyGraphList(
+    /** Defines the purpose of the list (aka, moderation-oriented or curration-oriented) */
+    @SerialName("purpose")
+    val purpose: AppBskyGraphDefsListPurpose,
+    /** Display name for list; can not be empty. */
+    @SerialName("name")
+    val name: String,
+    @SerialName("description")
+    val description: String? = null,
+    @SerialName("descriptionFacets")
+    val descriptionFacets: List<AppBskyRichtextFacet>? = null,
+    @SerialName("avatar")
+    val avatar: Blob? = null,
+    @SerialName("labels")
+    val labels: AppBskyGraphListLabelsUnion? = null,
+    @SerialName("createdAt")
+    val createdAt: ATProtocolDate,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        purpose: AppBskyGraphDefsListPurpose,
+        name: String,
+        description: String? = null,
+        descriptionFacets: List<AppBskyRichtextFacet>? = null,
+        avatar: Blob? = null,
+        labels: AppBskyGraphListLabelsUnion? = null,
+        createdAt: ATProtocolDate,
+    ) : this(
+        purpose,
+        name,
+        description,
+        descriptionFacets,
+        avatar,
+        labels,
+        createdAt,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        purpose: AppBskyGraphDefsListPurpose = this.purpose,
+        name: String = this.name,
+        description: String? = this.description,
+        descriptionFacets: List<AppBskyRichtextFacet>? = this.descriptionFacets,
+        avatar: Blob? = this.avatar,
+        labels: AppBskyGraphListLabelsUnion? = this.labels,
+        createdAt: ATProtocolDate = this.createdAt,
+    ): AppBskyGraphList = copy(
+        purpose = purpose,
+        name = name,
+        description = description,
+        descriptionFacets = descriptionFacets,
+        avatar = avatar,
+        labels = labels,
+        createdAt = createdAt,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.graph.list"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyGraphListSerializer : ExtensibleLexiconSerializer<AppBskyGraphList>(
+AppBskyGraphList.TYPE_IDENTIFIER,
+    AppBskyGraphList.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

@@ -20,13 +20,15 @@ object AppBskyFeedGetSuggestedFeedsDefs {
     data class AppBskyFeedGetSuggestedFeedsParameters(
         @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyFeedGetSuggestedFeedsParameters> {
+        override fun withCursor(cursor: String?): AppBskyFeedGetSuggestedFeedsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyFeedGetSuggestedFeedsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("feeds")
-        val feeds: List<AppBskyFeedDefsGeneratorView>    )
+        override val cursor: String? = null,        @SerialName("feeds")
+        val feeds: List<AppBskyFeedDefsGeneratorView>    ) : XrpcCursorPage
 
 /**
  * Get a list of suggested feeds (feed generators) for the requesting account.

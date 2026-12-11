@@ -21,15 +21,17 @@ object AppBskyFeedGetAuthorFeedDefs {
         @SerialName("actor")
         val actor: ATIdentifier,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null,// Combinations of post/repost types to include in response. The posts_and_replies_only filter includes authored top-level posts and replies, but excludes reposts.        @SerialName("filter")
+        override val cursor: String? = null,// Combinations of post/repost types to include in response. The posts_and_replies_only filter includes authored top-level posts and replies, but excludes reposts.        @SerialName("filter")
         val filter: String? = null,        @SerialName("includePins")
-        val includePins: Boolean? = null    )
+        val includePins: Boolean? = null    ) : XrpcCursorParameters<AppBskyFeedGetAuthorFeedParameters> {
+        override fun withCursor(cursor: String?): AppBskyFeedGetAuthorFeedParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyFeedGetAuthorFeedOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("feed")
-        val feed: List<AppBskyFeedDefsFeedViewPost>    )
+        override val cursor: String? = null,        @SerialName("feed")
+        val feed: List<AppBskyFeedDefsFeedViewPost>    ) : XrpcCursorPage
 
 sealed class AppBskyFeedGetAuthorFeedError(val name: String, val description: String?) {
         object BlockedActor: AppBskyFeedGetAuthorFeedError("BlockedActor", null)

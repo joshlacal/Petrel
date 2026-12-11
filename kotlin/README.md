@@ -24,6 +24,8 @@ dependencies {
 }
 ```
 
+The optional Ozone module provides typed moderation-service endpoints such as `client.tools.ozone.inbox.listNotifications(...)`. With the composite build above, add `implementation("blue.catbird:petrel-ozone-kotlin")` and import the namespace and endpoint from `blue.catbird.petrel.generated`. Both modules use the same client, session and transport. [Ozone schema manifest](../generator/manifests/petrel-ozone.json)
+
 For integration testing with a local Maven repository, run `./gradlew publishToMavenLocal` from `kotlin/`. Add `mavenLocal()`, `mavenCentral()`, and `google()` to the consuming build’s dependency repositories and use `implementation("blue.catbird:petrel-kotlin:3.1.0")`. This version is the default for this source checkout; it comes from `petrelVersion` in `kotlin/gradle.properties`. The publication includes Kotlin sources and the HTML API reference in the `javadoc` archive.
 
 ### secp256k1 native library
@@ -65,6 +67,14 @@ suspend fun displayName(handle: String): String? {
     }
 }
 ```
+
+Wrap a generated call in `withResponseMetadata { ... }` from `blue.catbird.petrel.network` to read its response headers alongside the result. The metadata includes the quota, remaining requests, reset timestamp and numeric `Retry-After` when the service supplies them. A 429 reaches the caller immediately. Bodyless GET and HEAD requests retry transient 5xx responses up to twice, with a fresh SDK-managed DPoP proof on each attempt. Cancelling the coroutine cancels the wait.
+
+Use `xrpcPages(AppBskyFeedGetTimelineParameters(limit = 50), maxPages = 4, fetch = client.app.bsky.feed::getTimeline)` from `blue.catbird.petrel.network` to consume a cold Kotlin Flow of typed pages. Each collector starts from the supplied cursor. Collection stops at the requested limit, at an empty cursor, or when the service repeats a cursor.
+
+When writing a repository record with a compare-and-swap condition, `ComAtprotoRepoPutRecordInput.swapRecord` accepts a prior CID. For an explicit JSON null use `swapRecordIsExplicitNull = true`. The default omits the field. Reading and copying an input preserves which form the caller sent.
+
+For account-specific work in a multi-account app, `client.networkService.withDirectOAuthAccount(expectedDid) { ... }` binds the block to the active direct OAuth session. Each request signs for that session's personal data server. The scope fails if the selected account changes before the result reaches the caller.
 
 ## Direct OAuth
 
@@ -139,6 +149,8 @@ Not included: zstd-compressed Jetstream (`compress=true`), because no pure JVM d
 Create a `RepositoryWriter(did)` for a new account snapshot, or open a signed CAR archive with `RepositoryWriter.open(car, expectedDid, verificationKey)`. Use `put(collection, key, record)` to create or replace a record and `delete(collection, key)` to remove it. Call `commit(revision, signingKey)` with an increasing TID to export a complete signed CAR. The writer keeps the records in memory and rebuilds the canonical Merkle search tree at each commit. [Writer and signer overloads](src/main/kotlin/blue/catbird/petrel/core/repo/RepositoryWriter.kt) · [Snapshot and edit tests](src/test/kotlin/blue/catbird/petrel/core/repo/RepositoryWriterTest.kt)
 
 Applications with hardware or provider-managed signing keys can supply `commit(revision, publicKey, sign)`. The callback receives the unsigned commit bytes. Petrel verifies the returned signature before advancing the revision. Petrel performs no private-key arithmetic itself. K-256 signing, key generation and public-key derivation run in libsecp256k1, which uses constant-time code and RFC 6979 nonces and always returns low-S signatures. P-256 key generation, signing and public-key derivation from imported private bytes use the JVM cryptography provider. Verification uses only public inputs and runs in pure JVM code. The OAuth and service authentication APIs also accept application-managed signers. [Cryptographic implementation](src/main/kotlin/blue/catbird/petrel/core/crypto/ATProtoCrypto.kt)
+
+Generated record types and the nested values they reference retain unrecognized JSON properties in `extraFields` when decoded with `DEFAULT_JSON`. A data class's `copy` carries those fields with the value, including when an application edits or reorders a list. Known properties and the canonical record type take precedence when encoding. A strict `Json` instance still rejects unrecognized properties.
 
 ### Commit diffs
 

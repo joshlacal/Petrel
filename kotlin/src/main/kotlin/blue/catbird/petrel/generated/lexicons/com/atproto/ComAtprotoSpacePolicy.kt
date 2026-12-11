@@ -91,22 +91,41 @@ object ComAtprotoSpacePolicyPolicyUnionSerializer : kotlinx.serialization.KSeria
     }
 }
 
-    /**
-     * A published copy of a space's policy. Only authoritative in the space authority's repo.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = ComAtprotoSpacePolicySerializer::class)
-    data class ComAtprotoSpacePolicy(
-/** PDSes must support all of the listed policies. Other space hosts may support only some of them, and any host may support policies beyond those listed. */        @SerialName("policy")
-        val policy: ComAtprotoSpacePolicyPolicyUnion    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "com.atproto.space.policy"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object ComAtprotoSpacePolicySerializer : RecordTaggedSerializer<ComAtprotoSpacePolicy>(
-        ComAtprotoSpacePolicy.TYPE_IDENTIFIER,
-        ComAtprotoSpacePolicy.generatedSerializer(),
+/** A published copy of a space's policy. Only authoritative in the space authority's repo. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = ComAtprotoSpacePolicySerializer::class)
+data class ComAtprotoSpacePolicy(
+    /** PDSes must support all of the listed policies. Other space hosts may support only some of them, and any host may support policies beyond those listed. */
+    @SerialName("policy")
+    val policy: ComAtprotoSpacePolicyPolicyUnion,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        policy: ComAtprotoSpacePolicyPolicyUnion,
+    ) : this(
+        policy,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        policy: ComAtprotoSpacePolicyPolicyUnion = this.policy,
+    ): ComAtprotoSpacePolicy = copy(
+        policy = policy,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "com.atproto.space.policy"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object ComAtprotoSpacePolicySerializer : ExtensibleLexiconSerializer<ComAtprotoSpacePolicy>(
+ComAtprotoSpacePolicy.TYPE_IDENTIFIER,
+    ComAtprotoSpacePolicy.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

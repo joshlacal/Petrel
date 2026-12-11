@@ -445,17 +445,17 @@ object ChatBskyConvoGetLogOutputLogsUnionSerializer : kotlinx.serialization.KSer
 @Serializable
     data class ChatBskyConvoGetLogParameters(
         @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ChatBskyConvoGetLogParameters> {
+        override fun withCursor(cursor: String?): ChatBskyConvoGetLogParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ChatBskyConvoGetLogOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("logs")
-        val logs: List<ChatBskyConvoGetLogOutputLogsUnion>    )
+        override val cursor: String? = null,        @SerialName("logs")
+        val logs: List<ChatBskyConvoGetLogOutputLogsUnion>    ) : XrpcCursorPage
 
 /**
- * 
- *
  * Endpoint: chat.bsky.convo.getLog
  */
 suspend fun ATProtoClient.Chat.Bsky.Convo.getLog(

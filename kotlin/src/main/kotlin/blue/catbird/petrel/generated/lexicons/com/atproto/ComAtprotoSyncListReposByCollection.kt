@@ -30,13 +30,15 @@ object ComAtprotoSyncListReposByCollectionDefs {
         @SerialName("collection")
         val collection: NSID,// Maximum size of response set. Recommend setting a large maximum (1000+) when enumerating large DID lists.        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ComAtprotoSyncListReposByCollectionParameters> {
+        override fun withCursor(cursor: String?): ComAtprotoSyncListReposByCollectionParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ComAtprotoSyncListReposByCollectionOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("repos")
-        val repos: List<ComAtprotoSyncListReposByCollectionRepo>    )
+        override val cursor: String? = null,        @SerialName("repos")
+        val repos: List<ComAtprotoSyncListReposByCollectionRepo>    ) : XrpcCursorPage
 
 /**
  * Enumerates all the DIDs which have records with the given collection NSID.

@@ -40,16 +40,18 @@ object AppBskyNotificationListNotificationsDefs {
         val reasons: List<String>? = null,        @SerialName("limit")
         val limit: Int? = null,// Deprecated: this parameter is ignored.        @SerialName("priority")
         val priority: Boolean? = null,        @SerialName("cursor")
-        val cursor: String? = null,// Deprecated: this parameter is unsupported and will cause an error.        @SerialName("seenAt")
-        val seenAt: ATProtocolDate? = null    )
+        override val cursor: String? = null,// Deprecated: this parameter is unsupported and will cause an error.        @SerialName("seenAt")
+        val seenAt: ATProtocolDate? = null    ) : XrpcCursorParameters<AppBskyNotificationListNotificationsParameters> {
+        override fun withCursor(cursor: String?): AppBskyNotificationListNotificationsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyNotificationListNotificationsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("notifications")
+        override val cursor: String? = null,        @SerialName("notifications")
         val notifications: List<AppBskyNotificationListNotificationsNotification>,// Deprecated: this field is no longer populated.        @SerialName("priority")
         val priority: Boolean? = null,        @SerialName("seenAt")
-        val seenAt: ATProtocolDate? = null    )
+        val seenAt: ATProtocolDate? = null    ) : XrpcCursorPage
 
 /**
  * Enumerate notifications for the requesting account. Requires auth.

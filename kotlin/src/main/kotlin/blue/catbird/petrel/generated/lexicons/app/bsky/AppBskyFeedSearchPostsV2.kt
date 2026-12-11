@@ -19,7 +19,7 @@ object AppBskyFeedSearchPostsV2Defs {
 @Serializable
     data class AppBskyFeedSearchPostsV2Parameters(
 // Optional pagination cursor.        @SerialName("cursor")
-        val cursor: String? = null,// Maximum number of results to return.        @SerialName("limit")
+        override val cursor: String? = null,// Maximum number of results to return.        @SerialName("limit")
         val limit: Int? = null,// Search query string. A query or at least one filter is required.        @SerialName("query")
         val query: String? = null,// Ranking order for results. 'recent' sorts by recency; 'top' uses search ranking.        @SerialName("sort")
         val sort: String? = null,// Include posts by any of these authors. Handles are resolved to DIDs before searching.        @SerialName("authors")
@@ -47,15 +47,17 @@ object AppBskyFeedSearchPostsV2Defs {
         val excludeReplies: Boolean? = null,// Include only replies. Mutually exclusive with excludeReplies.        @SerialName("repliesOnly")
         val repliesOnly: Boolean? = null,// Include only posts from accounts followed by the viewer.        @SerialName("following")
         val following: Boolean? = null,// Language analyzer hint for the query text. If unset, the server auto-detects when possible.        @SerialName("queryLanguage")
-        val queryLanguage: String? = null    )
+        val queryLanguage: String? = null    ) : XrpcCursorParameters<AppBskyFeedSearchPostsV2Parameters> {
+        override fun withCursor(cursor: String?): AppBskyFeedSearchPostsV2Parameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyFeedSearchPostsV2Output(
 // Cursor for the next page of results.        @SerialName("cursor")
-        val cursor: String? = null,// Estimated total number of matching hits. May be rounded or truncated.        @SerialName("hitsTotal")
+        override val cursor: String? = null,// Estimated total number of matching hits. May be rounded or truncated.        @SerialName("hitsTotal")
         val hitsTotal: Long? = null,// Hydrated views of matching posts.        @SerialName("posts")
         val posts: List<AppBskyFeedDefsPostView>,// Query languages detected for CJK, Thai, or Arabic text. Empty or omitted for other scripts.        @SerialName("detectedQueryLanguages")
-        val detectedQueryLanguages: List<String>? = null    )
+        val detectedQueryLanguages: List<String>? = null    ) : XrpcCursorPage
 
 sealed class AppBskyFeedSearchPostsV2Error(val name: String, val description: String?) {
         object BadQueryString: AppBskyFeedSearchPostsV2Error("BadQueryString", null)

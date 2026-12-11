@@ -22,8 +22,6 @@ object ChatBskyActorExportAccountDataDefs {
         val `data`: ByteArray    )
 
 /**
- * 
- *
  * Endpoint: chat.bsky.actor.exportAccountData
  */
 suspend fun ATProtoClient.Chat.Bsky.Actor.exportAccountData(

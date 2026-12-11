@@ -137,46 +137,180 @@ object SiteStandardDocumentLinksUnionSerializer : kotlinx.serialization.KSeriali
     }
 }
 
-    @Serializable
-    data class SiteStandardDocumentContributor(
-        @SerialName("did")
-        val did: DID,        @SerialName("displayName")
-        val displayName: String? = null,        @SerialName("role")
-        val role: String? = null    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "site.standard.document#contributor"
-        }
-    }
-
-    /**
-     * A document record representing a published article, blog post, or other content. Documents can belong to a publication or exist independently.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = SiteStandardDocumentSerializer::class)
-    data class SiteStandardDocument(
-/** Strong reference to a Bluesky post. Useful to keep track of comments off-platform. */        @SerialName("bskyPostRef")
-        val bskyPostRef: ComAtprotoRepoStrongRef? = null,/** Open union used to define the record's content. Each entry must specify a \$type and may be extended with other lexicons to support additional content formats. */        @SerialName("content")
-        val content: SiteStandardDocumentContentUnion? = null,        @SerialName("contributors")
-        val contributors: List<SiteStandardDocumentContributor>? = null,/** Image to used for thumbnail or cover image. Less than 1MB is size. */        @SerialName("coverImage")
-        val coverImage: Blob? = null,/** A brief description or excerpt from the document. */        @SerialName("description")
-        val description: String? = null,/** Self-label values for this post. Effectively content warnings. */        @SerialName("labels")
-        val labels: SiteStandardDocumentLabelsUnion? = null,/** Array of values describing relationships between this document and external resources */        @SerialName("links")
-        val links: SiteStandardDocumentLinksUnion? = null,/** Combine with site or publication url to construct a canonical URL to the document. Prepend with a leading slash. */        @SerialName("path")
-        val path: String? = null,/** Timestamp of the documents publish time. */        @SerialName("publishedAt")
-        val publishedAt: ATProtocolDate,/** Points to a publication record (at://) or a publication url (https://) for loose documents. Avoid trailing slashes. */        @SerialName("site")
-        val site: URI,/** Array of strings used to tag or categorize the document. Avoid prepending tags with hashtags. */        @SerialName("tags")
-        val tags: List<String>? = null,/** Plaintext representation of the documents contents. Should not contain markdown or other formatting. */        @SerialName("textContent")
-        val textContent: String? = null,/** Title of the document. */        @SerialName("title")
-        val title: String,/** Timestamp of the documents last edit. */        @SerialName("updatedAt")
-        val updatedAt: ATProtocolDate? = null    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "site.standard.document"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object SiteStandardDocumentSerializer : RecordTaggedSerializer<SiteStandardDocument>(
-        SiteStandardDocument.TYPE_IDENTIFIER,
-        SiteStandardDocument.generatedSerializer(),
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = SiteStandardDocumentContributorSerializer::class)
+data class SiteStandardDocumentContributor(
+    @SerialName("did")
+    val did: DID,
+    @SerialName("displayName")
+    val displayName: String? = null,
+    @SerialName("role")
+    val role: String? = null,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        did: DID,
+        displayName: String? = null,
+        role: String? = null,
+    ) : this(
+        did,
+        displayName,
+        role,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        did: DID = this.did,
+        displayName: String? = this.displayName,
+        role: String? = this.role,
+    ): SiteStandardDocumentContributor = copy(
+        did = did,
+        displayName = displayName,
+        role = role,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "site.standard.document#contributor"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object SiteStandardDocumentContributorSerializer : ExtensibleLexiconSerializer<SiteStandardDocumentContributor>(
+"",
+    SiteStandardDocumentContributor.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
+
+/** A document record representing a published article, blog post, or other content. Documents can belong to a publication or exist independently. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = SiteStandardDocumentSerializer::class)
+data class SiteStandardDocument(
+    /** Strong reference to a Bluesky post. Useful to keep track of comments off-platform. */
+    @SerialName("bskyPostRef")
+    val bskyPostRef: ComAtprotoRepoStrongRef? = null,
+    /** Open union used to define the record's content. Each entry must specify a \$type and may be extended with other lexicons to support additional content formats. */
+    @SerialName("content")
+    val content: SiteStandardDocumentContentUnion? = null,
+    @SerialName("contributors")
+    val contributors: List<SiteStandardDocumentContributor>? = null,
+    /** Image to used for thumbnail or cover image. Less than 1MB is size. */
+    @SerialName("coverImage")
+    val coverImage: Blob? = null,
+    /** A brief description or excerpt from the document. */
+    @SerialName("description")
+    val description: String? = null,
+    /** Self-label values for this post. Effectively content warnings. */
+    @SerialName("labels")
+    val labels: SiteStandardDocumentLabelsUnion? = null,
+    /** Array of values describing relationships between this document and external resources */
+    @SerialName("links")
+    val links: SiteStandardDocumentLinksUnion? = null,
+    /** Combine with site or publication url to construct a canonical URL to the document. Prepend with a leading slash. */
+    @SerialName("path")
+    val path: String? = null,
+    /** Timestamp of the documents publish time. */
+    @SerialName("publishedAt")
+    val publishedAt: ATProtocolDate,
+    /** Points to a publication record (at://) or a publication url (https://) for loose documents. Avoid trailing slashes. */
+    @SerialName("site")
+    val site: URI,
+    /** Array of strings used to tag or categorize the document. Avoid prepending tags with hashtags. */
+    @SerialName("tags")
+    val tags: List<String>? = null,
+    /** Plaintext representation of the documents contents. Should not contain markdown or other formatting. */
+    @SerialName("textContent")
+    val textContent: String? = null,
+    /** Title of the document. */
+    @SerialName("title")
+    val title: String,
+    /** Timestamp of the documents last edit. */
+    @SerialName("updatedAt")
+    val updatedAt: ATProtocolDate? = null,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        bskyPostRef: ComAtprotoRepoStrongRef? = null,
+        content: SiteStandardDocumentContentUnion? = null,
+        contributors: List<SiteStandardDocumentContributor>? = null,
+        coverImage: Blob? = null,
+        description: String? = null,
+        labels: SiteStandardDocumentLabelsUnion? = null,
+        links: SiteStandardDocumentLinksUnion? = null,
+        path: String? = null,
+        publishedAt: ATProtocolDate,
+        site: URI,
+        tags: List<String>? = null,
+        textContent: String? = null,
+        title: String,
+        updatedAt: ATProtocolDate? = null,
+    ) : this(
+        bskyPostRef,
+        content,
+        contributors,
+        coverImage,
+        description,
+        labels,
+        links,
+        path,
+        publishedAt,
+        site,
+        tags,
+        textContent,
+        title,
+        updatedAt,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        bskyPostRef: ComAtprotoRepoStrongRef? = this.bskyPostRef,
+        content: SiteStandardDocumentContentUnion? = this.content,
+        contributors: List<SiteStandardDocumentContributor>? = this.contributors,
+        coverImage: Blob? = this.coverImage,
+        description: String? = this.description,
+        labels: SiteStandardDocumentLabelsUnion? = this.labels,
+        links: SiteStandardDocumentLinksUnion? = this.links,
+        path: String? = this.path,
+        publishedAt: ATProtocolDate = this.publishedAt,
+        site: URI = this.site,
+        tags: List<String>? = this.tags,
+        textContent: String? = this.textContent,
+        title: String = this.title,
+        updatedAt: ATProtocolDate? = this.updatedAt,
+    ): SiteStandardDocument = copy(
+        bskyPostRef = bskyPostRef,
+        content = content,
+        contributors = contributors,
+        coverImage = coverImage,
+        description = description,
+        labels = labels,
+        links = links,
+        path = path,
+        publishedAt = publishedAt,
+        site = site,
+        tags = tags,
+        textContent = textContent,
+        title = title,
+        updatedAt = updatedAt,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "site.standard.document"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object SiteStandardDocumentSerializer : ExtensibleLexiconSerializer<SiteStandardDocument>(
+SiteStandardDocument.TYPE_IDENTIFIER,
+    SiteStandardDocument.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

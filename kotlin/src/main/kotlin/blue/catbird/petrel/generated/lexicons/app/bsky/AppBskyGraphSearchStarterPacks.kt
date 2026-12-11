@@ -21,13 +21,15 @@ object AppBskyGraphSearchStarterPacksDefs {
 // Search query string. Syntax, phrase, boolean, and faceting is unspecified, but Lucene query syntax is recommended.        @SerialName("q")
         val q: String,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyGraphSearchStarterPacksParameters> {
+        override fun withCursor(cursor: String?): AppBskyGraphSearchStarterPacksParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyGraphSearchStarterPacksOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("starterPacks")
-        val starterPacks: List<AppBskyGraphDefsStarterPackViewBasic>    )
+        override val cursor: String? = null,        @SerialName("starterPacks")
+        val starterPacks: List<AppBskyGraphDefsStarterPackViewBasic>    ) : XrpcCursorPage
 
 /**
  * Find starter packs matching search criteria. Does not require auth.

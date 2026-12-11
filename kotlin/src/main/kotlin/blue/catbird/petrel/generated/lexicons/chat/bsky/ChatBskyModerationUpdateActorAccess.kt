@@ -24,8 +24,6 @@ object ChatBskyModerationUpdateActorAccessDefs {
         val ref: String? = null    )
 
 /**
- * 
- *
  * Endpoint: chat.bsky.moderation.updateActorAccess
  */
 suspend fun ATProtoClient.Chat.Bsky.Moderation.updateActorAccess(

@@ -33,14 +33,16 @@ object ComAtprotoRepoListRecordsDefs {
         val repo: ATIdentifier,// The NSID of the record type.        @SerialName("collection")
         val collection: NSID,// The number of records to return.        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null,// Flag to reverse the order of the returned records.        @SerialName("reverse")
-        val reverse: Boolean? = null    )
+        override val cursor: String? = null,// Flag to reverse the order of the returned records.        @SerialName("reverse")
+        val reverse: Boolean? = null    ) : XrpcCursorParameters<ComAtprotoRepoListRecordsParameters> {
+        override fun withCursor(cursor: String?): ComAtprotoRepoListRecordsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ComAtprotoRepoListRecordsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("records")
-        val records: List<ComAtprotoRepoListRecordsRecord>    )
+        override val cursor: String? = null,        @SerialName("records")
+        val records: List<ComAtprotoRepoListRecordsRecord>    ) : XrpcCursorPage
 
 /**
  * List a range of records in a repository, matching a specific collection. Does not require auth.

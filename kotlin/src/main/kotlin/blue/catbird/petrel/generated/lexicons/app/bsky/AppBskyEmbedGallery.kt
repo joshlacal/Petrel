@@ -114,17 +114,55 @@ object AppBskyEmbedGalleryItemsUnionSerializer : kotlinx.serialization.KSerializ
     }
 }
 
-    @Serializable
-    data class AppBskyEmbedGalleryImage(
-        @SerialName("image")
-        val image: Blob,/** Alt text description of the image, for accessibility. */        @SerialName("alt")
-        val alt: String,        @SerialName("aspectRatio")
-        val aspectRatio: AppBskyEmbedDefsAspectRatio    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.embed.gallery#image"
-        }
-    }
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyEmbedGalleryImageSerializer::class)
+data class AppBskyEmbedGalleryImage(
+    @SerialName("image")
+    val image: Blob,
+    /** Alt text description of the image, for accessibility. */
+    @SerialName("alt")
+    val alt: String,
+    @SerialName("aspectRatio")
+    val aspectRatio: AppBskyEmbedDefsAspectRatio,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        image: Blob,
+        alt: String,
+        aspectRatio: AppBskyEmbedDefsAspectRatio,
+    ) : this(
+        image,
+        alt,
+        aspectRatio,
+        emptyMap(),
+    )
 
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        image: Blob = this.image,
+        alt: String = this.alt,
+        aspectRatio: AppBskyEmbedDefsAspectRatio = this.aspectRatio,
+    ): AppBskyEmbedGalleryImage = copy(
+        image = image,
+        alt = alt,
+        aspectRatio = aspectRatio,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.embed.gallery#image"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyEmbedGalleryImageSerializer : ExtensibleLexiconSerializer<AppBskyEmbedGalleryImage>(
+"",
+    AppBskyEmbedGalleryImage.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
     @Serializable
     data class AppBskyEmbedGalleryView(
         @SerialName("items")
@@ -146,7 +184,37 @@ object AppBskyEmbedGalleryItemsUnionSerializer : kotlinx.serialization.KSerializ
         }
     }
 
-@Serializable
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyEmbedGallerySerializer::class)
 data class AppBskyEmbedGallery(
-// The schema-level maxLength of 20 is a future-proof ceiling. Clients should currently enforce a soft limit of 10 items in authoring UIs.    @SerialName("items")
-    val items: List<AppBskyEmbedGalleryItemsUnion>)
+    /** The schema-level maxLength of 20 is a future-proof ceiling. Clients should currently enforce a soft limit of 10 items in authoring UIs. */
+    @SerialName("items")
+    val items: List<AppBskyEmbedGalleryItemsUnion>,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        items: List<AppBskyEmbedGalleryItemsUnion>,
+    ) : this(
+        items,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        items: List<AppBskyEmbedGalleryItemsUnion> = this.items,
+    ): AppBskyEmbedGallery = copy(
+        items = items,
+        extraFields = this.extraFields,
+    )
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyEmbedGallerySerializer : ExtensibleLexiconSerializer<AppBskyEmbedGallery>(
+"",
+    AppBskyEmbedGallery.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

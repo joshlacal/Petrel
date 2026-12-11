@@ -179,67 +179,231 @@ object AppBskyFeedPostLabelsUnionSerializer : kotlinx.serialization.KSerializer<
     }
 }
 
-    @Serializable
-    data class AppBskyFeedPostReplyRef(
-        @SerialName("root")
-        val root: ComAtprotoRepoStrongRef,        @SerialName("parent")
-        val parent: ComAtprotoRepoStrongRef    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.feed.post#replyRef"
-        }
-    }
-
-    /**
-     * Deprecated: use facets instead.
-     */
-    @Serializable
-    data class AppBskyFeedPostEntity(
-        @SerialName("index")
-        val index: AppBskyFeedPostTextSlice,/** Expected values are 'mention' and 'link'. */        @SerialName("type")
-        val type: String,        @SerialName("value")
-        val value: String    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.feed.post#entity"
-        }
-    }
-
-    /**
-     * Deprecated. Use app.bsky.richtext instead -- A text segment. Start is inclusive, end is exclusive. Indices are for utf16-encoded strings.
-     */
-    @Serializable
-    data class AppBskyFeedPostTextSlice(
-        @SerialName("start")
-        val start: Long,        @SerialName("end")
-        val end: Long    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.feed.post#textSlice"
-        }
-    }
-
-    /**
-     * Record containing a Bluesky post.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = AppBskyFeedPostSerializer::class)
-    data class AppBskyFeedPost(
-/** The primary post content. May be an empty string, if there are embeds. */        @SerialName("text")
-        val text: String,/** DEPRECATED: replaced by app.bsky.richtext.facet. */        @SerialName("entities")
-        val entities: List<AppBskyFeedPostEntity>? = null,/** Annotations of text (mentions, URLs, hashtags, etc) */        @SerialName("facets")
-        val facets: List<AppBskyRichtextFacet>? = null,        @SerialName("reply")
-        val reply: AppBskyFeedPostReplyRef? = null,        @SerialName("embed")
-        val embed: AppBskyFeedPostEmbedUnion? = null,/** Indicates human language of post primary text content. */        @SerialName("langs")
-        val langs: List<Language>? = null,/** Self-label values for this post. Effectively content warnings. */        @SerialName("labels")
-        val labels: AppBskyFeedPostLabelsUnion? = null,/** Additional hashtags, in addition to any included in post text and facets. */        @SerialName("tags")
-        val tags: List<String>? = null,/** Client-declared timestamp when this post was originally created. */        @SerialName("createdAt")
-        val createdAt: ATProtocolDate    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.feed.post"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object AppBskyFeedPostSerializer : RecordTaggedSerializer<AppBskyFeedPost>(
-        AppBskyFeedPost.TYPE_IDENTIFIER,
-        AppBskyFeedPost.generatedSerializer(),
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyFeedPostReplyRefSerializer::class)
+data class AppBskyFeedPostReplyRef(
+    @SerialName("root")
+    val root: ComAtprotoRepoStrongRef,
+    @SerialName("parent")
+    val parent: ComAtprotoRepoStrongRef,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        root: ComAtprotoRepoStrongRef,
+        parent: ComAtprotoRepoStrongRef,
+    ) : this(
+        root,
+        parent,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        root: ComAtprotoRepoStrongRef = this.root,
+        parent: ComAtprotoRepoStrongRef = this.parent,
+    ): AppBskyFeedPostReplyRef = copy(
+        root = root,
+        parent = parent,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.feed.post#replyRef"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyFeedPostReplyRefSerializer : ExtensibleLexiconSerializer<AppBskyFeedPostReplyRef>(
+"",
+    AppBskyFeedPostReplyRef.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
+/** Deprecated: use facets instead. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyFeedPostEntitySerializer::class)
+data class AppBskyFeedPostEntity(
+    @SerialName("index")
+    val index: AppBskyFeedPostTextSlice,
+    /** Expected values are 'mention' and 'link'. */
+    @SerialName("type")
+    val type: String,
+    @SerialName("value")
+    val value: String,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        index: AppBskyFeedPostTextSlice,
+        type: String,
+        value: String,
+    ) : this(
+        index,
+        type,
+        value,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        index: AppBskyFeedPostTextSlice = this.index,
+        type: String = this.type,
+        value: String = this.value,
+    ): AppBskyFeedPostEntity = copy(
+        index = index,
+        type = type,
+        value = value,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.feed.post#entity"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyFeedPostEntitySerializer : ExtensibleLexiconSerializer<AppBskyFeedPostEntity>(
+"",
+    AppBskyFeedPostEntity.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
+/** Deprecated. Use app.bsky.richtext instead -- A text segment. Start is inclusive, end is exclusive. Indices are for utf16-encoded strings. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyFeedPostTextSliceSerializer::class)
+data class AppBskyFeedPostTextSlice(
+    @SerialName("start")
+    val start: Long,
+    @SerialName("end")
+    val end: Long,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        start: Long,
+        end: Long,
+    ) : this(
+        start,
+        end,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        start: Long = this.start,
+        end: Long = this.end,
+    ): AppBskyFeedPostTextSlice = copy(
+        start = start,
+        end = end,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.feed.post#textSlice"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyFeedPostTextSliceSerializer : ExtensibleLexiconSerializer<AppBskyFeedPostTextSlice>(
+"",
+    AppBskyFeedPostTextSlice.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
+
+/** Record containing a Bluesky post. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyFeedPostSerializer::class)
+data class AppBskyFeedPost(
+    /** The primary post content. May be an empty string, if there are embeds. */
+    @SerialName("text")
+    val text: String,
+    /** DEPRECATED: replaced by app.bsky.richtext.facet. */
+    @SerialName("entities")
+    val entities: List<AppBskyFeedPostEntity>? = null,
+    /** Annotations of text (mentions, URLs, hashtags, etc) */
+    @SerialName("facets")
+    val facets: List<AppBskyRichtextFacet>? = null,
+    @SerialName("reply")
+    val reply: AppBskyFeedPostReplyRef? = null,
+    @SerialName("embed")
+    val embed: AppBskyFeedPostEmbedUnion? = null,
+    /** Indicates human language of post primary text content. */
+    @SerialName("langs")
+    val langs: List<Language>? = null,
+    /** Self-label values for this post. Effectively content warnings. */
+    @SerialName("labels")
+    val labels: AppBskyFeedPostLabelsUnion? = null,
+    /** Additional hashtags, in addition to any included in post text and facets. */
+    @SerialName("tags")
+    val tags: List<String>? = null,
+    /** Client-declared timestamp when this post was originally created. */
+    @SerialName("createdAt")
+    val createdAt: ATProtocolDate,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        text: String,
+        entities: List<AppBskyFeedPostEntity>? = null,
+        facets: List<AppBskyRichtextFacet>? = null,
+        reply: AppBskyFeedPostReplyRef? = null,
+        embed: AppBskyFeedPostEmbedUnion? = null,
+        langs: List<Language>? = null,
+        labels: AppBskyFeedPostLabelsUnion? = null,
+        tags: List<String>? = null,
+        createdAt: ATProtocolDate,
+    ) : this(
+        text,
+        entities,
+        facets,
+        reply,
+        embed,
+        langs,
+        labels,
+        tags,
+        createdAt,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        text: String = this.text,
+        entities: List<AppBskyFeedPostEntity>? = this.entities,
+        facets: List<AppBskyRichtextFacet>? = this.facets,
+        reply: AppBskyFeedPostReplyRef? = this.reply,
+        embed: AppBskyFeedPostEmbedUnion? = this.embed,
+        langs: List<Language>? = this.langs,
+        labels: AppBskyFeedPostLabelsUnion? = this.labels,
+        tags: List<String>? = this.tags,
+        createdAt: ATProtocolDate = this.createdAt,
+    ): AppBskyFeedPost = copy(
+        text = text,
+        entities = entities,
+        facets = facets,
+        reply = reply,
+        embed = embed,
+        langs = langs,
+        labels = labels,
+        tags = tags,
+        createdAt = createdAt,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.feed.post"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyFeedPostSerializer : ExtensibleLexiconSerializer<AppBskyFeedPost>(
+AppBskyFeedPost.TYPE_IDENTIFIER,
+    AppBskyFeedPost.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
