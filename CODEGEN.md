@@ -126,7 +126,7 @@ still works.
 - `PetrelCodegenPlugin` (verb `petrel-codegen`) runs `petrel-gen` with `petrel-manifest.json`.
   It looks for the generator in this order: the `PETREL_GEN` environment variable,
   `petrel-gen` on `PATH`, then `PETREL_PYTHON` or `python3` running the generator in the
-  Petrel package checkout (needs `jinja2`, `aiofiles` and `orjson`). Arguments after `--` are
+  Petrel package checkout (needs `jinja2` and `aiofiles`). Arguments after `--` are
   passed to `petrel-gen generate`.
 - `PetrelLexgen` (verb `petrel-lexgen`) reads `lexgen.json` by default and installs its own
   Python environment in the plugin work directory on first run, so it needs network access.
