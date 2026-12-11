@@ -5,17 +5,68 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-11
+
+Petrel 3.2.0 moves to `swift-serialization-simd` 0.3, the serializer's security hardening release.
+It also adds borrowed record walks over repository archives in Swift and Rust, and Jetstream
+frame metadata in all three SDKs. The Kotlin SDK reaches parity with the Swift SDK for Ozone,
+pagination, conditional writes, OAuth account binding and undeclared fields. The standard
+Lexicons are synced, so the generated API changes and this is a minor release. It also contains
+the generator changes prepared for 3.1.1, which was never tagged.
+
 ### Added
 
-- **Borrowed record walk:** `MSTTraverser.walkRecordBlocks(commitCID:_:)` walks a repository like
+- **Borrowed record walk (Swift):** `MSTTraverser.walkRecordBlocks(commitCID:_:)` walks a repository like
   `walkRepository(commitCID:onRecord:)` and hands each record's path, CID and block bytes to the
   closure as a `RawSpan` borrowed from the archive, so no `Data` is made per record. The tree
   checks are unchanged, and a record CID with no block throws `CARReaderError.blockNotFound`, as
   `CARReader.rawBlockData(for:)` does.
-- **`RawSpan` record decoders:** `CARRepository.decodeRecordCBOR(_:)` and
+- **`RawSpan` record decoders (Swift):** `CARRepository.decodeRecordCBOR(_:)` and
   `decodeRecordCBOR(_:limits:)` take a `RawSpan`, and `ATProtoData.decodedFromDAGCBOR(_:)` takes a
   `RawSpan`. Each accepts, rejects and reports errors as its `Data` overload does; the `Data`
   overloads of `decodeRecordCBOR` now call the `RawSpan` ones.
+- **Generic unknown values on the default backend (Swift):**
+  `ATProtoDecoding.withGenericUnknownDecoding(_:)` (synchronous and `async`) decodes every unknown
+  slot into a validated `ATProtoData` value on whichever backend is active. Before, that needed
+  the Foundation fallback; the default backend keeps `.lazy` slots as raw bytes. Generated code
+  is unchanged.
+- **Jetstream metadata (Swift):** commit, identity, account and sync events in `PetrelJetstream`
+  gain `witnessedAtUS: Int64?` (from a v2 frame's `witnessedAt` or an archive row's
+  `witnessed_at`) and `legacyCursor: Int64?` (from a legacy frame's top-level `cursor`). Both
+  are advisory: a missing or invalid value is `nil` and no frame is newly rejected. Resume still
+  uses `time_us`.
+- **Jetstream metadata (Rust):** `JetstreamFrameMetadata { cursor, witnessed_at_us }`
+  (`#[non_exhaustive]`), returned beside each frame by
+  `JetstreamWire::decode_frame_with_metadata`, `decode_legacy_frame_with_metadata` and
+  `JetstreamSubscription::events_with_metadata`. Existing entry points do no extra work.
+- **Borrowing record visitor (Rust):** `CARRepository::visit_records` and
+  `visit_records_with_limits` in `petrel-repo` verify an archive as `parse_with_limits` does and
+  call a closure once per MST entry in key order, with record bytes borrowed from the input.
+  The walk is incremental: discard collected output if it returns `Err`.
+- **Kotlin parity with the Swift SDK:**
+  - A `petrel-ozone-kotlin` module with the generated `tools.ozone.*` API.
+  - `XrpcResponseMetadata` and `NetworkService.withResponseMetadata { … }` expose rate-limit
+    headers (`RateLimit-*`, `Retry-After`).
+  - Bodyless `GET` and `HEAD` requests retry a transient 5xx up to twice, each time with a fresh
+    DPoP proof.
+  - Paginated queries gain `XrpcCursorParameters` and `XrpcCursorPage` conformances, and
+    `xrpcPages(first, maxPages, fetch)` returns a cold `Flow`.
+  - Optional nullable procedure inputs, such as `swapRecord` on `com.atproto.repo.putRecord`,
+    now tell an omitted field from an explicit `null`.
+  - Direct OAuth operations are bound to the selected account's DID.
+  - Generated records and nested values keep undeclared JSON fields in
+    `extraFields: Map<String, JsonElement>`, so a `.copy(...)` edit no longer drops them.
+- **Kotlin subscription decoding:** `CborModelDecoder` reads a binary subscription frame straight
+  into the generated model instead of going through a `JsonObject` tree. Anything outside its
+  narrow scope falls back to the existing `parseBinaryFrame` path, which decides the result.
+  New `decodeSubscribeReposFrame(data, limits)` and a generic `openSubscription<T>` overload; the
+  generated `subscribe*` functions use the overload.
+- **Kotlin `JetstreamEvent.cursor`:** the top-level `cursor` of a legacy frame, `null` when
+  missing or malformed.
+- **Swift port of the Lexicon generator:** a separate SwiftPM package in `SwiftGenerator/` loads
+  the Lexicon set once and writes Swift output byte-identical to the Python generator, for the
+  core tree and both overlays. Petrel does not depend on it, and `run.py` remains the generator
+  used for releases.
 
 ### Changed
 
@@ -27,27 +78,32 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   off for its decoders, so its behaviour is unchanged: the first occurrence is kept, on the
   `SIMDSerialization` backend and on the Foundation backend alike. A program that builds its
   own `NewJSONDecoder()` gets the serializer's new default and refuses such a document.
+- **Standard Lexicons synced** from `bluesky-social/atproto` and `bluesky-social/bsky` (commits in
+  `generator/provenance/standard-lexicons.json`). The regenerated Swift, Kotlin and Rust API
+  changes `tools.ozone.inbox` (`defs`, `claimPushNotifications`) and the
+  `app.bsky.unspecced` Atmosphere activity recommendation endpoints.
 - **MST walk:** `MSTTraverser` checks that a key is `collection/rkey` on its UTF-8 bytes instead of
   splitting the key string. The same keys are accepted and rejected, with the same error. On a
   4.9 MB, 13,236-record archive (M4 Max, release build) the walk without record decoding went from
   28.2 ms to 20.8 ms.
-
-## [3.1.1] - 2026-12-11
-
-Petrel 3.1.1 is a maintenance release for the code generator and its tests. The Swift and Kotlin
-libraries and the generated sources are the same as in 3.1.0.
-
-### Changed
-
+- **Rust DAG-CBOR encoding streams.** `to_dag_cbor` writes canonical DAG-CBOR straight from
+  `ToValue::serialize_value` instead of building a `Value` tree first. Input the fast path cannot
+  take (floats, a missing length hint, a repeated key) goes through the previous path, which
+  produces every error with the same text. Typed decoding still goes through `Value`.
 - **The code generator no longer depends on `orjson`.** It reads and writes Lexicon JSON with
   Python's standard `json` module through a new `generator/json_io.py`, which keeps the earlier
   behaviour: compact output that preserves non-ASCII text, and rejection of invalid UTF-8, a byte
   order mark, `NaN`/`Infinity` and numbers that overflow. Generated output is byte-identical.
   `orjson` is gone from `pyproject.toml`, `requirements.txt`, the hashed release lock and both
   build plugins, so the plugins no longer ask for it to be installed.
+- **Kotlin version source:** the default Kotlin version is read from `petrelVersion` in
+  `kotlin/gradle.properties`, and the Kotlin release workflow refuses a requested version that
+  differs from it. The Kotlin artifact is published separately and stays at 3.1.0 until then.
 
 ### Fixed
 
+- **Kotlin wire constants are always encoded.** `Blob`'s `"$type": "blob"` and
+  `EcPublicJwk`'s `kty` and `crv` were left out on encode because they were default values.
 - **The generator unit tests pass again.** One assertion still expected `public struct` on the
   first namespace node of an overlay package's client extension. Since 3.1.0 the generator
   leaves that modifier off, because a declaration in a `public extension` is already public.

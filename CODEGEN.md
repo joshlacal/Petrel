@@ -11,9 +11,9 @@ the core Lexicons are bundled with the tool.
 Requires Python 3.10 or later.
 
 ```bash
-uv tool install "git+https://github.com/joshlacal/Petrel.git@3.1.0"
+uv tool install "git+https://github.com/joshlacal/Petrel.git@3.2.0"
 # or
-pipx install "git+https://github.com/joshlacal/Petrel.git@3.1.0"
+pipx install "git+https://github.com/joshlacal/Petrel.git@3.2.0"
 
 petrel-gen --version
 petrel-gen info
@@ -23,7 +23,7 @@ petrel-gen info
 
 ```bash
 mkdir PetrelStatusphere && cd PetrelStatusphere
-petrel-gen init --namespace xyz.statusphere --name PetrelStatusphere --petrel-version 3.1.0
+petrel-gen init --namespace xyz.statusphere --name PetrelStatusphere --petrel-version 3.2.0
 petrel-gen inspect lexicons/xyz/statusphere/status.json
 petrel-gen generate --manifest petrel-manifest.json
 swiftformat Sources/PetrelStatusphere/Generated
@@ -206,7 +206,7 @@ diff. CI pins SwiftFormat 0.61.1; other versions can wrap differently.
 
 ## Versioning
 
-For a 3.1.x overlay, depend on Petrel with `.upToNextMinor(from: "3.1.0")`. Pass `--petrel-version 3.1.0` when scaffolding it because the generator defaults to the 3.0.x line. Every Lexicon regeneration is a minor
+For a 3.2.x overlay, depend on Petrel with `.upToNextMinor(from: "3.2.0")`. Pass `--petrel-version 3.2.0` when scaffolding it because the generator defaults to the 3.0.x line. Every Lexicon regeneration is a minor
 release, because added optional fields change generated initializers, and tightened formats
 or `required` lists change property types and optionality. Patch releases contain no public
 declaration changes.
