@@ -364,6 +364,12 @@ pub fn from_json_strict<T: FromValue>(json: &[u8]) -> Result<T, DecodeError> {
 /// Encodes a typed value as canonical DAG-CBOR. A value holding a
 /// [`Value::Float`] is refused.
 pub fn to_dag_cbor<T: ToValue + ?Sized>(value: &T) -> Result<Vec<u8>, EncodeError> {
+    // Streams through `serialize_value` when that gives the same bytes; any
+    // value the stream cannot write exactly is built as a `Value` instead,
+    // which also decides every refusal.
+    if let Some(bytes) = dagcbor::encode_streaming(value) {
+        return Ok(bytes);
+    }
     dagcbor::try_encode(&value.to_value()?)
 }
 

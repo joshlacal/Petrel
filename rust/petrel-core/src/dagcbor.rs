@@ -18,7 +18,14 @@ use crate::cid::Cid;
 use crate::error::{DagCborError, EncodeError};
 use crate::value::Value;
 
+pub(crate) mod ser;
 mod stream;
+
+/// Encodes a typed value through its streaming serializer, or `None` when
+/// that path hands back to the `Value` path. Exposed for differential tests
+/// and benchmarks; use [`to_dag_cbor`](crate::to_dag_cbor).
+#[doc(hidden)]
+pub use ser::encode_streaming;
 
 pub use stream::{
     Deserializer, LINK_NEWTYPE, StreamError, from_slice, from_slice_prefix_with, from_slice_with,

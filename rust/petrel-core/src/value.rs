@@ -346,11 +346,17 @@ impl Serialize for Value {
             Self::Integer(number) => serializer.serialize_i64(*number),
             Self::String(text) => serializer.serialize_str(text),
             Self::Bytes(bytes) => {
+                if dagcbor::ser::direct() {
+                    return dagcbor::ser::serialize_raw_bytes(serializer, bytes);
+                }
                 let mut map = serializer.serialize_map(Some(1))?;
                 map.serialize_entry("$bytes", &STANDARD_NO_PAD.encode(bytes))?;
                 map.end()
             }
             Self::Link(cid) => {
+                if dagcbor::ser::direct() {
+                    return dagcbor::ser::serialize_link(serializer, cid);
+                }
                 let mut map = serializer.serialize_map(Some(1))?;
                 let mut buf = [0_u8; 140];
                 map.serialize_entry("$link", cid.format_stack(&mut buf))?;
@@ -988,6 +994,9 @@ impl ToValue for CidLink {
         if !self.0.is_blessed() {
             return Err(serde::ser::Error::custom(CidError::NotBlessed));
         }
+        if dagcbor::ser::direct() {
+            return dagcbor::ser::serialize_link(serializer, &self.0);
+        }
         let mut map = serializer.serialize_map(Some(1))?;
         let mut buf = [0_u8; 140];
         map.serialize_entry("$link", self.0.format_stack(&mut buf))?;
@@ -1046,6 +1055,9 @@ impl ToValue for Bytes {
     }
 
     fn serialize_value<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if dagcbor::ser::direct() {
+            return dagcbor::ser::serialize_raw_bytes(serializer, &self.0);
+        }
         let mut map = serializer.serialize_map(Some(1))?;
         map.serialize_entry("$bytes", &STANDARD_NO_PAD.encode(&self.0))?;
         map.end()
