@@ -92,3 +92,54 @@ jobs:
           PYTHONPATH=generator "$PETREL_PYTHON" -m cli generate --manifest generator/manifests/petrel-ozone.json --language rust --check
           git diff --exit-code -- rust/petrel-api/src/generated rust/petrel-lexicon/src/generated rust/petrel-ozone/src/generated rust/petrel-lexicon-fixture/src/generated
           test -z "$(git status --porcelain --untracked-files=all -- rust/petrel-api/src/generated rust/petrel-lexicon/src/generated rust/petrel-ozone/src/generated rust/petrel-lexicon-fixture/src/generated)"
+
+  swift-generator-parity:
+    name: Swift generator matches Python (Linux)
+    runs-on: ubuntu-24.04
+    container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Install Python
+        # Same retry as the Linux job in swift.yml: the container resolver is sometimes
+        # not ready when the job starts, and `apt-get update` exits 0 even when every
+        # index fetch failed.
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            if apt-get update && apt-get install -y python3 python3-venv; then
+              exit 0
+            fi
+            echo "apt attempt ${attempt} failed; retrying in $((attempt * 15))s"
+            if [ "${attempt}" -eq 2 ]; then
+              echo "switching the container resolver to public DNS"
+              printf "nameserver 1.1.1.1\nnameserver 8.8.8.8\n" > /etc/resolv.conf
+            fi
+            sleep $((attempt * 15))
+          done
+          echo "apt-get could not install Python after 6 attempts" >&2
+          exit 1
+      - name: Install the locked generator requirements
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/generator-venv"
+          "$RUNNER_TEMP/generator-venv/bin/pip" install --require-hashes --only-binary :all: \
+            -r generator/requirements-release.lock
+          printf '%s\n' "$RUNNER_TEMP/generator-venv/bin" >> "$GITHUB_PATH"
+      - name: Verify pinned Swift
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(swift --version | head -n 1)" = 'Swift version 6.4.2 (swift-6.4.2-RELEASE)'
+      - name: Test the Swift generator
+        shell: bash
+        run: swift test --package-path SwiftGenerator
+      # Raw output, before SwiftFormat, for every language each manifest declares.
+      # Neither run writes to the committed generated trees.
+      - name: Compare with the Python generator (core)
+        shell: bash
+        run: SwiftGenerator/Scripts/compare-with-python.sh generator/manifests/petrel-core.json
+      - name: Compare with the Python generator (Ozone overlay)
+        shell: bash
+        run: SwiftGenerator/Scripts/compare-with-python.sh generator/manifests/petrel-ozone.json
