@@ -50,6 +50,21 @@ func write(_ content: String, to path: String) throws {
     try Data(content.utf8).write(to: url, options: .atomic)
 }
 
+if CommandLine.arguments.count == 4, CommandLine.arguments[1] == "replay-renders" {
+    // petrel-gen-swift replay-renders RECORDINGS_DIR TEMPLATES_DIR
+    do {
+        let (calls, mismatches) = try RenderReplay.run(recordingsDirectory: CommandLine.arguments[2], templatesDirectory: CommandLine.arguments[3])
+        for mismatch in mismatches {
+            print("MISMATCH \(mismatch.lexicon) \(mismatch.template) call \(mismatch.call): \(mismatch.detail)\n")
+        }
+        print("Replayed \(calls) template renders, \(mismatches.count) mismatched")
+        exit(mismatches.isEmpty ? 0 : 1)
+    } catch {
+        FileHandle.standardError.write(Data("petrel-gen-swift: \(error)\n".utf8))
+        exit(1)
+    }
+}
+
 do {
     let options = parseOptions()
     guard let manifest = options.manifest else { usage() }

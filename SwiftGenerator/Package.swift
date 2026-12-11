@@ -23,9 +23,14 @@ let package = Package(
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .target(
+            name: "PetrelGenTemplate",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .target(
             name: "PetrelGenSwift",
             dependencies: [
                 "PetrelGenModel",
+                "PetrelGenTemplate",
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
             ],
@@ -37,12 +42,12 @@ let package = Package(
         ),
         .executableTarget(
             name: "petrel-gen-swift",
-            dependencies: ["PetrelGenModel", "PetrelGenSwift"],
+            dependencies: ["PetrelGenModel", "PetrelGenSwift", "PetrelGenTemplate"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(
             name: "PetrelGenModelTests",
-            dependencies: ["PetrelGenModel", "PetrelGenSwift"],
+            dependencies: ["PetrelGenModel", "PetrelGenSwift", "PetrelGenTemplate"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
     ]
