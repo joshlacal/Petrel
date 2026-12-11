@@ -26,7 +26,6 @@ classifiers = [
 dependencies = [
     "jinja2>=3.1",
     "aiofiles>=23.0",
-    "orjson>=3.9",
 ]
 
 [project.urls]

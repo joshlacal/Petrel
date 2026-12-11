@@ -9,7 +9,7 @@ enum PetrelCodegenPluginError: Error, CustomStringConvertible {
         switch self {
         case .missingGeneratorRuntime(let detail):
             return """
-            PetrelCodegenPlugin could not locate `petrel-gen` or a Python 3 environment with `jinja2`, `aiofiles`, and `orjson`.
+            PetrelCodegenPlugin could not locate `petrel-gen` or a Python 3 environment with `jinja2` and `aiofiles`.
             \(detail)
 
             Install `petrel-gen` once and re-run:
@@ -154,7 +154,7 @@ struct PetrelCodegenPlugin: CommandPlugin {
     private static func pythonHasGeneratorDependencies(pythonURL: URL) -> Bool {
         let probe = Process()
         probe.executableURL = pythonURL
-        probe.arguments = ["-c", "import jinja2, aiofiles, orjson"]
+        probe.arguments = ["-c", "import jinja2, aiofiles"]
         probe.standardOutput = FileHandle.nullDevice
         probe.standardError = FileHandle.nullDevice
         do {

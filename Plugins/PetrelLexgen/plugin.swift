@@ -136,7 +136,7 @@ private struct Options {
       --verbose           Print the generator's output
 
     Network access is used once, to install the generator's Python dependencies
-    (jinja2, aiofiles, orjson) into the plugin's work directory.
+    (jinja2, aiofiles) into the plugin's work directory.
     """
 
     var manifest = "lexgen.json"
