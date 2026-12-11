@@ -58,7 +58,7 @@ generator/
 
 ## Run the generator
 
-The generator is driven by `generator/manifests/petrel-core.json`, which configures lexicon paths, namespace filters, and output locations for both Swift and Kotlin:
+The generator is driven by `generator/manifests/petrel-core.json`, which configures lexicon paths, namespace filters, and output locations for Swift, Kotlin and Rust:
 
 To generate Kotlin files:
 

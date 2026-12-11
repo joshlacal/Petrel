@@ -243,6 +243,8 @@ Implement ``OAuthClientAssertionSigner`` yourself to keep the key in a KMS or HS
 | `.gateway(_:)` | on your backend | Apps that send every request through a confidential OAuth gateway, configured with ``GatewayConfiguration`` |
 | `.legacy` | session tokens in the client's secure storage | App-password sign-in |
 
+If a gateway callback fails, pass the thrown error to `GatewaySignInFailure(error)`. When it recognizes the error, the result identifies a step such as loading the pending sign-in, connecting to the gateway or exchanging the code. A transport failure can include a URL error code, and a gateway response can include its HTTP status. See ``GatewaySignInFailure`` for the cases.
+
 ### Sign in with an app password
 
 `loginWithPassword` creates a legacy session for scripts, bots and servers that do not offer OAuth. Create the client with ``AuthMode/legacy`` and pass an app password, never the account's main password. Prefer OAuth for anything a person signs in to interactively.

@@ -2,7 +2,7 @@
 
 Agent instructions for Petrel (`CLAUDE.md` imports this file).
 
-Petrel is a Swift 6 SDK implementing the AT Protocol and Bluesky XRPC APIs for iOS, macOS, and Linux. The repository combines an automated code generator (`generator/`) that compiles Lexicon JSON schemas into strongly typed Swift and Kotlin models with a hand-written core networking and authentication layer (`Sources/Petrel/`).
+Petrel provides Swift, Rust and Kotlin SDKs for the AT Protocol and Bluesky. Each has a hand-written runtime and bindings built from the same Lexicon schemas.
 
 ## Quick Reference
 
@@ -32,11 +32,12 @@ Petrel/
 │   │   └── Network/          # NetworkService actor, DID resolution, DPoP handling
 │   └── PetrelLoad/           # Internal concurrency and load-testing executable
 ├── Tests/                    # Swift test suites
-├── generator/                # Python Lexicon code generator (Swift + Kotlin)
+├── generator/                # Python Lexicon code generator (Swift, Kotlin, Rust)
 │   ├── lexicons/             # Vendored AT Protocol Lexicon JSON schemas
 │   ├── manifests/            # Generation manifests (petrel-core.json)
 │   └── templates/            # Jinja2 templates for Swift and Kotlin output
-├── kotlin/                   # Kotlin multiplatform generated code and runtime
+├── kotlin/                   # Kotlin/JVM generated code and runtime
+├── rust/                     # Rust workspace, including petrel-api and petrel-atproto
 └── Server/                   # Independent SPM package (petrel-cab-server)
 ```
 
@@ -48,11 +49,12 @@ Petrel/
 
 ## Code Generation Pipeline
 
-The generator reads Lexicon JSON schemas and produces Swift and Kotlin client code:
+The generator reads Lexicon JSON schemas and produces three sets of bindings.
 - **Entry point**: `run.py` (which delegates to `generator/main.py`).
 - **Configuration**: Manifests in `generator/manifests/`. The core manifest is `generator/manifests/petrel-core.json`.
 - **Swift output**: `Sources/Petrel/Generated/`.
 - **Kotlin output**: `kotlin/src/main/kotlin/blue/catbird/petrel/generated/`.
+- **Rust output**: `rust/petrel-api/src/generated/`. The manifest also emits bundled schema documents for the Swift and Rust validators.
 
 To regenerate code from lexicons:
 ```bash
@@ -60,7 +62,7 @@ python3 run.py --manifest generator/manifests/petrel-core.json
 swiftformat Sources/Petrel/Generated
 ```
 
-You can limit generation to a single language using `--language swift` or `--language kotlin`. By default, `--manifest` emits both Swift and Kotlin (`--language both`).
+With `--manifest`, the default `--language all` emits every configured language. Choose `swift`, `kotlin` or `rust` for one output, or `both` for Swift and Kotlin.
 
 ### SwiftFormat Rules and Round-Trip Invariant
 
@@ -70,7 +72,7 @@ The committed generated Swift code is post-formatted with SwiftFormat. CI enforc
 
 Formatting behavior across packages:
 - **Petrel (Core)**: Automatically picks up `Petrel/.swiftformat` (4-space indentation, `--tabwidth 4`, `--wraparguments before-first`). Always run `swiftformat Sources/Petrel/Generated` after regenerating.
-- **Overlay packages** (such as `PetrelCatbird` for custom lexicons): Private overlay packages lack a `.swiftformat` configuration, so default SwiftFormat rules apply. Never pass `--config ../Petrel/.swiftformat` when formatting overlay packages; doing so rewraps enum case tuples and leaves files permanently dirty.
+- **Overlay packages** (such as `PetrelCatbird` for custom lexicons): Run the pinned formatter from the overlay root. PetrelCatbird supplies its own `.swiftformat` for generated Swift.
 - **Kotlin output**: The generator emits finalized Kotlin code directly to `kotlin/src/main/kotlin/blue/catbird/petrel/generated/`. Kotlin output has no post-generation formatting pass.
 
 ## Release Versioning and Compatibility

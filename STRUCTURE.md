@@ -47,7 +47,7 @@ Other root targets: `PetrelLoad` (internal load/concurrency harness target), `CL
 `FirehoseDemo` (example executable in `Examples/`), and the `PetrelLexgen` and
 `PetrelCodegenPlugin` command plugins.
 
-Each product has a DocC catalog at `Sources/<Product>/<Product>.docc`.
+Find the DocC catalogs under `Sources/<Target>/<Target>.docc`. The server transport adapters are covered in the PetrelOAuthServer guide. [Run your own authorization server](Sources/PetrelOAuthServer/PetrelOAuthServer.docc/RunYourOwnAuthorizationServer.md)
 
 ## Inside `Sources/Petrel`
 
@@ -90,8 +90,7 @@ Build and test it with `cd Server && swift test`.
 
 `run.py` drives `generator/`, configured by manifests in `generator/manifests/`
 (`petrel-core.json` for this package). Vendored Lexicons live in `generator/lexicons/`. Swift
-output goes to `Sources/Petrel/Generated`, Kotlin output to
-`kotlin/src/main/kotlin/blue/catbird/petrel/generated/`.
+bindings go to `Sources/Petrel/Generated`, Kotlin bindings to `kotlin/src/main/kotlin/blue/catbird/petrel/generated/`, and Rust bindings to `rust/petrel-api/src/generated/`. The manifest also emits the schema documents bundled by the Swift and Rust validators.
 
 ```bash
 python3 run.py --manifest generator/manifests/petrel-core.json

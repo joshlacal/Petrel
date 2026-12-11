@@ -19,7 +19,7 @@ let package = Package(
     name: "MyPDS",
     platforms: [.macOS(.v15)],
     dependencies: [
-        .package(url: "https://github.com/joshlacal/Petrel.git", from: "3.0.0", traits: ["OAuthServerHummingbird"]),
+        .package(url: "https://github.com/joshlacal/Petrel.git", from: "3.1.0", traits: ["OAuthServerHummingbird"]),
     ],
     targets: [
         .executableTarget(

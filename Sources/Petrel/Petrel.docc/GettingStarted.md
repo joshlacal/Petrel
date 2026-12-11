@@ -4,7 +4,7 @@ Install Petrel, run a public query, sign in, and publish a post.
 
 ## Installation
 
-Add Petrel `3.0.0` to your `Package.swift`. Petrel needs Swift 6.4 or later (Xcode 27) and supports macOS 15, iOS 18 and tvOS 18 or later, plus Linux (see `LINUX_SUPPORT.md` in the repository):
+Add Petrel `3.1.0` to your `Package.swift`. Petrel needs Swift 6.4 or later (Xcode 27) and supports macOS 15, iOS 18 and tvOS 18 or later, plus Linux (see `LINUX_SUPPORT.md` in the repository):
 
 <!-- compile-example: package-manifest -->
 ```swift
@@ -21,7 +21,7 @@ let package = Package(
     dependencies: [
         .package(
             url: "https://github.com/joshlacal/Petrel.git",
-            .upToNextMinor(from: "3.0.0")
+            .upToNextMinor(from: "3.1.0")
         ),
     ],
     targets: [
