@@ -303,7 +303,35 @@ hostOverride: String? = null,
     // array-valued query params rely on (e.g. `?collections=a&collections=b`).
     val queryItems = parameters?.toQueryItems().orEmpty()
 
-    client.openSubscription(endpoint, queryItems, hostOverride, websocketClient) { frame ->
+    // Known message types decode straight from CBOR into the generated model. Every other
+    // frame, and any payload the direct decoder does not take, goes through `frame` below.
+    client.openSubscription<NetworkBskyJetstreamSubscribeEventsMessageUnion>(
+        endpoint,
+        queryItems,
+        hostOverride,
+        websocketClient,
+        decodeDirect = { type, payload ->
+            when (type) {
+                "#commit" -> NetworkBskyJetstreamSubscribeEventsMessageUnion.Commit(
+                    payload.decode(blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsCommit.serializer())
+                )
+                "#identity" -> NetworkBskyJetstreamSubscribeEventsMessageUnion.Identity(
+                    payload.decode(blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsIdentity.serializer())
+                )
+                "#account" -> NetworkBskyJetstreamSubscribeEventsMessageUnion.Account(
+                    payload.decode(blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsAccount.serializer())
+                )
+                "#sync" -> NetworkBskyJetstreamSubscribeEventsMessageUnion.Sync(
+                    payload.decode(blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsSync.serializer())
+                )
+                "#info" -> NetworkBskyJetstreamSubscribeEventsMessageUnion.Info(
+                    payload.decode(blue.catbird.petrel.generated.NetworkBskyJetstreamSubscribeEventsInfo.serializer())
+                )
+                else -> null
+            }
+        },
+        onDirect = { emit(it) },
+    ) { frame ->
         val decoded: NetworkBskyJetstreamSubscribeEventsMessageUnion = when (frame) {
             is blue.catbird.petrel.runtime.subscription.CborFrame.Error ->
                 NetworkBskyJetstreamSubscribeEventsMessageUnionError(frame.name, frame.message)

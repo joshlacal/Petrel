@@ -85,7 +85,7 @@ class SubscribeReposFramesBenchTest {
         var directHits = 0
         for ((index, frame) in frames!!.withIndex()) {
             assertEquals(decodeSubscribeReposFrameViaJson(frame), decodeSubscribeReposFrame(frame), "frame $index")
-            if (decodeSubscribeReposDirect(frame, CborBudget()) != null) directHits++
+            if (decodeSubscribeReposDirect(frame) != null) directHits++
         }
         println("BENCH capture frames=${frames.size} directHits=$directHits")
     }

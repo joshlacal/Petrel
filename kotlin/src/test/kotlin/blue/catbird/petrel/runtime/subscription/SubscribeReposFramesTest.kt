@@ -102,7 +102,7 @@ class SubscribeReposFramesTest {
 
     /** The fast path really ran (not the fallback) and agreed with the JSON path. */
     private fun assertDirectHit(data: ByteArray) {
-        val direct = decodeSubscribeReposDirect(data, CborBudget())
+        val direct = decodeSubscribeReposDirect(data)
         assertNotNull(direct, "direct decoder fell back")
         assertEquals(decodeSubscribeReposFrameViaJson(data), direct)
     }

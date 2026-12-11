@@ -317,3 +317,41 @@ internal fun <T> decodeCborSliceToModel(
     if (reader.pos != end) throw SerializationException("Trailing bytes after CBOR payload")
     return value
 }
+
+/**
+ * The CBOR payload of one subscription frame, handed to generated code so it can decode the
+ * payload straight into a model. Only [decode] is available; the frame bytes stay private.
+ */
+class CborPayload internal constructor(
+    private val data: ByteArray,
+    private val start: Int,
+    private val budget: CborBudget,
+) {
+    /**
+     * Decodes the whole payload into [deserializer]'s model, charging the frame's [CborLimits].
+     * Throws on anything the direct decoder does not handle; callers then use [parseBinaryFrame].
+     */
+    fun <T> decode(deserializer: DeserializationStrategy<T>): T =
+        decodeCborSliceToModel(deserializer, data, start, data.size, budget)
+}
+
+/**
+ * Runs [decodeDirect] on a message frame (`op = 1`, non-blank `t`, in-place header). Returns
+ * `null` for anything else, for a `null` from [decodeDirect], and when anything throws, so the
+ * caller can answer with the [parseBinaryFrame] route.
+ */
+internal fun <T : Any> decodeFrameDirect(
+    data: ByteArray,
+    limits: CborLimits,
+    decodeDirect: (type: String, payload: CborPayload) -> T?,
+): T? {
+    if (data.isEmpty() || data.size > limits.maxFrameBytes) return null
+    return try {
+        val budget = CborBudget(limits)
+        val (header, headerLength) = tryParseHeaderInPlace(data, budget) ?: return null
+        if (header.op != 1 || header.t.isBlank()) return null
+        decodeDirect(header.t, CborPayload(data, headerLength, budget))
+    } catch (e: Exception) {
+        null
+    }
+}

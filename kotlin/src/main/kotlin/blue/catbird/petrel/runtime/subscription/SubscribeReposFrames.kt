@@ -32,38 +32,23 @@ fun decodeSubscribeReposFrame(
     if (data.size > limits.maxFrameBytes) {
         throw CborLimitExceeded(CborLimitExceeded.Reason.FRAME_SIZE)
     }
-    if (data.isEmpty()) return null
-    val direct = try {
-        decodeSubscribeReposDirect(data, CborBudget(limits))
-    } catch (e: Exception) {
-        null
-    }
-    return direct ?: decodeSubscribeReposFrameViaJson(data, limits)
+    return decodeFrameDirect(data, limits, ::decodeSubscribeReposPayload)
+        ?: decodeSubscribeReposFrameViaJson(data, limits)
 }
 
 /** Direct CBOR → model decode for known message types; `null` means "use the JSON path". */
-internal fun decodeSubscribeReposDirect(data: ByteArray, budget: CborBudget): ComAtprotoSyncSubscribeReposMessageUnion? {
-    val (header, headerLength) = tryParseHeaderInPlace(data, budget) ?: return null
-    if (header.op != 1) return null
-    return when (header.t) {
-        "#commit" -> ComAtprotoSyncSubscribeReposMessageUnion.Commit(
-            decodeCborSliceToModel(ComAtprotoSyncSubscribeReposCommit.serializer(), data, headerLength, data.size, budget)
-        )
-        "#sync" -> ComAtprotoSyncSubscribeReposMessageUnion.Sync(
-            decodeCborSliceToModel(ComAtprotoSyncSubscribeReposSync.serializer(), data, headerLength, data.size, budget)
-        )
-        "#identity" -> ComAtprotoSyncSubscribeReposMessageUnion.Identity(
-            decodeCborSliceToModel(ComAtprotoSyncSubscribeReposIdentity.serializer(), data, headerLength, data.size, budget)
-        )
-        "#account" -> ComAtprotoSyncSubscribeReposMessageUnion.Account(
-            decodeCborSliceToModel(ComAtprotoSyncSubscribeReposAccount.serializer(), data, headerLength, data.size, budget)
-        )
-        "#info" -> ComAtprotoSyncSubscribeReposMessageUnion.Info(
-            decodeCborSliceToModel(ComAtprotoSyncSubscribeReposInfo.serializer(), data, headerLength, data.size, budget)
-        )
+internal fun decodeSubscribeReposDirect(data: ByteArray, limits: CborLimits = CborLimits()): ComAtprotoSyncSubscribeReposMessageUnion? =
+    decodeFrameDirect(data, limits, ::decodeSubscribeReposPayload)
+
+private fun decodeSubscribeReposPayload(type: String, payload: CborPayload): ComAtprotoSyncSubscribeReposMessageUnion? =
+    when (type) {
+        "#commit" -> ComAtprotoSyncSubscribeReposMessageUnion.Commit(payload.decode(ComAtprotoSyncSubscribeReposCommit.serializer()))
+        "#sync" -> ComAtprotoSyncSubscribeReposMessageUnion.Sync(payload.decode(ComAtprotoSyncSubscribeReposSync.serializer()))
+        "#identity" -> ComAtprotoSyncSubscribeReposMessageUnion.Identity(payload.decode(ComAtprotoSyncSubscribeReposIdentity.serializer()))
+        "#account" -> ComAtprotoSyncSubscribeReposMessageUnion.Account(payload.decode(ComAtprotoSyncSubscribeReposAccount.serializer()))
+        "#info" -> ComAtprotoSyncSubscribeReposMessageUnion.Info(payload.decode(ComAtprotoSyncSubscribeReposInfo.serializer()))
         else -> null
     }
-}
 
 /**
  * The [parseBinaryFrame] + `DEFAULT_JSON` mapping used by the generated `subscribeRepos` flow
