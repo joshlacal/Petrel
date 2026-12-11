@@ -41,7 +41,8 @@ enum JetstreamWire {
     /// `{"did":…,"time_us":…,"kind":"commit","commit":{…}}`.
     ///
     /// That API has no sequence numbers; its cursor is `time_us`. Events are therefore surfaced
-    /// with `seq == timeUS`, so cursor handling is the same for both dialects.
+    /// with `seq == timeUS`, so cursor handling is the same for both dialects. A separate integer
+    /// `cursor` field, which some hosts add, is kept as `legacyCursor` and not used to resume.
     static func decodeLegacyFrame(_ data: Data) throws -> JetstreamWireFrame {
         try decodeLegacyFrame(data.bytes)
     }
@@ -316,6 +317,7 @@ private struct JetstreamJSONScanner: ~Copyable, ~Sendable {
         var syncRange: Range<Int>?
         var infoName: String?
         var infoMessage: String?
+        var witnessedAtUS: Int64?
         var seen: UInt32 = 0
 
         offset = 1 // skip leading '{'
@@ -396,6 +398,12 @@ private struct JetstreamJSONScanner: ~Copyable, ~Sendable {
                     if claimFirstKey(&seen, bit: 1 << 14) {
                         infoMessage = k == .string ? try decodeString(bytes, range: r) : nil
                     }
+                } else if keyEquals(bytes, keySpan, "witnessedAt") {
+                    // Advisory and outside the lexicon: first occurrence wins, never a rejection.
+                    let (r, k) = try scanValue(bytes, depth: 1)
+                    if claimFirstKey(&seen, bit: 1 << 15), k == .string {
+                        witnessedAtUS = (try? decodeString(bytes, range: r)).flatMap { JetstreamWire.microseconds(fromRFC3339: $0) }
+                    }
                 } else {
                     _ = try scanValue(bytes, depth: 1)
                 }
@@ -440,26 +448,33 @@ private struct JetstreamJSONScanner: ~Copyable, ~Sendable {
             let recordJSON = recordRange.map { r in bytes.extracting(r).withUnsafeBytes { Data($0) } }
             return .message(.commit(JetstreamCommitEvent(
                 seq: seq, did: did, timeUS: timeUS, rev: rev, operation: operation,
-                collection: collection, rkey: rkey, cid: cid, recordJSON: recordJSON
+                collection: collection, rkey: rkey, cid: cid, recordJSON: recordJSON,
+                witnessedAtUS: witnessedAtUS, legacyCursor: nil
             )))
         case "identity":
             guard let seq, let did, let timeUS else {
                 return .undecodable(type: name, seq: seq, reason: envelopeFailure)
             }
             let detail = identityRange.flatMap { JetstreamWire.decodeDetail(ComAtprotoSyncSubscribeRepos.Identity.self, from: bytes.extracting($0)) }
-            return .message(.identity(JetstreamIdentityEvent(seq: seq, did: did, timeUS: timeUS, identity: detail)))
+            return .message(.identity(JetstreamIdentityEvent(
+                seq: seq, did: did, timeUS: timeUS, identity: detail, witnessedAtUS: witnessedAtUS, legacyCursor: nil
+            )))
         case "account":
             guard let seq, let did, let timeUS else {
                 return .undecodable(type: name, seq: seq, reason: envelopeFailure)
             }
             let detail = accountRange.flatMap { JetstreamWire.decodeDetail(ComAtprotoSyncSubscribeRepos.Account.self, from: bytes.extracting($0)) }
-            return .message(.account(JetstreamAccountEvent(seq: seq, did: did, timeUS: timeUS, account: detail)))
+            return .message(.account(JetstreamAccountEvent(
+                seq: seq, did: did, timeUS: timeUS, account: detail, witnessedAtUS: witnessedAtUS, legacyCursor: nil
+            )))
         case "sync":
             guard let seq, let did, let timeUS else {
                 return .undecodable(type: name, seq: seq, reason: envelopeFailure)
             }
             let detail = syncRange.flatMap { JetstreamWire.decodeDetail(ComAtprotoSyncSubscribeRepos.Sync.self, from: bytes.extracting($0)) }
-            return .message(.sync(JetstreamSyncEvent(seq: seq, did: did, timeUS: timeUS, sync: detail)))
+            return .message(.sync(JetstreamSyncEvent(
+                seq: seq, did: did, timeUS: timeUS, sync: detail, witnessedAtUS: witnessedAtUS, legacyCursor: nil
+            )))
         case "info":
             guard let infoName else {
                 return .undecodable(type: name, seq: seq, reason: "info without name")
@@ -491,6 +506,7 @@ private struct JetstreamJSONScanner: ~Copyable, ~Sendable {
         var commitWasObject = false
         var identityRange: Range<Int>?
         var accountRange: Range<Int>?
+        var cursor: Int64?
         var seen: UInt32 = 0
 
         offset += 1
@@ -536,6 +552,12 @@ private struct JetstreamJSONScanner: ~Copyable, ~Sendable {
                     try claimUniqueKey(&seen, bit: 1 << 5, name: "account", context: "legacy Jetstream frame")
                     let (r, k) = try scanValue(bytes, depth: 1)
                     accountRange = (k == .object || k == .array) ? r : nil
+                } else if keyEquals(bytes, keySpan, "cursor") {
+                    // Informational (resume uses time_us): first occurrence wins, never a rejection.
+                    let (r, k) = try scanValue(bytes, depth: 1)
+                    if claimFirstKey(&seen, bit: 1 << 6), k == .number {
+                        cursor = parsePositiveSafeInt(bytes, range: r)
+                    }
                 } else {
                     _ = try scanValue(bytes, depth: 1)
                 }
@@ -570,13 +592,19 @@ private struct JetstreamJSONScanner: ~Copyable, ~Sendable {
                 return .undecodable(type: kind, seq: timeUS, reason: "commit event without a commit object")
             }
             var sub = JetstreamJSONScanner()
-            return try sub.decodeLegacyCommitObject(from: bytes.extracting(commitRange), did: did, timeUS: timeUS)
+            return try sub.decodeLegacyCommitObject(
+                from: bytes.extracting(commitRange), did: did, timeUS: timeUS, legacyCursor: cursor
+            )
         case "identity":
             let detail = identityRange.flatMap { JetstreamWire.decodeDetail(ComAtprotoSyncSubscribeRepos.Identity.self, from: bytes.extracting($0)) }
-            return .message(.identity(JetstreamIdentityEvent(seq: timeUS, did: did, timeUS: timeUS, identity: detail)))
+            return .message(.identity(JetstreamIdentityEvent(
+                seq: timeUS, did: did, timeUS: timeUS, identity: detail, witnessedAtUS: nil, legacyCursor: cursor
+            )))
         case "account":
             let detail = accountRange.flatMap { JetstreamWire.decodeDetail(ComAtprotoSyncSubscribeRepos.Account.self, from: bytes.extracting($0)) }
-            return .message(.account(JetstreamAccountEvent(seq: timeUS, did: did, timeUS: timeUS, account: detail)))
+            return .message(.account(JetstreamAccountEvent(
+                seq: timeUS, did: did, timeUS: timeUS, account: detail, witnessedAtUS: nil, legacyCursor: cursor
+            )))
         default:
             return .skipped(type: kind, seq: timeUS)
         }
@@ -585,7 +613,8 @@ private struct JetstreamJSONScanner: ~Copyable, ~Sendable {
     private mutating func decodeLegacyCommitObject(
         from bytes: Span<UInt8>,
         did: String,
-        timeUS: Int64
+        timeUS: Int64,
+        legacyCursor: Int64?
     ) throws -> JetstreamWireFrame {
         var rev: String?
         var operationRaw: String?
@@ -660,7 +689,8 @@ private struct JetstreamJSONScanner: ~Copyable, ~Sendable {
         let recordJSON = recordRange.map { r in bytes.extracting(r).withUnsafeBytes { Data($0) } }
         return .message(.commit(JetstreamCommitEvent(
             seq: timeUS, did: did, timeUS: timeUS, rev: rev, operation: operation,
-            collection: collection, rkey: rkey, cid: cid, recordJSON: recordJSON
+            collection: collection, rkey: rkey, cid: cid, recordJSON: recordJSON,
+            witnessedAtUS: nil, legacyCursor: legacyCursor
         )))
     }
 
