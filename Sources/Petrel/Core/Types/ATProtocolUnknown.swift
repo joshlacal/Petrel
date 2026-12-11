@@ -376,6 +376,24 @@ enum _PetrelUnknownModeScope {
     static var isLazy: Bool {
         lazyArmed.load(ordering: .relaxed) && _isLazyMode
     }
+
+    @usableFromInline
+    static let genericArmed = Atomic<Bool>(false)
+
+    // Set by `ATProtoDecoding.withGenericUnknownDecoding(_:)`: a lazy slot is materialized as
+    // `ATProtoData` on every backend instead of being kept as raw bytes. No second attribute on
+    // the task-local (see `mode` above).
+    @TaskLocal
+    static var materializeGeneric = false
+
+    @usableFromInline
+    static var _isMaterializingGeneric: Bool { materializeGeneric }
+
+    @inlinable
+    @inline(__always)
+    static var isMaterializingGeneric: Bool {
+        genericArmed.load(ordering: .relaxed) && _isMaterializingGeneric
+    }
 }
 
 // MARK: - ATProtocolUnknown
@@ -1460,6 +1478,36 @@ public enum ATProtoDecoding {
         }
         return try await _PetrelUnknownModeScope.$mode.withValue(mode) {
             try await body()
+        }
+    }
+
+    /// Executes `body` with every ``ATProtocolUnknown`` slot decoded as complete generic
+    /// ``ATProtoData``, on whichever serialization backend is active.
+    ///
+    /// Like ``ATProtocolUnknownDecodingMode/lazy`` this skips eager `$type` registry dispatch.
+    /// Unlike `.lazy` under the `swift-serialization` backend, a slot is not kept as raw JSON
+    /// or DAG-CBOR bytes: it is validated and built into ``ATProtoData`` while decoding
+    /// (CID links, `$bytes`, integer bounds, duplicate keys and ``ATProtoData/maxDecodingDepth``
+    /// are checked as the Foundation backend checks them in `.lazy` mode), and re-encodes from
+    /// that value.
+    public static func withGenericUnknownDecoding<R>(_ body: () throws -> R) rethrows -> R {
+        _PetrelUnknownModeScope.lazyArmed.store(true, ordering: .relaxed)
+        _PetrelUnknownModeScope.genericArmed.store(true, ordering: .relaxed)
+        return try _PetrelUnknownModeScope.$mode.withValue(.lazy) {
+            try _PetrelUnknownModeScope.$materializeGeneric.withValue(true, operation: body)
+        }
+    }
+
+    /// Async overload of ``withGenericUnknownDecoding(_:)``.
+    public static func withGenericUnknownDecoding<R: Sendable>(
+        _ body: @Sendable () async throws -> R
+    ) async rethrows -> R {
+        _PetrelUnknownModeScope.lazyArmed.store(true, ordering: .relaxed)
+        _PetrelUnknownModeScope.genericArmed.store(true, ordering: .relaxed)
+        return try await _PetrelUnknownModeScope.$mode.withValue(.lazy) {
+            try await _PetrelUnknownModeScope.$materializeGeneric.withValue(true) {
+                try await body()
+            }
         }
     }
 }

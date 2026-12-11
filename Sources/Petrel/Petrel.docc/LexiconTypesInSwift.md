@@ -126,6 +126,8 @@ func writeAndReadPostRecord(client: ATProtoClient, repoDID: DID) async throws {
 
 ``ATProtocolUnknown`` is an opaque value type representing a Lexicon `unknown` slot. When the JSON's `$type` names a type Petrel has a decoder for (in the default `.eager` decoding mode), Petrel decodes it once into a single-allocation typed box so `value.decoded(AppBskyFeedPost.self)` is an O(1) non-throwing downcast. A `$type` with no registered decoder — or any payload decoded inside ``ATProtoDecoding/withUnknownDecodingMode(_:_:)-3fe27`` with `.lazy` — is stored losslessly as ``ATProtoData`` and can still be decoded on demand with `try value.decode(as: AppBskyFeedPost.self)` or written back unchanged. Generated types for the bundled Lexicons are registered automatically; register your own with ``ATProtocolUnknown/registerDecoder(forType:as:)`` (see <doc:CustomLexicons>).
 
+Under the default `swift-serialization` backend, a `.lazy` slot keeps the raw JSON or DAG-CBOR bytes it was decoded from and checks AT data model rules (CID links, `$bytes`, integer bounds) only when it is projected. To get every slot as a complete, validated ``ATProtoData`` value instead, decode inside `ATProtoDecoding.withGenericUnknownDecoding(_:)`. It skips eager `$type` dispatch as `.lazy` does, and works on either backend.
+
 For freeform key-value maps such as `extraFields`, Petrel uses ``ATProtoData``, a pure ATProto data model enum (`null`, `bool`, `integer`, `float`, `string`, `bytes`, `link`, `array`, `object`) with zero `$type` registry lookups.
 
 To post to Bluesky, use ``BskyAgent`` instead (see <doc:BlueskyPosting>); it builds facets and embeds for you.
