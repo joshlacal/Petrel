@@ -25,4 +25,10 @@ kotlin {
     }
 }
 
-tasks.test { useJUnitPlatform() }
+tasks.test {
+    useJUnitPlatform()
+    filter {
+        // Root-scoped `--tests` invocations should not fail the optional Ozone module.
+        isFailOnNoMatchingTests = false
+    }
+}
