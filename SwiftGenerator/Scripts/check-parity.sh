@@ -10,7 +10,7 @@
 #      with Sources/Petrel/Generated and Sources/PetrelLexicon/Generated,
 #   3. runs the Python Rust and Kotlin generators on the exported lexicon model
 #      (PETREL_LEXICON_MODEL) and requires an empty diff under rust/ and kotlin/.
-# Per-lexicon Swift files are not ported yet, so they are not compared.
+# Every file under Sources/Petrel/Generated must be written, and nothing else.
 set -euo pipefail
 
 swiftformat="${1:-swiftformat}"
@@ -31,6 +31,8 @@ cp .swiftformat "$work/swift/.swiftformat"
 rm "$work/swift/.swiftformat"
 
 status=0
+written=$(find "$work/swift" -type f -name '*.swift' | wc -l | tr -d ' ')
+echo "petrel-gen-swift wrote $written Swift files"
 while IFS= read -r -d '' file; do
     relative="${file#"$work/swift/"}"
     if cmp -s "$file" "Sources/Petrel/Generated/$relative"; then
@@ -40,6 +42,14 @@ while IFS= read -r -d '' file; do
         status=1
     fi
 done < <(find "$work/swift" -type f -name '*.swift' -print0 | sort -z)
+
+while IFS= read -r -d '' file; do
+    relative="${file#Sources/Petrel/Generated/}"
+    if [ ! -e "$work/swift/$relative" ]; then
+        echo "NOT WRITTEN: $file"
+        status=1
+    fi
+done < <(find Sources/Petrel/Generated -type f -name '*.swift' -print0 | sort -z)
 
 for file in "$work"/docs/*.swift; do
     target="Sources/PetrelLexicon/Generated/$(basename "$file")"

@@ -1,0 +1,1342 @@
+import PetrelGenModel
+import PetrelGenTemplate
+
+/// Generates one lexicon's Swift file. Port of `SwiftCodeGenerator`, `TypeConverter` and
+/// `EnumGenerator` (`generator/swift_code_generator.py`, `type_converter.py`,
+/// `enum_generator.py`): it builds the same template contexts, in the same order, and renders
+/// them with the same templates, so its output is the Python generator's byte for byte.
+final class LexiconFileGenerator {
+    struct Options {
+        var emitServerContracts = false
+        var emitXRPCErrorParsing = false
+        var propertyTypeOverrides: [String: String] = [:]
+        var inlinableNewCodable = false
+        var concreteNewCodableDecode = false
+    }
+
+    typealias Recorder = (_ template: String, _ context: TemplateDict, _ output: String) -> Void
+
+    static let queryEncodableSwiftTypes: Set<String> = [
+        "String", "Int", "Bool",
+        "CID", "CIDString", "ATProtocolDate", "URI", "ATProtocolURI", "SpaceRef", "ATIdentifier",
+        "DID", "Handle", "NSID", "TID", "RecordKey", "LanguageCodeContainer",
+    ]
+    static let reservedContainerMembers: Set<String> = [
+        "typeIdentifier", "typeNSID", "recordKeyType", "permissionSet", "spaceDeclaration",
+        "endpointDescriptor", "knownMessageTypes",
+    ]
+    static let extraFieldsNames = ["extraFields", "undeclaredFields", "_extraFields"]
+    static let primaryTypes: Set<String> = ["record", "query", "procedure", "subscription", "permission-set"]
+    static let namedMainTypes: Set<String> = [
+        "object", "record", "query", "procedure", "subscription", "permission-set", "token", "space",
+    ]
+    static let fixedContainerTypeNames: Set<String> = ["Parameters", "Input", "Output", "Message", "Error"]
+    static let objectConformance = ": ATProtocolCodable, ATProtocolValue, _LexiconObjectCodable"
+
+    let templates: SwiftTemplates
+    let cycles: CycleDetector
+    let hotDagCborDefs: Set<String>
+    let options: Options
+    var recorder: Recorder?
+
+    let lexicon: JSONObject
+    let defs: JSONObject
+    let lexiconID: String
+    let lexiconVersion: JSONValue
+    let description: String
+    let mainDef: JSONObject
+    let structName: String
+    let hotSpecDecode: Bool
+
+    private var currentHotDagCbor = false
+    private var inlineObjects: [String: String] = [:]
+    private var inlineObjectNames: [String: String] = [:]
+    private var parameterProperties: [TemplateDict] = []
+    private var enums = ""
+    private var generatedUnions: Set<String> = []
+    private var generatedTokens: Set<String> = []
+    private var closedEnumsByIdentity: [String: (name: String, vocabulary: [String])] = [:]
+    private var closedEnumIdentityByName: [String: String] = [:]
+    private var inputProperties: [TemplateDict] = []
+    private var newCodableConformances: [TemplateValue] = []
+    private var newCodableSeen: Set<String> = []
+    private var usedPropertyTypeOverrides: Set<String> = []
+    private var directSubscriptionPayloads: Set<String> = []
+    private var serverInputDefinitions: Set<String> = []
+
+    init(lexicon: JSONObject, templates: SwiftTemplates, cycles: CycleDetector, hotDagCborDefs: Set<String>, options: Options) {
+        self.lexicon = lexicon
+        self.templates = templates
+        self.cycles = cycles
+        self.hotDagCborDefs = hotDagCborDefs
+        self.options = options
+        defs = lexicon.object("defs") ?? JSONObject()
+        lexiconID = lexicon.string("id") ?? ""
+        lexiconVersion = lexicon["lexicon"] ?? .number("1")
+        let top = lexicon.string("description") ?? ""
+        let nested = defs.object("main")?.string("description") ?? ""
+        description = SwiftTemplateFilters.pythonStrip("\(top) \(nested)")
+        mainDef = defs.object("main") ?? JSONObject()
+        structName = Naming.camelCase(lexiconID)
+        let identifier = lexiconID
+        hotSpecDecode = hotSpecNamespaces.contains { identifier.hasPrefix($0) }
+
+        if mainDef.type == "subscription" {
+            let schema = mainDef.object("message")?.object("schema") ?? JSONObject()
+            let localObjects = Set(defs.entries.compactMap { entry in
+                entry.value.objectValue?.type == "object" ? lexiconID + "#" + entry.key : nil
+            })
+            let variantIDs = Set(schema.strings("refs").map { normalizeRef($0, lexiconID) })
+            if schema.type == "union", variantIDs.isSubset(of: localObjects) {
+                directSubscriptionPayloads = variantIDs
+            }
+        }
+        if options.emitServerContracts { serverInputDefinitions = findServerInputDefinitions() }
+    }
+
+    // MARK: - Rendering
+
+    private func render(_ template: String, _ pairs: KeyValuePairs<String, TemplateValue>) throws -> String {
+        try render(template, TemplateDict(pairs))
+    }
+
+    private func render(_ template: String, _ context: TemplateDict) throws -> String {
+        let output = try templates.render(template, context: context)
+        recorder?(template, context, output)
+        return output
+    }
+
+    private func failure(_ reason: String) -> LexiconModelError {
+        .invalidDocument(path: lexiconID, reason: reason)
+    }
+
+    private func isHotDagCbor(_ defName: String = "main") -> Bool {
+        hotDagCborDefs.contains(defName == "main" ? lexiconID : "\(lexiconID)#\(defName)")
+    }
+
+    private func registerNewCodable(_ typeName: String, _ proto: String, cbor: String? = nil) {
+        guard newCodableSeen.insert(typeName).inserted else { return }
+        let cborProtocol = cbor ?? (proto == "_LexiconObjectNewCodable" ? "_LexiconObjectCBORCodable" : "PetrelCBORCodable")
+        newCodableConformances.append(.tuple([.string(typeName), .string(proto), .string(cborProtocol)]))
+    }
+
+    private var codableFlags: (inlinable: TemplateValue, concrete: TemplateValue, hotSpec: TemplateValue) {
+        (.bool(options.inlinableNewCodable), .bool(options.concreteNewCodableDecode), .bool(hotSpecDecode))
+    }
+
+    // MARK: - Server input definitions
+
+    private func findServerInputDefinitions() -> Set<String> {
+        guard let input = mainDef["input"]?.objectValue, let schema = input["schema"]?.objectValue else { return [] }
+        var reachable: Set<String> = []
+        var visiting: Set<String> = []
+
+        func localDefinitionName(_ value: JSONValue?) -> String? {
+            guard let ref = value?.stringValue else { return nil }
+            let name: String
+            if ref.hasPrefix("#") {
+                name = String(ref.dropFirst())
+            } else {
+                let (nsid, separator, fragment) = partition(ref, "#")
+                if nsid != lexiconID { return nil }
+                name = separator ? fragment : "main"
+            }
+            return defs.has(name) ? name : nil
+        }
+
+        func visit(_ value: JSONValue?) {
+            guard let node = value?.objectValue else { return }
+            if node.type == "ref", let name = localDefinitionName(node["ref"]), !visiting.contains(name) {
+                reachable.insert(name)
+                visiting.insert(name)
+                visit(defs[name])
+                visiting.remove(name)
+            }
+            if let refs = node["refs"]?.arrayValue {
+                for ref in refs {
+                    var wrapper = JSONObject()
+                    wrapper.set("type", .string("ref"))
+                    wrapper.set("ref", ref)
+                    visit(.object(wrapper))
+                }
+            }
+            if let properties = node.object("properties") {
+                for entry in properties.entries { visit(entry.value) }
+            }
+            visit(node["items"])
+            visit(node["record"])
+        }
+
+        visit(.object(schema))
+        return reachable
+    }
+
+    // MARK: - Types (TypeConverter)
+
+    func convertRef(_ ref: String) -> String {
+        let (nsid, _, rawFragment) = partition(ref, "#")
+        let fragment = rawFragment.isEmpty ? "main" : rawFragment
+        let isLocal = nsid.isEmpty || nsid == lexiconID
+        let target: JSONObject?
+        let container: String
+        if isLocal {
+            target = defs[fragment]?.objectValue
+            container = ""
+        } else {
+            target = cycles.schema(forRef: fragment == "main" ? nsid : "\(nsid)#\(fragment)")
+            container = Naming.camelCase(nsid) + "."
+        }
+        if let target {
+            let targetType = target.type
+            if targetType == "string", target.has("enum") { return "\(container)Defs\(Naming.camelCase(fragment))" }
+            if targetType == "blob" { return "Blob" }
+            if targetType == "bytes" { return "Bytes" }
+            if targetType == "cid-link" { return "ATProtoLink" }
+            if fragment == "main", !(targetType.map(Self.namedMainTypes.contains) ?? false) {
+                return "\(Naming.camelCase(nsid.isEmpty ? lexiconID : nsid)).Main"
+            }
+        }
+        if isLocal, fragment == "main" { return Naming.camelCase(lexiconID) }
+        return SwiftTemplateFilters.convertRef(ref)
+    }
+
+    func determineSwiftType(_ name: String, _ prop: JSONObject, _ structName: String, contextIdentity: TemplateValue? = nil) throws -> String {
+        switch prop.type {
+        case "string":
+            if prop.has("enum") {
+                let swiftType = Naming.camelCase(structName) + Naming.camelCase(name)
+                let identity = TemplateValue.tuple([
+                    .string("inline"), .string(lexiconID),
+                    contextIdentity ?? .tuple([.string("rendered"), .string(structName)]),
+                    .string(name),
+                ])
+                _ = try generateClosedStringEnum(swiftType, prop["enum"], identity)
+                return swiftType
+            }
+            switch prop.string("format") {
+            case "datetime": return "ATProtocolDate"
+            case "uri": return "URI"
+            case "at-uri": return "ATProtocolURI"
+            case "space-ref": return "SpaceRef"
+            case "at-identifier": return "ATIdentifier"
+            case "cid": return "CIDString"
+            case "did": return "DID"
+            case "handle": return "Handle"
+            case "nsid": return "NSID"
+            case "tid": return "TID"
+            case "record-key": return "RecordKey"
+            case "language": return "LanguageCodeContainer"
+            default: return "String"
+            }
+        case "ref":
+            return convertRef(prop.string("ref") ?? "")
+        case "integer": return "Int"
+        case "boolean": return "Bool"
+        case "cid-link": return "ATProtoLink"
+        case "bytes": return "Bytes"
+        case "blob": return "Blob"
+        case "object":
+            if let properties = prop.object("properties"), properties.count > 0 {
+                return try generateInlineObject(structName, name, prop, contextIdentity: contextIdentity)
+            }
+            return "[String: ATProtoData]"
+        case "unknown": return "ATProtocolUnknown"
+        case "union":
+            try generateEnumForUnion(structName, name, prop["refs"]?.arrayValue ?? [], closed: prop["closed"]?.truthyJSON ?? false)
+            return Naming.camelCase(structName) + Naming.camelCase(name) + "Union"
+        case "array":
+            let items = prop.object("items") ?? JSONObject()
+            let itemType: String
+            if items.type == "union" {
+                try generateEnumForUnion(structName, name, items["refs"]?.arrayValue ?? [], closed: items["closed"]?.truthyJSON ?? false)
+                itemType = Naming.camelCase(structName) + Naming.camelCase(name) + "Union"
+            } else {
+                itemType = try determineSwiftType(name, items, structName, contextIdentity: contextIdentity)
+            }
+            return "[\(itemType)]"
+        default:
+            throw failure("property '\(name)' has type \(prop["type"].map { TemplateValue.pythonReprOf($0) } ?? "None"), which is not a Lexicon field type")
+        }
+    }
+
+    // MARK: - Enums (EnumGenerator)
+
+    private func unionVariants(_ name: String, _ refs: [JSONValue], closed: Bool) throws -> [String] {
+        if closed, refs.isEmpty { throw failure("closed union '\(name)' has no refs") }
+        return refs.map { normalizeRef($0.stringValue ?? "", lexiconID) }
+    }
+
+    private func generateEnumForUnion(_ contextStruct: String, _ union: String, _ refs: [JSONValue], closed: Bool) throws {
+        let name = Naming.camelCase(contextStruct) + Naming.camelCase(union) + "Union"
+        guard generatedUnions.insert(name).inserted else { return }
+        let variants = try unionVariants(name, refs, closed: closed)
+        let swiftBase = Naming.camelCase(lexiconID)
+        let qualified: String
+        if contextStruct == swiftBase {
+            qualified = name
+        } else if !contextStruct.hasPrefix(swiftBase) {
+            qualified = "\(swiftBase).\(name)"
+        } else {
+            qualified = name
+        }
+        let flags = codableFlags
+        enums += try render("unionEnum.jinja", [
+            "name": .string(name),
+            "variants": .list(variants.map(TemplateValue.string)),
+            "lexicon_id": .string(lexiconID),
+            "is_recursive": .bool(cycles.shouldBeIndirect(qualified)),
+            "closed": .bool(closed),
+            "inlinable_new_codable": flags.inlinable,
+            "concrete_new_codable_decode": flags.concrete,
+            "hot_spec_decode": flags.hotSpec,
+            "hot_dag_cbor": .bool(currentHotDagCbor),
+        ]) + "\n\n"
+        registerNewCodable("\(structName).\(name)", "PetrelJSONCodable")
+    }
+
+    private func generateEnumForUnionDef(_ defName: String, _ refs: [JSONValue], closed: Bool) throws {
+        let name = Naming.camelCase(defName)
+        guard generatedUnions.insert(name).inserted else { return }
+        let variants = try unionVariants(name, refs, closed: closed)
+        let flags = codableFlags
+        enums += try render("unionEnum.jinja", [
+            "name": .string(name),
+            "variants": .list(variants.map(TemplateValue.string)),
+            "lexicon_id": .string(lexiconID),
+            "is_recursive": .bool(cycles.shouldBeIndirect("\(Naming.camelCase(lexiconID)).\(name)")),
+            "closed": .bool(closed),
+            "inlinable_new_codable": flags.inlinable,
+            "concrete_new_codable_decode": flags.concrete,
+            "hot_spec_decode": flags.hotSpec,
+            "hot_dag_cbor": .bool(isHotDagCbor(defName)),
+        ]) + "\n\n"
+        registerNewCodable("\(structName).\(name)", "PetrelJSONCodable")
+    }
+
+    private func generateEnumForUnionArray(_ name: String, _ refs: [JSONValue], closed: Bool) throws {
+        let unionName = Naming.camelCase(name)
+        guard generatedUnions.insert(unionName).inserted else { return }
+        let variants = try unionVariants(unionName, refs, closed: closed)
+        let refsInfo: [TemplateValue] = zip(refs, variants).map { ref, typeID in
+            let swiftRef = convertRef(ref.stringValue ?? "")
+            return .dict(TemplateDict([
+                "ref": .string(typeID),
+                "swift_ref": .string(swiftRef),
+                "camel_case_label": .string(lowercaseFirstLetter(swiftRef)),
+            ]))
+        }
+        let flags = codableFlags
+        enums += try render("unionArray.jinja", [
+            "array_name": .string(name),
+            "union_name": .string(unionName),
+            "refs": .list(refsInfo),
+            "lexicon_id": .string(lexiconID),
+            "closed": .bool(closed),
+            "inlinable_new_codable": flags.inlinable,
+            "concrete_new_codable_decode": flags.concrete,
+            "hot_spec_decode": flags.hotSpec,
+            "hot_dag_cbor": .bool(isHotDagCbor(name)),
+        ]) + "\n\n"
+        let swiftUnionName = SwiftTemplateFilters.convertRef(unionName)
+        registerNewCodable("\(structName).\(swiftUnionName)", "PetrelJSONCodable")
+        registerNewCodable("\(structName).\(swiftUnionName)ForUnionArray", "PetrelJSONCodable")
+    }
+
+    private func generateEnumFromKnownValues(_ enumName: String, _ knownValues: JSONValue?) throws {
+        guard !generatedTokens.contains(enumName) else { return }
+        let values = try (knownValues?.arrayValue ?? []).map { TemplateValue.tuple([try TemplateValue(json: $0), .string("")]) }
+        let flags = codableFlags
+        enums += try render("knownValuesEnum.jinja", [
+            "enum_name": .string(enumName),
+            "values": .list(values),
+            "inlinable_new_codable": flags.inlinable,
+            "concrete_new_codable_decode": flags.concrete,
+            "hot_spec_decode": flags.hotSpec,
+        ]) + "\n\n"
+        generatedTokens.insert(enumName)
+        registerNewCodable("\(structName).\(enumName)", "PetrelJSONCodable")
+    }
+
+    static func caseIdentifier(_ value: String) -> String {
+        var encoded = "value_"
+        for scalar in value.unicodeScalars {
+            if scalar.isASCII, scalar.properties.isAlphabetic || ("0"..."9").contains(scalar) {
+                encoded.unicodeScalars.append(scalar)
+            } else {
+                encoded += "_u\(String(scalar.value, radix: 16))_"
+            }
+        }
+        return encoded
+    }
+
+    static func swiftStringLiteral(_ value: String) -> String {
+        "\"" + SwiftSource.escapeStringLiteral(value) + "\""
+    }
+
+    private func generateClosedStringEnum(_ enumName: String, _ rawValues: JSONValue?, _ identity: TemplateValue) throws -> String {
+        guard let list = rawValues?.arrayValue, list.allSatisfy({ $0.stringValue != nil }) else {
+            throw failure("closed enum '\(enumName)' values must be a list of strings")
+        }
+        let values = list.compactMap(\.stringValue)
+        if Set(values).count != values.count { throw failure("closed enum '\(enumName)' contains duplicate wire values") }
+        let key = identity.pythonRepr
+        if let existing = closedEnumsByIdentity[key] {
+            if existing.name != enumName || existing.vocabulary != values {
+                throw failure("closed enum identity \(key) was reused with a different schema")
+            }
+            return existing.name
+        }
+        if let owner = closedEnumIdentityByName[enumName], owner != key {
+            throw failure("closed enum type name collision for '\(enumName)': \(owner) vs \(key)")
+        }
+        let cases: [TemplateValue] = values.map { value in
+            .dict(TemplateDict([
+                "identifier": .string(Self.caseIdentifier(value)),
+                "wire_literal": .string(Self.swiftStringLiteral(value)),
+                "raw_value": .string(value),
+            ]))
+        }
+        let flags = codableFlags
+        enums += try render("closedStringEnum.jinja", [
+            "enum_name": .string(enumName),
+            "cases": .list(cases),
+            "inlinable_new_codable": flags.inlinable,
+            "concrete_new_codable_decode": flags.concrete,
+            "hot_spec_decode": flags.hotSpec,
+        ]) + "\n\n"
+        closedEnumsByIdentity[key] = (enumName, values)
+        closedEnumIdentityByName[enumName] = key
+        registerNewCodable("\(structName).\(enumName)", "PetrelJSONCodable")
+        return enumName
+    }
+
+    // MARK: - Properties
+
+    private func generateProperties(
+        _ properties: JSONObject,
+        required: [String],
+        structName current: String,
+        contextIdentity: TemplateValue? = nil,
+        nullable: [String] = [],
+        serverInput: Bool = false,
+        triStateNullable: Bool = true,
+        hot: Bool? = nil
+    ) throws -> [TemplateDict] {
+        let previous = currentHotDagCbor
+        if let hot { currentHotDagCbor = hot }
+        defer { currentHotDagCbor = previous }
+
+        var result: [TemplateDict] = []
+        var usedIdentifiers: Set<String> = []
+        for (name, value) in properties.entries {
+            let prop = value.objectValue ?? JSONObject()
+            var swiftType = try determineSwiftType(name, prop, current, contextIdentity: contextIdentity)
+            let overrideKey = "\(current).\(name)"
+            if let override = options.propertyTypeOverrides[overrideKey] {
+                swiftType = override
+                usedPropertyTypeOverrides.insert(overrideKey)
+            }
+            let description = try prop["description"].map(TemplateValue.init(json:)) ?? .string("")
+            let wireOptional = !required.contains(name)
+            let isNullable = nullable.contains(name)
+            let triState = triStateNullable && wireOptional && isNullable
+            let wrappedType = swiftType
+            if triState { swiftType = "ATProtoNullable<\(swiftType)>" }
+
+            var identBare = Naming.memberName(name)
+            while usedIdentifiers.contains(identBare) { identBare += "_" }
+            usedIdentifiers.insert(identBare)
+            let ident = SwiftTemplateFilters.sanitizeKeyword(identBare)
+
+            let strictDecode = try prop["x-security-strict-decode"].map(TemplateValue.init(json:)) ?? .bool(false)
+            if strictDecode.truthy, prop.type != "ref" {
+                throw failure("x-security-strict-decode is supported only on ref properties: '\(name)'")
+            }
+            var allowedKeysLiteral = TemplateValue.none
+            var typeIdentifierLiteral = TemplateValue.none
+            if strictDecode.truthy {
+                let (keys, qualified) = try resolveStrictRefContract(prop.string("ref") ?? "")
+                allowedKeysLiteral = .string(keys.map { Python.jsonDumps($0) }.joined(separator: ", "))
+                typeIdentifierLiteral = .string(Python.jsonDumps(qualified))
+            }
+
+            let base = Naming.camelCase(lexiconID)
+            let fullType = current != base ? "\(base).\(current)" : base
+            let boxed = cycles.shouldBoxProperty(fullType, name)
+
+            result.append(TemplateDict([
+                "name": .string(name),
+                "ident": .string(ident),
+                "ident_bare": .string(identBare),
+                "argument_label": .string(identBare == "inout" ? ident : identBare),
+                "key": .string(ident),
+                "key_needs_raw_value": .bool(identBare != name),
+                "var": .string(identBare),
+                "tri_state": .bool(triState),
+                "wrapped_type": .string(wrappedType),
+                "type": .string(swiftType),
+                "optional": .bool(wireOptional || isNullable),
+                "wire_optional": .bool(wireOptional),
+                "required_nullable": .bool(!wireOptional && isNullable),
+                "nullable": .bool(isNullable),
+                "server_input": .bool(serverInput),
+                "description": description,
+                "boxed": .bool(boxed),
+                "strict_decode": strictDecode,
+                "strict_optional_decode": strictDecode,
+                "strict_allowed_keys_literal": allowedKeysLiteral,
+                "strict_type_identifier_literal": typeIdentifierLiteral,
+            ]))
+        }
+        return result
+    }
+
+    private static func simpleProperty(_ name: String, _ swiftType: String) -> TemplateDict {
+        TemplateDict([
+            "name": .string(name), "ident": .string(name), "ident_bare": .string(name), "argument_label": .string(name),
+            "key": .string(name), "key_needs_raw_value": .bool(false), "var": .string(name), "tri_state": .bool(false),
+            "wrapped_type": .string(swiftType), "type": .string(swiftType), "optional": .bool(false),
+            "wire_optional": .bool(false), "required_nullable": .bool(false), "nullable": .bool(false),
+            "server_input": .bool(false), "description": .string(""), "boxed": .bool(false),
+            "strict_decode": .bool(false), "strict_optional_decode": .bool(false),
+            "strict_allowed_keys_literal": .none, "strict_type_identifier_literal": .none,
+        ])
+    }
+
+    private func objectContext(
+        _ properties: [TemplateDict],
+        encodesType: Bool,
+        valueSemantics: Bool,
+        lenient: Bool,
+        extraFields: Bool,
+        serverInput: Bool = false,
+        hot: Bool,
+        subscriptionPayload: Bool = false,
+        typeIdentifier: String? = nil
+    ) -> TemplateValue {
+        let taken = Set(properties.map { $0.text("ident_bare") })
+        let extraName = Self.extraFieldsNames.first { !taken.contains($0) }!
+        let typeTagKey = ["typeIdentifier", "_wireTypeTag", "__wireTypeTag"].first { !taken.contains($0) }!
+        let usesStrictFlag = properties.contains { prop in
+            prop.flag("wire_optional") && !prop.flag("strict_decode")
+                && (lenient || (!prop.flag("nullable") && !serverInput))
+        }
+        let keepsMalformed = lenient && extraFields && properties.contains { $0.flag("wire_optional") && !$0.flag("strict_decode") }
+        var typeLiteral = TemplateValue.none
+        if encodesType, let typeIdentifier, !typeIdentifier.isEmpty,
+           let literal = SwiftTemplateFilters.cborPreframedKeyAndValueLiteral("$type", typeIdentifier) {
+            typeLiteral = .string(literal)
+        }
+        return .dict(TemplateDict([
+            "uses_strict_flag": .bool(usesStrictFlag),
+            "keeps_malformed": .bool(keepsMalformed),
+            "encodes_type": .bool(encodesType),
+            "value_semantics": .bool(valueSemantics),
+            "lenient": .bool(lenient),
+            "extra_fields": .bool(extraFields),
+            "extra_name": .string(extraName),
+            "server_input": .bool(serverInput),
+            "inlinable_new_codable": .bool(options.inlinableNewCodable),
+            "concrete_new_codable_decode": .bool(options.concreteNewCodableDecode),
+            "hot_spec_decode": .bool(hotSpecDecode),
+            "hot_dag_cbor": .bool(hot),
+            "cbor_type_kv_literal": typeLiteral,
+            "type_tag_key": .string(typeTagKey),
+            "subscription_payload": .bool(subscriptionPayload),
+            "cbor_capacity": .int(properties.count + (encodesType ? 1 : 0)),
+        ]))
+    }
+
+    private static func list(_ properties: [TemplateDict]) -> TemplateValue {
+        .list(properties.map(TemplateValue.dict))
+    }
+
+    private func generateInlineObject(_ current: String, _ name: String, _ schema: JSONObject, contextIdentity: TemplateValue?) throws -> String {
+        let identity = TemplateValue.tuple([contextIdentity ?? .none, .string(current), .string(name)])
+        let identityKey = identity.pythonRepr
+        if let existing = inlineObjectNames[identityKey] { return existing }
+        let base = Naming.camelCase(current) + Naming.camelCase(name)
+        let typeName = unclaimedInlineTypeName(base)
+        if let owner = inlineObjects[typeName] {
+            throw failure("inline object type name '\(typeName)' is produced by two different properties (\(owner) and \(identityKey))")
+        }
+        inlineObjects[typeName] = identityKey
+        inlineObjectNames[identityKey] = typeName
+        let properties = try generateProperties(
+            schema.object("properties") ?? JSONObject(),
+            required: schema.strings("required"),
+            structName: typeName,
+            contextIdentity: .tuple([.string("inline-object"), identity]),
+            nullable: schema.strings("nullable")
+        )
+        enums += try render("inlineObject.jinja", [
+            "name": .string(typeName),
+            "description": try schema["description"].map(TemplateValue.init(json:)) ?? .string(""),
+            "properties": Self.list(properties),
+            "ctx": objectContext(properties, encodesType: false, valueSemantics: true, lenient: true, extraFields: true, hot: currentHotDagCbor),
+        ]) + "\n\n"
+        registerNewCodable("\(structName).\(typeName)", "_LexiconObjectNewCodable")
+        return typeName
+    }
+
+    private func unclaimedInlineTypeName(_ base: String) -> String {
+        var taken = Self.fixedContainerTypeNames
+        for (name, value) in defs.entries {
+            if name != "main" { taken.insert(Naming.camelCase(name)) }
+            if let schema = value.objectValue, schema.type == "string", schema.has("enum") {
+                taken.insert("Defs\(Naming.camelCase(name))")
+            }
+        }
+        taken.formUnion(closedEnumIdentityByName.keys)
+        if !taken.contains(base) { return base }
+        var candidate = "\(base)Object"
+        var suffix = 2
+        while taken.contains(candidate) || inlineObjects[candidate] != nil {
+            candidate = "\(base)Object\(suffix)"
+            suffix += 1
+        }
+        return candidate
+    }
+
+    private func resolveStrictRefContract(_ ref: String) throws -> ([String], String) {
+        let (nsid, separator, fragment) = partition(ref, "#")
+        let schema: JSONObject?
+        let qualified: String
+        if nsid.isEmpty || nsid == lexiconID {
+            let targetName = separator ? fragment : "main"
+            schema = defs[targetName]?.objectValue
+            qualified = targetName == "main" ? lexiconID : "\(lexiconID)#\(targetName)"
+        } else {
+            qualified = !separator || fragment == "main" ? nsid : ref
+            schema = cycles.schema(forRef: qualified)
+        }
+        guard let schema else { throw failure("strict reference '\(ref)' cannot be resolved to a canonical schema") }
+        let objectSchema: JSONObject?
+        switch schema.type {
+        case "record": objectSchema = schema.object("record")
+        case "object": objectSchema = schema
+        default: throw failure("strict reference '\(qualified)' must target an object or record schema")
+        }
+        guard let properties = objectSchema?.object("properties") else {
+            throw failure("strict reference '\(qualified)' has no canonical object properties")
+        }
+        return (Python.sorted(properties.entries.map(\.key)), qualified)
+    }
+
+    // MARK: - XRPC structs
+
+    private func generateQueryParameters(_ value: JSONValue?) throws -> String {
+        guard let parameters = value?.objectValue, parameters.count > 0 else { return "" }
+        let schemas = parameters.object("properties") ?? JSONObject()
+        let properties = try generateProperties(
+            schemas,
+            required: parameters.strings("required"),
+            structName: "Parameters",
+            nullable: parameters.strings("nullable"),
+            triStateNullable: false
+        )
+        for prop in properties {
+            let schema = schemas.object(prop.text("name")) ?? JSONObject()
+            try checkQueryParameterEncodable(prop, schema)
+            prop["default_literal"] = try parameterDefaultLiteral(prop, schema).map(TemplateValue.string) ?? TemplateValue.none
+        }
+        parameterProperties = properties
+        let taken = Set(properties.map { $0.text("ident_bare") })
+        return try render("parameters.jinja", [
+            "properties": Self.list(properties),
+            "query_items_var": .string(taken.contains("queryItems") ? "_queryItems" : "queryItems"),
+            "required_count": .int(properties.filter { !$0.flag("optional") }.count),
+        ])
+    }
+
+    private func parameterDefaultLiteral(_ prop: TemplateDict, _ schema: JSONObject) throws -> String? {
+        guard let value = schema["default"] else { return nil }
+        let place = "query parameter '\(prop.text("name"))'"
+        switch schema.type {
+        case "integer":
+            guard case let .number(text) = value, let integer = Int(text) else {
+                throw failure("\(place) has a default that is not an integer")
+            }
+            return String(integer)
+        case "boolean":
+            guard case let .bool(flag) = value else { throw failure("\(place) has a default that is not a boolean") }
+            return flag ? "true" : "false"
+        case "string":
+            guard case let .string(text) = value else { throw failure("\(place) has a default that is not a string") }
+            if schema.has("enum") {
+                guard schema.strings("enum").contains(text) else { throw failure("\(place) has default '\(text)', which is not in its enum") }
+                return "." + Self.caseIdentifier(text)
+            }
+            if prop.text("type") == "String" { return Self.swiftStringLiteral(text) }
+            return nil
+        default:
+            throw failure("\(place) has a default, which the Lexicon allows only on boolean, integer and string")
+        }
+    }
+
+    private func checkQueryParameterEncodable(_ prop: TemplateDict, _ schema: JSONObject) throws {
+        let leaf = schema.type == "array" ? (schema.object("items") ?? JSONObject()) : schema
+        if leaf.type == "string", leaf.has("enum") { return }
+        let leafType = Python.strip(prop.text("type"), characters: ["[", "]", "?"])
+        guard Self.queryEncodableSwiftTypes.contains(leafType) else {
+            throw failure("query parameter '\(prop.text("name"))' is a \(prop.text("type")), which Parametrizable.asQueryItems() cannot encode")
+        }
+    }
+
+    private func generateInputStruct(_ value: JSONValue?) throws -> String {
+        guard let input = value?.objectValue, input.count > 0 else { return "" }
+        let encoding = input.string("encoding") ?? ""
+        let isBinary = encoding != "" && encoding != "application/json"
+        let properties: [TemplateDict]
+        if isBinary {
+            properties = [Self.simpleProperty("data", "Data")]
+        } else if let schema = input.object("schema") {
+            if schema.type == "ref" {
+                return "\n    public typealias Input = \(convertRef(schema.string("ref") ?? ""))\n"
+            } else if schema.type == "union" {
+                try generateEnumForUnionDef("InputUnion", schema["refs"]?.arrayValue ?? [], closed: schema["closed"]?.truthyJSON ?? false)
+                return "\n    public typealias Input = InputUnion\n"
+            }
+            properties = try generateProperties(
+                schema.object("properties") ?? JSONObject(),
+                required: schema.strings("required"),
+                structName: "Input",
+                nullable: schema.strings("nullable"),
+                serverInput: options.emitServerContracts,
+                hot: false
+            )
+            inputProperties = properties
+        } else {
+            return ""
+        }
+        registerNewCodable("\(structName).Input", "_LexiconObjectNewCodable")
+        return try render("input.jinja", [
+            "properties": Self.list(properties),
+            "ctx": objectContext(properties, encodesType: false, valueSemantics: false, lenient: false, extraFields: false,
+                                 serverInput: options.emitServerContracts && !isBinary, hot: false),
+        ])
+    }
+
+    private func generateOutputStruct(_ value: JSONValue?) throws -> String {
+        guard let output = value?.objectValue, output.count > 0 else { return "" }
+        let encoding = output.string("encoding") ?? ""
+        let schema = output.object("schema") ?? JSONObject()
+        var outputProperties = JSONObject()
+        for (name, property) in schema.object("properties")?.entries ?? [] where property.objectValue != nil {
+            outputProperties.set(name, property)
+        }
+
+        var isTypeAlias = false
+        var typeAliasTarget = TemplateValue.none
+        var isBinary = false
+        var properties: [TemplateDict] = []
+        if schema.type == "ref" {
+            isTypeAlias = true
+            typeAliasTarget = .string(convertRef(schema.string("ref") ?? ""))
+        } else if schema.type == "union" {
+            try generateEnumForUnionDef("OutputUnion", schema["refs"]?.arrayValue ?? [], closed: schema["closed"]?.truthyJSON ?? false)
+            isTypeAlias = true
+            typeAliasTarget = .string("OutputUnion")
+        } else if encoding == "*/*" {
+            isBinary = true
+        } else if outputProperties.count == 0, schema.type != "object" {
+            isBinary = !encoding.isEmpty && encoding != "application/json"
+        } else {
+            properties = try generateProperties(
+                outputProperties,
+                required: schema.strings("required"),
+                structName: "Output",
+                nullable: schema.strings("nullable"),
+                hot: false
+            )
+        }
+        if !isTypeAlias {
+            registerNewCodable("\(structName).Output", isBinary ? "PetrelJSONCodable" : "_LexiconObjectNewCodable")
+        }
+        return try render("output.jinja", [
+            "conformance": .string(encoding == "application/json" ? ": ATProtocolCodable" : ""),
+            "is_type_alias": .bool(isTypeAlias),
+            "properties": Self.list(properties),
+            "type_alias_target": typeAliasTarget,
+            "is_binary": .bool(isBinary),
+            "inlinable_new_codable": .bool(options.inlinableNewCodable),
+            "concrete_new_codable_decode": .bool(options.concreteNewCodableDecode),
+            "ctx": objectContext(properties, encodesType: false, valueSemantics: false, lenient: true, extraFields: false, hot: false),
+        ])
+    }
+
+    private func validateOutputLocalRefs() throws {
+        guard let schema = mainDef.object("output")?.object("schema") else { return }
+        func validate(_ value: JSONValue?, _ path: String) throws {
+            guard let node = value?.objectValue else { return }
+            if node.type == "ref", let ref = node.string("ref"), ref.hasPrefix("#"), !defs.has(String(ref.dropFirst())) {
+                throw failure("output \(path) references missing local definition '\(ref)'")
+            }
+            for (name, property) in node.object("properties")?.entries ?? [] {
+                try validate(property, "property '\(name)'")
+            }
+            try validate(node["items"], "\(path) array item")
+        }
+        try validate(.object(schema), "schema")
+    }
+
+    private func generateErrorsEnum(_ value: JSONValue?) throws -> String {
+        guard let errors = value, errors.truthyJSON else { return "" }
+        return try render("errorsEnum.jinja", ["errors": try TemplateValue(json: errors)])
+    }
+
+    private func generateMessageUnion(_ value: JSONValue?) throws -> String {
+        guard let message = value?.objectValue, message.count > 0 else { return "" }
+        let schema = message.object("schema") ?? JSONObject()
+        if schema.type == "ref" {
+            return "\n    public typealias Message = \(convertRef(schema.string("ref") ?? ""))\n"
+        }
+        guard schema.type == "union" else { return "" }
+        let variants: [TemplateValue] = schema.strings("refs").map { ref in
+            let typeName = convertRef(ref)
+            let last = typeName.split(separator: ".", omittingEmptySubsequences: false).last.map(String.init) ?? ""
+            return .dict(TemplateDict([
+                "case_name": .string(pythonLowerFirst(last)),
+                "type": .string(typeName),
+                "type_id": .string(normalizeRef(ref, lexiconID)),
+            ]))
+        }
+        let direct = !directSubscriptionPayloads.isEmpty
+        registerNewCodable("\(structName).Message", "PetrelJSONCodable",
+                           cbor: direct ? "PetrelCBORCodable, _PetrelCBOREventStreamMessage" : "PetrelCBORCodable")
+        return try render("messageUnion.jinja", [
+            "variants": .list(variants),
+            "direct_subscription": .bool(direct),
+            "inlinable_new_codable": .bool(options.inlinableNewCodable),
+            "concrete_new_codable_decode": .bool(options.concreteNewCodableDecode),
+        ])
+    }
+
+    // MARK: - Named definitions
+
+    private func generateLexDefinitions() throws -> String {
+        let lexDefinitions = TemplateDict()
+        for (name, value) in defs.entries {
+            let schema = value.objectValue ?? JSONObject()
+            let current = Naming.camelCase(name)
+            let defType = schema.type ?? ""
+
+            if defType == "array", let items = schema.object("items"), items.has("refs") {
+                try generateEnumForUnionArray(name, items["refs"]?.arrayValue ?? [], closed: items["closed"]?.truthyJSON ?? false)
+                continue
+            }
+            if name == "main", Self.primaryTypes.contains(defType) || defType == "object" || defType == "space" { continue }
+            switch defType {
+            case "object":
+                let hot = isHotDagCbor(name)
+                let properties = try generateProperties(
+                    schema.object("properties") ?? JSONObject(),
+                    required: schema.strings("required"),
+                    structName: current,
+                    contextIdentity: .tuple([.string("definition"), .string(name)]),
+                    nullable: schema.strings("nullable"),
+                    hot: hot
+                )
+                let serverInput = serverInputDefinitions.contains(name)
+                lexDefinitions[current] = .dict(TemplateDict([
+                    "wire_fragment": .string(name),
+                    "description": try schema["description"].map(TemplateValue.init(json:)) ?? .string(""),
+                    "properties": Self.list(properties),
+                    "conformance": .string(Self.objectConformance),
+                    "ctx": objectContext(
+                        properties, encodesType: false, valueSemantics: true, lenient: !serverInput, extraFields: true,
+                        serverInput: serverInput, hot: hot,
+                        subscriptionPayload: directSubscriptionPayloads.contains("\(lexiconID)#\(name)")
+                    ),
+                ]))
+                registerNewCodable("\(structName).\(current)", "_LexiconObjectNewCodable")
+            case "token":
+                generateTokenConstant(name, schema)
+            case "string" where schema.has("enum"):
+                _ = try generateClosedStringEnum("Defs\(current)", schema["enum"],
+                                                 .tuple([.string("definition"), .string(lexiconID), .string(name)]))
+            case "string" where schema.has("knownValues"):
+                if !generatedTokens.contains(current) { try generateEnumFromKnownValues(current, schema["knownValues"]) }
+            case "union":
+                try generateEnumForUnionDef(name, schema["refs"]?.arrayValue ?? [], closed: schema["closed"]?.truthyJSON ?? false)
+            case "string", "bytes", "integer", "boolean", "blob", "cid-link", "unknown", "array":
+                let swiftType = try determineSwiftType(name, schema, current)
+                enums += "public typealias \(current) = \(swiftType)\n\n"
+            default:
+                break
+            }
+        }
+        return try render("lexiconDefinitions.jinja", [
+            "lex_definitions": .dict(lexDefinitions),
+            "lexicon_id": .string(lexiconID),
+        ])
+    }
+
+    private func generateTokenConstant(_ name: String, _ schema: JSONObject) {
+        var member = Naming.memberName(name)
+        if Self.reservedContainerMembers.contains(member) || name == "main" { member += "Token" }
+        member = SwiftTemplateFilters.sanitizeKeyword(member)
+        let value = normalizeRef("#\(name)", lexiconID)
+        let doc = SwiftTemplateFilters.escapeComment(schema.string("description") ?? "")
+        enums += doc.isEmpty ? "/// The `\(value)` token.\n" : "/// \(doc)\n"
+        enums += "public static let \(member) = \"\(SwiftSource.escapeStringLiteral(value))\"\n\n"
+    }
+
+    private func generateRecordStruct() throws -> String {
+        guard let record = mainDef["record"] else { return "" }
+        let schema = record.objectValue ?? JSONObject()
+        let hot = isHotDagCbor("main")
+        let properties = try generateProperties(
+            schema.object("properties") ?? JSONObject(),
+            required: schema.strings("required"),
+            structName: structName,
+            nullable: schema.strings("nullable"),
+            hot: hot
+        )
+        return try render("record.jinja", [
+            "struct_name": .string(structName),
+            "properties": Self.list(properties),
+            "record_key_literal": .string(Python.jsonDumpsValue(mainDef["key"] ?? .string("any"))),
+            "ctx": objectContext(properties, encodesType: true, valueSemantics: true, lenient: true, extraFields: true,
+                                 hot: hot, typeIdentifier: lexiconID),
+        ])
+    }
+
+    private func generatePermissionSet() -> String {
+        func literal(_ value: JSONValue?) -> String {
+            guard let value, value != .null else { return "nil" }
+            return Python.jsonDumpsValue(value, ensureASCII: false)
+        }
+        func localized(_ prefix: String) -> String {
+            let entries = mainDef.entries
+                .filter { $0.key.hasPrefix(prefix + ":") && $0.value.stringValue != nil }
+                .sorted { $0.key.utf8.lexicographicallyPrecedes($1.key.utf8) }
+            if entries.isEmpty { return "[:]" }
+            return "[" + entries.map { entry in
+                "\(literal(.string(String(entry.key.dropFirst(prefix.count + 1))))): \(literal(entry.value))"
+            }.joined(separator: ", ") + "]"
+        }
+        var permissions: [String] = []
+        for permission in mainDef["permissions"]?.arrayValue ?? [] {
+            guard let object = permission.objectValue, let resource = object.string("resource") else { continue }
+            var parameters: [(String, [String])] = []
+            for (key, value) in object.entries where !["type", "resource", "inheritAud"].contains(key) {
+                switch value {
+                case let .array(items): parameters.append((key, items.map(Python.str)))
+                case let .bool(flag): parameters.append((key, [flag ? "true" : "false"]))
+                case .string: parameters.append((key, [Python.str(value)]))
+                case let .number(text) where Python.isIntegerLiteral(text): parameters.append((key, [Python.str(value)]))
+                default: break
+                }
+            }
+            let parameterLiteral = parameters.isEmpty ? "[:]" : "[" + parameters.map { key, values in
+                "\(literal(.string(key))): [\(values.map { literal(.string($0)) }.joined(separator: ", "))]"
+            }.joined(separator: ", ") + "]"
+            let inherit = object["inheritAud"] == .bool(true) ? "true" : "false"
+            permissions.append("            LexiconPermission(resource: \(literal(.string(resource))), parameters: \(parameterLiteral), inheritAud: \(inherit))")
+        }
+        let permissionsLiteral = permissions.isEmpty ? "[]" : "[\n" + permissions.joined(separator: ",\n") + "\n        ]"
+        return [
+            "",
+            "    /// The permission set this lexicon declares. Request it as an OAuth scope with",
+            "    /// `permissionSet.includeScope(audience:)`.",
+            "    public static let permissionSet = LexiconPermissionSet(",
+            "        nsid: \(literal(.string(lexiconID))),",
+            "        title: \(literal(mainDef["title"])),",
+            "        titleLang: \(localized("title")),",
+            "        detail: \(literal(mainDef["detail"])),",
+            "        detailLang: \(localized("detail")),",
+            "        permissions: \(permissionsLiteral)",
+            "    )",
+            "",
+        ].joined(separator: "\n")
+    }
+
+    private func generateSpaceDeclaration() -> String {
+        let keyType = Python.jsonDumpsValue(mainDef["key"] ?? .string("tid"))
+        let title = mainDef.string("title").map { Python.jsonDumps($0, ensureASCII: false) } ?? "nil"
+        let titleLang = (mainDef.object("title:lang")?.entries ?? [])
+            .sorted { $0.key.utf8.lexicographicallyPrecedes($1.key.utf8) }
+            .compactMap { entry in
+                entry.value.stringValue.map { "\(Python.jsonDumps(entry.key, ensureASCII: false)): \(Python.jsonDumps($0, ensureASCII: false))" }
+            }
+            .joined(separator: ", ")
+        let collections = (mainDef["collections"]?.arrayValue ?? []).map { Python.jsonDumpsValue($0) }.joined(separator: ", ")
+        return [
+            "",
+            "    public struct SpaceDeclarationDescriptor: Sendable, Equatable {",
+            "        public let nsid: String",
+            "        public let keyType: String",
+            "        public let title: String?",
+            "        public let titleLang: [String: String]",
+            "        public let collections: [String]",
+            "    }",
+            "",
+            "    public static let spaceDeclaration = SpaceDeclarationDescriptor(",
+            "        nsid: \"\(lexiconID)\", keyType: \(keyType),",
+            "        title: \(title), titleLang: \(titleLang.isEmpty ? "[:]" : "[\(titleLang)]"),",
+            "        collections: [\(collections)]",
+            "    )",
+            "",
+        ].joined(separator: "\n")
+    }
+
+    private func generateServerContracts(_ kind: String) -> String {
+        let parametersType = mainDef.has("parameters") ? "Parameters" : "Void"
+        let inputType = kind == "procedure" && mainDef.has("input") ? "Input" : "Void"
+        let outputType = kind == "subscription" ? "Message" : (mainDef.has("output") ? "Output" : "Void")
+        let inputEncoding = mainDef.object("input")?["encoding"].map { Python.jsonDumpsValue($0) } ?? "nil"
+        let outputEncoding = mainDef.object("output")?["encoding"].map { Python.jsonDumpsValue($0) } ?? "nil"
+        let errors = (mainDef["errors"]?.arrayValue ?? []).map { Python.jsonDumpsValue($0.objectValue?["name"] ?? .string("")) }
+        return [
+            "",
+            "    public struct XRPCMethodDescriptor: Sendable, Equatable {",
+            "        public let nsid: String",
+            "        public let kind: String",
+            "        public let inputEncoding: String?",
+            "        public let outputEncoding: String?",
+            "        public let declaredErrors: [String]",
+            "    }",
+            "",
+            "    public static let endpointDescriptor = XRPCMethodDescriptor(",
+            "        nsid: \"\(lexiconID)\", kind: \"\(kind)\",",
+            "        inputEncoding: \(inputEncoding), outputEncoding: \(outputEncoding),",
+            "        declaredErrors: [\(errors.joined(separator: ", "))]",
+            "    )",
+            "",
+            "    public protocol ServerHandler: Sendable {",
+            "        associatedtype Context: Sendable",
+            "        func handle(",
+            "            parameters: \(parametersType), input: \(inputType), context: Context",
+            "        ) async throws -> \(outputType)",
+            "    }",
+            "",
+        ].joined(separator: "\n")
+    }
+
+    // MARK: - Client methods
+
+    private var namespaceTypePath: String {
+        Naming.namespaceSegments(lexiconID).map(Naming.namespaceTypeName).joined(separator: ".")
+    }
+
+    private var lastSegment: String {
+        String(lexiconID.split(separator: ".", omittingEmptySubsequences: false).last ?? "")
+    }
+
+    private func optionalString(_ value: String?) -> TemplateValue { value.map(TemplateValue.string) ?? .none }
+
+    private func generateQueryFunction() throws -> String {
+        let outputEncoding = mainDef.object("output")?["encoding"].map { (try? TemplateValue(json: $0)) ?? .none }
+            ?? .string("application/json")
+        return try render("query.jinja", [
+            "pagination": .string(paginationConformances(outputEncoding)),
+            "template_namespace_name": .string(namespaceTypePath),
+            "query_name": .string(Naming.camelCase(lastSegment)),
+            "input_parameters": .string(""),
+            "input_struct_name": optionalString(mainDef.has("parameters") ? structName + ".Parameters" : nil),
+            "input_values": .string(""),
+            "output_type": optionalString(mainDef.has("output") ? structName + ".Output" : nil),
+            "endpoint": .string(lexiconID),
+            "description": .string(description),
+            "output_encoding": outputEncoding,
+            "has_errors": .bool(mainDef["errors"]?.truthyJSON ?? false),
+            "struct_name": .string(structName),
+            "emit_xrpc_error_parsing": .bool(options.emitXRPCErrorParsing),
+        ])
+    }
+
+    private func paginationConformances(_ outputEncoding: TemplateValue) -> String {
+        guard case .string("application/json") = outputEncoding else { return "" }
+        guard let cursor = parameterProperties.first(where: { $0.text("name") == "cursor" }),
+              cursor.text("type") == "String", cursor.flag("wire_optional") else { return "" }
+        let schema = mainDef.object("output")?.object("schema") ?? JSONObject()
+        guard schema.type == "object" else { return "" }
+        guard let cursorSchema = schema.object("properties")?["cursor"]?.objectValue,
+              cursorSchema.type == "string", !cursorSchema.has("format"), !cursorSchema.has("enum"),
+              !cursorSchema.has("knownValues"), !schema.strings("required").contains("cursor"),
+              !schema.strings("nullable").contains("cursor") else { return "" }
+        let arguments = parameterProperties.map { prop in
+            "\(prop.text("ident")): \(prop.text("name") == "cursor" ? "cursor" : prop.text("ident"))"
+        }.joined(separator: ", ")
+        return "extension \(structName).Parameters: XRPCCursorPaginatedParameters {\n"
+            + "    public func withCursor(_ cursor: String?) -> Self {\n"
+            + "        Self(\(arguments))\n"
+            + "    }\n"
+            + "}\n\n"
+            + "extension \(structName).Output: XRPCCursorPaginatedOutput {}\n"
+    }
+
+    private func encodingValue(_ key: String, default fallback: String) -> TemplateValue {
+        guard mainDef.has(key) else { return .none }
+        let object = mainDef.object(key) ?? JSONObject()
+        return object["encoding"].map { (try? TemplateValue(json: $0)) ?? .none } ?? .string(fallback)
+    }
+
+    private func generateProcedureFunction() throws -> String {
+        let hasInput = mainDef.has("input")
+        let firstEncoding = mainDef.object("input")?.string("encoding") ?? ""
+        let isBlobUpload = hasInput && firstEncoding == "*/*"
+        let isBinaryData = hasInput && firstEncoding != "" && firstEncoding != "application/json" && firstEncoding != "*/*"
+
+        var inputParameters = ""
+        var inputValues = ""
+        var inputStructName: String?
+        if let input = mainDef.object("input"), input.has("schema") {
+            let parameters = input.object("schema")?.object("properties") ?? JSONObject()
+            var generatedTypes: [String: String] = [:]
+            for prop in inputProperties { generatedTypes[prop.text("name")] = prop.text("type") }
+            inputParameters = try parameters.entries.map { entry in
+                guard let type = generatedTypes[entry.key] else { throw failure("input property '\(entry.key)' has no generated type") }
+                return "\(entry.key): \(type)"
+            }.joined(separator: ", ")
+            inputValues = parameters.entries.map { "\($0.key): \($0.key)" }.joined(separator: ", ")
+            inputStructName = structName + ".Input"
+        }
+        let hasParameters = mainDef.has("parameters")
+        return try render("procedure.jinja", [
+            "template_namespace_name": .string(namespaceTypePath),
+            "procedure_name": .string(Naming.camelCase(lastSegment)),
+            "input_parameters": .string(inputParameters),
+            "input_struct_name": optionalString(inputStructName),
+            "input_values": .string(inputValues),
+            "output_type": optionalString(mainDef.has("output") ? structName + ".Output" : nil),
+            "endpoint": .string(lexiconID),
+            "description": .string(description),
+            "is_blob_upload": .bool(isBlobUpload),
+            "is_binary_data": .bool(isBinaryData),
+            "input_encoding": encodingValue("input", default: "application/json"),
+            "output_encoding": encodingValue("output", default: "application/json"),
+            "has_parameters": .bool(hasParameters),
+            "parameters_struct_name": optionalString(hasParameters ? structName + ".Parameters" : nil),
+            "has_errors": .bool(mainDef["errors"]?.truthyJSON ?? false),
+            "struct_name": .string(structName),
+            "emit_xrpc_error_parsing": .bool(options.emitXRPCErrorParsing),
+        ])
+    }
+
+    private func generateSubscriptionFunction() throws -> String {
+        let hasParameters = mainDef.has("parameters")
+        let messageType = structName + (mainDef.has("output") ? ".Output" : ".Message")
+        var parameters: [String] = []
+        var values: [String] = []
+        if hasParameters {
+            for prop in parameterProperties {
+                var swiftType = prop.text("type")
+                let leaf = Python.strip(swiftType, characters: Python.brackets)
+                if closedEnumIdentityByName[leaf] != nil {
+                    swiftType = swiftType.replacingOccurrences(of: leaf, with: "\(structName).\(leaf)")
+                }
+                let defaultLiteral = prop["default_literal"].flatMap { value -> String? in
+                    if case let .string(text) = value, !text.isEmpty { return text }
+                    return nil
+                }
+                let ident = prop.text("ident")
+                if prop.flag("optional") {
+                    parameters.append("\(ident): \(swiftType)? = \(defaultLiteral ?? "nil")")
+                } else if let defaultLiteral {
+                    parameters.append("\(ident): \(swiftType) = \(defaultLiteral)")
+                } else {
+                    parameters.append("\(ident): \(swiftType)")
+                }
+                values.append("\(ident): \(ident)")
+            }
+        }
+        return try render("subscription.jinja", [
+            "template_namespace_name": .string(namespaceTypePath),
+            "subscription_name": .string(pythonLowerFirst(Naming.camelCase(lastSegment))),
+            "has_parameters": .bool(hasParameters),
+            "input_parameters": .string(parameters.joined(separator: ", ")),
+            "input_struct_name": optionalString(hasParameters ? structName + ".Parameters" : nil),
+            "input_values": .string(values.joined(separator: ", ")),
+            "message_type": .string(messageType),
+            "endpoint": .string(lexiconID),
+            "description": .string(description),
+        ])
+    }
+
+    // MARK: - File
+
+    func convert() throws -> String {
+        try validateOutputLocalRefs()
+
+        var queryParameters = "", inputStruct = "", outputStruct = "", errorsEnum = ""
+        var recordStruct = "", mainProperties = "", procedure = "", query = "", subscription = ""
+        var messageUnion = "", spaceDeclaration = "", permissionSet = "", serverContracts = "", conformance = ""
+
+        let mainType = defs.has("main") ? mainDef.type : nil
+        switch mainType {
+        case "object":
+            let hot = isHotDagCbor("main")
+            let properties = try generateProperties(
+                mainDef.object("properties") ?? JSONObject(),
+                required: mainDef.strings("required"),
+                structName: structName,
+                nullable: mainDef.strings("nullable"),
+                hot: hot
+            )
+            mainProperties = try render("properties.jinja", [
+                "properties": Self.list(properties),
+                "ctx": objectContext(properties, encodesType: false, valueSemantics: true, lenient: false, extraFields: true, hot: hot),
+            ])
+            conformance = Self.objectConformance
+            registerNewCodable(structName, "_LexiconObjectNewCodable")
+        case "record":
+            recordStruct = try generateRecordStruct()
+            conformance = Self.objectConformance
+            registerNewCodable(structName, "_LexiconObjectNewCodable")
+        case "space":
+            spaceDeclaration = generateSpaceDeclaration()
+        case "permission-set":
+            permissionSet = generatePermissionSet()
+        case "query":
+            queryParameters = try generateQueryParameters(mainDef["parameters"])
+            outputStruct = try generateOutputStruct(mainDef["output"])
+            errorsEnum = try generateErrorsEnum(mainDef["errors"])
+            query = try generateQueryFunction()
+        case "procedure":
+            queryParameters = try generateQueryParameters(mainDef["parameters"])
+            inputStruct = try generateInputStruct(mainDef["input"])
+            outputStruct = try generateOutputStruct(mainDef["output"])
+            errorsEnum = try generateErrorsEnum(mainDef["errors"])
+            procedure = try generateProcedureFunction()
+        case "subscription":
+            queryParameters = try generateQueryParameters(mainDef["parameters"])
+            messageUnion = try generateMessageUnion(mainDef["message"])
+            errorsEnum = try generateErrorsEnum(mainDef["errors"])
+            subscription = try generateSubscriptionFunction()
+        default:
+            break
+        }
+        if options.emitServerContracts, let mainType, ["query", "procedure", "subscription"].contains(mainType) {
+            serverContracts = generateServerContracts(mainType)
+        }
+
+        let lexDefinitions = try generateLexDefinitions()
+
+        let unused = Set(options.propertyTypeOverrides.keys).subtracting(usedPropertyTypeOverrides)
+        if !unused.isEmpty {
+            throw failure("property_type_overrides entries match no generated property: \(Python.sorted(unused))")
+        }
+
+        let nsid = Self.splitValidNSID(lexiconID)
+        let swiftCode = try render("mainTemplate.jinja", [
+            "enums": .string(enums),
+            "lexicon_version": try TemplateValue(json: lexiconVersion),
+            "lexicon_id": .string(lexiconID),
+            "lexicon_nsid_authority": optionalString(nsid?.authority),
+            "lexicon_nsid_name": optionalString(nsid?.name),
+            "description": .string(description),
+            "struct_name": .string(structName),
+            "query_parameters": .string(queryParameters),
+            "input_struct": .string(inputStruct),
+            "output_struct": .string(outputStruct),
+            "errors_enum": .string(errorsEnum),
+            "lex_definitions": .string(lexDefinitions),
+            "record_struct": .string(recordStruct),
+            "main_properties": .string(mainProperties),
+            "procedure": .string(procedure),
+            "query": .string(query),
+            "subscription": .string(subscription),
+            "message_union": .string(messageUnion),
+            "space_declaration": .string(spaceDeclaration),
+            "permission_set": .string(permissionSet),
+            "server_contracts": .string(serverContracts),
+            "conformance": .string(conformance),
+            "new_codable_conformances": .list(newCodableConformances),
+            "inlinable_new_codable": .bool(options.inlinableNewCodable),
+        ])
+        return Self.postProcess(swiftCode)
+    }
+
+    /// `_split_valid_nsid`: `(authority, name)` for a valid NSID.
+    static func splitValidNSID(_ value: String) -> (authority: String, name: String)? {
+        guard value.utf8.count <= 317, value.allSatisfy(\.isASCII) else { return nil }
+        let segments = value.split(separator: ".", omittingEmptySubsequences: false)
+        guard segments.count >= 3 else { return nil }
+        func isLetter(_ c: Character) -> Bool { c.isASCII && c.isLetter }
+        func isAlnum(_ c: Character) -> Bool { c.isASCII && (c.isLetter || c.isNumber) }
+        for (index, segment) in segments.dropLast().enumerated() {
+            guard let first = segment.first, let last = segment.last, segment.count <= 63,
+                  index == 0 ? isLetter(first) : isAlnum(first), isAlnum(last),
+                  segment.allSatisfy({ isAlnum($0) || $0 == "-" }) else { return nil }
+        }
+        let name = segments.last!
+        guard let first = name.first, isLetter(first), name.count <= 63, name.allSatisfy(isAlnum) else { return nil }
+        return (segments.dropLast().joined(separator: "."), String(name))
+    }
+
+    /// `post_process_swift_code`: a `public struct` / `public enum` declaration glued to the
+    /// token before it moves to a line of its own.
+    static func postProcess(_ code: String) -> String {
+        Python.lstrip(code).split(separator: "\n", omittingEmptySubsequences: false).map { line in
+            let text = String(line)
+            if Python.lstrip(text).hasPrefix("//") { return text }
+            return splitGluedDeclarations(text)
+        }.joined(separator: "\n")
+    }
+
+    private static func splitGluedDeclarations(_ line: String) -> String {
+        let scalars = Array(line.unicodeScalars)
+        let keywords: [[Unicode.Scalar]] = ["public struct ", "public enum ", "public indirect struct ", "public indirect enum "]
+            .map { Array($0.unicodeScalars) }
+        var out = String.UnicodeScalarView()
+        var position = 0
+        var copied = 0
+        while position < scalars.count {
+            if position > 0, !Python.isSpace(scalars[position - 1]), scalars[position - 1] != "/" {
+                var start = position
+                while start < scalars.count, scalars[start] == " " || scalars[start] == "\t" { start += 1 }
+                if let keyword = keywords.first(where: { start + $0.count <= scalars.count && Array(scalars[start..<start + $0.count]) == $0 }) {
+                    out.append(contentsOf: scalars[copied..<position])
+                    out.append("\n")
+                    out.append(contentsOf: keyword)
+                    position = start + keyword.count
+                    copied = position
+                    continue
+                }
+            }
+            position += 1
+        }
+        out.append(contentsOf: scalars[copied...])
+        return String(out)
+    }
+}
+
+// MARK: - Helpers
+
+private func lowercaseFirstLetter(_ text: String) -> String { pythonLowerFirst(text) }
+
+/// `s[0].lower() + s[1:]`.
+func pythonLowerFirst(_ text: String) -> String {
+    guard let first = text.unicodeScalars.first else { return text }
+    return String(first).lowercased() + String(text.unicodeScalars.dropFirst())
+}
+
+extension TemplateDict {
+    func flag(_ key: String) -> Bool { self[key]?.truthy ?? false }
+    func text(_ key: String) -> String {
+        if case let .string(text)? = self[key] { return text }
+        return ""
+    }
+}
+
+extension TemplateValue {
+    static func pythonReprOf(_ value: JSONValue) -> String {
+        (try? TemplateValue(json: value))?.pythonRepr ?? "\(value)"
+    }
+}
+
+extension JSONValue {
+    /// Python truthiness of a value parsed from JSON.
+    var truthyJSON: Bool {
+        switch self {
+        case .null: false
+        case let .bool(flag): flag
+        case let .number(text): Double(text) != 0
+        case let .string(text): !text.isEmpty
+        case let .array(items): !items.isEmpty
+        case let .object(object): object.count > 0
+        }
+    }
+}

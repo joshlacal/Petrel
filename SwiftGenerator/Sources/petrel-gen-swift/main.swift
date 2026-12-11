@@ -6,7 +6,8 @@ import PetrelGenSwift
 // model once, then
 //   --model-out FILE     writes that model as JSON for the Python Rust and Kotlin generators
 //                        (`PETREL_LEXICON_MODEL=FILE python3 run.py ...`), and
-//   --swift-output DIR   writes the Swift files the port covers so far (see SwiftGenerator).
+//   --swift-output DIR   writes the generated Swift tree: one file per emitted lexicon plus the
+//                        whole-tree files (see SwiftGenerator).
 // Generated files are written unformatted; run the pinned SwiftFormat afterwards, as for the
 // Python generator.
 
@@ -65,6 +66,28 @@ if CommandLine.arguments.count == 4, CommandLine.arguments[1] == "replay-renders
     }
 }
 
+if CommandLine.arguments.count == 5, CommandLine.arguments[1] == "compare-lexicons" {
+    // petrel-gen-swift compare-lexicons MANIFEST GENERATOR_DIR RECORDINGS_DIR
+    do {
+        let generatorDirectory = CommandLine.arguments[3]
+        let lexicons = try LexiconSet.load(manifestPath: CommandLine.arguments[2], generatorDirectory: generatorDirectory)
+        let report = try LexiconParity.run(
+            generator: SwiftGenerator(lexicons: lexicons),
+            templatesDirectory: generatorDirectory + "/templates",
+            recordingsDirectory: CommandLine.arguments[4]
+        )
+        for mismatch in report.mismatches.prefix(12) {
+            print("MISMATCH \(mismatch.lexicon): \(mismatch.detail)\n")
+        }
+        if !report.missingRecordings.isEmpty { print("No recording for: \(report.missingRecordings.joined(separator: ", "))") }
+        print("Compared \(report.compared) lexicon files, \(report.mismatches.count) mismatched")
+        exit(report.mismatches.isEmpty && report.missingRecordings.isEmpty ? 0 : 1)
+    } catch {
+        FileHandle.standardError.write(Data("petrel-gen-swift: \(error)\n".utf8))
+        exit(1)
+    }
+}
+
 do {
     let options = parseOptions()
     guard let manifest = options.manifest else { usage() }
@@ -78,10 +101,10 @@ do {
     }
     let generator = SwiftGenerator(lexicons: lexicons)
     if let output = options.swiftOutput {
-        for file in try generator.wholeTreeFiles() {
+        for file in try generator.wholeTreeFiles() + generator.lexiconFiles(templatesDirectory: options.generatorDirectory + "/templates") {
             try write(file.content, to: "\(output)/\(file.path)")
         }
-        print("Wrote whole-tree Swift files to \(output)")
+        print("Wrote Swift files to \(output)")
     }
     if let documents = try generator.lexiconDocumentsFile() {
         let directory = options.lexiconDocumentsOutput ?? documents.directory
