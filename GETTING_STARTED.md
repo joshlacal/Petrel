@@ -21,7 +21,7 @@ let package = Package(
         .iOS(.v18),
     ],
     dependencies: [
-        .package(url: "https://github.com/joshlacal/Petrel.git", from: "3.0.0"),
+        .package(url: "https://github.com/joshlacal/Petrel.git", from: "3.1.0"),
     ],
     targets: [
         .target(
@@ -139,5 +139,4 @@ client binds tokens to a DPoP key and refreshes them for you.
 - [XRPC client](Sources/Petrel/Petrel.docc/XRPCClient.md): error types, pagination, request options.
 - [Examples/](Examples/README.md): runnable sample packages.
 
-The repository also contains a Kotlin generator backend; Kotlin publication is
-outside this SPM release gate.
+For the other SDKs, follow the [Rust installation guide](rust/README.md) or the [Kotlin installation guide](kotlin/README.md). Each language has its own package and build instructions.

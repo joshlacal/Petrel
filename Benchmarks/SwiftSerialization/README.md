@@ -6,7 +6,7 @@ Benchmark, allocation, code-size, and CPU profiling harness for Petrel's product
 
 | Suite | Scope | Production Path (`Petrel`) | Baseline / Reference |
 |---|---|---|---|
-| **W1a** | Full generated Lexicon models (`AppBskyFeedGetTimeline.Output`, `AppBskyFeedGetFeed.Output`, `AppBskyActorDefs.ProfileViewDetailed`) | `JSONCoders.decode` / `encode` (all ~500 registered Lexicon schemas, `NewCodable` backend) | Foundation `JSONDecoder` / `JSONEncoder` fallback on the exact same generated types |
+| **W1a** | Full generated Lexicon models (`AppBskyFeedGetTimeline.Output`, `AppBskyFeedGetFeed.Output`, `AppBskyActorDefs.ProfileViewDetailed`) | `JSONCoders.decode` / `encode` (all ~500 registered Lexicon schemas, `SIMDSerialization` backend) | Foundation `JSONDecoder` / `JSONEncoder` fallback on the exact same generated types |
 | **W1b** | Explicit 3-tier timeline decode separation (`timeline-valid-50.json`, `timeline-real.json`) | Tier 1 eager typed vs Tier 2 `.lazy` capture vs Tier 3 UI hydration (first 10, all N, 2× repeated uncached access) | Tier 1 eager + O(1) `.decoded(AppBskyFeedPost.self)` |
 | **W1c** | Controlled alternate & adversarial input shapes (`timeline-valid-50.json`, `timeline-real.json`) | `$type`-first, `$type`-last, reversed object keys, `+1 extraField` on every record, unknown `$type` records | `$type`-first compact shape |
 | **W1d** | Generic (untyped) unknown slots (`timeline-valid-50.json`, `timeline-real.json`) and one post record as DAG-CBOR | `.lazy` + Foundation backend vs `ATProtoDecoding.withGenericUnknownDecoding`, decode and encode; post record `ATProtoData` vs `AppBskyFeedPost` | `.lazy` + Foundation; typed record |
@@ -15,7 +15,7 @@ Benchmark, allocation, code-size, and CPU profiling harness for Petrel's product
 | **W4** | Authenticated CAR import (`Tests/PetrelRepoTests/Vectors/real-repo/repo.car`) | `Repository.open(car:verification:.signingKey(key), expectedDID:)` (secp256k1 sig + all 2,388 block SHA-256 CIDs + CBOR preflight + MST walk across 1,868 records + DID match) | Oracle `expected.json` (`carstat.py`) |
 | **W5** | Swift macros (freestanding `#did`..`#languageTag`, `@Parametrizable`, `@ATProtoRecord`, `@ATProtoObject`, `@ATProtoUnion`, `@PetrelWireCodable`) | Compile-time validated literals & macro `NewCodable` paths | Runtime parsing, Foundation fallback, and Wave 5E `@JSONCodable` reference |
 | **W6** | 280 deterministic firehose frames carrying records from the authenticated CAR fixture | Direct binary subscription decode, relay decode and commit-record hydration | JSON bridge and exact payload comparisons |
-| **Floor** | Untyped JSON tree parse (`timeline-real.json`) | `NewCodable.JSONPrimitive` | `Foundation.JSONSerialization` |
+| **Floor** | Untyped JSON tree parse (`timeline-real.json`) | `SIMDSerialization.JSONPrimitive` | `Foundation.JSONSerialization` |
 | **Prototype** *(optional, `--include-prototype`)* | Legacy ~40-model prototype in `Sources/PetrelNewCodableModels` | `NewJSONDecoder` / `NewJSONEncoder` on `NGetTimelineOutput` | Retained for continuity with earlier `0.0.1`/`e18222a` measurements; explicitly labeled `[prototype ~40 models]` |
 
 ### Pre-Timing Correctness Assertions

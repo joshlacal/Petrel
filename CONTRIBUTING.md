@@ -1,6 +1,6 @@
 # Contributing to Petrel
 
-Petrel is a Swift 6 SDK for the AT Protocol (Authenticated Transfer Protocol). This guide covers building the project, running tests, modifying lexicons, working with the code generator, and preparing changes for review.
+Petrel provides Swift, Kotlin and Rust SDKs for the AT Protocol. This guide covers the Swift package and the shared Lexicon generator. For language-specific builds and tests, see the [Kotlin guide](kotlin/README.md) and [Rust guide](rust/README.md).
 
 ## Prerequisites
 
@@ -150,10 +150,10 @@ To add a new lexicon or update an existing lexicon:
 
 1. Place or update the Lexicon JSON definition under `generator/lexicons/` in a directory hierarchy matching its NSID (for example, `generator/lexicons/app/bsky/feed/getPostThread.json`).
 2. Verify that the namespace is not excluded in `generator/manifests/petrel-core.json`.
-3. Run the generator for Swift (or both languages).
-4. Run `swiftformat Sources/Petrel/Generated`.
-5. Run `swift build` and `swift test` to confirm compilation and test pass.
-6. Commit the lexicon JSON file alongside the updated generated Swift files in `Sources/Petrel/Generated/`.
+3. Run `.build/generator-dev/bin/python run.py --manifest generator/manifests/petrel-core.json`. The manifest projects core schemas into Swift, Kotlin and Rust and updates the bundled schema documents.
+4. Run `swiftformat Sources/Petrel/Generated Sources/PetrelLexicon/Generated` with the pinned formatter.
+5. Run the tests for each affected SDK and inspect the generated diff.
+6. Include the schema and its generated changes in your review.
 
 ## Code style
 
@@ -231,8 +231,8 @@ Before opening a pull request:
 2. Ensure generator unit tests pass: `python3 -m unittest discover -s generator/tests -v`.
 3. If you modified lexicons or generator templates, ensure the generated code is regenerated and formatted:
    ```bash
-   python3 run.py --manifest generator/manifests/petrel-core.json --language swift
-   swiftformat Sources/Petrel/Generated
+   python3 run.py --manifest generator/manifests/petrel-core.json
+   swiftformat Sources/Petrel/Generated Sources/PetrelLexicon/Generated
    ```
 4. Confirm that `git diff` shows no unintended formatting changes or stray files.
 5. Provide a clear PR description explaining the motivation, changes made, and test commands executed.

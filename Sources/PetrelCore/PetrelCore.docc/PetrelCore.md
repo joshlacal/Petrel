@@ -37,6 +37,8 @@ func cidAndArchive(carData: Data) throws {
 spelling. ``CARReader`` checks every block's SHA-256 digest against its CID
 when it opens the archive, and refuses conflicting duplicate blocks.
 
+For generated records, ``PetrelDAGCBOR`` can read and write canonical DAG-CBOR directly on Linux and Apple OS versions 26 and later. Older supported Apple systems use the compatibility path. The wire encoding stays canonical across both paths.
+
 ## Topics
 
 ### Content addressing
@@ -50,6 +52,7 @@ when it opens the archive, and refuses conflicting duplicate blocks.
 ### DAG-CBOR
 
 - ``DAGCBOR``
+- ``PetrelDAGCBOR``
 - ``DAGCBORError``
 - ``DAGCBOREncodable``
 - ``DAGCBORDecodable``

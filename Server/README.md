@@ -1,14 +1,10 @@
 # Petrel CAB Server
 
-## What it is
-
-The Petrel CAB (Client Assertion Backend) server implements the [client-assertion-backend pattern](https://github.com/bluesky-social/atproto-oauth-spec/blob/main/client-assertion-backend.md) for ATProto OAuth. Instead of a native client holding secrets (the OAuth Authorization Server's traditional assumption), the CAB server is a confidential backend that holds the client's private key and mints short-lived assertions on behalf of mobile or browser clients. This is documented in detail in [`../docs/cab-backend-contract.md`](../docs/cab-backend-contract.md).
-
-This architecture decouples OAuth credential lifecycle from app distribution. A native app never holds long-lived secrets or proof-of-possession keys — only the backend does. Sessions can be revoked en masse (by rotating the signing key) or per-device (by denying a specific key material's JKT), and tokens are never stored server-side: each assertion is verified by the AS directly.
+The Petrel client assertion backend (CAB) signs short-lived OAuth client assertions for mobile and browser apps. The app keeps its proof-of-possession (DPoP) key and session tokens. The backend holds the confidential client signing key and verifies the app’s DPoP proof before issuing an assertion. [CAB request and response contract](../docs/cab-backend-contract.md)
 
 ## Quickstart
 
-Generate a signing key:
+Use Swift 6.4 or later to resolve the root Petrel package. From the repository root, generate a signing key:
 
 ```bash
 cd Server
@@ -51,7 +47,7 @@ The `client_id` in your `OAuthConfig` must match the backend's `client_id` field
 
 ## Configuration reference
 
-All fields in `config.example.json` can be overridden by environment variables:
+Set these fields in `config.json`. The last column lists the supported environment overrides.
 
 | Field | Default | Meaning | Env Override |
 |-------|---------|---------|--------------|
@@ -65,77 +61,46 @@ All fields in `config.example.json` can be overridden by environment variables:
 | `require_origin` | `false` | If true, reject requests without Origin header | (none) |
 | `aud_allowlist` | `null` | If set, only mint assertions for these ATProto server URLs | (none) |
 | `assertion_ttl_seconds` | `60` | How long assertions remain valid (AS enforces 60s max) | (none) |
-| `iat_window_seconds` | `300` | Allowable clock skew for assertion `iat` (±5 minutes) | (none) |
+| `iat_window_seconds` | `300` | Clock window for the incoming DPoP proof’s issued-at time | (none) |
 | `require_nonce` | `false` | If true, require and validate nonce in requests | `CAB_REQUIRE_NONCE` |
 | `nonce_secret_base64` | `null` | Base64-encoded shared secret for nonce validation; if not set with `require_nonce: true`, each process generates a random secret (nonces will fail across restarts or load-balanced instances) | `CAB_NONCE_SECRET_BASE64` |
-| `denied_jkts` | `[]` | List of JKT values to rate-limit or reject | `CAB_DENIED_JKTS` (comma-separated) |
-| `rate_limit.requests_per_minute` | `60` | Per-JKT rate limit | (none) |
-| `client_metadata.*` | (embedded) | OAuth client metadata served at `client_id` URL; see OAuth metadata spec | (none) |
+| `denied_jkts` | `[]` | Device public key thumbprints to reject | `CAB_DENIED_JKTS` (comma-separated) |
+| `rate_limit.requests_per_minute` | `60` in the sample | Per-device-key limit when `rate_limit` is configured | (none) |
+| `replay_capacity` | `50000` | Maximum entries in the DPoP replay store | `CAB_REPLAY_CAPACITY` |
+| `device_capacity` | `10000` | Maximum tracked device keys | `CAB_DEVICE_CAPACITY` |
+| `rate_limit_capacity` | `10000` | Maximum keys tracked by the rate limiter | `CAB_RATE_LIMIT_CAPACITY` |
+| `client_metadata.*` | absent | OAuth client metadata served at `client_id` URL; see OAuth metadata spec | (none) |
 
 To use `CAB_KEY_PEM_BASE64`: base64-encode your PEM file and pass the string; the server will decode and load it in memory rather than from disk.
 
-## Key rotation = mass session revocation
+## Signing keys and authorization servers
 
-The ATProto Authorization Server pins the client's key material (`kid`/`alg`/`jkt`) per session at initial token issuance. When you refresh a token, the AS checks that the refresh request is signed with the same key. If the signing key changes, the AS rejects the refresh with `invalid_grant` and the user must re-login.
+`active_kid` selects the key the CAB uses for new assertions. The CAB publishes the public keys from its key store at `/.well-known/jwks.json`. When rotating keys, account for assertions already issued and for the authorization server’s key cache. A provider that pins the signing key to a session may require the user to sign in again on the next refresh.
 
-Therefore, changing `active_kid` deliberately revokes every existing session — this is the proposal's mass-revocation lever. It is not a gentle rotation. Use this when:
+The supplied metadata uses a web client, an HTTPS callback, ES256 and `private_key_jwt`. Configure the callback, issuer audience and metadata URLs for the authorization server you intend to use. Serve the CAB behind TLS and keep the clocks of the client, CAB and authorization server synchronized. [Example configuration](config.example.json)
 
-- A signing key is compromised and must be retired immediately
-- You need to force all users back through OAuth (e.g., to re-consent to new scopes)
-- You are rotating keys as part of your security hygiene
+## Request checks
 
-After rotating `active_kid`, you can remove the old key from the `keys` array once assertions signed with it expire (default 60 seconds). Keep superseded keys listed for a brief window so assertions minted seconds before the switch still verify.
+The CAB verifies DPoP proofs, checks for replay, and includes the requester’s public key thumbprint in the signed assertion’s `cnf.jkt` claim. The authorization server decides whether to accept the assertion. Check its binding policy when relying on that claim.
 
-## AS constraints today
-
-The Bluesky ATProto Authorization Server (as of 2026-07) has these constraints, verified against the upstream `@atproto/oauth-provider` implementation:
-
-- **Application type and redirects**: `application_type` MUST be `"web"`, and every redirect URI MUST use `https`. Native clients with any authentication method other than `none` are rejected (this restriction will lift once the client-assertion-backend proposal is adopted upstream). `http://localhost` or custom-scheme redirects are not supported.
-- **Assertion timing**: Client assertions must have `iat` (issued-at) within 60 seconds of the server's clock. Keep server clocks NTP-synced.
-- **Key binding** (not yet enforced): The `cnf` and `jkt` claim bindings in assertions are validated structurally but not yet enforced; forward-compatible assertions include them anyway.
-- **Metadata fetching**: The AS fetches your `client_id` and `jwks_uri` URLs through an SSRF-guarded client: requests must use `https` on the standard port, no IP-literal hosts, body ≤512 kB, and redirects are rejected. Metadata is cached for **10 minutes**, so changes take time to propagate.
-- **Metadata format**: Both documents must be served with `Content-Type: application/json`. The `client_id` URL must have a non-root path (e.g., `/oauth-client-metadata.json`) and no trailing slash.
-
-## Security model
-
-The CAB server is an open endpoint by design:
-
-- **No authentication on the assertion endpoint**: Any client can request an assertion; the AS verifies the signature.
-- **DPoP-bound**: Assertions are bound to the requester's DPoP key via the `cnf` claim. An attacker who intercepts an assertion cannot use it without the DPoP key.
-- **Rate limiting and deny list**: The server rate-limits per JKT (DPoP public key hash) and supports a deny list for compromised keys. This bounds abuse from a single, well-behaved client key and lets you cut off a known-compromised one — it does **not** stop an attacker who mints a fresh DPoP key per request, since each key gets its own budget. That residual risk is denial-of-service only: minted assertions are DPoP-bound (`cnf`/`jkt`), so a flooder gains no usable credentials, only wasted server cycles. Mitigate at the network/proxy layer (e.g. a reverse-proxy or WAF rate limit ahead of this server) if that's a concern for your deployment.
-- **No token custody**: The server does not store tokens, refresh tokens, or user state. The client presents a valid assertion to the AS, which returns tokens directly. This minimizes the server's attack surface.
-- **Hardening knobs** (optional): Set `require_nonce` and `aud_allowlist` to further restrict who can mint assertions. Use these if you operate a private network or want to gate access. **Important**: If you enable `require_nonce` without setting a shared `nonce_secret_base64`, each process/restart generates a random secret and nonces silently stop validating. Production deployments using nonce validation MUST set a stable shared secret via `CAB_NONCE_SECRET_BASE64` and share it across all instances and restarts.
-- **Run behind TLS**: The server itself does not serve TLS. Run it behind a reverse proxy (nginx, cloudflare, etc.) with `public_url` set to the external URL. This ensures the AS and clients communicate over encrypted channels.
+Use `denied_jkts` to refuse future assertion requests from a known device key and `rate_limit` to limit requests per key. Both controls apply to the assertion endpoint. Token issuance and revocation belong to the authorization server. If multiple CAB instances validate nonces, configure the same `nonce_secret_base64` on each so a challenge from one can be verified by another.
 
 ## Deployment
 
 ### Docker
 
-Build the image from the Petrel repository root (the path dependency in `Package.swift` requires it):
-
-```bash
-docker build -f Server/Dockerfile -t petrel-cab-server .
-```
-
-Run it:
-
-```bash
-docker run -it --rm \
-  -p 8080:8080 \
-  -v $(pwd)/config.json:/etc/cab/config.json \
-  -v $(pwd)/keys:/etc/cab/keys:ro \
-  petrel-cab-server serve --config /etc/cab/config.json
-```
+The checked-in Dockerfile uses Swift 6.1 in both stages. Its build stage cannot resolve the root Petrel manifest, which requires Swift 6.4. To run this revision, build the server with Swift 6.4 or later using the quickstart above. [Dockerfile](Dockerfile) · [Root package manifest](../Package.swift)
 
 ### systemd
 
-Copy `petrel-cab-server` binary to `/opt/petrel-cab-server/` and `config.json` + `keys/` alongside it:
+On Linux, create the `cab` service user and group if needed. From the repository root, build the release executable and install the configuration and key files you prepared under `Server/`.
 
 ```bash
+swift build --package-path Server -c release --product petrel-cab-server
 sudo mkdir -p /opt/petrel-cab-server/keys
 sudo cp Server/.build/release/petrel-cab-server /opt/petrel-cab-server/
-sudo cp config.json /opt/petrel-cab-server/
-sudo cp keys/*.pem /opt/petrel-cab-server/keys/
+sudo cp Server/config.json /opt/petrel-cab-server/
+sudo cp Server/keys/*.pem /opt/petrel-cab-server/keys/
 sudo chown -R cab:cab /opt/petrel-cab-server
 sudo chmod 600 /opt/petrel-cab-server/keys/*.pem
 ```
@@ -161,10 +126,10 @@ sudo journalctl -u petrel-cab-server -f
 `PetrelOAuthServer`, the framework-agnostic AT Protocol OAuth authorization server, and `PetrelOAuthServerHummingbird`, its Hummingbird adapter and pinned SwiftNIO transport, are products of the root Petrel package. The adapter needs the `OAuthServerHummingbird` package trait, which brings in Hummingbird and SwiftNIO:
 
 ```swift
-.package(url: "https://github.com/joshlacal/Petrel.git", from: "…", traits: ["OAuthServerHummingbird"])
+.package(url: "https://github.com/joshlacal/Petrel.git", from: "3.1.0", traits: ["OAuthServerHummingbird"])
 ```
 
-Without the trait, those dependencies are not built, and the adapter's types are unavailable with a message naming the trait. Swift 6.2 and later do not fetch them either. Swift 6.1 fetches and pins them but builds nothing from them.
+Enable the trait in the consuming manifest to build the adapter and its transport dependencies.
 
 - `OAuthServerHummingbird.addRoutes(to:server:)` registers every authorization-server endpoint on a Hummingbird router. `OAuthServerHummingbird.authenticate(_:verifier:publicOrigin:)` adapts a Hummingbird request for the resource-server verifier.
 - `PinnedNIOOAuthRemoteTransport` is the pinning transport that `OAuthRemoteDocumentFetcher` requires for client metadata, JWKS and lexicon fetches.

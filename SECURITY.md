@@ -26,7 +26,7 @@ Reports are particularly welcome for:
 - **Cryptography:** P-256 and secp256k1 signing and low-S signature verification, `did:key` and multikey codecs, DPoP proof signing and verification, service-auth JWTs, and Permissioned Spaces cryptography (HPKE MACs and RFC 9421 HTTP message signatures).
 - **OAuth 2.1 Client and Authorization Server:** PAR, PKCE, DPoP token binding and nonce handling, `private_key_jwt` and Client Assertion Backend (CAB) authentication, token refresh and revocation, redirect URI validation, and `PetrelOAuthScopes` / `include:` permission-set enforcement.
 - **Network Safety and Identity Resolution:** SSRF and DNS-rebinding protections, pinned peer-address transports, `did:plc` audit-log and recovery-window verification, `did:web` resolution, and bidirectional handle verification.
-- **Untrusted Input Parsing:** CAR v1 archives, Merkle Search Tree (MST) structure and commit-proof verification, canonical DAG-CBOR, JSON decoding (`NewCodable` / `ATProtocolUnknown` / `ATProtoData` depth and allocation bounds), firehose/Jetstream frames, and runtime Lexicon validation.
+- **Untrusted Input Parsing:** CAR v1 archives, Merkle Search Tree (MST) structure and commit-proof verification, canonical DAG-CBOR, JSON decoding (`SIMDSerialization` / `ATProtocolUnknown` / `ATProtoData` depth and allocation bounds), firehose/Jetstream frames, and runtime Lexicon validation.
 - **Credential Storage:** Apple Keychain, Linux `libsecret`, and encrypted AES-256-GCM file stores (including Unix mode `0600`/`0700` and Windows owner-SID DACL enforcement).
 
 ## Coordinated Disclosure Policy

@@ -73,12 +73,11 @@ deterministic, so the diff shows exactly what changed.
 
 - `petrel-gen` is the same generator as a standalone command, with the core
   Lexicons bundled, so it needs no Petrel checkout. Install it with
-  `pipx install "git+https://github.com/joshlacal/Petrel.git@3.0.0"`.
-  `petrel-gen init --namespace com.example.pins --name Pins` scaffolds a
+  `pipx install "git+https://github.com/joshlacal/Petrel.git@3.1.0"`.
+  `petrel-gen init --namespace com.example.pins --name Pins --petrel-version 3.1.0` scaffolds a
   package with a `petrel-manifest.json`, and
   `petrel-gen generate --manifest petrel-manifest.json --language swift` runs
-  it. `--language` is `swift`, `kotlin` or `both`; Kotlin also needs a
-  `"kotlin": {"output": …}` entry in the manifest. `--check` verifies that the
+  it. Use `--language swift`, `kotlin` or `rust` for one language, `both` for Swift and Kotlin, or `all` for every output configured in the manifest. `--check` verifies that the
   sources on disk are current without writing anything.
 - The `PetrelCodegenPlugin` command plugin runs an installed `petrel-gen`:
   `swift package --allow-writing-to-package-directory petrel-codegen`. Its
@@ -109,7 +108,7 @@ let package = Package(
     dependencies: [
         .package(
             url: "https://github.com/joshlacal/Petrel.git",
-            .upToNextMinor(from: "3.0.0")
+            .upToNextMinor(from: "3.1.0")
         ),
     ],
     targets: [

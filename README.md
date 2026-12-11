@@ -40,7 +40,7 @@ let package = Package(
         .iOS(.v18),
     ],
     dependencies: [
-        .package(url: "https://github.com/joshlacal/Petrel.git", from: "3.0.0"),
+        .package(url: "https://github.com/joshlacal/Petrel.git", from: "3.1.0"),
     ],
     targets: [
         .target(
@@ -54,7 +54,7 @@ let package = Package(
 ```
 
 Lexicon regenerations ship as minor versions and can change generated initializers. For
-source stability, use `.upToNextMinor(from: "3.0.0")`. On Linux, install
+source stability, use `.upToNextMinor(from: "3.1.0")`. On Linux, install
 `libsecret-1-dev`, `libglib2.0-dev` and `pkg-config` first.
 
 ## Example
@@ -156,8 +156,7 @@ The rows follow the capability columns of [atproto.com/sdks](https://atproto.com
 - [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [STRUCTURE.md](STRUCTURE.md),
   [KOTLIN_GENERATOR.md](KOTLIN_GENERATOR.md).
 
-Swift Package Manager resolves the published Swift release. Rust and Kotlin publication are
-outside the `3.0.0` SPM release gate. The Rust and Kotlin guides show how to use the candidate from source.
+Swift Package Manager resolves the Swift release from its Git tag. The Rust and Kotlin guides describe their own installation requirements. For a source checkout, follow the [Rust installation guide](rust/README.md) or the [Kotlin installation guide](kotlin/README.md).
 
 Password sign-in (`AuthMode.legacy`, `loginWithPassword`) remains for existing app-password
 integrations. Use an app password, not the account password, and prefer OAuth.
