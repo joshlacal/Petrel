@@ -5,6 +5,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Changed
+
+- **Petrel requires `swift-serialization-simd` 0.3** (`0.3.0..<0.4.0`). That release fixes
+  CBOR encoding and decoding faults that hostile input could reach, and makes the JSON nesting
+  limit an option on its decoder (default 512 levels, as before).
+- **Repeated JSON keys are still resolved first-occurrence-wins.** From 0.3 the serializer's
+  own default is to refuse a JSON object that names the same key twice. Petrel turns that
+  off for its decoders, so its behaviour is unchanged: the first occurrence is kept, on the
+  `SIMDSerialization` backend and on the Foundation backend alike. A program that builds its
+  own `NewJSONDecoder()` gets the serializer's new default and refuses such a document.
+
 ## [3.1.1] - 2026-12-11
 
 Petrel 3.1.1 is a maintenance release for the code generator and its tests. The Swift and Kotlin

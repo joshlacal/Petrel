@@ -315,6 +315,25 @@ private struct _PetrelBridgedCodingKey: CodingKey {
     }
 }
 
+/// The JSON decoder options every Petrel decode path uses.
+///
+/// `swift-serialization-simd` 0.3 refuses a JSON object that repeats a key unless told
+/// otherwise. Petrel keeps the first occurrence of a repeated key instead, here and on the
+/// Foundation backend, and its duplicate-key parity tests pin that. A change of policy has to
+/// be made on both backends together.
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+@usableFromInline
+package func _petrelNewJSONDecoderOptions() -> NewJSONDecoder.Options {
+    NewJSONDecoder.Options(rejectsDuplicateKeys: false)
+}
+
+/// A JSON decoder with ``_petrelNewJSONDecoderOptions()``.
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+@usableFromInline
+package func _petrelNewJSONDecoder() -> NewJSONDecoder {
+    NewJSONDecoder(options: _petrelNewJSONDecoderOptions())
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 @inline(never)
 @usableFromInline
@@ -389,7 +408,7 @@ public enum PetrelJSON: Sendable {
         as _: R.Type
     ) throws -> R {
         do {
-            return try NewJSONDecoder().decode(type, fromData: data) as! R
+            return try _petrelNewJSONDecoder().decode(type, fromData: data) as! R
         } catch {
             throw _petrelBridgeDecodingError(error)
         }
@@ -561,7 +580,7 @@ public enum PetrelJSON: Sendable {
     @inlinable
     public static func decodeNewCodable<T: JSONDecodable>(_ type: T.Type, from data: Data) throws -> T {
         do {
-            return try NewJSONDecoder().decode(type, fromData: data)
+            return try _petrelNewJSONDecoder().decode(type, fromData: data)
         } catch {
             throw _petrelBridgeDecodingError(error)
         }
@@ -578,14 +597,14 @@ public enum PetrelJSON: Sendable {
         if strict {
             return try _PetrelNewCodableStrictScope.withStrict {
                 do {
-                    return try NewJSONDecoder().decode(type, from: bytes)
+                    return try _petrelNewJSONDecoder().decode(type, from: bytes)
                 } catch let error as CodingError.Decoding {
                     throw _petrelBridgeDecodingError(error)
                 }
             }
         }
         do {
-            return try NewJSONDecoder().decode(type, from: bytes)
+            return try _petrelNewJSONDecoder().decode(type, from: bytes)
         } catch {
             throw _petrelBridgeDecodingError(error)
         }
