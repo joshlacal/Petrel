@@ -137,3 +137,68 @@ pub fn algo_name(a: SigningAlgorithm) -> &'static str {
         SigningAlgorithm::Secp256k1 => "secp256k1",
     }
 }
+
+/// Parses `car` with [`petrel_repo::car::CARRepository::parse_with_limits`] and
+/// walks it with [`petrel_repo::car::CARRepository::visit_records_with_limits`],
+/// asserting the two agree: the same error, or the same commit fields, entries
+/// (in strictly increasing key order), CIDs and record bytes. Returns the
+/// `parse_with_limits` result.
+pub fn parse_repo_differential(
+    car: &[u8],
+    limits: &petrel_repo::limits::RepositoryLimits,
+) -> Result<petrel_repo::car::CARRepository, petrel_repo::error::CARReaderError> {
+    use std::collections::BTreeMap;
+
+    use petrel_repo::car::{CARRecordVisit, CARRepository};
+    use petrel_repo::error::CARReaderError;
+
+    let parsed = CARRepository::parse_with_limits(car, limits);
+
+    let mut keys: Vec<String> = Vec::new();
+    let mut collections: BTreeMap<String, BTreeMap<String, Cid>> = BTreeMap::new();
+    let mut records: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    let visited = CARRepository::visit_records_with_limits(
+        car,
+        limits,
+        |visit: CARRecordVisit<'_>| -> Result<(), CARReaderError> {
+            assert_eq!(visit.key, format!("{}/{}", visit.collection, visit.rkey));
+            if let Some(last) = keys.last() {
+                assert!(
+                    last.as_str() < visit.key,
+                    "visit order {last:?} !< {:?}",
+                    visit.key
+                );
+            }
+            keys.push(visit.key.to_owned());
+            collections
+                .entry(visit.collection.to_owned())
+                .or_default()
+                .insert(visit.rkey.to_owned(), visit.cid.clone());
+            if let Some(bytes) = visit.bytes {
+                records.insert(visit.key.to_owned(), bytes.to_vec());
+            }
+            Ok(())
+        },
+    );
+
+    match (&parsed, &visited) {
+        (Ok(repo), Ok(commit)) => {
+            assert_eq!(repo.did, commit.did);
+            assert_eq!(repo.version, commit.version);
+            assert_eq!(repo.rev, commit.rev);
+            assert_eq!(repo.data_cid, commit.data_cid);
+            assert_eq!(repo.prev_cid, commit.prev_cid);
+            assert_eq!(repo.sig, commit.sig);
+            assert_eq!(repo.collections, collections);
+            let retained: BTreeMap<String, Vec<u8>> = repo
+                .records
+                .iter()
+                .map(|(key, bytes)| (key.clone(), bytes.to_vec()))
+                .collect();
+            assert_eq!(retained, records);
+        }
+        (Err(parse_err), Err(visit_err)) => assert_eq!(parse_err, visit_err),
+        (parse, visit) => panic!("parse {parse:?} != visit {visit:?}"),
+    }
+    parsed
+}

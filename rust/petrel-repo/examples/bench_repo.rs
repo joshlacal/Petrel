@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use petrel_core::{Cid, Did, Value};
 use petrel_repo::car::{CARReader, CARRepository, PublicRepositoryCAR};
 use petrel_repo::crypto::K256Keypair;
+use petrel_repo::error::CARReaderError;
 use petrel_repo::limits::RepositoryLimits;
 use petrel_repo::mst::{
     MstKeySyntax, MstNodeView, MstOptions, build_mst_from_entries, decode_mst_node, encode_mst_node,
@@ -269,10 +270,41 @@ fn bench_car(label: &str, car: &[u8], iters: u32) {
         black_box(CARRepository::parse(black_box(car)).unwrap());
     });
     report(&format!("{label} CARRepository::parse"), t, Some(car.len()));
+    // bench:visit-begin
+    let t = bench(iters, || {
+        let mut records = 0_usize;
+        let mut bytes = 0_usize;
+        black_box(
+            CARRepository::visit_records(black_box(car), |visit| {
+                records += 1;
+                bytes += visit.bytes.map_or(0, <[u8]>::len);
+                Ok::<(), CARReaderError>(())
+            })
+            .unwrap(),
+        );
+        black_box((records, bytes));
+    });
+    report(
+        &format!("{label} CARRepository::visit_records"),
+        t,
+        Some(car.len()),
+    );
+    // bench:visit-end
 }
 
 fn main() {
     println!("petrel-repo bench (median of {RUNS} runs)");
+    // `PETREL_BENCH_REPO_CAR=<path>` benchmarks only that repository CAR.
+    if let Some(path) = std::env::var_os("PETREL_BENCH_REPO_CAR") {
+        let car = std::fs::read(&path).expect("read PETREL_BENCH_REPO_CAR");
+        let iters = std::env::var("PETREL_BENCH_ITERS")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(20);
+        println!("repo CAR: {} bytes", car.len());
+        bench_car("env repo", &car, iters);
+        return;
+    }
     bench_mst(10_000);
     bench_mst(100_000);
 
