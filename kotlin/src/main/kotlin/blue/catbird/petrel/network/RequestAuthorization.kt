@@ -40,3 +40,9 @@ class RequestAuthorization(
     /** Never prints the credential. */
     override fun toString(): String = "RequestAuthorization(***)"
 }
+
+/** A coroutine scope tied to a single active direct OAuth session. */
+internal class DirectAccountBinding(val service: NetworkService, val session: DirectOAuthSession) :
+    AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<DirectAccountBinding>
+}

@@ -589,6 +589,21 @@ open class NetworkService(
 
     fun getBaseUrl(): String = baseUrl
 
+    /**
+     * Run [operation] through this service as the active direct OAuth account [expectedDid].
+     * Every request must use the captured session's PDS and SDK-signed proof. The scope
+     * throws if the account is unavailable or changes before the result is delivered.
+     */
+    suspend fun <T> withDirectOAuthAccount(expectedDid: String, operation: suspend () -> T): T {
+        val session = directOAuthSession
+        check(session != null && session.did == expectedDid) { "Expected direct OAuth account is unavailable" }
+        val outer = currentCoroutineContext()[DirectAccountBinding]
+        check(outer == null || (outer.service === this && outer.session === session)) { "Conflicting direct OAuth account scope" }
+        val value = withContext(DirectAccountBinding(this, session)) { operation() }
+        check(directOAuthSession === session) { "Direct OAuth account changed during request" }
+        return value
+    }
+
     suspend inline fun <reified T> performRequest(
         method: String,
         endpoint: String,
@@ -631,7 +646,11 @@ open class NetworkService(
             ?.map { (k, v) -> k to v }
             ?: resolvedQueryItems
 
+        val binding = currentCoroutineContext()[DirectAccountBinding]
         val directSession = directOAuthSession
+        if (binding != null && (binding.service !== this || binding.session !== directSession)) {
+            return ATProtoResponse(0, null, errorBody = "Direct OAuth account scope does not match this session")
+        }
         val targetUrlString = try {
             buildUrl(endpoint, resolvedParams, directSession?.pds ?: baseUrl)
         } catch (e: NetworkSecurityException) {
@@ -663,6 +682,9 @@ open class NetworkService(
             ?.header
         val explicitAuthHeader = headers.entries.firstOrNull { it.key.equals(HttpHeaders.Authorization, ignoreCase = true) }?.value
             ?: contextAuthHeader
+        if (binding != null && (!shouldAttachAuth || explicitAuthHeader != null || headers.keys.any { it.equals("DPoP", true) })) {
+            return ATProtoResponse(0, null, errorBody = "Account-bound requests require SDK-managed authorization to the PDS")
+        }
         val effectiveAuth = if (shouldAttachAuth) {
             explicitAuthHeader ?: authorizationHeader
         } else {
@@ -678,6 +700,9 @@ open class NetworkService(
 
         suspend fun send(signed: Map<String, String>): OAuthClient.ResourceAttempt<ATProtoResponse<T>> =
             (if (signed.isEmpty()) client else requireNotNull(directSession).client.http).prepareRequest(targetUrlString) {
+                if (binding != null && (signed.isEmpty() || binding.session !== directOAuthSession)) {
+                    throw IllegalStateException("Direct OAuth account is unavailable for this request")
+                }
                 attributes.put(NETWORK_SERVICE_OWNER_KEY, this@NetworkService)
                 this.method = HttpMethod.parse(method)
 

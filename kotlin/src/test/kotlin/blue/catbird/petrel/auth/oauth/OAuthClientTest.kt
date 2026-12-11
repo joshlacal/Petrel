@@ -468,12 +468,32 @@ class OAuthClientTest {
 
             assertEquals(SessionState.Active, authService.getSessionState())
             // Generated XRPC must route to the account PDS and sign each retry.
-            val resource = atprotoClient.com.atproto.server.getSession()
+            val network = atprotoClient.networkService
+            assertFailsWith<IllegalStateException> {
+                network.withDirectOAuthAccount("did:plc:other") { throw AssertionError("wrong account ran") }
+            }
+            val resource = network.withDirectOAuthAccount(USER_DID) {
+                assertEquals(0, network.performRequest<Unit>("GET", "https://other.example/resource").responseCode)
+                assertEquals(0, network.performRequest<Unit>("GET", "com.atproto.server.getSession",
+                    headers = mapOf(HttpHeaders.Authorization to "Bearer other")).responseCode)
+                atprotoClient.com.atproto.server.getSession()
+            }
             assertEquals(200, resource.responseCode, resource.errorBody)
             assertEquals(USER_DID, resource.data?.did?.value)
             assertNotNull(transientProofId)
             assertEquals(1, refreshCount.get(), "401 should have triggered 1 single-flight refresh")
 
+            val boundSession = network.directOAuthSession
+            try {
+                assertFailsWith<IllegalStateException> {
+                    network.withDirectOAuthAccount(USER_DID) {
+                        network.directOAuthSession = null
+                        assertEquals(0, network.performRequest<Unit>("GET", "com.atproto.server.getSession").responseCode)
+                    }
+                }
+            } finally {
+                network.directOAuthSession = boundSession
+            }
             includeResourceNonce = false
             val missingNonce = atprotoClient.com.atproto.server.getSession()
             assertEquals(0, missingNonce.responseCode)

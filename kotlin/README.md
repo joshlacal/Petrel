@@ -72,6 +72,10 @@ Wrap a generated call in `withResponseMetadata { ... }` from `blue.catbird.petre
 
 Use `xrpcPages(AppBskyFeedGetTimelineParameters(limit = 50), maxPages = 4, fetch = client.app.bsky.feed::getTimeline)` from `blue.catbird.petrel.network` to consume a cold Kotlin Flow of typed pages. Each collector starts from the supplied cursor. Collection stops at the requested limit, at an empty cursor, or when the service repeats a cursor.
 
+When writing a repository record with a compare-and-swap condition, `ComAtprotoRepoPutRecordInput.swapRecord` accepts a prior CID. For an explicit JSON null use `swapRecordIsExplicitNull = true`. The default omits the field. Reading and copying an input preserves which form the caller sent.
+
+For account-specific work in a multi-account app, `client.networkService.withDirectOAuthAccount(expectedDid) { ... }` binds the block to the active direct OAuth session. Each request signs for that session's personal data server. The scope fails if the selected account changes before the result reaches the caller.
+
 ## Direct OAuth
 
 In a desktop application, bind an HTTP listener to the loopback address and open the authorization URL in the user's browser. Pass the exact callback URL received by the listener to the same configured client. Petrel pushes the authorization request, verifies the callback, and signs generated XRPC requests with the account's DPoP key.
