@@ -34,14 +34,16 @@ object AppBskyGraphGetListsWithMembershipDefs {
 // The account (actor) to check for membership.        @SerialName("actor")
         val actor: ATIdentifier,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null,// Optional filter by list purpose. If not specified, all supported types are returned.        @SerialName("purposes")
-        val purposes: List<String>? = null    )
+        override val cursor: String? = null,// Optional filter by list purpose. If not specified, all supported types are returned.        @SerialName("purposes")
+        val purposes: List<String>? = null    ) : XrpcCursorParameters<AppBskyGraphGetListsWithMembershipParameters> {
+        override fun withCursor(cursor: String?): AppBskyGraphGetListsWithMembershipParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyGraphGetListsWithMembershipOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("listsWithMembership")
-        val listsWithMembership: List<AppBskyGraphGetListsWithMembershipListWithMembership>    )
+        override val cursor: String? = null,        @SerialName("listsWithMembership")
+        val listsWithMembership: List<AppBskyGraphGetListsWithMembershipListWithMembership>    ) : XrpcCursorPage
 
 /**
  * Enumerates the lists created by the session user, and includes membership information about `actor` in those lists. Only supports curation and moderation lists (no reference lists, used in starter packs). Requires auth.

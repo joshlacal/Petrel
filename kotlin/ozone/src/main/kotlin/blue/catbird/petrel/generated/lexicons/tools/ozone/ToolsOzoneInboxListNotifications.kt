@@ -23,18 +23,18 @@ object ToolsOzoneInboxListNotificationsDefs {
         val reasons: List<String>? = null,        @SerialName("unreadOnly")
         val unreadOnly: Boolean? = null,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null,// Account to preview. Only Ozone staff can read another account; this does not change its read state.        @SerialName("did")
-        val did: DID? = null    )
+        override val cursor: String? = null,// Account to preview. Only Ozone staff can read another account; this does not change its read state.        @SerialName("did")
+        val did: DID? = null    ) : XrpcCursorParameters<ToolsOzoneInboxListNotificationsParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneInboxListNotificationsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneInboxListNotificationsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("notifications")
-        val notifications: List<ToolsOzoneInboxDefsNotification>    )
+        override val cursor: String? = null,        @SerialName("notifications")
+        val notifications: List<ToolsOzoneInboxDefsNotification>    ) : XrpcCursorPage
 
 /**
- * 
- *
  * Endpoint: tools.ozone.inbox.listNotifications
  */
 suspend fun ToolsOzoneInboxNamespace.listNotifications(

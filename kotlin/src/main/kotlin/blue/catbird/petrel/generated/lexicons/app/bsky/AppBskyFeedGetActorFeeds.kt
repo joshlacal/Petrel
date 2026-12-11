@@ -21,13 +21,15 @@ object AppBskyFeedGetActorFeedsDefs {
         @SerialName("actor")
         val actor: ATIdentifier,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyFeedGetActorFeedsParameters> {
+        override fun withCursor(cursor: String?): AppBskyFeedGetActorFeedsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyFeedGetActorFeedsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("feeds")
-        val feeds: List<AppBskyFeedDefsGeneratorView>    )
+        override val cursor: String? = null,        @SerialName("feeds")
+        val feeds: List<AppBskyFeedDefsGeneratorView>    ) : XrpcCursorPage
 
 /**
  * Get a list of feeds (feed generator records) created by the actor (in the actor's repo).

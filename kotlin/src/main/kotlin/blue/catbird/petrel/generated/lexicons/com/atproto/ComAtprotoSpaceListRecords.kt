@@ -35,14 +35,16 @@ object ComAtprotoSpaceListRecordsDefs {
         val repo: DID,// If omitted, lists records across all collections.        @SerialName("collection")
         val collection: NSID? = null,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("excludeValues")
-        val excludeValues: Boolean? = null    )
+        override val cursor: String? = null,        @SerialName("excludeValues")
+        val excludeValues: Boolean? = null    ) : XrpcCursorParameters<ComAtprotoSpaceListRecordsParameters> {
+        override fun withCursor(cursor: String?): ComAtprotoSpaceListRecordsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ComAtprotoSpaceListRecordsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("records")
-        val records: List<ComAtprotoSpaceListRecordsRecord>    )
+        override val cursor: String? = null,        @SerialName("records")
+        val records: List<ComAtprotoSpaceListRecordsRecord>    ) : XrpcCursorPage
 
 sealed class ComAtprotoSpaceListRecordsError(val name: String, val description: String?) {
         object SpaceNotFound: ComAtprotoSpaceListRecordsError("SpaceNotFound", null)

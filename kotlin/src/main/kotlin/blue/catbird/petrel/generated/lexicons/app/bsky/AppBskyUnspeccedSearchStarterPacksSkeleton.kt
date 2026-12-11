@@ -22,14 +22,16 @@ object AppBskyUnspeccedSearchStarterPacksSkeletonDefs {
         val q: String,// DID of the account making the request (not included for public/unauthenticated queries).        @SerialName("viewer")
         val viewer: DID? = null,        @SerialName("limit")
         val limit: Int? = null,// Optional pagination mechanism; may not necessarily allow scrolling through entire result set.        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyUnspeccedSearchStarterPacksSkeletonParameters> {
+        override fun withCursor(cursor: String?): AppBskyUnspeccedSearchStarterPacksSkeletonParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyUnspeccedSearchStarterPacksSkeletonOutput(
         @SerialName("cursor")
-        val cursor: String? = null,// Count of search hits. Optional, may be rounded/truncated, and may not be possible to paginate through all hits.        @SerialName("hitsTotal")
+        override val cursor: String? = null,// Count of search hits. Optional, may be rounded/truncated, and may not be possible to paginate through all hits.        @SerialName("hitsTotal")
         val hitsTotal: Long? = null,        @SerialName("starterPacks")
-        val starterPacks: List<AppBskyUnspeccedDefsSkeletonSearchStarterPack>    )
+        val starterPacks: List<AppBskyUnspeccedDefsSkeletonSearchStarterPack>    ) : XrpcCursorPage
 
 sealed class AppBskyUnspeccedSearchStarterPacksSkeletonError(val name: String, val description: String?) {
         object BadQueryString: AppBskyUnspeccedSearchStarterPacksSkeletonError("BadQueryString", null)

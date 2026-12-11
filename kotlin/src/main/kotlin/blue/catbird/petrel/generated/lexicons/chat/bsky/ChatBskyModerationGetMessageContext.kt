@@ -93,8 +93,6 @@ object ChatBskyModerationGetMessageContextOutputMessagesUnionSerializer : kotlin
         val messages: List<ChatBskyModerationGetMessageContextOutputMessagesUnion>    )
 
 /**
- * 
- *
  * Endpoint: chat.bsky.moderation.getMessageContext
  */
 suspend fun ATProtoClient.Chat.Bsky.Moderation.getMessageContext(

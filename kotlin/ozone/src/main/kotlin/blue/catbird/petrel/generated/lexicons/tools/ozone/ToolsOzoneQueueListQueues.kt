@@ -24,13 +24,15 @@ object ToolsOzoneQueueListQueuesDefs {
         val collection: String? = null,// Filter queues that handle any of these report reason types.        @SerialName("reportTypes")
         val reportTypes: List<String>? = null,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ToolsOzoneQueueListQueuesParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneQueueListQueuesParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneQueueListQueuesOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("queues")
-        val queues: List<ToolsOzoneQueueDefsQueueView>    )
+        override val cursor: String? = null,        @SerialName("queues")
+        val queues: List<ToolsOzoneQueueDefsQueueView>    ) : XrpcCursorPage
 
 /**
  * List all configured moderation queues with statistics.

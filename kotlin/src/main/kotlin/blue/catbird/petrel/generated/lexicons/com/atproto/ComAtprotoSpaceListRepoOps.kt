@@ -40,15 +40,17 @@ object ComAtprotoSpaceListRepoOpsDefs {
         val repo: DID,        @SerialName("since")
         val since: String? = null,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("excludeValues")
-        val excludeValues: Boolean? = null    )
+        override val cursor: String? = null,        @SerialName("excludeValues")
+        val excludeValues: Boolean? = null    ) : XrpcCursorParameters<ComAtprotoSpaceListRepoOpsParameters> {
+        override fun withCursor(cursor: String?): ComAtprotoSpaceListRepoOpsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ComAtprotoSpaceListRepoOpsOutput(
         @SerialName("ops")
         val ops: List<ComAtprotoSpaceListRepoOpsOpEntry>,// The repo's current commit. A syncer compares it against its own set hash once it has applied the last page, which has no cursor.        @SerialName("commit")
         val commit: ComAtprotoSpaceDefsCommit,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorPage
 
 sealed class ComAtprotoSpaceListRepoOpsError(val name: String, val description: String?) {
         object InvalidSpaceMac: ComAtprotoSpaceListRepoOpsError("InvalidSpaceMac", "The MAC requested in the Accept-Signature header is missing or invalid.")

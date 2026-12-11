@@ -21,17 +21,19 @@ object AppBskyUnspeccedGetSuggestionsSkeletonDefs {
 // DID of the account making the request (not included for public/unauthenticated queries). Used to boost followed accounts in ranking.        @SerialName("viewer")
         val viewer: DID? = null,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null,// DID of the account to get suggestions relative to. If not provided, suggestions will be based on the viewer.        @SerialName("relativeToDid")
-        val relativeToDid: DID? = null    )
+        override val cursor: String? = null,// DID of the account to get suggestions relative to. If not provided, suggestions will be based on the viewer.        @SerialName("relativeToDid")
+        val relativeToDid: DID? = null    ) : XrpcCursorParameters<AppBskyUnspeccedGetSuggestionsSkeletonParameters> {
+        override fun withCursor(cursor: String?): AppBskyUnspeccedGetSuggestionsSkeletonParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyUnspeccedGetSuggestionsSkeletonOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("actors")
+        override val cursor: String? = null,        @SerialName("actors")
         val actors: List<AppBskyUnspeccedDefsSkeletonSearchActor>,// DID of the account these suggestions are relative to. If this is returned undefined, suggestions are based on the viewer.        @SerialName("relativeToDid")
         val relativeToDid: DID? = null,// DEPRECATED: use recIdStr instead.        @SerialName("recId")
         val recId: Long? = null,// Snowflake for this recommendation, use when submitting recommendation events.        @SerialName("recIdStr")
-        val recIdStr: String? = null    )
+        val recIdStr: String? = null    ) : XrpcCursorPage
 
 /**
  * Get a skeleton of suggested actors. Intended to be called and then hydrated through app.bsky.actor.getSuggestions

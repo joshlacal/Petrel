@@ -21,13 +21,15 @@ object ToolsOzoneReportListActivitiesDefs {
 // ID of the report whose activities to list        @SerialName("reportId")
         val reportId: Long,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ToolsOzoneReportListActivitiesParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneReportListActivitiesParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneReportListActivitiesOutput(
         @SerialName("activities")
         val activities: List<ToolsOzoneReportDefsReportActivityView>,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorPage
 
 /**
  * List all activities for a report, sorted most-recent-first.

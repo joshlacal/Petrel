@@ -21,13 +21,15 @@ object ChatBskyGroupListMutualGroupsDefs {
         @SerialName("subject")
         val subject: DID,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ChatBskyGroupListMutualGroupsParameters> {
+        override fun withCursor(cursor: String?): ChatBskyGroupListMutualGroupsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ChatBskyGroupListMutualGroupsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("convos")
-        val convos: List<ChatBskyConvoDefsConvoView>    )
+        override val cursor: String? = null,        @SerialName("convos")
+        val convos: List<ChatBskyConvoDefsConvoView>    ) : XrpcCursorPage
 
 /**
  * Returns a page of group conversations that both the requester and the specified actor are members of.

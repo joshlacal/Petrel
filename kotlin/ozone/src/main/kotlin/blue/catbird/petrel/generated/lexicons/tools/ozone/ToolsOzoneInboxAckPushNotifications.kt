@@ -37,8 +37,6 @@ object ToolsOzoneInboxAckPushNotificationsDefs {
         val acknowledged: List<Long>    )
 
 /**
- * 
- *
  * Endpoint: tools.ozone.inbox.ackPushNotifications
  */
 suspend fun ToolsOzoneInboxNamespace.ackPushNotifications(

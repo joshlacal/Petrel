@@ -70,6 +70,8 @@ suspend fun displayName(handle: String): String? {
 
 Wrap a generated call in `withResponseMetadata { ... }` from `blue.catbird.petrel.network` to read its response headers alongside the result. The metadata includes the quota, remaining requests, reset timestamp and numeric `Retry-After` when the service supplies them. A 429 reaches the caller immediately. Bodyless GET and HEAD requests retry transient 5xx responses up to twice, with a fresh SDK-managed DPoP proof on each attempt. Cancelling the coroutine cancels the wait.
 
+Use `xrpcPages(AppBskyFeedGetTimelineParameters(limit = 50), maxPages = 4, fetch = client.app.bsky.feed::getTimeline)` from `blue.catbird.petrel.network` to consume a cold Kotlin Flow of typed pages. Each collector starts from the supplied cursor. Collection stops at the requested limit, at an empty cursor, or when the service repeats a cursor.
+
 ## Direct OAuth
 
 In a desktop application, bind an HTTP listener to the loopback address and open the authorization URL in the user's browser. Pass the exact callback URL received by the listener to the same configured client. Petrel pushes the authorization request, verifies the callback, and signs generated XRPC requests with the account's DPoP key.

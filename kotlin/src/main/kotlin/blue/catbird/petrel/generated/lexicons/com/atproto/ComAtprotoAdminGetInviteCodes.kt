@@ -21,13 +21,15 @@ object ComAtprotoAdminGetInviteCodesDefs {
         @SerialName("sort")
         val sort: String? = null,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ComAtprotoAdminGetInviteCodesParameters> {
+        override fun withCursor(cursor: String?): ComAtprotoAdminGetInviteCodesParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ComAtprotoAdminGetInviteCodesOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("codes")
-        val codes: List<ComAtprotoServerDefsInviteCode>    )
+        override val cursor: String? = null,        @SerialName("codes")
+        val codes: List<ComAtprotoServerDefsInviteCode>    ) : XrpcCursorPage
 
 /**
  * Get an admin view of invite codes.

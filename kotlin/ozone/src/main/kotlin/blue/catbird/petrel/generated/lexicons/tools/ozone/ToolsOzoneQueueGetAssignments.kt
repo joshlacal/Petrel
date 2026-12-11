@@ -23,13 +23,15 @@ object ToolsOzoneQueueGetAssignmentsDefs {
         val queueIds: List<Long>? = null,// If specified, returns assignments for these moderators only.        @SerialName("dids")
         val dids: List<DID>? = null,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ToolsOzoneQueueGetAssignmentsParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneQueueGetAssignmentsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneQueueGetAssignmentsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("assignments")
-        val assignments: List<ToolsOzoneQueueDefsAssignmentView>    )
+        override val cursor: String? = null,        @SerialName("assignments")
+        val assignments: List<ToolsOzoneQueueDefsAssignmentView>    ) : XrpcCursorPage
 
 /**
  * Get moderator assignments, optionally filtered by active status, queue, or moderator.

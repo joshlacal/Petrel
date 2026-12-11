@@ -41,8 +41,6 @@ object ChatBskyModerationGetActorMetadataDefs {
         val all: ChatBskyModerationGetActorMetadataMetadata    )
 
 /**
- * 
- *
  * Endpoint: chat.bsky.moderation.getActorMetadata
  */
 suspend fun ATProtoClient.Chat.Bsky.Moderation.getActorMetadata(

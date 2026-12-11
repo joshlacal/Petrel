@@ -21,13 +21,15 @@ object ComAtprotoMemberspaceListMembersDefs {
         @SerialName("space")
         val space: SpaceRef,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ComAtprotoMemberspaceListMembersParameters> {
+        override fun withCursor(cursor: String?): ComAtprotoMemberspaceListMembersParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ComAtprotoMemberspaceListMembersOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("members")
-        val members: List<ComAtprotoMemberspaceDefsMember>    )
+        override val cursor: String? = null,        @SerialName("members")
+        val members: List<ComAtprotoMemberspaceDefsMember>    ) : XrpcCursorPage
 
 sealed class ComAtprotoMemberspaceListMembersError(val name: String, val description: String?) {
         object SpaceNotFound: ComAtprotoMemberspaceListMembersError("SpaceNotFound", null)

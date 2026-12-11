@@ -273,13 +273,15 @@ object ToolsOzoneInboxListReportsParametersSortDirectionSerializer : kotlinx.ser
         val sortField: ToolsOzoneInboxListReportsParametersSortField? = null,        @SerialName("sortDirection")
         val sortDirection: ToolsOzoneInboxListReportsParametersSortDirection? = null,        @SerialName("limit")
         val limit: Int? = null,// An opaque cursor for pagination.        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ToolsOzoneInboxListReportsParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneInboxListReportsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneInboxListReportsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("reports")
-        val reports: List<ToolsOzoneInboxListReportsReportView>    )
+        override val cursor: String? = null,        @SerialName("reports")
+        val reports: List<ToolsOzoneInboxListReportsReportView>    ) : XrpcCursorPage
 
 /**
  * List moderation reports submitted by the authenticated account to this moderation service.

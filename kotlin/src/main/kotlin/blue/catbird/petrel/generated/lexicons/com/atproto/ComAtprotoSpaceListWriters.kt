@@ -83,13 +83,15 @@ object ComAtprotoSpaceListWritersOutputReposUnionSerializer : kotlinx.serializat
         @SerialName("space")
         val space: SpaceRef,        @SerialName("limit")
         val limit: Int? = null,// Return repos updated after this space revision. Removed repos may be garbage collected after 72 hrs, so a syncer whose last seen space revision is older should list the whole writer set instead.        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ComAtprotoSpaceListWritersParameters> {
+        override fun withCursor(cursor: String?): ComAtprotoSpaceListWritersParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ComAtprotoSpaceListWritersOutput(
 // The latest update to each repo, ordered by spaceRev, ascending. prevSpaceRev is not set.        @SerialName("repos")
         val repos: List<ComAtprotoSpaceListWritersOutputReposUnion>,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorPage
 
 sealed class ComAtprotoSpaceListWritersError(val name: String, val description: String?) {
         object SpaceNotFound: ComAtprotoSpaceListWritersError("SpaceNotFound", null)

@@ -31,8 +31,6 @@ object ToolsOzoneServerGetCapabilitiesDefs {
         val notifications: ToolsOzoneServerGetCapabilitiesNotificationConfig? = null    )
 
 /**
- * 
- *
  * Endpoint: tools.ozone.server.getCapabilities
  */
 suspend fun ToolsOzoneServerNamespace.getCapabilities(

@@ -20,16 +20,18 @@ object ToolsOzoneSettingListOptionsDefs {
     data class ToolsOzoneSettingListOptionsParameters(
         @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("scope")
+        override val cursor: String? = null,        @SerialName("scope")
         val scope: String? = null,// Filter keys by prefix        @SerialName("prefix")
         val prefix: String? = null,// Filter for only the specified keys. Ignored if prefix is provided        @SerialName("keys")
-        val keys: List<NSID>? = null    )
+        val keys: List<NSID>? = null    ) : XrpcCursorParameters<ToolsOzoneSettingListOptionsParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneSettingListOptionsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneSettingListOptionsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("options")
-        val options: List<ToolsOzoneSettingDefsOption>    )
+        override val cursor: String? = null,        @SerialName("options")
+        val options: List<ToolsOzoneSettingDefsOption>    ) : XrpcCursorPage
 
 /**
  * List settings with optional filtering

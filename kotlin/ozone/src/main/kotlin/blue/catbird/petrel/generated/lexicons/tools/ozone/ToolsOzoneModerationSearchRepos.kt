@@ -22,13 +22,15 @@ object ToolsOzoneModerationSearchReposDefs {
         val term: String? = null,        @SerialName("q")
         val q: String? = null,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ToolsOzoneModerationSearchReposParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneModerationSearchReposParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneModerationSearchReposOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("repos")
-        val repos: List<ToolsOzoneModerationDefsRepoView>    )
+        override val cursor: String? = null,        @SerialName("repos")
+        val repos: List<ToolsOzoneModerationDefsRepoView>    ) : XrpcCursorPage
 
 /**
  * Find repositories based on a search term.

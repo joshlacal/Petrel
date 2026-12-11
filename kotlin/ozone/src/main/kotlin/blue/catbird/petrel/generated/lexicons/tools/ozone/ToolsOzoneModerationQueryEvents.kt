@@ -87,13 +87,15 @@ object ToolsOzoneModerationQueryEventsParametersSortDirectionSerializer : kotlin
         val batchId: String? = null,// If specified, only events where the age assurance state matches the given value are returned        @SerialName("ageAssuranceState")
         val ageAssuranceState: String? = null,// If specified, only events where strikeCount value is set are returned.        @SerialName("withStrike")
         val withStrike: Boolean? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ToolsOzoneModerationQueryEventsParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneModerationQueryEventsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneModerationQueryEventsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("events")
-        val events: List<ToolsOzoneModerationDefsModEventView>    )
+        override val cursor: String? = null,        @SerialName("events")
+        val events: List<ToolsOzoneModerationDefsModEventView>    ) : XrpcCursorPage
 
 /**
  * List moderation events related to a subject.

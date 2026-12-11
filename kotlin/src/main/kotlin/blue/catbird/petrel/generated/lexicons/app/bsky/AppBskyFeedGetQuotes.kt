@@ -22,16 +22,18 @@ object AppBskyFeedGetQuotesDefs {
         val uri: ATProtocolURI,// If supplied, filters to quotes of specific version (by CID) of the post record.        @SerialName("cid")
         val cid: CID? = null,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null,// Ordering of results. 'latest' (default when unset) is newest first; 'top' orders quotes by their like count.        @SerialName("sort")
-        val sort: String? = null    )
+        override val cursor: String? = null,// Ordering of results. 'latest' (default when unset) is newest first; 'top' orders quotes by their like count.        @SerialName("sort")
+        val sort: String? = null    ) : XrpcCursorParameters<AppBskyFeedGetQuotesParameters> {
+        override fun withCursor(cursor: String?): AppBskyFeedGetQuotesParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyFeedGetQuotesOutput(
         @SerialName("uri")
         val uri: ATProtocolURI,        @SerialName("cid")
         val cid: CID? = null,        @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("posts")
-        val posts: List<AppBskyFeedDefsPostView>    )
+        override val cursor: String? = null,        @SerialName("posts")
+        val posts: List<AppBskyFeedDefsPostView>    ) : XrpcCursorPage
 
 /**
  * Get a list of quotes for a given post.

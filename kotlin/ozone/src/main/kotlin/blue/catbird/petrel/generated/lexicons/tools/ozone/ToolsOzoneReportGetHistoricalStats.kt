@@ -25,13 +25,15 @@ object ToolsOzoneReportGetHistoricalStatsDefs {
         val startDate: ATProtocolDate? = null,// Latest date to include (inclusive).        @SerialName("endDate")
         val endDate: ATProtocolDate? = null,// Maximum number of entries to return.        @SerialName("limit")
         val limit: Int? = null,// Pagination cursor.        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ToolsOzoneReportGetHistoricalStatsParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneReportGetHistoricalStatsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneReportGetHistoricalStatsOutput(
         @SerialName("stats")
         val stats: List<ToolsOzoneReportDefsHistoricalStats>,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorPage
 
 /**
  * Get historical daily report statistics. Returns a paginated list of daily stat snapshots, newest first. Filter by queue, moderator, or report type.

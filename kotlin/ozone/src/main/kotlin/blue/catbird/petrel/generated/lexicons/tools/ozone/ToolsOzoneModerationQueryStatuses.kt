@@ -144,18 +144,20 @@ object ToolsOzoneModerationQueryStatusesParametersSortDirectionSerializer : kotl
         val limit: Int? = null,        @SerialName("tags")
         val tags: List<String>? = null,        @SerialName("excludeTags")
         val excludeTags: List<String>? = null,        @SerialName("cursor")
-        val cursor: String? = null,// If specified, subjects belonging to the given collections will be returned. When subjectType is set to 'account', this will be ignored.        @SerialName("collections")
+        override val cursor: String? = null,// If specified, subjects belonging to the given collections will be returned. When subjectType is set to 'account', this will be ignored.        @SerialName("collections")
         val collections: List<NSID>? = null,// If specified, subjects of the given type (account, record, or conversation) will be returned. When this is set to 'account' the 'collections' parameter will be ignored. When includeAllUserRecords or subject is set, this will be ignored.        @SerialName("subjectType")
         val subjectType: String? = null,// If specified, only subjects that have priority score value above the given value will be returned.        @SerialName("minPriorityScore")
         val minPriorityScore: Int? = null,// If specified, only subjects that belong to an account that has at least this many active strikes will be returned.        @SerialName("minStrikeCount")
         val minStrikeCount: Long? = null,// If specified, only subjects with the given age assurance state will be returned.        @SerialName("ageAssuranceState")
-        val ageAssuranceState: String? = null    )
+        val ageAssuranceState: String? = null    ) : XrpcCursorParameters<ToolsOzoneModerationQueryStatusesParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneModerationQueryStatusesParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneModerationQueryStatusesOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("subjectStatuses")
-        val subjectStatuses: List<ToolsOzoneModerationDefsSubjectStatusView>    )
+        override val cursor: String? = null,        @SerialName("subjectStatuses")
+        val subjectStatuses: List<ToolsOzoneModerationDefsSubjectStatusView>    ) : XrpcCursorPage
 
 /**
  * View moderation statuses of subjects (record or repo).

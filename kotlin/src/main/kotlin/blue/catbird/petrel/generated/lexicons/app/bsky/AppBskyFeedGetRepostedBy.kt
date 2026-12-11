@@ -22,15 +22,17 @@ object AppBskyFeedGetRepostedByDefs {
         val uri: ATProtocolURI,// If supplied, filters to reposts of specific version (by CID) of the post record.        @SerialName("cid")
         val cid: CID? = null,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyFeedGetRepostedByParameters> {
+        override fun withCursor(cursor: String?): AppBskyFeedGetRepostedByParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyFeedGetRepostedByOutput(
         @SerialName("uri")
         val uri: ATProtocolURI,        @SerialName("cid")
         val cid: CID? = null,        @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("repostedBy")
-        val repostedBy: List<AppBskyActorDefsProfileView>    )
+        override val cursor: String? = null,        @SerialName("repostedBy")
+        val repostedBy: List<AppBskyActorDefsProfileView>    ) : XrpcCursorPage
 
 /**
  * Get a list of reposts for a given post.

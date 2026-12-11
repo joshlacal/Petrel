@@ -20,13 +20,15 @@ object AppBskyGraphGetMutesDefs {
     data class AppBskyGraphGetMutesParameters(
         @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyGraphGetMutesParameters> {
+        override fun withCursor(cursor: String?): AppBskyGraphGetMutesParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyGraphGetMutesOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("mutes")
-        val mutes: List<AppBskyActorDefsProfileView>    )
+        override val cursor: String? = null,        @SerialName("mutes")
+        val mutes: List<AppBskyActorDefsProfileView>    ) : XrpcCursorPage
 
 /**
  * Enumerates accounts that the requesting account (actor) currently has fully muted. Mutes scoped to specific kinds of content (only reposts, only quote posts) are not included. Responses may contain more items than the requested limit. Requires auth.

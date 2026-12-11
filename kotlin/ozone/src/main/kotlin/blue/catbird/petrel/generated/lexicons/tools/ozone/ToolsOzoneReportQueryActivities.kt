@@ -70,13 +70,15 @@ object ToolsOzoneReportQueryActivitiesParametersSortDirectionSerializer : kotlin
         val createdBefore: ATProtocolDate? = null,        @SerialName("sortDirection")
         val sortDirection: ToolsOzoneReportQueryActivitiesParametersSortDirection? = null,        @SerialName("limit")
         val limit: Int? = null,// Cursor of the form `<createdAtMs>::<activityId>`.        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ToolsOzoneReportQueryActivitiesParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneReportQueryActivitiesParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneReportQueryActivitiesOutput(
         @SerialName("activities")
         val activities: List<ToolsOzoneReportDefsReportActivityView>,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorPage
 
 /**
  * Query report activities across all reports, ordered by createdAt. Used by downstream pollers; for per-report activity history use listActivities.

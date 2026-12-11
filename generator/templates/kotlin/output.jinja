@@ -12,9 +12,9 @@
         {% if prop.description %}// {{ prop.description | escapeLineComment }}{% endif %}
         {% endif %}
         @SerialName("{{ prop.name | escapeStringLiteral }}")
-        val {{ prop.name | sanitizeKeyword }}: {{ prop.type }}{% if prop.optional %} = null{% endif %}{% if not loop.last %},{% endif %}
+        {{ 'override ' if paginated and prop.name == 'cursor' else '' }}val {{ prop.name | sanitizeKeyword }}: {{ prop.type }}{% if prop.optional %} = null{% endif %}{% if not loop.last %},{% endif %}
         {% endfor %}
-    )
+    ){{ ' : XrpcCursorPage' if paginated else '' }}
     {% else %}
     class {{ class_name }}Output
     {% endif %}

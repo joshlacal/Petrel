@@ -166,13 +166,15 @@ object ToolsOzoneInboxListActionedSubjectsParametersSortDirectionSerializer : ko
         val sortField: ToolsOzoneInboxListActionedSubjectsParametersSortField? = null,        @SerialName("sortDirection")
         val sortDirection: ToolsOzoneInboxListActionedSubjectsParametersSortDirection? = null,        @SerialName("limit")
         val limit: Int? = null,// An opaque cursor for pagination.        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ToolsOzoneInboxListActionedSubjectsParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneInboxListActionedSubjectsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneInboxListActionedSubjectsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("subjects")
-        val subjects: List<ToolsOzoneInboxDefsSubjectView>    )
+        override val cursor: String? = null,        @SerialName("subjects")
+        val subjects: List<ToolsOzoneInboxDefsSubjectView>    ) : XrpcCursorPage
 
 /**
  * List subjects belonging to the authenticated account that have moderation actions from this moderation service.

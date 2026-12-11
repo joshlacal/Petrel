@@ -23,13 +23,15 @@ object ToolsOzoneReportGetAssignmentsDefs {
         val reportIds: List<Long>? = null,// If specified, returns assignments for these moderators only.        @SerialName("dids")
         val dids: List<DID>? = null,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ToolsOzoneReportGetAssignmentsParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneReportGetAssignmentsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneReportGetAssignmentsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("assignments")
-        val assignments: List<ToolsOzoneReportDefsAssignmentView>    )
+        override val cursor: String? = null,        @SerialName("assignments")
+        val assignments: List<ToolsOzoneReportDefsAssignmentView>    ) : XrpcCursorPage
 
 /**
  * Get assignments for reports.

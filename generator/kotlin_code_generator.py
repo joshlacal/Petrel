@@ -399,6 +399,21 @@ class KotlinCodeGenerator(BaseCodeGenerator):
             description=self.description
         )
 
+    def is_cursor_paginated(self) -> bool:
+        """Match queries with an optional, opaque string cursor on both sides."""
+        output = self.main_def.get('output', {})
+        schema = output.get('schema', {})
+        if (self.main_def.get('type') != 'query'
+                or output.get('encoding', 'application/json') != 'application/json'
+                or schema.get('type') != 'object'):
+            return False
+        for obj in (self.main_def.get('parameters', {}), schema):
+            cursor = obj.get('properties', {}).get('cursor', {})
+            if (cursor.get('type') != 'string' or 'cursor' in obj.get('required', [])
+                    or any(key in cursor for key in ('format', 'enum', 'knownValues'))):
+                return False
+        return 'cursor' not in schema.get('nullable', [])
+
     def generate_parameters(self, parameters: Optional[Dict[str, Any]]) -> str:
         """Generate query parameters data class."""
         if not parameters:
@@ -412,6 +427,7 @@ class KotlinCodeGenerator(BaseCodeGenerator):
         )
 
         return self.template_manager.parameters_template.render(
+            paginated=self.is_cursor_paginated(),
             properties=properties,
             class_name=self.class_name
         )
@@ -503,6 +519,7 @@ class KotlinCodeGenerator(BaseCodeGenerator):
             properties = []
 
         return self.template_manager.output_template.render(
+            paginated=self.is_cursor_paginated(),
             is_type_alias=False,
             type_alias_target=None,
             properties=properties,

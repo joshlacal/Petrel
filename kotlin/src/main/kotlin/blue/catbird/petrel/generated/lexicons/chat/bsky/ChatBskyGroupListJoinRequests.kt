@@ -21,13 +21,15 @@ object ChatBskyGroupListJoinRequestsDefs {
         @SerialName("convoId")
         val convoId: String,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ChatBskyGroupListJoinRequestsParameters> {
+        override fun withCursor(cursor: String?): ChatBskyGroupListJoinRequestsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ChatBskyGroupListJoinRequestsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("requests")
-        val requests: List<ChatBskyGroupDefsJoinRequestView>    )
+        override val cursor: String? = null,        @SerialName("requests")
+        val requests: List<ChatBskyGroupDefsJoinRequestView>    ) : XrpcCursorPage
 
 sealed class ChatBskyGroupListJoinRequestsError(val name: String, val description: String?) {
         object InvalidConvo: ChatBskyGroupListJoinRequestsError("InvalidConvo", null)

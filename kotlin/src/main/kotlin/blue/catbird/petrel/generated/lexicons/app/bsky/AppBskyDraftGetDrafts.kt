@@ -20,13 +20,15 @@ object AppBskyDraftGetDraftsDefs {
     data class AppBskyDraftGetDraftsParameters(
         @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyDraftGetDraftsParameters> {
+        override fun withCursor(cursor: String?): AppBskyDraftGetDraftsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyDraftGetDraftsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("drafts")
-        val drafts: List<AppBskyDraftDefsDraftView>    )
+        override val cursor: String? = null,        @SerialName("drafts")
+        val drafts: List<AppBskyDraftDefsDraftView>    ) : XrpcCursorPage
 
 /**
  * Gets views of user drafts. Requires authentication.

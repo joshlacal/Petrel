@@ -23,13 +23,15 @@ object ToolsOzoneTeamListMembersDefs {
         val disabled: Boolean? = null,        @SerialName("roles")
         val roles: List<String>? = null,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ToolsOzoneTeamListMembersParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneTeamListMembersParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneTeamListMembersOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("members")
-        val members: List<ToolsOzoneTeamDefsMember>    )
+        override val cursor: String? = null,        @SerialName("members")
+        val members: List<ToolsOzoneTeamDefsMember>    ) : XrpcCursorPage
 
 /**
  * List all members with access to the ozone service.

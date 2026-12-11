@@ -40,8 +40,6 @@ object ToolsOzoneInboxGetUnreadCountDefs {
         val unreadCounts: ToolsOzoneInboxGetUnreadCountUnreadCounts    )
 
 /**
- * 
- *
  * Endpoint: tools.ozone.inbox.getUnreadCount
  */
 suspend fun ToolsOzoneInboxNamespace.getUnreadCount(

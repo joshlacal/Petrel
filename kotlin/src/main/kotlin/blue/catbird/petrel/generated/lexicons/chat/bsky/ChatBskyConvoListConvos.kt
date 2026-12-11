@@ -20,17 +20,19 @@ object ChatBskyConvoListConvosDefs {
     data class ChatBskyConvoListConvosParameters(
         @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("readState")
+        override val cursor: String? = null,        @SerialName("readState")
         val readState: String? = null,// Filter convos by their status. It is discouraged to call with "request" and preferred to call chat.bsky.convo.listConvoRequests, which also includes group join requests made by the user.        @SerialName("status")
         val status: String? = null,// Filter by conversation kind.        @SerialName("kind")
         val kind: String? = null,// Filter by conversation lock status. Values follow chat.bsky.convo.defs#convoLockStatus.        @SerialName("lockStatus")
-        val lockStatus: String? = null    )
+        val lockStatus: String? = null    ) : XrpcCursorParameters<ChatBskyConvoListConvosParameters> {
+        override fun withCursor(cursor: String?): ChatBskyConvoListConvosParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ChatBskyConvoListConvosOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("convos")
-        val convos: List<ChatBskyConvoDefsConvoView>    )
+        override val cursor: String? = null,        @SerialName("convos")
+        val convos: List<ChatBskyConvoDefsConvoView>    ) : XrpcCursorPage
 
 /**
  * Returns a page of conversations (direct or group) for the user.

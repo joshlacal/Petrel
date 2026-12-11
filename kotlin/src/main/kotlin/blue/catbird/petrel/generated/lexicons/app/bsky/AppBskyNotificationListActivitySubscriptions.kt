@@ -20,13 +20,15 @@ object AppBskyNotificationListActivitySubscriptionsDefs {
     data class AppBskyNotificationListActivitySubscriptionsParameters(
         @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyNotificationListActivitySubscriptionsParameters> {
+        override fun withCursor(cursor: String?): AppBskyNotificationListActivitySubscriptionsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyNotificationListActivitySubscriptionsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("subscriptions")
-        val subscriptions: List<AppBskyActorDefsProfileView>    )
+        override val cursor: String? = null,        @SerialName("subscriptions")
+        val subscriptions: List<AppBskyActorDefsProfileView>    ) : XrpcCursorPage
 
 /**
  * Enumerate all accounts to which the requesting account is subscribed to receive notifications for. Requires auth.

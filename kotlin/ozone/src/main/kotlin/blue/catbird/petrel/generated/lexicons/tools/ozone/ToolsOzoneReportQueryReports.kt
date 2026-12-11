@@ -125,13 +125,15 @@ object ToolsOzoneReportQueryReportsParametersSortDirectionSerializer : kotlinx.s
         val sortField: ToolsOzoneReportQueryReportsParametersSortField? = null,        @SerialName("sortDirection")
         val sortDirection: ToolsOzoneReportQueryReportsParametersSortDirection? = null,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ToolsOzoneReportQueryReportsParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneReportQueryReportsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneReportQueryReportsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("reports")
-        val reports: List<ToolsOzoneReportDefsReportView>    )
+        override val cursor: String? = null,        @SerialName("reports")
+        val reports: List<ToolsOzoneReportDefsReportView>    ) : XrpcCursorPage
 
 /**
  * View moderation reports. Reports are individual instances of content being reported, as opposed to subject statuses which aggregate reports at the subject level.

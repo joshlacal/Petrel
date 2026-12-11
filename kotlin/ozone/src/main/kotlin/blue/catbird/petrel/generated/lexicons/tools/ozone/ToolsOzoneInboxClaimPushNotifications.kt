@@ -120,8 +120,6 @@ object ToolsOzoneInboxClaimPushNotificationsItemTargetUnionSerializer : kotlinx.
         val notifications: List<ToolsOzoneInboxClaimPushNotificationsItem>    )
 
 /**
- * 
- *
  * Endpoint: tools.ozone.inbox.claimPushNotifications
  */
 suspend fun ToolsOzoneInboxNamespace.claimPushNotifications(

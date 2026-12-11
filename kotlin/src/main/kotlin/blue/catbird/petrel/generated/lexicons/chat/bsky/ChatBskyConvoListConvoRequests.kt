@@ -82,13 +82,15 @@ object ChatBskyConvoListConvoRequestsOutputRequestsUnionSerializer : kotlinx.ser
     data class ChatBskyConvoListConvoRequestsParameters(
         @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ChatBskyConvoListConvoRequestsParameters> {
+        override fun withCursor(cursor: String?): ChatBskyConvoListConvoRequestsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ChatBskyConvoListConvoRequestsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("requests")
-        val requests: List<ChatBskyConvoListConvoRequestsOutputRequestsUnion>    )
+        override val cursor: String? = null,        @SerialName("requests")
+        val requests: List<ChatBskyConvoListConvoRequestsOutputRequestsUnion>    ) : XrpcCursorPage
 
 /**
  * Returns a page of incoming conversation requests for the user. Direct convo requests are returned as convoView; group join requests made by the user are returned as joinRequestConvoView.

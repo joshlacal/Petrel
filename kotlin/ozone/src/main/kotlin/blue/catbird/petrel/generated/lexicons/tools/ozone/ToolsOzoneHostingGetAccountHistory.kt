@@ -177,14 +177,16 @@ object ToolsOzoneHostingGetAccountHistoryEventDetailsUnionSerializer : kotlinx.s
         @SerialName("did")
         val did: DID,        @SerialName("events")
         val events: List<String>? = null,        @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("limit")
-        val limit: Int? = null    )
+        override val cursor: String? = null,        @SerialName("limit")
+        val limit: Int? = null    ) : XrpcCursorParameters<ToolsOzoneHostingGetAccountHistoryParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneHostingGetAccountHistoryParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneHostingGetAccountHistoryOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("events")
-        val events: List<ToolsOzoneHostingGetAccountHistoryEvent>    )
+        override val cursor: String? = null,        @SerialName("events")
+        val events: List<ToolsOzoneHostingGetAccountHistoryEvent>    ) : XrpcCursorPage
 
 /**
  * Get account history, e.g. log of updated email addresses or other identity information.

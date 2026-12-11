@@ -37,13 +37,15 @@ object NetworkBskyJetstreamListSegmentsDefs {
     data class NetworkBskyJetstreamListSegmentsParameters(
 // Maximum number of segment file names to return.        @SerialName("limit")
         val limit: Int? = null,// Opaque pagination cursor from a previous response.        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<NetworkBskyJetstreamListSegmentsParameters> {
+        override fun withCursor(cursor: String?): NetworkBskyJetstreamListSegmentsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class NetworkBskyJetstreamListSegmentsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("segments")
-        val segments: List<NetworkBskyJetstreamListSegmentsSegment>    )
+        override val cursor: String? = null,        @SerialName("segments")
+        val segments: List<NetworkBskyJetstreamListSegmentsSegment>    ) : XrpcCursorPage
 
 /**
  * Enumerate sealed segment files available for download, in ascending index order.

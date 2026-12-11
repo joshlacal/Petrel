@@ -114,16 +114,18 @@ object ToolsOzoneSetQuerySetsParametersSortDirectionSerializer : kotlinx.seriali
     data class ToolsOzoneSetQuerySetsParameters(
         @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("namePrefix")
+        override val cursor: String? = null,        @SerialName("namePrefix")
         val namePrefix: String? = null,        @SerialName("sortBy")
         val sortBy: ToolsOzoneSetQuerySetsParametersSortBy? = null,// Defaults to ascending order of name field.        @SerialName("sortDirection")
-        val sortDirection: ToolsOzoneSetQuerySetsParametersSortDirection? = null    )
+        val sortDirection: ToolsOzoneSetQuerySetsParametersSortDirection? = null    ) : XrpcCursorParameters<ToolsOzoneSetQuerySetsParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneSetQuerySetsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneSetQuerySetsOutput(
         @SerialName("sets")
         val sets: List<ToolsOzoneSetDefsSetView>,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorPage
 
 /**
  * Query available sets

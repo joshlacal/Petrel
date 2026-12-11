@@ -76,8 +76,6 @@ object ToolsOzoneInboxGetPushPreferenceParametersCategorySerializer : kotlinx.se
         val enabled: Boolean    )
 
 /**
- * 
- *
  * Endpoint: tools.ozone.inbox.getPushPreference
  */
 suspend fun ToolsOzoneInboxNamespace.getPushPreference(

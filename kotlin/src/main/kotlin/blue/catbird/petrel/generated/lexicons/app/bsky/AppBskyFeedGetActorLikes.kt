@@ -21,13 +21,15 @@ object AppBskyFeedGetActorLikesDefs {
         @SerialName("actor")
         val actor: ATIdentifier,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyFeedGetActorLikesParameters> {
+        override fun withCursor(cursor: String?): AppBskyFeedGetActorLikesParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyFeedGetActorLikesOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("feed")
-        val feed: List<AppBskyFeedDefsFeedViewPost>    )
+        override val cursor: String? = null,        @SerialName("feed")
+        val feed: List<AppBskyFeedDefsFeedViewPost>    ) : XrpcCursorPage
 
 sealed class AppBskyFeedGetActorLikesError(val name: String, val description: String?) {
         object BlockedActor: AppBskyFeedGetActorLikesError("BlockedActor", null)

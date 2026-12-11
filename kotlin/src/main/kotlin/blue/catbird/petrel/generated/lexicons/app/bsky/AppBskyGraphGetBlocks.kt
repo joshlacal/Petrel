@@ -20,13 +20,15 @@ object AppBskyGraphGetBlocksDefs {
     data class AppBskyGraphGetBlocksParameters(
         @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyGraphGetBlocksParameters> {
+        override fun withCursor(cursor: String?): AppBskyGraphGetBlocksParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyGraphGetBlocksOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("blocks")
-        val blocks: List<AppBskyActorDefsProfileView>    )
+        override val cursor: String? = null,        @SerialName("blocks")
+        val blocks: List<AppBskyActorDefsProfileView>    ) : XrpcCursorPage
 
 /**
  * Enumerates which accounts the requesting account is currently blocking. Requires auth.

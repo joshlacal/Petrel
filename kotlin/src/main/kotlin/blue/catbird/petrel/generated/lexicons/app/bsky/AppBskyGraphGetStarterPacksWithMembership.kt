@@ -34,13 +34,15 @@ object AppBskyGraphGetStarterPacksWithMembershipDefs {
 // The account (actor) to check for membership.        @SerialName("actor")
         val actor: ATIdentifier,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyGraphGetStarterPacksWithMembershipParameters> {
+        override fun withCursor(cursor: String?): AppBskyGraphGetStarterPacksWithMembershipParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyGraphGetStarterPacksWithMembershipOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("starterPacksWithMembership")
-        val starterPacksWithMembership: List<AppBskyGraphGetStarterPacksWithMembershipStarterPackWithMembership>    )
+        override val cursor: String? = null,        @SerialName("starterPacksWithMembership")
+        val starterPacksWithMembership: List<AppBskyGraphGetStarterPacksWithMembershipStarterPackWithMembership>    ) : XrpcCursorPage
 
 /**
  * Enumerates the starter packs created by the session user, and includes membership information about `actor` in those starter packs. Requires auth.

@@ -28,8 +28,6 @@ object ToolsOzoneInboxUpdateSeenDefs {
         val seenAt: ATProtocolDate    )
 
 /**
- * 
- *
  * Endpoint: tools.ozone.inbox.updateSeen
  */
 suspend fun ToolsOzoneInboxNamespace.updateSeen(

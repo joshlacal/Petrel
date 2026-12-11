@@ -21,14 +21,16 @@ object AppBskyGraphGetKnownFollowersDefs {
         @SerialName("actor")
         val actor: ATIdentifier,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyGraphGetKnownFollowersParameters> {
+        override fun withCursor(cursor: String?): AppBskyGraphGetKnownFollowersParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyGraphGetKnownFollowersOutput(
         @SerialName("subject")
         val subject: AppBskyActorDefsProfileView,        @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("followers")
-        val followers: List<AppBskyActorDefsProfileView>    )
+        override val cursor: String? = null,        @SerialName("followers")
+        val followers: List<AppBskyActorDefsProfileView>    ) : XrpcCursorPage
 
 /**
  * Enumerates accounts which follow a specified account (actor) and are followed by the viewer.

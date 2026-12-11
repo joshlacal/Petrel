@@ -23,14 +23,16 @@ object AppBskyUnspeccedSearchActorsSkeletonDefs {
         val viewer: DID? = null,// If true, acts as fast/simple 'typeahead' query.        @SerialName("typeahead")
         val typeahead: Boolean? = null,        @SerialName("limit")
         val limit: Int? = null,// Optional pagination mechanism; may not necessarily allow scrolling through entire result set.        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyUnspeccedSearchActorsSkeletonParameters> {
+        override fun withCursor(cursor: String?): AppBskyUnspeccedSearchActorsSkeletonParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyUnspeccedSearchActorsSkeletonOutput(
         @SerialName("cursor")
-        val cursor: String? = null,// Count of search hits. Optional, may be rounded/truncated, and may not be possible to paginate through all hits.        @SerialName("hitsTotal")
+        override val cursor: String? = null,// Count of search hits. Optional, may be rounded/truncated, and may not be possible to paginate through all hits.        @SerialName("hitsTotal")
         val hitsTotal: Long? = null,        @SerialName("actors")
-        val actors: List<AppBskyUnspeccedDefsSkeletonSearchActor>    )
+        val actors: List<AppBskyUnspeccedDefsSkeletonSearchActor>    ) : XrpcCursorPage
 
 sealed class AppBskyUnspeccedSearchActorsSkeletonError(val name: String, val description: String?) {
         object BadQueryString: AppBskyUnspeccedSearchActorsSkeletonError("BadQueryString", null)

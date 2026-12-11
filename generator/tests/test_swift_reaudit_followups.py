@@ -16,6 +16,7 @@ import unittest
 GENERATOR_DIR = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(GENERATOR_DIR))
 
+from kotlin_code_generator import KotlinCodeGenerator
 from main import render_atproto_client
 from swift_code_generator import SwiftCodeGenerator
 
@@ -122,6 +123,11 @@ class PaginationConformanceTests(unittest.TestCase):
             generated,
         )
         self.assertIn("extension BlueCatbirdTestQuery.Output: XRPCCursorPaginatedOutput {}", generated)
+        kotlin = KotlinCodeGenerator(query_lexicon(
+            {"cursor": {"type": "string"}}, {"cursor": {"type": "string"}},
+        )).convert()
+        self.assertIn("XrpcCursorParameters<BlueCatbirdTestQueryParameters>", kotlin)
+        self.assertIn(" : XrpcCursorPage", kotlin)
 
     def test_no_conformance_without_both_cursors(self):
         cases = {
@@ -134,6 +140,7 @@ class PaginationConformanceTests(unittest.TestCase):
             with self.subTest(name):
                 generated = SwiftCodeGenerator(lexicon).convert()
                 self.assertNotIn("XRPCCursorPaginated", generated)
+                self.assertNotIn("XrpcCursor", KotlinCodeGenerator(lexicon).convert())
 
 
 class InlineObjectNameTests(unittest.TestCase):

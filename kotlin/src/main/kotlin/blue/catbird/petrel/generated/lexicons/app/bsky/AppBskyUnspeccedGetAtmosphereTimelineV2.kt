@@ -328,14 +328,16 @@ object AppBskyUnspeccedGetAtmosphereTimelineV2ActivitySubjectViewUnionSerializer
 @Serializable
     data class AppBskyUnspeccedGetAtmosphereTimelineV2Parameters(
         @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyUnspeccedGetAtmosphereTimelineV2Parameters> {
+        override fun withCursor(cursor: String?): AppBskyUnspeccedGetAtmosphereTimelineV2Parameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyUnspeccedGetAtmosphereTimelineV2Output(
         @SerialName("cursor")
-        val cursor: String? = null,// Activities and activity groups, sorted newest first by indexedAt. Groups and relatedActivity only contain activities from the same page of results. Activities by actors unavailable to the viewer are omitted before grouping. Clients should ignore entry types they do not recognize.        @SerialName("feed")
+        override val cursor: String? = null,// Activities and activity groups, sorted newest first by indexedAt. Groups and relatedActivity only contain activities from the same page of results. Activities by actors unavailable to the viewer are omitted before grouping. Clients should ignore entry types they do not recognize.        @SerialName("feed")
         val feed: List<AppBskyUnspeccedGetAtmosphereTimelineV2OutputFeedUnion>,// Reusable views referenced by feed entries. Views shared across entries appear once to avoid duplication. Always includes the profile of the actor of every activityItem and activityActorGroup, plus the profiles of at most the newest 3 distinct actors in each activitySubjectGroup and in each collection of an activityItem's relatedActivity. Ex: for a subject group of 12 recommendations, only the profiles of the 3 newest recommenders are included; clients can fetch the rest with app.bsky.actor.getProfiles.        @SerialName("relatedViews")
-        val relatedViews: List<AppBskyUnspeccedGetAtmosphereTimelineV2OutputRelatedViewsUnion>    )
+        val relatedViews: List<AppBskyUnspeccedGetAtmosphereTimelineV2OutputRelatedViewsUnion>    ) : XrpcCursorPage
 
 /**
  * Get the requesting account's Atmosphere activity timeline, pre-grouped for rendering. Requires auth.

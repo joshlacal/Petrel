@@ -21,14 +21,16 @@ object ToolsOzoneSetGetValuesDefs {
         @SerialName("name")
         val name: String,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ToolsOzoneSetGetValuesParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneSetGetValuesParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneSetGetValuesOutput(
         @SerialName("set")
         val `set`: ToolsOzoneSetDefsSetView,        @SerialName("values")
         val values: List<String>,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorPage
 
 sealed class ToolsOzoneSetGetValuesError(val name: String, val description: String?) {
         object SetNotFound: ToolsOzoneSetGetValuesError("SetNotFound", "set with the given name does not exist")

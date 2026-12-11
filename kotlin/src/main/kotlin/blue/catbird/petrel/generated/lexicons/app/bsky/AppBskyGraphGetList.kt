@@ -21,14 +21,16 @@ object AppBskyGraphGetListDefs {
 // Reference (AT-URI) of the list record to hydrate.        @SerialName("list")
         val list: ATProtocolURI,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyGraphGetListParameters> {
+        override fun withCursor(cursor: String?): AppBskyGraphGetListParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyGraphGetListOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("list")
+        override val cursor: String? = null,        @SerialName("list")
         val list: AppBskyGraphDefsListView,        @SerialName("items")
-        val items: List<AppBskyGraphDefsListItemView>    )
+        val items: List<AppBskyGraphDefsListItemView>    ) : XrpcCursorPage
 
 /**
  * Gets a 'view' (with additional context) of a specified list.

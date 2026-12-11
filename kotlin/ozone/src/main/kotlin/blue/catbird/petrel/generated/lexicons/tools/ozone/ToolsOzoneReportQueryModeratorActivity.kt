@@ -88,13 +88,15 @@ object ToolsOzoneReportQueryModeratorActivityActivityRowSourceSerializer : kotli
         val createdBefore: ATProtocolDate,        @SerialName("types")
         val types: List<String>? = null,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ToolsOzoneReportQueryModeratorActivityParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneReportQueryModeratorActivityParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneReportQueryModeratorActivityOutput(
         @SerialName("rows")
         val rows: List<ToolsOzoneReportQueryModeratorActivityActivityRow>,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorPage
 
 /**
  * Read authorized moderator events and report activity in one chronological history.

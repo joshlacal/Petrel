@@ -20,14 +20,16 @@ object ToolsOzoneSignatureSearchAccountsDefs {
     data class ToolsOzoneSignatureSearchAccountsParameters(
         @SerialName("values")
         val values: List<String>,        @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("limit")
-        val limit: Int? = null    )
+        override val cursor: String? = null,        @SerialName("limit")
+        val limit: Int? = null    ) : XrpcCursorParameters<ToolsOzoneSignatureSearchAccountsParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneSignatureSearchAccountsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneSignatureSearchAccountsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("accounts")
-        val accounts: List<ComAtprotoAdminDefsAccountView>    )
+        override val cursor: String? = null,        @SerialName("accounts")
+        val accounts: List<ComAtprotoAdminDefsAccountView>    ) : XrpcCursorPage
 
 /**
  * Search for accounts that match one or more threat signature values.

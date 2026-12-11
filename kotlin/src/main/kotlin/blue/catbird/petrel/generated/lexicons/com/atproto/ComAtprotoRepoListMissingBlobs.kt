@@ -30,13 +30,15 @@ object ComAtprotoRepoListMissingBlobsDefs {
     data class ComAtprotoRepoListMissingBlobsParameters(
         @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<ComAtprotoRepoListMissingBlobsParameters> {
+        override fun withCursor(cursor: String?): ComAtprotoRepoListMissingBlobsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ComAtprotoRepoListMissingBlobsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("blobs")
-        val blobs: List<ComAtprotoRepoListMissingBlobsRecordBlob>    )
+        override val cursor: String? = null,        @SerialName("blobs")
+        val blobs: List<ComAtprotoRepoListMissingBlobsRecordBlob>    ) : XrpcCursorPage
 
 /**
  * Returns a list of missing blobs for the requesting account. Intended to be used in the account migration flow.

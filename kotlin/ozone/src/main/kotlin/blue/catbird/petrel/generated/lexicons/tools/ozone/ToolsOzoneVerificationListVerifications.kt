@@ -65,20 +65,22 @@ object ToolsOzoneVerificationListVerificationsParametersSortDirectionSerializer 
 @Serializable
     data class ToolsOzoneVerificationListVerificationsParameters(
 // Pagination cursor        @SerialName("cursor")
-        val cursor: String? = null,// Maximum number of results to return        @SerialName("limit")
+        override val cursor: String? = null,// Maximum number of results to return        @SerialName("limit")
         val limit: Int? = null,// Filter to verifications created after this timestamp        @SerialName("createdAfter")
         val createdAfter: ATProtocolDate? = null,// Filter to verifications created before this timestamp        @SerialName("createdBefore")
         val createdBefore: ATProtocolDate? = null,// Filter to verifications from specific issuers        @SerialName("issuers")
         val issuers: List<DID>? = null,// Filter to specific verified DIDs        @SerialName("subjects")
         val subjects: List<DID>? = null,// Sort direction for creation date        @SerialName("sortDirection")
         val sortDirection: ToolsOzoneVerificationListVerificationsParametersSortDirection? = null,// Filter to verifications that are revoked or not. By default, includes both.        @SerialName("isRevoked")
-        val isRevoked: Boolean? = null    )
+        val isRevoked: Boolean? = null    ) : XrpcCursorParameters<ToolsOzoneVerificationListVerificationsParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneVerificationListVerificationsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneVerificationListVerificationsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("verifications")
-        val verifications: List<ToolsOzoneVerificationDefsVerificationView>    )
+        override val cursor: String? = null,        @SerialName("verifications")
+        val verifications: List<ToolsOzoneVerificationDefsVerificationView>    ) : XrpcCursorPage
 
 /**
  * List verifications

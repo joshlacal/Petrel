@@ -20,13 +20,15 @@ object AppBskyGraphGetListBlocksDefs {
     data class AppBskyGraphGetListBlocksParameters(
         @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyGraphGetListBlocksParameters> {
+        override fun withCursor(cursor: String?): AppBskyGraphGetListBlocksParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyGraphGetListBlocksOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("lists")
-        val lists: List<AppBskyGraphDefsListView>    )
+        override val cursor: String? = null,        @SerialName("lists")
+        val lists: List<AppBskyGraphDefsListView>    ) : XrpcCursorPage
 
 /**
  * Get mod lists that the requesting account (actor) is blocking. Requires auth.

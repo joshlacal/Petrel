@@ -22,13 +22,15 @@ object AppBskyActorSearchActorsDefs {
         val term: String? = null,// Search query string. Syntax, phrase, boolean, and faceting is unspecified, but Lucene query syntax is recommended.        @SerialName("q")
         val q: String? = null,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyActorSearchActorsParameters> {
+        override fun withCursor(cursor: String?): AppBskyActorSearchActorsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyActorSearchActorsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("actors")
-        val actors: List<AppBskyActorDefsProfileView>    )
+        override val cursor: String? = null,        @SerialName("actors")
+        val actors: List<AppBskyActorDefsProfileView>    ) : XrpcCursorPage
 
 /**
  * Find actors (profiles) matching search criteria. Does not require auth.

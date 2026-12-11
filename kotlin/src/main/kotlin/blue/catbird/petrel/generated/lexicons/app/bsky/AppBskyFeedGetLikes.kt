@@ -33,15 +33,17 @@ object AppBskyFeedGetLikesDefs {
         val uri: ATProtocolURI,// CID of the subject record (aka, specific version of record), to filter likes.        @SerialName("cid")
         val cid: CID? = null,        @SerialName("limit")
         val limit: Int? = null,        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyFeedGetLikesParameters> {
+        override fun withCursor(cursor: String?): AppBskyFeedGetLikesParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyFeedGetLikesOutput(
         @SerialName("uri")
         val uri: ATProtocolURI,        @SerialName("cid")
         val cid: CID? = null,        @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("likes")
-        val likes: List<AppBskyFeedGetLikesLike>    )
+        override val cursor: String? = null,        @SerialName("likes")
+        val likes: List<AppBskyFeedGetLikesLike>    ) : XrpcCursorPage
 
 /**
  * Get like records which reference a subject (by AT-URI and CID).

@@ -30,14 +30,16 @@ object AppBskyFeedSearchPostsDefs {
         val url: URI? = null,// Filter to posts with the given tag (hashtag), based on rich-text facet or tag field. Do not include the hash (#) prefix. Multiple tags can be specified, with 'AND' matching.        @SerialName("tag")
         val tag: List<String>? = null,        @SerialName("limit")
         val limit: Int? = null,// Optional pagination mechanism; may not necessarily allow scrolling through entire result set.        @SerialName("cursor")
-        val cursor: String? = null    )
+        override val cursor: String? = null    ) : XrpcCursorParameters<AppBskyFeedSearchPostsParameters> {
+        override fun withCursor(cursor: String?): AppBskyFeedSearchPostsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class AppBskyFeedSearchPostsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,// Count of search hits. Optional, may be rounded/truncated, and may not be possible to paginate through all hits.        @SerialName("hitsTotal")
+        override val cursor: String? = null,// Count of search hits. Optional, may be rounded/truncated, and may not be possible to paginate through all hits.        @SerialName("hitsTotal")
         val hitsTotal: Long? = null,        @SerialName("posts")
-        val posts: List<AppBskyFeedDefsPostView>    )
+        val posts: List<AppBskyFeedDefsPostView>    ) : XrpcCursorPage
 
 sealed class AppBskyFeedSearchPostsError(val name: String, val description: String?) {
         object BadQueryString: AppBskyFeedSearchPostsError("BadQueryString", null)

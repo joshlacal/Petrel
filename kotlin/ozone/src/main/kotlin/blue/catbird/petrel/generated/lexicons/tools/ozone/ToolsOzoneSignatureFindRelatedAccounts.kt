@@ -30,14 +30,16 @@ object ToolsOzoneSignatureFindRelatedAccountsDefs {
     data class ToolsOzoneSignatureFindRelatedAccountsParameters(
         @SerialName("did")
         val did: DID,        @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("limit")
-        val limit: Int? = null    )
+        override val cursor: String? = null,        @SerialName("limit")
+        val limit: Int? = null    ) : XrpcCursorParameters<ToolsOzoneSignatureFindRelatedAccountsParameters> {
+        override fun withCursor(cursor: String?): ToolsOzoneSignatureFindRelatedAccountsParameters = copy(cursor = cursor)
+    }
 
     @Serializable
     data class ToolsOzoneSignatureFindRelatedAccountsOutput(
         @SerialName("cursor")
-        val cursor: String? = null,        @SerialName("accounts")
-        val accounts: List<ToolsOzoneSignatureFindRelatedAccountsRelatedAccount>    )
+        override val cursor: String? = null,        @SerialName("accounts")
+        val accounts: List<ToolsOzoneSignatureFindRelatedAccountsRelatedAccount>    ) : XrpcCursorPage
 
 /**
  * Get accounts that share some matching threat signatures with the root account.
