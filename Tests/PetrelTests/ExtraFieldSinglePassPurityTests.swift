@@ -49,7 +49,7 @@ struct ExtraFieldSinglePassPurityTests {
     ) throws -> (value: T, isPure: Bool) {
         let box = _PetrelPureDecodeScope.Box()
         let decoded = try _PetrelPureDecodeScope.$current.withValue(box) {
-            try NewJSONDecoder().decode(_GenericOverloadBox<T>.self, fromData: data).value
+            try _petrelNewJSONDecoder().decode(_GenericOverloadBox<T>.self, fromData: data).value
         }
         return (decoded, box.isPure)
     }
@@ -112,7 +112,7 @@ struct ExtraFieldSinglePassPurityTests {
         #expect(try typed.encodedDAGCBOR() == fdUnknown.encodedDAGCBOR())
 
         // Also exercise the cold generic `JSONDecoderProtocol` path via `JSONPrimitiveDecoder`.
-        let prim = try NewJSONDecoder().decode(JSONPrimitive.self, fromData: json)
+        let prim = try _petrelNewJSONDecoder().decode(JSONPrimitive.self, fromData: json)
         let genBox = _PetrelPureDecodeScope.Box()
         let genPost = try _PetrelPureDecodeScope.$current.withValue(genBox) {
             var dec = JSONPrimitiveDecoder(value: prim)
@@ -321,7 +321,7 @@ struct ExtraFieldSinglePassPurityTests {
         #expect(bytesVal.data == Data("abc".utf8))
 
         // Generic JSONDecoderProtocol path also stays pure for single-key `$bytes`.
-        let purePrim = try NewJSONDecoder().decode(JSONPrimitive.self, fromData: pureBytesJSON)
+        let purePrim = try _petrelNewJSONDecoder().decode(JSONPrimitive.self, fromData: pureBytesJSON)
         let genPureBox = _PetrelPureDecodeScope.Box()
         let genPureBytes = try _PetrelPureDecodeScope.$current.withValue(genPureBox) {
             var dec = JSONPrimitiveDecoder(value: purePrim)

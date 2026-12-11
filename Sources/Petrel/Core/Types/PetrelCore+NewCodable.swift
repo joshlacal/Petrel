@@ -151,7 +151,7 @@ public enum _LexiconUnionNewCoding {
         let bytes = try NewJSONEncoder().encode(value)
         let primitive: JSONPrimitive
         do {
-            primitive = try NewJSONDecoder().decode(JSONPrimitive.self, from: bytes.bytes)
+            primitive = try _petrelNewJSONDecoder().decode(JSONPrimitive.self, from: bytes.bytes)
         } catch {
             throw _memberEncodingError(
                 typeTag: typeTag,
@@ -227,7 +227,7 @@ public enum _LexiconStrictRefNewCoding {
                 )
             }
         }
-        var primDecoder = JSONPrimitiveDecoder(value: primitive)
+        var primDecoder = JSONPrimitiveDecoder(value: primitive, options: _petrelNewJSONDecoderOptions())
         return try type.decode(from: &primDecoder)
     }
 }

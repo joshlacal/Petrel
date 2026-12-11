@@ -424,7 +424,7 @@ extension ATProtocolUnknown: PetrelJSONCodable {
     }
 
     static func _peekRawJSONTypeIdentifierNC(_ bytes: [UInt8]) -> String? {
-        (try? NewJSONDecoder().decode(_RawJSONTypeTagPeek.self, from: bytes.span.bytes))?.typeID
+        (try? _petrelNewJSONDecoder().decode(_RawJSONTypeTagPeek.self, from: bytes.span.bytes))?.typeID
     }
 
     static func _openDecodeRawJSONNC<T: PetrelJSONDecodable, R>(

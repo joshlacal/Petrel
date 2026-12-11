@@ -448,7 +448,7 @@ extension ATProtoData: PetrelJSONCodable {
                 return parsed
             }
             degraded = true
-            let originalType = (try? NewJSONDecoder().decode(
+            let originalType = (try? _petrelNewJSONDecoder().decode(
                 ATProtocolUnknown._RawJSONTypeTagPeek.self,
                 from: span.bytes
             ))?.typeID

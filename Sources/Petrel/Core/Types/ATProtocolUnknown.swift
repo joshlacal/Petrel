@@ -185,7 +185,7 @@ class _TypedRecordBox<Value: ATProtocolValue>: _ATProtocolUnknownBox, @unchecked
             }
             let primitive: JSONPrimitive
             do {
-                primitive = try NewJSONDecoder().decode(JSONPrimitive.self, from: data.bytes)
+                primitive = try _petrelNewJSONDecoder().decode(JSONPrimitive.self, from: data.bytes)
             } catch {
                 throw CodingError.invalidEncodedValue(
                     valueDescription: String(describing: error),
