@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use async_lock::Mutex;
 use bytes::Bytes;
-use futures_util::stream;
+use futures_util::{StreamExt as _, stream};
 use petrel_firehose::{
     BoxedEventStream, EventStreamError, FirehoseBackoffConfiguration, FirehoseCursorStorage,
     FirehoseSubscriptionError, FirehoseWebSocketOptions, FirehoseWebSocketSession,
@@ -21,7 +21,7 @@ use web_time::Instant;
 use crate::channel::TIMESTAMP_CURSOR_FLOOR;
 use crate::event::{JetstreamEvent, JetstreamFilter};
 use crate::http::{JetstreamHttpTransport, default_http_transport};
-use crate::wire::{JetstreamWire, JetstreamWireFrame};
+use crate::wire::{JetstreamFrameMetadata, JetstreamWire, JetstreamWireFrame};
 use crate::zstd::{
     DEFAULT_MAX_DICT_FRAME_BYTES, DEFAULT_MAX_DICTIONARY_BYTES, JetstreamZstd,
     JetstreamZstdDictionaryDecoder, ZSTD_FRAME_MAGIC,
@@ -287,10 +287,24 @@ impl JetstreamSubscription {
     }
 
     /// Connects and returns a pull-based stream of Jetstream events.
-    #[cfg_attr(target_arch = "wasm32", allow(clippy::arc_with_non_send_sync))]
     pub fn events(
         &self,
     ) -> BoxedEventStream<Result<JetstreamSubscriptionEvent, JetstreamSubscriptionError>> {
+        Box::pin(
+            self.events_with_metadata()
+                .map(|item| item.map(|(event, _)| event)),
+        )
+    }
+
+    /// [`Self::events`], with each item paired with the wire fields its event does not carry
+    /// (legacy `cursor`, v2 `witnessedAt`). Items not decoded from a message frame carry
+    /// [`JetstreamFrameMetadata::default`].
+    #[cfg_attr(target_arch = "wasm32", allow(clippy::arc_with_non_send_sync))]
+    pub fn events_with_metadata(
+        &self,
+    ) -> BoxedEventStream<
+        Result<(JetstreamSubscriptionEvent, JetstreamFrameMetadata), JetstreamSubscriptionError>,
+    > {
         let runner = Arc::new(Mutex::new(SubscriptionRunner::new(
             self.configuration.clone(),
             Arc::clone(&self.live_options),
@@ -405,7 +419,11 @@ struct SubscriptionRunner {
     replay_cursor: Option<i64>,
     legacy_events_at_last_seq: BTreeSet<String>,
     legacy_events_order: VecDeque<String>,
-    pending: VecDeque<(JetstreamSubscriptionEvent, Option<i64>)>,
+    pending: VecDeque<(
+        JetstreamSubscriptionEvent,
+        Option<i64>,
+        JetstreamFrameMetadata,
+    )>,
     unacknowledged_cursor: Option<i64>,
     loaded_initial_cursor: bool,
     finished: bool,
@@ -524,7 +542,10 @@ impl SubscriptionRunner {
     #[allow(clippy::too_many_lines)]
     async fn next(
         &mut self,
-    ) -> Result<Option<JetstreamSubscriptionEvent>, JetstreamSubscriptionError> {
+    ) -> Result<
+        Option<(JetstreamSubscriptionEvent, JetstreamFrameMetadata)>,
+        JetstreamSubscriptionError,
+    > {
         if self.finished {
             return Ok(None);
         }
@@ -556,9 +577,9 @@ impl SubscriptionRunner {
         }
 
         loop {
-            if let Some((event, cursor)) = self.pending.pop_front() {
+            if let Some((event, cursor, metadata)) = self.pending.pop_front() {
                 self.unacknowledged_cursor = cursor;
-                return Ok(Some(event));
+                return Ok(Some((event, metadata)));
             }
             if let Some(err) = self.terminal_error.take() {
                 self.finish().await;
@@ -633,12 +654,14 @@ impl SubscriptionRunner {
             };
 
             let wire_frame = match self.api_version {
-                JetstreamApiVersion::V1 => JetstreamWire::decode_legacy_frame(&frame_data),
-                JetstreamApiVersion::V2 => JetstreamWire::decode_frame(&frame_data),
+                JetstreamApiVersion::V1 => {
+                    JetstreamWire::decode_legacy_frame_with_metadata(&frame_data)
+                }
+                JetstreamApiVersion::V2 => JetstreamWire::decode_frame_with_metadata(&frame_data),
             };
 
-            let wire_frame = match wire_frame {
-                Ok(f) => f,
+            let (wire_frame, metadata) = match wire_frame {
+                Ok(decoded) => decoded,
                 Err(err) => {
                     self.report_ignored(
                         None,
@@ -672,6 +695,7 @@ impl SubscriptionRunner {
                             message: message.clone(),
                         },
                         None,
+                        JetstreamFrameMetadata::default(),
                     ));
                     let err = EventStreamError::from_wire(&name, message);
                     if matches!(err, EventStreamError::ConsumerTooSlow(_))
@@ -728,11 +752,17 @@ impl SubscriptionRunner {
                     }
 
                     let filter = self.live_options.lock().await.filter.clone();
-                    let event_seq = event.seq();
+                    // Resume and acknowledgement stay on the event `seq` (`time_us` for legacy
+                    // frames), which every Jetstream host accepts. The legacy `cursor` is a
+                    // position on one host and is only surfaced in the metadata.
+                    let ack_cursor = event.seq();
                     if filter.matches(&event) {
-                        self.pending
-                            .push_back((JetstreamSubscriptionEvent::Event(event), event_seq));
-                    } else if let Some(seq) = event_seq {
+                        self.pending.push_back((
+                            JetstreamSubscriptionEvent::Event(event),
+                            ack_cursor,
+                            metadata,
+                        ));
+                    } else if let Some(seq) = ack_cursor {
                         // Filtered-out events must still persist the cursor on the next delivery
                         // so a restart doesn't replay filtered history.
                         if let Err(err) = self.acknowledge_cursor(seq).await {
@@ -769,6 +799,7 @@ impl SubscriptionRunner {
                 reason,
             }),
             cursor,
+            JetstreamFrameMetadata::default(),
         ));
     }
 

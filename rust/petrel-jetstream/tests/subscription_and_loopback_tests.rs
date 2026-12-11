@@ -634,3 +634,87 @@ async fn info_frame_before_disconnect_does_not_reset_reconnect_backoff_rs13() {
         "expected growing backoff (>= 120ms for 20+40+80ms), got {elapsed:?}"
     );
 }
+
+#[async_test]
+async fn legacy_v1_resume_and_cursor_storage_stay_on_time_us() {
+    let frame = |cursor: i64, time_us: i64, rkey: &str| {
+        serde_json::to_vec(&json!({
+            "did": "did:plc:a", "time_us": time_us, "cursor": cursor, "kind": "commit",
+            "commit": { "rev": "3k7a", "operation": "create", "collection": "app.bsky.feed.post", "rkey": rkey }
+        }))
+        .unwrap()
+    };
+    let first = Arc::new(ScriptedWs::new(vec![
+        Ok(frame(500, 1_000, "1")),
+        Ok(frame(501, 1_001, "2")),
+        Err(FirehoseSubscriptionError::ConnectionClosed),
+    ]));
+    // Inclusive replay: the server resends the event at the resume cursor first.
+    let second = Arc::new(ScriptedWs::new(vec![
+        Ok(frame(501, 1_001, "2")),
+        Ok(frame(502, 1_002, "3")),
+    ]));
+    let factory = Arc::new(ScriptedWsFactory::new(vec![Ok(first), Ok(second)]));
+    let storage = Arc::new(InMemoryFirehoseCursorStorage::new());
+
+    let mut cfg =
+        JetstreamSubscriptionConfiguration::new(Url::parse("wss://jet.example/subscribe").unwrap());
+    cfg.session_factory = factory.clone();
+    cfg.cursor_storage = Some(storage.clone());
+    cfg.backoff = fast_backoff();
+    let sub = JetstreamSubscription::new(cfg);
+    let mut stream = sub.events_with_metadata();
+
+    let mut rkeys = Vec::new();
+    let mut cursors = Vec::new();
+    while rkeys.len() < 3 {
+        let (event, meta) = stream.next().await.unwrap().unwrap();
+        if let JetstreamSubscriptionEvent::Event(JetstreamEvent::Commit(c)) = event {
+            rkeys.push(c.rkey);
+            cursors.push(meta.cursor);
+        }
+    }
+    assert_eq!(rkeys, ["1", "2", "3"]);
+    assert_eq!(cursors, [Some(500), Some(501), Some(502)]);
+
+    let urls = factory.urls.lock().await;
+    assert_eq!(urls.len(), 2);
+    let resume_query = urls[1].query().unwrap_or("");
+    assert!(
+        resume_query.contains("cursor=1001"),
+        "expected resume from time_us, got {resume_query}"
+    );
+    drop(urls);
+    // The ack for the event at time_us 1001 is persisted when the next event is pulled.
+    assert_eq!(storage.load_cursor().await.unwrap(), Some(1_001));
+}
+
+#[async_test]
+async fn v2_events_with_metadata_surface_witnessed_at() {
+    let frame = serde_json::to_vec(&json!({
+        "$type": "message",
+        "payload": {
+            "$type": "network.bsky.jetstream.subscribeEvents#commit",
+            "seq": 7, "did": "did:plc:a", "time": "2024-01-01T00:00:00Z",
+            "witnessedAt": "2026-12-10T16:02:50.000001Z",
+            "rev": "3k7", "operation": "create", "collection": "app.bsky.feed.post", "rkey": "3k7"
+        }
+    }))
+    .unwrap();
+    let ws = Arc::new(ScriptedWs::new(vec![Ok(frame)]));
+    let factory = Arc::new(ScriptedWsFactory::new(vec![Ok(ws)]));
+    let mut cfg =
+        JetstreamSubscriptionConfiguration::new(Url::parse("https://jet.example").unwrap());
+    cfg.session_factory = factory;
+    cfg.backoff = fast_backoff();
+    let sub = JetstreamSubscription::new(cfg);
+    let mut stream = sub.events_with_metadata();
+    let (event, meta) = stream.next().await.unwrap().unwrap();
+    let JetstreamSubscriptionEvent::Event(JetstreamEvent::Commit(c)) = event else {
+        panic!("expected commit, got {event:?}")
+    };
+    assert_eq!(c.seq, 7);
+    assert_eq!(c.time_us, 1_704_067_200_000_000);
+    assert_eq!(meta.witnessed_at_us, Some(1_796_918_570_000_001));
+    assert_eq!(meta.cursor, None);
+}

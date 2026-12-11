@@ -38,7 +38,7 @@ pub use subscription::{
     JetstreamSubscriptionError, JetstreamSubscriptionEvent, build_legacy_websocket_url,
     build_websocket_url,
 };
-pub use wire::{JetstreamWire, JetstreamWireError, JetstreamWireFrame};
+pub use wire::{JetstreamFrameMetadata, JetstreamWire, JetstreamWireError, JetstreamWireFrame};
 pub use zstd::{
     DEFAULT_MAX_DICT_FRAME_BYTES, DEFAULT_MAX_DICTIONARY_BYTES, DEFAULT_MAX_STANDALONE_BYTES,
     JetstreamZstd, JetstreamZstdDictionaryDecoder, JetstreamZstdError,

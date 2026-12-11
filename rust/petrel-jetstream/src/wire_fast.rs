@@ -27,7 +27,9 @@ use crate::event::{
     JetstreamAccountEvent, JetstreamCommitEvent, JetstreamEvent, JetstreamIdentityEvent,
     JetstreamInfoEvent, JetstreamSyncEvent,
 };
-use crate::wire::{JetstreamWireFrame, microseconds_from_rfc3339, positive_integer};
+use crate::wire::{
+    JetstreamFrameMetadata, JetstreamWireFrame, microseconds_from_rfc3339, positive_integer,
+};
 
 const PAYLOAD_TYPE_PREFIX: &str = "network.bsky.jetstream.subscribeEvents#";
 
@@ -84,6 +86,8 @@ pub(crate) struct Fields<'a> {
     collection: Scalar<'a>,
     rkey: Scalar<'a>,
     cid: Scalar<'a>,
+    cursor: Scalar<'a>,
+    witnessed_at: Scalar<'a>,
     payload: Nested<'a>,
     commit: Nested<'a>,
     record: Option<JsonValue>,
@@ -218,6 +222,8 @@ impl<'de> Visitor<'de> for FieldsVisitor {
                 "collection" => &mut out.collection,
                 "rkey" => &mut out.rkey,
                 "cid" => &mut out.cid,
+                "cursor" => &mut out.cursor,
+                "witnessedAt" => &mut out.witnessed_at,
                 "payload" => {
                     out.payload = map.next_value_seed(NestedSeed)?;
                     continue;
@@ -266,14 +272,26 @@ fn parse_root(data: &[u8]) -> Option<Fields<'_>> {
 }
 
 /// Single-pass equivalent of `JetstreamWire::decode_frame`'s success path.
-pub(crate) fn decode_frame(data: &[u8]) -> Option<JetstreamWireFrame> {
+///
+/// `witnessedAt` is converted only when `with_metadata` is set; otherwise the metadata is empty.
+pub(crate) fn decode_frame(
+    data: &[u8],
+    with_metadata: bool,
+) -> Option<(JetstreamWireFrame, JetstreamFrameMetadata)> {
     let root = parse_root(data)?;
-    Some(match root.r#type.as_str() {
+    let mut metadata = JetstreamFrameMetadata::default();
+    let frame = match root.r#type.as_str() {
         Some("message") => {
             let Nested::Object(payload) = root.payload else {
                 // Same `MalformedFrame` the `Value` path reports; let it produce the message.
                 return None;
             };
+            if with_metadata {
+                metadata.witnessed_at_us = payload
+                    .witnessed_at
+                    .as_str()
+                    .and_then(microseconds_from_rfc3339);
+            }
             decode_v2_payload(*payload)
         }
         Some("error") => {
@@ -287,32 +305,43 @@ pub(crate) fn decode_frame(data: &[u8]) -> Option<JetstreamWireFrame> {
             r#type: other.map(str::to_owned),
             seq: None,
         },
-    })
+    };
+    Some((frame, metadata))
 }
 
 /// Single-pass equivalent of `JetstreamWire::decode_legacy_frame`'s success path.
-pub(crate) fn decode_legacy_frame(data: &[u8]) -> Option<JetstreamWireFrame> {
+pub(crate) fn decode_legacy_frame(
+    data: &[u8],
+) -> Option<(JetstreamWireFrame, JetstreamFrameMetadata)> {
     let root = parse_root(data)?;
+    let metadata = JetstreamFrameMetadata {
+        cursor: root.cursor.positive_integer(),
+        witnessed_at_us: None,
+    };
+    Some((decode_legacy_root(root), metadata))
+}
+
+fn decode_legacy_root(root: Fields<'_>) -> JetstreamWireFrame {
     let kind = root.kind.as_str();
     let time_us = root.time_us.positive_integer();
     let did = root.did.as_str();
 
     let (Some(did), Some(time_us), Some(kind)) = (did, time_us, kind) else {
-        return Some(JetstreamWireFrame::Undecodable {
+        return JetstreamWireFrame::Undecodable {
             r#type: kind.map(str::to_owned),
             seq: time_us,
             reason: "event without did, time_us or kind".to_owned(),
-        });
+        };
     };
 
-    Some(match kind {
+    match kind {
         "commit" => {
             let Nested::Object(commit) = root.commit else {
-                return Some(JetstreamWireFrame::Undecodable {
+                return JetstreamWireFrame::Undecodable {
                     r#type: Some("commit".to_owned()),
                     seq: Some(time_us),
                     reason: "commit event without a commit object".to_owned(),
-                });
+                };
             };
             match decode_commit_body(&commit, time_us, did, time_us) {
                 Ok(ev) => JetstreamWireFrame::Message(JetstreamEvent::Commit(ev)),
@@ -341,7 +370,7 @@ pub(crate) fn decode_legacy_frame(data: &[u8]) -> Option<JetstreamWireFrame> {
             r#type: Some(other.to_owned()),
             seq: Some(time_us),
         },
-    })
+    }
 }
 
 fn decode_v2_payload(payload: Fields<'_>) -> JetstreamWireFrame {
