@@ -16,23 +16,47 @@ object AppBskyGraphBlockDefs {
     const val TYPE_IDENTIFIER = "app.bsky.graph.block"
 }
 
-    /**
-     * Record declaring a 'block' relationship against another account. NOTE: blocks are public in Bluesky; see blog posts for details.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = AppBskyGraphBlockSerializer::class)
-    data class AppBskyGraphBlock(
-/** DID of the account to be blocked. */        @SerialName("subject")
-        val subject: DID,        @SerialName("createdAt")
-        val createdAt: ATProtocolDate    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.graph.block"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object AppBskyGraphBlockSerializer : RecordTaggedSerializer<AppBskyGraphBlock>(
-        AppBskyGraphBlock.TYPE_IDENTIFIER,
-        AppBskyGraphBlock.generatedSerializer(),
+/** Record declaring a 'block' relationship against another account. NOTE: blocks are public in Bluesky; see blog posts for details. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyGraphBlockSerializer::class)
+data class AppBskyGraphBlock(
+    /** DID of the account to be blocked. */
+    @SerialName("subject")
+    val subject: DID,
+    @SerialName("createdAt")
+    val createdAt: ATProtocolDate,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        subject: DID,
+        createdAt: ATProtocolDate,
+    ) : this(
+        subject,
+        createdAt,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        subject: DID = this.subject,
+        createdAt: ATProtocolDate = this.createdAt,
+    ): AppBskyGraphBlock = copy(
+        subject = subject,
+        createdAt = createdAt,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.graph.block"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyGraphBlockSerializer : ExtensibleLexiconSerializer<AppBskyGraphBlock>(
+AppBskyGraphBlock.TYPE_IDENTIFIER,
+    AppBskyGraphBlock.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

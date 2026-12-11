@@ -94,57 +94,202 @@ object ComAtprotoLabelDefsLabelValueSerializer : kotlinx.serialization.KSerializ
         }
     }
 
-    /**
-     * Metadata tags on an atproto record, published by the author within the record.
-     */
-    @Serializable
-    data class ComAtprotoLabelDefsSelfLabels(
-        @SerialName("values")
-        val values: List<ComAtprotoLabelDefsSelfLabel>    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "com.atproto.label.defs#selfLabels"
-        }
-    }
+/** Metadata tags on an atproto record, published by the author within the record. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = ComAtprotoLabelDefsSelfLabelsSerializer::class)
+data class ComAtprotoLabelDefsSelfLabels(
+    @SerialName("values")
+    val values: List<ComAtprotoLabelDefsSelfLabel>,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        values: List<ComAtprotoLabelDefsSelfLabel>,
+    ) : this(
+        values,
+        emptyMap(),
+    )
 
-    /**
-     * Metadata tag on an atproto record, published by the author within the record. Note that schemas should use #selfLabels, not #selfLabel.
-     */
-    @Serializable
-    data class ComAtprotoLabelDefsSelfLabel(
-/** The short string name of the value or type of this label. */        @SerialName("val")
-        val `val`: String    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "com.atproto.label.defs#selfLabel"
-        }
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        values: List<ComAtprotoLabelDefsSelfLabel> = this.values,
+    ): ComAtprotoLabelDefsSelfLabels = copy(
+        values = values,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "com.atproto.label.defs#selfLabels"
     }
+}
 
-    /**
-     * Declares a label value and its expected interpretations and behaviors.
-     */
-    @Serializable
-    data class ComAtprotoLabelDefsLabelValueDefinition(
-/** The value of the label being defined. Must only include lowercase ascii and the '-' character ([a-z-]+). */        @SerialName("identifier")
-        val identifier: String,/** How should a client visually convey this label? 'inform' means neutral and informational; 'alert' means negative and warning; 'none' means show nothing. */        @SerialName("severity")
-        val severity: String,/** What should this label hide in the UI, if applied? 'content' hides all of the target; 'media' hides the images/video/audio; 'none' hides nothing. */        @SerialName("blurs")
-        val blurs: String,/** The default setting for this label. */        @SerialName("defaultSetting")
-        val defaultSetting: String? = null,/** Does the user need to have adult content enabled in order to configure this label? */        @SerialName("adultOnly")
-        val adultOnly: Boolean? = null,        @SerialName("locales")
-        val locales: List<ComAtprotoLabelDefsLabelValueDefinitionStrings>    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "com.atproto.label.defs#labelValueDefinition"
-        }
-    }
+@OptIn(ExperimentalSerializationApi::class)
+object ComAtprotoLabelDefsSelfLabelsSerializer : ExtensibleLexiconSerializer<ComAtprotoLabelDefsSelfLabels>(
+"",
+    ComAtprotoLabelDefsSelfLabels.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
+/** Metadata tag on an atproto record, published by the author within the record. Note that schemas should use #selfLabels, not #selfLabel. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = ComAtprotoLabelDefsSelfLabelSerializer::class)
+data class ComAtprotoLabelDefsSelfLabel(
+    /** The short string name of the value or type of this label. */
+    @SerialName("val")
+    val `val`: String,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        `val`: String,
+    ) : this(
+        `val`,
+        emptyMap(),
+    )
 
-    /**
-     * Strings which describe the label in the UI, localized into a specific language.
-     */
-    @Serializable
-    data class ComAtprotoLabelDefsLabelValueDefinitionStrings(
-/** The code of the language these strings are written in. */        @SerialName("lang")
-        val lang: Language,/** A short human-readable name for the label. */        @SerialName("name")
-        val name: String,/** A longer description of what the label means and why it might be applied. */        @SerialName("description")
-        val description: String    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "com.atproto.label.defs#labelValueDefinitionStrings"
-        }
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        `val`: String = this.`val`,
+    ): ComAtprotoLabelDefsSelfLabel = copy(
+        `val` = `val`,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "com.atproto.label.defs#selfLabel"
     }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object ComAtprotoLabelDefsSelfLabelSerializer : ExtensibleLexiconSerializer<ComAtprotoLabelDefsSelfLabel>(
+"",
+    ComAtprotoLabelDefsSelfLabel.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
+/** Declares a label value and its expected interpretations and behaviors. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = ComAtprotoLabelDefsLabelValueDefinitionSerializer::class)
+data class ComAtprotoLabelDefsLabelValueDefinition(
+    /** The value of the label being defined. Must only include lowercase ascii and the '-' character ([a-z-]+). */
+    @SerialName("identifier")
+    val identifier: String,
+    /** How should a client visually convey this label? 'inform' means neutral and informational; 'alert' means negative and warning; 'none' means show nothing. */
+    @SerialName("severity")
+    val severity: String,
+    /** What should this label hide in the UI, if applied? 'content' hides all of the target; 'media' hides the images/video/audio; 'none' hides nothing. */
+    @SerialName("blurs")
+    val blurs: String,
+    /** The default setting for this label. */
+    @SerialName("defaultSetting")
+    val defaultSetting: String? = null,
+    /** Does the user need to have adult content enabled in order to configure this label? */
+    @SerialName("adultOnly")
+    val adultOnly: Boolean? = null,
+    @SerialName("locales")
+    val locales: List<ComAtprotoLabelDefsLabelValueDefinitionStrings>,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        identifier: String,
+        severity: String,
+        blurs: String,
+        defaultSetting: String? = null,
+        adultOnly: Boolean? = null,
+        locales: List<ComAtprotoLabelDefsLabelValueDefinitionStrings>,
+    ) : this(
+        identifier,
+        severity,
+        blurs,
+        defaultSetting,
+        adultOnly,
+        locales,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        identifier: String = this.identifier,
+        severity: String = this.severity,
+        blurs: String = this.blurs,
+        defaultSetting: String? = this.defaultSetting,
+        adultOnly: Boolean? = this.adultOnly,
+        locales: List<ComAtprotoLabelDefsLabelValueDefinitionStrings> = this.locales,
+    ): ComAtprotoLabelDefsLabelValueDefinition = copy(
+        identifier = identifier,
+        severity = severity,
+        blurs = blurs,
+        defaultSetting = defaultSetting,
+        adultOnly = adultOnly,
+        locales = locales,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "com.atproto.label.defs#labelValueDefinition"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object ComAtprotoLabelDefsLabelValueDefinitionSerializer : ExtensibleLexiconSerializer<ComAtprotoLabelDefsLabelValueDefinition>(
+"",
+    ComAtprotoLabelDefsLabelValueDefinition.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
+/** Strings which describe the label in the UI, localized into a specific language. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = ComAtprotoLabelDefsLabelValueDefinitionStringsSerializer::class)
+data class ComAtprotoLabelDefsLabelValueDefinitionStrings(
+    /** The code of the language these strings are written in. */
+    @SerialName("lang")
+    val lang: Language,
+    /** A short human-readable name for the label. */
+    @SerialName("name")
+    val name: String,
+    /** A longer description of what the label means and why it might be applied. */
+    @SerialName("description")
+    val description: String,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        lang: Language,
+        name: String,
+        description: String,
+    ) : this(
+        lang,
+        name,
+        description,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        lang: Language = this.lang,
+        name: String = this.name,
+        description: String = this.description,
+    ): ComAtprotoLabelDefsLabelValueDefinitionStrings = copy(
+        lang = lang,
+        name = name,
+        description = description,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "com.atproto.label.defs#labelValueDefinitionStrings"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object ComAtprotoLabelDefsLabelValueDefinitionStringsSerializer : ExtensibleLexiconSerializer<ComAtprotoLabelDefsLabelValueDefinitionStrings>(
+"",
+    ComAtprotoLabelDefsLabelValueDefinitionStrings.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

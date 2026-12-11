@@ -65,25 +65,61 @@ object AppBskyActorStatusEmbedUnionSerializer : kotlinx.serialization.KSerialize
     }
 }
 
-    /**
-     * A declaration of a Bluesky account status.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = AppBskyActorStatusSerializer::class)
-    data class AppBskyActorStatus(
-/** The status for the account. */        @SerialName("status")
-        val status: String,/** An optional embed associated with the status. */        @SerialName("embed")
-        val embed: AppBskyActorStatusEmbedUnion? = null,/** The duration of the status in minutes. Applications can choose to impose minimum and maximum limits. */        @SerialName("durationMinutes")
-        val durationMinutes: Long? = null,        @SerialName("createdAt")
-        val createdAt: ATProtocolDate    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.actor.status"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object AppBskyActorStatusSerializer : RecordTaggedSerializer<AppBskyActorStatus>(
-        AppBskyActorStatus.TYPE_IDENTIFIER,
-        AppBskyActorStatus.generatedSerializer(),
+/** A declaration of a Bluesky account status. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyActorStatusSerializer::class)
+data class AppBskyActorStatus(
+    /** The status for the account. */
+    @SerialName("status")
+    val status: String,
+    /** An optional embed associated with the status. */
+    @SerialName("embed")
+    val embed: AppBskyActorStatusEmbedUnion? = null,
+    /** The duration of the status in minutes. Applications can choose to impose minimum and maximum limits. */
+    @SerialName("durationMinutes")
+    val durationMinutes: Long? = null,
+    @SerialName("createdAt")
+    val createdAt: ATProtocolDate,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        status: String,
+        embed: AppBskyActorStatusEmbedUnion? = null,
+        durationMinutes: Long? = null,
+        createdAt: ATProtocolDate,
+    ) : this(
+        status,
+        embed,
+        durationMinutes,
+        createdAt,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        status: String = this.status,
+        embed: AppBskyActorStatusEmbedUnion? = this.embed,
+        durationMinutes: Long? = this.durationMinutes,
+        createdAt: ATProtocolDate = this.createdAt,
+    ): AppBskyActorStatus = copy(
+        status = status,
+        embed = embed,
+        durationMinutes = durationMinutes,
+        createdAt = createdAt,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.actor.status"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyActorStatusSerializer : ExtensibleLexiconSerializer<AppBskyActorStatus>(
+AppBskyActorStatus.TYPE_IDENTIFIER,
+    AppBskyActorStatus.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

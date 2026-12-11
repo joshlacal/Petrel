@@ -16,24 +16,52 @@ object AppBskyGraphFollowDefs {
     const val TYPE_IDENTIFIER = "app.bsky.graph.follow"
 }
 
-    /**
-     * Record declaring a social 'follow' relationship of another account. Duplicate follows will be ignored by the AppView.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = AppBskyGraphFollowSerializer::class)
-    data class AppBskyGraphFollow(
-        @SerialName("subject")
-        val subject: DID,        @SerialName("createdAt")
-        val createdAt: ATProtocolDate,        @SerialName("via")
-        val via: ComAtprotoRepoStrongRef? = null    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.graph.follow"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object AppBskyGraphFollowSerializer : RecordTaggedSerializer<AppBskyGraphFollow>(
-        AppBskyGraphFollow.TYPE_IDENTIFIER,
-        AppBskyGraphFollow.generatedSerializer(),
+/** Record declaring a social 'follow' relationship of another account. Duplicate follows will be ignored by the AppView. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyGraphFollowSerializer::class)
+data class AppBskyGraphFollow(
+    @SerialName("subject")
+    val subject: DID,
+    @SerialName("createdAt")
+    val createdAt: ATProtocolDate,
+    @SerialName("via")
+    val via: ComAtprotoRepoStrongRef? = null,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        subject: DID,
+        createdAt: ATProtocolDate,
+        via: ComAtprotoRepoStrongRef? = null,
+    ) : this(
+        subject,
+        createdAt,
+        via,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        subject: DID = this.subject,
+        createdAt: ATProtocolDate = this.createdAt,
+        via: ComAtprotoRepoStrongRef? = this.via,
+    ): AppBskyGraphFollow = copy(
+        subject = subject,
+        createdAt = createdAt,
+        via = via,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.graph.follow"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyGraphFollowSerializer : ExtensibleLexiconSerializer<AppBskyGraphFollow>(
+AppBskyGraphFollow.TYPE_IDENTIFIER,
+    AppBskyGraphFollow.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

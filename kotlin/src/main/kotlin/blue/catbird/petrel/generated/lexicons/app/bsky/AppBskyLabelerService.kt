@@ -65,27 +65,73 @@ object AppBskyLabelerServiceLabelsUnionSerializer : kotlinx.serialization.KSeria
     }
 }
 
-    /**
-     * A declaration of the existence of labeler service.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = AppBskyLabelerServiceSerializer::class)
-    data class AppBskyLabelerService(
-        @SerialName("policies")
-        val policies: AppBskyLabelerDefsLabelerPolicies,        @SerialName("labels")
-        val labels: AppBskyLabelerServiceLabelsUnion? = null,        @SerialName("createdAt")
-        val createdAt: ATProtocolDate,/** The set of report reason 'codes' which are in-scope for this service to review and action. These usually align to policy categories. If not defined (distinct from empty array), all reason types are allowed. */        @SerialName("reasonTypes")
-        val reasonTypes: List<ComAtprotoModerationDefsReasonType>? = null,/** The set of subject types (account, record, etc) this service accepts reports on. */        @SerialName("subjectTypes")
-        val subjectTypes: List<ComAtprotoModerationDefsSubjectType>? = null,/** Set of record types (collection NSIDs) which can be reported to this service. If not defined (distinct from empty array), default is any record type. */        @SerialName("subjectCollections")
-        val subjectCollections: List<NSID>? = null    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.labeler.service"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object AppBskyLabelerServiceSerializer : RecordTaggedSerializer<AppBskyLabelerService>(
-        AppBskyLabelerService.TYPE_IDENTIFIER,
-        AppBskyLabelerService.generatedSerializer(),
+/** A declaration of the existence of labeler service. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyLabelerServiceSerializer::class)
+data class AppBskyLabelerService(
+    @SerialName("policies")
+    val policies: AppBskyLabelerDefsLabelerPolicies,
+    @SerialName("labels")
+    val labels: AppBskyLabelerServiceLabelsUnion? = null,
+    @SerialName("createdAt")
+    val createdAt: ATProtocolDate,
+    /** The set of report reason 'codes' which are in-scope for this service to review and action. These usually align to policy categories. If not defined (distinct from empty array), all reason types are allowed. */
+    @SerialName("reasonTypes")
+    val reasonTypes: List<ComAtprotoModerationDefsReasonType>? = null,
+    /** The set of subject types (account, record, etc) this service accepts reports on. */
+    @SerialName("subjectTypes")
+    val subjectTypes: List<ComAtprotoModerationDefsSubjectType>? = null,
+    /** Set of record types (collection NSIDs) which can be reported to this service. If not defined (distinct from empty array), default is any record type. */
+    @SerialName("subjectCollections")
+    val subjectCollections: List<NSID>? = null,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        policies: AppBskyLabelerDefsLabelerPolicies,
+        labels: AppBskyLabelerServiceLabelsUnion? = null,
+        createdAt: ATProtocolDate,
+        reasonTypes: List<ComAtprotoModerationDefsReasonType>? = null,
+        subjectTypes: List<ComAtprotoModerationDefsSubjectType>? = null,
+        subjectCollections: List<NSID>? = null,
+    ) : this(
+        policies,
+        labels,
+        createdAt,
+        reasonTypes,
+        subjectTypes,
+        subjectCollections,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        policies: AppBskyLabelerDefsLabelerPolicies = this.policies,
+        labels: AppBskyLabelerServiceLabelsUnion? = this.labels,
+        createdAt: ATProtocolDate = this.createdAt,
+        reasonTypes: List<ComAtprotoModerationDefsReasonType>? = this.reasonTypes,
+        subjectTypes: List<ComAtprotoModerationDefsSubjectType>? = this.subjectTypes,
+        subjectCollections: List<NSID>? = this.subjectCollections,
+    ): AppBskyLabelerService = copy(
+        policies = policies,
+        labels = labels,
+        createdAt = createdAt,
+        reasonTypes = reasonTypes,
+        subjectTypes = subjectTypes,
+        subjectCollections = subjectCollections,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.labeler.service"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyLabelerServiceSerializer : ExtensibleLexiconSerializer<AppBskyLabelerService>(
+AppBskyLabelerService.TYPE_IDENTIFIER,
+    AppBskyLabelerService.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

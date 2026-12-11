@@ -65,26 +65,68 @@ object AppBskyActorLinkLabelsUnionSerializer : kotlinx.serialization.KSerializer
     }
 }
 
-    /**
-     * A link shown on the account's profile. The profile record's links field sets which links are shown, and in what order.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = AppBskyActorLinkSerializer::class)
-    data class AppBskyActorLink(
-/** The link destination, an https URL. */        @SerialName("url")
-        val url: URI,/** Optional label for the link. Clients can fall back to the destination's domain. */        @SerialName("title")
-        val title: String? = null,/** The destination site's icon, uploaded when the link is saved. */        @SerialName("icon")
-        val icon: Blob? = null,        @SerialName("createdAt")
-        val createdAt: ATProtocolDate,/** Self-label values for this link. */        @SerialName("labels")
-        val labels: AppBskyActorLinkLabelsUnion? = null    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.actor.link"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object AppBskyActorLinkSerializer : RecordTaggedSerializer<AppBskyActorLink>(
-        AppBskyActorLink.TYPE_IDENTIFIER,
-        AppBskyActorLink.generatedSerializer(),
+/** A link shown on the account's profile. The profile record's links field sets which links are shown, and in what order. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyActorLinkSerializer::class)
+data class AppBskyActorLink(
+    /** The link destination, an https URL. */
+    @SerialName("url")
+    val url: URI,
+    /** Optional label for the link. Clients can fall back to the destination's domain. */
+    @SerialName("title")
+    val title: String? = null,
+    /** The destination site's icon, uploaded when the link is saved. */
+    @SerialName("icon")
+    val icon: Blob? = null,
+    @SerialName("createdAt")
+    val createdAt: ATProtocolDate,
+    /** Self-label values for this link. */
+    @SerialName("labels")
+    val labels: AppBskyActorLinkLabelsUnion? = null,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        url: URI,
+        title: String? = null,
+        icon: Blob? = null,
+        createdAt: ATProtocolDate,
+        labels: AppBskyActorLinkLabelsUnion? = null,
+    ) : this(
+        url,
+        title,
+        icon,
+        createdAt,
+        labels,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        url: URI = this.url,
+        title: String? = this.title,
+        icon: Blob? = this.icon,
+        createdAt: ATProtocolDate = this.createdAt,
+        labels: AppBskyActorLinkLabelsUnion? = this.labels,
+    ): AppBskyActorLink = copy(
+        url = url,
+        title = title,
+        icon = icon,
+        createdAt = createdAt,
+        labels = labels,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.actor.link"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyActorLinkSerializer : ExtensibleLexiconSerializer<AppBskyActorLink>(
+AppBskyActorLink.TYPE_IDENTIFIER,
+    AppBskyActorLink.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

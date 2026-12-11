@@ -104,67 +104,159 @@ object AppBskyFeedThreadgateAllowUnionSerializer : kotlinx.serialization.KSerial
     }
 }
 
-    /**
-     * Allow replies from actors mentioned in your post.
-     */
-    @Serializable
-    class AppBskyFeedThreadgateMentionRule {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.feed.threadgate#mentionRule"
-        }
+/** Allow replies from actors mentioned in your post. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyFeedThreadgateMentionRuleSerializer::class)
+class AppBskyFeedThreadgateMentionRule(
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.feed.threadgate#mentionRule"
     }
+}
 
-    /**
-     * Allow replies from actors who follow you.
-     */
-    @Serializable
-    class AppBskyFeedThreadgateFollowerRule {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.feed.threadgate#followerRule"
-        }
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyFeedThreadgateMentionRuleSerializer : ExtensibleLexiconSerializer<AppBskyFeedThreadgateMentionRule>(
+"",
+    AppBskyFeedThreadgateMentionRule.generatedSerializer(),
+    { it.extraFields },
+{ _, fields -> AppBskyFeedThreadgateMentionRule(extraFields = fields) },
+)
+/** Allow replies from actors who follow you. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyFeedThreadgateFollowerRuleSerializer::class)
+class AppBskyFeedThreadgateFollowerRule(
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.feed.threadgate#followerRule"
     }
+}
 
-    /**
-     * Allow replies from actors you follow.
-     */
-    @Serializable
-    class AppBskyFeedThreadgateFollowingRule {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.feed.threadgate#followingRule"
-        }
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyFeedThreadgateFollowerRuleSerializer : ExtensibleLexiconSerializer<AppBskyFeedThreadgateFollowerRule>(
+"",
+    AppBskyFeedThreadgateFollowerRule.generatedSerializer(),
+    { it.extraFields },
+{ _, fields -> AppBskyFeedThreadgateFollowerRule(extraFields = fields) },
+)
+/** Allow replies from actors you follow. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyFeedThreadgateFollowingRuleSerializer::class)
+class AppBskyFeedThreadgateFollowingRule(
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.feed.threadgate#followingRule"
     }
+}
 
-    /**
-     * Allow replies from actors on a list.
-     */
-    @Serializable
-    data class AppBskyFeedThreadgateListRule(
-        @SerialName("list")
-        val list: ATProtocolURI    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.feed.threadgate#listRule"
-        }
-    }
-
-    /**
-     * Record defining interaction gating rules for a thread (aka, reply controls). The record key (rkey) of the threadgate record must match the record key of the thread's root post, and that record must be in the same repository.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = AppBskyFeedThreadgateSerializer::class)
-    data class AppBskyFeedThreadgate(
-/** Reference (AT-URI) to the post record. */        @SerialName("post")
-        val post: ATProtocolURI,/** List of rules defining who can reply to this post. If value is an empty array, no one can reply. If value is undefined, anyone can reply. */        @SerialName("allow")
-        val allow: List<AppBskyFeedThreadgateAllowUnion>? = null,        @SerialName("createdAt")
-        val createdAt: ATProtocolDate,/** List of hidden reply URIs. */        @SerialName("hiddenReplies")
-        val hiddenReplies: List<ATProtocolURI>? = null    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.feed.threadgate"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object AppBskyFeedThreadgateSerializer : RecordTaggedSerializer<AppBskyFeedThreadgate>(
-        AppBskyFeedThreadgate.TYPE_IDENTIFIER,
-        AppBskyFeedThreadgate.generatedSerializer(),
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyFeedThreadgateFollowingRuleSerializer : ExtensibleLexiconSerializer<AppBskyFeedThreadgateFollowingRule>(
+"",
+    AppBskyFeedThreadgateFollowingRule.generatedSerializer(),
+    { it.extraFields },
+{ _, fields -> AppBskyFeedThreadgateFollowingRule(extraFields = fields) },
+)
+/** Allow replies from actors on a list. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyFeedThreadgateListRuleSerializer::class)
+data class AppBskyFeedThreadgateListRule(
+    @SerialName("list")
+    val list: ATProtocolURI,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        list: ATProtocolURI,
+    ) : this(
+        list,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        list: ATProtocolURI = this.list,
+    ): AppBskyFeedThreadgateListRule = copy(
+        list = list,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.feed.threadgate#listRule"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyFeedThreadgateListRuleSerializer : ExtensibleLexiconSerializer<AppBskyFeedThreadgateListRule>(
+"",
+    AppBskyFeedThreadgateListRule.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
+
+/** Record defining interaction gating rules for a thread (aka, reply controls). The record key (rkey) of the threadgate record must match the record key of the thread's root post, and that record must be in the same repository. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyFeedThreadgateSerializer::class)
+data class AppBskyFeedThreadgate(
+    /** Reference (AT-URI) to the post record. */
+    @SerialName("post")
+    val post: ATProtocolURI,
+    /** List of rules defining who can reply to this post. If value is an empty array, no one can reply. If value is undefined, anyone can reply. */
+    @SerialName("allow")
+    val allow: List<AppBskyFeedThreadgateAllowUnion>? = null,
+    @SerialName("createdAt")
+    val createdAt: ATProtocolDate,
+    /** List of hidden reply URIs. */
+    @SerialName("hiddenReplies")
+    val hiddenReplies: List<ATProtocolURI>? = null,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        post: ATProtocolURI,
+        allow: List<AppBskyFeedThreadgateAllowUnion>? = null,
+        createdAt: ATProtocolDate,
+        hiddenReplies: List<ATProtocolURI>? = null,
+    ) : this(
+        post,
+        allow,
+        createdAt,
+        hiddenReplies,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        post: ATProtocolURI = this.post,
+        allow: List<AppBskyFeedThreadgateAllowUnion>? = this.allow,
+        createdAt: ATProtocolDate = this.createdAt,
+        hiddenReplies: List<ATProtocolURI>? = this.hiddenReplies,
+    ): AppBskyFeedThreadgate = copy(
+        post = post,
+        allow = allow,
+        createdAt = createdAt,
+        hiddenReplies = hiddenReplies,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.feed.threadgate"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyFeedThreadgateSerializer : ExtensibleLexiconSerializer<AppBskyFeedThreadgate>(
+AppBskyFeedThreadgate.TYPE_IDENTIFIER,
+    AppBskyFeedThreadgate.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

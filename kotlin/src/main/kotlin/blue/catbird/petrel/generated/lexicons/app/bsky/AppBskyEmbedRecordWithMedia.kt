@@ -202,8 +202,42 @@ object AppBskyEmbedRecordWithMediaMediaUnionSerializer : kotlinx.serialization.K
         }
     }
 
-@Serializable
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyEmbedRecordWithMediaSerializer::class)
 data class AppBskyEmbedRecordWithMedia(
     @SerialName("record")
-    val record: AppBskyEmbedRecord,    @SerialName("media")
-    val media: AppBskyEmbedRecordWithMediaMediaUnion)
+    val record: AppBskyEmbedRecord,
+    @SerialName("media")
+    val media: AppBskyEmbedRecordWithMediaMediaUnion,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        record: AppBskyEmbedRecord,
+        media: AppBskyEmbedRecordWithMediaMediaUnion,
+    ) : this(
+        record,
+        media,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        record: AppBskyEmbedRecord = this.record,
+        media: AppBskyEmbedRecordWithMediaMediaUnion = this.media,
+    ): AppBskyEmbedRecordWithMedia = copy(
+        record = record,
+        media = media,
+        extraFields = this.extraFields,
+    )
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyEmbedRecordWithMediaSerializer : ExtensibleLexiconSerializer<AppBskyEmbedRecordWithMedia>(
+"",
+    AppBskyEmbedRecordWithMedia.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

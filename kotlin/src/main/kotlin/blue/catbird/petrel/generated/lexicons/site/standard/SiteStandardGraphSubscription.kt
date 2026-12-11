@@ -16,23 +16,47 @@ object SiteStandardGraphSubscriptionDefs {
     const val TYPE_IDENTIFIER = "site.standard.graph.subscription"
 }
 
-    /**
-     * Record declaring a subscription to a publication.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = SiteStandardGraphSubscriptionSerializer::class)
-    data class SiteStandardGraphSubscription(
-        @SerialName("createdAt")
-        val createdAt: ATProtocolDate? = null,/** AT-URI reference to the publication record being subscribed to (ex: at://did:plc:abc123/site.standard.publication/xyz789). */        @SerialName("publication")
-        val publication: ATProtocolURI    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "site.standard.graph.subscription"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object SiteStandardGraphSubscriptionSerializer : RecordTaggedSerializer<SiteStandardGraphSubscription>(
-        SiteStandardGraphSubscription.TYPE_IDENTIFIER,
-        SiteStandardGraphSubscription.generatedSerializer(),
+/** Record declaring a subscription to a publication. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = SiteStandardGraphSubscriptionSerializer::class)
+data class SiteStandardGraphSubscription(
+    @SerialName("createdAt")
+    val createdAt: ATProtocolDate? = null,
+    /** AT-URI reference to the publication record being subscribed to (ex: at://did:plc:abc123/site.standard.publication/xyz789). */
+    @SerialName("publication")
+    val publication: ATProtocolURI,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        createdAt: ATProtocolDate? = null,
+        publication: ATProtocolURI,
+    ) : this(
+        createdAt,
+        publication,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        createdAt: ATProtocolDate? = this.createdAt,
+        publication: ATProtocolURI = this.publication,
+    ): SiteStandardGraphSubscription = copy(
+        createdAt = createdAt,
+        publication = publication,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "site.standard.graph.subscription"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object SiteStandardGraphSubscriptionSerializer : ExtensibleLexiconSerializer<SiteStandardGraphSubscription>(
+SiteStandardGraphSubscription.TYPE_IDENTIFIER,
+    SiteStandardGraphSubscription.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

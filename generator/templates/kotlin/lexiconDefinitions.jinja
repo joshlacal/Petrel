@@ -1,5 +1,7 @@
 {% for def in definitions %}
-{% if def.type == 'data_class' %}
+{% if def.type == 'record_value' %}
+{{ def.code }}
+{% elif def.type == 'data_class' %}
 {% if def.description %}
     /**
      * {{ def.description | escapeComment }}

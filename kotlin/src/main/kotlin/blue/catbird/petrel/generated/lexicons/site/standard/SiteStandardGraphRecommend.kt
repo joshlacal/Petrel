@@ -16,23 +16,47 @@ object SiteStandardGraphRecommendDefs {
     const val TYPE_IDENTIFIER = "site.standard.graph.recommend"
 }
 
-    /**
-     * Record declaring a recommendation of a document.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = SiteStandardGraphRecommendSerializer::class)
-    data class SiteStandardGraphRecommend(
-        @SerialName("createdAt")
-        val createdAt: ATProtocolDate,/** AT-URI reference to the document record being recommended (ex: at://did:plc:abc123/site.standard.document/xyz789). */        @SerialName("document")
-        val document: ATProtocolURI    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "site.standard.graph.recommend"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object SiteStandardGraphRecommendSerializer : RecordTaggedSerializer<SiteStandardGraphRecommend>(
-        SiteStandardGraphRecommend.TYPE_IDENTIFIER,
-        SiteStandardGraphRecommend.generatedSerializer(),
+/** Record declaring a recommendation of a document. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = SiteStandardGraphRecommendSerializer::class)
+data class SiteStandardGraphRecommend(
+    @SerialName("createdAt")
+    val createdAt: ATProtocolDate,
+    /** AT-URI reference to the document record being recommended (ex: at://did:plc:abc123/site.standard.document/xyz789). */
+    @SerialName("document")
+    val document: ATProtocolURI,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        createdAt: ATProtocolDate,
+        document: ATProtocolURI,
+    ) : this(
+        createdAt,
+        document,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        createdAt: ATProtocolDate = this.createdAt,
+        document: ATProtocolURI = this.document,
+    ): SiteStandardGraphRecommend = copy(
+        createdAt = createdAt,
+        document = document,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "site.standard.graph.recommend"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object SiteStandardGraphRecommendSerializer : ExtensibleLexiconSerializer<SiteStandardGraphRecommend>(
+SiteStandardGraphRecommend.TYPE_IDENTIFIER,
+    SiteStandardGraphRecommend.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

@@ -77,6 +77,7 @@ import blue.catbird.petrel.core.cbor.AtprotoDataValue
 import blue.catbird.petrel.core.crypto.ATProtoCrypto
 import blue.catbird.petrel.core.crypto.ATProtoCurve
 import blue.catbird.petrel.generated.AppBskyFeedGetTimelineParameters
+import blue.catbird.petrel.generated.AppBskyFeedPost
 import blue.catbird.petrel.generated.ComAtprotoRepoPutRecordInput
 import blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposMessageUnion
 import blue.catbird.petrel.generated.getTimeline
@@ -101,6 +102,12 @@ fun main() {
         val form = ComAtprotoRepoPutRecordInput.serializer()
         val input = Json.decodeFromString(form, """{"repo":"did:plc:a","collection":"app.bsky.feed.post","rkey":"self","record":{}}""")
         check(Json.encodeToJsonElement(form, input.copy(swapRecordIsExplicitNull = true)).jsonObject["swapRecord"] === JsonNull)
+        val postCodec = AppBskyFeedPost.serializer()
+        val jsonWithExtensions = Json { ignoreUnknownKeys = true }
+        val post = jsonWithExtensions.decodeFromString(postCodec,
+            """{"text":"before","createdAt":"2024-01-01T00:00:00.000Z","future":{"version":2}}""")
+        check(jsonWithExtensions.encodeToJsonElement(postCodec, post.copy(text = "after")).jsonObject["future"] == post.extraFields["future"])
+        check("future" in post.extraFields)
         // Subscriptions are cold. Constructing one exercises the generated API without dialing a relay.
         val events: Flow<ComAtprotoSyncSubscribeReposMessageUnion> =
             client.com.atproto.sync.subscribeRepos(websocketClient = transport)

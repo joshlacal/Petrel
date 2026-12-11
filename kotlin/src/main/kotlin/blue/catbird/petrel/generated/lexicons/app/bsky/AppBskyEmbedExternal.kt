@@ -153,19 +153,67 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
     }
 }
 
-    @Serializable
-    data class AppBskyEmbedExternalExternal(
-        @SerialName("uri")
-        val uri: URI,        @SerialName("title")
-        val title: String,        @SerialName("description")
-        val description: String,        @SerialName("thumb")
-        val thumb: Blob? = null,/** StrongRefs (uri+cid) of the Atmosphere records that backed this view. */        @SerialName("associatedRefs")
-        val associatedRefs: List<ComAtprotoRepoStrongRef>? = null    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.embed.external#external"
-        }
-    }
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyEmbedExternalExternalSerializer::class)
+data class AppBskyEmbedExternalExternal(
+    @SerialName("uri")
+    val uri: URI,
+    @SerialName("title")
+    val title: String,
+    @SerialName("description")
+    val description: String,
+    @SerialName("thumb")
+    val thumb: Blob? = null,
+    /** StrongRefs (uri+cid) of the Atmosphere records that backed this view. */
+    @SerialName("associatedRefs")
+    val associatedRefs: List<ComAtprotoRepoStrongRef>? = null,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        uri: URI,
+        title: String,
+        description: String,
+        thumb: Blob? = null,
+        associatedRefs: List<ComAtprotoRepoStrongRef>? = null,
+    ) : this(
+        uri,
+        title,
+        description,
+        thumb,
+        associatedRefs,
+        emptyMap(),
+    )
 
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        uri: URI = this.uri,
+        title: String = this.title,
+        description: String = this.description,
+        thumb: Blob? = this.thumb,
+        associatedRefs: List<ComAtprotoRepoStrongRef>? = this.associatedRefs,
+    ): AppBskyEmbedExternalExternal = copy(
+        uri = uri,
+        title = title,
+        description = description,
+        thumb = thumb,
+        associatedRefs = associatedRefs,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.embed.external#external"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyEmbedExternalExternalSerializer : ExtensibleLexiconSerializer<AppBskyEmbedExternalExternal>(
+"",
+    AppBskyEmbedExternalExternal.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
     @Serializable
     data class AppBskyEmbedExternalView(
         @SerialName("external")
@@ -396,7 +444,36 @@ object AppBskyEmbedExternalViewGalleryItemsUnionSerializer : kotlinx.serializati
         }
     }
 
-@Serializable
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyEmbedExternalSerializer::class)
 data class AppBskyEmbedExternal(
     @SerialName("external")
-    val external: AppBskyEmbedExternalExternal)
+    val external: AppBskyEmbedExternalExternal,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        external: AppBskyEmbedExternalExternal,
+    ) : this(
+        external,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        external: AppBskyEmbedExternalExternal = this.external,
+    ): AppBskyEmbedExternal = copy(
+        external = external,
+        extraFields = this.extraFields,
+    )
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyEmbedExternalSerializer : ExtensibleLexiconSerializer<AppBskyEmbedExternal>(
+"",
+    AppBskyEmbedExternal.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

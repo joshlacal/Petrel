@@ -16,26 +16,69 @@ object ComAtprotoLabelRecordDefs {
     const val TYPE_IDENTIFIER = "com.atproto.label.record"
 }
 
-    /**
-     * Metadata tag on an atproto resource (eg, repo or record), published as a record in the labeler's repository. Currently ONLY intended to be used in atproto space repos, not the public broadcast repository. For public data, continue to use signed label objects. This guidance may be updated in the future.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = ComAtprotoLabelRecordSerializer::class)
-    data class ComAtprotoLabelRecord(
-/** URI of the record, repository (account), or other resource that this label applies to. Currently only intended for use in the context of atproto spaces. */        @SerialName("uri")
-        val uri: URI,/** Optionally, CID specifying the specific version of 'uri' resource this label applies to. */        @SerialName("cid")
-        val cid: CID? = null,/** The short string name of the value or type of this label. */        @SerialName("val")
-        val `val`: String,/** Timestamp when this label was created. */        @SerialName("cts")
-        val cts: ATProtocolDate,/** Timestamp at which this label expires (no longer applies). */        @SerialName("exp")
-        val exp: ATProtocolDate? = null    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "com.atproto.label.record"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object ComAtprotoLabelRecordSerializer : RecordTaggedSerializer<ComAtprotoLabelRecord>(
-        ComAtprotoLabelRecord.TYPE_IDENTIFIER,
-        ComAtprotoLabelRecord.generatedSerializer(),
+/** Metadata tag on an atproto resource (eg, repo or record), published as a record in the labeler's repository. Currently ONLY intended to be used in atproto space repos, not the public broadcast repository. For public data, continue to use signed label objects. This guidance may be updated in the future. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = ComAtprotoLabelRecordSerializer::class)
+data class ComAtprotoLabelRecord(
+    /** URI of the record, repository (account), or other resource that this label applies to. Currently only intended for use in the context of atproto spaces. */
+    @SerialName("uri")
+    val uri: URI,
+    /** Optionally, CID specifying the specific version of 'uri' resource this label applies to. */
+    @SerialName("cid")
+    val cid: CID? = null,
+    /** The short string name of the value or type of this label. */
+    @SerialName("val")
+    val `val`: String,
+    /** Timestamp when this label was created. */
+    @SerialName("cts")
+    val cts: ATProtocolDate,
+    /** Timestamp at which this label expires (no longer applies). */
+    @SerialName("exp")
+    val exp: ATProtocolDate? = null,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        uri: URI,
+        cid: CID? = null,
+        `val`: String,
+        cts: ATProtocolDate,
+        exp: ATProtocolDate? = null,
+    ) : this(
+        uri,
+        cid,
+        `val`,
+        cts,
+        exp,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        uri: URI = this.uri,
+        cid: CID? = this.cid,
+        `val`: String = this.`val`,
+        cts: ATProtocolDate = this.cts,
+        exp: ATProtocolDate? = this.exp,
+    ): ComAtprotoLabelRecord = copy(
+        uri = uri,
+        cid = cid,
+        `val` = `val`,
+        cts = cts,
+        exp = exp,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "com.atproto.label.record"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object ComAtprotoLabelRecordSerializer : ExtensibleLexiconSerializer<ComAtprotoLabelRecord>(
+ComAtprotoLabelRecord.TYPE_IDENTIFIER,
+    ComAtprotoLabelRecord.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

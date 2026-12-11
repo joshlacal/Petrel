@@ -16,17 +16,56 @@ object AppBskyEmbedImagesDefs {
     const val TYPE_IDENTIFIER = "app.bsky.embed.images"
 }
 
-    @Serializable
-    data class AppBskyEmbedImagesImage(
-/** The raw image file. May be up to 2 MB, formerly limited to 1 MB. */        @SerialName("image")
-        val image: Blob,/** Alt text description of the image, for accessibility. */        @SerialName("alt")
-        val alt: String,        @SerialName("aspectRatio")
-        val aspectRatio: AppBskyEmbedDefsAspectRatio? = null    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.embed.images#image"
-        }
-    }
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyEmbedImagesImageSerializer::class)
+data class AppBskyEmbedImagesImage(
+    /** The raw image file. May be up to 2 MB, formerly limited to 1 MB. */
+    @SerialName("image")
+    val image: Blob,
+    /** Alt text description of the image, for accessibility. */
+    @SerialName("alt")
+    val alt: String,
+    @SerialName("aspectRatio")
+    val aspectRatio: AppBskyEmbedDefsAspectRatio? = null,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        image: Blob,
+        alt: String,
+        aspectRatio: AppBskyEmbedDefsAspectRatio? = null,
+    ) : this(
+        image,
+        alt,
+        aspectRatio,
+        emptyMap(),
+    )
 
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        image: Blob = this.image,
+        alt: String = this.alt,
+        aspectRatio: AppBskyEmbedDefsAspectRatio? = this.aspectRatio,
+    ): AppBskyEmbedImagesImage = copy(
+        image = image,
+        alt = alt,
+        aspectRatio = aspectRatio,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.embed.images#image"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyEmbedImagesImageSerializer : ExtensibleLexiconSerializer<AppBskyEmbedImagesImage>(
+"",
+    AppBskyEmbedImagesImage.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
     @Serializable
     data class AppBskyEmbedImagesView(
         @SerialName("images")
@@ -48,7 +87,36 @@ object AppBskyEmbedImagesDefs {
         }
     }
 
-@Serializable
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyEmbedImagesSerializer::class)
 data class AppBskyEmbedImages(
     @SerialName("images")
-    val images: List<AppBskyEmbedImagesImage>)
+    val images: List<AppBskyEmbedImagesImage>,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        images: List<AppBskyEmbedImagesImage>,
+    ) : this(
+        images,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        images: List<AppBskyEmbedImagesImage> = this.images,
+    ): AppBskyEmbedImages = copy(
+        images = images,
+        extraFields = this.extraFields,
+    )
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyEmbedImagesSerializer : ExtensibleLexiconSerializer<AppBskyEmbedImages>(
+"",
+    AppBskyEmbedImages.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

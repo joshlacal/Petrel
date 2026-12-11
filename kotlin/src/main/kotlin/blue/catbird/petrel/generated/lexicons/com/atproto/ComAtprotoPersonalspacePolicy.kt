@@ -16,5 +16,19 @@ object ComAtprotoPersonalspacePolicyDefs {
     const val TYPE_IDENTIFIER = "com.atproto.personalspace.policy"
 }
 
-@Serializable
-class ComAtprotoPersonalspacePolicy
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = ComAtprotoPersonalspacePolicySerializer::class)
+class ComAtprotoPersonalspacePolicy(
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object ComAtprotoPersonalspacePolicySerializer : ExtensibleLexiconSerializer<ComAtprotoPersonalspacePolicy>(
+"",
+    ComAtprotoPersonalspacePolicy.generatedSerializer(),
+    { it.extraFields },
+{ _, fields -> ComAtprotoPersonalspacePolicy(extraFields = fields) },
+)

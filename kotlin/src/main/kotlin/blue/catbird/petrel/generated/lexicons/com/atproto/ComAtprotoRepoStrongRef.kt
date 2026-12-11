@@ -16,8 +16,42 @@ object ComAtprotoRepoStrongRefDefs {
     const val TYPE_IDENTIFIER = "com.atproto.repo.strongRef"
 }
 
-@Serializable
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = ComAtprotoRepoStrongRefSerializer::class)
 data class ComAtprotoRepoStrongRef(
     @SerialName("uri")
-    val uri: ATProtocolURI,    @SerialName("cid")
-    val cid: CID)
+    val uri: ATProtocolURI,
+    @SerialName("cid")
+    val cid: CID,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        uri: ATProtocolURI,
+        cid: CID,
+    ) : this(
+        uri,
+        cid,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        uri: ATProtocolURI = this.uri,
+        cid: CID = this.cid,
+    ): ComAtprotoRepoStrongRef = copy(
+        uri = uri,
+        cid = cid,
+        extraFields = this.extraFields,
+    )
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object ComAtprotoRepoStrongRefSerializer : ExtensibleLexiconSerializer<ComAtprotoRepoStrongRef>(
+"",
+    ComAtprotoRepoStrongRef.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

@@ -212,25 +212,62 @@ object SiteStandardThemeBasicForegroundUnionSerializer : kotlinx.serialization.K
     }
 }
 
-    /**
-     * A simplified theme definition for publications, providing basic color customization for content display across different platforms and applications.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = SiteStandardThemeBasicSerializer::class)
-    data class SiteStandardThemeBasic(
-/** Color used for links and button backgrounds. */        @SerialName("accent")
-        val accent: SiteStandardThemeBasicAccentUnion,/** Color used for button text. */        @SerialName("accentForeground")
-        val accentForeground: SiteStandardThemeBasicAccentForegroundUnion,/** Color used for content background. */        @SerialName("background")
-        val background: SiteStandardThemeBasicBackgroundUnion,/** Color used for content text. */        @SerialName("foreground")
-        val foreground: SiteStandardThemeBasicForegroundUnion    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "site.standard.theme.basic"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object SiteStandardThemeBasicSerializer : RecordTaggedSerializer<SiteStandardThemeBasic>(
-        SiteStandardThemeBasic.TYPE_IDENTIFIER,
-        SiteStandardThemeBasic.generatedSerializer(),
+/** A simplified theme definition for publications, providing basic color customization for content display across different platforms and applications. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = SiteStandardThemeBasicSerializer::class)
+data class SiteStandardThemeBasic(
+    /** Color used for links and button backgrounds. */
+    @SerialName("accent")
+    val accent: SiteStandardThemeBasicAccentUnion,
+    /** Color used for button text. */
+    @SerialName("accentForeground")
+    val accentForeground: SiteStandardThemeBasicAccentForegroundUnion,
+    /** Color used for content background. */
+    @SerialName("background")
+    val background: SiteStandardThemeBasicBackgroundUnion,
+    /** Color used for content text. */
+    @SerialName("foreground")
+    val foreground: SiteStandardThemeBasicForegroundUnion,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        accent: SiteStandardThemeBasicAccentUnion,
+        accentForeground: SiteStandardThemeBasicAccentForegroundUnion,
+        background: SiteStandardThemeBasicBackgroundUnion,
+        foreground: SiteStandardThemeBasicForegroundUnion,
+    ) : this(
+        accent,
+        accentForeground,
+        background,
+        foreground,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        accent: SiteStandardThemeBasicAccentUnion = this.accent,
+        accentForeground: SiteStandardThemeBasicAccentForegroundUnion = this.accentForeground,
+        background: SiteStandardThemeBasicBackgroundUnion = this.background,
+        foreground: SiteStandardThemeBasicForegroundUnion = this.foreground,
+    ): SiteStandardThemeBasic = copy(
+        accent = accent,
+        accentForeground = accentForeground,
+        background = background,
+        foreground = foreground,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "site.standard.theme.basic"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object SiteStandardThemeBasicSerializer : ExtensibleLexiconSerializer<SiteStandardThemeBasic>(
+SiteStandardThemeBasic.TYPE_IDENTIFIER,
+    SiteStandardThemeBasic.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

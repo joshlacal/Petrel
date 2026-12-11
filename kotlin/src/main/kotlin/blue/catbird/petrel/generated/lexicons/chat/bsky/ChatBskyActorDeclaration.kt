@@ -16,23 +16,47 @@ object ChatBskyActorDeclarationDefs {
     const val TYPE_IDENTIFIER = "chat.bsky.actor.declaration"
 }
 
-    /**
-     * A declaration of a Bluesky chat account.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @KeepGeneratedSerializer
-    @Serializable(with = ChatBskyActorDeclarationSerializer::class)
-    data class ChatBskyActorDeclaration(
-        @SerialName("allowIncoming")
-        val allowIncoming: String,/** Declaration about group chat invitation preferences for the record owner. */        @SerialName("allowGroupInvites")
-        val allowGroupInvites: String? = null    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "chat.bsky.actor.declaration"
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    object ChatBskyActorDeclarationSerializer : RecordTaggedSerializer<ChatBskyActorDeclaration>(
-        ChatBskyActorDeclaration.TYPE_IDENTIFIER,
-        ChatBskyActorDeclaration.generatedSerializer(),
+/** A declaration of a Bluesky chat account. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = ChatBskyActorDeclarationSerializer::class)
+data class ChatBskyActorDeclaration(
+    @SerialName("allowIncoming")
+    val allowIncoming: String,
+    /** Declaration about group chat invitation preferences for the record owner. */
+    @SerialName("allowGroupInvites")
+    val allowGroupInvites: String? = null,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        allowIncoming: String,
+        allowGroupInvites: String? = null,
+    ) : this(
+        allowIncoming,
+        allowGroupInvites,
+        emptyMap(),
     )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        allowIncoming: String = this.allowIncoming,
+        allowGroupInvites: String? = this.allowGroupInvites,
+    ): ChatBskyActorDeclaration = copy(
+        allowIncoming = allowIncoming,
+        allowGroupInvites = allowGroupInvites,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "chat.bsky.actor.declaration"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object ChatBskyActorDeclarationSerializer : ExtensibleLexiconSerializer<ChatBskyActorDeclaration>(
+ChatBskyActorDeclaration.TYPE_IDENTIFIER,
+    ChatBskyActorDeclaration.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

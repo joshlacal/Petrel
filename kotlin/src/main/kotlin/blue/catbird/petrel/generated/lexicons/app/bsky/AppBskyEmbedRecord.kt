@@ -332,7 +332,36 @@ object AppBskyEmbedRecordViewRecordEmbedsUnionSerializer : kotlinx.serialization
         }
     }
 
-@Serializable
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyEmbedRecordSerializer::class)
 data class AppBskyEmbedRecord(
     @SerialName("record")
-    val record: ComAtprotoRepoStrongRef)
+    val record: ComAtprotoRepoStrongRef,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        record: ComAtprotoRepoStrongRef,
+    ) : this(
+        record,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        record: ComAtprotoRepoStrongRef = this.record,
+    ): AppBskyEmbedRecord = copy(
+        record = record,
+        extraFields = this.extraFields,
+    )
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyEmbedRecordSerializer : ExtensibleLexiconSerializer<AppBskyEmbedRecord>(
+"",
+    AppBskyEmbedRecord.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

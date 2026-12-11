@@ -16,15 +16,46 @@ object AppBskyEmbedDefsDefs {
     const val TYPE_IDENTIFIER = "app.bsky.embed.defs"
 }
 
-    /**
-     * width:height represents an aspect ratio. It may be approximate, and may not correspond to absolute dimensions in any given unit.
-     */
-    @Serializable
-    data class AppBskyEmbedDefsAspectRatio(
-        @SerialName("width")
-        val width: Long,        @SerialName("height")
-        val height: Long    ) {
-        companion object {
-            const val TYPE_IDENTIFIER = "app.bsky.embed.defs#aspectRatio"
-        }
+/** width:height represents an aspect ratio. It may be approximate, and may not correspond to absolute dimensions in any given unit. */
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = AppBskyEmbedDefsAspectRatioSerializer::class)
+data class AppBskyEmbedDefsAspectRatio(
+    @SerialName("width")
+    val width: Long,
+    @SerialName("height")
+    val height: Long,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        width: Long,
+        height: Long,
+    ) : this(
+        width,
+        height,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        width: Long = this.width,
+        height: Long = this.height,
+    ): AppBskyEmbedDefsAspectRatio = copy(
+        width = width,
+        height = height,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.embed.defs#aspectRatio"
     }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyEmbedDefsAspectRatioSerializer : ExtensibleLexiconSerializer<AppBskyEmbedDefsAspectRatio>(
+"",
+    AppBskyEmbedDefsAspectRatio.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)

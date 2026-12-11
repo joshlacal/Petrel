@@ -150,6 +150,8 @@ Create a `RepositoryWriter(did)` for a new account snapshot, or open a signed CA
 
 Applications with hardware or provider-managed signing keys can supply `commit(revision, publicKey, sign)`. The callback receives the unsigned commit bytes. Petrel verifies the returned signature before advancing the revision. Petrel performs no private-key arithmetic itself. K-256 signing, key generation and public-key derivation run in libsecp256k1, which uses constant-time code and RFC 6979 nonces and always returns low-S signatures. P-256 key generation, signing and public-key derivation from imported private bytes use the JVM cryptography provider. Verification uses only public inputs and runs in pure JVM code. The OAuth and service authentication APIs also accept application-managed signers. [Cryptographic implementation](src/main/kotlin/blue/catbird/petrel/core/crypto/ATProtoCrypto.kt)
 
+Generated record types and the nested values they reference retain unrecognized JSON properties in `extraFields` when decoded with `DEFAULT_JSON`. A data class's `copy` carries those fields with the value, including when an application edits or reorders a list. Known properties and the canonical record type take precedence when encoding. A strict `Json` instance still rejects unrecognized properties.
+
 ### Commit diffs
 
 `commitWithDiff(revision, signingKey)` (or the `publicKey, sign` overload) returns a `RepositoryCommit` holding everything `commit` returns plus the change since the writer's previous revision:
