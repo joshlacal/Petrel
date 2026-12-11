@@ -450,10 +450,15 @@ extension ATProtocolUnknown: PetrelJSONCodable {
     ) throws(CodingError.Decoding) -> ATProtocolUnknown {
         _PetrelPureDecodeScope.markImpure()
         if _PetrelUnknownModeScope.isLazy {
-            if !_PetrelNewCodableStrictScope.isStrict {
-                return try ATProtocolUnknown(_storage: .rawJSON(decoder.decodeRawJSONBytes()))
+            if _PetrelNewCodableStrictScope.isStrict {
+                return try ATProtocolUnknown(data: ATProtoData.decode(from: &decoder))
             }
-            return try ATProtocolUnknown(data: ATProtoData.decode(from: &decoder))
+            if _PetrelUnknownModeScope.isMaterializingGeneric {
+                // Same slot builder the eager fallback uses: full AT data model checks, and an
+                // over-deep value degrades to a placeholder as it does under Foundation.
+                return try ATProtocolUnknown(data: ATProtoData._decodeSlotIteratively(from: &decoder).data)
+            }
+            return try ATProtocolUnknown(_storage: .rawJSON(decoder.decodeRawJSONBytes()))
         }
         var enteredObject = false
         let objectResult = decoder.tryDecode { d throws(CodingError.Decoding) in
@@ -726,10 +731,13 @@ extension ATProtocolUnknown: PetrelCBORCodable {
     ) throws(CodingError.Decoding) -> ATProtocolUnknown {
         _PetrelPureDecodeScope.markImpure()
         if _PetrelUnknownModeScope.isLazy {
-            if !_PetrelNewCodableStrictScope.isStrict {
-                return try decodeDAGCBORLazy(from: &decoder)
+            if _PetrelNewCodableStrictScope.isStrict {
+                return try ATProtocolUnknown(data: ATProtoData.decode(from: &decoder))
             }
-            return try ATProtocolUnknown(data: ATProtoData.decode(from: &decoder))
+            if _PetrelUnknownModeScope.isMaterializingGeneric {
+                return try ATProtocolUnknown(data: ATProtoData._decodeCBORSlotIteratively(from: &decoder).data)
+            }
+            return try decodeDAGCBORLazy(from: &decoder)
         }
         var enteredObject = false
         let objectResult = decoder.tryDecode { d throws(CodingError.Decoding) in

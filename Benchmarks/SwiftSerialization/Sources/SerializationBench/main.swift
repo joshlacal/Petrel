@@ -509,6 +509,92 @@ func benchThreeTierTimeline(_ label: String, fixture file: String) throws {
     recordEntry(suite: "W1b", tier: "Tier 3 (UI Hydrate)", name: "\(label): lazy + 2x access all \(nAll) (uncached)", direction: "decode", bytes: data.count, measurement: tier3Repeat2x, baselineName: "Tier 1 2x", baselineMeasurement: tier1Repeat2x)
 }
 
+// MARK: - W1d: Generic (Untyped) Unknown Slots
+
+/// Every unknown slot materialized as generic `ATProtoData`: the Foundation backend in `.lazy`
+/// mode (the only way to get that before `withGenericUnknownDecoding`) against
+/// `ATProtoDecoding.withGenericUnknownDecoding` on the `swift-serialization` backend.
+@MainActor
+func benchGenericUnknown(_ label: String, fixture file: String) throws {
+    let data = BenchFixtures.fixture(file)
+    func foundationGeneric() throws -> AppBskyFeedGetTimeline.Output {
+        try ATProtoDecoding.withUnknownDecodingMode(.lazy) {
+            try _PetrelSerializationBackendControl.withFoundationFallback {
+                try JSONCoders.decode(AppBskyFeedGetTimeline.Output.self, from: data)
+            }
+        }
+    }
+    func directGeneric() throws -> AppBskyFeedGetTimeline.Output {
+        try ATProtoDecoding.withGenericUnknownDecoding {
+            try JSONCoders.decode(AppBskyFeedGetTimeline.Output.self, from: data)
+        }
+    }
+
+    // Pre-timing correctness: equal values, every slot generic, equal JSON (order-insensitive).
+    let fdValue = try foundationGeneric()
+    let ncValue = try directGeneric()
+    check(fdValue.feed == ncValue.feed, "\(label) W1d: generic values differ")
+    check(ncValue.feed.allSatisfy { $0.post.record.typeIdentifier != nil && $0.post.record.decoded(AppBskyFeedPost.self) == nil },
+          "\(label) W1d: slot was typed, not generic")
+    let fdEncoded = try _PetrelSerializationBackendControl.withFoundationFallback { try JSONCoders.encode(fdValue) }
+    let ncEncoded = try JSONCoders.encode(ncValue)
+    let fdObject = try JSONSerialization.jsonObject(with: fdEncoded) as? NSObject
+    let ncObject = try JSONSerialization.jsonObject(with: ncEncoded) as? NSObject
+    check(fdObject != nil && fdObject == ncObject, "\(label) W1d: re-encoded JSON differs")
+    print("✓ [W1d] \(label): \(ncValue.feed.count) generic slots; Foundation-generic == direct generic")
+
+    guard matchesFilter("W1d \(label)") else { return }
+    let fdDec = try engineMeasure(label: "W1d.fd.decode", samples: samples, targetSampleMs: targetSampleMs) {
+        engineBlackHole(try foundationGeneric())
+    }
+    let ncDec = try engineMeasure(label: "W1d.nc.decode", samples: samples, targetSampleMs: targetSampleMs) {
+        engineBlackHole(try directGeneric())
+    }
+    let fdEnc = try engineMeasure(label: "W1d.fd.encode", samples: samples, targetSampleMs: targetSampleMs) {
+        engineBlackHole(try _PetrelSerializationBackendControl.withFoundationFallback { try JSONCoders.encode(fdValue) })
+    }
+    let ncEnc = try engineMeasure(label: "W1d.nc.encode", samples: samples, targetSampleMs: targetSampleMs) {
+        engineBlackHole(try JSONCoders.encode(ncValue))
+    }
+    recordEntry(suite: "W1d", tier: "Generic (Foundation)", name: "\(label) [lazy + Foundation]", direction: "decode", bytes: data.count, measurement: fdDec)
+    recordEntry(suite: "W1d", tier: "Generic (direct)", name: "\(label) [withGenericUnknownDecoding]", direction: "decode", bytes: data.count, measurement: ncDec, baselineName: "lazy + Foundation", baselineMeasurement: fdDec)
+    recordEntry(suite: "W1d", tier: "Generic (Foundation)", name: "\(label) [lazy + Foundation]", direction: "encode", bytes: fdEncoded.count, measurement: fdEnc)
+    recordEntry(suite: "W1d", tier: "Generic (direct)", name: "\(label) [withGenericUnknownDecoding]", direction: "encode", bytes: ncEncoded.count, measurement: ncEnc, baselineName: "lazy + Foundation", baselineMeasurement: fdEnc)
+}
+
+/// One post record as generic `ATProtoData` against the generated type, both through DAG-CBOR.
+@MainActor
+func benchGenericRecordCBOR() throws {
+    let timeline = try JSONCoders.decode(AppBskyFeedGetTimeline.Output.self, from: BenchFixtures.fixture("timeline-valid-50"))
+    guard let post = timeline.feed.lazy.compactMap({ $0.post.record.decoded(AppBskyFeedPost.self) }).first else {
+        check(false, "W1d record: no post")
+        return
+    }
+    let bytes = try DAGCBOR.encode(post)
+    let generic = try ATProtoData.decodedFromDAGCBOR(bytes)
+    check(try DAGCBOR.encode(generic) == bytes, "W1d record: generic DAG-CBOR round-trip differs")
+    check(try DAGCBOR.encode(AppBskyFeedPost.decodedFromDAGCBOR(bytes)) == bytes, "W1d record: typed DAG-CBOR round-trip differs")
+    print("✓ [W1d] post record \(bytes.count) B: generic and typed DAG-CBOR round-trips OK")
+
+    guard matchesFilter("W1d record") else { return }
+    let typedDec = try engineMeasure(label: "W1d.rec.typed.decode", samples: samples, targetSampleMs: targetSampleMs) {
+        engineBlackHole(try AppBskyFeedPost.decodedFromDAGCBOR(bytes))
+    }
+    let genericDec = try engineMeasure(label: "W1d.rec.generic.decode", samples: samples, targetSampleMs: targetSampleMs) {
+        engineBlackHole(try ATProtoData.decodedFromDAGCBOR(bytes))
+    }
+    let typedEnc = try engineMeasure(label: "W1d.rec.typed.encode", samples: samples, targetSampleMs: targetSampleMs) {
+        engineBlackHole(try DAGCBOR.encode(post))
+    }
+    let genericEnc = try engineMeasure(label: "W1d.rec.generic.encode", samples: samples, targetSampleMs: targetSampleMs) {
+        engineBlackHole(try DAGCBOR.encode(generic))
+    }
+    recordEntry(suite: "W1d", tier: "Record (typed)", name: "post record DAG-CBOR [AppBskyFeedPost]", direction: "decode", bytes: bytes.count, measurement: typedDec)
+    recordEntry(suite: "W1d", tier: "Record (generic)", name: "post record DAG-CBOR [ATProtoData]", direction: "decode", bytes: bytes.count, measurement: genericDec, baselineName: "typed", baselineMeasurement: typedDec)
+    recordEntry(suite: "W1d", tier: "Record (typed)", name: "post record DAG-CBOR [AppBskyFeedPost]", direction: "encode", bytes: bytes.count, measurement: typedEnc)
+    recordEntry(suite: "W1d", tier: "Record (generic)", name: "post record DAG-CBOR [ATProtoData]", direction: "encode", bytes: bytes.count, measurement: genericEnc, baselineName: "typed", baselineMeasurement: typedEnc)
+}
+
 // MARK: - W1c: Controlled Alternate & Adversarial Input Shapes
 
 @MainActor
@@ -892,6 +978,11 @@ do {
     // W1b: Explicit 3-tier timeline decode separation
     try benchThreeTierTimeline("timeline-valid-50", fixture: "timeline-valid-50")
     try benchThreeTierTimeline("timeline-real", fixture: "timeline-real")
+
+    // W1d: Generic (untyped) unknown slots and records
+    try benchGenericUnknown("timeline-valid-50", fixture: "timeline-valid-50")
+    try benchGenericUnknown("timeline-real", fixture: "timeline-real")
+    try benchGenericRecordCBOR()
 
     // W1c: Controlled alternate & adversarial input shapes
     try benchAdversarialShapes("timeline-valid-50", fixture: "timeline-valid-50")
