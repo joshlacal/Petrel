@@ -243,18 +243,6 @@ package struct IPAddress: Sendable {
     }
 
     static func isValidIPv6(_ string: String) -> Bool {
-        let validChars = CharacterSet(charactersIn: "0123456789abcdefABCDEF:")
-        let stringChars = CharacterSet(charactersIn: string)
-
-        guard stringChars.isSubset(of: validChars),
-              string.contains(":"),
-              !string.hasPrefix(":"),
-              !string.hasSuffix(":") || string.hasSuffix("::")
-        else {
-            return false
-        }
-
-        let groups = string.split(separator: ":")
-        return groups.count >= 3 && groups.count <= 8
+        ipv6Bytes(string) != nil
     }
 }
