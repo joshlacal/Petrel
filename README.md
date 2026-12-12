@@ -40,7 +40,7 @@ let package = Package(
         .iOS(.v18),
     ],
     dependencies: [
-        .package(url: "https://github.com/joshlacal/Petrel.git", from: "3.1.0"),
+        .package(url: "https://github.com/joshlacal/Petrel.git", from: "3.2.0"),
     ],
     targets: [
         .target(
@@ -54,7 +54,7 @@ let package = Package(
 ```
 
 Lexicon regenerations ship as minor versions and can change generated initializers. For
-source stability, use `.upToNextMinor(from: "3.1.0")`. On Linux, install
+source stability, use `.upToNextMinor(from: "3.2.0")`. On Linux, install
 `libsecret-1-dev`, `libglib2.0-dev` and `pkg-config` first.
 
 ## Example

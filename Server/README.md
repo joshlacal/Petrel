@@ -126,7 +126,7 @@ sudo journalctl -u petrel-cab-server -f
 `PetrelOAuthServer`, the framework-agnostic AT Protocol OAuth authorization server, and `PetrelOAuthServerHummingbird`, its Hummingbird adapter and pinned SwiftNIO transport, are products of the root Petrel package. The adapter needs the `OAuthServerHummingbird` package trait, which brings in Hummingbird and SwiftNIO:
 
 ```swift
-.package(url: "https://github.com/joshlacal/Petrel.git", from: "3.1.0", traits: ["OAuthServerHummingbird"])
+.package(url: "https://github.com/joshlacal/Petrel.git", from: "3.2.0", traits: ["OAuthServerHummingbird"])
 ```
 
 Enable the trait in the consuming manifest to build the adapter and its transport dependencies.

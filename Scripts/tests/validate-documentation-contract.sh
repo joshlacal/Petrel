@@ -161,7 +161,7 @@ while IFS= read -r required_manifest_fragment; do
 done <<'MANIFEST'
 .macOS(.v15)
 .iOS(.v18)
-from: "3.1.0"
+from: "3.2.0"
 .product(name: "Petrel", package: "Petrel")
 MANIFEST
 
