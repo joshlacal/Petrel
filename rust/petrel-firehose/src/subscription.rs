@@ -14,16 +14,27 @@ use crate::decoder::{
     EventStreamIgnoredFrame, IgnoredFrameReason, RelayFrame, RelayFrameDecoder,
     RelayFrameDecodingMode, lenient_frame_hints,
 };
+use futures_util::StreamExt;
+
 use crate::pump::{
     BoxedEventStream, EventStreamCursorCoordinator, EventStreamError, EventStreamPumpConfiguration,
     EventStreamStep, FirehoseBackoffConfiguration, FirehoseCursorStorage, FirehoseStreamError,
     InMemoryFirehoseCursorStorage, make_pump_stream,
 };
+use crate::resync::{RepositoryResynchronizer, ResyncError, ResyncOutcome};
 use crate::transport::{
     FirehoseSubscriptionError, FirehoseWebSocketOptions, FirehoseWebSocketSessionFactory,
     default_websocket_factory,
 };
 use crate::types::RelayEvent;
+
+/// Output of [`FirehoseSubscription::events_with_resync`]: the decoded stream event paired with
+/// its repository synchronization outcome (`Some` for `#commit` and `#sync`, `None` otherwise).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResynchronizedFirehoseEvent {
+    pub event: FirehoseSubscriptionEvent,
+    pub resync: Option<ResyncOutcome>,
+}
 
 /// Events emitted by [`FirehoseSubscription`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -217,6 +228,56 @@ impl FirehoseSubscription {
             ),
             Arc::new(FirehoseSubscriptionEvent::IgnoredFrame),
         )
+    }
+
+    /// Connects and returns a pull-based stream that applies opt-in repository re-synchronization
+    /// (`draft-holmgren-at-repository-04` §8.6) to `#commit` and `#sync` events.
+    ///
+    /// Uses `resynchronizer`'s configured upstream URL, or falls back to this subscription's own
+    /// direct upstream URL (`wss://` -> `https://`, `ws://` -> `http://`). Existing consumers that
+    /// call [`Self::events`] keep their behaviour unchanged.
+    pub fn events_with_resync(
+        &self,
+        resynchronizer: Arc<RepositoryResynchronizer>,
+    ) -> BoxedEventStream<Result<ResynchronizedFirehoseEvent, FirehoseStreamError>> {
+        let base_stream = self.events();
+        let subscription_url = self.configuration.url.clone();
+        Box::pin(futures_util::stream::unfold(
+            (base_stream, resynchronizer, subscription_url),
+            |(mut stream, resync, sub_url)| async move {
+                let item = stream.next().await?;
+                let next_item = match item {
+                    Err(err) => Err(err),
+                    Ok(ev) => {
+                        if let FirehoseSubscriptionEvent::Event(relay_event) = &ev {
+                            match resync
+                                .handle_event_with_upstream(relay_event, Some(&sub_url))
+                                .await
+                            {
+                                Ok(outcome) => Ok(ResynchronizedFirehoseEvent {
+                                    event: ev,
+                                    resync: outcome,
+                                }),
+                                Err(ResyncError::SecurityViolation(msg)) => {
+                                    Err(FirehoseStreamError::Subscription(
+                                        FirehoseSubscriptionError::SecurityViolation(msg),
+                                    ))
+                                }
+                                Err(_) => Err(FirehoseStreamError::Subscription(
+                                    FirehoseSubscriptionError::ResynchronizationRequired,
+                                )),
+                            }
+                        } else {
+                            Ok(ResynchronizedFirehoseEvent {
+                                event: ev,
+                                resync: None,
+                            })
+                        }
+                    }
+                };
+                Some((next_item, (stream, resync, sub_url)))
+            },
+        ))
     }
 
     // Signature fixed by `DecodeFn`; a single frame can no longer fail the stream.

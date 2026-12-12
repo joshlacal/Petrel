@@ -4,9 +4,11 @@ import blue.catbird.petrel.core.cbor.CidV1
 import blue.catbird.petrel.core.repo.CommitDiffVerifier
 import blue.catbird.petrel.core.repo.CommitDiffVerifier.CommitVerificationException
 import blue.catbird.petrel.core.repo.CommitDiffVerifier.Reason
+import blue.catbird.petrel.core.repo.CarRepo
 import blue.catbird.petrel.core.repo.RepoOp
 import blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposCommit
 import blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposRepoOp
+import blue.catbird.petrel.generated.ComAtprotoSyncSubscribeReposSync
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -43,6 +45,37 @@ fun ComAtprotoSyncSubscribeReposCommit.verify(signingKey: String): CommitDiffVer
         throw CommitVerificationException(Reason.INVALID_COMMIT, "event rev $rev differs from the signed rev ${verified.commit.rev.value}")
     }
     return verified
+}
+
+/**
+ * Verifies a firehose `#sync` event's signed commit object against [signingKey]
+ * (`draft-holmgren-at-repository-04` §8.4.3).
+ *
+ * @throws CommitVerificationException naming the failed check.
+ */
+fun ComAtprotoSyncSubscribeReposSync.verify(signingKey: String): CarRepo.RepoCommit {
+    val archive = try {
+        CarRepo.readCar(blocks.data, verifyBlockHashes = true)
+    } catch (e: IllegalArgumentException) {
+        throw CommitVerificationException(Reason.INVALID_CAR, e.message ?: "invalid sync CAR", e)
+    }
+    val commitBytes = archive.blocks[archive.rootCid]
+        ?: throw CommitVerificationException(Reason.INVALID_COMMIT, "sync CAR missing root commit ${archive.rootCid}")
+    val commit = try {
+        CarRepo.parseCommit(archive.rootCid, commitBytes, verifyCid = false)
+    } catch (e: IllegalArgumentException) {
+        throw CommitVerificationException(Reason.INVALID_COMMIT, e.message ?: "invalid commit block", e)
+    }
+    if (commit.did != did) {
+        throw CommitVerificationException(Reason.DID_MISMATCH, "sync commit DID ${commit.did} differs from event DID $did")
+    }
+    if (commit.rev.value != rev) {
+        throw CommitVerificationException(Reason.INVALID_COMMIT, "sync event rev $rev differs from signed rev ${commit.rev.value}")
+    }
+    if (!commit.verifySignature(signingKey)) {
+        throw CommitVerificationException(Reason.BAD_SIGNATURE, "invalid signature on sync commit ${commit.cid}")
+    }
+    return commit
 }
 
 private fun ComAtprotoSyncSubscribeReposRepoOp.toRepoOp(): RepoOp {
