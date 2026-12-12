@@ -105,7 +105,7 @@ struct SyntaxSIMDDifferentialTests {
         static let tidAlphabet = Array("234567abcdefghijklmnopqrstuvwxyz".utf8)
 
         static func tid(_ s: [UInt8]) -> Bool {
-            s.count == 13 && s.allSatisfy(tidAlphabet.contains) && tidAlphabet.prefix(16).contains(s[0])
+            s.count == 13 && s.allSatisfy(tidAlphabet.contains) && tidAlphabet.prefix(8).contains(s[0])
         }
 
         static func cid(_ s: [UInt8]) -> Bool {

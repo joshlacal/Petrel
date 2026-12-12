@@ -399,21 +399,13 @@ async fn genesis_engine_commit_diff_and_reference_surface_lifecycle() {
     .unwrap();
     assert_eq!(verified_event.commit.cid, commit_two.commit.cid);
 
-    // Verify sync event CAR (commit + MST root block)
-    let root_mst_bytes = store
-        .get_block(&commit_two.commit.data_cid)
-        .await
-        .unwrap()
-        .unwrap();
+    // Verify sync event CAR: only the commit object (no MST root block, draft §8.4.3)
     let sync_car = petrel_repo::PublicRepositoryCAR::write(
         std::slice::from_ref(&commit_two.commit.cid),
-        &[
-            RepositoryBlock::new(
-                commit_two.commit.cid.clone(),
-                commit_two.commit.signed_commit_bytes.clone(),
-            ),
-            RepositoryBlock::new(commit_two.commit.data_cid.clone(), root_mst_bytes),
-        ],
+        &[RepositoryBlock::new(
+            commit_two.commit.cid.clone(),
+            commit_two.commit.signed_commit_bytes.clone(),
+        )],
     )
     .unwrap();
     let sync_commit = CommitDiff::verify_sync_event(

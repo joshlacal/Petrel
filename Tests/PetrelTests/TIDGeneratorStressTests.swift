@@ -181,10 +181,8 @@ struct TIDGeneratorStressTests {
     // MARK: - Revisions with the high bit set
 
     /// Thirteen base32 characters carry 65 bits. The syntax limits the first
-    /// character to `234567abcdefghij` (values 0–15), which clears bit 64 but not
-    /// bit 63: `c` through `j` (values 8–15) set the top bit of the 64-bit
-    /// integer. Such a TID is valid syntax, yet no generated TID — whose top bit
-    /// is always zero — can sort after it.
+    /// character to `234567ab` (values 0–7), so the top bit of the 64-bit integer
+    /// is always zero, as it is for every generated TID.
     @Test("first characters 2-7, a, b leave the high bit clear and can be followed", arguments: Array("234567ab"))
     func lowFirstCharactersCanBeFollowed(_ first: Character) async throws {
         let generator = TIDGenerator(clockID: 0, clock: { 1_700_000_000_000_000 })
@@ -195,30 +193,11 @@ struct TIDGeneratorStressTests {
         #expect(next.toString() > previous.toString())
     }
 
-    @Test("first characters c-j set the high bit and cannot be followed", arguments: Array("cdefghij"))
-    func highFirstCharactersCannotBeFollowed(_ first: Character) async throws {
-        let generator = TIDGenerator(clockID: 0, clock: { 1_700_000_000_000_000 })
+    @Test("first characters c-j set the high bit and are not valid TIDs", arguments: Array("cdefghij"))
+    func highFirstCharactersAreInvalid(_ first: Character) {
         let string = String(first) + "222222222222"
-        // Valid syntax: the specification's first-character set includes c-j.
-        #expect(TID.isValidTID(string))
-        let previous = try TID(tidString: string)
-        #expect(previous.hasHighBitSet)
-
-        // Every TID a generator can produce sorts below it, so returning one would
-        // silently break a revision chain.
-        let largestGenerated = try TID(timestampMicros: (1 << 53) - 1, clockID: 1023)
-        #expect(largestGenerated < previous)
-        #expect(largestGenerated.toString() < string)
-
-        do {
-            let next = try await generator.next(after: previous)
-            Issue.record("expected an error, got \(next), which sorts below \(previous)")
-        } catch let error as ATProtocolError {
-            guard case .invalidTID = error else {
-                Issue.record("expected .invalidTID, got \(error)")
-                return
-            }
-        }
+        #expect(!TID.isValidTID(string))
+        #expect(throws: ATProtocolError.self) { try TID(tidString: string) }
     }
 
     /// The case from review: clock 1_700_000_000_000_000, clock identifier 0 and
@@ -226,8 +205,8 @@ struct TIDGeneratorStressTests {
     @Test("an external revision with the high bit set is refused, not answered with an older TID")
     func highBitRevisionIsRefused() async throws {
         let generator = TIDGenerator(clockID: 0, clock: { 1_700_000_000_000_000 })
-        let previous = try TID(tidString: "c222222222222")
-        await #expect(throws: ATProtocolError.self) { try await generator.next(after: previous) }
+        // `c222222222222` has the high bit set, so it is no longer a valid TID at all.
+        #expect(throws: ATProtocolError.self) { try TID(tidString: "c222222222222") }
 
         // The refusal does not disturb the generator.
         let ordinary = await generator.nextTID()

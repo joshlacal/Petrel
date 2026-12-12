@@ -166,6 +166,7 @@ struct EventStreamFrameDecoderTests {
         TestDAGCBOR.frame(header: .map([("op", .unsigned(1))]), payload: .map([]))
       )
     }
+    #expect(ATProtoWebSocketFrameDecoder.maximumFrameBytes == 5 * 1024 * 1024)
     #expect(throws: (any Error).self) {
       try ATProtoWebSocketFrameDecoder.decode(Data(repeating: 0, count: ATProtoWebSocketFrameDecoder.maximumFrameBytes + 1))
     }

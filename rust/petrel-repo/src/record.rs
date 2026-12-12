@@ -41,9 +41,18 @@ pub struct Record {
 impl Record {
     /// Wraps an already-constructed field map after validating AT Protocol
     /// data-model rules (strict policy by default).
+    ///
+    /// Records built here are for writing, so blob references must also meet the
+    /// repository draft write rules: exactly `$type`, `ref`, `mimeType` and `size`,
+    /// with a positive size. Readers stay tolerant, because published repositories
+    /// contain zero-size blob references and one bad record must not fail a whole
+    /// repository (draft §3.3).
     pub fn new(fields: impl Into<Map>) -> Result<Self, RecordCodecError> {
         let fields = fields.into();
         RecordCodec::validate_record_map(&fields, &RepositoryReadPolicy::strict())?;
+        for value in fields.values() {
+            check_blobs_for_write(value)?;
+        }
         Ok(Self { fields })
     }
 
@@ -331,6 +340,35 @@ fn validate_value(
             }
             Ok(())
         }
+    }
+}
+
+/// Write-side blob rules from the repository draft (§9.1). Depth is already bounded by
+/// `validate_record_map`, which runs first.
+fn check_blobs_for_write(value: &Value) -> Result<(), RecordCodecError> {
+    match value {
+        Value::Array(items) => items.iter().try_for_each(check_blobs_for_write),
+        Value::Object(map) => {
+            if matches!(map.get("$type"), Some(Value::String(kind)) if kind == "blob") {
+                if let Some(extra) = map
+                    .keys()
+                    .find(|key| !matches!(key.as_str(), "$type" | "ref" | "mimeType" | "size"))
+                {
+                    return Err(RecordCodecError::InvalidBlob(format!(
+                        "blob object has unexpected field {extra:?}"
+                    )));
+                }
+                if let Some(Value::Integer(size)) = map.get("size")
+                    && *size <= 0
+                {
+                    return Err(RecordCodecError::InvalidBlob(format!(
+                        "blob size must be non-zero and positive (got {size})"
+                    )));
+                }
+            }
+            map.values().try_for_each(check_blobs_for_write)
+        }
+        _ => Ok(()),
     }
 }
 

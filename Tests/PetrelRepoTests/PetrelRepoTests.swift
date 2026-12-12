@@ -133,7 +133,7 @@ final class PetrelRepoTests: XCTestCase {
         let key = try fixedSigningKey()
         XCTAssertNoThrow(try PublicRepositoryGenesisCodec.create(
             did: did,
-            revision: "i234567abcdef",
+            revision: "a234567abcdef",
             signingKey: key
         ))
         XCTAssertThrowsError(try PublicRepositoryGenesisCodec.create(
@@ -151,7 +151,7 @@ final class PetrelRepoTests: XCTestCase {
             revision: revision,
             signingKey: key
         ))
-        XCTAssertNoThrow(try EmptyPublicRepository(did: did, revision: "i234567abcdef"))
+        XCTAssertNoThrow(try EmptyPublicRepository(did: did, revision: "a234567abcdef"))
         XCTAssertThrowsError(try EmptyPublicRepository(did: did, revision: "0"))
     }
 

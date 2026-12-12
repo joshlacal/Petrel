@@ -693,8 +693,8 @@ public enum ATProtoSyntax {
     public static func isValidTIDBytes(_ bytes: Span<UInt8>) -> Bool {
         guard bytes.count == 13 else { return false }
         let b0 = bytes[0]
-        // First character must be in 234567abcdefghij (low 4 bits only).
-        guard (b0 &- 0x32) <= 5 || (b0 &- 0x61) <= 9 else { return false }
+        // First character must be in 234567ab (top bit of the 64-bit value is 0).
+        guard (b0 &- 0x32) <= 5 || (b0 &- 0x61) <= 1 else { return false }
         for idx in 1 ..< 13 {
             let b = bytes[idx]
             guard (b &- 0x61) <= 25 || (b &- 0x32) <= 5 else { return false }
@@ -722,9 +722,9 @@ public enum ATProtoSyntax {
             }
             value = (value &<< 5) | digit
         }
-        // 13 characters carry 65 bits, so the first may only use its low four.
-        guard first < 16 else {
-            return .failure("first character must be one of 234567abcdefghij")
+        // 13 characters carry 65 bits; the top bit must be 0, so the first digit is < 8.
+        guard first < 8 else {
+            return .failure("first character must be one of 234567ab")
         }
         return .success(value)
     }

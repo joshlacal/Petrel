@@ -273,10 +273,10 @@ public enum PublicRepositoryRecordCodec {
               case let .string(mimeType)? = fields["mimeType"],
               validBlobMIMEType(mimeType),
               case let .integer(size)? = fields["size"],
-              // The data model only requires a non-negative size. How large a
+              // The draft requires a non-zero, positive size. How large a
               // blob a service accepts is that service's policy, enforced
               // where blobs are uploaded, not where they are referenced.
-              size >= 0
+              size > 0
         else {
             throw PublicRepositoryDomainError.invalidRecordType
         }

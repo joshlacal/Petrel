@@ -34,14 +34,25 @@ final class PublicRelayVerifierTests: XCTestCase {
       (valid + Data([0xf6]), .trailingFrameBytes),
       (nonCanonicalIdentityFrame(), .nonCanonicalCBOR),
       (nonCanonicalHeaderOrderIdentityFrame(), .nonCanonicalCBOR),
-      (identityFrame(seq: 1, headerType: "#unknown"), .unknownEventKind),
-      (identityFrame(seq: 1, headerOp: -1), .invalidFrameHeader),
-      (identityFrame(seq: 1, extraBodyEntry: ("unexpected", .null)), .invalidEventBody),
+      // An error frame must carry a string `error`; an extra `t` header key is tolerated.
+      (identityFrame(seq: 1, headerOp: -1), .invalidEventBody),
     ]
     for (candidate, expected) in mutations {
       XCTAssertThrowsError(try strictDecode(candidate)) {
         XCTAssertEqual($0 as? RelayVerifierError, expected)
       }
+    }
+    // The repository draft lets producers add fields and new message types, so strict
+    // producer checking accepts an extra body field and ignores an unknown type.
+    XCTAssertEqual(
+      try strictDecode(identityFrame(seq: 1, extraBodyEntry: ("unexpected", .null))),
+      .identity(.init(seq: 1, did: did, time: time, handle: "alice.test"))
+    )
+    guard case .ignored = try RelayFrameDecoder.decodeFrame(
+      identityFrame(seq: 1, headerType: "#unknown"),
+      mode: .strict
+    ) else {
+      return XCTFail("an unknown message type must be ignored in strict mode")
     }
   }
 

@@ -260,9 +260,9 @@ class CborFramesTest {
         }
         assertEquals(CborLimitExceeded.Reason.FRAME_SIZE, ex.reason)
 
-        // Default limit (5_000_000 bytes)
+        // Default limit (5 MiB = 5_242_880 bytes)
         val defaultEx = assertThrows(CborLimitExceeded::class.java) {
-            parseBinaryFrame(ByteArray(5_000_001))
+            parseBinaryFrame(ByteArray(5_242_881))
         }
         assertEquals(CborLimitExceeded.Reason.FRAME_SIZE, defaultEx.reason)
     }

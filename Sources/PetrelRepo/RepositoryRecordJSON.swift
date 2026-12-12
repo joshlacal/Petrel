@@ -15,8 +15,8 @@ public enum RepositoryRecordJSONError: Error, Sendable, Equatable {
     case invalidLink
     /// A `$bytes` object is not exactly `{"$bytes": "<base64>"}`.
     case invalidBytes
-    /// A `$type: "blob"` object lacks `ref`, `mimeType` or `size`, or one of
-    /// them has the wrong type.
+    /// A `$type: "blob"` object lacks `ref`, `mimeType` or `size`, one of
+    /// them has the wrong type, `size` is not positive, or it has extra fields.
     case invalidBlob
     /// A record's top level is not an object with a non-empty string `$type`.
     case invalidRecord
@@ -381,9 +381,11 @@ private struct DataModelJSONParser: ~Copyable, ~Sendable {
                 throw RepositoryRecordJSONError.invalidRecord
             }
             if name == "blob" {
-                guard case .link? = fields["ref"],
+                // The draft requires a positive `size` and rejects additional fields.
+                guard fields.count == 4,
+                      case .link? = fields["ref"],
                       case .string? = fields["mimeType"],
-                      case let .integer(size)? = fields["size"], size >= 0 else {
+                      case let .integer(size)? = fields["size"], size > 0 else {
                     throw RepositoryRecordJSONError.invalidBlob
                 }
             }

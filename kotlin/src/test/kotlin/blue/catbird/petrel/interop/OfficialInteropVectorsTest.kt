@@ -520,7 +520,7 @@ class OfficialInteropVectorsTest {
 
     @Test
     fun `SubscriptionTransport enforces 5MB maxFrameSize and blocks remote cleartext ws and SSRF`() {
-        assertEquals(5_000_000L, DEFAULT_SUBSCRIPTION_MAX_FRAME_SIZE)
+        assertEquals(5L * 1024 * 1024, DEFAULT_SUBSCRIPTION_MAX_FRAME_SIZE)
 
         assertEquals(
             "wss://bsky.network/xrpc/com.atproto.sync.subscribeRepos",

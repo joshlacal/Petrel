@@ -27,7 +27,6 @@ public enum FirehoseFrameEncoder {
 
     var entries: [(key: String, value: Any)] = [
       ("seq", seq),
-      ("rebase", false),
       ("tooBig", false),
       ("repo", material.did),
       ("commit", try link(material.commitCID)),

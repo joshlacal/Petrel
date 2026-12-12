@@ -92,7 +92,8 @@ class FirehoseCommitVerificationTest {
         assertRejected(Reason.INVALID_COMMIT, next.copy(rev = genesis.rev), key)
         assertRejected(Reason.INVALID_COMMIT, next.copy(commit = genesis.commit), key)
         assertRejected(Reason.PREV_DATA_MISMATCH, next.copy(prevData = null), key)
-        assertRejected(Reason.MISSING_BLOCK, next.copy(tooBig = true), key)
+        // tooBig is advisory: consumers ignore its value, so the event still verifies on its blocks.
+        next.copy(tooBig = true).verify(key)
     }
 
     @Test

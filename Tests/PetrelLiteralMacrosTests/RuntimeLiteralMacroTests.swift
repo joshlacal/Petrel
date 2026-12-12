@@ -77,7 +77,7 @@ struct RuntimeLiteralMacroTests {
         let tidPairs: [(TID, String)] = [
             (#tid("3jzfcijpj2z2a"), "3jzfcijpj2z2a"),
             (#tid("2222222222222"), "2222222222222"),
-            (#tid("j777777777777"), "j777777777777"),
+            (#tid("b777777777777"), "b777777777777"),
         ]
         for (macroValue, raw) in tidPairs {
             let runtime = try TID(tidString: raw)

@@ -11,7 +11,7 @@
 //! type that decodes successfully; then the generic path
 //! (`RelayFrameDecoder::parse` + `decode_parsed`) would return the same
 //! event. Anything else (an error anywhere, `op: -1`, an unknown `op` or `t`,
-//! a DRISL float, a non-ASCII map key whose Unicode-collision check the
+//! a float (always invalid in a frame), a non-ASCII map key whose Unicode-collision check the
 //! generic path owns, a literal `$link`/`$bytes` key) returns `None`, and the
 //! caller runs the generic path, so every refusal and every ignored frame is
 //! exactly what it was.
@@ -191,8 +191,7 @@ pub(super) fn try_decode(frame: &[u8], mode: RelayFrameDecodingMode) -> Option<R
     let Some(&Fast::Str(event_type)) = get(&header, "t") else {
         return None;
     };
-    // `op` and `t` are present, so two entries means exactly those keys.
-    if event_type.is_empty() || (strict && header.len() != 2) {
+    if event_type.is_empty() {
         return None;
     }
     let (Fast::Map(body), []) = read_item(body_bytes)? else {
@@ -200,10 +199,10 @@ pub(super) fn try_decode(frame: &[u8], mode: RelayFrameDecodingMode) -> Option<R
     };
     let event = match event_type {
         "#commit" => RelayEvent::Commit(commit(&body, strict)?),
-        "#identity" => RelayEvent::Identity(identity(&body, strict)?),
+        "#identity" => RelayEvent::Identity(identity(&body)?),
         "#account" => RelayEvent::Account(account(&body, strict)?),
-        "#sync" => RelayEvent::Sync(sync(&body, strict)?),
-        "#info" => RelayEvent::Info(info(&body, strict)?),
+        "#sync" => RelayEvent::Sync(sync(&body)?),
+        "#info" => RelayEvent::Info(info(&body)?),
         _ => return None,
     };
     Some(RelayFrame::Event(event))
@@ -212,12 +211,8 @@ pub(super) fn try_decode(frame: &[u8], mode: RelayFrameDecodingMode) -> Option<R
 // The helpers below mirror `require_keys`, `required_text`, ... in the parent
 // module over `FastMap`, answering `None` where those return an error.
 
-fn has_keys(map: &FastMap<'_>, required: &[&str], optional: &[&str], exact: bool) -> bool {
+fn has_keys(map: &FastMap<'_>, required: &[&str]) -> bool {
     required.iter().all(|key| get(map, key).is_some())
-        && (!exact
-            || map
-                .iter()
-                .all(|(key, _)| required.contains(key) || optional.contains(key)))
 }
 
 fn text<'de>(map: &FastMap<'de>, key: &str) -> Option<&'de str> {
@@ -262,8 +257,8 @@ fn repo_cid(value: Option<&Fast<'_>>) -> Option<Cid> {
     (cid.blessed_kind() == Some(petrel_core::cid::BlessedKind::DagCbor)).then(|| cid.clone())
 }
 
-fn identity(body: &FastMap<'_>, strict: bool) -> Option<RelayIdentityEvent> {
-    if !has_keys(body, &["seq", "did", "time"], &["handle"], strict) {
+fn identity(body: &FastMap<'_>) -> Option<RelayIdentityEvent> {
+    if !has_keys(body, &["seq", "did", "time"]) {
         return None;
     }
     Some(RelayIdentityEvent {
@@ -275,7 +270,7 @@ fn identity(body: &FastMap<'_>, strict: bool) -> Option<RelayIdentityEvent> {
 }
 
 fn account(body: &FastMap<'_>, strict: bool) -> Option<RelayAccountEvent> {
-    if !has_keys(body, &["seq", "did", "time", "active"], &["status"], strict) {
+    if !has_keys(body, &["seq", "did", "time", "active"]) {
         return None;
     }
     let Some(&Fast::Bool(active)) = get(body, "active") else {
@@ -283,17 +278,8 @@ fn account(body: &FastMap<'_>, strict: bool) -> Option<RelayAccountEvent> {
     };
     let status = optional_text(body, "status").ok()?;
     if strict {
-        const ALLOWED: &[&str] = &[
-            "deactivated",
-            "suspended",
-            "takendown",
-            "desynchronized",
-            "throttled",
-            "deleted",
-        ];
-        let valid_pair = active == status.is_none();
-        let valid_status = status.as_deref().is_none_or(|s| ALLOWED.contains(&s));
-        if !valid_pair || !valid_status {
+        const INACTIVE: &[&str] = &["deactivated", "suspended", "takendown", "deleted"];
+        if active && status.as_deref().is_some_and(|s| INACTIVE.contains(&s)) {
             return None;
         }
     }
@@ -306,8 +292,8 @@ fn account(body: &FastMap<'_>, strict: bool) -> Option<RelayAccountEvent> {
     })
 }
 
-fn sync(body: &FastMap<'_>, strict: bool) -> Option<RelaySyncEvent> {
-    if !has_keys(body, &["seq", "did", "blocks", "rev", "time"], &[], strict) {
+fn sync(body: &FastMap<'_>) -> Option<RelaySyncEvent> {
+    if !has_keys(body, &["seq", "did", "blocks", "rev", "time"]) {
         return None;
     }
     let Some(&Fast::Bytes(blocks)) = get(body, "blocks") else {
@@ -325,8 +311,8 @@ fn sync(body: &FastMap<'_>, strict: bool) -> Option<RelaySyncEvent> {
     })
 }
 
-fn info(body: &FastMap<'_>, strict: bool) -> Option<RelayInfoEvent> {
-    if !has_keys(body, &["name"], &["message"], strict) {
+fn info(body: &FastMap<'_>) -> Option<RelayInfoEvent> {
+    if !has_keys(body, &["name"]) {
         return None;
     }
     Some(RelayInfoEvent {
@@ -338,29 +324,23 @@ fn info(body: &FastMap<'_>, strict: bool) -> Option<RelayInfoEvent> {
 fn commit(body: &FastMap<'_>, strict: bool) -> Option<RelayCommitEvent> {
     if strict {
         let required = [
-            "seq", "rebase", "tooBig", "repo", "commit", "rev", "since", "blocks", "ops", "blobs",
-            "time",
+            "seq", "tooBig", "repo", "commit", "rev", "since", "blocks", "ops", "blobs", "time",
         ];
-        if !has_keys(body, &required, &["prevData"], true) {
+        if !has_keys(body, &required) {
             return None;
         }
-        let Some(Fast::Bool(false)) = get(body, "rebase") else {
+        if get(body, "rebase").is_some_and(|v| !matches!(v, Fast::Bool(false))) {
             return None;
-        };
+        }
         let Some(Fast::Bool(false)) = get(body, "tooBig") else {
             return None;
         };
-        let Some(Fast::Array(blobs)) = get(body, "blobs") else {
-            return None;
-        };
-        if !blobs.iter().all(|blob| matches!(blob, Fast::Link(_))) {
+        if !matches!(get(body, "blobs"), Some(Fast::Array(_))) {
             return None;
         }
     } else if !has_keys(
         body,
         &["seq", "repo", "commit", "rev", "blocks", "ops", "time"],
-        &[],
-        false,
     ) {
         return None;
     }
@@ -409,7 +389,7 @@ fn operation(encoded: &Fast<'_>, strict: bool) -> Option<RelayRepoOp> {
     let Fast::Map(map) = encoded else {
         return None;
     };
-    if !has_keys(map, &["action", "path", "cid"], &["prev"], strict) {
+    if !has_keys(map, &["action", "path", "cid"]) {
         return None;
     }
     let Some(&Fast::Str(action_text)) = get(map, "action") else {

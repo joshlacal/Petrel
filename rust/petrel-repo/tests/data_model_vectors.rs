@@ -136,6 +136,27 @@ fn blob_and_strong_ref_record_codec_parity() {
     assert_eq!(like.typed_blob_references().unwrap(), vec![]);
 }
 
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn blob_refs_reject_zero_size_and_additional_fields_on_write() {
+    let blob_cid = "bafkreiexxtxgfx3tvpg4h5pjzlzvmc2rozjbt5wc6fjlzyqgz4fswzyliq";
+    let record_with = |blob_fields: &str| {
+        format!(
+            r#"{{"$type":"app.bsky.actor.profile","avatar":{{"$type":"blob","ref":{{"$link":"{blob_cid}"}},"mimeType":"image/jpeg"{blob_fields}}}}}"#
+        )
+    };
+    // Reading stays tolerant: published repositories contain zero-size blob references.
+    let read = |blob_fields: &str| Record::from_json_bytes(record_with(blob_fields).as_bytes());
+    assert!(read(r#","size":1"#).is_ok());
+    assert!(read(r#","size":0"#).is_ok());
+    assert!(read(r#","size":1,"extra":true"#).is_ok());
+    // Building a record to write enforces the draft blob rules.
+    let write = |blob_fields: &str| Record::new(read(blob_fields).unwrap().into_fields());
+    assert!(write(r#","size":1"#).is_ok());
+    assert!(write(r#","size":0"#).is_err());
+    assert!(write(r#","size":1,"extra":true"#).is_err());
+}
+
 #[allow(clippy::too_many_lines)]
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]

@@ -64,7 +64,7 @@ final class FirehoseFrameEncoderTests: XCTestCase {
       return XCTFail("body is not a map")
     }
     XCTAssertEqual(entry(bodyEntries, "seq")?.unsigned, 42)
-    XCTAssertEqual(entry(bodyEntries, "rebase")?.bool, false)
+    XCTAssertNil(entry(bodyEntries, "rebase"), "rebase was removed from the draft")
     XCTAssertEqual(entry(bodyEntries, "tooBig")?.bool, false)
     XCTAssertEqual(entry(bodyEntries, "repo")?.text, did)
     XCTAssertEqual(entry(bodyEntries, "commit")?.cidLink, commitCID)
@@ -278,12 +278,12 @@ final class FirehoseFrameEncoderTests: XCTestCase {
     }
   }
 
-  func testCommitBlocksOverTwoMillionRejected() throws {
+  func testCommitBlocksOverTwoMiBRejected() throws {
     let material = commitMaterial(since: nil, prevData: nil, ops: [], commitCID: makeCID(Data([0x01])))
     XCTAssertThrowsError(
-      try FirehoseFrameEncoder.commitFrame(seq: 1, material: material, diffCAR: Data(repeating: 0, count: 2_000_001))
+      try FirehoseFrameEncoder.commitFrame(seq: 1, material: material, diffCAR: Data(repeating: 0, count: 2_097_153))
     ) { error in
-      XCTAssertEqual(error as? FirehoseFrameEncoderError, .blocksTooLarge(actual: 2_000_001, maximum: 2_000_000))
+      XCTAssertEqual(error as? FirehoseFrameEncoderError, .blocksTooLarge(actual: 2_097_153, maximum: 2_097_152))
     }
   }
 
@@ -296,14 +296,14 @@ final class FirehoseFrameEncoderTests: XCTestCase {
     }
   }
 
-  func testCompleteFrameOverFiveMillionRejected() throws {
+  func testCompleteFrameOverFiveMiBRejected() throws {
     XCTAssertThrowsError(
-      try FirehoseFrameEncoder.infoFrame(name: "x", message: String(repeating: "y", count: 5_000_001))
+      try FirehoseFrameEncoder.infoFrame(name: "x", message: String(repeating: "y", count: 5_242_881))
     ) { error in
       guard case let .frameTooLarge(count) = error as? FirehoseFrameEncoderError else {
         return XCTFail("expected frameTooLarge, got \(error)")
       }
-      XCTAssertGreaterThan(count, 5_000_000)
+      XCTAssertGreaterThan(count, 5_242_880)
     }
   }
 

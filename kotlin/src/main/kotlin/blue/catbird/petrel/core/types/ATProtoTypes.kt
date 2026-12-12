@@ -1438,7 +1438,8 @@ data class TID(val value: String) : Comparable<TID> {
         fun isValid(value: String): Boolean {
             if (value.length != 13) return false
             val d0 = tidDigit(value[0])
-            if (d0 !in 0..15) return false
+            // Top bit of the 64-bit value is 0, so the first base32 digit is 0..7 ("234567ab").
+            if (d0 !in 0..7) return false
             for (i in 1 until 13) {
                 if (tidDigit(value[i]) < 0) return false
             }

@@ -34,7 +34,7 @@ public struct PublicRepositoryTID: Hashable, Sendable, Comparable, CustomStringC
 
     @inline(__always)
     internal static func isValidLeadingByte(_ byte: UInt8) -> Bool {
-        (byte >= 0x32 && byte <= 0x37) || (byte >= 0x61 && byte <= 0x6a)
+        (byte >= 0x32 && byte <= 0x37) || (byte >= 0x61 && byte <= 0x62)
     }
 
     @inline(__always)

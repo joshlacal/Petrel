@@ -31,7 +31,7 @@ private val cborLogger = Logger.getLogger("blue.catbird.petrel.runtime.subscript
  * Security resource limits for CBOR subscription frames.
  */
 data class CborLimits(
-    val maxFrameBytes: Int = 5_000_000,
+    val maxFrameBytes: Int = 5 * 1024 * 1024,
     val maxDepth: Int = 64,
     val maxNodes: Int = 10_000,
     val maxDecodedBytes: Int = 15 * 1024 * 1024,
@@ -342,9 +342,8 @@ internal object CborItemScanner {
             7 -> when (additionalInfo) {
                 in 0..23 -> headerSize
                 24 -> if (offset + 2 <= data.size) 2 else -1
-                25 -> if (offset + 3 <= data.size) 3 else -1
-                26 -> if (offset + 5 <= data.size) 5 else -1
-                27 -> if (offset + 9 <= data.size) 9 else -1
+                // Floats (additional info 25/26/27) are not allowed in frames (draft Appendix A.2).
+                25, 26, 27 -> -1
                 31 -> 1
                 else -> -1
             }
@@ -501,30 +500,7 @@ internal class CborDirectJsonDecoder(
                     pos += 1
                     JsonNull
                 }
-                25 -> {
-                    if (pos + 3 > endLimit) throw IllegalArgumentException("Truncated float16")
-                    val bits = ((data[pos + 1].toInt() and 0xFF) shl 8) or (data[pos + 2].toInt() and 0xFF)
-                    pos += 3
-                    JsonPrimitive(float16ToDouble(bits))
-                }
-                26 -> {
-                    if (pos + 5 > endLimit) throw IllegalArgumentException("Truncated float32")
-                    val bits = ((data[pos + 1].toInt() and 0xFF) shl 24) or
-                        ((data[pos + 2].toInt() and 0xFF) shl 16) or
-                        ((data[pos + 3].toInt() and 0xFF) shl 8) or
-                        (data[pos + 4].toInt() and 0xFF)
-                    pos += 5
-                    JsonPrimitive(Float.fromBits(bits).toDouble())
-                }
-                27 -> {
-                    if (pos + 9 > endLimit) throw IllegalArgumentException("Truncated float64")
-                    var bits = 0L
-                    for (i in 1..8) {
-                        bits = (bits shl 8) or (data[pos + i].toLong() and 0xFFL)
-                    }
-                    pos += 9
-                    JsonPrimitive(Double.fromBits(bits))
-                }
+                25, 26, 27 -> throw IllegalArgumentException("Floating-point values are not allowed in frames")
                 else -> throw IllegalArgumentException("Unknown CBOR simple value: $ai")
             }
             else -> throw IllegalArgumentException("Unknown CBOR major type: $majorType")
@@ -654,27 +630,6 @@ internal class CborDirectJsonDecoder(
                 String(bytes, offset, length, Charsets.ISO_8859_1)
             } else {
                 String(bytes, offset, length, Charsets.UTF_8)
-            }
-        }
-
-        private fun float16ToDouble(bits: Int): Double {
-            val sign = (bits ushr 15) and 1
-            val exp = (bits ushr 10) and 0x1F
-            val mantissa = bits and 0x3FF
-            return when {
-                exp == 0 -> {
-                    val v = (mantissa.toDouble() / 1024.0) * Math.pow(2.0, -14.0)
-                    if (sign == 1) -v else v
-                }
-                exp == 31 -> {
-                    if (mantissa == 0) {
-                        if (sign == 1) Double.NEGATIVE_INFINITY else Double.POSITIVE_INFINITY
-                    } else Double.NaN
-                }
-                else -> {
-                    val v = (1.0 + mantissa.toDouble() / 1024.0) * Math.pow(2.0, (exp - 15).toDouble())
-                    if (sign == 1) -v else v
-                }
             }
         }
     }

@@ -238,7 +238,7 @@ final class MacroExpansionTests: XCTestCase {
             """,
             diagnostics: [
                 DiagnosticSpec(message: "Invalid TID: must be exactly 13 characters", line: 2, column: 18),
-                DiagnosticSpec(message: "Invalid TID: first character must be one of 234567abcdefghij", line: 3, column: 21),
+                DiagnosticSpec(message: "Invalid TID: first character must be one of 234567ab", line: 3, column: 21),
                 DiagnosticSpec(
                     message: "Invalid TID: contains a character outside 234567abcdefghijklmnopqrstuvwxyz",
                     line: 4,

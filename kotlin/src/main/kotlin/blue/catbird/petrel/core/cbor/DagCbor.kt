@@ -396,11 +396,11 @@ object DagCbor {
             }
             val sizeInt = fields["size"] as? AtprotoDataValue.Integer
                 ?: throw DagCborException("Modern blob requires an integer 'size'")
-            if (sizeInt.value < 0L) {
-                throw DagCborException("Blob size must be non-negative")
+            if (sizeInt.value <= 0L) {
+                throw DagCborException("Blob size must be positive")
             }
-            val expectedCount = if (fields.containsKey("cid")) 5 else 4
-            if (fields.size != expectedCount) {
+            // Exactly $type, ref, mimeType, size: any additional field (including `cid`) is rejected.
+            if (fields.size != 4) {
                 throw DagCborException("Blob contains unexpected fields")
             }
         } else {

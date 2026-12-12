@@ -528,7 +528,7 @@ struct ATProtoInteropTests {
                 "3zzzzzzzzzzzz",
                 "2222222222222",
                 "abcdefghijklm",
-                "j777777777777",
+                "b777777777777",
             ]
 
             for tidString in validTIDs {
@@ -541,7 +541,9 @@ struct ATProtoInteropTests {
                 "1jzfcijpj2z2a", // Invalid first character
                 "3jzfcijpj2z2!", // Invalid character
                 "", // Empty
-                "kbcdefghijklm", // First character above "j"
+                "kbcdefghijklm", // First character above "b"
+                "cjzfcijpj2z2a", // High bit set: first character must be one of 234567ab
+                "jzzzzzzzzzzzz", // High bit set
                 "zzzzzzzzzzzzz", // First character above "j"
                 "3jzfcijpj2z2a\n", // Trailing line terminator
             ]

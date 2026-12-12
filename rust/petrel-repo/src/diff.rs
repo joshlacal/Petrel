@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use petrel_core::{Cid, Did};
 
-use crate::block_store::{BlockSource, BlockStore};
+use crate::block_store::BlockStore;
 use crate::commit::{CommitCodec, VerifiedSignedCommit};
 use crate::crypto::RepositorySigningKeyResolver;
 use crate::error::CommitDiffError;
@@ -352,17 +352,8 @@ impl CommitDiff {
             policy,
         )
         .await?;
-        // Ensure referenced MST root exists and is valid DAG-CBOR MST node.
-        let mst_root_bytes = store
-            .get_block(&commit.data_cid)
-            .await?
-            .ok_or_else(|| CommitDiffError::MissingBlock(commit.data_cid.clone()))?;
-        crate::mst::codec::decode_mst_node(
-            &mst_root_bytes,
-            crate::mst::MstKeySyntax::StrictAtProto,
-            policy,
-            true,
-        )?;
+        // A `#sync` CAR holds only the current commit object (draft §8.4.3), so the MST root
+        // block is deliberately not required.
         Ok(commit)
     }
 }

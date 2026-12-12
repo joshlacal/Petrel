@@ -16,6 +16,9 @@ import blue.catbird.petrel.core.types.DID
 object CommitDiffVerifier {
     const val MAX_COMMIT_OPS = 200
 
+    /** Firehose `#commit` `blocks` cap: 2 MiB (draft-holmgren-at-repository-04). Single record blocks cap at 1 MiB in [CarRepo]. */
+    const val MAX_COMMIT_BLOCKS_BYTES = 2 * 1024 * 1024
+
     enum class Reason { INVALID_CAR, INVALID_COMMIT, DID_MISMATCH, BAD_SIGNATURE, INVALID_OPS, OP_MISMATCH, MISSING_BLOCK, INVALID_MST, PREV_DATA_MISMATCH }
 
     class CommitVerificationException(val reason: Reason, message: String, cause: Throwable? = null) :
@@ -25,6 +28,9 @@ object CommitDiffVerifier {
 
     /** [car] is the event's `blocks` CAR; its root must be the commit. */
     fun verifyCar(car: ByteArray, ops: List<RepoOp>, prevData: CidV1?, expectedDid: DID, signingKey: String): VerifiedCommit {
+        if (car.size > MAX_COMMIT_BLOCKS_BYTES) {
+            fail(Reason.INVALID_CAR, "#commit blocks are ${car.size} bytes, exceeding limit of $MAX_COMMIT_BLOCKS_BYTES")
+        }
         val archive = try {
             CarRepo.readCar(car, verifyBlockHashes = true)
         } catch (e: IllegalArgumentException) {

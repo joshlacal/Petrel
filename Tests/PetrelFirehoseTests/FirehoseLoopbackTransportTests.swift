@@ -155,7 +155,7 @@ struct FirehoseLoopbackTransportTests {
 
   @Test("a frame above the limit ends the stream instead of reconnecting to the same frame forever")
   func oversizedFrameIsTerminal() async throws {
-    let oversized = Data(repeating: 0x41, count: 5_200_000)
+    let oversized = Data(repeating: 0x41, count: 5_300_000)
     let server = try LoopbackWebSocketServer { _, _ in
       .accept(script: [.binary(oversized)])
     }

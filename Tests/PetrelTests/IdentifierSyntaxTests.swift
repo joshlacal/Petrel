@@ -464,14 +464,14 @@ struct RecordKeySyntaxTests {
 
 @Suite("TID")
 struct TIDSyntaxTests {
-    @Test("the first character may be any of 234567abcdefghij", arguments: Array("234567abcdefghij"))
+    @Test("the first character may be any of 234567ab", arguments: Array("234567ab"))
     func validFirstCharacters(_ first: Character) throws {
         let string = String(first) + "222222222222"
         #expect(TID.isValidTID(string))
         #expect(try TID(tidString: string).toString() == string)
     }
 
-    @Test("the first character may not be k through z", arguments: Array("klmnopqrstuvwxyz"))
+    @Test("the first character may not be c through z", arguments: Array("cdefghijklmnopqrstuvwxyz"))
     func invalidFirstCharacters(_ first: Character) {
         let string = String(first) + "222222222222"
         #expect(!TID.isValidTID(string))
@@ -509,7 +509,7 @@ struct TIDSyntaxTests {
 
     @Test("order agrees between values and strings")
     func ordering() throws {
-        let strings = ["2222222222222", "3jzfcijpj2z2a", "3ke6kg3wk222b", "3zzzzzzzzzzzz", "7777777777777", "bzzzzzzzzzzzz", "j777777777777"]
+        let strings = ["2222222222222", "3jzfcijpj2z2a", "3ke6kg3wk222b", "3zzzzzzzzzzzz", "7777777777777", "bzzzzzzzzzzzz"]
         let tids = try strings.map { try TID(tidString: $0) }
         #expect(tids.sorted().map { $0.toString() } == strings.sorted())
         #expect(tids.sorted() == tids)

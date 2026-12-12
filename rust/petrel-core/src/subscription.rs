@@ -13,8 +13,8 @@ use crate::serde_bridge::{FromValue, ToValue};
 use crate::value::Value;
 use crate::xrpc::{DeclaredXrpcError, XRPC_V1_JSON_SUBPROTOCOL, XrpcSubscription};
 
-/// Hard upper bound for a single event-stream WebSocket frame (5 MB).
-pub const MAXIMUM_FRAME_BYTES: usize = 5_000_000;
+/// Hard upper bound for a single event-stream WebSocket frame (5 MiB).
+pub const MAXIMUM_FRAME_BYTES: usize = 5_242_880;
 
 /// Errors produced when decoding or encoding a subscription WebSocket frame.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

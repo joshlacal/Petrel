@@ -204,7 +204,7 @@ struct EventStreamsDocumentationTests {
       options: FirehoseWebSocketOptions(additionalHeaders: ["Authorization": "Bearer \(token)"])
     )
     #expect(factory.options.additionalHeaders["Authorization"] == "Bearer example-token")
-    #expect(factory.options.maximumMessageSize == 5_000_000)
+    #expect(factory.options.maximumMessageSize == 5_242_880)
     _ = FirehoseSubscription(url: url, sessionFactory: factory)
 
     // The "Linux" snippet: any type conforming to the two protocols is a transport.
