@@ -1693,14 +1693,14 @@ final class ConfidentialGatewayScopeUpgradeTests: XCTestCase {
         }
     }
 
-    func testStartScopeUpgradeFailsWhenPreCandidatePendingUpgradeInProgress() async throws {
+    func testStartScopeUpgradeSupersedesUnfinishedPreCandidatePendingUpgrade() async throws {
         try await withInMemoryBackend { _ in
             let namespace = "test.gateway.upgrade.start.precandidate.\(UUID().uuidString)"
             let oldSessionUUID = UUID().uuidString.lowercased()
             let (client, storage) = try await self.makeClient(namespace: namespace, initialSession: oldSessionUUID)
             let alice = self.aliceDID
 
-            // Plant pre-candidate pending upgrade state (browser flow in progress)
+            // Plant an unexpired pre-candidate pending upgrade (a dismissed consent sheet).
             let pendingState = """
             {
                 "oldSession": "\(oldSessionUUID)",
@@ -1710,28 +1710,12 @@ final class ConfidentialGatewayScopeUpgradeTests: XCTestCase {
                 "browserNonce": "browser-nonce-12345",
                 "callbackURL": "https://catbird.blue/oauth/permission-callback",
                 "candidateSession": null,
-                "candidateGrantedScopes": null
+                "candidateGrantedScopes": null,
+                "createdAt": \(Date().timeIntervalSinceReferenceDate)
             }
             """.data(using: .utf8)!
             try await storage.savePendingGatewayUpgradeData(pendingState, for: alice)
 
-            // 1. Calling startGatewayScopeUpgrade while pre-candidate pending exists must fail without overwriting
-            do {
-                _ = try await client.startGatewayScopeUpgrade(
-                    requesting: ["account:email"],
-                    for: alice,
-                    callbackURL: self.validCallbackBase
-                )
-                XCTFail("Expected startGatewayScopeUpgrade to fail when pending upgrade is already in progress")
-            } catch {}
-
-            let reqs = GatewayUpgradeTestURLProtocol.recordedRequests()
-            XCTAssertTrue(reqs.filter({ $0.url?.path == "/auth/upgrade" }).isEmpty, "No /auth/upgrade request sent")
-
-            let pendingAfterStartFail = try await storage.getPendingGatewayUpgradeData(for: alice)
-            XCTAssertEqual(pendingAfterStartFail, pendingState, "Pending data must not be overwritten")
-
-            // 2. Calling fetchGrantedScopes while pre-candidate pending exists still queries current authoritative grants without mutating state
             GatewayUpgradeTestURLProtocol.setHandler { request in
                 if request.url?.path == "/auth/session" {
                     XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer \(oldSessionUUID)")
@@ -1745,14 +1729,35 @@ final class ConfidentialGatewayScopeUpgradeTests: XCTestCase {
                     """.data(using: .utf8)!
                     return (resp, body)
                 }
+                if request.url?.path == "/auth/upgrade" {
+                    let resp = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
+                    return (resp, #"{"authorization_url": "https://auth.pds.test/oauth/authorize?req=retry"}"#.data(using: .utf8)!)
+                }
                 return (HTTPURLResponse(url: request.url!, statusCode: 404, httpVersion: nil, headerFields: nil)!, Data())
             }
 
+            // 1. Reading grants while the unfinished flow is pending leaves it untouched.
             let scopes = try await client.fetchGrantedScopes(for: alice)
             XCTAssertEqual(scopes, ["atproto", "transition:generic"])
-
             let pendingAfterFetch = try await storage.getPendingGatewayUpgradeData(for: alice)
-            XCTAssertEqual(pendingAfterFetch, pendingState, "Pending data must remain untouched")
+            XCTAssertEqual(pendingAfterFetch, pendingState, "Reading grants must not mutate pending state")
+
+            // 2. A new start supersedes the unfinished flow so the user can always retry.
+            let authURL = try await client.startGatewayScopeUpgrade(
+                requesting: ["account:email"],
+                for: alice,
+                callbackURL: self.validCallbackBase
+            )
+            XCTAssertEqual(authURL.absoluteString, "https://auth.pds.test/oauth/authorize?req=retry")
+            let reqs = GatewayUpgradeTestURLProtocol.recordedRequests()
+            XCTAssertEqual(reqs.filter { $0.url?.path == "/auth/upgrade" }.count, 1)
+
+            let pendingAfterStartData = try await storage.getPendingGatewayUpgradeData(for: alice)
+            let pendingAfterStart = try XCTUnwrap(pendingAfterStartData)
+            XCTAssertNotEqual(pendingAfterStart, pendingState, "The new flow must replace the unfinished one")
+            let decoded = try XCTUnwrap(JSONSerialization.jsonObject(with: pendingAfterStart) as? [String: Any])
+            XCTAssertEqual(decoded["requestedScopes"] as? [String], ["account:email"])
+            XCTAssertNotEqual(decoded["browserNonce"] as? String, "browser-nonce-12345")
         }
     }
 
@@ -3093,16 +3098,20 @@ final class ConfidentialGatewayScopeUpgradeTests: XCTestCase {
         }
     }
 
-    func testSameDIDOAuthCallbackWithCandidateRecoverySuccessRejectsCallbackWithoutSavingThirdSession() async throws {
+    /// A completed sign-in for the same account abandons any pending scope upgrade, whatever
+    /// state it was left in, saves the new session and retires an unpromoted candidate.
+    private func assertSignInSupersedesPendingUpgrade(candidate: Bool, label: String) async throws {
         try await withInMemoryBackend { _ in
-            let namespace = "test.gateway.reauth.success.\(UUID().uuidString)"
+            let namespace = "test.gateway.reauth.\(label).\(UUID().uuidString)"
             let oldSessionUUID = UUID().uuidString.lowercased()
             let candidateUUID = UUID().uuidString.lowercased()
             let thirdSessionUUID = UUID().uuidString.lowercased()
             let (client, storage) = try await self.makeClient(namespace: namespace, initialSession: oldSessionUUID)
             let alice = self.aliceDID
 
-            // Plant candidate-bearing pending upgrade state
+            let candidateFields = candidate
+                ? #""candidateSession": "\#(candidateUUID)", "candidateGrantedScopes": ["atproto", "transition:generic", "identity:handle"]"#
+                : #""candidateSession": null, "candidateGrantedScopes": null"#
             let pendingState = """
             {
                 "oldSession": "\(oldSessionUUID)",
@@ -3111,171 +3120,60 @@ final class ConfidentialGatewayScopeUpgradeTests: XCTestCase {
                 "priorScopes": ["atproto", "transition:generic"],
                 "browserNonce": "browser-nonce-12345",
                 "callbackURL": "https://catbird.blue/oauth/permission-callback",
-                "candidateSession": "\(candidateUUID)",
-                "candidateGrantedScopes": ["atproto", "transition:generic", "identity:handle"]
+                \(candidateFields)
             }
             """.data(using: .utf8)!
             try await storage.savePendingGatewayUpgradeData(pendingState, for: alice)
 
-            let (_, stateToken) = try await client.startOAuthFlowWithState(identifier: alice)
             GatewayUpgradeTestURLProtocol.setHandler { request in
                 let path = request.url?.path ?? ""
                 if path == "/auth/exchange" {
                     let resp = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
-                    let body = #"{"session_id":"\#(thirdSessionUUID)"}"#.data(using: .utf8)!
-                    return (resp, body)
+                    return (resp, #"{"session_id":"\#(thirdSessionUUID)"}"#.data(using: .utf8)!)
                 }
                 if path == "/auth/session" {
                     XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer \(thirdSessionUUID)")
                     let resp = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
                     let body = """
-                    {
-                        "did": "\(alice)",
-                        "handle": "alice.third",
-                        "active": true,
-                        "granted_scopes": ["atproto"]
-                    }
+                    {"did": "\(alice)", "handle": "alice.third", "active": true, "granted_scopes": ["atproto"]}
                     """.data(using: .utf8)!
                     return (resp, body)
                 }
                 if path == "/auth/upgrade/commit" {
-                    XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer \(candidateUUID)")
-                    let resp = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
-                    let body = """
-                    {
-                        "status": "committed",
-                        "session_id": "\(candidateUUID)",
-                        "did": "\(alice)",
-                        "granted_scopes": ["atproto", "transition:generic", "identity:handle"]
-                    }
-                    """.data(using: .utf8)!
-                    return (resp, body)
+                    XCTFail("A completed sign-in must not try to commit the abandoned candidate")
                 }
-                return (HTTPURLResponse(url: request.url!, statusCode: 404, httpVersion: nil, headerFields: nil)!, Data())
-            }
-
-            let callbackURL = URL(string: "https://catbird.blue/oauth/callback?code=code_third_session&state=\(stateToken)")!
-            do {
-                _ = try await client.handleOAuthCallback(url: callbackURL)
-                XCTFail("Ordinary callback must be rejected when candidate upgrade is pending")
-            } catch {}
-
-            // The third session must never be saved in storage
-            let currentStoredSession = try await storage.getGatewaySession(for: alice)
-            XCTAssertEqual(currentStoredSession, candidateUUID, "Candidate must remain promoted, third session must never be saved")
-            let pendingData = try await storage.getPendingGatewayUpgradeData(for: alice)
-            XCTAssertNil(pendingData, "Pending upgrade state must be cleared after successful candidate promotion")
-
-            let currentAccount = await client.getCurrentAccount()
-            XCTAssertEqual(currentAccount?.handle, "alice.test", "Account handle must NOT be overwritten by third session")
-        }
-    }
-
-    func testSameDIDOAuthCallbackWithCandidateRecoveryFailureRejectsCallbackAndPreservesOldAndPending() async throws {
-        try await withInMemoryBackend { _ in
-            let namespace = "test.gateway.reauth.fail.\(UUID().uuidString)"
-            let oldSessionUUID = UUID().uuidString.lowercased()
-            let candidateUUID = UUID().uuidString.lowercased()
-            let thirdSessionUUID = UUID().uuidString.lowercased()
-            let (client, storage) = try await self.makeClient(namespace: namespace, initialSession: oldSessionUUID)
-            let alice = self.aliceDID
-
-            // Plant candidate-bearing pending upgrade state
-            let pendingState = """
-            {
-                "oldSession": "\(oldSessionUUID)",
-                "expectedDID": "\(alice)",
-                "requestedScopes": ["identity:handle"],
-                "priorScopes": ["atproto", "transition:generic"],
-                "browserNonce": "browser-nonce-12345",
-                "callbackURL": "https://catbird.blue/oauth/permission-callback",
-                "candidateSession": "\(candidateUUID)",
-                "candidateGrantedScopes": ["atproto", "transition:generic", "identity:handle"]
-            }
-            """.data(using: .utf8)!
-            try await storage.savePendingGatewayUpgradeData(pendingState, for: alice)
-
-            GatewayUpgradeTestURLProtocol.setHandler { request in
-                let path = request.url?.path ?? ""
-                if path == "/auth/exchange" {
-                    let resp = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
-                    let body = #"{"session_id":"\#(thirdSessionUUID)"}"#.data(using: .utf8)!
-                    return (resp, body)
-                }
-                if path == "/auth/upgrade/commit" {
-                    XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer \(candidateUUID)")
-                    let resp = HTTPURLResponse(url: request.url!, statusCode: 503, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
-                    return (resp, #"{"error":"service_unavailable"}"#.data(using: .utf8)!)
+                if path == "/auth/logout" {
+                    return (HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, Data())
                 }
                 return (HTTPURLResponse(url: request.url!, statusCode: 404, httpVersion: nil, headerFields: nil)!, Data())
             }
 
             let (_, stateToken) = try await client.startOAuthFlowWithState(identifier: alice)
             let callbackURL = URL(string: "https://catbird.blue/oauth/callback?code=code_third_session&state=\(stateToken)")!
-            do {
-                _ = try await client.handleOAuthCallback(url: callbackURL)
-                XCTFail("Ordinary callback must be rejected when candidate upgrade is pending")
-            } catch {}
+            _ = try await client.handleOAuthCallback(url: callbackURL)
 
-            // Third session must never be saved; old session and pending upgrade state must remain
-            let currentStoredSession = try await storage.getGatewaySession(for: alice)
-            XCTAssertEqual(currentStoredSession, oldSessionUUID, "Old session must remain intact in storage")
+            let storedSession = try await storage.getGatewaySession(for: alice)
+            XCTAssertEqual(storedSession, thirdSessionUUID, "The session from the completed sign-in must be saved")
             let pendingData = try await storage.getPendingGatewayUpgradeData(for: alice)
-            XCTAssertNotNil(pendingData, "Pending upgrade state must remain intact in storage")
-
+            XCTAssertNil(pendingData, "The abandoned upgrade must be cleared")
             let currentAccount = await client.getCurrentAccount()
-            XCTAssertEqual(currentAccount?.handle, "alice.test", "Account handle must NOT be overwritten by third session")
+            XCTAssertEqual(currentAccount?.handle, "alice.third")
+
+            let logoutBearers = GatewayUpgradeTestURLProtocol.recordedRequests()
+                .filter { $0.url?.path == "/auth/logout" }
+                .compactMap { $0.value(forHTTPHeaderField: "Authorization") }
+            XCTAssertEqual(logoutBearers, candidate ? ["Bearer \(candidateUUID)"] : [], "Only an unpromoted candidate is retired")
         }
     }
 
-    func testSameDIDOAuthCallbackWithPreCandidatePendingRejectsCallbackAndRetainsPendingState() async throws {
-        try await withInMemoryBackend { _ in
-            let namespace = "test.gateway.reauth.precandidate.\(UUID().uuidString)"
-            let oldSessionUUID = UUID().uuidString.lowercased()
-            let thirdSessionUUID = UUID().uuidString.lowercased()
-            let (client, storage) = try await self.makeClient(namespace: namespace, initialSession: oldSessionUUID)
-            let alice = self.aliceDID
-
-            // Plant pre-candidate pending upgrade state (browser flow in progress)
-            let pendingState = """
-            {
-                "oldSession": "\(oldSessionUUID)",
-                "expectedDID": "\(alice)",
-                "requestedScopes": ["identity:handle"],
-                "priorScopes": ["atproto", "transition:generic"],
-                "browserNonce": "browser-nonce-12345",
-                "callbackURL": "https://catbird.blue/oauth/permission-callback"
-            }
-            """.data(using: .utf8)!
-            try await storage.savePendingGatewayUpgradeData(pendingState, for: alice)
-
-            GatewayUpgradeTestURLProtocol.setHandler { request in
-                let path = request.url?.path ?? ""
-                if path == "/auth/exchange" {
-                    let resp = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
-                    let body = #"{"session_id":"\#(thirdSessionUUID)"}"#.data(using: .utf8)!
-                    return (resp, body)
-                }
-                return (HTTPURLResponse(url: request.url!, statusCode: 404, httpVersion: nil, headerFields: nil)!, Data())
-            }
-
-            let (_, stateToken) = try await client.startOAuthFlowWithState(identifier: alice)
-            let callbackURL = URL(string: "https://catbird.blue/oauth/callback?code=code_third_session&state=\(stateToken)")!
-            do {
-                _ = try await client.handleOAuthCallback(url: callbackURL)
-                XCTFail("Ordinary callback must be rejected when pre-candidate upgrade is in progress")
-            } catch {}
-
-            // Third session must never be saved; old session and pending upgrade state must remain
-            let currentStoredSession = try await storage.getGatewaySession(for: alice)
-            XCTAssertEqual(currentStoredSession, oldSessionUUID, "Old session must remain intact in storage")
-            let pendingData = try await storage.getPendingGatewayUpgradeData(for: alice)
-            XCTAssertNotNil(pendingData, "Pending upgrade state must remain intact in storage")
-
-            let currentAccount = await client.getCurrentAccount()
-            XCTAssertEqual(currentAccount?.handle, "alice.test", "Account handle must NOT be overwritten by third session")
-        }
+    func testSameDIDOAuthCallbackAbandonsPendingCandidateUpgradeAndSavesNewSession() async throws {
+        try await assertSignInSupersedesPendingUpgrade(candidate: true, label: "candidate")
     }
+
+    func testSameDIDOAuthCallbackAbandonsPreCandidateUpgradeAndSavesNewSession() async throws {
+        try await assertSignInSupersedesPendingUpgrade(candidate: false, label: "precandidate")
+    }
+
     func testCandidateCommitNetworkErrorDuringHasValidSessionPreservesContinuityAndPrepareFails() async throws {
         try await withInMemoryBackend { _ in
             let namespace = "test.gateway.continuity.networkerror.\(UUID().uuidString)"
@@ -3556,6 +3454,86 @@ final class ConfidentialGatewayScopeUpgradeTests: XCTestCase {
                 XCTFail("prepareAuthenticatedRequest must throw when candidate commit returns 400")
             } catch {}
         }
+    }
+
+    /// Plants a candidate-bearing upgrade, answers commit with `commitStatus` and the old
+    /// session's `/auth/session` with `oldSessionActive`, then runs candidate recovery.
+    private func runRefusedCandidateRecovery(
+        commitStatus: Int,
+        oldSessionActive: Bool,
+        label: String
+    ) async throws -> (isValid: Bool, session: String?, pending: Data?, old: String, candidate: String, logoutBearers: [String]) {
+        var outcome: (Bool, String?, Data?, String, String, [String])?
+        try await withInMemoryBackend { _ in
+            let namespace = "test.gateway.continuity.refused.\(label).\(UUID().uuidString)"
+            let oldSessionUUID = UUID().uuidString.lowercased()
+            let candidateUUID = UUID().uuidString.lowercased()
+            let (client, storage) = try await self.makeClient(namespace: namespace, initialSession: oldSessionUUID)
+            let alice = self.aliceDID
+
+            let pendingState = """
+            {
+                "oldSession": "\(oldSessionUUID)",
+                "expectedDID": "\(alice)",
+                "requestedScopes": ["identity:handle"],
+                "priorScopes": ["atproto", "transition:generic"],
+                "browserNonce": "browser-nonce-12345",
+                "callbackURL": "https://catbird.blue/oauth/permission-callback",
+                "candidateSession": "\(candidateUUID)",
+                "candidateGrantedScopes": ["atproto", "transition:generic", "identity:handle"]
+            }
+            """.data(using: .utf8)!
+            try await storage.savePendingGatewayUpgradeData(pendingState, for: alice)
+
+            GatewayUpgradeTestURLProtocol.reset()
+            GatewayUpgradeTestURLProtocol.setHandler { request in
+                let path = request.url?.path ?? ""
+                let bearer = request.value(forHTTPHeaderField: "Authorization")
+                if path == "/auth/upgrade/commit" {
+                    let resp = HTTPURLResponse(url: request.url!, statusCode: commitStatus, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
+                    return (resp, #"{"error":"candidate_not_found"}"#.data(using: .utf8)!)
+                }
+                if path == "/auth/session", bearer == "Bearer \(oldSessionUUID)" {
+                    let resp = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
+                    let body = """
+                    {"did": "\(alice)", "handle": "alice.test", "active": \(oldSessionActive), "granted_scopes": ["atproto", "transition:generic"]}
+                    """.data(using: .utf8)!
+                    return (resp, body)
+                }
+                if path == "/auth/logout" {
+                    return (HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, Data())
+                }
+                return (HTTPURLResponse(url: request.url!, statusCode: 404, httpVersion: nil, headerFields: nil)!, Data())
+            }
+
+            let isValid = await client.hasValidSession()
+            let session = try await storage.getGatewaySession(for: alice)
+            let pending = try await storage.getPendingGatewayUpgradeData(for: alice)
+            let logoutBearers = GatewayUpgradeTestURLProtocol.recordedRequests()
+                .filter { $0.url?.path == "/auth/logout" }
+                .compactMap { $0.value(forHTTPHeaderField: "Authorization") }
+            outcome = (isValid, session, pending, oldSessionUUID, candidateUUID, logoutBearers)
+        }
+        let result = try XCTUnwrap(outcome)
+        return (result.0, result.1, result.2, result.3, result.4, result.5)
+    }
+
+    func testRefusedCandidateCommitWithLiveOldSessionAbandonsUpgradeAndKeepsOldSession() async throws {
+        for status in [400, 401, 404] {
+            let result = try await runRefusedCandidateRecovery(commitStatus: status, oldSessionActive: true, label: "live\(status)")
+            XCTAssertTrue(result.isValid, "HTTP \(status): the still-active old session must stay usable")
+            XCTAssertEqual(result.session, result.old, "HTTP \(status): the old session must be kept")
+            XCTAssertNil(result.pending, "HTTP \(status): the refused upgrade must be abandoned")
+            XCTAssertEqual(result.logoutBearers, ["Bearer \(result.candidate)"], "HTTP \(status): only the candidate is retired")
+        }
+    }
+
+    func testRefusedCandidateCommitWithInactiveOldSessionStaysFailClosed() async throws {
+        let result = try await runRefusedCandidateRecovery(commitStatus: 400, oldSessionActive: false, label: "inactive")
+        XCTAssertFalse(result.isValid, "Without a live old session recovery must fail closed")
+        XCTAssertEqual(result.session, result.old)
+        XCTAssertNotNil(result.pending, "Pending upgrade must be kept when the gateway cannot vouch for the old session")
+        XCTAssertTrue(result.logoutBearers.isEmpty)
     }
 
     func testCandidateCommitMalformedReceiptYieldsInvalidSessionWithoutDestructiveClear() async throws {

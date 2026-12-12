@@ -975,23 +975,11 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             }
         }
 
-        // Inspect pending upgrade for sessionInfo.did BEFORE saving session / account / current mutations
-        if let pendingData = try await storage.getPendingGatewayUpgradeData(for: sessionInfo.did) {
-            let pendingState = try JSONCoders.decode(PendingGatewayUpgradeState.self, from: pendingData)
-            guard pendingState.expectedDID == sessionInfo.did else {
-                throw AuthError.invalidCredentials
-            }
-            if pendingState.hasCandidate {
-                do {
-                    try await attemptRecoveryFromServerFailuresLocked(for: sessionInfo.did)
-                } catch {
-                    logger.warning("handleOAuthCallback: recovery of pending candidate failed, retaining old state: \(error.localizedDescription)")
-                }
-                throw GatewayError.invalidSession
-            } else {
-                throw GatewayError.invalidSession
-            }
-        }
+        // A completed interactive sign-in is newer than any scope upgrade left pending for this
+        // account (a dismissed consent sheet, an app killed mid-flow, a candidate the gateway
+        // no longer accepts). Abandon that upgrade the way sign-out does, before saving the new
+        // session, so a stuck upgrade can never lock the account out of signing in again.
+        try await abandonPendingUpgradeLocked(for: sessionInfo.did, reason: "sign-in completed")
 
         // Store the session ID keyed by DID (for multi-account support)
         try await saveGatewaySession(sessionId, for: sessionInfo.did)
@@ -1302,12 +1290,99 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         }
 
         // Retry candidate commit + CAS + cleanup.
-        _ = try await commitAndPromoteCandidate(
-            pendingState: pendingState,
-            candidateSession: candidateSession,
-            candidateGrants: candidateGrants,
-            for: targetDID
-        )
+        do {
+            _ = try await commitAndPromoteCandidate(
+                pendingState: pendingState,
+                candidateSession: candidateSession,
+                candidateGrants: candidateGrants,
+                for: targetDID
+            )
+        } catch GatewayError.sessionExpired {
+            try await abandonRejectedCandidateIfOldSessionLive(pendingState: pendingState, for: targetDID)
+        } catch let GatewayError.upgradeFailed(message) {
+            do {
+                try await abandonRejectedCandidateIfOldSessionLive(pendingState: pendingState, for: targetDID)
+            } catch {
+                throw GatewayError.upgradeFailed(message)
+            }
+        }
+    }
+
+    /// The gateway refused to commit a staged candidate (401 or another 4xx). A commit that
+    /// went through retires the old session, so an old session the gateway still reports as
+    /// active for this account proves the candidate was never committed: drop the upgrade and
+    /// keep the old session. Anything less certain stays fail-closed by rethrowing.
+    private func abandonRejectedCandidateIfOldSessionLive(
+        pendingState: PendingGatewayUpgradeState,
+        for did: String
+    ) async throws {
+        let oldSessionInfo: GatewaySessionInfo
+        do {
+            oldSessionInfo = try await fetchSessionFromGateway(sessionId: pendingState.oldSession)
+        } catch {
+            logger.warning("Candidate commit refused and the old session could not be confirmed; keeping the pending upgrade")
+            throw GatewayError.sessionExpired
+        }
+        guard oldSessionInfo.active != false, oldSessionInfo.did == did else {
+            logger.warning("Candidate commit refused and the old session is no longer active; keeping the pending upgrade")
+            throw GatewayError.sessionExpired
+        }
+        logger.info("Candidate commit refused while the old session is still active; abandoning the stale upgrade")
+        try await abandonPendingUpgradeLocked(for: did, reason: "candidate refused by gateway")
+    }
+
+    /// Deletes any pending scope upgrade for `did` and retires its candidate session at the
+    /// gateway (best effort, never with the account's current session). Sign-out does the
+    /// same before revoking the account's own session.
+    private func abandonPendingUpgradeLocked(for did: String, reason: String) async throws {
+        guard let pendingData = try await storage.getPendingGatewayUpgradeData(for: did) else {
+            return
+        }
+        var candidateToRetire: String?
+        if let pendingState = try? JSONCoders.decode(PendingGatewayUpgradeState.self, from: pendingData),
+           pendingState.expectedDID == did,
+           let candidate = pendingState.candidateSession,
+           let uuid = UUID(uuidString: candidate)
+        {
+            candidateToRetire = uuid.uuidString.lowercased()
+        }
+        try await storage.deletePendingGatewayUpgradeData(for: did)
+        logger.info("Abandoned pending gateway scope upgrade (\(reason))")
+
+        guard let candidateToRetire,
+              candidateToRetire != (try? await storage.getGatewaySession(for: did))
+        else {
+            return
+        }
+        var request = URLRequest(url: gatewayURL.appendingPathComponent("auth/logout"))
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(candidateToRetire)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        do {
+            _ = try await executeGatewayRequest(request)
+        } catch {
+            logger.warning("Retiring an abandoned upgrade candidate failed (continuing): \(error.localizedDescription)")
+        }
+    }
+
+    /// The session candidate recovery left in place: the promoted candidate, or the old session
+    /// when recovery abandoned a candidate the gateway refused while the old session stayed
+    /// live (the pending upgrade is then gone). Nil when recovery settled neither way.
+    private func sessionAfterCandidateRecovery(
+        for did: String,
+        oldSession: String,
+        candidateSession: String
+    ) async throws -> String? {
+        guard let session = try await storage.getGatewaySession(for: did), !session.isEmpty else {
+            return nil
+        }
+        if session == candidateSession {
+            return session
+        }
+        if session == oldSession, try await storage.getPendingGatewayUpgradeData(for: did) == nil {
+            return session
+        }
+        return nil
     }
 
     private func recoverablePendingCandidate(
@@ -1395,19 +1470,20 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             {
                 // Mandatory recovery of candidate; never authorize or bypass the old anchor
                 try await attemptRecoveryFromServerFailuresLocked(for: expectedDID)
-                guard let localSession = try await storage.getGatewaySession(for: expectedDID),
-                      localSession == candidateSession
-                else {
+                guard try await sessionAfterCandidateRecovery(
+                    for: expectedDID,
+                    oldSession: pendingState.oldSession,
+                    candidateSession: candidateSession
+                ) != nil else {
                     throw GatewayError.invalidSession
                 }
-            } else if pendingState.isPreCandidateExpired {
-                // Pre-candidate flow expired without completion (abandoned/dismissed browser flow).
-                // Clean up stale pending data so fresh upgrade can proceed.
-                try await storage.deletePendingGatewayUpgradeData(for: expectedDID)
-                logger.info("startGatewayScopeUpgrade: purged expired pre-candidate pending upgrade state")
             } else {
-                // Pre-candidate pending state exists (browser flow in progress); fail to avoid overwriting
-                throw GatewayError.invalidSession
+                // A pre-candidate flow never reached the gateway's callback: its consent sheet was
+                // dismissed, the app was killed, or it expired. Starts are serialized, so no other
+                // browser flow can still be live here; a late callback from the old flow fails
+                // the new flow's nonce check. Supersede it so the user can always retry.
+                try await storage.deletePendingGatewayUpgradeData(for: expectedDID)
+                logger.info("startGatewayScopeUpgrade: superseded an unfinished pre-candidate upgrade (expired: \(pendingState.isPreCandidateExpired))")
             }
         }
 
@@ -1818,11 +1894,12 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
 
         // If recoverable candidate exists, mandatory recovery before reading session or querying gateway
         if let recovery = try await recoverablePendingCandidate(for: targetDID) {
-            let candidateSession = recovery.1
             try await attemptRecoveryFromServerFailuresLocked(for: targetDID)
-            guard let session = try await storage.getGatewaySession(for: targetDID),
-                  session == candidateSession
-            else {
+            guard try await sessionAfterCandidateRecovery(
+                for: targetDID,
+                oldSession: recovery.0.oldSession,
+                candidateSession: recovery.1
+            ) != nil else {
                 throw GatewayError.invalidSession
             }
         }
@@ -1903,12 +1980,13 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
 
         do {
             if let recovery = try await recoverablePendingCandidate(for: currentAccount.did) {
-                let candidateSession = recovery.1
                 try await attemptRecoveryFromServerFailuresLocked(for: currentAccount.did)
-                guard let session = try await storage.getGatewaySession(for: currentAccount.did),
-                      session == candidateSession
-                else {
-                    logger.warning("refreshTokenIfNeeded: candidate recovery did not promote candidate, marking session invalid")
+                guard try await sessionAfterCandidateRecovery(
+                    for: currentAccount.did,
+                    oldSession: recovery.0.oldSession,
+                    candidateSession: recovery.1
+                ) != nil else {
+                    logger.warning("refreshTokenIfNeeded: candidate recovery did not settle the upgrade, marking session invalid")
                     throw GatewayError.invalidSession
                 }
                 return .stillValid
@@ -2013,9 +2091,11 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
                     // A recoverable candidate owns the old anchor until CAS succeeds.
                     do {
                         try await attemptRecoveryFromServerFailuresLocked(for: account.did)
-                        guard let session = try await storage.getGatewaySession(for: account.did),
-                              session == recovery.1
-                        else {
+                        guard try await sessionAfterCandidateRecovery(
+                            for: account.did,
+                            oldSession: recovery.0.oldSession,
+                            candidateSession: recovery.1
+                        ) != nil else {
                             throw GatewayError.invalidSession
                         }
                         throw GatewayError.authenticationRequired

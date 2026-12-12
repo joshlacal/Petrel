@@ -102,6 +102,13 @@ the generator changes prepared for 3.1.1, which was never tagged.
 
 ### Fixed
 
+- **An abandoned gateway scope upgrade no longer locks the account.** Cancelling or failing a
+  scope upgrade in `ConfidentialGatewayStrategy` could leave a pending upgrade record that
+  refused every later sign-in. A completed sign-in now abandons a pending upgrade, as sign-out
+  already did. When the gateway refuses to commit a staged candidate, recovery checks whether
+  the old session is still active; if it is, the candidate was never committed, so the upgrade is
+  dropped and the old session kept. An inactive old session still fails closed. A new upgrade
+  start supersedes an unfinished earlier one instead of waiting for it to expire.
 - **Kotlin wire constants are always encoded.** `Blob`'s `"$type": "blob"` and
   `EcPublicJwk`'s `kty` and `crv` were left out on encode because they were default values.
 - **The generator unit tests pass again.** One assertion still expected `public struct` on the
