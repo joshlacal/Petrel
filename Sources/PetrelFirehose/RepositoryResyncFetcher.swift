@@ -290,7 +290,7 @@ enum RepositoryResyncURLPolicy {
   }
 
   private static func validateLiteralIP(_ host: String, isLocal: Bool) throws {
-    guard IPAddress(host) != nil else { return }
+    guard host.contains(":") || IPAddress(host) != nil else { return }
     let normalized = IPAddress.normalizeIPv4MappedIPv6(host)
     if isLocal {
       guard normalized == "127.0.0.1" || normalized == "::1" else {
