@@ -387,4 +387,57 @@ class RepositoryResynchronizerTest {
         assertEquals(RepositoryResyncOutcome.Ignored, events[2].resync)
         assertEquals(listOf(upstreamUrl), recorded.toList())
     }
+
+    @Test
+    fun injectedClientWithAutoRedirectsEnabledStillBlocksPrivateRedirectsAndEnforcesStreamingCap() = runBlocking {
+        val upstreamUrl = HttpRepositoryResyncFetcher.buildGetRepoUrl("https://relay.example", did)
+        val privateTarget = "https://10.0.0.1/xrpc/com.atproto.sync.getRepo?did=did:plc:x"
+
+        // Even when the caller passes an HttpClient with followRedirects = true, the fetcher
+        // disables automatic redirects so every hop passes validateRedirect.
+        val recorded = CopyOnWriteArrayList<String>()
+        val autoRedirectClient = HttpClient(MockEngine) {
+            followRedirects = true
+            engine {
+                addHandler { request ->
+                    recorded.add(request.url.toString())
+                    if (request.url.toString() == upstreamUrl) {
+                        respond(
+                            content = ByteArray(0),
+                            status = HttpStatusCode.Found,
+                            headers = headersOf(HttpHeaders.Location, privateTarget),
+                        )
+                    } else {
+                        respond(content = ByteArray(16), status = HttpStatusCode.OK)
+                    }
+                }
+            }
+        }
+        val redirectFetcher = HttpRepositoryResyncFetcher(httpClient = autoRedirectClient)
+        assertFailsWith<RepositoryResyncException.SecurityViolation> {
+            redirectFetcher.fetchRepository(did, "https://relay.example")
+        }
+        assertEquals(listOf(upstreamUrl), recorded.toList())
+
+        // Streaming cap rejects responses exceeding maxCarBytes even without Content-Length.
+        val oversizedClient = HttpClient(MockEngine) {
+            followRedirects = false
+            engine {
+                addHandler {
+                    respond(
+                        content = ByteArray(1024) { 0x42 },
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/vnd.ipld.car"),
+                    )
+                }
+            }
+        }
+        val cappedFetcher = HttpRepositoryResyncFetcher(
+            httpClient = oversizedClient,
+            maxCarBytes = 256,
+        )
+        assertFailsWith<RepositoryResyncException.FetchFailed> {
+            cappedFetcher.fetchRepository(did, "https://relay.example")
+        }
+    }
 }

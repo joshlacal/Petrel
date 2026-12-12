@@ -401,6 +401,45 @@ struct RepositoryResynchronizerTests {
     #expect(collected[3].resync == .ignored)
     #expect(await transport.recordedRequests() == [upstreamURL.absoluteString])
   }
+
+  @Test("events(resynchronizer:) preserves pull-based autoAcknowledge semantics")
+  func autoAcknowledgeWaitsForDownstreamPull() async throws {
+    let signer = K256Keypair.generate()
+    let chain = try await buildCommitChain(signer: signer)
+    let c1 = chain[0]
+    let c2 = chain[1]
+    let c3 = chain[2]
+
+    let resync = RepositoryResynchronizer(
+      fetcher: HTTPRepositoryResyncFetcher(transport: FakeHTTPTransport(routes: [:])),
+      keyResolver: FixedRepositorySigningKey(signer.publicKey),
+      now: { signedAt }
+    )
+    let session = ScriptedWebSocketSession(messages: [
+      try await commitFrame(seq: 10, c1),
+      try await commitFrame(seq: 11, c2),
+      try await commitFrame(seq: 12, c3),
+    ])
+    let cursorStorage = InMemoryFirehoseCursorStorage()
+    let subscription = FirehoseSubscription(
+      url: URL(string: "wss://relay.example/xrpc/com.atproto.sync.subscribeRepos")!,
+      cursorStorage: cursorStorage,
+      backoff: .init(initialDelay: 0.01, maxDelay: 0.02, multiplier: 1.5),
+      sessionFactory: ScriptedWebSocketFactory(sessions: [session]),
+      autoAcknowledge: true
+    )
+
+    var iterator = subscription.events(resynchronizer: resync).makeAsyncIterator()
+    let first = try await iterator.next()
+    #expect(first != nil)
+    // Event 10 has been delivered to the caller, not yet acknowledged until the next pull.
+    #expect(await subscription.currentCursor() == nil)
+
+    let second = try await iterator.next()
+    #expect(second != nil)
+    // Pulling event 11 acknowledges event 10, but never advances past event 11.
+    #expect(await subscription.currentCursor() == 10)
+  }
 }
 
 private enum FakeRoute: Sendable {

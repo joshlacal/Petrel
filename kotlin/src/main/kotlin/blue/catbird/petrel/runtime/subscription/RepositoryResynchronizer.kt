@@ -16,10 +16,12 @@ import blue.catbird.petrel.network.NetworkSecurityException
 import blue.catbird.petrel.network.PublicNetworkHttpClient
 import blue.catbird.petrel.network.SsrfHostPolicy
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
 import io.ktor.client.request.header
-import io.ktor.client.statement.readRawBytes
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -29,6 +31,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import java.io.ByteArrayOutputStream
 import java.net.URI
 import java.net.URLEncoder
 
@@ -110,7 +113,16 @@ class HttpRepositoryResyncFetcher(
 ) : RepositoryResyncFetcher {
 
     private val client: HttpClient by lazy {
-        httpClient ?: PublicNetworkHttpClient.create(allowDevelopmentLoopback = allowLoopback)
+        // Always disable automatic redirects on injected clients so every hop passes validateRedirect.
+        httpClient?.config {
+            followRedirects = false
+            expectSuccess = false
+        } ?: PublicNetworkHttpClient.create(allowDevelopmentLoopback = allowLoopback)
+    }
+
+    private sealed interface FetchStep {
+        data class Redirect(val location: String) : FetchStep
+        data class Body(val bytes: ByteArray) : FetchStep
     }
 
     override suspend fun fetchRepository(did: DID, upstream: String?): ByteArray {
@@ -152,10 +164,34 @@ class HttpRepositoryResyncFetcher(
 
         val redirects = maxRedirects.coerceAtLeast(0)
         for (hop in 0..redirects) {
-            val response = try {
-                client.get(currentUrl) {
+            val step = try {
+                client.prepareGet(currentUrl) {
                     header(HttpHeaders.Accept, "application/vnd.ipld.car")
+                }.execute { response ->
+                    val actualUrl = response.call.request.url.toString()
+                    if (actualUrl != currentUrl) {
+                        validateRedirect(fromUrl = currentUrl, toUrl = actualUrl, allowLoopback = allowLoopback)
+                    }
+
+                    val status = response.status.value
+                    val location = response.headers[HttpHeaders.Location]
+                    if (isRedirectStatus(status) && location != null) {
+                        return@execute FetchStep.Redirect(location)
+                    }
+
+                    if (status != 200) {
+                        throw RepositoryResyncException.FetchFailed("getRepo returned HTTP $status")
+                    }
+
+                    val announcedLength = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+                    if (announcedLength != null && announcedLength > maxCarBytes.toLong()) {
+                        throw RepositoryResyncException.FetchFailed("getRepo response exceeds maxCarBytes ($maxCarBytes)")
+                    }
+
+                    FetchStep.Body(readChannelBounded(response.bodyAsChannel(), maxCarBytes))
                 }
+            } catch (e: RepositoryResyncException) {
+                throw e
             } catch (e: CancellationException) {
                 throw e
             } catch (e: NetworkSecurityException) {
@@ -167,35 +203,39 @@ class HttpRepositoryResyncFetcher(
                 throw RepositoryResyncException.FetchFailed("getRepo request failed: ${e.message}", e)
             }
 
-            val status = response.status.value
-            val location = response.headers[HttpHeaders.Location]
-            if (isRedirectStatus(status) && location != null) {
-                if (hop >= redirects) {
-                    throw RepositoryResyncException.SecurityViolation("Redirect limit exceeded ($redirects)")
+            when (step) {
+                is FetchStep.Redirect -> {
+                    if (hop >= redirects) {
+                        throw RepositoryResyncException.SecurityViolation("Redirect limit exceeded ($redirects)")
+                    }
+                    val resolved = resolveRedirectUrl(currentUrl, step.location)
+                    validateRedirect(fromUrl = currentUrl, toUrl = resolved, allowLoopback = allowLoopback)
+                    currentUrl = resolved
                 }
-                val resolved = resolveRedirectUrl(currentUrl, location)
-                validateRedirect(fromUrl = currentUrl, toUrl = resolved, allowLoopback = allowLoopback)
-                currentUrl = resolved
-                continue
+                is FetchStep.Body -> return step.bytes
             }
-
-            if (status != 200) {
-                throw RepositoryResyncException.FetchFailed("getRepo returned HTTP $status")
-            }
-
-            val announcedLength = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
-            if (announcedLength != null && announcedLength > maxCarBytes.toLong()) {
-                throw RepositoryResyncException.FetchFailed("getRepo response exceeds maxCarBytes ($maxCarBytes)")
-            }
-
-            val body = response.readRawBytes()
-            if (body.size > maxCarBytes) {
-                throw RepositoryResyncException.FetchFailed("getRepo response exceeds maxCarBytes ($maxCarBytes)")
-            }
-            return body
         }
 
         throw RepositoryResyncException.SecurityViolation("Redirect limit exceeded ($redirects)")
+    }
+
+    private suspend fun readChannelBounded(channel: ByteReadChannel, maxBytes: Int): ByteArray {
+        val limit = maxBytes.coerceAtLeast(0)
+        val out = ByteArrayOutputStream(minOf(limit, 8192))
+        val buf = ByteArray(16 * 1024)
+        var total = 0
+        while (!channel.isClosedForRead) {
+            val n = channel.readAvailable(buf, 0, buf.size)
+            if (n < 0) break
+            if (n > 0) {
+                if (n > limit - total) {
+                    throw RepositoryResyncException.FetchFailed("getRepo response exceeds maxCarBytes ($maxBytes)")
+                }
+                out.write(buf, 0, n)
+                total += n
+            }
+        }
+        return out.toByteArray()
     }
 
     companion object {
