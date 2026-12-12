@@ -261,29 +261,9 @@ internal class CborModelDecoder(
     }
 
     override fun decodeDouble(): Double {
-        val initial = reader.beginNode(depth)
-        val d = reader.data
-        val p = reader.pos
-        val value = when (initial) {
-            0xFA -> {
-                if (p + 5 > reader.end) throw SerializationException("Truncated float32")
-                val bits = ((d[p + 1].toInt() and 0xFF) shl 24) or ((d[p + 2].toInt() and 0xFF) shl 16) or
-                    ((d[p + 3].toInt() and 0xFF) shl 8) or (d[p + 4].toInt() and 0xFF)
-                reader.pos += 5
-                Float.fromBits(bits).toDouble()
-            }
-            0xFB -> {
-                if (p + 9 > reader.end) throw SerializationException("Truncated float64")
-                var bits = 0L
-                for (i in 1..8) bits = (bits shl 8) or (d[p + i].toLong() and 0xFFL)
-                reader.pos += 9
-                Double.fromBits(bits)
-            }
-            // float16 and integer-valued doubles are left to the JSON path.
-            else -> throw SerializationException("Expected CBOR float32/float64")
-        }
-        if (!value.isFinite()) throw SerializationException("Non-finite CBOR float")
-        return value
+        reader.beginNode(depth)
+        // Floats are not allowed in frames (draft-holmgren-at-repository-04 Appendix A.2).
+        throw SerializationException("Floating-point values are not allowed in frames")
     }
 
     override fun decodeFloat(): Float = decodeDouble().toFloat()

@@ -5,6 +5,31 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Changed
+
+- **Repository and firehose code follows `draft-holmgren-at-repository-04`** (Swift, Rust and
+  Kotlin), where it conflicted with the draft:
+  - A TID's first character must be one of `234567ab`, so the 64-bit top bit is always clear.
+    TIDs starting `c` to `j` no longer parse.
+  - Firehose limits are binary units: a frame is at most 5 MiB (5,242,880 bytes) and a
+    `#commit`'s `blocks` at most 2 MiB. Single record blocks stay at 1 MiB.
+  - A float anywhere in an event-stream frame makes the frame invalid in every decoding mode.
+    Lenient mode used to accept floats in unknown fields.
+  - Encoders no longer write the removed `rebase` field. Strict decoding no longer requires it,
+    but rejects it if it is present and not `false`.
+  - Strict decoding checks producers against the draft: extra fields, unlisted account statuses
+    and unknown message types are allowed. `tooBig` must still be `false`, and `deleted`,
+    `deactivated`, `takendown` or `suspended` accounts must not be active.
+  - Kotlin firehose verification ignores `tooBig` instead of rejecting `tooBig: true`.
+  - Writing a record (Rust `Record::new`, the Swift record codec and the Swift and Kotlin JSON
+    record parsers) rejects a blob reference with `size: 0` or extra fields. Reading a
+    repository from CBOR still accepts them, because published repositories contain zero-size
+    blob references.
+  - Rust `#sync` verification no longer requires the MST root block: the CAR holds only the
+    commit.
+  - Swift and Kotlin write full-repository CAR files in pre-order (commit, root node, then each
+    node's left subtree and, per entry, the record and right subtree). Rust already did.
+
 ## [3.2.0] - 2026-12-11
 
 Petrel 3.2.0 moves to `swift-serialization-simd` 0.3, the serializer's security hardening release.

@@ -294,7 +294,8 @@ public struct RelayRepositoryVerificationState: Sendable {
       previousBlocks: reachableBlocks,
       requireSelfContainedRepository: false,
       verifier: verifier,
-      maximumCARBytes: FirehoseFrameLimits.maximumCommitBlocksBytes
+      maximumCARBytes: FirehoseFrameLimits.maximumCommitBlocksBytes,
+      limits: FirehoseFrameLimits.commitVerificationLimits
     )
     try RelayCommitSemanticVerifier.verify(
       event: event,
@@ -318,7 +319,8 @@ public struct RelayRepositoryVerificationState: Sendable {
     previousBlocks: [CID: Data],
     requireSelfContainedRepository: Bool,
     verifier: any PublicRepositoryCommitVerifier,
-    maximumCARBytes: Int
+    maximumCARBytes: Int,
+    limits: PublicRepositoryLimits = .standard
   ) async throws -> (snapshot: RelayRepositorySnapshot, reachableBlocks: [CID: Data]) {
     guard maximumCARBytes > 0, car.count <= maximumCARBytes else {
       throw RelayVerifierError.repositoryCARTooLarge
@@ -328,7 +330,8 @@ public struct RelayRepositoryVerificationState: Sendable {
     do {
       parsed = try await PublicRepositoryCAR.parseIncrementally(
         from: RelayCARDataSource(car),
-        to: sink
+        to: sink,
+        limits: limits
       )
     } catch {
       throw try mapRepositoryError(error)
@@ -363,7 +366,8 @@ public struct RelayRepositoryVerificationState: Sendable {
     do {
       repository = try await RepositoryMSTValidation.validate(
         rootCID: commit.descriptor.dataCID,
-        blocks: blockSource
+        blocks: blockSource,
+        limits: limits
       )
     } catch {
       throw try mapRepositoryError(error)

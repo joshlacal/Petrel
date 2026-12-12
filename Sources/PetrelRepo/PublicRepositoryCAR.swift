@@ -202,9 +202,11 @@ public enum PublicRepositoryCAR {
         return writer.result
     }
 
-    /// Emits the frozen full-repository ordering from the pinned TypeScript
-    /// implementation: signed commit, MST nodes breadth-first, then record
-    /// blocks in first-seen traversal order.
+    /// Emits the pre-order full-repository layout recommended by the repository
+    /// specification: signed commit, root MST node, then depth first for each
+    /// node its block, its left subtree, and for each entry the record block
+    /// followed by the entry's right subtree. A record linked twice is
+    /// written once, at its first position.
     public static func export(
         signedCommit: PreparedPublicRepositorySignedCommit,
         blocks: any PublicRepositoryBlockSource,
@@ -307,7 +309,29 @@ public enum PublicRepositoryCAR {
             throw PublicRepositoryCARError.repository(.invalidNodeSchema)
         }
 
-        let orderedCIDs = validated.orderedBlockCIDs
+        _ = validated
+        let collector = PreorderCIDCollector()
+        do {
+            try await RepositoryMSTWalker.walk(
+                rootCID: dataCID,
+                blocks: blocks,
+                limits: limits,
+                options: policy.mstOptions,
+                onNode: { await collector.addNode($0.cid) }
+            ) { leaf in
+                if leaf.recordCID.blessedKind == .dagCBOR {
+                    await collector.addRecord(leaf.recordCID)
+                }
+                return true
+            }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as RepositoryMSTValidationError {
+            throw PublicRepositoryCARError.repository(error)
+        } catch {
+            throw PublicRepositoryCARError.repository(.invalidNodeSchema)
+        }
+        let orderedCIDs = await collector.ordered
 
         return try await write(
             rootCID: commitCID,
@@ -885,6 +909,20 @@ final class CARFrameWriter {
             offset = end
         }
         total = nextTotal
+    }
+}
+
+/// Collects block CIDs in the order a pre-order MST walk reaches them.
+private actor PreorderCIDCollector {
+    private(set) var ordered: [CID] = []
+    private var seen = Set<CID>()
+
+    func addNode(_ cid: CID) {
+        if seen.insert(cid).inserted { ordered.append(cid) }
+    }
+
+    func addRecord(_ cid: CID) {
+        if seen.insert(cid).inserted { ordered.append(cid) }
     }
 }
 

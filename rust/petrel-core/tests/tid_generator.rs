@@ -100,9 +100,9 @@ fn previous_revision() {
         let tid = Tid::parse(format!("{first}222222222222")).unwrap();
         assert!(generator.next_after(&tid).unwrap() > tid);
     }
+    // High-bit TIDs (first character c..j) no longer parse at all.
     for first in "cdefghij".chars() {
-        let tid = Tid::parse(format!("{first}222222222222")).unwrap();
-        assert!(generator.next_after(&tid).is_err());
+        assert!(Tid::parse(format!("{first}222222222222")).is_err());
     }
     let max = Tid::from_parts(Tid::MAX_TIMESTAMP_MICROS, 0).unwrap();
     assert!(generator.next_after(&max).is_err());
@@ -119,4 +119,17 @@ fn system_clock_and_rng() {
     assert_eq!(first.clock_id(), second.clock_id());
     assert!(first.timestamp_micros() > 1_700_000_000_000_000);
     assert!(petrel_core::Datetime::now().unwrap().unix_seconds() > 1_700_000_000);
+}
+
+#[test]
+fn first_character_must_keep_the_top_bit_clear() {
+    // draft-holmgren-at-repository-04: valid first characters are exactly `234567ab`.
+    for first in "234567ab".chars() {
+        let text = format!("{first}222222222222");
+        assert!(text.parse::<Tid>().is_ok(), "{text} should parse");
+    }
+    for first in "cdefghijklmnopqrstuvwxyz".chars() {
+        let text = format!("{first}222222222222");
+        assert!(text.parse::<Tid>().is_err(), "{text} should be rejected");
+    }
 }

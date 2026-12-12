@@ -241,6 +241,7 @@ final class PublicRepositoryDomainTests: XCTestCase {
             ("extra", ATProtoData.bool(true)),
             ("mimeType", .string("not a mime type")),
             ("size", .integer(-1)),
+            ("size", .integer(0)),
         ] {
             var fields = base
             fields[key] = value
@@ -301,11 +302,13 @@ final class PublicRepositoryDomainTests: XCTestCase {
         let first = try PublicRepositoryTID("2222222222222")
         let second = try PublicRepositoryTID("2222222222223")
         XCTAssertLessThan(first, second)
-        XCTAssertEqual(try PublicRepositoryTID("jzzzzzzzzzzzz").description, "jzzzzzzzzzzzz")
+        XCTAssertEqual(try PublicRepositoryTID("bzzzzzzzzzzzz").description, "bzzzzzzzzzzzz")
 
         for invalid in [
             "222222222222",
             "22222222222222",
+            "c222222222222",
+            "j222222222222",
             "k222222222222",
             "1222222222222",
             "2222222222220",

@@ -145,7 +145,7 @@ fn firehose_frame_encoder_rejects_limits() {
 }
 
 #[test]
-fn lenient_decoding_ignores_unknown_header_body_fields_and_drisl_float64() {
+fn unknown_header_and_body_fields_are_ignored_but_floats_are_rejected_in_every_mode() {
     let mut header = BTreeMap::new();
     header.insert("op".to_owned(), Value::Integer(1));
     header.insert("t".to_owned(), Value::String("#identity".to_owned()));
@@ -186,12 +186,34 @@ fn lenient_decoding_ignores_unknown_header_body_fields_and_drisl_float64() {
     let mut frame = header_bytes;
     frame.extend_from_slice(&body_raw);
 
-    let decoded = RelayFrameDecoder::decode(&frame).unwrap();
-    assert!(matches!(decoded, RelayEvent::Identity(i) if i.seq == 7));
-    assert_eq!(
-        RelayFrameDecoder::decode_with_mode(&frame, RelayFrameDecodingMode::Strict),
-        Err(RelayVerifierError::InvalidFrameHeader)
-    );
+    // Floats are never valid in a frame (draft Appendix A.2), in any mode.
+    for mode in [
+        RelayFrameDecodingMode::Lenient,
+        RelayFrameDecodingMode::Strict,
+    ] {
+        assert_eq!(
+            RelayFrameDecoder::decode_with_mode(&frame, mode),
+            Err(RelayVerifierError::InvalidCbor)
+        );
+    }
+
+    // Without the float, extra header and body fields are tolerated in both modes.
+    let mut float_free = dagcbor::encode(&Value::Object(
+        BTreeMap::from([
+            ("op".to_owned(), Value::Integer(1)),
+            ("t".to_owned(), Value::String("#identity".to_owned())),
+            ("extra".to_owned(), Value::String("v2".to_owned())),
+        ])
+        .into(),
+    ));
+    float_free.extend_from_slice(&dagcbor::encode(&Value::Object(body.into())));
+    for mode in [
+        RelayFrameDecodingMode::Lenient,
+        RelayFrameDecodingMode::Strict,
+    ] {
+        let decoded = RelayFrameDecoder::decode_with_mode(&float_free, mode).unwrap();
+        assert!(matches!(decoded, RelayEvent::Identity(i) if i.seq == 7));
+    }
 }
 
 #[test]
@@ -251,10 +273,47 @@ fn lenient_decoding_ignores_unknown_ops_and_types_and_open_account_status() {
         RelayFrameDecoder::decode(&raw_acct).unwrap(),
         RelayEvent::Account(a) if a.status.as_deref() == Some("frozen")
     ));
-    assert_eq!(
-        RelayFrameDecoder::decode_with_mode(&raw_acct, RelayFrameDecodingMode::Strict),
-        Err(RelayVerifierError::InvalidAccountStatus)
-    );
+    // The status set is open in strict mode too.
+    assert!(matches!(
+        RelayFrameDecoder::decode_with_mode(&raw_acct, RelayFrameDecodingMode::Strict).unwrap(),
+        RelayEvent::Account(a) if a.status.as_deref() == Some("frozen")
+    ));
+    // Known-inactive statuses still require `active == false` in strict mode.
+    for (status, active, ok) in [
+        ("takendown", true, false),
+        ("deleted", true, false),
+        ("desynchronized", true, true),
+        ("throttled", true, true),
+        ("suspended", false, true),
+    ] {
+        let mut b = BTreeMap::new();
+        b.insert("seq".to_owned(), Value::Integer(12));
+        b.insert("did".to_owned(), Value::String("did:plc:abc".to_owned()));
+        b.insert(
+            "time".to_owned(),
+            Value::String("2026-01-01T00:00:00.000Z".to_owned()),
+        );
+        b.insert("active".to_owned(), Value::Bool(active));
+        b.insert("status".to_owned(), Value::String(status.to_owned()));
+        let h = Value::Object(
+            BTreeMap::from([
+                ("op".to_owned(), Value::Integer(1)),
+                ("t".to_owned(), Value::String("#account".to_owned())),
+            ])
+            .into(),
+        );
+        let raw = encode_raw_frame(&h, &Value::Object(b.into()));
+        let strict = RelayFrameDecoder::decode_with_mode(&raw, RelayFrameDecodingMode::Strict);
+        assert_eq!(strict.is_ok(), ok, "{status} active={active}");
+    }
+    // Unknown message types are ignored in strict mode as well.
+    assert!(matches!(
+        RelayFrameDecoder::decode_frame(&raw2, RelayFrameDecodingMode::Strict).unwrap(),
+        RelayFrame::Ignored(EventStreamIgnoredFrame {
+            reason: IgnoredFrameReason::UnknownType,
+            ..
+        })
+    ));
 }
 
 #[test]
@@ -430,7 +489,7 @@ async fn event_stream_subscription_decodes_labels_info_unknown_and_errors() {
 }
 
 #[test]
-fn drisl_float64_fails_on_known_optional_fields_while_allowed_in_unknown_fields() {
+fn float64_is_rejected_on_known_fields() {
     let mut header = BTreeMap::new();
     header.insert("op".to_owned(), Value::Integer(1));
     header.insert("t".to_owned(), Value::String("#identity".to_owned()));
@@ -455,25 +514,22 @@ fn drisl_float64_fails_on_known_optional_fields_while_allowed_in_unknown_fields(
     bad_frame.extend_from_slice(&bad_body);
     assert_eq!(
         RelayFrameDecoder::decode(&bad_frame),
-        Err(RelayVerifierError::InvalidEventBody)
+        Err(RelayVerifierError::InvalidCbor)
     );
 }
 
 #[test]
-fn drisl_float64_fallback_rejects_out_of_range_negative_integer_and_accepts_i64_min() {
+fn negative_integer_range_is_enforced_on_the_generic_path() {
     let header_bytes = dagcbor::encode(&Value::Object(Map::from([
         ("op".to_owned(), Value::Integer(1)),
         ("t".to_owned(), Value::String("#info".to_owned())),
     ])));
 
-    // Helper building canonical 3-key map: "f" (float64 1.5), "n" (raw CBOR neg int), "name" ("ok").
-    // Canonical DAG-CBOR key order: len 1 ("f" < "n"), then len 4 ("name").
+    // Helper building canonical 2-key map: "n" (raw CBOR neg int), "name" ("ok").
+    // Canonical DAG-CBOR key order: len 1 ("n"), then len 4 ("name").
     let build_frame = |neg_arg: u64| {
         let mut frame = header_bytes.clone();
-        frame.push(0xa3);
-        frame.extend_from_slice(&dagcbor::encode(&Value::String("f".to_owned())));
-        frame.push(0xfb);
-        frame.extend_from_slice(&1.5_f64.to_be_bytes());
+        frame.push(0xa2);
         frame.extend_from_slice(&dagcbor::encode(&Value::String("n".to_owned())));
         frame.push(0x3b); // major 1 (negative int), 8-byte argument
         frame.extend_from_slice(&neg_arg.to_be_bytes());
@@ -484,7 +540,7 @@ fn drisl_float64_fallback_rejects_out_of_range_negative_integer_and_accepts_i64_
 
     // argument = i64::MAX => -1 - (2^63 - 1) = i64::MIN (valid!)
     let valid_min = build_frame(i64::MAX as u64);
-    let parsed = RelayFrameDecoder::parse(&valid_min).expect("i64::MIN must parse in DRISL");
+    let parsed = RelayFrameDecoder::parse(&valid_min).expect("i64::MIN must parse");
     assert_eq!(parsed.body.get("n"), Some(&Value::Integer(i64::MIN)));
 
     // argument = i64::MAX + 1 => -1 - 2^63 = -2^63 - 1 (out of i64 range, must reject!)
@@ -538,7 +594,7 @@ fn single_pass_decoder_preserves_wire_type_key_and_validates_error_frames() {
         RelayFrameDecoder::parse(&encode_raw_frame(&header, &body_no_type)).unwrap();
     assert!(!parsed_no_type.body.contains_key("$type"));
 
-    // Wire op:1 body WITH `$type` must preserve `$type` (so strict mode can reject extra keys).
+    // Wire op:1 body WITH `$type` must preserve `$type`.
     let body_with_type = Value::Object(Map::from([
         (
             "$type".to_owned(),
@@ -552,9 +608,10 @@ fn single_pass_decoder_preserves_wire_type_key_and_validates_error_frames() {
     let frame_with_type = encode_raw_frame(&header, &body_with_type);
     let parsed_with_type = RelayFrameDecoder::parse(&frame_with_type).unwrap();
     assert!(parsed_with_type.body.contains_key("$type"));
-    assert_eq!(
-        RelayFrameDecoder::decode_with_mode(&frame_with_type, RelayFrameDecodingMode::Strict),
-        Err(RelayVerifierError::InvalidEventBody)
+    // Producers MAY include additional fields, so strict mode accepts the extra key too.
+    assert!(
+        RelayFrameDecoder::decode_with_mode(&frame_with_type, RelayFrameDecodingMode::Strict)
+            .is_ok()
     );
 
     // op:-1 error frame missing `error` string fails during parse with InvalidEventBody.
@@ -573,4 +630,55 @@ fn single_pass_decoder_preserves_wire_type_key_and_validates_error_frames() {
         RelayFrameDecoder::parse(&dagcbor::encode(&header)).unwrap_err(),
         RelayVerifierError::TruncatedFrame
     );
+}
+
+#[test]
+fn limits_are_mebibytes_and_commit_frames_omit_rebase() {
+    assert_eq!(FirehoseFrameLimits::MAXIMUM_FRAME_BYTES, 5 * 1024 * 1024);
+    assert_eq!(
+        FirehoseFrameLimits::MAXIMUM_COMMIT_BLOCKS_BYTES,
+        2 * 1024 * 1024
+    );
+
+    // Build a commit body by hand: no `rebase` key decodes in strict mode; `rebase: true`
+    // does not; `rebase: false` (legacy producers) is tolerated.
+    let cid_text = "bafyreiae5sz3cd4ohalt7yiwrdfke4wjof3rbnufaxo533zzxocygc3uwa";
+    let link = Value::Link(cid_text.parse().unwrap());
+    let header = Value::Object(
+        BTreeMap::from([
+            ("op".to_owned(), Value::Integer(1)),
+            ("t".to_owned(), Value::String("#commit".to_owned())),
+        ])
+        .into(),
+    );
+    let frame_with = |rebase: Option<bool>| {
+        let mut body = BTreeMap::from([
+            ("seq".to_owned(), Value::Integer(1)),
+            ("tooBig".to_owned(), Value::Bool(false)),
+            (
+                "repo".to_owned(),
+                Value::String("did:plc:abc123def456".to_owned()),
+            ),
+            ("commit".to_owned(), link.clone()),
+            ("rev".to_owned(), Value::String("3k7v2abc23456".to_owned())),
+            ("since".to_owned(), Value::Null),
+            ("blocks".to_owned(), Value::Bytes(vec![0])),
+            ("ops".to_owned(), Value::Array(vec![])),
+            ("blobs".to_owned(), Value::Array(vec![])),
+            (
+                "time".to_owned(),
+                Value::String("2026-01-01T00:00:00.000Z".to_owned()),
+            ),
+        ]);
+        if let Some(flag) = rebase {
+            body.insert("rebase".to_owned(), Value::Bool(flag));
+        }
+        encode_raw_frame(&header, &Value::Object(body.into()))
+    };
+    let strict =
+        |frame: &[u8]| RelayFrameDecoder::decode_with_mode(frame, RelayFrameDecodingMode::Strict);
+    assert!(strict(&frame_with(None)).is_ok());
+    assert!(strict(&frame_with(Some(false))).is_ok());
+    assert!(strict(&frame_with(Some(true))).is_err());
+    assert!(RelayFrameDecoder::decode(&frame_with(Some(true))).is_ok());
 }

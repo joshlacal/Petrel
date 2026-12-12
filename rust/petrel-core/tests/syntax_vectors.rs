@@ -155,11 +155,12 @@ fn identifier_semantics() {
         "at:space/did:plc:space/com.catbird.Type/One/did:plc:abcdefghijklmnopqrstuvwx/com.atproto.PublishPost/Key"
     );
 
-    let high: Tid = "c222222222222".parse().unwrap();
-    assert!(high.has_high_bit());
-    assert!(high > Tid::from_parts(Tid::MAX_TIMESTAMP_MICROS, 1023).unwrap());
-    assert_eq!(high.timestamp_micros(), 0);
-    assert_eq!(high.clock_id(), 0);
+    // The repository draft limits the first TID character to 234567ab: a TID with the
+    // 64-bit top bit set does not parse.
+    assert!("c222222222222".parse::<Tid>().is_err());
+    assert!("j222222222222".parse::<Tid>().is_err());
+    let max: Tid = "bzzzzzzzzzzzz".parse().unwrap();
+    assert!(!max.has_high_bit());
 }
 
 #[cfg_attr(not(target_arch = "wasm32"), test)]

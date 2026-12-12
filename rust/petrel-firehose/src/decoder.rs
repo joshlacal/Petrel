@@ -22,8 +22,11 @@ pub enum RelayFrameDecodingMode {
     /// an open set, deprecated `tooBig`/`rebase`/`blobs` fields are ignored, and `prev` is
     /// optional on updates/deletes.
     Lenient,
-    /// Producer conformance checking for relay captures: exact key sets, closed account
-    /// statuses, `tooBig` and `rebase` must be false, and sync-1.1 operation shapes.
+    /// Producer conformance checking against draft-holmgren-at-repository-04: required keys
+    /// present (additional fields, unknown `#account` statuses and unknown message types are
+    /// allowed), `tooBig` present and false, `blobs` present as an array, `rebase` absent or
+    /// false, known-inactive account statuses carry `active == false`, and `prev` is required
+    /// on updates and deletes.
     Strict,
 }
 
@@ -72,7 +75,6 @@ pub struct ParsedRelayFrame {
     pub header_keys: BTreeSet<String>,
     pub body: Map,
     pub sequence: Option<i64>,
-    float64_keys: BTreeSet<String>,
 }
 
 /// Canonical DAG-CBOR frame decoder for `com.atproto.sync.subscribeRepos`.
@@ -140,16 +142,14 @@ impl RelayFrameDecoder {
             return Err(RelayVerifierError::FrameTooLarge);
         }
 
-        // Decode header and body once via `petrel_core::dagcbor`. If either fails solely
-        // because an unknown field holds a DRISL 64-bit finite float (which strict DAG-CBOR
-        // rejects globally), fall back to the canonical DRISL reader that permits finite
-        // 64-bit floats in skipped fields.
+        // Decode header and body once via `petrel_core::dagcbor`. Floats are rejected anywhere
+        // in a frame (draft-holmgren-at-repository-04 Appendix A.2: "Floating-point values are
+        // not used"), so `FloatNotAllowed` maps to an invalid-CBOR frame error.
         let (header_val, remainder) = match petrel_core::dagcbor::decode_prefix_with(
             frame,
             petrel_core::dagcbor::Limits::STANDARD,
         ) {
             Ok(pair) => pair,
-            Err(DagCborError::FloatNotAllowed) => return parse_drisl_with_float64(frame),
             Err(err) => return Err(map_dag_cbor_error(&err)),
         };
 
@@ -187,7 +187,6 @@ impl RelayFrameDecoder {
             petrel_core::dagcbor::Limits::STANDARD,
         ) {
             Ok(val) => val,
-            Err(DagCborError::FloatNotAllowed) => return parse_drisl_with_float64(frame),
             Err(err) => return Err(map_dag_cbor_error(&err)),
         };
 
@@ -226,7 +225,6 @@ impl RelayFrameDecoder {
             header_keys,
             sequence,
             body,
-            float64_keys: BTreeSet::new(),
         })
     }
 
@@ -237,15 +235,8 @@ impl RelayFrameDecoder {
     ) -> Result<RelayFrame, RelayVerifierError> {
         let strict = mode == RelayFrameDecodingMode::Strict;
         if parsed.operation == -1 {
-            if strict && (parsed.header_keys.len() != 1 || !parsed.header_keys.contains("op")) {
-                return Err(RelayVerifierError::InvalidFrameHeader);
-            }
-            if parsed.float64_keys.contains("message") {
-                return Err(RelayVerifierError::InvalidEventBody);
-            }
             return Ok(RelayFrame::Event(RelayEvent::Error(decode_error(
                 &parsed.body,
-                strict,
             )?)));
         }
 
@@ -265,70 +256,32 @@ impl RelayFrameDecoder {
             return Err(RelayVerifierError::InvalidFrameHeader);
         };
 
-        if strict
-            && (parsed.header_keys.len() != 2
-                || !parsed.header_keys.contains("op")
-                || !parsed.header_keys.contains("t"))
-        {
-            return Err(RelayVerifierError::InvalidFrameHeader);
-        }
-
         match raw_type.as_str() {
-            "#identity" => {
-                if parsed.float64_keys.contains("handle") {
-                    return Err(RelayVerifierError::InvalidEventBody);
-                }
-                Ok(RelayFrame::Event(RelayEvent::Identity(decode_identity(
-                    &parsed.body,
-                    strict,
-                )?)))
-            }
-            "#account" => {
-                if parsed.float64_keys.contains("status") {
-                    return Err(RelayVerifierError::InvalidEventBody);
-                }
-                Ok(RelayFrame::Event(RelayEvent::Account(decode_account(
-                    &parsed.body,
-                    strict,
-                )?)))
-            }
-            "#sync" => Ok(RelayFrame::Event(RelayEvent::Sync(decode_sync(
+            "#identity" => Ok(RelayFrame::Event(RelayEvent::Identity(decode_identity(
+                &parsed.body,
+            )?))),
+            "#account" => Ok(RelayFrame::Event(RelayEvent::Account(decode_account(
                 &parsed.body,
                 strict,
             )?))),
-            "#commit" => {
-                if parsed.float64_keys.contains("since") {
-                    return Err(RelayVerifierError::InvalidEventBody);
-                }
-                if parsed.float64_keys.contains("ops[].cid") {
-                    return Err(RelayVerifierError::InvalidRepositoryOperation);
-                }
-                Ok(RelayFrame::Event(RelayEvent::Commit(decode_commit(
-                    &parsed.body,
-                    strict,
-                )?)))
-            }
-            "#info" => {
-                if parsed.float64_keys.contains("message") {
-                    return Err(RelayVerifierError::InvalidEventBody);
-                }
-                Ok(RelayFrame::Event(RelayEvent::Info(decode_info(
-                    &parsed.body,
-                    strict,
-                )?)))
-            }
-            _ => {
-                if strict {
-                    Err(RelayVerifierError::UnknownEventKind)
-                } else {
-                    Ok(RelayFrame::Ignored(EventStreamIgnoredFrame {
-                        operation: parsed.operation,
-                        r#type: Some(raw_type.clone()),
-                        sequence: parsed.sequence,
-                        reason: IgnoredFrameReason::UnknownType,
-                    }))
-                }
-            }
+            "#sync" => Ok(RelayFrame::Event(RelayEvent::Sync(decode_sync(
+                &parsed.body,
+            )?))),
+            "#commit" => Ok(RelayFrame::Event(RelayEvent::Commit(decode_commit(
+                &parsed.body,
+                strict,
+            )?))),
+            "#info" => Ok(RelayFrame::Event(RelayEvent::Info(decode_info(
+                &parsed.body,
+            )?))),
+            // Consumers MUST ignore messages with unknown message types (draft §8.2.1), in
+            // every mode.
+            _ => Ok(RelayFrame::Ignored(EventStreamIgnoredFrame {
+                operation: parsed.operation,
+                r#type: Some(raw_type.clone()),
+                sequence: parsed.sequence,
+                reason: IgnoredFrameReason::UnknownType,
+            })),
         }
     }
 }
@@ -709,285 +662,6 @@ fn combining_class(c: char) -> u8 {
     }
 }
 
-/// Fallback canonical CBOR reader allowing finite 64-bit IEEE-754 floats inside unknown/skipped
-/// fields (DRISL permits 64-bit floats in non-data-model fields).
-fn parse_drisl_with_float64(frame: &[u8]) -> Result<ParsedRelayFrame, RelayVerifierError> {
-    let mut reader = DrislReader {
-        bytes: frame,
-        offset: 0,
-        node_count: 0,
-        last_was_float64: false,
-        float64_keys: BTreeSet::new(),
-    };
-    let header_val = reader.read(0)?;
-    reader.float64_keys.clear();
-    let body_val = reader.read_body_root()?;
-    if reader.offset != frame.len() {
-        return Err(RelayVerifierError::TrailingFrameBytes);
-    }
-    let Value::Object(mut header_map) = header_val else {
-        return Err(RelayVerifierError::InvalidFrameHeader);
-    };
-    let header_keys: BTreeSet<String> = header_map.keys().cloned().collect();
-    let Some(&Value::Integer(operation)) = header_map.get("op") else {
-        return Err(RelayVerifierError::InvalidFrameHeader);
-    };
-    let raw_type = match header_map.remove("t") {
-        Some(Value::String(s)) if !s.is_empty() => Some(s),
-        Some(_) => return Err(RelayVerifierError::InvalidFrameHeader),
-        None => None,
-    };
-    if operation == 1 && raw_type.is_none() {
-        return Err(RelayVerifierError::InvalidFrameHeader);
-    }
-    let Value::Object(body) = body_val else {
-        return Err(RelayVerifierError::InvalidEventBody);
-    };
-    let sequence = body.get("seq").and_then(|v| match v {
-        Value::Integer(s) => validate_relay_sequence(*s).ok(),
-        _ => None,
-    });
-    Ok(ParsedRelayFrame {
-        operation,
-        r#type: raw_type,
-        header_keys,
-        body,
-        sequence,
-        float64_keys: reader.float64_keys,
-    })
-}
-
-struct DrislReader<'a> {
-    bytes: &'a [u8],
-    offset: usize,
-    node_count: usize,
-    last_was_float64: bool,
-    float64_keys: BTreeSet<String>,
-}
-
-impl<'a> DrislReader<'a> {
-    fn read_body_root(&mut self) -> Result<Value, RelayVerifierError> {
-        self.read_with_scope(0, true, false)
-    }
-
-    fn read(&mut self, depth: usize) -> Result<Value, RelayVerifierError> {
-        self.read_with_scope(depth, false, false)
-    }
-
-    fn read_with_scope(
-        &mut self,
-        depth: usize,
-        track_body_root: bool,
-        track_ops_cid: bool,
-    ) -> Result<Value, RelayVerifierError> {
-        if depth > FirehoseFrameLimits::MAXIMUM_DEPTH {
-            return Err(RelayVerifierError::InvalidCbor);
-        }
-        self.node_count += 1;
-        if self.node_count > FirehoseFrameLimits::MAXIMUM_AGGREGATE_NODES {
-            return Err(RelayVerifierError::InvalidCbor);
-        }
-        let initial = self.read_byte()?;
-        let major = initial >> 5;
-        if major == 7 {
-            self.last_was_float64 = false;
-            return match initial & 0x1f {
-                20 => Ok(Value::Bool(false)),
-                21 => Ok(Value::Bool(true)),
-                22 => Ok(Value::Null),
-                27 => {
-                    let bits = self.fixed(8)?;
-                    let val = f64::from_bits(bits);
-                    if !val.is_finite() {
-                        return Err(RelayVerifierError::InvalidCbor);
-                    }
-                    self.last_was_float64 = true;
-                    // Represent finite skipped float64 as Null in Value tree; known nullable
-                    // fields are recorded in `float64_keys` and rejected by `decode_parsed`.
-                    Ok(Value::Null)
-                }
-                _ => Err(RelayVerifierError::InvalidCbor),
-            };
-        }
-        self.last_was_float64 = false;
-        let argument = self.read_argument(initial)?;
-        let val = match major {
-            0 => i64::try_from(argument)
-                .map(Value::Integer)
-                .map_err(|_| RelayVerifierError::InvalidCbor),
-            1 => i64::try_from(argument)
-                .map(|n| Value::Integer(-1 - n))
-                .map_err(|_| RelayVerifierError::InvalidCbor),
-            2 => self.payload(argument).map(|b| Value::Bytes(b.to_vec())),
-            3 => {
-                let bytes = self.payload(argument)?;
-                let text = std::str::from_utf8(bytes)
-                    .map_err(|_| RelayVerifierError::InvalidCbor)?
-                    .to_owned();
-                Ok(Value::String(text))
-            }
-            4 => self.read_array(argument, depth, track_ops_cid),
-            5 => self.read_map(argument, depth, track_body_root, track_ops_cid),
-            6 => {
-                if argument != 42 {
-                    return Err(RelayVerifierError::InvalidCbor);
-                }
-                let Value::Bytes(link_bytes) = self.read(depth + 1)? else {
-                    return Err(RelayVerifierError::InvalidCidLink);
-                };
-                if link_bytes.len() != 37 || link_bytes[0] != 0 {
-                    return Err(RelayVerifierError::InvalidCidLink);
-                }
-                let cid = Cid::from_bytes(&link_bytes[1..])
-                    .map_err(|_| RelayVerifierError::InvalidCidLink)?;
-                Ok(Value::Link(cid))
-            }
-            _ => Err(RelayVerifierError::InvalidCbor),
-        }?;
-        self.last_was_float64 = false;
-        Ok(val)
-    }
-
-    fn read_byte(&mut self) -> Result<u8, RelayVerifierError> {
-        let &byte = self
-            .bytes
-            .get(self.offset)
-            .ok_or(RelayVerifierError::TruncatedFrame)?;
-        self.offset += 1;
-        Ok(byte)
-    }
-
-    fn read_argument(&mut self, initial: u8) -> Result<u64, RelayVerifierError> {
-        match initial & 0x1f {
-            v @ 0..=23 => Ok(u64::from(v)),
-            24 => {
-                let v = self.fixed(1)?;
-                if v < 24 {
-                    return Err(RelayVerifierError::NonCanonicalCbor);
-                }
-                Ok(v)
-            }
-            25 => {
-                let v = self.fixed(2)?;
-                if v <= 0xff {
-                    return Err(RelayVerifierError::NonCanonicalCbor);
-                }
-                Ok(v)
-            }
-            26 => {
-                let v = self.fixed(4)?;
-                if v <= 0xffff {
-                    return Err(RelayVerifierError::NonCanonicalCbor);
-                }
-                Ok(v)
-            }
-            27 => {
-                let v = self.fixed(8)?;
-                if v <= 0xffff_ffff {
-                    return Err(RelayVerifierError::NonCanonicalCbor);
-                }
-                Ok(v)
-            }
-            _ => Err(RelayVerifierError::InvalidCbor),
-        }
-    }
-
-    fn read_array(
-        &mut self,
-        argument: u64,
-        depth: usize,
-        track_ops_cid: bool,
-    ) -> Result<Value, RelayVerifierError> {
-        let remaining = self.bytes.len() - self.offset;
-        if argument > remaining as u64 {
-            return Err(RelayVerifierError::TruncatedFrame);
-        }
-        if (self.node_count as u64) + argument > FirehoseFrameLimits::MAXIMUM_AGGREGATE_NODES as u64
-        {
-            return Err(RelayVerifierError::InvalidCbor);
-        }
-        let count = usize::try_from(argument).map_err(|_| RelayVerifierError::InvalidCbor)?;
-        let mut items = Vec::with_capacity(count.min(128));
-        for _ in 0..count {
-            items.push(self.read_with_scope(depth + 1, false, track_ops_cid)?);
-        }
-        Ok(Value::Array(items))
-    }
-
-    fn read_map(
-        &mut self,
-        argument: u64,
-        depth: usize,
-        track_body_root: bool,
-        track_ops_cid: bool,
-    ) -> Result<Value, RelayVerifierError> {
-        if argument > 128 {
-            return Err(RelayVerifierError::InvalidCbor);
-        }
-        let remaining = self.bytes.len() - self.offset;
-        if argument * 2 > remaining as u64 {
-            return Err(RelayVerifierError::TruncatedFrame);
-        }
-        if (self.node_count as u64) + argument * 2
-            > FirehoseFrameLimits::MAXIMUM_AGGREGATE_NODES as u64
-        {
-            return Err(RelayVerifierError::InvalidCbor);
-        }
-        let count = usize::try_from(argument).map_err(|_| RelayVerifierError::InvalidCbor)?;
-        let mut map = Map::with_capacity(count.min(128));
-        let mut prev: Option<Vec<u8>> = None;
-        for _ in 0..count {
-            let Value::String(key) = self.read(depth + 1)? else {
-                return Err(RelayVerifierError::InvalidCbor);
-            };
-            let key_bytes = key.as_bytes().to_vec();
-            if let Some(prev_bytes) = &prev {
-                let ordered = prev_bytes.len() < key_bytes.len()
-                    || (prev_bytes.len() == key_bytes.len() && prev_bytes < &key_bytes);
-                if !ordered {
-                    return Err(RelayVerifierError::NonCanonicalCbor);
-                }
-            }
-            prev = Some(key_bytes);
-            let child_is_ops = track_body_root && key == "ops";
-            let value = self.read_with_scope(depth + 1, false, child_is_ops)?;
-            if self.last_was_float64 {
-                if track_body_root {
-                    self.float64_keys.insert(key.clone());
-                } else if track_ops_cid && key == "cid" {
-                    self.float64_keys.insert("ops[].cid".to_owned());
-                }
-            }
-            // Strictly increasing key order already rules out a repeat.
-            map.push_unchecked(key, value);
-        }
-        check_unicode_key_collisions(&map)?;
-        Ok(Value::Object(map))
-    }
-
-    fn fixed(&mut self, count: usize) -> Result<u64, RelayVerifierError> {
-        if count > self.bytes.len() - self.offset {
-            return Err(RelayVerifierError::TruncatedFrame);
-        }
-        let mut res = 0u64;
-        for &b in &self.bytes[self.offset..self.offset + count] {
-            res = (res << 8) | u64::from(b);
-        }
-        self.offset += count;
-        Ok(res)
-    }
-
-    fn payload(&mut self, len: u64) -> Result<&'a [u8], RelayVerifierError> {
-        let len = usize::try_from(len).map_err(|_| RelayVerifierError::TruncatedFrame)?;
-        if len > self.bytes.len() - self.offset {
-            return Err(RelayVerifierError::TruncatedFrame);
-        }
-        let slice = &self.bytes[self.offset..self.offset + len];
-        self.offset += len;
-        Ok(slice)
-    }
-}
-
 fn map_dag_cbor_error(err: &DagCborError) -> RelayVerifierError {
     match err {
         DagCborError::UnexpectedEof | DagCborError::LengthExceedsInput => {
@@ -1002,22 +676,12 @@ fn map_dag_cbor_error(err: &DagCborError) -> RelayVerifierError {
     }
 }
 
-fn require_keys(
-    map: &Map,
-    required: &[&str],
-    optional: &[&str],
-    exact: bool,
-) -> Result<(), RelayVerifierError> {
+/// Requires every key in `required`; additional fields are always tolerated (producers MAY
+/// include them).
+fn require_keys(map: &Map, required: &[&str]) -> Result<(), RelayVerifierError> {
     for key in required {
         if !map.contains_key(key) {
             return Err(RelayVerifierError::InvalidEventBody);
-        }
-    }
-    if exact {
-        for key in map.keys() {
-            if !required.contains(&key.as_str()) && !optional.contains(&key.as_str()) {
-                return Err(RelayVerifierError::InvalidEventBody);
-            }
         }
     }
     Ok(())
@@ -1067,8 +731,8 @@ fn require_repo_cid(value: Option<&Value>) -> Result<Cid, RelayVerifierError> {
     Ok(cid.clone())
 }
 
-fn decode_identity(body: &Map, strict: bool) -> Result<RelayIdentityEvent, RelayVerifierError> {
-    require_keys(body, &["seq", "did", "time"], &["handle"], strict)?;
+fn decode_identity(body: &Map) -> Result<RelayIdentityEvent, RelayVerifierError> {
+    require_keys(body, &["seq", "did", "time"])?;
     Ok(RelayIdentityEvent {
         seq: required_sequence(body)?,
         did: required_did(body, "did")?,
@@ -1078,23 +742,16 @@ fn decode_identity(body: &Map, strict: bool) -> Result<RelayIdentityEvent, Relay
 }
 
 fn decode_account(body: &Map, strict: bool) -> Result<RelayAccountEvent, RelayVerifierError> {
-    require_keys(body, &["seq", "did", "time", "active"], &["status"], strict)?;
+    require_keys(body, &["seq", "did", "time", "active"])?;
     let Some(&Value::Bool(active)) = body.get("active") else {
         return Err(RelayVerifierError::InvalidEventBody);
     };
     let status = optional_text(body, "status")?;
     if strict {
-        const ALLOWED: &[&str] = &[
-            "deactivated",
-            "suspended",
-            "takendown",
-            "desynchronized",
-            "throttled",
-            "deleted",
-        ];
-        let valid_pair = active == status.is_none();
-        let valid_status = status.as_deref().is_none_or(|s| ALLOWED.contains(&s));
-        if !valid_pair || !valid_status {
+        // Known inactive statuses require `active == false`. The status set is open and
+        // `active` may be true for `desynchronized`/`throttled`, so nothing else is coupled.
+        const INACTIVE: &[&str] = &["deactivated", "suspended", "takendown", "deleted"];
+        if active && status.as_deref().is_some_and(|s| INACTIVE.contains(&s)) {
             return Err(RelayVerifierError::InvalidAccountStatus);
         }
     }
@@ -1107,8 +764,8 @@ fn decode_account(body: &Map, strict: bool) -> Result<RelayAccountEvent, RelayVe
     })
 }
 
-fn decode_sync(body: &Map, strict: bool) -> Result<RelaySyncEvent, RelayVerifierError> {
-    require_keys(body, &["seq", "did", "blocks", "rev", "time"], &[], strict)?;
+fn decode_sync(body: &Map) -> Result<RelaySyncEvent, RelayVerifierError> {
+    require_keys(body, &["seq", "did", "blocks", "rev", "time"])?;
     let Some(Value::Bytes(blocks)) = body.get("blocks") else {
         return Err(RelayVerifierError::InvalidEventBody);
     };
@@ -1129,32 +786,27 @@ fn decode_commit(body: &Map, strict: bool) -> Result<RelayCommitEvent, RelayVeri
         require_keys(
             body,
             &[
-                "seq", "rebase", "tooBig", "repo", "commit", "rev", "since", "blocks", "ops",
-                "blobs", "time",
+                "seq", "tooBig", "repo", "commit", "rev", "since", "blocks", "ops", "blobs", "time",
             ],
-            &["prevData"],
-            true,
         )?;
-        let Some(Value::Bool(false)) = body.get("rebase") else {
+        // `rebase` was removed from the draft; if a legacy producer still sends it, it is false.
+        if body
+            .get("rebase")
+            .is_some_and(|v| !matches!(v, Value::Bool(false)))
+        {
             return Err(RelayVerifierError::InvalidEventBody);
-        };
+        }
         let Some(Value::Bool(false)) = body.get("tooBig") else {
             return Err(RelayVerifierError::InvalidEventBody);
         };
-        let Some(Value::Array(blobs)) = body.get("blobs") else {
+        // `blobs` is deprecated: it must be an array, but its contents are ignored.
+        if !matches!(body.get("blobs"), Some(Value::Array(_))) {
             return Err(RelayVerifierError::InvalidEventBody);
-        };
-        for blob in blobs {
-            if !matches!(blob, Value::Link(_)) {
-                return Err(RelayVerifierError::InvalidCidLink);
-            }
         }
     } else {
         require_keys(
             body,
             &["seq", "repo", "commit", "rev", "blocks", "ops", "time"],
-            &[],
-            false,
         )?;
     }
 
@@ -1205,7 +857,7 @@ fn decode_operation(encoded: &Value, strict: bool) -> Result<RelayRepoOp, RelayV
     let Value::Object(map) = encoded else {
         return Err(RelayVerifierError::InvalidRepositoryOperation);
     };
-    require_keys(map, &["action", "path", "cid"], &["prev"], strict)
+    require_keys(map, &["action", "path", "cid"])
         .map_err(|_| RelayVerifierError::InvalidRepositoryOperation)?;
 
     let Some(Value::String(action_text)) = map.get("action") else {
@@ -1262,16 +914,16 @@ fn decode_operation(encoded: &Value, strict: bool) -> Result<RelayRepoOp, RelayV
     })
 }
 
-fn decode_info(body: &Map, strict: bool) -> Result<RelayInfoEvent, RelayVerifierError> {
-    require_keys(body, &["name"], &["message"], strict)?;
+fn decode_info(body: &Map) -> Result<RelayInfoEvent, RelayVerifierError> {
+    require_keys(body, &["name"])?;
     Ok(RelayInfoEvent {
         name: required_text(body, "name")?,
         message: optional_text(body, "message")?,
     })
 }
 
-fn decode_error(body: &Map, strict: bool) -> Result<RelayErrorEvent, RelayVerifierError> {
-    require_keys(body, &["error"], &["message"], strict)?;
+fn decode_error(body: &Map) -> Result<RelayErrorEvent, RelayVerifierError> {
+    require_keys(body, &["error"])?;
     Ok(RelayErrorEvent {
         error: required_text(body, "error")?,
         message: optional_text(body, "message")?,

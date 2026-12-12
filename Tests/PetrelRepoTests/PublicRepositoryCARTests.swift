@@ -103,7 +103,7 @@ final class PublicRepositoryCARTests: XCTestCase {
         XCTAssertEqual(writes.reduce(into: Data(), { $0.append($1) }), expected)
     }
 
-    func testFullExportUsesPinnedCommitBreadthFirstMSTThenStableRecordsOrder() async throws {
+    func testFullExportIsPreOrderCommitThenDepthFirstMSTWithRecordsInline() async throws {
         let fixture = try await makeRepositoryFixture()
         let sink = RecordingCARSink()
 
@@ -566,8 +566,18 @@ final class PublicRepositoryCARTests: XCTestCase {
             blocks: imported.reachableBlocks,
             to: sink
         )
+        // The TypeScript reference writes the tree level by level. Petrel re-exports the
+        // same blocks in the pre-order the repository draft recommends (section 5.3).
         let reexported = await sink.dataValue()
-        XCTAssertEqual(reexported, car)
+        let reexportedOrder = try framedBlockCIDs(reexported)
+        XCTAssertEqual(Set(reexportedOrder.map(\.string)), Set(actualOrder))
+        XCTAssertEqual(reexportedOrder.count, actualOrder.count)
+        let expectedOrder = try await pinnedOrder(
+            commitCID: imported.state.commitCID,
+            rootCID: imported.state.dataCID,
+            blocks: imported.reachableBlocks
+        )
+        XCTAssertEqual(reexportedOrder, expectedOrder)
     }
 
     private func makeRepositoryFixture() async throws -> (
@@ -629,34 +639,29 @@ final class PublicRepositoryCARTests: XCTestCase {
         }
     }
 
+    /// Draft section 5.3 pre-order: commit, then for each MST node its block,
+    /// its left subtree, and per entry the record block then the right subtree.
     private func pinnedOrder(
         commitCID: CID,
         rootCID: CID,
-        blocks: TestBlockSource
+        blocks: some PublicRepositoryBlockSource
     ) async throws -> [CID] {
         var result = [commitCID]
-        var queue = [rootCID]
-        var records: [CID] = []
-        var seenRecords = Set<CID>()
-        while !queue.isEmpty {
-            let layer = queue
-            queue.removeAll()
-            for cid in layer {
-                result.append(cid)
-                let candidate = try await blocks.block(for: cid)
-                let bytes = try XCTUnwrap(candidate)
-                let node = try RepositoryMSTCodec.decode(bytes)
-                let leaves = try RepositoryMSTCodec.reconstructedLeaves(from: node)
-                if let left = node.leftTreeCID { queue.append(left) }
-                for leaf in leaves {
-                    if seenRecords.insert(leaf.recordCID).inserted {
-                        records.append(leaf.recordCID)
-                    }
-                    if let right = leaf.rightTreeCID { queue.append(right) }
-                }
+        var seen = Set<CID>(result)
+        func visit(_ cid: CID) async throws {
+            if seen.insert(cid).inserted { result.append(cid) }
+            let candidate = try await blocks.block(for: cid)
+            let bytes = try XCTUnwrap(candidate)
+            let node = try RepositoryMSTCodec.decode(bytes)
+            let leaves = try RepositoryMSTCodec.reconstructedLeaves(from: node)
+            if let left = node.leftTreeCID { try await visit(left) }
+            for leaf in leaves {
+                if seen.insert(leaf.recordCID).inserted { result.append(leaf.recordCID) }
+                if let right = leaf.rightTreeCID { try await visit(right) }
             }
         }
-        return result + records
+        try await visit(rootCID)
+        return result
     }
 
     private func carData(root: CID, blocks: [PublicRepositoryBlock]) async throws -> Data {

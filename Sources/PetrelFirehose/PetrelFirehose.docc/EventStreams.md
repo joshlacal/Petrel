@@ -152,7 +152,7 @@ finished processing; Petrel sends it as the `cursor` query parameter on every (r
 | `#commit` with `tooBig` / `rebase` / `blobs`, in any state or absent | delivered; the fields are ignored | deprecated fields |
 | Update or delete operation without `prev` | delivered | `prev` is optional in the Lexicon |
 | A payload that does not match its schema | skipped; reported as `.ignoredFrame` with the reason | one bad event must not stall the stream |
-| Invalid framing or CBOR, or a frame above 5 MB | stream ends with ``RelayVerifierError`` | "hard errors, and the client should drop the entire connection" |
+| Invalid framing or CBOR, or a frame above 5 MiB | stream ends with ``RelayVerifierError`` | "hard errors, and the client should drop the entire connection" |
 | Error frame (`op: -1`) | socket closed; stream ends with `EventStreamError` | "Streams should be closed immediately following … an error frame" |
 | Exact repeat of the previous frame (same `seq` and bytes) | dropped silently | relay replay-to-live handover seam |
 | Different frame reusing the previous `seq`, or decreasing `seq` within a connection | stream ends with ``FirehoseSubscriptionError`` | suggested client behaviour |
@@ -201,7 +201,7 @@ The `URLSession` transport sends a WebSocket ping every 30 seconds
 therefore not reaped by proxies or load balancers along the way, and a peer that disappeared
 without closing is detected when a ping goes unanswered.
 
-The transport accepts messages up to 5 MB (``FirehoseFrameLimits/maximumFrameBytes``), the hard
+The transport accepts messages up to 5 MiB (``FirehoseFrameLimits/maximumFrameBytes``), the hard
 limit of the sync specification. A larger message ends the stream with
 ``FirehoseSubscriptionError/frameTooLarge`` instead of reconnecting to the same frame forever.
 

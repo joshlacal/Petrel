@@ -193,14 +193,14 @@ enum LexSyntax {
 
     // MARK: TID
 
-    /// `^[234567abcdefghij][234567abcdefghijklmnopqrstuvwxyz]{12}$`.
+    /// `^[234567ab][234567abcdefghijklmnopqrstuvwxyz]{12}$`.
     static func isTID(_ string: String) -> Bool {
         let bytes = Array(string.utf8)
         guard bytes.count == 13 else { return false }
         func isBase32Sortable(_ byte: UInt8) -> Bool {
             (byte >= UInt8(ascii: "2") && byte <= UInt8(ascii: "7")) || isLower(byte)
         }
-        guard isBase32Sortable(bytes[0]), bytes[0] <= UInt8(ascii: "j") else { return false }
+        guard isBase32Sortable(bytes[0]), bytes[0] <= UInt8(ascii: "b") else { return false }
         return bytes.allSatisfy(isBase32Sortable)
     }
 

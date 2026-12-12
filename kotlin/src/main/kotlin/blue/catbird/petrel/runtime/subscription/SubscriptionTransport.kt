@@ -20,7 +20,7 @@ import kotlin.coroutines.CoroutineContext
 
 private val transportLogger = Logger.getLogger("blue.catbird.petrel.runtime.subscription.SubscriptionTransport")
 
-const val DEFAULT_SUBSCRIPTION_MAX_FRAME_SIZE: Long = 5_000_000L
+const val DEFAULT_SUBSCRIPTION_MAX_FRAME_SIZE: Long = 5L * 1024 * 1024
 
 /**
  * Carries the resilient streams' [CborLimits] to [openSubscription] through the generated
