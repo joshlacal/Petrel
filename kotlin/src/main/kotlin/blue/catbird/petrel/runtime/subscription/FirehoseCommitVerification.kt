@@ -26,7 +26,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * @throws CommitVerificationException naming the failed check.
  */
 fun ComAtprotoSyncSubscribeReposCommit.verify(signingKey: String): CommitDiffVerifier.VerifiedCommit {
-    if (tooBig) throw CommitVerificationException(Reason.MISSING_BLOCK, "tooBig event carries no blocks to verify")
+    // `tooBig` is advisory; consumers ignore its value (draft-holmgren-at-repository-04).
     val commitLink = commit.cidLink("commit")
         ?: throw CommitVerificationException(Reason.INVALID_COMMIT, "event has no commit link")
     val verified = CommitDiffVerifier.verifyCar(

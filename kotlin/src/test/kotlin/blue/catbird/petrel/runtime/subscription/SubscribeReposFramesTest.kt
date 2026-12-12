@@ -290,6 +290,35 @@ class SubscribeReposFramesTest {
         }
     }
 
+    @Test
+    fun floatsAnywhereInAFrameAreRejected() {
+        // draft-holmgren-at-repository-04 Appendix A.2: floats are not used. float16/32/64 all fail.
+        val floats = listOf(
+            byteArrayOf(0xF9.toByte(), 0x3C, 0x00),
+            byteArrayOf(0xFA.toByte(), 0x3F, 0x80.toByte(), 0, 0),
+            byteArrayOf(0xFB.toByte(), 0x3F, 0xF8.toByte(), 0, 0, 0, 0, 0, 0),
+        )
+        for (f in floats) {
+            val payload = byteArrayOf(0xA1.toByte()) + text("seq") + f
+            val data = header("#identity") + payload
+            assertNull(parseBinaryFrame(data), "float payload must not parse")
+            // A float hidden in an unknown key is rejected too.
+            val hidden = header("#identity") + byteArrayOf(0xA1.toByte()) + text("zzz") + f
+            assertNull(parseBinaryFrame(hidden))
+            // A float in the header (kotlinx fallback path) is rejected.
+            val badHeader = byteArrayOf(0xA3.toByte()) + text("op") + byteArrayOf(0x01) + text("t") + text("#identity") +
+                text("x") + f
+            assertNull(parseBinaryFrame(badHeader + payload))
+        }
+    }
+
+    /** Documents current behaviour: the generated Commit still requires `rebase` (draft 04 dropped it). */
+    @Test
+    fun commitWithoutRebaseCurrentBehaviour() {
+        val result = assertSame(frame("#commit", commitPayload(omit = setOf("rebase"))))
+        println("commit lacking rebase decodes as: " + result?.let { it::class.java.simpleName })
+    }
+
     // ---- limits ----------------------------------------------------------------
 
     @Test

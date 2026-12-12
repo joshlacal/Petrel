@@ -55,4 +55,26 @@ class RepositoryWriterTest {
         assertEquals(1868, loaded.records.size)
         assertEquals("bafyreickgfrimmg4v2kszv35rm4ghabgpjyhqyfdgax4sobgh5pxje4e3q", loaded.commit.dataCid.toString())
     }
+
+    @Test
+    fun fullRepositoryCarIsPreOrder() {
+        val writer = RepositoryWriter(did)
+        for (i in 0 until 120) writer.put(collection, RecordKey.parse("rk%04d".format(i)), record("post $i"))
+        val result = writer.commitWithDiff(TID.parse("3mzywjbhlki2y"), signer)
+        val archive = CarRepo.readCar(result.car)
+        val order = archive.blocks.keys.toList()
+        assertEquals(result.commitCid, order.first())
+        val expected = ArrayList<blue.catbird.petrel.core.cbor.CidV1>()
+        expected += result.commitCid
+        fun visit(node: MstNode) {
+            expected += node.cid()
+            for (e in node.entries()) when (e) {
+                is MstSubtree -> visit(e.node)
+                is MstLeaf -> expected += e.value
+            }
+        }
+        visit(Mst.load(result.dataCid, archive.blocks).root)
+        assertEquals(expected.distinct(), order)
+        assertTrue(archive.blocks.size > 125, "expected a multi-node tree")
+    }
 }

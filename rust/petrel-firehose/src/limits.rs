@@ -8,10 +8,10 @@
 pub struct FirehoseFrameLimits;
 
 impl FirehoseFrameLimits {
-    /// Maximum encoded WebSocket frame size (5 MB).
-    pub const MAXIMUM_FRAME_BYTES: usize = 5_000_000;
-    /// Maximum `#commit.blocks` diff CAR size (2 MB).
-    pub const MAXIMUM_COMMIT_BLOCKS_BYTES: usize = 2_000_000;
+    /// Maximum encoded WebSocket frame size (5 MiB).
+    pub const MAXIMUM_FRAME_BYTES: usize = 5_242_880;
+    /// Maximum `#commit.blocks` diff CAR size (2 MiB).
+    pub const MAXIMUM_COMMIT_BLOCKS_BYTES: usize = 2_097_152;
     /// Maximum `#sync.blocks` commit CAR size (10 KB).
     pub const MAXIMUM_SYNC_BLOCKS_BYTES: usize = 10_000;
     /// Maximum operations in one `#commit` event.

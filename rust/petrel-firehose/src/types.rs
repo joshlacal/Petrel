@@ -423,7 +423,7 @@ pub struct RelaySyncEvent {
 ///
 /// The deprecated `tooBig`, `rebase` and `blobs` fields are intentionally not represented.
 /// [`RelayFrameDecodingMode::Strict`](crate::RelayFrameDecodingMode::Strict) still checks them
-/// (`tooBig` and `rebase` must be `false`, `blobs` must hold only CID links) and
+/// (`tooBig` must be `false`, `rebase` absent or `false`, `blobs` an array) and
 /// [`RelayFrameDecodingMode::Lenient`](crate::RelayFrameDecodingMode::Lenient) ignores them.
 /// Callers that need every wire field decode the frame into the generated
 /// `com.atproto.sync.subscribeRepos` message union with `petrel_core::decode_subscription_frame`.

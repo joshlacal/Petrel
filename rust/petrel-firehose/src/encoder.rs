@@ -33,7 +33,6 @@ impl FirehoseFrameEncoder {
 
         let mut body = BTreeMap::new();
         body.insert("seq".to_owned(), Value::Integer(seq));
-        body.insert("rebase".to_owned(), Value::Bool(false));
         body.insert("tooBig".to_owned(), Value::Bool(false));
         body.insert("repo".to_owned(), Value::String(material.did.clone()));
         body.insert(

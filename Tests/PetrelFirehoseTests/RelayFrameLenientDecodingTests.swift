@@ -92,17 +92,22 @@ struct RelayFrameLenientDecodingTests {
     let frame = Self.identity(
       extraHeader: [("v", .unsigned(2))],
       extraBody: [
-        ("future", .map([("nested", .array([.unsigned(1), .null, .float64(1.5)]))])),
+        ("future", .map([("nested", .array([.unsigned(1), .null, .text("x")]))])),
       ]
     )
     let expected = RelayEvent.identity(.init(seq: 7, did: Self.did, time: Self.time, handle: "alice.test"))
     let decoded = try RelayFrameDecoder.decode(frame)
     #expect(decoded == expected)
-    #expect(throws: RelayVerifierError.invalidFrameHeader) {
-      try RelayFrameDecoder.decode(frame, mode: .strict)
-    }
-    #expect(throws: RelayVerifierError.invalidEventBody) {
-      try RelayFrameDecoder.decode(Self.identity(extraBody: [("future", .null)]), mode: .strict)
+    // The draft lets producers add fields, so strict mode tolerates them too.
+    #expect(try RelayFrameDecoder.decode(frame, mode: .strict) == expected)
+    #expect(try RelayFrameDecoder.decode(Self.identity(extraBody: [("future", .null)]), mode: .strict) == expected)
+  }
+
+  @Test("a float anywhere in a frame is invalid in every mode")
+  func floatsAreRejected() {
+    let frame = Self.identity(extraBody: [("future", .map([("nested", .array([.float64(1.5)]))]))])
+    for mode in [RelayFrameDecodingMode.lenient, .strict] {
+      #expect(throws: (any Error).self) { try RelayFrameDecoder.decode(frame, mode: mode) }
     }
   }
 
@@ -121,13 +126,15 @@ struct RelayFrameLenientDecodingTests {
     #expect(event == expected)
   }
 
-  @Test("strict mode still pins the account status rules used on relay captures")
-  func strictAccountStatus() {
-    #expect(throws: RelayVerifierError.invalidAccountStatus) {
-      try RelayFrameDecoder.decode(Self.account(active: true, status: "throttled"), mode: .strict)
+  @Test("strict mode requires active == false only for the known-inactive statuses")
+  func strictAccountStatus() throws {
+    for status in ["deleted", "deactivated", "takendown", "suspended"] {
+      #expect(throws: RelayVerifierError.invalidAccountStatus) {
+        try RelayFrameDecoder.decode(Self.account(active: true, status: status), mode: .strict)
+      }
     }
-    #expect(throws: RelayVerifierError.invalidAccountStatus) {
-      try RelayFrameDecoder.decode(Self.account(active: false, status: "some-future-status"), mode: .strict)
+    for (active, status) in [(true, "throttled"), (true, "desynchronized"), (false, "some-future-status")] {
+      _ = try RelayFrameDecoder.decode(Self.account(active: active, status: status), mode: .strict)
     }
   }
 
@@ -208,9 +215,8 @@ struct RelayFrameLenientDecodingTests {
     #expect(decoded == expected)
     // `RelayEvent` cannot represent the frame, so the typed entry point reports it.
     #expect(throws: RelayVerifierError.unknownEventKind) { try RelayFrameDecoder.decode(frame) }
-    #expect(throws: RelayVerifierError.unknownEventKind) {
-      try RelayFrameDecoder.decodeFrame(frame, mode: .strict)
-    }
+    // Consumers MUST ignore unknown message types, strict mode included.
+    #expect(try RelayFrameDecoder.decodeFrame(frame, mode: .strict) == expected)
   }
 
   @Test("an unknown `op` is ignored")

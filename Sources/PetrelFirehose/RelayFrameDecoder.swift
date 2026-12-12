@@ -7,10 +7,14 @@ public enum RelayFrameDecodingMode: Sendable, Equatable {
   /// Consumer behaviour required by the event-stream and sync specifications: unknown header
   /// and payload fields are ignored, `#account` status is an open set, the deprecated
   /// `tooBig` / `rebase` / `blobs` commit fields are ignored, and `prev` is optional on
-  /// update and delete operations.
+  /// update and delete operations. Floating-point values are invalid in any mode.
   case lenient
-  /// Producer conformance checking for relay captures: exact key sets, closed account
-  /// statuses, `tooBig` and `rebase` must be false, and sync-1.1 operation shapes.
+  /// Producer conformance checking against draft-holmgren-at-repository-04: `#commit` must carry
+  /// `tooBig` (false) and `blobs` (an array), operations of kind update and delete must carry
+  /// `prev`, and the known-inactive account statuses (`deleted`, `deactivated`, `takendown`,
+  /// `suspended`) require `active == false`. A `rebase` field is optional but must be false when
+  /// present. Additional fields, unlisted status strings and unknown message types are tolerated,
+  /// as the draft permits producers to emit them and requires consumers to ignore them.
   case strict
 }
 
@@ -88,7 +92,7 @@ public enum RelayFrameDecoder {
   ///
   /// Invalid framing or CBOR (truncation, trailing bytes, non-canonical encoding, a frame above
   /// the 5 MB limit) always throws; the specification treats those as hard errors that drop the
-  /// connection. In ``RelayFrameDecodingMode/strict`` mode unknown `op` and `t` throw as well.
+  /// connection. In ``RelayFrameDecodingMode/strict`` mode an unknown `op` throws; unknown `t` is ignored as in lenient mode.
   public static func decodeFrame(
     _ frame: Data,
     mode: RelayFrameDecodingMode = .lenient
@@ -171,9 +175,6 @@ public enum RelayFrameDecoder {
 
       let strict = mode == .strict
       if op == -1 {
-        if strict, headerCount != 1 {
-          throw RelayVerifierError.invalidFrameHeader
-        }
         return .event(.error(try decodeErrorFast(at: bodyStartOffset, in: span, strict: strict)))
       }
       guard op == 1, let resolvedTypeRange = typeRange else {
@@ -187,9 +188,6 @@ public enum RelayFrameDecoder {
           reason: .unknownOperation
         ))
       }
-      if strict, headerCount != 2 {
-        throw RelayVerifierError.invalidFrameHeader
-      }
       if spanEquals(resolvedTypeRange, in: span, "#identity") {
         return .event(.identity(try decodeIdentityFast(at: bodyStartOffset, in: span, strict: strict)))
       } else if spanEquals(resolvedTypeRange, in: span, "#account") {
@@ -201,7 +199,6 @@ public enum RelayFrameDecoder {
       } else if spanEquals(resolvedTypeRange, in: span, "#info") {
         return .event(.info(try decodeInfoFast(at: bodyStartOffset, in: span, strict: strict)))
       } else {
-        if strict { throw RelayVerifierError.unknownEventKind }
         let typeString = decodeUTF8(resolvedTypeRange, in: span)
         let seq = extractBodySequenceIfValid(at: bodyStartOffset, in: span)
         return .ignored(.init(
@@ -265,18 +262,17 @@ public enum RelayFrameDecoder {
     )
   }
 
-  private static let errorHeaderKeys: Set<String> = ["op"]
-  private static let messageHeaderKeys: Set<String> = ["op", "t"]
   private static let identityRequiredKeys: Set<String> = ["seq", "did", "time"]
   private static let identityOptionalKeys: Set<String> = ["handle"]
   private static let accountRequiredKeys: Set<String> = ["seq", "did", "time", "active"]
   private static let accountOptionalKeys: Set<String> = ["status"]
-  private static let allowedAccountStatuses: Set<String> = [
-    "deactivated", "suspended", "takendown", "desynchronized", "throttled", "deleted",
+  /// Statuses the draft ties to `active == false`. `desynchronized` and `throttled` allow either.
+  private static let inactiveAccountStatuses: Set<String> = [
+    "deactivated", "suspended", "takendown", "deleted",
   ]
   private static let syncRequiredKeys: Set<String> = ["seq", "did", "blocks", "rev", "time"]
   private static let commitStrictRequiredKeys: Set<String> = [
-    "seq", "rebase", "tooBig", "repo", "commit", "rev", "since",
+    "seq", "tooBig", "repo", "commit", "rev", "since",
     "blocks", "ops", "blobs", "time",
   ]
   private static let commitStrictOptionalKeys: Set<String> = ["prevData"]
@@ -293,9 +289,6 @@ public enum RelayFrameDecoder {
   static func decode(_ parsed: ParsedFrame, mode: RelayFrameDecodingMode) throws -> RelayFrame {
     let strict = mode == .strict
     if parsed.operation == -1 {
-      if strict, parsed.headerKeys != Self.errorHeaderKeys {
-        throw RelayVerifierError.invalidFrameHeader
-      }
       return .event(.error(try decodeError(parsed.body, strict: strict)))
     }
     guard parsed.operation == 1, let type = parsed.type else {
@@ -307,9 +300,6 @@ public enum RelayFrameDecoder {
         reason: .unknownOperation
       ))
     }
-    if strict, parsed.headerKeys != Self.messageHeaderKeys {
-      throw RelayVerifierError.invalidFrameHeader
-    }
     let body = parsed.body
     switch type {
     case "#identity": return .event(.identity(try decodeIdentity(body, strict: strict)))
@@ -318,7 +308,6 @@ public enum RelayFrameDecoder {
     case "#commit": return .event(.commit(try decodeCommit(body, strict: strict)))
     case "#info": return .event(.info(try decodeInfo(body, strict: strict)))
     default:
-      if strict { throw RelayVerifierError.unknownEventKind }
       return .ignored(.init(
         operation: parsed.operation,
         type: type,
@@ -330,7 +319,7 @@ public enum RelayFrameDecoder {
 
   private static func decodeIdentity(_ body: RelayCBORValue, strict: Bool) throws -> RelayIdentityEvent {
     let value = try map(body)
-    try value.requireKeys(required: Self.identityRequiredKeys, optional: Self.identityOptionalKeys, exact: strict)
+    try value.requireKeys(required: Self.identityRequiredKeys, optional: Self.identityOptionalKeys, exact: false)
     return .init(
       seq: try sequence(value["seq"]),
       did: try did(value["did"]),
@@ -344,16 +333,16 @@ public enum RelayFrameDecoder {
     try value.requireKeys(
       required: Self.accountRequiredKeys,
       optional: Self.accountOptionalKeys,
-      exact: strict
+      exact: false
     )
     guard case let .boolean(active)? = value["active"] else {
       throw RelayVerifierError.invalidEventBody
     }
     let status = try optionalText(value["status"])
-    // The lexicon declares `status` with open `knownValues`, and an account can be active
-    // while carrying a status such as `throttled`; only the strict mode pins both.
+    // The lexicon declares `status` with open `knownValues`; only the known-inactive statuses
+    // pin `active` to false, and strict mode enforces that.
     if strict {
-      guard active == (status == nil), status.map(Self.allowedAccountStatuses.contains) ?? true else {
+      guard !(active && status.map(Self.inactiveAccountStatuses.contains) ?? false) else {
         throw RelayVerifierError.invalidAccountStatus
       }
     }
@@ -368,7 +357,7 @@ public enum RelayFrameDecoder {
 
   private static func decodeSync(_ body: RelayCBORValue, strict: Bool) throws -> RelaySyncEvent {
     let value = try map(body)
-    try value.requireKeys(required: Self.syncRequiredKeys, exact: strict)
+    try value.requireKeys(required: Self.syncRequiredKeys, exact: false)
     guard case let .bytes(blocks)? = value["blocks"] else {
       throw RelayVerifierError.invalidEventBody
     }
@@ -391,10 +380,13 @@ public enum RelayFrameDecoder {
       try value.requireKeys(
         required: Self.commitStrictRequiredKeys,
         optional: Self.commitStrictOptionalKeys,
-        exact: true
+        exact: false
       )
-      guard case .boolean(false)? = value["rebase"],
-            case .boolean(false)? = value["tooBig"],
+      // `rebase` was removed from the draft: optional, but if present it must be false.
+      if let rebase = value["rebase"] {
+        guard case .boolean(false) = rebase else { throw RelayVerifierError.invalidEventBody }
+      }
+      guard case .boolean(false)? = value["tooBig"],
             case let .array(blobValues)? = value["blobs"] else {
         throw RelayVerifierError.invalidEventBody
       }
@@ -449,7 +441,7 @@ public enum RelayFrameDecoder {
       throw RelayVerifierError.invalidRepositoryOperation
     }
     do {
-      try value.requireKeys(required: Self.opRequiredKeys, optional: Self.opOptionalKeys, exact: strict)
+      try value.requireKeys(required: Self.opRequiredKeys, optional: Self.opOptionalKeys, exact: false)
     } catch {
       throw RelayVerifierError.invalidRepositoryOperation
     }
@@ -492,7 +484,7 @@ public enum RelayFrameDecoder {
 
   private static func decodeInfo(_ body: RelayCBORValue, strict: Bool) throws -> RelayInfoEvent {
     let value = try map(body)
-    try value.requireKeys(required: Self.infoRequiredKeys, optional: Self.infoOptionalKeys, exact: strict)
+    try value.requireKeys(required: Self.infoRequiredKeys, optional: Self.infoOptionalKeys, exact: false)
     return .init(
       name: try requiredText(value["name"]),
       message: try optionalText(value["message"])
@@ -501,7 +493,7 @@ public enum RelayFrameDecoder {
 
   private static func decodeError(_ body: RelayCBORValue, strict: Bool) throws -> RelayErrorEvent {
     let value = try map(body)
-    try value.requireKeys(required: Self.errorRequiredKeys, optional: Self.errorOptionalKeys, exact: strict)
+    try value.requireKeys(required: Self.errorRequiredKeys, optional: Self.errorOptionalKeys, exact: false)
     return .init(
       error: try requiredText(value["error"]),
       message: try optionalText(value["message"])
@@ -605,7 +597,6 @@ public enum RelayFrameDecoder {
     var timeOffset = -1
     var handleOffset = -1
     var presentMask: UInt8 = 0
-    var hasUnknown = false
 
     for _ in 0 ..< count {
       let keyRange = readValidatedTextRange(offset: &offset, in: bytes)
@@ -621,13 +612,11 @@ public enum RelayFrameDecoder {
       } else if spanEquals(keyRange, in: bytes, "handle") {
         presentMask |= 1 << 3
         handleOffset = offset
-      } else {
-        hasUnknown = true
       }
       skipValidatedValue(offset: &offset, in: bytes)
     }
 
-    guard (presentMask & 0b0111) == 0b0111, !(strict && hasUnknown) else {
+    guard (presentMask & 0b0111) == 0b0111 else {
       throw RelayVerifierError.invalidEventBody
     }
     return .init(
@@ -653,7 +642,6 @@ public enum RelayFrameDecoder {
     var activeOffset = -1
     var statusOffset = -1
     var presentMask: UInt8 = 0
-    var hasUnknown = false
 
     for _ in 0 ..< count {
       let keyRange = readValidatedTextRange(offset: &offset, in: bytes)
@@ -672,13 +660,11 @@ public enum RelayFrameDecoder {
       } else if spanEquals(keyRange, in: bytes, "status") {
         presentMask |= 1 << 4
         statusOffset = offset
-      } else {
-        hasUnknown = true
       }
       skipValidatedValue(offset: &offset, in: bytes)
     }
 
-    guard (presentMask & 0b1111) == 0b1111, !(strict && hasUnknown) else {
+    guard (presentMask & 0b1111) == 0b1111 else {
       throw RelayVerifierError.invalidEventBody
     }
     let activeByte = bytes[activeOffset]
@@ -688,7 +674,7 @@ public enum RelayFrameDecoder {
     let active = activeByte == 0xF5
     let status = try readValidatedOptionalText(at: statusOffset, in: bytes)
     if strict {
-      guard active == (status == nil), status.map(Self.allowedAccountStatuses.contains) ?? true else {
+      guard !(active && status.map(Self.inactiveAccountStatuses.contains) ?? false) else {
         throw RelayVerifierError.invalidAccountStatus
       }
     }
@@ -716,7 +702,6 @@ public enum RelayFrameDecoder {
     var revOffset = -1
     var timeOffset = -1
     var presentMask: UInt8 = 0
-    var hasUnknown = false
 
     for _ in 0 ..< count {
       let keyRange = readValidatedTextRange(offset: &offset, in: bytes)
@@ -735,13 +720,11 @@ public enum RelayFrameDecoder {
       } else if spanEquals(keyRange, in: bytes, "time") {
         presentMask |= 1 << 4
         timeOffset = offset
-      } else {
-        hasUnknown = true
       }
       skipValidatedValue(offset: &offset, in: bytes)
     }
 
-    guard (presentMask & 0b11111) == 0b11111, !(strict && hasUnknown) else {
+    guard (presentMask & 0b11111) == 0b11111 else {
       throw RelayVerifierError.invalidEventBody
     }
     guard (bytes[blocksOffset] >> 5) == 2 else {
@@ -788,7 +771,6 @@ public enum RelayFrameDecoder {
     var tooBigOffset = -1
     var blobsOffset = -1
     var presentMask: UInt16 = 0
-    var hasUnknown = false
 
     for _ in 0 ..< count {
       let keyRange = readValidatedTextRange(offset: &offset, in: bytes)
@@ -816,20 +798,18 @@ public enum RelayFrameDecoder {
         presentMask |= 1 << 10; tooBigOffset = offset
       } else if spanEquals(keyRange, in: bytes, "blobs") {
         presentMask |= 1 << 11; blobsOffset = offset
-      } else {
-        hasUnknown = true
       }
       skipValidatedValue(offset: &offset, in: bytes)
     }
 
     if strict {
-      // Required: seq(0), repo(1), commit(2), rev(3), since(4), blocks(5), ops(6), time(8), rebase(9), tooBig(10), blobs(11).
-      // Optional: prevData(7).
-      let strictRequired: UInt16 = 0b1111_0111_1111
-      guard (presentMask & strictRequired) == strictRequired, !hasUnknown else {
+      // Required: seq(0), repo(1), commit(2), rev(3), since(4), blocks(5), ops(6), time(8), tooBig(10), blobs(11).
+      // Optional: prevData(7), rebase(9; must be false when present).
+      let strictRequired: UInt16 = 0b1101_0111_1111
+      guard (presentMask & strictRequired) == strictRequired else {
         throw RelayVerifierError.invalidEventBody
       }
-      guard bytes[rebaseOffset] == 0xF4,
+      guard rebaseOffset < 0 || bytes[rebaseOffset] == 0xF4,
             bytes[tooBigOffset] == 0xF4,
             (bytes[blobsOffset] >> 5) == 4 else {
         throw RelayVerifierError.invalidEventBody
@@ -927,7 +907,6 @@ public enum RelayFrameDecoder {
     var cidOffset = -1
     var prevOffset = -1
     var presentMask: UInt8 = 0
-    var hasUnknown = false
 
     for _ in 0 ..< count {
       let keyRange = readValidatedTextRange(offset: &offset, in: bytes)
@@ -939,13 +918,11 @@ public enum RelayFrameDecoder {
         presentMask |= 1 << 2; cidOffset = offset
       } else if spanEquals(keyRange, in: bytes, "prev") {
         presentMask |= 1 << 3; prevOffset = offset
-      } else {
-        hasUnknown = true
       }
       skipValidatedValue(offset: &offset, in: bytes)
     }
 
-    guard (presentMask & 0b0111) == 0b0111, !(strict && hasUnknown) else {
+    guard (presentMask & 0b0111) == 0b0111 else {
       throw RelayVerifierError.invalidRepositoryOperation
     }
     guard (bytes[actionOffset] >> 5) == 3, (bytes[pathOffset] >> 5) == 3 else {
@@ -1027,7 +1004,6 @@ public enum RelayFrameDecoder {
     var nameOffset = -1
     var messageOffset = -1
     var presentMask: UInt8 = 0
-    var hasUnknown = false
 
     for _ in 0 ..< count {
       let keyRange = readValidatedTextRange(offset: &offset, in: bytes)
@@ -1035,13 +1011,11 @@ public enum RelayFrameDecoder {
         presentMask |= 1 << 0; nameOffset = offset
       } else if spanEquals(keyRange, in: bytes, "message") {
         presentMask |= 1 << 1; messageOffset = offset
-      } else {
-        hasUnknown = true
       }
       skipValidatedValue(offset: &offset, in: bytes)
     }
 
-    guard (presentMask & 0b01) == 0b01, !(strict && hasUnknown) else {
+    guard (presentMask & 0b01) == 0b01 else {
       throw RelayVerifierError.invalidEventBody
     }
     return .init(
@@ -1062,7 +1036,6 @@ public enum RelayFrameDecoder {
     var errorOffset = -1
     var messageOffset = -1
     var presentMask: UInt8 = 0
-    var hasUnknown = false
 
     for _ in 0 ..< count {
       let keyRange = readValidatedTextRange(offset: &offset, in: bytes)
@@ -1070,13 +1043,11 @@ public enum RelayFrameDecoder {
         presentMask |= 1 << 0; errorOffset = offset
       } else if spanEquals(keyRange, in: bytes, "message") {
         presentMask |= 1 << 1; messageOffset = offset
-      } else {
-        hasUnknown = true
       }
       skipValidatedValue(offset: &offset, in: bytes)
     }
 
-    guard (presentMask & 0b01) == 0b01, !(strict && hasUnknown) else {
+    guard (presentMask & 0b01) == 0b01 else {
       throw RelayVerifierError.invalidEventBody
     }
     return .init(
@@ -1317,7 +1288,6 @@ indirect enum RelayCBORValue {
   case text(String)
   case bytes(Data)
   case boolean(Bool)
-  case float(Double)
   case null
   case array([RelayCBORValue])
   case map(RelayCBORMap)
@@ -1423,11 +1393,8 @@ struct CanonicalRelayCBORReader: ~Copyable, ~Sendable {
       case 20: return .boolean(false)
       case 21: return .boolean(true)
       case 22: return .null
-      case 27:
-        // DRISL permits 64-bit floats only; they can appear in fields this decoder skips.
-        let value = Double(bitPattern: try fixed(8, from: bytes))
-        guard value.isFinite else { throw RelayCBORReaderError.invalid }
-        return .float(value)
+      // Floats (major type 7, additional info 25-27) are rejected: the draft's deterministic
+      // CBOR profile does not use floating-point values anywhere in a frame.
       default: throw RelayCBORReaderError.invalid
       }
     }
@@ -1598,10 +1565,6 @@ private struct CanonicalCBORScanner: ~Copyable, ~Sendable {
     if major == 7 {
       switch initial & 0x1F {
       case 20, 21, 22:
-        return
-      case 27:
-        let value = Double(bitPattern: try fixed(8, from: bytes))
-        guard value.isFinite else { throw RelayCBORReaderError.invalid }
         return
       default:
         throw RelayCBORReaderError.invalid

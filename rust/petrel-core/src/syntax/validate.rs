@@ -114,8 +114,8 @@ pub(super) fn tid(value: &str) -> Result<u64, &'static str> {
             b'a'..=b'z' => byte - b'a' + 6,
             _ => return Err("contains a byte outside the TID alphabet"),
         };
-        if index == 0 && digit >= 16 {
-            return Err("first character must be one of 234567abcdefghij");
+        if index == 0 && digit >= 8 {
+            return Err("first character must be one of 234567ab");
         }
         result = (result << 5) | u64::from(digit);
     }

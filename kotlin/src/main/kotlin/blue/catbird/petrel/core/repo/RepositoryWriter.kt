@@ -74,8 +74,20 @@ class RepositoryWriter(val did: DID) {
 
         val full = LinkedHashMap<CidV1, ByteArray>()
         full[cid] = commit
-        for ((id, bytes) in nodes.entries.reversed()) full.putIfAbsent(id, bytes)
-        for (record in records.values) full.putIfAbsent(record.cid, record.bytes)
+        // Full export: pre-order (commit, root node, then depth-first: node, left subtree, and per
+        // entry the record block followed by its right subtree), draft-holmgren-at-repository-04 5.3.
+        val recordBytes = HashMap<CidV1, ByteArray>(records.size * 2)
+        for (record in records.values) recordBytes[record.cid] = record.bytes
+        fun visit(node: MstNode) {
+            full.putIfAbsent(node.cid(), nodes.getValue(node.cid()))
+            for (entry in node.entries()) {
+                when (entry) {
+                    is MstSubtree -> visit(entry.node)
+                    is MstLeaf -> full.putIfAbsent(entry.value, recordBytes.getValue(entry.value))
+                }
+            }
+        }
+        visit(Mst.load(root, nodes).root)
         require(full.size <= MAX_BLOCK_COUNT) { "Repository exceeds the maximum block count" }
 
         val ops = RepositoryDiff.ops(previousRecords, currentRecords)
