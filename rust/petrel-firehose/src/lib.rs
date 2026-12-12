@@ -13,6 +13,7 @@ pub mod limits;
 pub mod pump;
 pub mod records;
 pub mod repo_seam;
+pub mod resync;
 pub mod subscription;
 pub mod transport;
 pub mod types;
@@ -39,9 +40,15 @@ pub use repo_seam::{
     RepoCommitVerifierAdapter, RepoSigningKeyResolverAdapter, RepositoryBlockSource,
     RepositorySigningKeyResolver, SigningPublicKey, ThrottledSigningKeyResolver,
 };
+pub use resync::{
+    CanonicalHostResolver, DEFAULT_MAX_BUFFERED_COMMITS, DEFAULT_MAX_RESYNC_ROUNDS,
+    HttpRepositoryResyncFetcher, RepositoryResyncFetcher, RepositoryResynchronizer, ResyncError,
+    ResyncOutcome, TrackedRepository, http_origin_from_subscription_url,
+};
 pub use subscription::{
     EventStreamEvent, EventStreamSubscription, FirehoseEndpoint, FirehoseSubscription,
     FirehoseSubscriptionConfiguration, FirehoseSubscriptionEvent, LabelSubscription,
+    ResynchronizedFirehoseEvent,
 };
 #[cfg(all(target_arch = "wasm32", target_os = "unknown", feature = "wasm"))]
 pub use transport::{BrowserWebSocketFactory, BrowserWebSocketSession};

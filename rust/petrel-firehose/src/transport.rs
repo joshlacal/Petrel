@@ -82,7 +82,8 @@ pub enum FirehoseSubscriptionError {
     /// A sequence number or acknowledgement moved backwards.
     #[error("cursor regression: expected >= {expected}, received {received}")]
     CursorRegression { expected: i64, received: i64 },
-    /// Legacy variant retained for source parity (streams apply backpressure instead).
+    /// Repository state could not be synchronized with the stream (for example, a `prevData`
+    /// discontinuity or failed re-synchronization under `draft-holmgren-at-repository-04` §8.6).
     #[error("resynchronization required")]
     ResynchronizationRequired,
     /// Cursor storage failed while loading or saving.
