@@ -5,6 +5,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Added
+
+- **Opt-in firehose repository re-synchronization (`draft-holmgren-at-repository-04` §8.6)**
+  across Swift (`PetrelFirehose`), Rust (`petrel-firehose`) and Kotlin
+  (`blue.catbird.petrel.runtime.subscription`):
+  - `RepositoryResynchronizer` (and opt-in stream hooks `FirehoseSubscription.events(resynchronizer:)`
+    in Swift, `FirehoseSubscription::events_with_resync` in Rust, and
+    `Flow.withRepositoryResynchronization` in Kotlin) detects `prevData` discontinuities and
+    newer `#sync` events after cryptographic verification, leaving existing firehose consumers
+    unchanged.
+  - `HTTPRepositoryResyncFetcher` / `HttpRepositoryResyncFetcher` fetches
+    `com.atproto.sync.getRepo`, preferring the direct upstream (with optional canonical-host
+    fallback), following up to 5 HTTP redirects while applying SSRF validation to every target,
+    verifying the CAR with tolerant §3.3 record reading, and rebuilding the `path -> CID` map.
+  - Incoming `#commit` messages for a DID with an in-flight fetch are buffered and replayed in
+    order once the snapshot is verified; `#sync` messages with `rev <= tracked.rev` are verified
+    and ignored.
+
 ### Changed
 
 - **Repository and firehose code follows `draft-holmgren-at-repository-04`** (Swift, Rust and
