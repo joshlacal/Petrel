@@ -50,11 +50,11 @@ public enum EventStreamError: Error, Sendable, Equatable {
 }
 
 public enum ATProtoWebSocketFrameDecoder {
-    /// Hard upper bound for one event-stream WebSocket frame (sync specification: 5 MB).
+    /// Hard upper bound for one event-stream WebSocket frame (5 MiB).
     ///
     /// Transports must be configured to accept messages of at least this size;
     /// `URLSessionWebSocketTask.maximumMessageSize` defaults to 1 MiB.
-    public static let maximumFrameBytes = 5_000_000
+    public static let maximumFrameBytes = 5_242_880
 
     public struct DecodedFrame: Sendable {
         public let messageType: String
