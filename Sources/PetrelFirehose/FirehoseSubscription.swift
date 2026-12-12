@@ -228,39 +228,34 @@ public final class FirehoseSubscription: Sendable {
   public func events(
     resynchronizer: RepositoryResynchronizer
   ) -> AsyncThrowingStream<ResynchronizedFirehoseEvent, any Error> {
-    let baseStream = events()
+    let pump = EventStreamPump<FirehoseSubscriptionEvent>(
+      configuration: configuration.pumpConfiguration,
+      coordinator: coordinator,
+      decode: Self.step(for:),
+      makeGap: { .sequenceGap(expected: $0, received: $1) }
+    )
+    let handle = EventStreamPumpHandle(pump)
     let subscriptionURL = configuration.url
-    return AsyncThrowingStream { continuation in
-      let task = Task {
+    return AsyncThrowingStream(unfolding: {
+      guard let item = try await handle.next() else { return nil }
+      switch item {
+      case let .event(relayEvent):
         do {
-          for try await item in baseStream {
-            switch item {
-            case let .event(relayEvent):
-              do {
-                let outcome = try await resynchronizer.handle(
-                  event: relayEvent,
-                  fallbackUpstream: subscriptionURL
-                )
-                continuation.yield(ResynchronizedFirehoseEvent(event: item, resync: outcome))
-              } catch let error as RepositoryResyncError {
-                if case .securityViolation = error {
-                  throw error
-                }
-                throw FirehoseSubscriptionError.resynchronizationRequired
-              }
-            case .sequenceGap, .ignoredFrame:
-              continuation.yield(ResynchronizedFirehoseEvent(event: item, resync: nil))
-            }
+          let outcome = try await resynchronizer.handle(
+            event: relayEvent,
+            fallbackUpstream: subscriptionURL
+          )
+          return ResynchronizedFirehoseEvent(event: item, resync: outcome)
+        } catch let error as RepositoryResyncError {
+          if case .securityViolation = error {
+            throw error
           }
-          continuation.finish()
-        } catch {
-          continuation.finish(throwing: error)
+          throw FirehoseSubscriptionError.resynchronizationRequired
         }
+      case .sequenceGap, .ignoredFrame:
+        return ResynchronizedFirehoseEvent(event: item, resync: nil)
       }
-      continuation.onTermination = { _ in
-        task.cancel()
-      }
-    }
+    })
   }
 
   static func step(for data: Data) throws -> EventStreamStep<FirehoseSubscriptionEvent> {

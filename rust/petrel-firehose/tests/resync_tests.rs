@@ -1,3 +1,5 @@
+#![cfg(all(not(target_arch = "wasm32"), feature = "native"))]
+
 mod common;
 
 use std::collections::BTreeMap;
@@ -265,7 +267,7 @@ async fn prev_data_mismatch_triggers_fetch_prefers_upstream_and_rebuilds_map() {
         .await
         .unwrap();
     assert!(matches!(o1, ResyncOutcome::Applied(ref r) if r.rev == c1.rev && r.records.len() == 1));
-    assert!(transport.recorded_requests().await.is_empty());
+    assert_eq!(transport.recorded_requests().await, Vec::<String>::new());
 
     // Skip c2 and deliver c3: prevData != c1.data_cid -> triggers fetch from direct upstream.
     let o3 = resync
@@ -534,7 +536,7 @@ async fn rollback_sync_is_ignored_and_newer_sync_triggers_resync() {
         .unwrap();
     assert_eq!(older, ResyncOutcome::Ignored);
     assert_eq!(equal, ResyncOutcome::Ignored);
-    assert!(transport.recorded_requests().await.is_empty());
+    assert_eq!(transport.recorded_requests().await, Vec::<String>::new());
     assert_eq!(resync.repository(TEST_DID).await.unwrap().rev, c2.rev);
 
     // Newer #sync (rev > tracked.rev) triggers full repo fetch and rebuilds path -> CID map.
@@ -580,7 +582,7 @@ async fn forged_commit_is_rejected_before_triggering_fetch() {
         .await
         .unwrap_err();
     assert!(matches!(err, ResyncError::VerificationFailed(_)));
-    assert!(transport.recorded_requests().await.is_empty());
+    assert_eq!(transport.recorded_requests().await, Vec::<String>::new());
 }
 
 #[async_test]
