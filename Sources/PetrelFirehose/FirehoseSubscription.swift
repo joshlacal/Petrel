@@ -88,7 +88,8 @@ public enum FirehoseSubscriptionError: Error, Sendable, Equatable {
   /// A sequence number lower than one already seen, or an acknowledgement that would move the
   /// cursor backwards.
   case cursorRegression(expected: Int64, received: Int64)
-  /// No longer produced: the stream applies backpressure instead of overflowing.
+  /// Repository state could not be synchronized with the stream (for example, a `prevData`
+  /// discontinuity or failed re-synchronization under `draft-holmgren-at-repository-04` §8.6).
   case resynchronizationRequired
   case storageFailure
   /// No longer produced: acknowledgements may skip sequence numbers.
@@ -216,6 +217,45 @@ public final class FirehoseSubscription: Sendable {
       makeGap: { .sequenceGap(expected: $0, received: $1) }
     )
     return pump.makeStream()
+  }
+
+  /// Connects and returns an `AsyncSequence` that applies opt-in repository re-synchronization
+  /// (`draft-holmgren-at-repository-04` §8.6) to `#commit` and `#sync` events.
+  ///
+  /// Uses `resynchronizer`'s configured upstream URL, or falls back to this subscription's own
+  /// direct upstream URL (`wss://` -> `https://`, `ws://` -> `http://`). Existing consumers that
+  /// call ``events()`` keep their behaviour unchanged.
+  public func events(
+    resynchronizer: RepositoryResynchronizer
+  ) -> AsyncThrowingStream<ResynchronizedFirehoseEvent, any Error> {
+    let pump = EventStreamPump<FirehoseSubscriptionEvent>(
+      configuration: configuration.pumpConfiguration,
+      coordinator: coordinator,
+      decode: Self.step(for:),
+      makeGap: { .sequenceGap(expected: $0, received: $1) }
+    )
+    let handle = EventStreamPumpHandle(pump)
+    let subscriptionURL = configuration.url
+    return AsyncThrowingStream(unfolding: {
+      guard let item = try await handle.next() else { return nil }
+      switch item {
+      case let .event(relayEvent):
+        do {
+          let outcome = try await resynchronizer.handle(
+            event: relayEvent,
+            fallbackUpstream: subscriptionURL
+          )
+          return ResynchronizedFirehoseEvent(event: item, resync: outcome)
+        } catch let error as RepositoryResyncError {
+          if case .securityViolation = error {
+            throw error
+          }
+          throw FirehoseSubscriptionError.resynchronizationRequired
+        }
+      case .sequenceGap, .ignoredFrame:
+        return ResynchronizedFirehoseEvent(event: item, resync: nil)
+      }
+    })
   }
 
   static func step(for data: Data) throws -> EventStreamStep<FirehoseSubscriptionEvent> {

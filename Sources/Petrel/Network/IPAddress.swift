@@ -10,10 +10,10 @@ import Foundation
     import Network
 #endif
 
-struct IPAddress: Sendable {
-    let address: String
+package struct IPAddress: Sendable {
+    package let address: String
 
-    init?(_ address: String) {
+    package init?(_ address: String) {
         let addr = address.trimmingCharacters(in: .whitespacesAndNewlines)
         #if canImport(Network)
             if IPv4Address(addr) != nil || IPv6Address(addr) != nil {
@@ -62,14 +62,14 @@ struct IPAddress: Sendable {
 
     /// Replaces an IPv6 address that embeds an IPv4 address (IPv4-mapped, NAT64, 6to4) with that
     /// IPv4 address, e.g. `::ffff:7f00:1` -> `127.0.0.1`. Other strings are returned unchanged.
-    static func normalizeIPv4MappedIPv6(_ ip: String) -> String {
+    package static func normalizeIPv4MappedIPv6(_ ip: String) -> String {
         guard let bytes = ipv6Bytes(ip), let embedded = embeddedIPv4(in: bytes) else {
             return ip
         }
         return embedded
     }
 
-    static func isPrivateOrReservedAddress(_ ip: String) -> Bool {
+    package static func isPrivateOrReservedAddress(_ ip: String) -> Bool {
         let normalized = normalizeIPv4MappedIPv6(ip)
         #if canImport(Network)
             if let v4 = IPv4Address(normalized) {
@@ -243,18 +243,6 @@ struct IPAddress: Sendable {
     }
 
     static func isValidIPv6(_ string: String) -> Bool {
-        let validChars = CharacterSet(charactersIn: "0123456789abcdefABCDEF:")
-        let stringChars = CharacterSet(charactersIn: string)
-
-        guard stringChars.isSubset(of: validChars),
-              string.contains(":"),
-              !string.hasPrefix(":"),
-              !string.hasSuffix(":") || string.hasSuffix("::")
-        else {
-            return false
-        }
-
-        let groups = string.split(separator: ":")
-        return groups.count >= 3 && groups.count <= 8
+        ipv6Bytes(string) != nil
     }
 }
