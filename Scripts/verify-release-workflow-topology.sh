@@ -5,9 +5,11 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 WORKFLOW=$ROOT/.github/workflows/release.yml
 SWIFT_WORKFLOW=$ROOT/.github/workflows/swift.yml
+SWIFT_GATE_WORKFLOW=$ROOT/.github/workflows/_swift-gate.yml
 DOCC_WORKFLOW=$ROOT/.github/workflows/docc.yml
 ACTIVATE_RELEASE_TOOLCHAIN=$ROOT/Scripts/activate-release-toolchain.sh
 WORKFLOW_DIRECTORY=$ROOT/.github/workflows
+ACTIONS_DIRECTORY=$ROOT/.github/actions
 
 required_release_executables=(
   Scripts/activate-release-toolchain.sh
@@ -56,6 +58,10 @@ done
   echo "Swift compatibility workflow is missing: $SWIFT_WORKFLOW" >&2
   exit 1
 }
+[[ -f $SWIFT_GATE_WORKFLOW ]] || {
+  echo "Reusable Swift gate workflow is missing: $SWIFT_GATE_WORKFLOW" >&2
+  exit 1
+}
 [[ -f $DOCC_WORKFLOW ]] || {
   echo "DocC workflow is missing: $DOCC_WORKFLOW" >&2
   exit 1
@@ -65,8 +71,8 @@ done
   exit 1
 }
 
-/usr/bin/ruby - "$WORKFLOW" "$SWIFT_WORKFLOW" "$DOCC_WORKFLOW" \
-  "$WORKFLOW_DIRECTORY" "$ACTIVATE_RELEASE_TOOLCHAIN" <<'RUBY'
+/usr/bin/ruby - "$WORKFLOW" "$SWIFT_WORKFLOW" "$SWIFT_GATE_WORKFLOW" "$DOCC_WORKFLOW" \
+  "$WORKFLOW_DIRECTORY" "$ACTIONS_DIRECTORY" "$ACTIVATE_RELEASE_TOOLCHAIN" <<'RUBY'
 require "psych"
 require "digest"
 require "json"
@@ -88,11 +94,14 @@ end
 
 workflow_path = ARGV.fetch(0)
 swift_workflow_path = ARGV.fetch(1)
-docc_workflow_path = ARGV.fetch(2)
-workflow_directory = ARGV.fetch(3)
-activation_path = ARGV.fetch(4)
+swift_gate_path = ARGV.fetch(2)
+docc_workflow_path = ARGV.fetch(3)
+workflow_directory = ARGV.fetch(4)
+actions_directory = ARGV.fetch(5)
+activation_path = ARGV.fetch(6)
 source = File.binread(workflow_path)
 swift_source = File.binread(swift_workflow_path)
+swift_gate_source = File.binread(swift_gate_path)
 docc_source = File.binread(docc_workflow_path)
 activation_source = File.binread(activation_path)
 
@@ -120,53 +129,36 @@ def reject_unsafe_yaml!(node)
   end
 end
 
-stream = Psych.parse_stream(source)
-fail!("expected one YAML document") unless stream.children.length == 1
-document = stream.children.fetch(0)
-fail!("workflow document is empty") unless document.root
-reject_unsafe_yaml!(document.root)
+def parse_checked_yaml(source, label)
+  stream = Psych.parse_stream(source)
+  fail!("expected one #{label} YAML document") unless stream.children.length == 1
+  document = stream.children.fetch(0)
+  fail!("#{label} document is empty") unless document.root
+  reject_unsafe_yaml!(document.root)
+  loaded = Psych.safe_load(
+    source,
+    permitted_classes: [],
+    permitted_symbols: [],
+    aliases: false
+  )
+  fail!("#{label} root must be a mapping") unless loaded.is_a?(Hash)
+  loaded
+end
 
-swift_stream = Psych.parse_stream(swift_source)
-fail!("expected one Swift workflow YAML document") unless swift_stream.children.length == 1
-swift_document = swift_stream.children.fetch(0)
-fail!("Swift workflow document is empty") unless swift_document.root
-reject_unsafe_yaml!(swift_document.root)
-
-docc_stream = Psych.parse_stream(docc_source)
-fail!("expected one DocC workflow YAML document") unless docc_stream.children.length == 1
-docc_document = docc_stream.children.fetch(0)
-fail!("DocC workflow document is empty") unless docc_document.root
-reject_unsafe_yaml!(docc_document.root)
-
-workflow = Psych.safe_load(
-  source,
-  permitted_classes: [],
-  permitted_symbols: [],
-  aliases: false
-)
-swift_workflow = Psych.safe_load(
-  swift_source,
-  permitted_classes: [],
-  permitted_symbols: [],
-  aliases: false
-)
-docc_workflow = Psych.safe_load(
-  docc_source,
-  permitted_classes: [],
-  permitted_symbols: [],
-  aliases: false
-)
-fail!("workflow root must be a mapping") unless workflow.is_a?(Hash)
-fail!("Swift workflow root must be a mapping") unless swift_workflow.is_a?(Hash)
-fail!("DocC workflow root must be a mapping") unless docc_workflow.is_a?(Hash)
+workflow = parse_checked_yaml(source, "workflow")
+swift_workflow = parse_checked_yaml(swift_source, "Swift workflow")
+swift_gate = parse_checked_yaml(swift_gate_source, "Reusable Swift gate workflow")
+docc_workflow = parse_checked_yaml(docc_source, "DocC workflow")
 
 workflow_control_fingerprints = {
-  "release" => "b74360f0c6cdc707a3691f3b233ec1ff910226421a7d604350f3f3bc1a6fa7fb",
+  "release" => "5be733be27da40f892fc26a55054fd291ff622b83cd602a993c186496f3d3048",
   "Swift compatibility" => "5e922b17616b7bab0ae33cb90d7f4ffce6632e91eff63cf225b40d16bf1e215f",
+  "Reusable Swift gate" => "724134220128bf95c31d5e175d61ce5c00ba4b230b562b689627ebd57bc07c55",
 }
 [
   ["release", workflow],
   ["Swift compatibility", swift_workflow],
+  ["Reusable Swift gate", swift_gate],
 ].each do |label, parsed_workflow|
   control_metadata = parsed_workflow.reject { |key, _| key == "jobs" }
   fail!("#{label} workflow control metadata must be exact") unless
@@ -175,20 +167,45 @@ end
 
 expected_action_pins = {
   "actions/checkout" => "34e114876b0b11c390a56381ad16ebd13914f8d5", # v4.3.1
+  "actions/cache" => "0057852bfaa89a56745cba8c7296529d2fc39830", # v4.3.0
   "actions/setup-python" => "a26af69be951a213d495a4c3e4e4022e16d87065", # v5.6.0
   "actions/setup-java" => "c1e323688fd81a25caa38c78aa6df2d33d3e20d9", # v4.8.0
+  "actions/create-github-app-token" => "fee1f7d63c2ff003460e3d139729b119787bc349", # v2.2.2
   "gradle/actions/setup-gradle" => "748248ddd2a24f49513d8f472f81c3a07d4d50e1", # v4.4.4
   "peter-evans/create-pull-request" => "22a9089034f40e5a961c8808d113e2c98fb63676", # v7.0.11
   "anthropics/claude-code-action" => "1298632ce7736903d02a1435002705aa2a594a6c", # v1.0.175
   "actions/upload-artifact" => "ea165f8d65b6e75b540449e92b4886f43607fa02", # v4.6.2
   "actions/deploy-pages" => "d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e", # v4.0.5
+  "Swatinem/rust-cache" => "d1527c8f67ef9af357290475d4af4b0fab8f12e0", # v2.9.3
 }
+expected_local_composite_actions = ["./.github/actions/setup-generator-tools"]
+expected_local_reusable_workflows = ["./.github/workflows/_swift-gate.yml"]
+
+action_paths = Dir.glob(File.join(actions_directory, "*", "action.yml")).sort
+fail!("composite action inventory differs from [\"setup-generator-tools\"]") unless
+  action_paths.map { |path| File.basename(File.dirname(path)) } == ["setup-generator-tools"]
+action_paths.each do |path|
+  action_name = File.basename(File.dirname(path))
+  action_doc = parse_checked_yaml(File.binread(path), "composite action #{action_name}")
+  steps = action_doc.dig("runs", "steps")
+  fail!("composite action #{action_name} steps must be an array") unless steps.is_a?(Array)
+  steps.each do |step|
+    next unless step.is_a?(Hash) && step["uses"].is_a?(String)
+    action, revision = step["uses"].split("@", 2)
+    expected_revision = expected_action_pins[action]
+    fail!("composite action #{action_name} uses an unreviewed action #{action.inspect}") unless expected_revision
+    fail!("composite action #{action_name} action #{action} is not pinned to the reviewed commit") unless
+      revision == expected_revision
+  end
+end
+
 loaded_workflows = {}
 workflow_paths = Dir.glob([
   File.join(workflow_directory, "*.yml"),
   File.join(workflow_directory, "*.yaml"),
 ]).sort
 expected_workflow_inventory = [
+  "_swift-gate.yml",
   "claude-code-review.yml",
   "claude.yml",
   "docc.yml",
@@ -230,10 +247,24 @@ workflow_paths.each do |path|
     pages_deploy_job = label == "docs-pages.yml" && job_name == "deploy"
     fail!("#{label} #{job_name} must not declare job-level permissions") if
       job.key?("permissions") && !claude_workflow_inventory.include?(label) && !pages_deploy_job
+    if job.key?("uses")
+      fail!("#{label} #{job_name} uses an unreviewed reusable workflow #{job['uses'].inspect}") unless
+        expected_local_reusable_workflows.include?(job["uses"])
+      fail!("#{label} #{job_name} reusable workflow caller must not define steps") if job.key?("steps")
+      next
+    end
+    timeout_minutes = job["timeout-minutes"]
+    fail!("#{label} #{job_name} must declare a positive integer timeout-minutes") unless
+      timeout_minutes.is_a?(Integer) && timeout_minutes > 0
     steps = job["steps"]
     fail!("#{label} #{job_name} steps must be an array") unless steps.is_a?(Array)
     steps.each do |step|
       next unless step.is_a?(Hash) && step["uses"].is_a?(String)
+      if step["uses"].start_with?("./")
+        fail!("#{label} uses an unreviewed local action #{step['uses'].inspect}") unless
+          expected_local_composite_actions.include?(step["uses"])
+        next
+      end
 
       action, revision = step["uses"].split("@", 2)
       expected_revision = expected_action_pins[action]
@@ -251,10 +282,25 @@ workflow_paths.each do |path|
 end
 
 read_only_permissions = {"contents" => "read"}
-["docc.yml", "docs-pages.yml", "generator.yml", "kotlin-release.yml", "kotlin.yml", "lint.yml", "live-network.yml", "oauth-server.yml", "release.yml", "rust.yml", "swift-generator.yml", "swift.yml"].each do |label|
+[
+  "_swift-gate.yml",
+  "docc.yml",
+  "docs-pages.yml",
+  "generator.yml",
+  "kotlin-release.yml",
+  "kotlin.yml",
+  "lint.yml",
+  "live-network.yml",
+  "oauth-server.yml",
+  "release.yml",
+  "rust.yml",
+  "swift-generator.yml",
+  "swift.yml",
+].each do |label|
   fail!("#{label} must use read-only default permissions") unless
     loaded_workflows.fetch(label)["permissions"] == read_only_permissions
 end
+
 # docs-pages.yml deploys the DocC site. It may run only for pushes to main or
 # by hand, never for a pull request, and only its deploy job, whose sole step is
 # the pinned deploy-pages action, holds the Pages and OIDC scopes.
@@ -270,7 +316,7 @@ fail!("docs-pages.yml build-site must inherit read-only permissions") if
   pages_jobs.fetch("build-site").key?("permissions")
 pages_deploy = pages_jobs.fetch("deploy")
 fail!("docs-pages.yml deploy job topology must be exact") unless
-  pages_deploy.keys == ["name", "needs", "runs-on", "permissions", "environment", "steps"] &&
+  pages_deploy.keys == ["name", "needs", "timeout-minutes", "runs-on", "permissions", "environment", "steps"] &&
     pages_deploy["needs"] == "build-site" &&
     pages_deploy["runs-on"] == "ubuntu-24.04"
 fail!("docs-pages.yml deploy job must hold only pages: write and id-token: write") unless
@@ -306,7 +352,7 @@ fail!("claude-code-review.yml must define exactly the reviewed job") unless
   claude_review_workflow.fetch("jobs").keys == ["claude-review"]
 claude_review_job = claude_review_workflow.fetch("jobs").fetch("claude-review")
 fail!("claude-code-review.yml job topology must be exact") unless
-  claude_review_job.keys == ["runs-on", "permissions", "steps"]
+  claude_review_job.keys == ["timeout-minutes", "runs-on", "permissions", "steps"]
 fail!("claude-code-review.yml runner must be exact") unless
   claude_review_job["runs-on"] == "ubuntu-24.04"
 fail!("claude-code-review.yml must use the exact reviewed job permissions") unless
@@ -332,6 +378,7 @@ expected_claude_review_inputs = {
 }
 fail!("claude-code-review.yml action inputs must be the exact reviewed allowlist") unless
   claude_review_steps.fetch(1)["with"] == expected_claude_review_inputs
+
 expected_interactive_claude_permissions = expected_claude_permissions.merge("actions" => "read")
 interactive_claude_workflow = loaded_workflows.fetch("claude.yml")
 fail!("claude.yml top-level topology must be exact") unless
@@ -351,7 +398,7 @@ fail!("claude.yml must define exactly the reviewed job") unless
   interactive_claude_workflow.fetch("jobs").keys == ["claude"]
 interactive_claude_job = interactive_claude_workflow.fetch("jobs").fetch("claude")
 fail!("claude.yml job topology must be exact") unless
-  interactive_claude_job.keys == ["if", "runs-on", "permissions", "steps"]
+  interactive_claude_job.keys == ["if", "timeout-minutes", "runs-on", "permissions", "steps"]
 expected_interactive_condition = [
   "(github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||",
   "(github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||",
@@ -380,10 +427,13 @@ expected_interactive_claude_inputs = {
 }
 fail!("claude.yml action inputs must be the exact reviewed allowlist") unless
   interactive_claude_steps.fetch(1)["with"] == expected_interactive_claude_inputs
+
 expected_sync_permissions = {"contents" => "write", "pull-requests" => "write"}
 sync_workflow = loaded_workflows.fetch("sync-lexicons.yml")
 fail!("sync-lexicons.yml permissions must be the exact PR-writing set") unless
   sync_workflow["permissions"] == expected_sync_permissions
+fail!("sync-lexicons.yml must serialize runs with a top-level concurrency group") unless
+  sync_workflow["concurrency"] == {"group" => "sync-lexicons", "cancel-in-progress" => false}
 sync_events = sync_workflow["on"]
 expected_sync_events = ["schedule", "workflow_dispatch"]
 fail!("sync workflow events must be exactly schedule and workflow_dispatch") unless
@@ -391,17 +441,35 @@ fail!("sync workflow events must be exactly schedule and workflow_dispatch") unl
 fail!("sync workflow schedule must remain the reviewed weekly cron") unless
   sync_events["schedule"] == [{"cron" => "17 6 * * 1"}]
 sync_steps = sync_workflow.fetch("jobs").fetch("sync").fetch("steps")
+app_creds_steps = sync_steps.select do |step|
+  step.is_a?(Hash) && step["id"] == "app-creds"
+end
+fail!("sync workflow must have exactly one app-creds probe step") unless app_creds_steps.length == 1
+app_creds_step = app_creds_steps.fetch(0)
+app_token_steps = sync_steps.select do |step|
+  step.is_a?(Hash) && step["uses"].to_s.start_with?("actions/create-github-app-token@")
+end
+fail!("sync workflow must have exactly one create-github-app-token action") unless app_token_steps.length == 1
+app_token_step = app_token_steps.fetch(0)
 create_pr_steps = sync_steps.select do |step|
   step.is_a?(Hash) && step["uses"].to_s.start_with?("peter-evans/create-pull-request@")
 end
 fail!("sync workflow must have exactly one create-pull-request action") unless create_pr_steps.length == 1
 create_pr_step = create_pr_steps.fetch(0)
-fail!("create-pull-request token must be scoped to its final action") unless
-  create_pr_step.fetch("with", {})["token"] == "${{ github.token }}"
+fail!("sync workflow app-creds probe must immediately precede create-github-app-token") unless
+  sync_steps.index(app_creds_step) + 1 == sync_steps.index(app_token_step)
+fail!("sync workflow GitHub App token step must be guarded by app-creds and immediately precede create-pull-request") unless
+  sync_steps.index(app_token_step) + 1 == sync_steps.index(create_pr_step) &&
+    app_token_step["id"] == "app-token" &&
+    app_token_step["if"] == "${{ steps.app-creds.outputs.has_app_creds == 'true' }}"
+fail!("create-pull-request token must use the minted GitHub App token with github.token fallback") unless
+  create_pr_step.fetch("with", {})["token"] == "${{ steps.app-token.outputs.token || github.token }}"
+fail!("sync-lexicons.yml must include rust/petrel-lexicon-fixture/src/generated/** in add-paths") unless
+  create_pr_step.fetch("with", {})["add-paths"].to_s.include?("rust/petrel-lexicon-fixture/src/generated/**")
 sync_steps.each do |step|
   next if step.equal?(create_pr_step)
   fail!("sync token must not be exposed before create-pull-request") if
-    step.to_s.include?("${{ github.token }}")
+    step.to_s.include?("${{ github.token }}") || step.to_s.include?("steps.app-token.outputs.token")
 end
 
 fail!("Kotlin workflow runner must be ubuntu-24.04") unless
@@ -412,25 +480,36 @@ fail!("lint hygiene runner must be ubuntu-24.04") unless
 expected_permissions = {"contents" => "read"}
 fail!("workflow permissions must be contents: read") unless workflow["permissions"] == expected_permissions
 fail!("Swift workflow permissions must be contents: read") unless swift_workflow["permissions"] == expected_permissions
+fail!("Reusable Swift gate permissions must be contents: read") unless swift_gate["permissions"] == expected_permissions
 fail!("DocC default permissions must be contents: read") unless docc_workflow["permissions"] == expected_permissions
 fail!("expected release version must derive from the tag") unless
   workflow.dig("env", "EXPECTED_RELEASE_VERSION") == "${{ github.ref_name }}"
+fail!("release workflow must trigger only on SemVer tags and workflow_dispatch") unless
+  workflow["on"] == {"push" => {"tags" => ["*.*.*"]}, "workflow_dispatch" => nil}
+
 jobs = workflow["jobs"]
 fail!("jobs must be a mapping") unless jobs.is_a?(Hash)
-
-expected_jobs = ["macos", "linux", "tagged-clean-consumer"]
+expected_jobs = ["swift-gate", "release-checks", "tagged-clean-consumer"]
 fail!("job IDs or order differ from #{expected_jobs.inspect}") unless jobs.keys == expected_jobs
 
-macos = jobs.fetch("macos")
-linux = jobs.fetch("linux")
+release_swift_gate = jobs.fetch("swift-gate")
+release_checks = jobs.fetch("release-checks")
 tagged = jobs.fetch("tagged-clean-consumer")
-fail!("macos must not declare needs") if macos.key?("needs")
-fail!("linux must not declare needs") if linux.key?("needs")
-fail!("tagged-clean-consumer needs must be [macos, linux]") unless tagged["needs"] == ["macos", "linux"]
+fail!("release swift-gate must not declare needs") if release_swift_gate.key?("needs")
+fail!("release-checks must not declare needs") if release_checks.key?("needs")
+fail!("release swift-gate must call _swift-gate.yml in tag mode") unless
+  release_swift_gate == {
+    "uses" => "./.github/workflows/_swift-gate.yml",
+    "with" => {"dependency-gate-mode" => "tag"},
+  }
+fail!("tagged-clean-consumer needs must be [swift-gate, release-checks]") unless
+  tagged["needs"] == ["swift-gate", "release-checks"]
 expected_if = "${{ startsWith(github.ref, 'refs/tags/') }}"
 fail!("tagged-clean-consumer has the wrong condition") unless tagged["if"] == expected_if
 
 tagged_steps = tagged.fetch("steps")
+fail!("tagged-clean-consumer must remain isolated from any cache action") if
+  tagged_steps.any? { |step| step.is_a?(Hash) && step["uses"].to_s.start_with?("actions/cache@") }
 tag_guard = tagged_steps.fetch(1)
 fail!("tag guard must be the first step after checkout") unless tag_guard["name"] == "Validate exact release tag"
 tag_guard_run = tag_guard["run"]
@@ -448,9 +527,11 @@ fail!("tag guard run body is missing") unless tag_guard_run.is_a?(String)
 end
 
 expected_checkout = "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5"
-expected_setup_python = "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065"
 
-jobs.each do |job_name, job|
+[
+  ["release-checks", release_checks],
+  ["tagged-clean-consumer", tagged],
+].each do |job_name, job|
   steps = job["steps"]
   fail!("#{job_name} steps must be an array") unless steps.is_a?(Array)
   checkouts = steps.select do |step|
@@ -464,13 +545,8 @@ jobs.each do |job_name, job|
   fail!("#{job_name} checkout must disable persisted credentials") unless checkout_with["persist-credentials"] == false
 end
 
-setup_python = macos.fetch("steps").select do |step|
-  step.is_a?(Hash) && step["uses"].is_a?(String) && step["uses"].start_with?("actions/setup-python@")
-end
-fail!("macos must have exactly one setup-python action") unless setup_python.length == 1
-fail!("setup-python is not pinned to reviewed v5.6.0") unless setup_python.fetch(0)["uses"] == expected_setup_python
-
-macos_run_source = macos.fetch("steps").map do |step|
+release_checks_steps = release_checks.fetch("steps")
+release_checks_run_source = release_checks_steps.map do |step|
   step.is_a?(Hash) ? step.fetch("run", "") : ""
 end.join("\n")
 [
@@ -479,75 +555,96 @@ end.join("\n")
   "Tests/ReleaseScripts/owned-warning-gate-test.sh",
   "Tests/ReleaseScripts/install-generated-documentation-test.sh",
   "Tests/ReleaseScripts/dependency-workflow-coupling-test.sh",
-  "Scripts/tests/validate-dependency-requirements-gate-test.sh",
-  "Scripts/tests/validate-dependency-requirements-contract.sh",
   "Scripts/tests/validate-documentation-contract.sh",
   "Tests/ReleaseScripts/release-documentation-gate-test.sh",
   "Tests/ReleaseScripts/release-tag-ancestry-gate-test.sh",
   "Scripts/validate-documentation.sh",
+  "Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Tests/LexiconFixture/Generated",
+  "rust/petrel-api/src/generated rust/petrel-lexicon/src/generated rust/petrel-ozone/src/generated rust/petrel-lexicon-fixture/src/generated",
 ].each do |required|
-  fail!("macos release gate does not execute #{required.inspect}") unless macos_run_source.include?(required)
+  fail!("release-checks does not execute #{required.inspect}") unless release_checks_run_source.include?(required)
 end
+
+api_compatibility_steps = release_checks_steps.select do |step|
+  step.is_a?(Hash) && step["name"] == "Diagnose API compatibility against exact 0.1.0"
+end
+expected_api_compatibility_step = {
+  "name" => "Diagnose API compatibility against exact 0.1.0",
+  "shell" => "bash",
+  "run" => "Scripts/run-api-compatibility.sh --current-git-checkout --breakage-allowlist-path api-breakage-allowlist.txt",
+}
+fail!("release API compatibility must run exactly once in release-checks") unless
+  api_compatibility_steps == [expected_api_compatibility_step]
 
 swift_jobs = swift_workflow["jobs"]
 fail!("Swift workflow jobs must be a mapping") unless swift_jobs.is_a?(Hash)
-swift_checkouts = swift_jobs.flat_map do |job_name, job|
+fail!("Swift workflow must call _swift-gate.yml in pull_request mode") unless
+  swift_jobs == {
+    "swift-gate" => {
+      "uses" => "./.github/workflows/_swift-gate.yml",
+      "with" => {"dependency-gate-mode" => "pull_request"},
+    },
+  }
+
+gate_jobs = swift_gate["jobs"]
+fail!("Reusable Swift gate jobs must be [macos, linux]") unless
+  gate_jobs.is_a?(Hash) && gate_jobs.keys == ["macos", "linux"]
+macos = gate_jobs.fetch("macos")
+linux = gate_jobs.fetch("linux")
+
+gate_checkouts = gate_jobs.flat_map do |job_name, job|
   steps = job["steps"]
-  fail!("Swift #{job_name} steps must be an array") unless steps.is_a?(Array)
+  fail!("Reusable Swift gate #{job_name} steps must be an array") unless steps.is_a?(Array)
   steps.select do |step|
     step.is_a?(Hash) && step["uses"].is_a?(String) && step["uses"].start_with?("actions/checkout@")
   end
 end
-fail!("Swift workflow must have exactly two checkout actions") unless swift_checkouts.length == 2
-swift_checkouts.each do |checkout|
-  fail!("Swift checkout is not pinned to reviewed checkout v4.3.1") unless checkout["uses"] == expected_checkout
+fail!("Reusable Swift gate must have exactly two checkout actions") unless gate_checkouts.length == 2
+gate_checkouts.each do |checkout|
+  fail!("Reusable Swift gate checkout is not pinned to reviewed checkout v4.3.1") unless checkout["uses"] == expected_checkout
   checkout_with = checkout["with"]
-  fail!("Swift checkout must define with") unless checkout_with.is_a?(Hash)
-  fail!("Swift checkout fetch-depth must stringify to 0") unless checkout_with["fetch-depth"].to_s == "0"
-  fail!("Swift checkout must disable persisted credentials") unless checkout_with["persist-credentials"] == false
+  fail!("Reusable Swift gate checkout must define with") unless checkout_with.is_a?(Hash)
+  fail!("Reusable Swift gate checkout fetch-depth must stringify to 0") unless checkout_with["fetch-depth"].to_s == "0"
+  fail!("Reusable Swift gate checkout must disable persisted credentials") unless checkout_with["persist-credentials"] == false
 end
 
 dependency_gate = "Scripts/tests/validate-dependency-requirements-gate-test.sh"
 dependency_contract = "Scripts/tests/validate-dependency-requirements-contract.sh"
-[
-  ["release", jobs, "${{ startsWith(github.ref, 'refs/tags/') }}"],
-  ["Swift compatibility", swift_jobs, "${{ github.event_name == 'pull_request' }}"],
-].each do |label, workflow_jobs, expected_condition|
-  workflow_macos_steps = workflow_jobs.fetch("macos").fetch("steps")
-  activation_index = workflow_macos_steps.index do |step|
-    step["name"] == "Select and verify stable Xcode"
-  end
-  fail!("#{label} stable Xcode activation step is missing") unless activation_index
-  dependency_step = workflow_macos_steps.fetch(activation_index + 1)
-  fail!("#{label} dependency gate must immediately follow Xcode activation") unless
-    dependency_step["name"] == "Validate bounded dependency requirements"
-  fail!("#{label} dependency gate has the wrong event condition") unless
-    dependency_step["if"] == expected_condition
-  expected_dependency_run = [
-    "set -euo pipefail",
-    "/bin/test -x /usr/bin/python3",
-    dependency_gate,
-    dependency_contract,
-  ].join("\n") + "\n"
-  fail!("#{label} dependency gate has the wrong fail-closed run body") unless
-    dependency_step["shell"] == "bash" && dependency_step["run"] == expected_dependency_run
-
-  gate_occurrences = workflow_jobs.transform_values do |job|
-    job.fetch("steps").sum do |step|
-      step.is_a?(Hash) ? step.fetch("run", "").scan(dependency_gate).length : 0
-    end
-  end
-  contract_occurrences = workflow_jobs.transform_values do |job|
-    job.fetch("steps").sum do |step|
-      step.is_a?(Hash) ? step.fetch("run", "").scan(dependency_contract).length : 0
-    end
-  end
-  fail!("#{label} must invoke each dependency script exactly once in macOS") unless
-    gate_occurrences.fetch("macos") == 1 && contract_occurrences.fetch("macos") == 1
-  fail!("#{label} dependency scripts must not run in another job") unless
-    gate_occurrences.reject { |job, _| job == "macos" }.values.all?(&:zero?) &&
-      contract_occurrences.reject { |job, _| job == "macos" }.values.all?(&:zero?)
+expected_dependency_condition = "${{ (inputs.dependency-gate-mode == 'tag' && startsWith(github.ref, 'refs/tags/')) || (inputs.dependency-gate-mode == 'pull_request' && github.event_name == 'pull_request') }}"
+gate_macos_steps = macos.fetch("steps")
+activation_index = gate_macos_steps.index do |step|
+  step["name"] == "Select and verify stable Xcode"
 end
+fail!("Reusable Swift gate stable Xcode activation step is missing") unless activation_index
+dependency_step = gate_macos_steps.fetch(activation_index + 1)
+fail!("Reusable Swift gate dependency gate must immediately follow Xcode activation") unless
+  dependency_step["name"] == "Validate bounded dependency requirements"
+fail!("Reusable Swift gate dependency gate has the wrong event condition") unless
+  dependency_step["if"] == expected_dependency_condition
+expected_dependency_run = [
+  "set -euo pipefail",
+  "/bin/test -x /usr/bin/python3",
+  dependency_gate,
+  dependency_contract,
+].join("\n") + "\n"
+fail!("Reusable Swift gate dependency gate has the wrong fail-closed run body") unless
+  dependency_step["shell"] == "bash" && dependency_step["run"] == expected_dependency_run
+
+gate_occurrences = gate_jobs.transform_values do |job|
+  job.fetch("steps").sum do |step|
+    step.is_a?(Hash) ? step.fetch("run", "").scan(dependency_gate).length : 0
+  end
+end
+contract_occurrences = gate_jobs.transform_values do |job|
+  job.fetch("steps").sum do |step|
+    step.is_a?(Hash) ? step.fetch("run", "").scan(dependency_contract).length : 0
+  end
+end
+fail!("Reusable Swift gate must invoke each dependency script exactly once in macOS") unless
+  gate_occurrences.fetch("macos") == 1 && contract_occurrences.fetch("macos") == 1
+fail!("Reusable Swift gate dependency scripts must not run in another job") unless
+  gate_occurrences.reject { |job, _| job == "macos" }.values.all?(&:zero?) &&
+    contract_occurrences.reject { |job, _| job == "macos" }.values.all?(&:zero?)
 
 ["docc.yml", "docs-pages.yml", "generator.yml", "kotlin.yml", "lint.yml", "sync-lexicons.yml"].each do |label|
   body = File.binread(File.join(workflow_directory, label))
@@ -605,7 +702,6 @@ fail!("macos matrix include must be an array") unless rows.is_a?(Array)
 lanes = rows.map { |row| row.is_a?(Hash) ? row["lane"] : nil }
 fail!("macos lanes must be [minimum, newest-stable]") unless lanes == ["minimum", "newest-stable"]
 
-swift_rows = swift_jobs.fetch("macos").dig("strategy", "matrix", "include")
 expected_macos_test_branch = <<~'BASH'.chomp
   if [[ $RELEASE_TOOLCHAIN_LANE == minimum ]]; then
     Scripts/verify-owned-warnings.sh xctest -- \
@@ -621,149 +717,117 @@ expected_macos_test_branch = <<~'BASH'.chomp
       "$RELEASE_SWIFT" test --filter DAGCBORJSONBridgeTests
   fi
 BASH
+
 # Pin the complete parsed semantics and order of every non-build macOS step.
 # This closes shell-indirection and custom-action bypasses that command-pattern
 # matching cannot enumerate; the reviewed build step is validated in full below.
-expected_other_step_fingerprints = {
-  "release" => [
-    [nil, "c65f56c49a3c60ab4b32db846bbbe9c6adbe219ad18ad3ed536607646e09b893"],
-    ["Verify release workflow topology", "c6a141e807793165b1fc9aebb21638b4e1fa353d80e5665eb2cd942207841d23"],
-    [nil, "8ab62dfbc944c92aa4e154d38a5d08610976cddfad2947379f289a780e4e5206"],
-    ["Select and verify stable Xcode", "15a5f87efdd4340fbd074edd46e061f0a64aed62295a3649cd9da95dec0f6794"],
-    ["Validate bounded dependency requirements", "bf334e37ae97804ac15ad186b867d758f1bacb6c5063c1edec589bb5c9d4bc4c"],
-    ["Bootstrap locked generator and release tools", "c5795d8ed5ead5b43ae4f3b71e9ff4702e1462bf7925f159d9363eeb28402e0c"],
-    ["Run generator tests and verify deterministic projection", "afaacdedf8ac411eccbfeb43b313eccfde75a3519dbb7336519ab57c00874eb2"],
-    ["Validate documentation and compile public examples", "87d9ad80d8e7932d6281a6f94765d84cd38fc054da2c7b29284f6302c20975da"],
-    ["Diagnose API compatibility against exact 0.1.0", "e1a5d999d2c19b7cf931236e6fc421aa224af5379355257f254cd786fc08ebce"],
-  ],
-  "Swift compatibility" => [
-    [nil, "c65f56c49a3c60ab4b32db846bbbe9c6adbe219ad18ad3ed536607646e09b893"],
-    ["Select and verify stable Xcode", "8803b99e5bf8a298edfc72ee540b0df979535657b20f60be8bc609368c0a11be"],
-    ["Validate bounded dependency requirements", "7e0b66384a3edb57d48fb803d5cb694c870457950bbd10388befe913d8c781ca"],
-  ],
-}
-expected_macos_job_names = {
-  "release" => "macOS release gate (${{ matrix.lane }})",
-  "Swift compatibility" => "macOS (${{ matrix.lane }})",
-}
-[
-  ["release", macos],
-  ["Swift compatibility", swift_jobs.fetch("macos")],
-].each do |label, job|
-  strategy = job["strategy"]
-  fail!("#{label} macOS job metadata must be exact") unless
-    job.keys.sort == ["name", "runs-on", "steps", "strategy"] &&
-      job["name"] == expected_macos_job_names.fetch(label) &&
-      job["runs-on"] == "${{ matrix.runner }}" &&
-      strategy.is_a?(Hash) &&
-      strategy.keys.sort == ["fail-fast", "matrix"] &&
-      strategy["fail-fast"] == false
-  macos_steps = job.fetch("steps")
-  build_steps = macos_steps.select do |step|
-    step["name"] == "Build, test, and reject package-owned warnings"
-  end
-  fail!("#{label} macOS must contain exactly one reviewed build step") unless
-    build_steps.length == 1
-  build_step = build_steps.fetch(0)
-  build_step_metadata = build_step.reject { |key, _| key == "run" }
-  expected_build_step_metadata = {
-    "name" => "Build, test, and reject package-owned warnings",
-    "shell" => "bash",
-  }
-  fail!("#{label} macOS reviewed build step metadata must be exact") unless
-    build_step_metadata == expected_build_step_metadata
-  build_run = build_step.fetch("run")
-  if label == "release"
-    api_compatibility_steps = macos_steps.select do |step|
-      step.is_a?(Hash) && step["name"] == "Diagnose API compatibility against exact 0.1.0"
-    end
-    expected_api_compatibility_step = {
-      "name" => "Diagnose API compatibility against exact 0.1.0",
-      "if" => "${{ matrix.lane == 'newest-stable' }}",
-      "shell" => "bash",
-      "run" => "Scripts/run-api-compatibility.sh --current-git-checkout --breakage-allowlist-path api-breakage-allowlist.txt",
-    }
-    fail!("release API compatibility must run exactly once in newest-stable only") unless
-      api_compatibility_steps == [expected_api_compatibility_step]
-  end
-  other_step_fingerprints = macos_steps.reject { |step| step.equal?(build_step) }.map do |step|
-    canonical_step = JSON.generate(canonicalize.call(step))
-    [step["name"], Digest::SHA256.hexdigest(canonical_step)]
-  end
-  fail!("#{label} macOS other run steps must not contain build or platform proof primitives") unless
-    other_step_fingerprints == expected_other_step_fingerprints.fetch(label)
-  fail!("#{label} macOS must preserve the exact minimum/newest-stable test branch") unless
-    build_run.scan(expected_macos_test_branch).length == 1
-  expected_platform_proof = <<~'BASH'.chomp
-    if [[ $RELEASE_TOOLCHAIN_LANE == minimum ]]; then
-      SDK_PATH=$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-path)
-      test -d "$SDK_PATH"
-      test "$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-version)" = '27.0'
-      "$RELEASE_SWIFT" build \
-        --scratch-path .build/xcode270-iphoneos-cross \
-        --triple arm64-apple-ios18.0 \
-        --sdk "$SDK_PATH"
-    else
-      Scripts/verify-owned-warnings.sh ios-simulator -- "$RELEASE_XCODEBUILD" \
-        -scheme Petrel \
-        -destination 'generic/platform=iOS Simulator' \
-        -skipMacroValidation \
-        build
-    fi
-  BASH
-  cardinality_fragments = [
-    'SDK_PATH=$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-path)',
-    'test -d "$SDK_PATH"',
-    'test "$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-version)" = \'27.0\'',
-    "  \"$RELEASE_SWIFT\" build \\\n",
-    '--scratch-path .build/xcode270-iphoneos-cross',
-    '--triple arm64-apple-ios18.0',
-    '--sdk "$SDK_PATH"',
-    'Scripts/verify-owned-warnings.sh ios-simulator -- "$RELEASE_XCODEBUILD"',
-    "-destination 'generic/platform=iOS Simulator'",
-  ]
-  fail!("#{label} platform proof paths, triple, SDK, scratch, and simulator destination must occur exactly once") unless
-    cardinality_fragments.all? { |fragment| build_run.scan(fragment).length == 1 } &&
-      build_run.scan("SDK_PATH=").length == 1
-  fail!("#{label} platform proof must keep minimum SwiftPM-cross and newest simulator xcodebuild isolated") unless
-    build_run.scan(expected_platform_proof).length == 1
-  outside_platform_proof = build_run.sub(expected_platform_proof, "")
-  forbidden_outside = [
-    'SDK_PATH',
-    'iphoneos',
-    '--scratch-path',
-    '--triple',
-    '--sdk',
-    '-destination',
-    'RELEASE_XCODEBUILD',
-    'xcodebuild',
-  ]
-  expected_common_swift_builds = [
-    'Scripts/verify-owned-warnings.sh debug-build -- "$RELEASE_SWIFT" build',
-    'Scripts/verify-owned-warnings.sh release-build -- "$RELEASE_SWIFT" build -c release',
-  ]
-  common_builds_exact = expected_common_swift_builds.all? do |command|
-    outside_platform_proof.scan(command).length == 1
-  end
-  unreviewed_builds = expected_common_swift_builds.reduce(outside_platform_proof) do |body, command|
-    body.sub(command, "")
-  end
-  alternate_swift_build =
-    unreviewed_builds.match?(/(?<![[:alnum:]_])swift["'}]*[[:space:]]+build\b/i) ||
-    unreviewed_builds.match?(/RELEASE_SWIFT["'}]*[[:space:]]+build\b/)
-  fail!("#{label} platform proof commands must not occur outside reviewed lane conditional") if
-    forbidden_outside.any? { |fragment| outside_platform_proof.include?(fragment) } ||
-      !common_builds_exact || alternate_swift_build
-  expected_build_run = [
-    "set -euo pipefail",
-    'Scripts/verify-owned-warnings.sh debug-build -- "$RELEASE_SWIFT" build',
-    expected_macos_test_branch,
-    'Scripts/verify-owned-warnings.sh release-build -- "$RELEASE_SWIFT" build -c release',
-    expected_platform_proof,
-  ].join("\n") + "\n"
-  fail!("#{label} platform proof commands must not occur outside reviewed lane conditional") unless
-    build_run == expected_build_run
+expected_other_step_fingerprints = [
+  [nil, "c65f56c49a3c60ab4b32db846bbbe9c6adbe219ad18ad3ed536607646e09b893"],
+  ["Cache SwiftPM checkouts", "239c2f96bdc4a33df19621cf8c82a4d6bf7a75d43bad64dbeadfd877e5671cab"],
+  ["Select and verify stable Xcode", "8803b99e5bf8a298edfc72ee540b0df979535657b20f60be8bc609368c0a11be"],
+  ["Validate bounded dependency requirements", "4210504d7332ba7fee374c06fe59115445c94c4f1b08c4d52a44a43364294337"],
+]
+strategy = macos["strategy"]
+fail!("Reusable Swift gate macOS job metadata must be exact") unless
+  macos.keys.sort == ["name", "runs-on", "steps", "strategy", "timeout-minutes"] &&
+    macos["name"] == "macOS (${{ matrix.lane }})" &&
+    macos["timeout-minutes"] == 120 &&
+    macos["runs-on"] == "${{ matrix.runner }}" &&
+    strategy.is_a?(Hash) &&
+    strategy.keys.sort == ["fail-fast", "matrix"] &&
+    strategy["fail-fast"] == false
+macos_steps = macos.fetch("steps")
+build_steps = macos_steps.select do |step|
+  step["name"] == "Build, test, and reject package-owned warnings"
 end
+fail!("Reusable Swift gate macOS must contain exactly one reviewed build step") unless
+  build_steps.length == 1
+build_step = build_steps.fetch(0)
+build_step_metadata = build_step.reject { |key, _| key == "run" }
+expected_build_step_metadata = {
+  "name" => "Build, test, and reject package-owned warnings",
+  "shell" => "bash",
+}
+fail!("Reusable Swift gate macOS reviewed build step metadata must be exact") unless
+  build_step_metadata == expected_build_step_metadata
+build_run = build_step.fetch("run")
+other_step_fingerprints = macos_steps.reject { |step| step.equal?(build_step) }.map do |step|
+  canonical_step = JSON.generate(canonicalize.call(step))
+  [step["name"], Digest::SHA256.hexdigest(canonical_step)]
+end
+fail!("Reusable Swift gate macOS other run steps must not contain build or platform proof primitives") unless
+  other_step_fingerprints == expected_other_step_fingerprints
+fail!("Reusable Swift gate macOS must preserve the exact minimum/newest-stable test branch") unless
+  build_run.scan(expected_macos_test_branch).length == 1
+expected_platform_proof = <<~'BASH'.chomp
+  if [[ $RELEASE_TOOLCHAIN_LANE == minimum ]]; then
+    SDK_PATH=$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-path)
+    test -d "$SDK_PATH"
+    test "$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-version)" = '27.0'
+    "$RELEASE_SWIFT" build \
+      --scratch-path .build/xcode270-iphoneos-cross \
+      --triple arm64-apple-ios18.0 \
+      --sdk "$SDK_PATH"
+  else
+    Scripts/verify-owned-warnings.sh ios-simulator -- "$RELEASE_XCODEBUILD" \
+      -scheme Petrel \
+      -destination 'generic/platform=iOS Simulator' \
+      -skipMacroValidation \
+      build
+  fi
+BASH
+cardinality_fragments = [
+  'SDK_PATH=$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-path)',
+  'test -d "$SDK_PATH"',
+  'test "$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-version)" = \'27.0\'',
+  "  \"$RELEASE_SWIFT\" build \\\n",
+  '--scratch-path .build/xcode270-iphoneos-cross',
+  '--triple arm64-apple-ios18.0',
+  '--sdk "$SDK_PATH"',
+  'Scripts/verify-owned-warnings.sh ios-simulator -- "$RELEASE_XCODEBUILD"',
+  "-destination 'generic/platform=iOS Simulator'",
+]
+fail!("Reusable Swift gate platform proof paths, triple, SDK, scratch, and simulator destination must occur exactly once") unless
+  cardinality_fragments.all? { |fragment| build_run.scan(fragment).length == 1 } &&
+    build_run.scan("SDK_PATH=").length == 1
+fail!("Reusable Swift gate platform proof must keep minimum SwiftPM-cross and newest simulator xcodebuild isolated") unless
+  build_run.scan(expected_platform_proof).length == 1
+outside_platform_proof = build_run.sub(expected_platform_proof, "")
+forbidden_outside = [
+  'SDK_PATH',
+  'iphoneos',
+  '--scratch-path',
+  '--triple',
+  '--sdk',
+  '-destination',
+  'RELEASE_XCODEBUILD',
+  'xcodebuild',
+]
+expected_common_swift_builds = [
+  'Scripts/verify-owned-warnings.sh debug-build -- "$RELEASE_SWIFT" build',
+  'Scripts/verify-owned-warnings.sh release-build -- "$RELEASE_SWIFT" build -c release',
+]
+common_builds_exact = expected_common_swift_builds.all? do |command|
+  outside_platform_proof.scan(command).length == 1
+end
+unreviewed_builds = expected_common_swift_builds.reduce(outside_platform_proof) do |body, command|
+  body.sub(command, "")
+end
+alternate_swift_build =
+  unreviewed_builds.match?(/(?<![[:alnum:]_])swift["'}]*[[:space:]]+build\b/i) ||
+  unreviewed_builds.match?(/RELEASE_SWIFT["'}]*[[:space:]]+build\b/)
+fail!("Reusable Swift gate platform proof commands must not occur outside reviewed lane conditional") if
+  forbidden_outside.any? { |fragment| outside_platform_proof.include?(fragment) } ||
+    !common_builds_exact || alternate_swift_build
+expected_build_run = [
+  "set -euo pipefail",
+  'Scripts/verify-owned-warnings.sh debug-build -- "$RELEASE_SWIFT" build',
+  expected_macos_test_branch,
+  'Scripts/verify-owned-warnings.sh release-build -- "$RELEASE_SWIFT" build -c release',
+  expected_platform_proof,
+].join("\n") + "\n"
+fail!("Reusable Swift gate platform proof commands must not occur outside reviewed lane conditional") unless
+  build_run == expected_build_run
 
 expected_minimum_apple_tuple = {
   "lane" => "minimum",
@@ -793,24 +857,13 @@ expected_newest_stable_apple_tuple = {
   "tvos-runtime" => "27.2",
   "visionos-runtime" => "27.2",
 }
-[
-  ["release", rows.fetch(0)],
-  ["Swift compatibility", swift_rows.fetch(0)],
-].each do |label, minimum_row|
-  fail!("#{label} minimum Apple toolchain tuple must be exact Xcode 27.0") unless
-    minimum_row == expected_minimum_apple_tuple
-end
-[
-  ["release", rows.fetch(1)],
-  ["Swift compatibility", swift_rows.fetch(1)],
-].each do |label, newest_row|
-  fail!("#{label} newest-stable Apple toolchain tuple must be exact") unless
-    newest_row == expected_newest_stable_apple_tuple
-end
+fail!("Reusable Swift gate minimum Apple toolchain tuple must be exact Xcode 27.0") unless
+  rows.fetch(0) == expected_minimum_apple_tuple
+fail!("Reusable Swift gate newest-stable Apple toolchain tuple must be exact") unless
+  rows.fetch(1) == expected_newest_stable_apple_tuple
 
 [
-  ["release matrix", source, "xcode-build: '27A266a'", 1],
-  ["Swift compatibility matrix", swift_source, "xcode-build: '27A266a'", 1],
+  ["Reusable Swift gate matrix", swift_gate_source, "xcode-build: '27A266a'", 1],
   ["release tagged consumer", source, "export RELEASE_XCODE_BUILD='27A266a'", 1],
   ["DocC", docc_source, "export RELEASE_XCODE_BUILD='27A266a'", 1],
 ].each do |label, workflow_source, required, count|
@@ -852,28 +905,12 @@ minimum_test_commands = [
   '"$RELEASE_SWIFT" test --no-parallel --enable-xctest --disable-swift-testing',
   '"$RELEASE_SWIFT" test --no-parallel --disable-xctest --enable-swift-testing',
 ]
-[
-  ["release macOS", macos],
-  ["Swift compatibility macOS", swift_jobs.fetch("macos")],
-].each do |label, job|
-  run_source = job.fetch("steps").map do |step|
-    step.is_a?(Hash) ? step.fetch("run", "") : ""
-  end.join("\n")
-  fail!("#{label} must preserve the exact minimum/newest-stable test branch") unless
-    run_source.scan(expected_macos_test_branch).length == 1
-end
-
-[
-  ["release Linux", linux],
-  ["Swift compatibility Linux", swift_jobs.fetch("linux")],
-].each do |label, job|
-  run_source = job.fetch("steps").map do |step|
-    step.is_a?(Hash) ? step.fetch("run", "") : ""
-  end.join("\n")
-  minimum_test_commands.each do |command|
-    fail!("#{label} is missing serialized minimum test command #{command.inspect}") unless
-      run_source.include?(command)
-  end
+linux_run_source = linux.fetch("steps").map do |step|
+  step.is_a?(Hash) ? step.fetch("run", "") : ""
+end.join("\n")
+minimum_test_commands.each do |command|
+  fail!("Reusable Swift gate Linux is missing serialized minimum test command #{command.inspect}") unless
+    linux_run_source.include?(command)
 end
 
 expected_container = "swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4"
@@ -882,11 +919,13 @@ fail!("linux container is not the pinned Swift image") unless linux["container"]
 consumer = "Tests/ReleaseConsumers/PetrelURLConsumer"
 run_occurrences = {}
 jobs.each do |job_name, job|
-  run_occurrences[job_name] = job.fetch("steps").sum do |step|
+  steps = job["steps"] || []
+  run_occurrences[job_name] = steps.sum do |step|
     step.is_a?(Hash) ? step.fetch("run", "").scan(consumer).length : 0
   end
 end
-fail!("consumer path appears in a pre-tag job") unless run_occurrences["macos"] == 0 && run_occurrences["linux"] == 0
+fail!("consumer path appears in a pre-tag job") unless
+  run_occurrences["swift-gate"] == 0 && run_occurrences["release-checks"] == 0
 fail!("consumer path is absent from tagged-clean-consumer run steps") unless run_occurrences["tagged-clean-consumer"] > 0
 fail!("consumer path occurs outside tagged-clean-consumer run steps") unless source.scan(consumer).length == run_occurrences["tagged-clean-consumer"]
 
@@ -911,13 +950,15 @@ end
 # messages, while these canonical fingerprints cover every remaining parsed
 # workflow, job, and step control surface without depending on shell spellings.
 complete_workflow_fingerprints = {
-  "release" => "a67080370d0d15c2d64758808435d2722d5d1d3213735c557f1fb451f917b37b",
-  "Swift compatibility" => "6bdfc40a152563f94214fe708bcabef5a169bfb32ae92c665743c48e105c9297",
-  "DocC" => "cd9ccd4bc205ee01355175b8dd6639130fb716e938763eb6260eeb5595f39f47",
+  "release" => "31d80ff11c526d269a3b56bfab56384d1296a57f22e47a90dad7e164a1e7eea5",
+  "Swift compatibility" => "73c1eb1ee09f2afa1c327c253ca2c5d3ec4ae0857a3f400ba80001e3239b2099",
+  "Reusable Swift gate" => "7162e7fb119b5f8c944e2c38793bee36a960ca071e8c52beb9a24066f74bd28b",
+  "DocC" => "9392e171c5b4affc0473defc2143c5f56df51ff788e3b494b384776410b4dd84",
 }
 [
   ["release", workflow],
   ["Swift compatibility", swift_workflow],
+  ["Reusable Swift gate", swift_gate],
   ["DocC", docc_workflow],
 ].each do |label, parsed_workflow|
   fail!("#{label} complete parsed workflow semantics must be exact") unless

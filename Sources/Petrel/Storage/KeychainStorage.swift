@@ -356,6 +356,11 @@ public actor KeychainStorage {
         let generation: UInt64
     }
     private var gatewaySessionCache: [String: GatewaySessionCacheEntry] = [:]
+    private struct PendingGatewayUpgradeCacheEntry {
+        let data: Data?
+        let generation: UInt64
+    }
+    private var pendingGatewayUpgradeCache: [String: PendingGatewayUpgradeCacheEntry] = [:]
     private static let gatewayMutationCoordinator = GatewaySessionMutationCoordinator()
 
     #if DEBUG
@@ -406,6 +411,7 @@ public actor KeychainStorage {
         }
     }
     private var authContinuityObserverToken: UUID?
+    private let allowLegacyGatewayMigration: Bool
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
     private var checkedPendingDIDs: Set<String> = []
@@ -434,6 +440,7 @@ public actor KeychainStorage {
     public init(namespace: String, accessGroup: String? = nil, accessibility: KeychainAccessibility = .afterFirstUnlockThisDeviceOnly) {
         self.namespace = namespace
         self.accessGroup = accessGroup
+        allowLegacyGatewayMigration = true
         credentialBackend = CredentialStorageBackend(configuration: .platformDefault)
         keyMutationHub = Self.dpopKeyMutationHub
         KeychainManager.configureAccessibility(accessibility)
@@ -447,11 +454,28 @@ public actor KeychainStorage {
         accessibility: KeychainAccessibility = .afterFirstUnlockThisDeviceOnly,
         credentialStorage: CredentialStorageConfiguration
     ) throws {
+        try self.init(
+            namespace: namespace,
+            accessGroup: accessGroup,
+            accessibility: accessibility,
+            credentialStorage: credentialStorage,
+            allowLegacyGatewayMigration: true
+        )
+    }
+
+    init(
+        namespace: String,
+        accessGroup: String? = nil,
+        accessibility: KeychainAccessibility = .afterFirstUnlockThisDeviceOnly,
+        credentialStorage: CredentialStorageConfiguration,
+        allowLegacyGatewayMigration: Bool
+    ) throws {
         if credentialStorage.backend != nil, accessGroup != nil {
             throw KeychainError.storageUnavailable("File storage does not support Keychain access groups")
         }
         self.namespace = namespace
         self.accessGroup = accessGroup
+        self.allowLegacyGatewayMigration = allowLegacyGatewayMigration
         credentialBackend = CredentialStorageBackend(configuration: credentialStorage)
         if credentialStorage.backend == nil {
             keyMutationHub = Self.dpopKeyMutationHub
@@ -905,6 +929,12 @@ public actor KeychainStorage {
                 )
                 throw error
             }
+            guard allowLegacyGatewayMigration else {
+                LogManager.logDebug(
+                    "KeychainStorage - No gateway session found for DID: \(did.prefix(20))... (legacy migration disabled)"
+                )
+                return nil
+            }
             let gKey = scopeKey(for: did)
             let claimResult: (inFlight: Bool, completed: Bool) = Self.inFlightMigrationClaims.withLock { inFlight in
                 Self.completedMigrationHistory.withLock { completed in
@@ -1056,9 +1086,11 @@ public actor KeychainStorage {
             let scopeDID = accountScopeDID(for: did)
             AccountMutationHub.shared.bumpGeneration(for: scopeDID)
             gatewaySessionCache.removeValue(forKey: did)
+            pendingGatewayUpgradeCache.removeValue(forKey: did)
         } else {
             _ = AccountMutationHub.shared.nextEpoch()
             gatewaySessionCache.removeAll()
+            pendingGatewayUpgradeCache.removeAll()
         }
     }
 
@@ -1068,21 +1100,50 @@ public actor KeychainStorage {
     /// keys off the account generation (MLS coordination included) is disturbed.
     public func dropCachedGatewaySession(for did: String) {
         gatewaySessionCache.removeValue(forKey: did)
+        pendingGatewayUpgradeCache.removeValue(forKey: did)
     }
 
     /// Saves raw pending gateway upgrade data for a specific account.
     func savePendingGatewayUpgradeData(_ data: Data, for did: String) async throws {
         let key = makeKey("pendingGatewayUpgrade", did: did)
+        let scopeDID = accountScopeDID(for: did)
+        pendingGatewayUpgradeCache.removeValue(forKey: did)
         try await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
+        let newGen = AccountMutationHub.shared.bumpGeneration(for: scopeDID)
+        pendingGatewayUpgradeCache[did] = PendingGatewayUpgradeCacheEntry(data: data, generation: newGen)
     }
 
     /// Retrieves raw pending gateway upgrade data for a specific account.
-    func getPendingGatewayUpgradeData(for did: String) async throws -> Data? {
+    /// - Parameter bypassCache: When true, skips both actor-local and KeychainManager
+    ///   in-memory caches and performs an authoritative storage read.
+    func getPendingGatewayUpgradeData(for did: String, bypassCache: Bool = false) async throws -> Data? {
+        let scopeDID = accountScopeDID(for: did)
+        let currentGen = AccountMutationHub.shared.generation(for: scopeDID)
+        if !bypassCache,
+           let cached = pendingGatewayUpgradeCache[did],
+           cached.generation == currentGen
+        {
+            return cached.data
+        }
         let key = makeKey("pendingGatewayUpgrade", did: did)
         do {
-            return try await credentialBackend.retrieveAsync(key: key, namespace: namespace, accessGroup: accessGroup)
+            let data = try await credentialBackend.retrieveAsync(
+                key: key,
+                namespace: namespace,
+                accessGroup: accessGroup,
+                bypassCache: bypassCache
+            )
+            if AccountMutationHub.shared.generation(for: scopeDID) == currentGen {
+                pendingGatewayUpgradeCache[did] = PendingGatewayUpgradeCacheEntry(data: data, generation: currentGen)
+            }
+            return data
         } catch {
-            if KeychainManager.isItemNotFound(error) { return nil }
+            if KeychainManager.isItemNotFound(error) {
+                if AccountMutationHub.shared.generation(for: scopeDID) == currentGen {
+                    pendingGatewayUpgradeCache[did] = PendingGatewayUpgradeCacheEntry(data: nil, generation: currentGen)
+                }
+                return nil
+            }
             throw error
         }
     }
@@ -1090,12 +1151,20 @@ public actor KeychainStorage {
     /// Deletes pending gateway upgrade data for a specific account.
     func deletePendingGatewayUpgradeData(for did: String) async throws {
         let key = makeKey("pendingGatewayUpgrade", did: did)
+        let scopeDID = accountScopeDID(for: did)
+        pendingGatewayUpgradeCache.removeValue(forKey: did)
         do {
             try await credentialBackend.deleteAsync(key: key, namespace: namespace, accessGroup: accessGroup)
         } catch {
-            if KeychainManager.isItemNotFound(error) { return }
+            if KeychainManager.isItemNotFound(error) {
+                let newGen = AccountMutationHub.shared.bumpGeneration(for: scopeDID)
+                pendingGatewayUpgradeCache[did] = PendingGatewayUpgradeCacheEntry(data: nil, generation: newGen)
+                return
+            }
             throw error
         }
+        let newGen = AccountMutationHub.shared.bumpGeneration(for: scopeDID)
+        pendingGatewayUpgradeCache[did] = PendingGatewayUpgradeCacheEntry(data: nil, generation: newGen)
     }
     /// Snapshot the exact stored selector and bearer before pending-candidate recovery.
     /// Cached actor values cannot establish whether the persisted old anchor is usable.
@@ -1110,6 +1179,7 @@ public actor KeychainStorage {
 
         // Subsequent recovery checks must not reuse an older actor-cache anchor.
         gatewaySessionCache.removeValue(forKey: did)
+        pendingGatewayUpgradeCache.removeValue(forKey: did)
         let currentDID = try await readExactCurrentDID()
         guard currentDID == did else { return (currentDID, nil) }
         return (currentDID, try await readExactPerDIDGatewaySession(for: did))

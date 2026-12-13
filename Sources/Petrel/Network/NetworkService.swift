@@ -589,9 +589,236 @@ public actor NetworkService: NetworkServiceProtocol {
         return queue
     }()
 
+    /// Bounded, short-TTL, positive-only DNS cache with in-flight coalescing.
+    ///
+    /// Only caches non-empty resolutions where every normalized IP address passes
+    /// `!IPAddress.isPrivateOrReservedAddress`. Private, reserved, loopback, empty, or failed
+    /// lookups are never cached.
+    package actor DNSResolutionCache {
+        package static let defaultTTL: Duration = .seconds(20)
+        package static let defaultMaxEntries: Int = 256
+
+        private struct CacheEntry {
+            let addresses: [String]
+            let expiresAt: ContinuousClock.Instant
+        }
+
+        private final class Waiter: Sendable {
+            private struct State: @unchecked Sendable {
+                var continuation: CheckedContinuation<[String], Error>?
+                var result: Result<[String], Error>?
+            }
+
+            private let state = Mutex(State())
+
+            func install(_ continuation: CheckedContinuation<[String], Error>) {
+                let existingResult = state.withLock { s -> Result<[String], Error>? in
+                    if let result = s.result {
+                        return result
+                    }
+                    s.continuation = continuation
+                    return nil
+                }
+                if let existingResult {
+                    continuation.resume(with: existingResult)
+                }
+            }
+
+            func resume(with result: Result<[String], Error>) {
+                let cont = state.withLock { s -> CheckedContinuation<[String], Error>? in
+                    guard s.result == nil else { return nil }
+                    s.result = result
+                    let c = s.continuation
+                    s.continuation = nil
+                    return c
+                }
+                cont?.resume(with: result)
+            }
+        }
+
+        private struct InFlightLookup {
+            let id: UUID
+            let generation: UInt64
+            let task: Task<Void, Never>
+            var waiters: [UUID: Waiter]
+        }
+
+        private let ttl: Duration
+        private let maxEntries: Int
+        private let now: @Sendable () -> ContinuousClock.Instant
+        private var entries: [String: CacheEntry] = [:]
+        private var accessOrder: [String] = []
+        private var inFlight: [String: InFlightLookup] = [:]
+        private var clearGeneration: UInt64 = 0
+
+        package init(
+            ttl: Duration = DNSResolutionCache.defaultTTL,
+            maxEntries: Int = DNSResolutionCache.defaultMaxEntries,
+            now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
+        ) {
+            self.ttl = ttl
+            self.maxEntries = max(1, maxEntries)
+            self.now = now
+        }
+
+        package func resolve(
+            _ host: String,
+            using underlying: @escaping @Sendable (String) async throws -> [String]
+        ) async throws -> [String] {
+            try Task.checkCancellation()
+            let key = Self.normalizeHost(host)
+            let currentTime = now()
+
+            if let cached = entries[key] {
+                if currentTime < cached.expiresAt {
+                    touchKey(key)
+                    return cached.addresses
+                }
+                removeEntry(forKey: key)
+            }
+
+            let waiterID = UUID()
+            let waiter = Waiter()
+            let lookupID: UUID
+
+            if var existing = inFlight[key] {
+                lookupID = existing.id
+                existing.waiters[waiterID] = waiter
+                inFlight[key] = existing
+            } else {
+                let id = UUID()
+                let generation = clearGeneration
+                lookupID = id
+                let lookupTask = Self.startLookup(
+                    host: key,
+                    lookupID: id,
+                    key: key,
+                    cache: self,
+                    using: underlying
+                )
+                inFlight[key] = InFlightLookup(
+                    id: id,
+                    generation: generation,
+                    task: lookupTask,
+                    waiters: [waiterID: waiter]
+                )
+            }
+
+            return try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    waiter.install(continuation)
+                    if Task.isCancelled {
+                        waiter.resume(with: .failure(CancellationError()))
+                    }
+                }
+            } onCancel: {
+                waiter.resume(with: .failure(CancellationError()))
+                Task { await self.cancelWaiter(id: waiterID, lookupID: lookupID, forKey: key) }
+            }
+        }
+
+        package func clear() {
+            clearGeneration &+= 1
+            entries.removeAll()
+            accessOrder.removeAll()
+        }
+
+        private nonisolated static func startLookup(
+            host: String,
+            lookupID: UUID,
+            key: String,
+            cache: DNSResolutionCache,
+            using underlying: @escaping @Sendable (String) async throws -> [String]
+        ) -> Task<Void, Never> {
+            Task { [weak cache] in
+                let result: Result<[String], Error>
+                do {
+                    let addresses = try await underlying(host)
+                    result = .success(addresses)
+                } catch {
+                    result = .failure(error)
+                }
+                await cache?.finishInFlight(key: key, lookupID: lookupID, result: result)
+            }
+        }
+
+        private func cancelWaiter(id waiterID: UUID, lookupID: UUID, forKey key: String) {
+            guard var lookup = inFlight[key], lookup.id == lookupID else { return }
+            lookup.waiters.removeValue(forKey: waiterID)
+            if lookup.waiters.isEmpty {
+                inFlight.removeValue(forKey: key)
+                lookup.task.cancel()
+            } else {
+                inFlight[key] = lookup
+            }
+        }
+
+        private func finishInFlight(key: String, lookupID: UUID, result: Result<[String], Error>) {
+            guard let existing = inFlight[key], existing.id == lookupID else { return }
+            inFlight.removeValue(forKey: key)
+
+            let finalResult: Result<[String], Error>
+            switch result {
+            case let .success(rawAddresses):
+                let normalized = rawAddresses.map { IPAddress.normalizeIPv4MappedIPv6($0) }
+                if existing.generation == clearGeneration,
+                   !normalized.isEmpty,
+                   normalized.allSatisfy({ !IPAddress.isPrivateOrReservedAddress($0) })
+                {
+                    storeEntry(normalized, forKey: key, now: now())
+                }
+                finalResult = .success(normalized)
+            case let .failure(error):
+                finalResult = .failure(error)
+            }
+
+            for waiter in existing.waiters.values {
+                waiter.resume(with: finalResult)
+            }
+        }
+
+        private static func normalizeHost(_ rawHost: String) -> String {
+            var host = rawHost.lowercased()
+            while host.hasSuffix(".") {
+                host.removeLast()
+            }
+            return host
+        }
+
+        private func storeEntry(_ addresses: [String], forKey key: String, now: ContinuousClock.Instant) {
+            entries[key] = CacheEntry(addresses: addresses, expiresAt: now + ttl)
+            touchKey(key)
+            while accessOrder.count > maxEntries {
+                let oldest = accessOrder.removeFirst()
+                entries.removeValue(forKey: oldest)
+            }
+        }
+
+        private func touchKey(_ key: String) {
+            accessOrder.removeAll { $0 == key }
+            accessOrder.append(key)
+        }
+
+        private func removeEntry(forKey key: String) {
+            entries.removeValue(forKey: key)
+            accessOrder.removeAll { $0 == key }
+        }
+    }
+
+    private static let dnsResolutionCache = DNSResolutionCache()
+
+    /// Evicts all entries from the shared positive-only DNS cache.
+    /// Call on network-path transitions (such as Wi-Fi <-> cellular switches) or in tests.
+    public static func clearDNSCache() async {
+        await dnsResolutionCache.clear()
+    }
+
     #if DEBUG
         package nonisolated(unsafe) static var dnsResolutionHook: (@Sendable (String, @Sendable () -> Bool) -> Void)?
         package nonisolated(unsafe) static var dnsResolverOverride: (@Sendable (String) -> [String]?)?
+        /// Test-only resolver override that still routes through `dnsResolutionCache` so tests can
+        /// verify cold/warm cache behavior and coalescing without hitting system DNS.
+        package nonisolated(unsafe) static var dnsCachedResolverOverride: (@Sendable (String) -> [String]?)?
         /// Called with each delay, in seconds, the request loop waits before retrying an HTTP
         /// error response.
         package nonisolated(unsafe) static var retryDelayObserver: (@Sendable (Double) -> Void)?
@@ -1305,9 +1532,12 @@ public actor NetworkService: NetworkServiceProtocol {
         guard let url = request.url else {
             throw NetworkError.invalidURL
         }
-        if try !(await validateURL(url)) {
+        let approvedAddresses: Set<String>
+        do {
+            approvedAddresses = try await validateAndResolveURL(url)
+        } catch {
             LogManager.logError("Security validation failed for URL: \(LogManager.sanitizeURLForLogging(url))")
-            throw NetworkError.securityViolation
+            throw error
         }
         let policy = determineSecurityPolicy(for: url)
         var authCtx_simple: AuthContext? = nil
@@ -1336,6 +1566,7 @@ public actor NetworkService: NetworkServiceProtocol {
                 using: anonymousRequest == nil ? session : anonymousSession,
                 delegate: anonymousRequest == nil ? sessionDelegate : anonymousSessionDelegate,
                 limits: Self.scopedResponseLimits,
+                approvedAddresses: approvedAddresses,
                 onLaunch: { launchedCtx?.releaseAuthenticationLease() }
             )
             authCtx_simple?.releaseAuthenticationLease()
@@ -1400,16 +1631,20 @@ public actor NetworkService: NetworkServiceProtocol {
             throw NetworkError.invalidURL
         }
         // One final policy gate: validate URL before any send (including exact auth continuity)
-        if try !(await validateURL(requestURL)) {
+        let approvedAddresses: Set<String>
+        do {
+            approvedAddresses = try await validateAndResolveURL(requestURL)
+        } catch {
             LogManager.logError("Security validation failed for URL: \(LogManager.sanitizeURLForLogging(requestURL))")
-            throw NetworkError.securityViolation
+            throw error
         }
 
         if let scope = ExactAuthGeneratedRequestScopeContext.current {
             return try await requestWithExactAuthContinuity(
                 request,
                 additionalHeaders: additionalHeaders,
-                scope: scope
+                scope: scope,
+                approvedAddresses: approvedAddresses
             )
         }
         try await waitForExactAuthRequestScopeToEnd()
@@ -1586,16 +1821,25 @@ public actor NetworkService: NetworkServiceProtocol {
                         authIdentity: authIdentity,
                         ignoringHeaders: requestIDHeaderName.map { [$0] } ?? [],
                         onJoinExisting: releaseLease
-                    ) { @Sendable [transportSession, transportDelegate] in
+                    ) { @Sendable [transportSession, transportDelegate, approvedAddresses] in
                         try await Self.executeDataTask(
-                            request, using: transportSession, delegate: transportDelegate, onLaunch: releaseLease
+                            request,
+                            using: transportSession,
+                            delegate: transportDelegate,
+                            approvedAddresses: approvedAddresses,
+                            onLaunch: releaseLease
                         )
                     }
                 } else {
                     // Skip deduplication for refresh requests to avoid circular dependencies,
                     // and for scoped response limits so no request shares another's limits.
                     try await Self.executeDataTask(
-                        requestToSend, using: transportSession, delegate: transportDelegate, limits: scopedLimits, onLaunch: releaseLease
+                        requestToSend,
+                        using: transportSession,
+                        delegate: transportDelegate,
+                        limits: scopedLimits,
+                        approvedAddresses: approvedAddresses,
+                        onLaunch: releaseLease
                     )
                 }
                 authCtx?.releaseAuthenticationLease()
@@ -2018,15 +2262,23 @@ public actor NetworkService: NetworkServiceProtocol {
     private func requestWithExactAuthContinuity(
         _ request: URLRequest,
         additionalHeaders: [String: String]?,
-        scope: ExactAuthGeneratedRequestScope
+        scope: ExactAuthGeneratedRequestScope,
+        approvedAddresses preResolvedAddresses: Set<String>? = nil
     ) async throws -> (Data, URLResponse) {
         guard let boundURL = request.url else {
             scope.state.failContinuity()
             throw ExactAuthGeneratedRequestContinuityError()
         }
-        guard try await validateURL(boundURL) else {
-            scope.state.failContinuity()
-            throw NetworkError.securityViolation
+        let approvedAddresses: Set<String>
+        if let preResolvedAddresses {
+            approvedAddresses = preResolvedAddresses
+        } else {
+            do {
+                approvedAddresses = try await validateAndResolveURL(boundURL)
+            } catch {
+                scope.state.failContinuity()
+                throw error
+            }
         }
         guard isActiveExactAuthRequestScope(scope),
               ExactAuthRequestOrigin(boundURL) == scope.origin,
@@ -2100,7 +2352,11 @@ public actor NetworkService: NetworkServiceProtocol {
         }
 
         let (data, response) = try await Self.executeDataTask(
-            prepared, using: exactAuthSession, delegate: exactAuthSessionDelegate, limits: Self.scopedResponseLimits
+            prepared,
+            using: exactAuthSession,
+            delegate: exactAuthSessionDelegate,
+            limits: Self.scopedResponseLimits,
+            approvedAddresses: approvedAddresses
         )
         authCtx?.releaseAuthenticationLease()
         guard let httpResponse = response as? HTTPURLResponse else {
@@ -2134,6 +2390,7 @@ public actor NetworkService: NetworkServiceProtocol {
         delegate: HardenedURLSessionDelegate,
         limits: NetworkResponseLimits? = nil,
         unsuccessfulBodyIsBestEffort: Bool = false,
+        approvedAddresses: Set<String>? = nil,
         onLaunch: (@Sendable () -> Void)? = nil
     ) async throws -> (Data, URLResponse) {
         try Task.checkCancellation()
@@ -2142,19 +2399,23 @@ public actor NetworkService: NetworkServiceProtocol {
         }
         let isLocal = host == "localhost" || host == "127.0.0.1" || host == "::1"
         let addresses: Set<String>
-        #if DEBUG && canImport(Network) && canImport(Security)
-            if let fixture = delegate.fixtureTransport {
-                addresses = try fixture.approvedAddresses(for: url)
-            } else {
+        if let approvedAddresses {
+            addresses = approvedAddresses
+        } else {
+            #if DEBUG && canImport(Network) && canImport(Security)
+                if let fixture = delegate.fixtureTransport {
+                    addresses = try fixture.approvedAddresses(for: url)
+                } else {
+                    addresses = try await Self.resolveApprovedAddresses(
+                        host: host, isLocal: isLocal, exemptHosts: delegate.addressPolicyExemptHosts(covering: url)
+                    )
+                }
+            #else
                 addresses = try await Self.resolveApprovedAddresses(
                     host: host, isLocal: isLocal, exemptHosts: delegate.addressPolicyExemptHosts(covering: url)
                 )
-            }
-        #else
-            addresses = try await Self.resolveApprovedAddresses(
-                host: host, isLocal: isLocal, exemptHosts: delegate.addressPolicyExemptHosts(covering: url)
-            )
-        #endif
+            #endif
+        }
         let task = targetSession.dataTask(with: request)
         // Register before anything can cancel the task. URLSession reports a task cancelled
         // before `resume()` as complete (asynchronously, and `resume()` does not undo it); if that
@@ -2204,7 +2465,8 @@ public actor NetworkService: NetworkServiceProtocol {
         maxErrorBytes: Int = 8 * 1024,
         using targetSession: URLSession,
         delegate: HardenedURLSessionDelegate,
-        limits: NetworkResponseLimits
+        limits: NetworkResponseLimits,
+        approvedAddresses: Set<String>? = nil
     ) async throws -> (Data, URLResponse) {
         try Task.checkCancellation()
         guard let url = request.url, let host = url.host?.lowercased() else {
@@ -2212,19 +2474,23 @@ public actor NetworkService: NetworkServiceProtocol {
         }
         let isLocal = host == "localhost" || host == "127.0.0.1" || host == "::1"
         let addresses: Set<String>
-        #if DEBUG && canImport(Network) && canImport(Security)
-            if let fixture = delegate.fixtureTransport {
-                addresses = try fixture.approvedAddresses(for: url)
-            } else {
+        if let approvedAddresses {
+            addresses = approvedAddresses
+        } else {
+            #if DEBUG && canImport(Network) && canImport(Security)
+                if let fixture = delegate.fixtureTransport {
+                    addresses = try fixture.approvedAddresses(for: url)
+                } else {
+                    addresses = try await Self.resolveApprovedAddresses(
+                        host: host, isLocal: isLocal, exemptHosts: delegate.addressPolicyExemptHosts(covering: url)
+                    )
+                }
+            #else
                 addresses = try await Self.resolveApprovedAddresses(
                     host: host, isLocal: isLocal, exemptHosts: delegate.addressPolicyExemptHosts(covering: url)
                 )
-            }
-        #else
-            addresses = try await Self.resolveApprovedAddresses(
-                host: host, isLocal: isLocal, exemptHosts: delegate.addressPolicyExemptHosts(covering: url)
-            )
-        #endif
+            #endif
+        }
         var rawRequest = request
         rawRequest.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
         let task = targetSession.dataTask(with: rawRequest)
@@ -2287,9 +2553,12 @@ public actor NetworkService: NetworkServiceProtocol {
         guard let url = request.url else {
             throw NetworkError.invalidURL
         }
-        guard try await validateURL(url) else {
+        let approvedAddresses: Set<String>
+        do {
+            approvedAddresses = try await validateAndResolveURL(url)
+        } catch {
             LogManager.logError("Security validation failed for unauthenticated request URL: \(LogManager.sanitizeURLForLogging(url))")
-            throw NetworkError.securityViolation
+            throw error
         }
         var sanitizedRequest = request
         for header in ["Authorization", "DPoP", "Cookie", "Proxy-Authorization", "atproto-proxy"] {
@@ -2305,7 +2574,8 @@ public actor NetworkService: NetworkServiceProtocol {
             sanitizedRequest,
             using: exactAuthSession,
             delegate: exactAuthSessionDelegate,
-            limits: Self.scopedResponseLimits
+            limits: Self.scopedResponseLimits,
+            approvedAddresses: approvedAddresses
         )
     }
 
@@ -2561,10 +2831,13 @@ public actor NetworkService: NetworkServiceProtocol {
             resolvedURL = finalURL
         }
 
-        // Validate URL for security
-        if try !(await validateURL(resolvedURL)) {
-            LogManager.logError("Security validation failed for URL: \(LogManager.sanitizeURLForLogging(resolvedURL)). This may be due to DNS resolution to private IP ranges or network configuration issues.")
-            throw NetworkError.securityViolation
+        // Validate URL scheme, host, and literal IPs synchronously without blocking on DNS;
+        // the send pipeline validates and resolves the host before launching any task.
+        do {
+            try validateURLSynchronously(resolvedURL)
+        } catch {
+            LogManager.logError("Security validation failed for URL: \(LogManager.sanitizeURLForLogging(resolvedURL)).")
+            throw error
         }
 
         // Create the request
@@ -2910,10 +3183,13 @@ public actor NetworkService: NetworkServiceProtocol {
             resolvedURL = url
         }
 
-        // Validate WebSocket URL for security
-        if try !(await validateURL(resolvedURL)) {
+        // Validate WebSocket URL for security and capture approved addresses once
+        let websocketAddresses: Set<String>
+        do {
+            websocketAddresses = try await validateAndResolveURL(resolvedURL)
+        } catch {
             LogManager.logError("Security validation failed for WebSocket URL: \(LogManager.sanitizeURLForLogging(resolvedURL))")
-            throw NetworkError.securityViolation
+            throw error
         }
 
         // Create URLRequest to add auth headers and optional proxy header
@@ -2970,13 +3246,6 @@ public actor NetworkService: NetworkServiceProtocol {
             #endif
             return session.webSocketTask(with: request)
         }()
-        let websocketHost = resolvedURL.host?.lowercased() ?? ""
-        let websocketIsLocal = websocketHost == "localhost" || websocketHost == "127.0.0.1" || websocketHost == "::1"
-        let websocketAddresses = try await Self.resolveApprovedAddresses(
-            host: websocketHost,
-            isLocal: websocketIsLocal,
-            exemptHosts: sessionDelegate.addressPolicyExemptHosts(covering: resolvedURL)
-        )
         if let urlSessionTask = webSocketTask as? URLSessionTask {
             sessionDelegate.contextManager.setApprovedAddresses(websocketAddresses, for: urlSessionTask)
         }
@@ -3154,6 +3423,36 @@ public actor NetworkService: NetworkServiceProtocol {
         return try await Self.validateURL(url, addressPolicyExemptHosts: sessionDelegate.addressPolicyExemptHosts)
     }
 
+    private func validateURLSynchronously(_ url: URL) throws {
+        #if DEBUG && canImport(Network) && canImport(Security)
+            if let fixture = sessionDelegate.fixtureTransport {
+                guard fixture.permits(url) else {
+                    throw NetworkError.securityViolation
+                }
+                return
+            }
+        #endif
+        _ = try Self.validateURLSchemeHostAndLiteralIP(
+            url,
+            addressPolicyExemptHosts: sessionDelegate.addressPolicyExemptHosts
+        )
+    }
+
+    private func validateAndResolveURL(_ url: URL) async throws -> Set<String> {
+        #if DEBUG && canImport(Network) && canImport(Security)
+            if let fixture = sessionDelegate.fixtureTransport {
+                guard fixture.permits(url) else {
+                    throw NetworkError.securityViolation
+                }
+                return try fixture.approvedAddresses(for: url)
+            }
+        #endif
+        return try await Self.validateAndResolveURL(
+            url,
+            addressPolicyExemptHosts: sessionDelegate.addressPolicyExemptHosts
+        )
+    }
+
     /// Sets the hosts this service's transports exempt from the private/reserved address
     /// policy. Pass only hosts taken from the app's own configuration, never a host read from
     /// the network; see ``AddressPolicyExemption``.
@@ -3161,6 +3460,76 @@ public actor NetworkService: NetworkServiceProtocol {
         sessionDelegate.setAddressPolicyExemptHosts(hosts)
         exactAuthSessionDelegate.setAddressPolicyExemptHosts(hosts)
         anonymousSessionDelegate.setAddressPolicyExemptHosts(hosts)
+    }
+
+    private static func isIPLiteral(_ normalizedHost: String) -> Bool {
+        #if canImport(Network)
+            return IPv4Address(normalizedHost) != nil || IPv6Address(normalizedHost) != nil
+        #else
+            let isIPv4 = normalizedHost.split(separator: ".").count == 4 && normalizedHost.allSatisfy { $0.isNumber || $0 == "." }
+            let isIPv6 = normalizedHost.contains(":")
+            return isIPv4 || isIPv6
+        #endif
+    }
+
+    /// Synchronously validates scheme, host, and literal IP addresses without performing DNS.
+    /// Returns the normalized host, whether it is a loopback target, and the applicable exempt hosts.
+    package static func validateURLSchemeHostAndLiteralIP(
+        _ url: URL,
+        addressPolicyExemptHosts: Set<String> = []
+    ) throws -> (normalizedHost: String, isLocalTarget: Bool, exemptHosts: Set<String>) {
+        guard let scheme = url.scheme?.lowercased() else {
+            LogManager.logError("Missing URL scheme")
+            throw NetworkError.securityViolation
+        }
+
+        guard let host = url.host, !host.isEmpty else {
+            throw NetworkError.securityViolation
+        }
+        let normalizedHost = host.lowercased()
+        let isLocalTarget = normalizedHost == "localhost" || normalizedHost == "127.0.0.1" || normalizedHost == "::1"
+
+        // Remote traffic requires HTTPS or WSS. HTTP and WS are only permitted for verified loopback targets.
+        if scheme == "http" || scheme == "ws" {
+            guard isLocalTarget else {
+                LogManager.logError("Rejected cleartext scheme (\(scheme)) for remote host: \(host)")
+                throw NetworkError.securityViolation
+            }
+        } else if scheme != "https" && scheme != "wss" {
+            LogManager.logError("Invalid URL scheme: \(scheme)")
+            throw NetworkError.securityViolation
+        }
+
+        if isIPLiteral(normalizedHost) {
+            let normalizedIP = IPAddress.normalizeIPv4MappedIPv6(normalizedHost)
+            if isLocalTarget {
+                guard normalizedIP == "127.0.0.1" || normalizedIP == "::1" else {
+                    throw NetworkError.securityViolation
+                }
+            } else if IPAddress.isPrivateOrReservedAddress(normalizedIP) {
+                throw NetworkError.securityViolation
+            }
+        }
+
+        let exemptHosts = AddressPolicyExemption.covers(url, hosts: addressPolicyExemptHosts) ? addressPolicyExemptHosts : []
+        return (normalizedHost, isLocalTarget, exemptHosts)
+    }
+
+    /// Validates the URL scheme and host and returns the approved normalized IP addresses.
+    /// Throws `NetworkError.securityViolation` when the scheme, host, or resolved addresses violate policy.
+    package static func validateAndResolveURL(
+        _ url: URL,
+        addressPolicyExemptHosts: Set<String> = []
+    ) async throws -> Set<String> {
+        let (normalizedHost, isLocalTarget, exemptHosts) = try validateURLSchemeHostAndLiteralIP(
+            url,
+            addressPolicyExemptHosts: addressPolicyExemptHosts
+        )
+        return try await Self.resolveApprovedAddresses(
+            host: normalizedHost,
+            isLocal: isLocalTarget,
+            exemptHosts: exemptHosts
+        )
     }
 
     /// Validates the URL for security against scheme policy and DNS rebinding / private ranges.
@@ -3202,31 +3571,36 @@ public actor NetworkService: NetworkServiceProtocol {
     /// Resolves and validates host IP addresses against private and reserved ranges.
     /// Returns the set of approved normalized IP addresses, or throws `NetworkError.securityViolation`.
     ///
-    /// A host in `exemptHosts` must still resolve, but its answers are approved whatever range
-    /// they fall in. Callers pass exempt hosts only for an `https` or `wss` request; see
-    /// ``AddressPolicyExemption``.
+    /// A host in `exemptHosts` bypasses blocking `getaddrinfo()` because `HardenedURLSessionDelegate`
+    /// already exempts it from peer-IP checks and relies on TLS hostname authentication.
+    /// Callers pass exempt hosts only for an `https` or `wss` request; see ``AddressPolicyExemption``.
     package static func resolveApprovedAddresses(
         host: String,
         isLocal: Bool,
         exemptHosts: Set<String> = []
     ) async throws -> Set<String> {
         let normalizedHost = host.lowercased()
+        if !isLocal, AddressPolicyExemption.covers(host: normalizedHost, hosts: exemptHosts) {
+            return []
+        }
         let rawAddresses: [String]
-        #if canImport(Network)
-            if IPv4Address(normalizedHost) != nil || IPv6Address(normalizedHost) != nil {
-                rawAddresses = [normalizedHost]
-            } else {
-                rawAddresses = try await resolveHostIPsOffActor(host: normalizedHost)
-            }
-        #else
-            let isIPv4 = normalizedHost.split(separator: ".").count == 4 && normalizedHost.allSatisfy { $0.isNumber || $0 == "." }
-            let isIPv6 = normalizedHost.contains(":")
-            if isIPv4 || isIPv6 {
-                rawAddresses = [normalizedHost]
-            } else {
-                rawAddresses = try await resolveHostIPsOffActor(host: normalizedHost)
-            }
-        #endif
+        if isIPLiteral(normalizedHost) {
+            rawAddresses = [normalizedHost]
+        } else {
+            #if DEBUG
+                if dnsResolverOverride != nil {
+                    rawAddresses = try await resolveHostIPsOffActor(host: normalizedHost)
+                } else {
+                    rawAddresses = try await dnsResolutionCache.resolve(normalizedHost) { targetHost in
+                        try await Self.resolveHostIPsOffActor(host: targetHost)
+                    }
+                }
+            #else
+                rawAddresses = try await dnsResolutionCache.resolve(normalizedHost) { targetHost in
+                    try await Self.resolveHostIPsOffActor(host: targetHost)
+                }
+            #endif
+        }
         let addresses = Set(rawAddresses.map { IPAddress.normalizeIPv4MappedIPv6($0) })
         guard !addresses.isEmpty else {
             throw NetworkError.requestFailed
@@ -3235,8 +3609,6 @@ public actor NetworkService: NetworkServiceProtocol {
             guard addresses.allSatisfy({ $0 == "127.0.0.1" || $0 == "::1" }) else {
                 throw NetworkError.securityViolation
             }
-        } else if AddressPolicyExemption.covers(host: normalizedHost, hosts: exemptHosts) {
-            return addresses
         } else {
             guard !addresses.contains(where: IPAddress.isPrivateOrReservedAddress) else {
                 throw NetworkError.securityViolation
@@ -3393,6 +3765,9 @@ public actor NetworkService: NetworkServiceProtocol {
     private static func resolveHostIPs(host: String) -> [String] {
         #if DEBUG
             if let override = dnsResolverOverride, let ips = override(host) {
+                return ips
+            }
+            if let override = dnsCachedResolverOverride, let ips = override(host) {
                 return ips
             }
         #endif

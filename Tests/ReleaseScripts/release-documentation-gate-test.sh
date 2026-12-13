@@ -39,15 +39,15 @@ abort "DocC workflow must run the strict validator" unless
     docc_source.include?(forbidden)
 end
 
-macos_runs = release.fetch("jobs").fetch("macos").fetch("steps").map do |step|
+release_checks_runs = release.fetch("jobs").fetch("release-checks").fetch("steps").map do |step|
   step["run"]
 end.compact.join("\n")
 abort "macOS tag-capable release gate must run the strict DocC validator" unless
-  macos_runs.include?("Scripts/validate-documentation.sh")
+  release_checks_runs.include?("Scripts/validate-documentation.sh")
 abort "release topology step must run the documentation validator contract" unless
-  macos_runs.include?("Scripts/tests/validate-documentation-contract.sh")
+  release_checks_runs.include?("Scripts/tests/validate-documentation-contract.sh")
 abort "release topology step must run the read-only documentation gate contract" unless
-  macos_runs.include?("Tests/ReleaseScripts/release-documentation-gate-test.sh")
+  release_checks_runs.include?("Tests/ReleaseScripts/release-documentation-gate-test.sh")
 RUBY
 
 echo "release documentation gate contracts: PASS"

@@ -1,0 +1,186 @@
+name: Reusable Swift gate
+
+'on':
+  workflow_call:
+    inputs:
+      dependency-gate-mode:
+        description: 'When to run the bounded dependency gate: pull_request or tag'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: macOS (${{ matrix.lane }})
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lane: minimum
+            runner: xcode-27
+            selection: pinned-minimum
+            evidence-class: stable-release
+            developer-dir: /Applications/Xcode_27.0.app/Contents/Developer
+            xcode-version: '27.0'
+            xcode-build: '27A266a'
+            deployment-target: '18.0'
+            ios-runtime: '27.0'
+            watchos-runtime: '27.0'
+            tvos-runtime: '27.0'
+            visionos-runtime: '27.0'
+          - lane: newest-stable
+            runner: xcode-27
+            selection: official-runner-inventory
+            evidence-class: stable-release
+            developer-dir: /Applications/Xcode_27.2.app/Contents/Developer
+            xcode-version: '27.2'
+            xcode-build: '27B52'
+            deployment-target: '18.0'
+            ios-runtime: '27.2'
+            watchos-runtime: '27.2'
+            tvos-runtime: '27.2'
+            visionos-runtime: '27.2'
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Cache SwiftPM checkouts
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            .build/checkouts
+            ~/Library/Caches/org.swift.swiftpm
+          key: ${{ runner.os }}-swiftpm-${{ matrix.xcode-build }}-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          restore-keys: |
+            ${{ runner.os }}-swiftpm-${{ matrix.xcode-build }}-
+      - name: Select and verify stable Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          export RELEASE_TOOLCHAIN_LANE='${{ matrix.lane }}'
+          export RELEASE_TOOLCHAIN_SELECTION='${{ matrix.selection }}'
+          export RELEASE_EVIDENCE_CLASS='${{ matrix.evidence-class }}'
+          export RELEASE_DEVELOPER_DIR='${{ matrix.developer-dir }}'
+          export RELEASE_XCODE_VERSION='${{ matrix.xcode-version }}'
+          export RELEASE_XCODE_BUILD='${{ matrix.xcode-build }}'
+          export RELEASE_IOS_RUNTIME='${{ matrix.ios-runtime }}'
+          export RELEASE_WATCHOS_RUNTIME='${{ matrix.watchos-runtime }}'
+          export RELEASE_TVOS_RUNTIME='${{ matrix.tvos-runtime }}'
+          export RELEASE_VISIONOS_RUNTIME='${{ matrix.visionos-runtime }}'
+          source Scripts/activate-release-toolchain.sh
+          test "$("$RELEASE_XCRUN" --sdk iphonesimulator --show-sdk-version)" = "$RELEASE_IOS_RUNTIME"
+          for name in RELEASE_TOOLCHAIN_LANE RELEASE_TOOLCHAIN_SELECTION RELEASE_EVIDENCE_CLASS \
+            RELEASE_DEVELOPER_DIR RELEASE_XCODE_VERSION RELEASE_XCODE_BUILD RELEASE_IOS_RUNTIME \
+            RELEASE_WATCHOS_RUNTIME RELEASE_TVOS_RUNTIME RELEASE_VISIONOS_RUNTIME DEVELOPER_DIR \
+            RELEASE_SWIFT RELEASE_XCODEBUILD RELEASE_XCRUN; do
+            printf '%s=%s\n' "$name" "${!name}" >> "$GITHUB_ENV"
+          done
+          printf '%s\n' "$RELEASE_DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain/usr/bin" >> "$GITHUB_PATH"
+      - name: Validate bounded dependency requirements
+        if: "${{ (inputs.dependency-gate-mode == 'tag' && startsWith(github.ref, 'refs/tags/')) || (inputs.dependency-gate-mode == 'pull_request' && github.event_name == 'pull_request') }}"
+        shell: bash
+        run: |
+          set -euo pipefail
+          /bin/test -x /usr/bin/python3
+          Scripts/tests/validate-dependency-requirements-gate-test.sh
+          Scripts/tests/validate-dependency-requirements-contract.sh
+      - name: Build, test, and reject package-owned warnings
+        shell: bash
+        run: |
+          set -euo pipefail
+          Scripts/verify-owned-warnings.sh debug-build -- "$RELEASE_SWIFT" build
+          if [[ $RELEASE_TOOLCHAIN_LANE == minimum ]]; then
+            Scripts/verify-owned-warnings.sh xctest -- \
+              "$RELEASE_SWIFT" test --no-parallel --enable-xctest --disable-swift-testing
+            Scripts/verify-owned-warnings.sh swift-testing -- \
+              "$RELEASE_SWIFT" test --no-parallel --disable-xctest --enable-swift-testing
+            Scripts/verify-owned-warnings.sh dag-cbor-bridge -- \
+              "$RELEASE_SWIFT" test --no-parallel --disable-xctest --enable-swift-testing \
+                --filter DAGCBORJSONBridgeTests
+          else
+            Scripts/verify-owned-warnings.sh tests -- "$RELEASE_SWIFT" test
+            Scripts/verify-owned-warnings.sh dag-cbor-bridge -- \
+              "$RELEASE_SWIFT" test --filter DAGCBORJSONBridgeTests
+          fi
+          Scripts/verify-owned-warnings.sh release-build -- "$RELEASE_SWIFT" build -c release
+          if [[ $RELEASE_TOOLCHAIN_LANE == minimum ]]; then
+            SDK_PATH=$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-path)
+            test -d "$SDK_PATH"
+            test "$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-version)" = '27.0'
+            "$RELEASE_SWIFT" build \
+              --scratch-path .build/xcode270-iphoneos-cross \
+              --triple arm64-apple-ios18.0 \
+              --sdk "$SDK_PATH"
+          else
+            Scripts/verify-owned-warnings.sh ios-simulator -- "$RELEASE_XCODEBUILD" \
+              -scheme Petrel \
+              -destination 'generic/platform=iOS Simulator' \
+              -skipMacroValidation \
+              build
+          fi
+
+  linux:
+    name: Linux (Swift 6.4.2)
+    timeout-minutes: 120
+    runs-on: ubuntu-24.04
+    container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Cache SwiftPM checkouts
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            .build/checkouts
+            ~/.cache/org.swift.swiftpm
+          key: linux-swiftpm-6.4.2-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          restore-keys: |
+            linux-swiftpm-6.4.2-
+      - name: Install system dependencies
+        # The container's resolver is sometimes not ready when the job starts, and
+        # `apt-get update` exits 0 even when every index fetch failed, so the
+        # failure only shows up in `install`. Retry the pair with a growing pause, and
+        # after the second failure point the container at public resolvers (the
+        # runner resolver has failed for archive.ubuntu.com for hours at a time).
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            if apt-get update && apt-get install -y libsecret-1-dev libglib2.0-dev pkg-config; then
+              exit 0
+            fi
+            echo "apt attempt ${attempt} failed; retrying in $((attempt * 15))s"
+            if [ "${attempt}" -eq 2 ]; then
+              echo "switching the container resolver to public DNS"
+              printf "nameserver 1.1.1.1\nnameserver 8.8.8.8\n" > /etc/resolv.conf
+            fi
+            sleep $((attempt * 15))
+          done
+          echo "apt-get could not install system dependencies after 6 attempts" >&2
+          exit 1
+      - name: Verify pinned Swift
+        shell: bash
+        run: |
+          set -euo pipefail
+          RELEASE_SWIFT=$(command -v swift)
+          [[ $RELEASE_SWIFT == /* ]]
+          test "$("$RELEASE_SWIFT" --version | head -n 1)" = 'Swift version 6.4.2 (swift-6.4.2-RELEASE)'
+          printf 'RELEASE_SWIFT=%s\n' "$RELEASE_SWIFT" >> "$GITHUB_ENV"
+      - name: Build, test, and reject package-owned warnings
+        shell: bash
+        run: |
+          set -euo pipefail
+          Scripts/verify-owned-warnings.sh debug-build -- "$RELEASE_SWIFT" build
+          Scripts/verify-owned-warnings.sh xctest -- \
+            "$RELEASE_SWIFT" test --no-parallel --enable-xctest --disable-swift-testing
+          Scripts/verify-owned-warnings.sh swift-testing -- \
+            "$RELEASE_SWIFT" test --no-parallel --disable-xctest --enable-swift-testing
+          Scripts/verify-owned-warnings.sh dag-cbor-bridge -- \
+            "$RELEASE_SWIFT" test --no-parallel --disable-xctest --enable-swift-testing \
+              --filter DAGCBORJSONBridgeTests
+          Scripts/verify-owned-warnings.sh release-build -- "$RELEASE_SWIFT" build -c release
