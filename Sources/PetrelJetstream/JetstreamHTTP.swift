@@ -106,14 +106,11 @@ public struct URLSessionJetstreamHTTPTransport: JetstreamHTTPTransport {
         self.session = session
     }
 
-    private func validateTarget(_ request: URLRequest) async throws -> URL {
+    private func validateTarget(_ request: URLRequest) async throws -> Set<String> {
         guard let url = request.url else {
             throw URLError(.badURL)
         }
-        guard try await NetworkService.validateURL(url) else {
-            throw NetworkError.securityViolation
-        }
-        return url
+        return try await NetworkService.validateAndResolveURL(url)
     }
 
     public func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
@@ -121,7 +118,7 @@ public struct URLSessionJetstreamHTTPTransport: JetstreamHTTPTransport {
     }
 
     public func data(for request: URLRequest, maxBytes: Int) async throws -> (Data, HTTPURLResponse) {
-        _ = try await validateTarget(request)
+        let approvedAddresses = try await validateTarget(request)
         var hardenedRequest = request
         hardenedRequest.httpShouldHandleCookies = false
         hardenedRequest.cachePolicy = .reloadIgnoringLocalCacheData
@@ -137,7 +134,8 @@ public struct URLSessionJetstreamHTTPTransport: JetstreamHTTPTransport {
                 using: managed.session,
                 delegate: managed.delegate,
                 limits: limits,
-                unsuccessfulBodyIsBestEffort: true
+                unsuccessfulBodyIsBestEffort: true,
+                approvedAddresses: approvedAddresses
             )
             guard let httpResponse = response as? HTTPURLResponse else {
                 throw URLError(.badServerResponse)
@@ -168,7 +166,7 @@ public struct URLSessionJetstreamHTTPTransport: JetstreamHTTPTransport {
     }
 
     public func download(for request: URLRequest, maxBytes: Int) async throws -> (URL, HTTPURLResponse) {
-        _ = try await validateTarget(request)
+        let approvedAddresses = try await validateTarget(request)
         var hardenedRequest = request
         hardenedRequest.httpShouldHandleCookies = false
         hardenedRequest.cachePolicy = .reloadIgnoringLocalCacheData
@@ -189,7 +187,8 @@ public struct URLSessionJetstreamHTTPTransport: JetstreamHTTPTransport {
                     maxErrorBytes: JetstreamHTTPLimits.maxErrorDiagnosticBytes,
                     using: managed.session,
                     delegate: managed.delegate,
-                    limits: limits
+                    limits: limits,
+                    approvedAddresses: approvedAddresses
                 )
                 guard let httpResponse = response as? HTTPURLResponse else {
                     try? FileManager.default.removeItem(at: tempURL)

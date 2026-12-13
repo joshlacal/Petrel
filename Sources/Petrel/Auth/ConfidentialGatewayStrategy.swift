@@ -676,21 +676,23 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         guard let url = request.url else {
             throw GatewayError.invalidGatewayURL
         }
-        let approved: Bool
+        let approvedAddresses: Set<String>?
         #if DEBUG && canImport(Network) && canImport(Security)
             if let fixture = sessionDelegate?.fixtureTransport {
-                approved = fixture.permits(url)
+                guard fixture.permits(url) else {
+                    throw GatewayError.networkError(NetworkError.securityViolation)
+                }
+                approvedAddresses = try fixture.approvedAddresses(for: url)
             } else {
-                approved = try await NetworkService.validateURL(
+                approvedAddresses = try await NetworkService.validateAndResolveURL(
                     url, addressPolicyExemptHosts: configuration.addressPolicyExemptHosts
                 )
             }
         #else
-            approved = try await NetworkService.validateURL(
+            approvedAddresses = try await NetworkService.validateAndResolveURL(
                 url, addressPolicyExemptHosts: configuration.addressPolicyExemptHosts
             )
         #endif
-        guard approved else { throw GatewayError.networkError(NetworkError.securityViolation) }
         guard let delegate = sessionDelegate else {
             do {
                 let (data, response) = try await urlSession.data(for: request)
@@ -700,7 +702,9 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             }
         }
         do {
-            let (data, response) = try await NetworkService.executeDataTask(request, using: urlSession, delegate: delegate)
+            let (data, response) = try await NetworkService.executeDataTask(
+                request, using: urlSession, delegate: delegate, approvedAddresses: approvedAddresses
+            )
             return (data, response)
         } catch let error as NetworkError {
             throw GatewayError.networkError(error)

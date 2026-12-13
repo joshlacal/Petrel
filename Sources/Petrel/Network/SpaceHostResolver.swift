@@ -199,10 +199,11 @@ public actor SpaceHostResolver {
         ) else {
             throw SpaceHostResolutionError.networkError("Public service endpoint is not allowed")
         }
+        let approvedAddresses: Set<String>?
         if !fixtureAllowed {
-            guard try await NetworkService.validateURL(url) else {
-                throw SpaceHostResolutionError.networkError("Public service endpoint failed validation")
-            }
+            approvedAddresses = try await NetworkService.validateAndResolveURL(url)
+        } else {
+            approvedAddresses = nil
         }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -215,10 +216,14 @@ public actor SpaceHostResolver {
             if fixtureAllowed, let fixtureSession {
                 (data, response) = try await fixtureSession.data(for: request)
             } else {
-                (data, response) = try await fetchThroughHardenedSession(request, limits: limits)
+                (data, response) = try await fetchThroughHardenedSession(
+                    request, limits: limits, approvedAddresses: approvedAddresses
+                )
             }
         #else
-            (data, response) = try await fetchThroughHardenedSession(request, limits: limits)
+            (data, response) = try await fetchThroughHardenedSession(
+                request, limits: limits, approvedAddresses: approvedAddresses
+            )
         #endif
         guard let http = response as? HTTPURLResponse,
               data.count <= limits.maximumDecodedBytes,
@@ -231,10 +236,13 @@ public actor SpaceHostResolver {
 
     private static func fetchThroughHardenedSession(
         _ request: URLRequest,
-        limits: NetworkResponseLimits
+        limits: NetworkResponseLimits,
+        approvedAddresses: Set<String>? = nil
     ) async throws -> (Data, URLResponse) {
         try await withPerCallHardenedSession(configuration: .ephemeral, limits: limits) { session, delegate in
-            try await NetworkService.executeDataTask(request, using: session, delegate: delegate)
+            try await NetworkService.executeDataTask(
+                request, using: session, delegate: delegate, approvedAddresses: approvedAddresses
+            )
         }
     }
 
@@ -277,10 +285,11 @@ public actor SpaceHostResolver {
         #else
             let fixtureAllowed = false
         #endif
+        let approvedAddresses: Set<String>?
         if !fixtureAllowed {
-            guard try await NetworkService.validateURL(url) else {
-                throw SpaceHostResolutionError.networkError("Security validation failed for DID document URL")
-            }
+            approvedAddresses = try await NetworkService.validateAndResolveURL(url)
+        } else {
+            approvedAddresses = nil
         }
 
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
@@ -292,10 +301,14 @@ public actor SpaceHostResolver {
         do {
             if let sessionDelegate {
                 let session = urlSession ?? URLSession.shared
-                (data, response) = try await NetworkService.executeDataTask(request, using: session, delegate: sessionDelegate)
+                (data, response) = try await NetworkService.executeDataTask(
+                    request, using: session, delegate: sessionDelegate, approvedAddresses: approvedAddresses
+                )
             } else if let urlSession {
                 if let delegate = urlSession.delegate as? HardenedURLSessionDelegate {
-                    (data, response) = try await NetworkService.executeDataTask(request, using: urlSession, delegate: delegate)
+                    (data, response) = try await NetworkService.executeDataTask(
+                        request, using: urlSession, delegate: delegate, approvedAddresses: approvedAddresses
+                    )
                 } else {
                     (data, response) = try await urlSession.data(for: request)
                 }
@@ -306,8 +319,10 @@ public actor SpaceHostResolver {
                         config.protocolClasses = testClasses
                     }
                 #endif
-                (data, response) = try await withPerCallHardenedSession(configuration: config, limits: limits) { [request] session, delegate in
-                    try await NetworkService.executeDataTask(request, using: session, delegate: delegate)
+                (data, response) = try await withPerCallHardenedSession(configuration: config, limits: limits) { [request, approvedAddresses] session, delegate in
+                    try await NetworkService.executeDataTask(
+                        request, using: session, delegate: delegate, approvedAddresses: approvedAddresses
+                    )
                 }
             }
         } catch {
