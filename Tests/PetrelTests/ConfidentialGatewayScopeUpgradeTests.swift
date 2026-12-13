@@ -5592,48 +5592,71 @@ final class ConfidentialGatewayScopeUpgradeTests: XCTestCase {
     func testCoordinatorCancellationInRegistrationWindowViaHookAndLaterOperationProceeds() async throws {
         let coordinator = ConfidentialGatewayStrategy.SerialOperationCoordinator()
 
-        // 1. Acquire initial lease so coordinator is held
-        let lease1 = try await coordinator.acquireLease()
+        // Part A: Exclusive waiter canceled in registration window while exclusive lease is held
+        let exclusiveLease1 = try await coordinator.acquireExclusiveLease()
 
-        let registrationHookEntered = TestAsyncGate()
-        let cancelSignal = TestAsyncGate()
+        let exclusiveHookEntered = TestAsyncGate()
+        let exclusiveCancelSignal = TestAsyncGate()
 
         coordinator._onBeforeRegistration = { _ in
-            registrationHookEntered.open()
-            cancelSignal.waitBlocking()
+            exclusiveHookEntered.open()
+            exclusiveCancelSignal.waitBlocking()
         }
 
-        // 2. Launch task 2 that attempts to acquire lease
-        let task2 = Task {
-            try await coordinator.acquireLease()
+        let exclusiveTask = Task {
+            try await coordinator.acquireExclusiveLease()
         }
 
-        // Wait until task 2 reaches the registration window before lock acquisition
-        await registrationHookEntered.wait()
+        await exclusiveHookEntered.wait()
+        exclusiveTask.cancel()
+        exclusiveCancelSignal.open()
 
-        // Cancel task 2 in the exact registration window
-        task2.cancel()
-        cancelSignal.open()
-
-        // Task 2 must throw CancellationError and not be queued
         do {
-            _ = try await task2.value
-            XCTFail("Task 2 should have thrown CancellationError")
+            _ = try await exclusiveTask.value
+            XCTFail("Exclusive waiter should have thrown CancellationError")
         } catch is CancellationError {
             // Expected
         } catch {
-            XCTFail("Task 2 threw unexpected error: \(error)")
+            XCTFail("Exclusive waiter threw unexpected error: \(error)")
         }
 
-        // Reset hook
         coordinator._onBeforeRegistration = nil
 
-        // 3. Release lease 1
-        lease1.release()
+        // Part B: Shared waiter canceled in registration window while exclusive lease is held
+        let sharedHookEntered = TestAsyncGate()
+        let sharedCancelSignal = TestAsyncGate()
 
-        // 4. Task 3 must acquire lease immediately without being blocked or wedged
-        let lease3 = try await coordinator.acquireLease()
-        lease3.release()
+        coordinator._onBeforeRegistration = { _ in
+            sharedHookEntered.open()
+            sharedCancelSignal.waitBlocking()
+        }
+
+        let sharedTask = Task {
+            try await coordinator.acquireSharedLease()
+        }
+
+        await sharedHookEntered.wait()
+        sharedTask.cancel()
+        sharedCancelSignal.open()
+
+        do {
+            _ = try await sharedTask.value
+            XCTFail("Shared waiter should have thrown CancellationError")
+        } catch is CancellationError {
+            // Expected
+        } catch {
+            XCTFail("Shared waiter threw unexpected error: \(error)")
+        }
+
+        coordinator._onBeforeRegistration = nil
+        exclusiveLease1.release()
+
+        // Part C: Subsequent shared and exclusive leases acquire immediately without wedging
+        let sharedLeaseAfter = try await coordinator.acquireSharedLease()
+        sharedLeaseAfter.release()
+
+        let exclusiveLeaseAfter = try await coordinator.acquireExclusiveLease()
+        exclusiveLeaseAfter.release()
     }
 
     func testBlockedCandidateCompletionCannotPersistOrCommitBetweenSSEPrepareAndLaunchAndReleasesAfterHandshake() async throws {
@@ -6606,6 +6629,338 @@ final class ConfidentialGatewayScopeUpgradeTests: XCTestCase {
             XCTAssertEqual(promotedSession, candidateUUID, "Candidate session must be promoted once deletion error clears")
             let pendingAfterSuccess = try await storage.getPendingGatewayUpgradeData(for: alice)
             XCTAssertNil(pendingAfterSuccess, "Pending upgrade data must be cleaned up on promotion")
+        }
+    }
+
+    func testCoordinatorSharedLeasesRunConcurrentlyAndWriterFairnessBlocksNewSharedArrivals() async throws {
+        let coordinator = ConfidentialGatewayStrategy.SerialOperationCoordinator()
+
+        // 1. Multiple shared leases succeed concurrently
+        let shared1 = try await coordinator.acquireSharedLease()
+        let shared2 = try await coordinator.acquireSharedLease()
+
+        // 2. Exclusive writer waits for active shared leases
+        let events = TestThreadSafeArray<String>()
+        let writerRegistered = TestAsyncGate()
+        let writerAcquired = TestAsyncGate()
+        let writerMayRelease = TestAsyncGate()
+
+        coordinator._onBeforeRegistration = { _ in
+            writerRegistered.open()
+        }
+        let writerTask = Task {
+            try await coordinator.runExclusive {
+                events.append("writer-entered")
+                writerAcquired.open()
+                await writerMayRelease.wait()
+                events.append("writer-exiting")
+            }
+        }
+        await writerRegistered.wait()
+        // Give writer a turn to register in exclusiveWaiters
+        try await Task.sleep(nanoseconds: 20_000_000)
+        coordinator._onBeforeRegistration = nil
+
+        XCTAssertTrue(events.values.isEmpty, "Exclusive writer must wait while shared leases are active")
+
+        // 3. New shared leases arriving while writer is waiting must queue behind the writer
+        let reader3Acquired = TestAsyncGate()
+        let reader4Acquired = TestAsyncGate()
+        let reader3Task = Task {
+            let lease = try await coordinator.acquireSharedLease()
+            events.append("reader3-acquired")
+            reader3Acquired.open()
+            return lease
+        }
+        let reader4Task = Task {
+            let lease = try await coordinator.acquireSharedLease()
+            events.append("reader4-acquired")
+            reader4Acquired.open()
+            return lease
+        }
+        try await Task.sleep(nanoseconds: 20_000_000)
+        XCTAssertTrue(events.values.isEmpty, "New shared leases must queue behind a waiting writer")
+
+        // 4. Releasing first shared lease is not enough for writer
+        shared1.release()
+        try await Task.sleep(nanoseconds: 20_000_000)
+        XCTAssertTrue(events.values.isEmpty, "Writer must wait until all active shared leases release")
+
+        // 5. Releasing second shared lease unblocks the writer first
+        shared2.release()
+        await writerAcquired.wait()
+        XCTAssertEqual(events.values, ["writer-entered"])
+
+        // 6. Releasing writer wakes both queued shared readers concurrently
+        writerMayRelease.open()
+        try await writerTask.value
+        await reader3Acquired.wait()
+        await reader4Acquired.wait()
+
+        let lease3 = try await reader3Task.value
+        let lease4 = try await reader4Task.value
+        lease3.release()
+        lease4.release()
+
+        let recorded = events.values
+        XCTAssertEqual(recorded.count, 4)
+        XCTAssertEqual(recorded[0], "writer-entered")
+        XCTAssertEqual(recorded[1], "writer-exiting")
+        XCTAssertEqual(Set(recorded[2...3]), Set(["reader3-acquired", "reader4-acquired"]))
+    }
+
+    func testCoordinatorCancelingQueuedExclusiveAndSharedWaitersDoesNotWedgeGate() async throws {
+        let coordinator = ConfidentialGatewayStrategy.SerialOperationCoordinator()
+
+        // Hold an active shared lease
+        let activeShared = try await coordinator.acquireSharedLease()
+
+        // Queue an exclusive writer behind activeShared
+        let writerRegistered = TestAsyncGate()
+        coordinator._onBeforeRegistration = { _ in writerRegistered.open() }
+        let waitingWriter = Task {
+            try await coordinator.acquireExclusiveLease()
+        }
+        await writerRegistered.wait()
+        try await Task.sleep(nanoseconds: 20_000_000)
+        coordinator._onBeforeRegistration = nil
+
+        // Queue a shared reader behind the waiting writer
+        let waitingReaderRegistered = TestAsyncGate()
+        coordinator._onBeforeRegistration = { _ in waitingReaderRegistered.open() }
+        let waitingReader = Task {
+            try await coordinator.acquireSharedLease()
+        }
+        await waitingReaderRegistered.wait()
+        try await Task.sleep(nanoseconds: 20_000_000)
+        coordinator._onBeforeRegistration = nil
+
+        // Cancel the waiting writer -> waitingReader must unblock immediately even while activeShared is held
+        waitingWriter.cancel()
+        do {
+            _ = try await waitingWriter.value
+            XCTFail("Canceled waiting writer should throw CancellationError")
+        } catch is CancellationError {
+            // Expected
+        }
+
+        let unblockedReaderLease = try await waitingReader.value
+        unblockedReaderLease.release()
+        activeShared.release()
+
+        // Now hold an exclusive lease, queue a shared waiter, cancel it, and verify gate stays healthy
+        let activeExclusive = try await coordinator.acquireExclusiveLease()
+        let queuedSharedRegistered = TestAsyncGate()
+        coordinator._onBeforeRegistration = { _ in queuedSharedRegistered.open() }
+        let queuedShared = Task {
+            try await coordinator.acquireSharedLease()
+        }
+        await queuedSharedRegistered.wait()
+        try await Task.sleep(nanoseconds: 20_000_000)
+        coordinator._onBeforeRegistration = nil
+
+        queuedShared.cancel()
+        do {
+            _ = try await queuedShared.value
+            XCTFail("Canceled queued shared waiter should throw CancellationError")
+        } catch is CancellationError {
+            // Expected
+        }
+
+        activeExclusive.release()
+        let finalExclusive = try await coordinator.acquireExclusiveLease()
+        finalExclusive.release()
+    }
+
+    func testOverlappingGatewayNetworkRequestsRunPrepareAndDNSInParallelWithCachedPendingUpgrade() async throws {
+        try await withInMemoryBackend { backend in
+            let namespace = "test.gateway.parallel.dns.\(UUID().uuidString)"
+            let sessionUUID = UUID().uuidString.lowercased()
+            let alice = self.aliceDID
+            let storage = KeychainStorage(namespace: namespace)
+            let accountManager = await AccountManager(storage: storage)
+            let account = Account(did: alice, handle: "alice.test", pdsURL: self.gatewayURL)
+            try await storage.saveAccount(account, for: alice)
+            try await storage.saveGatewaySession(sessionUUID, for: alice)
+            try await storage.saveCurrentDID(alice)
+            try await accountManager.updateAccountFromStorage(did: alice)
+            try await accountManager.setCurrentAccount(did: alice)
+
+            let config = URLSessionConfiguration.ephemeral
+            config.protocolClasses = [GatewayUpgradeTestURLProtocol.self]
+            let customSession = URLSession(configuration: config)
+
+            let strategy = ConfidentialGatewayStrategy(
+                gatewayURL: self.gatewayURL,
+                storage: storage,
+                accountManager: accountManager,
+                urlSession: customSession
+            )
+            let networkService = NetworkService(
+                baseURL: self.gatewayURL,
+                authService: strategy
+            )
+
+            GatewayUpgradeTestURLProtocol.setAnswersOffLoaderThread(true)
+            defer { GatewayUpgradeTestURLProtocol.setAnswersOffLoaderThread(false) }
+
+            GatewayUpgradeTestURLProtocol.setHandler { request in
+                XCTAssertEqual(
+                    request.value(forHTTPHeaderField: "Authorization"),
+                    "Bearer \(sessionUUID)"
+                )
+                let response = HTTPURLResponse(
+                    url: request.url!,
+                    statusCode: 200,
+                    httpVersion: nil,
+                    headerFields: ["Content-Type": "application/json"]
+                )!
+                return (response, #"{"status":"ok"}"#.data(using: .utf8)!)
+            }
+
+            // Warm the initial steady-state read, then verify overlapping requests execute
+            // zero additional backend reads for pendingGatewayUpgrade.
+            _ = try await strategy.refreshTokenIfNeeded()
+            XCTAssertEqual(
+                backend.retrievals(key: "pendingGatewayUpgrade.\(alice)", namespace: namespace),
+                1,
+                "First steady-state read should hit the backend once"
+            )
+
+            // 2-party rendezvous barrier in DNS resolution: both requests must pass
+            // prepareAuthenticatedRequestWithContext and enter resolveApprovedAddresses
+            // concurrently while both still hold their shared leases.
+            let dnsArrivals = TestAtomicCounter()
+            let bothInDNS = DispatchSemaphore(value: 0)
+            let barrierSatisfied = Mutex(false)
+
+            NetworkService.dnsResolverOverride = { _ in
+                let count = dnsArrivals.increment()
+                if count == 2 {
+                    barrierSatisfied.withLock { $0 = true }
+                    bothInDNS.signal()
+                    bothInDNS.signal()
+                }
+                if count <= 2 {
+                    _ = bothInDNS.wait(timeout: .now() + .seconds(5))
+                }
+                return ["93.184.216.34"]
+            }
+
+            let req1 = URLRequest(url: self.gatewayURL.appendingPathComponent("xrpc/app.bsky.actor.getProfile"))
+            let req2 = URLRequest(url: self.gatewayURL.appendingPathComponent("xrpc/app.bsky.feed.getTimeline"))
+
+            async let resp1 = networkService.request(req1, skipTokenRefresh: false)
+            async let resp2 = networkService.request(req2, skipTokenRefresh: false)
+
+            let ((data1, http1), (data2, http2)) = try await (resp1, resp2)
+            XCTAssertEqual((http1 as? HTTPURLResponse)?.statusCode, 200)
+            XCTAssertEqual((http2 as? HTTPURLResponse)?.statusCode, 200)
+            XCTAssertFalse(data1.isEmpty)
+            XCTAssertFalse(data2.isEmpty)
+            XCTAssertTrue(
+                barrierSatisfied.withLock { $0 },
+                "Overlapping gateway requests must enter DNS resolution concurrently without serializing behind sibling leases"
+            )
+
+            // Steady-state pendingGatewayUpgrade misses must execute zero additional backend reads
+            // across all refreshTokenIfNeeded + prepareAuthenticatedRequestWithContext calls.
+            let pendingReads = backend.retrievals(
+                key: "pendingGatewayUpgrade.\(alice)",
+                namespace: namespace
+            )
+            XCTAssertEqual(
+                pendingReads,
+                1,
+                "Steady-state overlapping gateway requests should execute zero additional backend reads after the first read"
+            )
+        }
+    }
+
+    func testSharedToExclusiveEscalationRecoversPendingCandidateSafely() async throws {
+        try await withInMemoryBackend { _ in
+            let namespace = "test.gateway.escalation.\(UUID().uuidString)"
+            let oldSessionUUID = UUID().uuidString.lowercased()
+            let candidateUUID = UUID().uuidString.lowercased()
+            let alice = self.aliceDID
+            let storage = KeychainStorage(namespace: namespace)
+            let accountManager = await AccountManager(storage: storage)
+            let account = Account(did: alice, handle: "alice.test", pdsURL: self.gatewayURL)
+            try await storage.saveAccount(account, for: alice)
+            try await storage.saveGatewaySession(oldSessionUUID, for: alice)
+            try await storage.saveCurrentDID(alice)
+            try await accountManager.updateAccountFromStorage(did: alice)
+            try await accountManager.setCurrentAccount(did: alice)
+
+            let pendingState = """
+            {
+                "oldSession": "\(oldSessionUUID)",
+                "expectedDID": "\(alice)",
+                "requestedScopes": ["identity:handle"],
+                "priorScopes": ["atproto", "transition:generic"],
+                "browserNonce": "browser-nonce-escalate",
+                "callbackURL": "https://catbird.blue/oauth/permission-callback",
+                "candidateSession": "\(candidateUUID)",
+                "candidateGrantedScopes": ["atproto", "transition:generic", "identity:handle"]
+            }
+            """.data(using: .utf8)!
+            try await storage.savePendingGatewayUpgradeData(pendingState, for: alice)
+
+            let config = URLSessionConfiguration.ephemeral
+            config.protocolClasses = [GatewayUpgradeTestURLProtocol.self]
+            let customSession = URLSession(configuration: config)
+
+            let strategy = ConfidentialGatewayStrategy(
+                gatewayURL: self.gatewayURL,
+                storage: storage,
+                accountManager: accountManager,
+                urlSession: customSession
+            )
+
+            let commitCount = TestAtomicCounter()
+            GatewayUpgradeTestURLProtocol.setHandler { request in
+                if request.url?.path == "/auth/upgrade/commit" {
+                    _ = commitCount.increment()
+                    XCTAssertEqual(
+                        request.value(forHTTPHeaderField: "Authorization"),
+                        "Bearer \(candidateUUID)"
+                    )
+                    let resp = HTTPURLResponse(
+                        url: request.url!,
+                        statusCode: 200,
+                        httpVersion: nil,
+                        headerFields: ["Content-Type": "application/json"]
+                    )!
+                    let body = """
+                    {
+                        "status": "committed",
+                        "session_id": "\(candidateUUID)",
+                        "did": "\(alice)",
+                        "granted_scopes": ["atproto", "transition:generic", "identity:handle"]
+                    }
+                    """.data(using: .utf8)!
+                    return (resp, body)
+                }
+                return (HTTPURLResponse(url: request.url!, statusCode: 404, httpVersion: nil, headerFields: nil)!, Data())
+            }
+
+            let req = URLRequest(url: self.gatewayURL.appendingPathComponent("xrpc/app.bsky.actor.getProfile"))
+            let (authed1, ctx1) = try await strategy.prepareAuthenticatedRequestWithContext(req)
+            XCTAssertEqual(
+                authed1.value(forHTTPHeaderField: "Authorization"),
+                "Bearer \(candidateUUID)",
+                "Shared-to-exclusive escalation must recover and authorize with promoted candidate session"
+            )
+            ctx1.releaseAuthenticationLease()
+
+            // Verify recovery ran once and subsequent steady-state requests succeed concurrently
+            let (authed2, ctx2) = try await strategy.prepareAuthenticatedRequestWithContext(req)
+            let (authed3, ctx3) = try await strategy.prepareAuthenticatedRequestWithContext(req)
+            XCTAssertEqual(authed2.value(forHTTPHeaderField: "Authorization"), "Bearer \(candidateUUID)")
+            XCTAssertEqual(authed3.value(forHTTPHeaderField: "Authorization"), "Bearer \(candidateUUID)")
+            ctx2.releaseAuthenticationLease()
+            ctx3.releaseAuthenticationLease()
+            XCTAssertEqual(commitCount.increment() - 1, 1, "Candidate recovery should commit exactly once")
         }
     }
 }
