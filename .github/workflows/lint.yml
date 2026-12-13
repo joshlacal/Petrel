@@ -14,8 +14,9 @@ concurrency:
 
 jobs:
   swiftformat:
-    name: SwiftFormat (generated tree)
+    name: SwiftFormat & SwiftLint
     runs-on: xcode-27
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -64,24 +65,34 @@ jobs:
           test -x "$PETREL_PYTHON"
           printf 'PETREL_PYTHON=%s\n' "$PETREL_PYTHON" >> "$GITHUB_ENV"
           Scripts/bootstrap-release-tools.sh
-      - name: Lint generated sources
+      - name: Install SwiftLint if missing
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v swiftlint >/dev/null 2>&1 || brew install swiftlint
+          swiftlint version
+      - name: SwiftLint (new violations fail; existing ones are in the baseline)
+        shell: bash
+        run: swiftlint lint --quiet --strict --baseline .swiftlint-baseline.json
+      - name: SwiftFormat (files listed in .swiftformat --exclude are grandfathered)
         shell: bash
         run: |
           set -euo pipefail
           "$RELEASE_MINT" run --executable swiftformat nicklockwood/SwiftFormat@0.61.1 \
-            --lint Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Tests/LexiconFixture/Generated
+            --lint Sources Tests
 
   hygiene:
     name: No print() in library code
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Forbid print()/fputs() in Sources/Petrel
+      - name: Forbid print()/fputs() in library sources
         run: |
-          matches=$(grep -rnE '^[^/]*\bprint\(|fputs\(' Sources/Petrel --include='*.swift' || true)
+          matches=$(grep -rnE '^[^/]*\bprint\(|fputs\(' Sources --include='*.swift' --exclude-dir=PetrelLoad || true)
           if [ -n "$matches" ]; then
             echo "print()/fputs() found in library sources — use LogManager:"
             echo "$matches"

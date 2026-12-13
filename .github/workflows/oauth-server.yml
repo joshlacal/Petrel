@@ -255,14 +255,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p /tmp/repo-ts-interop
-          cp Tests/PetrelRepoTests/Vectors/repo-ts-interop/package.json /tmp/repo-ts-interop/
-          npm install --prefix /tmp/repo-ts-interop --no-audit --no-fund
+          mkdir -p "$RUNNER_TEMP/repo-ts-interop"
+          cp Tests/PetrelRepoTests/Vectors/repo-ts-interop/package.json \
+            Tests/PetrelRepoTests/Vectors/repo-ts-interop/package-lock.json \
+            "$RUNNER_TEMP/repo-ts-interop/"
+          npm ci --prefix "$RUNNER_TEMP/repo-ts-interop" --ignore-scripts --no-audit --no-fund
       - name: Run the interop test
         shell: bash
         run: |
           set -euo pipefail
           echo "commit under test: ${GITHUB_SHA}"
           node --version
-          export PETREL_TS_INTEROP_DIR=/tmp/repo-ts-interop
+          export PETREL_TS_INTEROP_DIR="$RUNNER_TEMP/repo-ts-interop"
           swift test --filter RepositoryTypeScriptInteropTests

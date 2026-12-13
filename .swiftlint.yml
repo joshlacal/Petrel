@@ -1,0 +1,26 @@
+included:
+  - Sources
+  - Tests
+
+excluded:
+  # Lexicon-generated bindings are checked by generator round-trip CI and must
+  # not be linted as hand-written Swift.
+  - Sources/Petrel/Generated
+  - Sources/PetrelLexicon/Generated
+  - Sources/PetrelOzone/Generated
+  - Tests/LexiconFixture/Generated
+  - .build
+  - Server/.build
+
+disabled_rules:
+  - trailing_whitespace
+  - line_length
+  - statement_position
+
+reporter: "xcode"
+
+# Existing violations are grandfathered in .swiftlint-baseline.json; CI runs
+#   swiftlint lint --quiet --strict --baseline .swiftlint-baseline.json
+# so any new violation fails. Regenerate the baseline only to deliberately
+# accept debt (and say so in the pull request):
+#   swiftlint lint --write-baseline .swiftlint-baseline.json
