@@ -207,11 +207,19 @@ enum KeychainManager {
         return cache
     }()
     private static let cachedKeysState = Mutex<Set<String>>([])
-    private static let nonceNegativeCacheState = Mutex<Set<String>>([])
+    private static let negativeCacheState = Mutex<Set<String>>([])
     private static let maxNegativeCacheSize = 200
 
     private static func isHotNonceKey(_ key: String) -> Bool {
         key.hasPrefix("dpopNonces.") || key.hasPrefix("dpopNoncesByJKT.")
+    }
+
+    private static func isPendingGatewayUpgradeKey(_ key: String) -> Bool {
+        key.hasPrefix("pendingGatewayUpgrade.")
+    }
+
+    private static func isNegativeCacheableKey(_ key: String) -> Bool {
+        isHotNonceKey(key) || isPendingGatewayUpgradeKey(key)
     }
 
     private static func cacheKey(key: String, namespace: String, accessGroup: String?) -> String {
@@ -257,7 +265,7 @@ enum KeychainManager {
     private static func clearCacheStorage() {
         dataCache.removeAllObjects()
         cachedKeysState.withLock { $0.removeAll() }
-        nonceNegativeCacheState.withLock { $0.removeAll() }
+        negativeCacheState.withLock { $0.removeAll() }
     }
 
     /// Clears all cached items
@@ -279,7 +287,7 @@ enum KeychainManager {
         for key in keysToRemove {
             dataCache.removeObject(forKey: key as NSString)
         }
-        nonceNegativeCacheState.withLock { negKeys in
+        negativeCacheState.withLock { negKeys in
             let matching = negKeys.filter { $0.hasPrefix(prefix) }
             for key in matching {
                 negKeys.remove(key)
@@ -302,6 +310,7 @@ enum KeychainManager {
         let cKey = cacheKey(key: key, namespace: namespace, accessGroup: accessGroup)
         dataCache.removeObject(forKey: cKey as NSString)
         cachedKeysState.withLock { _ = $0.remove(cKey) }
+        negativeCacheState.withLock { _ = $0.remove(cKey) }
     }
     /// Stores data in the keychain with a specified key and namespace.
     static func store(
@@ -321,8 +330,8 @@ enum KeychainManager {
         let cKey = cacheKey(key: key, namespace: namespace, accessGroup: accessGroup)
         dataCache.setObject(value as NSData, forKey: cKey as NSString)
         cachedKeysState.withLock { _ = $0.insert(cKey) }
-        if isHotNonceKey(key) {
-            nonceNegativeCacheState.withLock { _ = $0.remove(cKey) }
+        if isNegativeCacheableKey(key) {
+            negativeCacheState.withLock { _ = $0.remove(cKey) }
         }
         LogManager.logDebug("KeychainManager - Successfully stored item for key \(namespace).\(key).")
     }
@@ -346,10 +355,10 @@ enum KeychainManager {
                 LogManager.logDebug("KeychainManager - Retrieved item from cache for key \(cKey).")
                 return cachedData as Data
             }
-            if isHotNonceKey(key) {
-                let isNegative = nonceNegativeCacheState.withLock { $0.contains(cKey) }
+            if isNegativeCacheableKey(key) {
+                let isNegative = negativeCacheState.withLock { $0.contains(cKey) }
                 if isNegative {
-                    LogManager.logDebug("KeychainManager - Negative cache hit for hot nonce key \(cKey).")
+                    LogManager.logDebug("KeychainManager - Negative cache hit for key \(cKey).")
                     throw KeychainError.itemRetrievalError(status: itemNotFoundStatus)
                 }
             }
@@ -363,10 +372,14 @@ enum KeychainManager {
                 accessGroup: accessGroup
             )
         } catch {
-            if isItemNotFound(error) && isHotNonceKey(key) {
-                nonceNegativeCacheState.withLock { set in
-                    if set.count >= maxNegativeCacheSize { set.removeAll() }
-                    _ = set.insert(cKey)
+            if isItemNotFound(error) {
+                dataCache.removeObject(forKey: cKey as NSString)
+                cachedKeysState.withLock { _ = $0.remove(cKey) }
+                if isNegativeCacheableKey(key) {
+                    negativeCacheState.withLock { set in
+                        if set.count >= maxNegativeCacheSize { set.removeAll() }
+                        _ = set.insert(cKey)
+                    }
                 }
             }
             throw error
@@ -374,8 +387,8 @@ enum KeychainManager {
 
         dataCache.setObject(data as NSData, forKey: cKey as NSString)
         cachedKeysState.withLock { _ = $0.insert(cKey) }
-        if isHotNonceKey(key) {
-            nonceNegativeCacheState.withLock { _ = $0.remove(cKey) }
+        if isNegativeCacheableKey(key) {
+            negativeCacheState.withLock { _ = $0.remove(cKey) }
         }
         LogManager.logDebug("KeychainManager - Successfully retrieved item for key \(cKey).")
         return data
@@ -410,6 +423,9 @@ enum KeychainManager {
 
         dataCache.removeObject(forKey: cKey as NSString)
         cachedKeysState.withLock { _ = $0.remove(cKey) }
+        if isNegativeCacheableKey(key) {
+            negativeCacheState.withLock { _ = $0.remove(cKey) }
+        }
         do {
             try storage.delete(key: key, namespace: namespace, accessGroup: accessGroup)
         } catch {
@@ -420,10 +436,12 @@ enum KeychainManager {
         dataCache.removeObject(forKey: cKey as NSString)
         cachedKeysState.withLock { _ = $0.remove(cKey) }
         if isHotNonceKey(key) {
-            nonceNegativeCacheState.withLock { set in
+            negativeCacheState.withLock { set in
                 if set.count >= maxNegativeCacheSize { set.removeAll() }
                 _ = set.insert(cKey)
             }
+        } else if isPendingGatewayUpgradeKey(key) {
+            negativeCacheState.withLock { _ = $0.remove(cKey) }
         }
 
         LogManager.logDebug("KeychainManager: Successfully deleted item for key \(cKey).")

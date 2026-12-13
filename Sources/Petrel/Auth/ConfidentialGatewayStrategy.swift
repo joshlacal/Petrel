@@ -359,17 +359,27 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         }
     }
 
-    /// Coordinates stateful lifecycle operations serially to prevent actor reentrancy races
-    /// and grants authenticated request leases while requests are launched.
+    /// Coordinates stateful lifecycle operations with writer-preferring reader-writer
+    /// semantics: steady-state read paths acquire shared leases concurrently while
+    /// stateful lifecycle mutations acquire exclusive leases that wait for active
+    /// leases to drain and block new shared arrivals.
     final class SerialOperationCoordinator: Sendable {
+        private enum LeaseMode: Sendable {
+            case shared
+            case exclusive
+        }
+
         private struct Waiter {
             let id: UUID
+            let mode: LeaseMode
             let continuation: CheckedContinuation<AuthenticationRequestLease, Error>
         }
 
         private struct State {
-            var isHeld: Bool = false
-            var queue: [Waiter] = []
+            var activeReaders: Int = 0
+            var activeWriter: Bool = false
+            var exclusiveWaiters: [Waiter] = []
+            var sharedWaiters: [Waiter] = []
             var canceledWaiterIDs: Set<UUID> = []
             var onBeforeRegistrationHook: (@Sendable (UUID) -> Void)?
         }
@@ -377,13 +387,25 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         private let state = Mutex(State())
 
         /// Test hook run just before a waiter registers. Lock-protected, because tests set it
-        /// while another task may be inside `acquireLease`.
+        /// while another task may be inside `acquireSharedLease` / `acquireExclusiveLease`.
         var _onBeforeRegistration: (@Sendable (UUID) -> Void)? {
             get { state.withLock { $0.onBeforeRegistrationHook } }
             set { state.withLock { $0.onBeforeRegistrationHook = newValue } }
         }
 
         func acquireLease() async throws -> AuthenticationRequestLease {
+            try await acquireExclusiveLease()
+        }
+
+        func acquireSharedLease() async throws -> AuthenticationRequestLease {
+            try await acquireLease(mode: .shared)
+        }
+
+        func acquireExclusiveLease() async throws -> AuthenticationRequestLease {
+            try await acquireLease(mode: .exclusive)
+        }
+
+        private func acquireLease(mode: LeaseMode) async throws -> AuthenticationRequestLease {
             try Task.checkCancellation()
 
             let waiterID = UUID()
@@ -404,11 +426,25 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
                             return
                         }
 
-                        if !s.isHeld {
-                            s.isHeld = true
-                            immediateLease = makeLease()
-                        } else {
-                            s.queue.append(Waiter(id: waiterID, continuation: continuation))
+                        switch mode {
+                        case .shared:
+                            if !s.activeWriter && s.exclusiveWaiters.isEmpty {
+                                s.activeReaders += 1
+                                immediateLease = makeLease(mode: .shared)
+                            } else {
+                                s.sharedWaiters.append(
+                                    Waiter(id: waiterID, mode: .shared, continuation: continuation)
+                                )
+                            }
+                        case .exclusive:
+                            if !s.activeWriter && s.activeReaders == 0 {
+                                s.activeWriter = true
+                                immediateLease = makeLease(mode: .exclusive)
+                            } else {
+                                s.exclusiveWaiters.append(
+                                    Waiter(id: waiterID, mode: .exclusive, continuation: continuation)
+                                )
+                            }
                         }
                     }
 
@@ -435,58 +471,112 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             }
         }
 
-        private func makeLease() -> AuthenticationRequestLease {
+        private func makeLease(mode: LeaseMode) -> AuthenticationRequestLease {
             AuthenticationRequestLease { [weak self] in
-                self?.releaseLease()
+                self?.releaseLease(mode: mode)
+            }
+        }
+
+        private func drainWaitersLocked(
+            _ s: inout State
+        ) -> (granted: [(Waiter, LeaseMode)], canceled: [Waiter]) {
+            var granted: [(Waiter, LeaseMode)] = []
+            var canceled: [Waiter] = []
+
+            while let first = s.exclusiveWaiters.first,
+                  s.canceledWaiterIDs.remove(first.id) != nil
+            {
+                s.exclusiveWaiters.removeFirst()
+                canceled.append(first)
+            }
+
+            if !s.activeWriter && s.activeReaders == 0, !s.exclusiveWaiters.isEmpty {
+                let writer = s.exclusiveWaiters.removeFirst()
+                s.activeWriter = true
+                granted.append((writer, .exclusive))
+                return (granted, canceled)
+            }
+
+            if !s.activeWriter && s.exclusiveWaiters.isEmpty && !s.sharedWaiters.isEmpty {
+                let readers = s.sharedWaiters
+                s.sharedWaiters.removeAll()
+                for reader in readers {
+                    if s.canceledWaiterIDs.remove(reader.id) != nil {
+                        canceled.append(reader)
+                    } else {
+                        s.activeReaders += 1
+                        granted.append((reader, .shared))
+                    }
+                }
+            }
+
+            return (granted, canceled)
+        }
+
+        private func resumeDrained(
+            granted: [(Waiter, LeaseMode)],
+            canceled: [Waiter]
+        ) {
+            for waiter in canceled {
+                waiter.continuation.resume(throwing: CancellationError())
+            }
+            for (waiter, mode) in granted {
+                waiter.continuation.resume(returning: makeLease(mode: mode))
             }
         }
 
         private func cancelWaiter(id: UUID) {
-            let waiterToResume: Waiter? = state.withLock { s in
-                if let index = s.queue.firstIndex(where: { $0.id == id }) {
-                    let waiter = s.queue.remove(at: index)
+            let drained: (granted: [(Waiter, LeaseMode)], canceled: [Waiter]) = state.withLock { s in
+                if let index = s.exclusiveWaiters.firstIndex(where: { $0.id == id }) {
+                    let waiter = s.exclusiveWaiters.remove(at: index)
                     s.canceledWaiterIDs.remove(id)
-                    return waiter
-                } else {
-                    s.canceledWaiterIDs.insert(id)
-                    return nil
+                    let followUp = drainWaitersLocked(&s)
+                    return (followUp.granted, [waiter] + followUp.canceled)
                 }
+                if let index = s.sharedWaiters.firstIndex(where: { $0.id == id }) {
+                    let waiter = s.sharedWaiters.remove(at: index)
+                    s.canceledWaiterIDs.remove(id)
+                    return ([], [waiter])
+                }
+                s.canceledWaiterIDs.insert(id)
+                return ([], [])
             }
-            waiterToResume?.continuation.resume(throwing: CancellationError())
+            resumeDrained(granted: drained.granted, canceled: drained.canceled)
         }
 
-        private func releaseLease() {
-            while true {
-                var nextWaiter: Waiter?
-                var canceledWaiter: Waiter?
-
-                state.withLock { s in
-                    if !s.queue.isEmpty {
-                        let candidate = s.queue.removeFirst()
-                        if s.canceledWaiterIDs.remove(candidate.id) != nil {
-                            canceledWaiter = candidate
-                        } else {
-                            nextWaiter = candidate
-                        }
-                    } else {
-                        s.isHeld = false
+        private func releaseLease(mode: LeaseMode) {
+            let drained: (granted: [(Waiter, LeaseMode)], canceled: [Waiter]) = state.withLock { s in
+                switch mode {
+                case .shared:
+                    if s.activeReaders > 0 {
+                        s.activeReaders -= 1
                     }
+                case .exclusive:
+                    s.activeWriter = false
                 }
-
-                if let canceledWaiter {
-                    canceledWaiter.continuation.resume(throwing: CancellationError())
-                    continue
-                }
-
-                if let nextWaiter {
-                    nextWaiter.continuation.resume(returning: makeLease())
-                }
-                break
+                return drainWaitersLocked(&s)
             }
+            resumeDrained(granted: drained.granted, canceled: drained.canceled)
         }
 
         func run<T: Sendable>(_ operation: @Sendable @escaping () async throws -> T) async throws -> T {
-            let lease = try await acquireLease()
+            try await runExclusive(operation)
+        }
+
+        func runShared<T: Sendable>(
+            _ operation: @Sendable @escaping () async throws -> T
+        ) async throws -> T {
+            let lease = try await acquireSharedLease()
+            defer {
+                lease.release()
+            }
+            return try await operation()
+        }
+
+        func runExclusive<T: Sendable>(
+            _ operation: @Sendable @escaping () async throws -> T
+        ) async throws -> T {
+            let lease = try await acquireExclusiveLease()
             defer {
                 lease.release()
             }
@@ -495,10 +585,12 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
 
         deinit {
             let remaining: [Waiter] = state.withLock { s in
-                let waiters = s.queue
-                s.queue.removeAll()
+                let waiters = s.exclusiveWaiters + s.sharedWaiters
+                s.exclusiveWaiters.removeAll()
+                s.sharedWaiters.removeAll()
                 s.canceledWaiterIDs.removeAll()
-                s.isHeld = false
+                s.activeReaders = 0
+                s.activeWriter = false
                 return waiters
             }
             for waiter in remaining {
@@ -657,7 +749,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         bskyAppViewDID: String? = nil,
         bskyChatDID: String? = nil
     ) async throws -> (url: URL, state: String) {
-        try await coordinator.run { [self] in
+        try await coordinator.runExclusive { [self] in
             try await self.startOAuthFlowWithStateLocked(
                 identifier: identifier,
                 bskyAppViewDID: bskyAppViewDID,
@@ -735,7 +827,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         bskyAppViewDID: String?,
         bskyChatDID: String?
     ) async throws -> URL {
-        try await coordinator.run { [self] in
+        try await coordinator.runExclusive { [self] in
             try await self.startOAuthFlowForSignUpLocked(
                 pdsURL: pdsURL,
                 bskyAppViewDID: bskyAppViewDID,
@@ -817,7 +909,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     }
 
     func handleOAuthCallback(url: URL) async throws -> (did: String, handle: String?, pdsURL: URL) {
-        try await coordinator.run { [self] in
+        try await coordinator.runExclusive { [self] in
             try await self.handleOAuthCallbackLocked(url: url)
         }
     }
@@ -827,7 +919,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         /// gateway, which has no OAuth login. Refused unless a `DebugFixtureTransport` is installed
         /// and this strategy targets exactly that fixture's origin, so it can never touch a production gateway.
         func adoptFixtureGatewaySession(_ sessionId: String) async throws -> (did: String, handle: String?, pdsURL: URL) {
-            try await coordinator.run { [self] in
+            try await coordinator.runExclusive { [self] in
                 guard let fixture = DebugFixtureTransport.current, fixture.origin == gatewayURL,
                       !sessionId.isEmpty, sessionId.count <= 256
                 else { throw GatewayError.invalidSession }
@@ -1015,7 +1107,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     }
 
     func logout() async throws {
-        try await coordinator.run { [self] in
+        try await coordinator.runExclusive { [self] in
             // Get the current account's DID for per-account session management
             guard let currentAccount = await accountManager.getCurrentAccount() else {
                 logger.warning("🚪 No current account set, nothing to logout")
@@ -1026,7 +1118,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     }
 
     func logout(did: String) async throws {
-        try await coordinator.run { [self] in
+        try await coordinator.runExclusive { [self] in
             try await self.logoutLocked(did: did)
         }
     }
@@ -1038,7 +1130,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     @discardableResult
     func revokeSession(for did: String) async -> Bool {
         do {
-            return try await coordinator.run { [self] in
+            return try await coordinator.runExclusive { [self] in
                 await self.revokeSessionLocked(for: did)
             }
         } catch {
@@ -1051,7 +1143,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
 
     private func revokeSessionLocked(for did: String) async -> Bool {
         var candidateSessionToRetire: String? = nil
-        if let pendingData = try? await storage.getPendingGatewayUpgradeData(for: did),
+        if let pendingData = try? await storage.getPendingGatewayUpgradeData(for: did, bypassCache: true),
            let pendingState = try? JSONCoders.decode(PendingGatewayUpgradeState.self, from: pendingData),
            pendingState.expectedDID == did,
            let candidateSession = pendingState.candidateSession,
@@ -1115,7 +1207,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         // If pending read/decode fails, propagate immediately:
         // zero `/auth/logout` request, old session/current selector untouched.
         var candidateSessionToRetire: String? = nil
-        if let pendingData = try await storage.getPendingGatewayUpgradeData(for: did) {
+        if let pendingData = try await storage.getPendingGatewayUpgradeData(for: did, bypassCache: true) {
             let pendingState = try JSONCoders.decode(PendingGatewayUpgradeState.self, from: pendingData)
             if pendingState.expectedDID == did,
                let candidateSession = pendingState.candidateSession,
@@ -1185,7 +1277,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     }
 
     func cancelOAuthFlow() async {
-        _ = try? await coordinator.run { [self] in
+        _ = try? await coordinator.runExclusive { [self] in
             await self.cancelOAuthFlowLocked()
         }
     }
@@ -1212,7 +1304,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         }
         let did = currentAccount.did
         do {
-            guard let pendingData = try await storage.getPendingGatewayUpgradeData(for: did) else {
+            guard let pendingData = try await storage.getPendingGatewayUpgradeData(for: did, bypassCache: true) else {
                 return
             }
             let pendingState = try JSONCoders.decode(PendingGatewayUpgradeState.self, from: pendingData)
@@ -1232,7 +1324,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     }
 
     func tokensExist() async -> Bool {
-        (try? await coordinator.run { [self] in
+        (try? await coordinator.runExclusive { [self] in
             await self.tokensExistLocked()
         }) ?? false
     }
@@ -1249,7 +1341,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     func setFailureDelegate(_ delegate: AuthFailureDelegate?) async {}
 
     func attemptRecoveryFromServerFailures(for did: String?) async throws {
-        try await coordinator.run { [self] in
+        try await coordinator.runExclusive { [self] in
             try await self.attemptRecoveryFromServerFailuresLocked(for: did)
         }
     }
@@ -1264,7 +1356,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             return
         }
 
-        guard let recovery = try await recoverablePendingCandidate(for: targetDID) else {
+        guard let recovery = try await recoverablePendingCandidate(for: targetDID, bypassCache: true) else {
             return
         }
         // A durable candidate makes recovery mandatory; never authorize the old anchor.
@@ -1335,7 +1427,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     /// gateway (best effort, never with the account's current session). Sign-out does the
     /// same before revoking the account's own session.
     private func abandonPendingUpgradeLocked(for did: String, reason: String) async throws {
-        guard let pendingData = try await storage.getPendingGatewayUpgradeData(for: did) else {
+        guard let pendingData = try await storage.getPendingGatewayUpgradeData(for: did, bypassCache: true) else {
             return
         }
         var candidateToRetire: String?
@@ -1379,16 +1471,22 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         if session == candidateSession {
             return session
         }
-        if session == oldSession, try await storage.getPendingGatewayUpgradeData(for: did) == nil {
+        if session == oldSession,
+           try await storage.getPendingGatewayUpgradeData(for: did, bypassCache: true) == nil
+        {
             return session
         }
         return nil
     }
 
     private func recoverablePendingCandidate(
-        for did: String
+        for did: String,
+        bypassCache: Bool = false
     ) async throws -> (PendingGatewayUpgradeState, String, [String])? {
-        guard let pendingData = try await storage.getPendingGatewayUpgradeData(for: did) else {
+        guard let pendingData = try await storage.getPendingGatewayUpgradeData(
+            for: did,
+            bypassCache: bypassCache
+        ) else {
             return nil
         }
         let pendingState = try JSONCoders.decode(PendingGatewayUpgradeState.self, from: pendingData)
@@ -1411,7 +1509,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         callbackURL: URL? = nil
     ) async throws -> URL {
         let callbackURL = callbackURL ?? configuration.permissionCallbackURL
-        return try await coordinator.run { [self] in
+        return try await coordinator.runExclusive { [self] in
             try await self.startGatewayScopeUpgradeLocked(
                 requesting: requesting,
                 for: expectedDID,
@@ -1458,7 +1556,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         }
 
         // Inspect pending data before old-session/prior-scope/network work
-        if let pendingData = try await storage.getPendingGatewayUpgradeData(for: expectedDID) {
+        if let pendingData = try await storage.getPendingGatewayUpgradeData(for: expectedDID, bypassCache: true) {
             let pendingState = try JSONCoders.decode(PendingGatewayUpgradeState.self, from: pendingData)
             guard pendingState.expectedDID == expectedDID else {
                 throw AuthError.invalidCredentials
@@ -1694,7 +1792,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         callbackURL: URL,
         for expectedDID: String
     ) async throws -> Set<String> {
-        try await coordinator.run { [self] in
+        try await coordinator.runExclusive { [self] in
             try await self.completeGatewayScopeUpgradeLocked(
                 callbackURL: callbackURL,
                 for: expectedDID
@@ -1710,7 +1808,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         guard !expectedDID.isEmpty, let currentAccount = await accountManager.getCurrentAccount(), currentAccount.did == expectedDID, let keychainCurrentDID = try await storage.getCurrentDID(), keychainCurrentDID == expectedDID else {
             throw AuthError.invalidCredentials
         }
-        guard let pendingData = try await storage.getPendingGatewayUpgradeData(for: expectedDID) else {
+        guard let pendingData = try await storage.getPendingGatewayUpgradeData(for: expectedDID, bypassCache: true) else {
             throw GatewayError.invalidSession
         }
         var pendingState = try JSONCoders.decode(PendingGatewayUpgradeState.self, from: pendingData)
@@ -1877,7 +1975,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     }
 
     func fetchGrantedScopes(for did: String?) async throws -> Set<String> {
-        try await coordinator.run { [self] in
+        try await coordinator.runExclusive { [self] in
             try await self.fetchGrantedScopesLocked(for: did)
         }
     }
@@ -1893,7 +1991,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         }
 
         // If recoverable candidate exists, mandatory recovery before reading session or querying gateway
-        if let recovery = try await recoverablePendingCandidate(for: targetDID) {
+        if let recovery = try await recoverablePendingCandidate(for: targetDID, bypassCache: true) {
             try await attemptRecoveryFromServerFailuresLocked(for: targetDID)
             guard try await sessionAfterCandidateRecovery(
                 for: targetDID,
@@ -1933,7 +2031,21 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     /// lifecycle lease through network request launch. Plain `prepareAuthenticatedRequest` executes under the lifecycle
     /// gate without returning a lease handle.
     func prepareAuthenticatedRequest(_ request: URLRequest) async throws -> URLRequest {
-        try await coordinator.run { [self] in
+        let sharedResult: URLRequest? = try await coordinator.runShared { [self] in
+            guard let identity = try await self.tryGatewaySessionShared() else {
+                return nil
+            }
+            var authed = request
+            LogManager.logDebug(
+                "ConfidentialGatewayStrategy - Adding Bearer token to request: \(authed.url?.absoluteString ?? "unknown")"
+            )
+            authed.setValue("Bearer \(identity.session)", forHTTPHeaderField: "Authorization")
+            return authed
+        }
+        if let sharedResult {
+            return sharedResult
+        }
+        return try await coordinator.runExclusive { [self] in
             try await self.prepareAuthenticatedRequestLocked(request)
         }
     }
@@ -1941,16 +2053,35 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     func prepareAuthenticatedRequestWithContext(_ request: URLRequest) async throws -> (
         URLRequest, AuthContext
     ) {
-        let lease = try await coordinator.acquireLease()
+        let sharedLease = try await coordinator.acquireSharedLease()
+        let sharedIdentity: (did: String, session: String)?
         do {
             // Capture identity and bearer from one selection, before any suspension
             // can make a later getCurrentAccount refer to another account.
+            sharedIdentity = try await tryGatewaySessionShared()
+        } catch {
+            sharedLease.release()
+            throw error
+        }
+
+        if let identity = sharedIdentity {
+            var authed = request
+            authed.setValue("Bearer \(identity.session)", forHTTPHeaderField: "Authorization")
+            return (authed, AuthContext(did: identity.did, jkt: nil, lease: sharedLease))
+        }
+
+        // Escalate safely: release the shared lease before acquiring an exclusive lease,
+        // then re-check storage and finish pending-candidate recovery under exclusivity.
+        sharedLease.release()
+
+        let exclusiveLease = try await coordinator.acquireExclusiveLease()
+        do {
             let identity = try await gatewaySessionLocked()
             var authed = request
             authed.setValue("Bearer \(identity.session)", forHTTPHeaderField: "Authorization")
-            return (authed, AuthContext(did: identity.did, jkt: nil, lease: lease))
+            return (authed, AuthContext(did: identity.did, jkt: nil, lease: exclusiveLease))
         } catch {
-            lease.release()
+            exclusiveLease.release()
             throw error
         }
     }
@@ -1966,9 +2097,46 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     }
 
     func refreshTokenIfNeeded() async throws -> TokenRefreshResult {
-        try await coordinator.run { [self] in
+        let sharedResult: TokenRefreshResult? = try await coordinator.runShared { [self] in
+            try await self.tryRefreshTokenIfNeededShared()
+        }
+        if let sharedResult {
+            return sharedResult
+        }
+        return try await coordinator.runExclusive { [self] in
             try await self.refreshTokenIfNeededLocked()
         }
+    }
+
+    private func tryRefreshTokenIfNeededShared() async throws -> TokenRefreshResult? {
+        guard let currentAccount = await accountManager.getCurrentAccount() else {
+            logger.warning("refreshTokenIfNeeded: No current account set")
+            throw GatewayError.missingSession
+        }
+
+        do {
+            if try (await recoverablePendingCandidate(for: currentAccount.did)) != nil {
+                return nil
+            }
+        } catch {
+            if isRetryableCandidateRecoveryError(error) {
+                logger.warning("refreshTokenIfNeeded: candidate recovery encountered retryable error, preserving session continuity: \(error.localizedDescription)")
+                return .stillValid
+            } else {
+                logger.warning("refreshTokenIfNeeded: candidate recovery encountered terminal error: \(error.localizedDescription)")
+                throw error
+            }
+        }
+
+        guard let session = try await storage.getGatewaySession(for: currentAccount.did),
+              !session.isEmpty
+        else {
+            logger.warning(
+                "refreshTokenIfNeeded: No gateway session found for DID: \(currentAccount.did.prefix(20))..."
+            )
+            throw GatewayError.missingSession
+        }
+        return .stillValid
     }
 
     private func refreshTokenIfNeededLocked() async throws -> TokenRefreshResult {
@@ -1979,7 +2147,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         }
 
         do {
-            if let recovery = try await recoverablePendingCandidate(for: currentAccount.did) {
+            if let recovery = try await recoverablePendingCandidate(for: currentAccount.did, bypassCache: true) {
                 try await attemptRecoveryFromServerFailuresLocked(for: currentAccount.did)
                 guard try await sessionAfterCandidateRecovery(
                     for: currentAccount.did,
@@ -2041,7 +2209,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     func handleUnauthorizedResponse(
         _ response: HTTPURLResponse, data: Data, for request: URLRequest
     ) async throws -> (Data, HTTPURLResponse) {
-        try await coordinator.run { [self] in
+        try await coordinator.runExclusive { [self] in
             try await self.handleUnauthorizedResponseLocked(response, data: data, for: request)
         }
     }
@@ -2051,7 +2219,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     ) async throws -> (Data, HTTPURLResponse) {
         // Network responses without a principal cannot authorize account mutation.
         guard let did = context?.did, !did.isEmpty else { throw GatewayError.authenticationRequired }
-        return try await coordinator.run { [self] in
+        return try await coordinator.runExclusive { [self] in
             try await self.handleUnauthorizedResponseLocked(
                 response,
                 data: data,
@@ -2087,7 +2255,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
                     throw GatewayError.authenticationRequired
                 }
                 let account = selectedAccount
-                if let recovery = try await recoverablePendingCandidate(for: account.did) {
+                if let recovery = try await recoverablePendingCandidate(for: account.did, bypassCache: true) {
                     // A recoverable candidate owns the old anchor until CAS succeeds.
                     do {
                         try await attemptRecoveryFromServerFailuresLocked(for: account.did)
@@ -2214,14 +2382,37 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         return token.isEmpty ? nil : token
     }
 
-    /// Gets the gateway session for the current account
+    /// Read-only fast path for steady-state request preparation under a shared lease.
+    /// Returns nil when a recoverable pending candidate is present and callers must
+    /// release the shared lease and escalate to an exclusive coordinator run.
+    private func tryGatewaySessionShared() async throws -> (did: String, session: String)? {
+        guard let currentAccount = await accountManager.getCurrentAccount() else {
+            LogManager.logError("ConfidentialGatewayStrategy - No current account set!")
+            throw GatewayError.missingSession
+        }
+        if try (await recoverablePendingCandidate(for: currentAccount.did)) != nil {
+            return nil
+        }
+        guard let session = try await storage.getGatewaySession(for: currentAccount.did) else {
+            LogManager.logError(
+                "ConfidentialGatewayStrategy - No gateway session found for DID: \(currentAccount.did.prefix(20))..."
+            )
+            throw GatewayError.missingSession
+        }
+        LogManager.logDebug(
+            "ConfidentialGatewayStrategy - Found gateway session for \(currentAccount.did.prefix(20))..."
+        )
+        return (currentAccount.did, session)
+    }
+
+    /// Gets the gateway session for the current account under an exclusive coordinator lease.
     private func gatewaySessionLocked() async throws -> (did: String, session: String) {
         // Get the current account's DID
         guard let currentAccount = await accountManager.getCurrentAccount() else {
             LogManager.logError("ConfidentialGatewayStrategy - No current account set!")
             throw GatewayError.missingSession
         }
-        if try (await recoverablePendingCandidate(for: currentAccount.did)) != nil {
+        if try (await recoverablePendingCandidate(for: currentAccount.did, bypassCache: true)) != nil {
             try await attemptRecoveryFromServerFailuresLocked(for: currentAccount.did)
         }
         guard let session = try await storage.getGatewaySession(for: currentAccount.did) else {
