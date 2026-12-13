@@ -177,6 +177,7 @@ expected_action_pins = {
   "actions/upload-artifact" => "ea165f8d65b6e75b540449e92b4886f43607fa02", # v4.6.2
   "actions/deploy-pages" => "d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e", # v4.0.5
   "Swatinem/rust-cache" => "d1527c8f67ef9af357290475d4af4b0fab8f12e0", # v2.9.3
+  "gitleaks/gitleaks-action" => "e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e", # v3.0.0
 }
 expected_local_composite_actions = ["./.github/actions/setup-generator-tools"]
 expected_local_reusable_workflows = ["./.github/workflows/_swift-gate.yml"]
@@ -218,6 +219,8 @@ expected_workflow_inventory = [
   "oauth-server.yml",
   "release.yml",
   "rust.yml",
+  "secret-scan.yml",
+  "supply-chain-guardrails.yml",
   "swift-generator.yml",
   "swift.yml",
   "sync-lexicons.yml",
@@ -242,11 +245,12 @@ workflow_paths.each do |path|
   jobs_for_security = loaded["jobs"]
   fail!("#{label} jobs must be a mapping") unless jobs_for_security.is_a?(Hash)
   jobs_for_security.each do |job_name, job|
-    # The Pages deploy job is the one non-Claude job that holds write scopes;
-    # its exact shape is checked below.
+    # The Pages deploy job holds write scopes and the secret-scan gitleaks job
+    # holds read-only pull-requests scope; both exact shapes are checked below.
     pages_deploy_job = label == "docs-pages.yml" && job_name == "deploy"
+    secret_scan_job = label == "secret-scan.yml" && job_name == "gitleaks"
     fail!("#{label} #{job_name} must not declare job-level permissions") if
-      job.key?("permissions") && !claude_workflow_inventory.include?(label) && !pages_deploy_job
+      job.key?("permissions") && !claude_workflow_inventory.include?(label) && !pages_deploy_job && !secret_scan_job
     if job.key?("uses")
       fail!("#{label} #{job_name} uses an unreviewed reusable workflow #{job['uses'].inspect}") unless
         expected_local_reusable_workflows.include?(job["uses"])
@@ -294,12 +298,22 @@ read_only_permissions = {"contents" => "read"}
   "oauth-server.yml",
   "release.yml",
   "rust.yml",
+  "supply-chain-guardrails.yml",
   "swift-generator.yml",
   "swift.yml",
 ].each do |label|
   fail!("#{label} must use read-only default permissions") unless
     loaded_workflows.fetch(label)["permissions"] == read_only_permissions
 end
+
+secret_scan_workflow = loaded_workflows.fetch("secret-scan.yml")
+fail!("secret-scan.yml must deny permissions by default") unless
+  secret_scan_workflow["permissions"] == {}
+fail!("secret-scan.yml must define exactly the gitleaks job") unless
+  secret_scan_workflow.fetch("jobs").keys == ["gitleaks"]
+secret_scan_job = secret_scan_workflow.fetch("jobs").fetch("gitleaks")
+fail!("secret-scan.yml gitleaks job must hold only contents: read and pull-requests: read") unless
+  secret_scan_job["permissions"] == {"contents" => "read", "pull-requests" => "read"}
 
 # docs-pages.yml deploys the DocC site. It may run only for pushes to main or
 # by hand, never for a pull request, and only its deploy job, whose sole step is
@@ -400,10 +414,18 @@ interactive_claude_job = interactive_claude_workflow.fetch("jobs").fetch("claude
 fail!("claude.yml job topology must be exact") unless
   interactive_claude_job.keys == ["if", "timeout-minutes", "runs-on", "permissions", "steps"]
 expected_interactive_condition = [
-  "(github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||",
-  "(github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||",
-  "(github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||",
-  "(github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))",
+  "(github.event_name == 'issue_comment' &&",
+  "  contains(github.event.comment.body, '@claude') &&",
+  "  contains(fromJSON('[\"OWNER\",\"MEMBER\",\"COLLABORATOR\"]'), github.event.comment.author_association)) ||",
+  "(github.event_name == 'pull_request_review_comment' &&",
+  "  contains(github.event.comment.body, '@claude') &&",
+  "  contains(fromJSON('[\"OWNER\",\"MEMBER\",\"COLLABORATOR\"]'), github.event.comment.author_association)) ||",
+  "(github.event_name == 'pull_request_review' &&",
+  "  contains(github.event.review.body, '@claude') &&",
+  "  contains(fromJSON('[\"OWNER\",\"MEMBER\",\"COLLABORATOR\"]'), github.event.review.author_association)) ||",
+  "(github.event_name == 'issues' &&",
+  "  (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')) &&",
+  "  contains(fromJSON('[\"OWNER\",\"MEMBER\",\"COLLABORATOR\"]'), github.event.issue.author_association))",
 ].join("\n") + "\n"
 fail!("claude.yml job condition must be exact") unless
   interactive_claude_job["if"] == expected_interactive_condition

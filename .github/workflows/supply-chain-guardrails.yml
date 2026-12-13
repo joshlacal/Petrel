@@ -1,0 +1,84 @@
+name: Supply-Chain Guardrails
+
+# Fast Linux validation for GitHub Actions workflows and Rust lockfiles:
+#   1. actionlint against .github/actionlint.yaml
+#   2. 40-character commit SHA pin verification on all workflow actions
+#   3. cargo-audit against Rust Cargo.lock files
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "15 7 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: supply-chain-guardrails-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  workflow-lint:
+    name: Workflow lint & SHA-pin check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Run actionlint
+        env:
+          ACTIONLINT_VERSION: "1.7.12"
+          ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/actionlint-$ACTIONLINT_VERSION"
+          mkdir -p "$dir"
+          curl -fsSL --retry 5 -o "$dir/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "$ACTIONLINT_SHA256  $dir/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf "$dir/actionlint.tar.gz" -C "$dir" actionlint
+          "$dir/actionlint" -config-file .github/actionlint.yaml
+
+      - name: Require SHA-pinned actions
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(.github/workflows/*.yml .github/actions/*/action.yml)
+          unpinned="$(grep -nE '^[[:space:]]*(-[[:space:]]*)?uses:[[:space:]]*[^.[:space:]][^@[:space:]]*@' "${files[@]}" \
+            | grep -vE 'uses:[[:space:]]*[^@[:space:]]+@[0-9a-f]{40}([[:space:]]|$)' || true)"
+          if [[ -n "$unpinned" ]]; then
+            echo "Pin these actions to a full commit SHA (add the version as a comment):" >&2
+            echo "$unpinned" >&2
+            exit 1
+          fi
+          echo "Every action is pinned to a commit SHA"
+
+  cargo-audit:
+    name: Rust cargo-audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Audit Rust lockfiles with cargo-audit
+        env:
+          CARGO_AUDIT_VERSION: "0.23.0"
+          CARGO_AUDIT_SHA256: "4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811"
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/cargo-audit-$CARGO_AUDIT_VERSION"
+          mkdir -p "$dir"
+          curl -fsSL --retry 5 -o "$dir/cargo-audit.tgz" \
+            "https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv${CARGO_AUDIT_VERSION}/cargo-audit-x86_64-unknown-linux-musl-v${CARGO_AUDIT_VERSION}.tgz"
+          echo "$CARGO_AUDIT_SHA256  $dir/cargo-audit.tgz" | sha256sum -c -
+          tar -xzf "$dir/cargo-audit.tgz" -C "$dir" --strip-components=1
+          "$dir/cargo-audit" audit -f rust/Cargo.lock

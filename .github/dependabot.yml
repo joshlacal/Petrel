@@ -1,0 +1,86 @@
+# Weekly dependency update pull requests, grouped to keep review load low.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    groups:
+      github-actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "CI"
+
+  - package-ecosystem: swift
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    groups:
+      swift-packages:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Deps"
+
+  - package-ecosystem: swift
+    directory: "/Server"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    groups:
+      server-swift-packages:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Deps"
+
+  - package-ecosystem: cargo
+    directory: "/rust"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    groups:
+      rust-crates:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Deps"
+
+  - package-ecosystem: gradle
+    directory: "/kotlin"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    groups:
+      gradle-packages:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Deps"
+
+  - package-ecosystem: npm
+    directory: "/Server/Scripts/ts-client-interop"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    groups:
+      ts-client-interop-npm:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Deps"
+
+  - package-ecosystem: npm
+    directory: "/Tests/PetrelRepoTests/Vectors/repo-ts-interop"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    groups:
+      repo-ts-interop-npm:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Deps"
