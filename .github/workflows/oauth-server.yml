@@ -25,7 +25,19 @@ name: OAuth server
 'on':
   push:
     branches: [main]
+    paths:
+      - 'Sources/PetrelOAuthServer*/**'
+      - 'Server/**'
+      - 'Package.swift'
+      - 'Package.resolved'
+      - '.github/workflows/oauth-server.yml'
   pull_request:
+    paths:
+      - 'Sources/PetrelOAuthServer*/**'
+      - 'Server/**'
+      - 'Package.swift'
+      - 'Package.resolved'
+      - '.github/workflows/oauth-server.yml'
   schedule:
     - cron: '17 6 * * *'
   workflow_dispatch:

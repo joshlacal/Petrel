@@ -3,7 +3,17 @@ name: Lint
 'on':
   push:
     branches: [main, restructure]
+    paths:
+      - 'Sources/**'
+      - 'Tests/**'
+      - '.swiftformat'
+      - '.github/workflows/lint.yml'
   pull_request:
+    paths:
+      - 'Sources/**'
+      - 'Tests/**'
+      - '.swiftformat'
+      - '.github/workflows/lint.yml'
 
 permissions:
   contents: read

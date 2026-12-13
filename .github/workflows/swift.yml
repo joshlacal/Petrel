@@ -3,7 +3,21 @@ name: Swift compatibility
 'on':
   push:
     branches: [main]
+    paths:
+      - 'Sources/**'
+      - 'Tests/**'
+      - 'Package.swift'
+      - 'Package.resolved'
+      - '.github/workflows/swift.yml'
+      - '.github/workflows/_swift-gate.yml'
   pull_request:
+    paths:
+      - 'Sources/**'
+      - 'Tests/**'
+      - 'Package.swift'
+      - 'Package.resolved'
+      - '.github/workflows/swift.yml'
+      - '.github/workflows/_swift-gate.yml'
 
 permissions:
   contents: read

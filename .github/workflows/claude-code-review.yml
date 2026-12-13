@@ -12,6 +12,10 @@ name: Claude Code Review
 
 permissions: {}
 
+concurrency:
+  group: claude-code-review-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   claude-review:
     # Optional: Filter by PR author

@@ -3,8 +3,11 @@ name: Validate DocC Documentation
 'on':
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
+    paths:
+      - 'Sources/**'
+      - 'Package.swift'
+      - 'Scripts/publish-documentation.sh'
+      - '.github/workflows/docc.yml'
   workflow_dispatch:
 
 permissions:

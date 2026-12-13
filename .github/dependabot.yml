@@ -6,7 +6,7 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 1
     groups:
       github-actions:
         patterns: ["*"]
@@ -18,7 +18,7 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 1
     groups:
       swift-packages:
         patterns: ["*"]
@@ -30,7 +30,7 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 1
     groups:
       server-swift-packages:
         patterns: ["*"]
@@ -42,7 +42,7 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 1
     groups:
       rust-crates:
         patterns: ["*"]
@@ -54,7 +54,7 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 1
     groups:
       gradle-packages:
         patterns: ["*"]
@@ -66,7 +66,7 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 1
     groups:
       ts-client-interop-npm:
         patterns: ["*"]
@@ -78,7 +78,7 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 1
     groups:
       repo-ts-interop-npm:
         patterns: ["*"]

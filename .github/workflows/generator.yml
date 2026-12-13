@@ -3,7 +3,23 @@ name: Generator determinism
 'on':
   push:
     branches: [main, restructure]
+    paths:
+      - 'generator/**'
+      - 'lexicons/**'
+      - 'run.py'
+      - 'Sources/Petrel/Generated/**'
+      - 'kotlin/**'
+      - 'rust/petrel-api/**'
+      - '.github/workflows/generator.yml'
   pull_request:
+    paths:
+      - 'generator/**'
+      - 'lexicons/**'
+      - 'run.py'
+      - 'Sources/Petrel/Generated/**'
+      - 'kotlin/**'
+      - 'rust/petrel-api/**'
+      - '.github/workflows/generator.yml'
 
 permissions:
   contents: read

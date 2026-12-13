@@ -3,7 +3,21 @@ name: Swift generator parity
 'on':
   push:
     branches: [main]
+    paths:
+      - 'generator/**'
+      - 'Sources/PetrelLexgen/**'
+      - 'SwiftGenerator/**'
+      - 'lexicons/**'
+      - 'run.py'
+      - '.github/workflows/swift-generator.yml'
   pull_request:
+    paths:
+      - 'generator/**'
+      - 'Sources/PetrelLexgen/**'
+      - 'SwiftGenerator/**'
+      - 'lexicons/**'
+      - 'run.py'
+      - '.github/workflows/swift-generator.yml'
 
 permissions:
   contents: read

@@ -152,7 +152,7 @@ docc_workflow = parse_checked_yaml(docc_source, "DocC workflow")
 
 workflow_control_fingerprints = {
   "release" => "5be733be27da40f892fc26a55054fd291ff622b83cd602a993c186496f3d3048",
-  "Swift compatibility" => "5e922b17616b7bab0ae33cb90d7f4ffce6632e91eff63cf225b40d16bf1e215f",
+  "Swift compatibility" => "8998deed9c82ac17e4089e53ea56667a970c8eb70b0bf1dc783c70ab938298a0",
   "Reusable Swift gate" => "724134220128bf95c31d5e175d61ce5c00ba4b230b562b689627ebd57bc07c55",
 }
 [
@@ -322,7 +322,13 @@ pages_workflow = loaded_workflows.fetch("docs-pages.yml")
 fail!("docs-pages.yml top-level topology must be exact") unless
   pages_workflow.keys == ["name", "on", "permissions", "concurrency", "jobs"]
 fail!("docs-pages.yml must run only for pushes to main and by hand") unless
-  pages_workflow["on"] == {"push" => {"branches" => ["main"]}, "workflow_dispatch" => nil}
+  pages_workflow["on"] == {
+    "push" => {
+      "branches" => ["main"],
+      "paths" => ["Sources/**", "Package.swift", "docs/**", ".github/workflows/docs-pages.yml"],
+    },
+    "workflow_dispatch" => nil,
+  }
 pages_jobs = pages_workflow["jobs"]
 fail!("docs-pages.yml jobs must be build-site and deploy") unless
   pages_jobs.keys == ["build-site", "deploy"]
@@ -351,7 +357,7 @@ expected_claude_permissions = {
 }
 claude_review_workflow = loaded_workflows.fetch("claude-code-review.yml")
 fail!("claude-code-review.yml top-level topology must be exact") unless
-  claude_review_workflow.keys == ["name", "on", "permissions", "jobs"] &&
+  claude_review_workflow.keys == ["name", "on", "permissions", "concurrency", "jobs"] &&
     claude_review_workflow["name"] == "Claude Code Review"
 expected_claude_review_triggers = {
   "pull_request" => {
@@ -676,7 +682,7 @@ end
 
 docc_events = docc_workflow["on"]
 fail!("DocC events must be a mapping") unless docc_events.is_a?(Hash)
-expected_docc_events = ["push", "pull_request", "workflow_dispatch"]
+expected_docc_events = ["push", "workflow_dispatch"]
 fail!("DocC events or order differ from #{expected_docc_events.inspect}") unless docc_events.keys == expected_docc_events
 docc_jobs = docc_workflow["jobs"]
 fail!("DocC jobs must be a mapping") unless docc_jobs.is_a?(Hash)
@@ -973,9 +979,9 @@ end
 # workflow, job, and step control surface without depending on shell spellings.
 complete_workflow_fingerprints = {
   "release" => "31d80ff11c526d269a3b56bfab56384d1296a57f22e47a90dad7e164a1e7eea5",
-  "Swift compatibility" => "73c1eb1ee09f2afa1c327c253ca2c5d3ec4ae0857a3f400ba80001e3239b2099",
+  "Swift compatibility" => "bf5c867fd4908c5b0fde16f044147c76b1816957ea53d61664caa62a15a60be9",
   "Reusable Swift gate" => "7162e7fb119b5f8c944e2c38793bee36a960ca071e8c52beb9a24066f74bd28b",
-  "DocC" => "9392e171c5b4affc0473defc2143c5f56df51ff788e3b494b384776410b4dd84",
+  "DocC" => "5279c4b7895ea41f5e8168b1b624d7f7647ea63e14b7072c8a37a561d3a53eaa",
 }
 [
   ["release", workflow],
