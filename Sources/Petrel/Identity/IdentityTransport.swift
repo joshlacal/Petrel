@@ -191,16 +191,17 @@ public final class HardenedIdentityHTTPTransport: IdentityHTTPTransport {
                 // transport alive until the request ends: its deinit invalidates the session, and
                 // creating a task on an invalidated session traps.
                 defer { withExtendedLifetime(self) {} }
+                let approvedAddresses: Set<String>?
                 if !permittedByFixture {
-                    guard try await NetworkService.validateURL(url) else {
-                        throw IdentityError.blockedByNetworkPolicy(url: urlString)
-                    }
+                    approvedAddresses = try await NetworkService.validateAndResolveURL(url)
+                } else {
+                    approvedAddresses = nil
                 }
                 // A "not found" must stay one whatever the size or encoding of the page that
                 // came with it, so an unsuccessful response is returned even without its body.
                 let (data, response) = try await NetworkService.executeDataTask(
                     prepared, using: session, delegate: delegate, limits: limits,
-                    unsuccessfulBodyIsBestEffort: true
+                    unsuccessfulBodyIsBestEffort: true, approvedAddresses: approvedAddresses
                 )
                 guard let http = response as? HTTPURLResponse else {
                     throw IdentityError.transport(url: urlString, reason: "The response was not an HTTP response.")

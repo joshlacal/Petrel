@@ -423,9 +423,7 @@ public actor SpaceCredentialManager {
         guard Self.isSecureOrLoopback(url) else {
             throw SpaceCredentialError.insecureURL(url.absoluteString)
         }
-        guard try await NetworkService.validateURL(url) else {
-            throw SpaceCredentialError.insecureURL(url.absoluteString)
-        }
+        let approvedAddresses = try await NetworkService.validateAndResolveURL(url)
         let audience = audience ?? SpaceHTTPSignature.audience(for: url, space: space)
         guard DID.isValidDID(audience) else {
             throw SpaceCredentialError.invalidSpaceRef("invalid space audience DID: \(audience)")
@@ -443,7 +441,15 @@ public actor SpaceCredentialManager {
                     let authorKey = try await authorKEMKeyProvider(audience, attempt > 0)
                     context = try SpaceMAC.encapsulate(authorKey: authorKey)
                 } else { context = nil }
-                return try await signedGet(url: url, space: space, audience: audience, method: method, context: context, responseLimits: responseLimits)
+                return try await signedGet(
+                    url: url,
+                    space: space,
+                    audience: audience,
+                    method: method,
+                    context: context,
+                    responseLimits: responseLimits,
+                    approvedAddresses: approvedAddresses
+                )
             } catch SpaceMAC.Failure.mismatch where attempt == 0 {
                 // A rotated KEM key can produce a valid response under a different
                 // secret. Refresh once, and always use another ephemeral key.
@@ -493,7 +499,8 @@ public actor SpaceCredentialManager {
         audience: String,
         method: String,
         context: SpaceMAC.Encapsulation?,
-        responseLimits: NetworkResponseLimits?
+        responseLimits: NetworkResponseLimits?,
+        approvedAddresses: Set<String>
     ) async throws -> (Data, HTTPURLResponse) {
         let cred = try await credential(for: space)
         let generation = generations[space, default: 0]
@@ -523,9 +530,13 @@ public actor SpaceCredentialManager {
         let data: Data
         let response: URLResponse
         if let sessionDelegate {
-            (data, response) = try await NetworkService.executeDataTask(request, using: urlSession, delegate: sessionDelegate, limits: responseLimits)
+            (data, response) = try await NetworkService.executeDataTask(
+                request, using: urlSession, delegate: sessionDelegate, limits: responseLimits, approvedAddresses: approvedAddresses
+            )
         } else if let delegate = urlSession.delegate as? HardenedURLSessionDelegate {
-            (data, response) = try await NetworkService.executeDataTask(request, using: urlSession, delegate: delegate, limits: responseLimits)
+            (data, response) = try await NetworkService.executeDataTask(
+                request, using: urlSession, delegate: delegate, limits: responseLimits, approvedAddresses: approvedAddresses
+            )
         } else {
             (data, response) = try await urlSession.data(for: request)
         }
@@ -623,9 +634,7 @@ public actor SpaceCredentialManager {
         guard Self.isSecureOrLoopback(exchangeURL) else {
             throw SpaceCredentialError.insecureURL(exchangeURL.absoluteString)
         }
-        guard try await NetworkService.validateURL(exchangeURL) else {
-            throw SpaceCredentialError.insecureURL(exchangeURL.absoluteString)
-        }
+        let approvedAddresses = try await NetworkService.validateAndResolveURL(exchangeURL)
 
         var request = URLRequest(url: exchangeURL)
         request.httpMethod = "POST"
@@ -642,9 +651,13 @@ public actor SpaceCredentialManager {
         let data: Data
         let response: URLResponse
         if let sessionDelegate {
-            (data, response) = try await NetworkService.executeDataTask(request, using: urlSession, delegate: sessionDelegate)
+            (data, response) = try await NetworkService.executeDataTask(
+                request, using: urlSession, delegate: sessionDelegate, approvedAddresses: approvedAddresses
+            )
         } else if let delegate = urlSession.delegate as? HardenedURLSessionDelegate {
-            (data, response) = try await NetworkService.executeDataTask(request, using: urlSession, delegate: delegate)
+            (data, response) = try await NetworkService.executeDataTask(
+                request, using: urlSession, delegate: delegate, approvedAddresses: approvedAddresses
+            )
         } else {
             (data, response) = try await urlSession.data(for: request)
         }
