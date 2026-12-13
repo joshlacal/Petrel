@@ -24,6 +24,7 @@ jobs:
   upload:
     name: Stage and upload for validation
     if: ${{ github.ref == 'refs/heads/main' }}
+    timeout-minutes: 30
     runs-on: ubuntu-24.04
     environment: maven-central
     steps:

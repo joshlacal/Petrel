@@ -17,6 +17,7 @@ concurrency:
 jobs:
   validate-docs:
     name: Validate documentation (read-only)
+    timeout-minutes: 45
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1

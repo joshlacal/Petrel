@@ -2,4 +2,4 @@
 jdk:
   - openjdk17
 install:
-  - ./gradlew -p kotlin publishToMavenLocal
+  - ./kotlin/gradlew -p kotlin publishToMavenLocal

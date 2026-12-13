@@ -41,6 +41,7 @@ jobs:
   server-macos:
     name: Server package (macOS)
     if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+    timeout-minutes: 45
     runs-on: xcode-27
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -89,6 +90,7 @@ jobs:
   server-linux:
     name: Server package (Linux, Swift 6.4.2)
     if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+    timeout-minutes: 45
     runs-on: ubuntu-24.04
     container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
     steps:
@@ -138,6 +140,7 @@ jobs:
   ts-client-interop:
     name: TypeScript client against Swift and Rust OAuth servers
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    timeout-minutes: 45
     runs-on: ubuntu-24.04
     container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
     env:
@@ -216,6 +219,7 @@ jobs:
     # @atproto/repo: full export, MST root, diff CAR, record proofs. Root package.
     name: TypeScript reference against Petrel-written repositories
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    timeout-minutes: 45
     runs-on: ubuntu-24.04
     container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
     env:

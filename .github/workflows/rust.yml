@@ -52,6 +52,7 @@ concurrency:
 jobs:
   lint-test:
     name: Rust lint and unit tests
+    timeout-minutes: 45
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -63,6 +64,10 @@ jobs:
           persist-credentials: false
       - name: Install checksum-pinned rustup
         run: bash petrel-e2e/ci/install-rustup.sh
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: 'rust -> target'
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Lint all targets
@@ -84,6 +89,7 @@ jobs:
 
   windows:
     name: Windows ACL and FileSecretStore tests
+    timeout-minutes: 45
     runs-on: windows-latest
     defaults:
       run:
@@ -93,6 +99,10 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: 'rust -> target'
       - name: Lint Windows ACL and file-store targets
         run: cargo clippy --locked -p petrel-win-acl -p petrel -p petrel-atproto --features file-store --all-targets -- -D warnings
       - name: Run petrel-win-acl tests
@@ -102,6 +112,7 @@ jobs:
 
   wasm32:
     name: Browser-target SDK build and Node tests
+    timeout-minutes: 45
     runs-on: ubuntu-24.04
     env:
       NODE_VERSION: v22.23.5
@@ -116,6 +127,10 @@ jobs:
           persist-credentials: false
       - name: Install checksum-pinned rustup
         run: bash petrel-e2e/ci/install-rustup.sh
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: 'rust -> target'
       - name: Build the SDK crates for wasm32
         run: |
           cargo build --locked --target wasm32-unknown-unknown --no-default-features --features wasm \
@@ -160,6 +175,7 @@ jobs:
 
   e2e:
     name: Rust client against the Swift OAuth and CAB servers
+    timeout-minutes: 60
     runs-on: ubuntu-24.04
     container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
     defaults:
@@ -201,6 +217,10 @@ jobs:
       - name: Install checksum-pinned rustup
         working-directory: rust
         run: bash petrel-e2e/ci/install-rustup.sh
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: 'rust -> target'
       - name: Run local Rust and Swift interoperability tests
         working-directory: rust
         env:

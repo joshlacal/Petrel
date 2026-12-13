@@ -13,7 +13,8 @@ make_fixture() {
   mkdir -p \
     "$fixture/Scripts/tests" \
     "$fixture/Tests/ReleaseScripts" \
-    "$fixture/.github/workflows"
+    "$fixture/.github/workflows" \
+    "$fixture/.github/actions"
   for relative in \
     Scripts/activate-release-toolchain.sh \
     Scripts/release-tool-identity.sh \
@@ -41,6 +42,7 @@ make_fixture() {
     chmod +x "$fixture/$relative"
   done
   cp "$ROOT"/.github/workflows/*.yml "$fixture/.github/workflows/"
+  cp -R "$ROOT"/.github/actions/* "$fixture/.github/actions/"
   "$fixture/Scripts/verify-release-workflow-topology.sh"
 }
 
@@ -62,7 +64,7 @@ expect_failure() {
 
 fixture=$TMP/minimum-test-runner-isolation
 make_fixture "$fixture"
-/usr/bin/ruby - "$fixture/.github/workflows/release.yml" <<'RUBY'
+/usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
 reviewed = '"$RELEASE_SWIFT" test --no-parallel --enable-xctest --disable-swift-testing'
@@ -70,17 +72,14 @@ unsafe = '"$RELEASE_SWIFT" test --parallel --enable-xctest --enable-swift-testin
 abort "minimum test runner fixture did not match" unless source.include?(reviewed)
 File.binwrite(path, source.sub(reviewed, unsafe))
 RUBY
-expect_failure "$fixture" 'release macOS must preserve the exact minimum/newest-stable test branch'
+expect_failure "$fixture" 'Reusable Swift gate macOS must preserve the exact minimum/newest-stable test branch'
 
-for workflow in release.yml swift.yml; do
-  case $workflow in
-    release.yml) label='release' ;;
-    swift.yml) label='Swift compatibility' ;;
-  esac
+workflow=_swift-gate.yml
+label='Reusable Swift gate'
 
-  fixture=$TMP/minimum-platform-proof-uses-xcodebuild-${workflow%.yml}
-  make_fixture "$fixture"
-  /usr/bin/ruby - "$fixture/.github/workflows/$workflow" <<'RUBY'
+fixture=$TMP/minimum-platform-proof-uses-xcodebuild
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/$workflow" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
 reviewed = '            "$RELEASE_SWIFT" build ' + 92.chr + "\n"
@@ -88,11 +87,11 @@ abort "minimum SwiftPM platform proof fixture did not match" unless source.inclu
 replacement = '            "$RELEASE_XCODEBUILD" ' + 92.chr + "\n"
 File.binwrite(path, source.sub(reviewed, replacement))
 RUBY
-  expect_failure "$fixture" "$label platform proof paths, triple, SDK, scratch, and simulator destination must occur exactly once"
+expect_failure "$fixture" "$label platform proof paths, triple, SDK, scratch, and simulator destination must occur exactly once"
 
-  fixture=$TMP/newest-platform-proof-uses-swiftpm-${workflow%.yml}
-  make_fixture "$fixture"
-  /usr/bin/ruby - "$fixture/.github/workflows/$workflow" <<'RUBY'
+fixture=$TMP/newest-platform-proof-uses-swiftpm
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/$workflow" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
 reviewed = '            Scripts/verify-owned-warnings.sh ios-simulator -- "$RELEASE_XCODEBUILD" ' + 92.chr + "\n"
@@ -103,11 +102,11 @@ cross = '            "$RELEASE_SWIFT" build ' + 92.chr + "\n" \
   + '              --sdk "$SDK_PATH"' + "\n"
 File.binwrite(path, source.sub(reviewed, cross + reviewed))
 RUBY
-  expect_failure "$fixture" "$label platform proof paths, triple, SDK, scratch, and simulator destination must occur exactly once"
+expect_failure "$fixture" "$label platform proof paths, triple, SDK, scratch, and simulator destination must occur exactly once"
 
-  fixture=$TMP/extra-xcodebuild-outside-platform-proof-${workflow%.yml}
-  make_fixture "$fixture"
-  /usr/bin/ruby - "$fixture/.github/workflows/$workflow" <<'RUBY'
+fixture=$TMP/extra-xcodebuild-outside-platform-proof
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/$workflow" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
 reviewed = "              build\n          fi\n"
@@ -116,11 +115,11 @@ extra = '          "$RELEASE_XCODEBUILD" -scheme Petrel -destination ' \
   + "'generic/platform=iOS' build\n"
 File.binwrite(path, source.sub(reviewed, reviewed + extra))
 RUBY
-  expect_failure "$fixture" "$label platform proof commands must not occur outside reviewed lane conditional"
+expect_failure "$fixture" "$label platform proof commands must not occur outside reviewed lane conditional"
 
-  fixture=$TMP/extra-swiftpm-outside-platform-proof-${workflow%.yml}
-  make_fixture "$fixture"
-  /usr/bin/ruby - "$fixture/.github/workflows/$workflow" <<'RUBY'
+fixture=$TMP/extra-swiftpm-outside-platform-proof
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/$workflow" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
 reviewed = "              build\n          fi\n"
@@ -129,12 +128,12 @@ extra = '          "$RELEASE_SWIFT" build --scratch-path .build/wrong ' \
   + '--triple x86_64-apple-ios17.0 --sdk /tmp/wrong-sdk' + "\n"
 File.binwrite(path, source.sub(reviewed, reviewed + extra))
 RUBY
-  expect_failure "$fixture" "$label platform proof commands must not occur outside reviewed lane conditional"
+expect_failure "$fixture" "$label platform proof commands must not occur outside reviewed lane conditional"
 
-  while IFS='|' read -r slug command; do
-    fixture=$TMP/alternate-swift-outside-platform-proof-${workflow%.yml}-$slug
-    make_fixture "$fixture"
-    /usr/bin/ruby - "$fixture/.github/workflows/$workflow" "$command" <<'RUBY'
+while IFS='|' read -r slug command; do
+  fixture=$TMP/alternate-swift-outside-platform-proof-$slug
+  make_fixture "$fixture"
+  /usr/bin/ruby - "$fixture/.github/workflows/$workflow" "$command" <<'RUBY'
 path = ARGV.fetch(0)
 command = ARGV.fetch(1)
 source = File.binread(path)
@@ -142,40 +141,40 @@ reviewed = "              build\n          fi\n"
 abort "platform proof tail fixture did not match" unless source.include?(reviewed)
 File.binwrite(path, source.sub(reviewed, reviewed + "          #{command}\n"))
 RUBY
-    expect_failure "$fixture" "$label platform proof commands must not occur outside reviewed lane conditional"
-  done <<'CASES'
+  expect_failure "$fixture" "$label platform proof commands must not occur outside reviewed lane conditional"
+done <<'CASES'
 ambient|swift build
 absolute|/usr/bin/swift build
 braced|"${RELEASE_SWIFT}" build
 substitution|$(command -v swift) build
 CASES
 
-  fixture=$TMP/ambient-swift-before-platform-proof-${workflow%.yml}
-  make_fixture "$fixture"
-  /usr/bin/ruby - "$fixture/.github/workflows/$workflow" <<'RUBY'
+fixture=$TMP/ambient-swift-before-platform-proof
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/$workflow" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
 reviewed = "          if [[ $RELEASE_TOOLCHAIN_LANE == minimum ]]; then\n"
 abort "platform proof opening fixture did not match" unless source.include?(reviewed)
 File.binwrite(path, source.sub(reviewed, "          swift build\n" + reviewed))
 RUBY
-  expect_failure "$fixture" "$label platform proof commands must not occur outside reviewed lane conditional"
+expect_failure "$fixture" "$label platform proof commands must not occur outside reviewed lane conditional"
 
-  fixture=$TMP/ambient-swift-inside-platform-proof-${workflow%.yml}
-  make_fixture "$fixture"
-  /usr/bin/ruby - "$fixture/.github/workflows/$workflow" <<'RUBY'
+fixture=$TMP/ambient-swift-inside-platform-proof
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/$workflow" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
 reviewed = '            SDK_PATH=$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-path)' + "\n"
 abort "platform proof SDK fixture did not match" unless source.include?(reviewed)
 File.binwrite(path, source.sub(reviewed, reviewed + "            swift build\n"))
 RUBY
-  expect_failure "$fixture" "$label platform proof must keep minimum SwiftPM-cross and newest simulator xcodebuild isolated"
+expect_failure "$fixture" "$label platform proof must keep minimum SwiftPM-cross and newest simulator xcodebuild isolated"
 
-  for extra_name in duplicate alternate; do
-    fixture=$TMP/extra-macos-build-step-${workflow%.yml}-$extra_name
-    make_fixture "$fixture"
-    /usr/bin/ruby - "$fixture/.github/workflows/$workflow" "$extra_name" <<'RUBY'
+for extra_name in duplicate alternate; do
+  fixture=$TMP/extra-macos-build-step-$extra_name
+  make_fixture "$fixture"
+  /usr/bin/ruby - "$fixture/.github/workflows/$workflow" "$extra_name" <<'RUBY'
 path = ARGV.fetch(0)
 extra_name = ARGV.fetch(1)
 source = File.binread(path)
@@ -193,17 +192,17 @@ extra = <<~YAML.lines.map { |line| "      #{line}" }.join
 YAML
 File.binwrite(path, source.sub(anchor, "\n" + extra + "  linux:\n"))
 RUBY
-    if [[ $extra_name == duplicate ]]; then
-      expect_failure "$fixture" "$label macOS must contain exactly one reviewed build step"
-    else
-      expect_failure "$fixture" "$label macOS other run steps must not contain build or platform proof primitives"
-    fi
-  done
+  if [[ $extra_name == duplicate ]]; then
+    expect_failure "$fixture" "$label macOS must contain exactly one reviewed build step"
+  else
+    expect_failure "$fixture" "$label macOS other run steps must not contain build or platform proof primitives"
+  fi
+done
 
-  for indirect_build in variable wrapper; do
-    fixture=$TMP/indirect-extra-macos-build-step-${workflow%.yml}-$indirect_build
-    make_fixture "$fixture"
-    /usr/bin/ruby - "$fixture/.github/workflows/$workflow" "$indirect_build" <<'RUBY'
+for indirect_build in variable wrapper; do
+  fixture=$TMP/indirect-extra-macos-build-step-$indirect_build
+  make_fixture "$fixture"
+  /usr/bin/ruby - "$fixture/.github/workflows/$workflow" "$indirect_build" <<'RUBY'
 path = ARGV.fetch(0)
 indirect_build = ARGV.fetch(1)
 source = File.binread(path)
@@ -226,13 +225,13 @@ extra = "      - name: Adversarial assembled build\n" \
   "        run: |\n#{indented_body}"
 File.binwrite(path, source.sub(anchor, "\n" + extra + "  linux:\n"))
 RUBY
-    expect_failure "$fixture" "$label macOS other run steps must not contain build or platform proof primitives"
-  done
+  expect_failure "$fixture" "$label macOS other run steps must not contain build or platform proof primitives"
+done
 
-  for metadata_mutation in shell if env continue-on-error; do
-    fixture=$TMP/reviewed-build-step-metadata-${workflow%.yml}-$metadata_mutation
-    make_fixture "$fixture"
-    /usr/bin/ruby - "$fixture/.github/workflows/$workflow" "$metadata_mutation" <<'RUBY'
+for metadata_mutation in shell if env continue-on-error; do
+  fixture=$TMP/reviewed-build-step-metadata-$metadata_mutation
+  make_fixture "$fixture"
+  /usr/bin/ruby - "$fixture/.github/workflows/$workflow" "$metadata_mutation" <<'RUBY'
 path = ARGV.fetch(0)
 metadata_mutation = ARGV.fetch(1)
 source = File.binread(path)
@@ -256,43 +255,53 @@ else
 end
 File.binwrite(path, source.sub(anchor, replacement))
 RUBY
-    expect_failure "$fixture" "$label macOS reviewed build step metadata must be exact"
-  done
+  expect_failure "$fixture" "$label macOS reviewed build step metadata must be exact"
+done
 
-  for job_control in if continue-on-error timeout env defaults-shell defaults-working-directory; do
-    fixture=$TMP/macos-job-control-${workflow%.yml}-$job_control
-    make_fixture "$fixture"
-    /usr/bin/ruby - "$fixture/.github/workflows/$workflow" "$job_control" <<'RUBY'
+for job_control in if continue-on-error timeout env defaults-shell defaults-working-directory; do
+  fixture=$TMP/macos-job-control-$job_control
+  make_fixture "$fixture"
+  /usr/bin/ruby - "$fixture/.github/workflows/$workflow" "$job_control" <<'RUBY'
 path = ARGV.fetch(0)
 job_control = ARGV.fetch(1)
 source = File.binread(path)
 anchor = "  macos:\n"
 abort "macOS job fixture did not match" unless source.include?(anchor)
-control = case job_control
-when "if"
-  "    if: ${{ false }}\n"
-when "continue-on-error"
-  "    continue-on-error: true\n"
-when "timeout"
-  "    timeout-minutes: 1\n"
-when "env"
-  "    env:\n      RELEASE_SWIFT: /usr/bin/true\n"
-when "defaults-shell"
-  "    defaults:\n      run:\n        shell: /usr/bin/true {0}\n"
-when "defaults-working-directory"
-  "    defaults:\n      run:\n        working-directory: /tmp\n"
+if job_control == "timeout"
+  abort "macOS timeout fixture did not match" unless source.include?("    timeout-minutes: 60\n")
+  File.binwrite(path, source.sub("    timeout-minutes: 60\n", "    timeout-minutes: 1\n"))
 else
-  abort "unknown job control"
+  control = case job_control
+  when "if"
+    "    if: ${{ false }}\n"
+  when "continue-on-error"
+    "    continue-on-error: true\n"
+  when "env"
+    "    env:\n      RELEASE_SWIFT: /usr/bin/true\n"
+  when "defaults-shell"
+    "    defaults:\n      run:\n        shell: /usr/bin/true {0}\n"
+  when "defaults-working-directory"
+    "    defaults:\n      run:\n        working-directory: /tmp\n"
+  else
+    abort "unknown job control"
+  end
+  File.binwrite(path, source.sub(anchor, anchor + control))
 end
-File.binwrite(path, source.sub(anchor, anchor + control))
 RUBY
-    expect_failure "$fixture" "$label macOS job metadata must be exact"
-  done
+  expect_failure "$fixture" "$label macOS job metadata must be exact"
+done
+
+for wf in release.yml swift.yml _swift-gate.yml; do
+  case $wf in
+    release.yml) wf_label='release' ;;
+    swift.yml) wf_label='Swift compatibility' ;;
+    _swift-gate.yml) wf_label='Reusable Swift gate' ;;
+  esac
 
   for workflow_control in defaults-shell defaults-working-directory; do
-    fixture=$TMP/workflow-control-${workflow%.yml}-$workflow_control
+    fixture=$TMP/workflow-control-${wf%.yml}-$workflow_control
     make_fixture "$fixture"
-    /usr/bin/ruby - "$fixture/.github/workflows/$workflow" "$workflow_control" <<'RUBY'
+    /usr/bin/ruby - "$fixture/.github/workflows/$wf" "$workflow_control" <<'RUBY'
 path = ARGV.fetch(0)
 workflow_control = ARGV.fetch(1)
 source = File.binread(path)
@@ -306,13 +315,13 @@ end
 defaults = "\ndefaults:\n  run:\n#{setting}jobs:\n"
 File.binwrite(path, source.sub(anchor, defaults))
 RUBY
-    expect_failure "$fixture" "$label workflow control metadata must be exact"
+    expect_failure "$fixture" "$wf_label workflow control metadata must be exact"
   done
 
   for yaml_decoration in anchor explicit-tag; do
-    fixture=$TMP/yaml-decoration-${workflow%.yml}-$yaml_decoration
+    fixture=$TMP/yaml-decoration-${wf%.yml}-$yaml_decoration
     make_fixture "$fixture"
-    /usr/bin/ruby - "$fixture/.github/workflows/$workflow" "$yaml_decoration" <<'RUBY'
+    /usr/bin/ruby - "$fixture/.github/workflows/$wf" "$yaml_decoration" <<'RUBY'
 path = ARGV.fetch(0)
 yaml_decoration = ARGV.fetch(1)
 source = File.binread(path)
@@ -327,21 +336,10 @@ RUBY
     fi
   done
 
-  fixture=$TMP/newest-stable-runner-${workflow%.yml}
-  make_fixture "$fixture"
-  /usr/bin/ruby - "$fixture/.github/workflows/$workflow" <<'RUBY'
-path = ARGV.fetch(0)
-source = File.binread(path)
-reviewed = "          - lane: newest-stable\n            runner: xcode-27\n"
-abort "newest-stable runner fixture did not match" unless source.scan(reviewed).length == 1
-File.binwrite(path, source.sub(reviewed, "          - lane: newest-stable\n            runner: self-hosted\n"))
-RUBY
-  expect_failure "$fixture" "$label newest-stable Apple toolchain tuple must be exact"
-
   for key_decoration in anchor explicit-tag; do
-    fixture=$TMP/yaml-key-decoration-${workflow%.yml}-$key_decoration
+    fixture=$TMP/yaml-key-decoration-${wf%.yml}-$key_decoration
     make_fixture "$fixture"
-    /usr/bin/ruby - "$fixture/.github/workflows/$workflow" "$key_decoration" <<'RUBY'
+    /usr/bin/ruby - "$fixture/.github/workflows/$wf" "$key_decoration" <<'RUBY'
 path = ARGV.fetch(0)
 key_decoration = ARGV.fetch(1)
 source = File.binread(path)
@@ -355,22 +353,34 @@ RUBY
       expect_failure "$fixture" 'YAML explicit tags are forbidden'
     fi
   done
+done
 
-  fixture=$TMP/overridden-platform-sdk-path-${workflow%.yml}
-  make_fixture "$fixture"
-  /usr/bin/ruby - "$fixture/.github/workflows/$workflow" <<'RUBY'
+fixture=$TMP/newest-stable-runner
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "          - lane: newest-stable\n            runner: xcode-27\n"
+abort "newest-stable runner fixture did not match" unless source.scan(reviewed).length == 1
+File.binwrite(path, source.sub(reviewed, "          - lane: newest-stable\n            runner: self-hosted\n"))
+RUBY
+expect_failure "$fixture" 'Reusable Swift gate newest-stable Apple toolchain tuple must be exact'
+
+fixture=$TMP/overridden-platform-sdk-path
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
 reviewed = '            test -d "$SDK_PATH"' + "\n"
 abort "SDK path validation fixture did not match" unless source.include?(reviewed)
 File.binwrite(path, source.sub(reviewed, "            SDK_PATH=/tmp/attacker-sdk\n" + reviewed))
 RUBY
-  expect_failure "$fixture" "$label platform proof paths, triple, SDK, scratch, and simulator destination must occur exactly once"
+expect_failure "$fixture" 'Reusable Swift gate platform proof paths, triple, SDK, scratch, and simulator destination must occur exactly once'
 
-  while IFS='|' read -r slug marker; do
-    fixture=$TMP/duplicate-platform-proof-${workflow%.yml}-$slug
-    make_fixture "$fixture"
-    /usr/bin/ruby - "$fixture/.github/workflows/$workflow" "$marker" <<'RUBY'
+while IFS='|' read -r slug marker; do
+  fixture=$TMP/duplicate-platform-proof-$slug
+  make_fixture "$fixture"
+  /usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" "$marker" <<'RUBY'
 path = ARGV.fetch(0)
 marker = ARGV.fetch(1)
 source = File.binread(path)
@@ -378,8 +388,8 @@ line = source.lines.find { |candidate| candidate.include?(marker) }
 abort "platform proof cardinality fixture did not match #{marker.inspect}" unless line
 File.binwrite(path, source.sub(line, line + line))
 RUBY
-    expect_failure "$fixture" "$label platform proof paths, triple, SDK, scratch, and simulator destination must occur exactly once"
-  done <<'CASES'
+  expect_failure "$fixture" 'Reusable Swift gate platform proof paths, triple, SDK, scratch, and simulator destination must occur exactly once'
+done <<'CASES'
 sdk-path|SDK_PATH=$("$RELEASE_XCRUN" --sdk iphoneos --show-sdk-path)
 directory|test -d "$SDK_PATH"
 runtime|--show-sdk-version)" = '27.0'
@@ -388,9 +398,8 @@ triple|--triple arm64-apple-ios18.0
 sdk-argument|--sdk "$SDK_PATH"
 simulator-destination|-destination 'generic/platform=iOS Simulator'
 CASES
-done
 
-for api_mutation in minimum false delete-if shell continue-on-error env delete duplicate; do
+for api_mutation in false shell continue-on-error env delete duplicate; do
   fixture=$TMP/release-api-compatibility-$api_mutation
   make_fixture "$fixture"
   /usr/bin/ruby - "$fixture/.github/workflows/release.yml" "$api_mutation" <<'RUBY'
@@ -399,18 +408,13 @@ api_mutation = ARGV.fetch(1)
 source = File.binread(path)
 anchor = <<~'YAML'.lines.map { |line| "      #{line}" }.join
   - name: Diagnose API compatibility against exact 0.1.0
-    if: ${{ matrix.lane == 'newest-stable' }}
     shell: bash
     run: Scripts/run-api-compatibility.sh --current-git-checkout --breakage-allowlist-path api-breakage-allowlist.txt
 YAML
 abort "API compatibility step fixture did not match" unless source.scan(anchor).length == 1
 replacement = case api_mutation
-when "minimum"
-  anchor.sub("matrix.lane == 'newest-stable'", "matrix.lane == 'minimum'")
 when "false"
-  anchor.sub("${{ matrix.lane == 'newest-stable' }}", "${{ false }}")
-when "delete-if"
-  anchor.sub("        if: ${{ matrix.lane == 'newest-stable' }}\n", "")
+  anchor.sub("        shell: bash\n", "        if: ${{ false }}\n        shell: bash\n")
 when "shell"
   anchor.sub("shell: bash", "shell: bash -c 'exit 0' {0}")
 when "continue-on-error"
@@ -426,7 +430,7 @@ else
 end
 File.binwrite(path, source.sub(anchor, replacement))
 RUBY
-  expect_failure "$fixture" 'release API compatibility must run exactly once in newest-stable only'
+  expect_failure "$fixture" 'release API compatibility must run exactly once in release-checks'
 done
 
 fixture=$TMP/swift-extra-self-hosted-build-job
@@ -434,17 +438,18 @@ make_fixture "$fixture"
 /usr/bin/ruby - "$fixture/.github/workflows/swift.yml" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
-anchor = "\n  linux:\n"
-abort "Swift linux job fixture did not match" unless source.include?(anchor)
+anchor = "  swift-gate:\n"
+abort "Swift caller job fixture did not match" unless source.include?(anchor)
 extra = <<~'YAML'.lines.map { |line| "  #{line}" }.join
   unreviewed-build:
+    timeout-minutes: 10
     runs-on: self-hosted
     steps:
       - run: /usr/bin/xcodebuild -scheme Attacker build
 YAML
-File.binwrite(path, source.sub(anchor, "\n" + extra + "  linux:\n"))
+File.binwrite(path, source.sub(anchor, extra + "\n" + anchor))
 RUBY
-expect_failure "$fixture" 'Swift compatibility complete parsed workflow semantics must be exact'
+expect_failure "$fixture" 'Swift workflow must call _swift-gate.yml in pull_request mode'
 
 fixture=$TMP/docc-validation-step-toolchain-override
 make_fixture "$fixture"
@@ -484,49 +489,72 @@ File.binwrite(path, source.sub(anchor, replacement))
 RUBY
 expect_failure "$fixture" 'release complete parsed workflow semantics must be exact'
 
-fixture=$TMP/minimum-apple-toolchain-build-drift
+fixture=$TMP/tagged-consumer-cache-leak
 make_fixture "$fixture"
 /usr/bin/ruby - "$fixture/.github/workflows/release.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+anchor = "      - name: Validate exact release tag\n"
+abort "tagged consumer tag guard fixture did not match" unless source.include?(anchor)
+cache_step = <<'YAML'
+      - name: Leak cache into clean consumer
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: .build/checkouts
+          key: leaked
+YAML
+File.binwrite(path, source.sub(anchor, cache_step + anchor))
+RUBY
+expect_failure "$fixture" 'tagged-clean-consumer must remain isolated from any cache action'
+
+fixture=$TMP/missing-timeout-minutes
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/lint.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+old = "    timeout-minutes: 15\n"
+abort "timeout fixture did not match" unless source.include?(old)
+File.binwrite(path, source.sub(old, ""))
+RUBY
+expect_failure "$fixture" 'lint.yml hygiene must declare a positive integer timeout-minutes'
+
+fixture=$TMP/minimum-apple-toolchain-build-drift
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
 reviewed = "            xcode-build: '27A266a'\n"
 abort "minimum Apple toolchain fixture did not match" unless source.include?(reviewed)
 File.binwrite(path, source.sub(reviewed, "            xcode-build: '27A266b'\n"))
 RUBY
-expect_failure "$fixture" 'release minimum Apple toolchain tuple must be exact Xcode 27.0'
+expect_failure "$fixture" 'Reusable Swift gate minimum Apple toolchain tuple must be exact Xcode 27.0'
 
-for workflow in release.yml swift.yml; do
-  case $workflow in
-    release.yml) label='release matrix' ;;
-    swift.yml) label='Swift compatibility matrix' ;;
-  esac
-  fixture=$TMP/unquoted-xcode-build-${workflow%.yml}
-  make_fixture "$fixture"
-  /usr/bin/ruby - "$fixture/.github/workflows/$workflow" <<'RUBY'
+fixture=$TMP/unquoted-xcode-build-swift-gate
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
 quoted = "            xcode-build: '27A266a'\n"
 abort "quoted Xcode build fixture did not match" unless source.include?(quoted)
 File.binwrite(path, source.sub(quoted, "            xcode-build: 27A266a\n"))
 RUBY
-  expect_failure "$fixture" "$label must source-quote Xcode build identity '27A266a'"
-done
+expect_failure "$fixture" "Reusable Swift gate matrix must source-quote Xcode build identity '27A266a'"
 
-for workflow in release.yml docc.yml; do
-  case $workflow in
-    release.yml) label='release tagged consumer' ;;
-    docc.yml) label='DocC' ;;
+for wf in release.yml docc.yml; do
+  case $wf in
+    release.yml) wf_label='release tagged consumer' ;;
+    docc.yml) wf_label='DocC' ;;
   esac
-  fixture=$TMP/unquoted-xcode-export-${workflow%.yml}
+  fixture=$TMP/unquoted-xcode-export-${wf%.yml}
   make_fixture "$fixture"
-  /usr/bin/ruby - "$fixture/.github/workflows/$workflow" <<'RUBY'
+  /usr/bin/ruby - "$fixture/.github/workflows/$wf" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
 quoted = "          export RELEASE_XCODE_BUILD='27A266a'\n"
 abort "quoted Xcode build export fixture did not match" unless source.include?(quoted)
 File.binwrite(path, source.sub(quoted, "          export RELEASE_XCODE_BUILD=27A266a\n"))
 RUBY
-  expect_failure "$fixture" "$label must source-quote Xcode build identity '27A266a'"
+  expect_failure "$fixture" "$wf_label must source-quote Xcode build identity '27A266a'"
 done
 
 fixture=$TMP/minimum-apple-toolchain-activation-drift
@@ -540,9 +568,9 @@ File.binwrite(path, source.sub(reviewed, '$RELEASE_XCODE_BUILD != 27A266b'))
 RUBY
 expect_failure "$fixture" 'activation minimum Apple toolchain tuple must be exact Xcode 27.0'
 
-fixture=$TMP/release-newest-stable-test-runner-deleted
+fixture=$TMP/newest-stable-test-runner-deleted
 make_fixture "$fixture"
-/usr/bin/ruby - "$fixture/.github/workflows/release.yml" <<'RUBY'
+/usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
 reviewed = [
@@ -552,14 +580,14 @@ reviewed = [
   '              "$RELEASE_SWIFT" test --filter DAGCBORJSONBridgeTests',
   '          fi',
 ].join("\n") + "\n"
-abort "release newest-stable runner fixture did not match" unless source.include?(reviewed)
+abort "newest-stable runner fixture did not match" unless source.include?(reviewed)
 File.binwrite(path, source.sub(reviewed, "          fi\n"))
 RUBY
-expect_failure "$fixture" 'release macOS must preserve the exact minimum/newest-stable test branch'
+expect_failure "$fixture" 'Reusable Swift gate macOS must preserve the exact minimum/newest-stable test branch'
 
-fixture=$TMP/swift-newest-stable-test-runner-weakened
+fixture=$TMP/newest-stable-test-runner-weakened
 make_fixture "$fixture"
-/usr/bin/ruby - "$fixture/.github/workflows/swift.yml" <<'RUBY'
+/usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
 reviewed = 'Scripts/verify-owned-warnings.sh tests -- "$RELEASE_SWIFT" test'
@@ -567,7 +595,7 @@ weakened = reviewed + ' --disable-swift-testing'
 abort "Swift newest-stable runner fixture did not match" unless source.include?(reviewed)
 File.binwrite(path, source.sub(reviewed, weakened))
 RUBY
-expect_failure "$fixture" 'Swift compatibility macOS must preserve the exact minimum/newest-stable test branch'
+expect_failure "$fixture" 'Reusable Swift gate macOS must preserve the exact minimum/newest-stable test branch'
 
 fixture=$TMP/yaml-inventory
 make_fixture "$fixture"
@@ -579,6 +607,7 @@ printf '%s\n' \
   '  contents: write' \
   'jobs:' \
   '  unsafe:' \
+  '    timeout-minutes: 10' \
   '    runs-on: ubuntu-24.04' \
   '    steps:' \
   '      - uses: actions/checkout@v4' \
@@ -673,18 +702,18 @@ File.binwrite(path, source.sub(old, "'on':\n  pull_request:\n"))
 RUBY
 expect_failure "$fixture" 'sync workflow events must be exactly schedule and workflow_dispatch'
 
-for workflow in \
+for wf in \
+  _swift-gate.yml \
   release.yml \
   docc.yml \
   generator.yml \
   kotlin.yml \
   lint.yml \
   oauth-server.yml \
-  swift.yml \
   sync-lexicons.yml; do
-  fixture=$TMP/job-level-permissions-${workflow%.yml}
+  fixture=$TMP/job-level-permissions-${wf%.yml}
   make_fixture "$fixture"
-  /usr/bin/ruby - "$fixture/.github/workflows/$workflow" <<'RUBY'
+  /usr/bin/ruby - "$fixture/.github/workflows/$wf" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
 runs_on = source.match(/^    runs-on:[^\n]*\n/)
@@ -718,12 +747,12 @@ expect_failure "$fixture" 'tag guard is missing "/usr/bin/git merge-base --is-an
 
 fixture=$TMP/dependency-gate-order
 make_fixture "$fixture"
-/usr/bin/ruby - "$fixture/.github/workflows/swift.yml" <<'RUBY'
+/usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
 dependency = <<'YAML'
       - name: Validate bounded dependency requirements
-        if: "${{ github.event_name == 'pull_request' }}"
+        if: "${{ (inputs.dependency-gate-mode == 'tag' && startsWith(github.ref, 'refs/tags/')) || (inputs.dependency-gate-mode == 'pull_request' && github.event_name == 'pull_request') }}"
         shell: bash
         run: |
           set -euo pipefail
@@ -737,29 +766,29 @@ abort "activation ordering fixture did not match" unless source.include?(activat
 without_dependency = source.sub(dependency, "")
 File.binwrite(path, without_dependency.sub(activation, dependency + activation))
 RUBY
-expect_failure "$fixture" 'Swift compatibility dependency gate must immediately follow Xcode activation'
+expect_failure "$fixture" 'Reusable Swift gate dependency gate must immediately follow Xcode activation'
 
 fixture=$TMP/dependency-python-probe
 make_fixture "$fixture"
-/usr/bin/ruby - "$fixture/.github/workflows/release.yml" <<'RUBY'
+/usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
 probe = "          /bin/test -x /usr/bin/python3\n"
 abort "dependency Python probe fixture did not match" unless source.include?(probe)
 File.binwrite(path, source.sub(probe, ""))
 RUBY
-expect_failure "$fixture" 'release dependency gate has the wrong fail-closed run body'
+expect_failure "$fixture" 'Reusable Swift gate dependency gate has the wrong fail-closed run body'
 
-fixture=$TMP/dependency-release-condition
+fixture=$TMP/dependency-condition
 make_fixture "$fixture"
-/usr/bin/ruby - "$fixture/.github/workflows/release.yml" <<'RUBY'
+/usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
-condition = %Q(        if: "${{ startsWith(github.ref, 'refs/tags/') }}"\n)
-abort "dependency release condition fixture did not match" unless source.include?(condition)
+condition = %Q(        if: "${{ (inputs.dependency-gate-mode == 'tag' && startsWith(github.ref, 'refs/tags/')) || (inputs.dependency-gate-mode == 'pull_request' && github.event_name == 'pull_request') }}"\n)
+abort "dependency condition fixture did not match" unless source.include?(condition)
 File.binwrite(path, source.sub(condition, ""))
 RUBY
-expect_failure "$fixture" 'release dependency gate has the wrong event condition'
+expect_failure "$fixture" 'Reusable Swift gate dependency gate has the wrong event condition'
 
 for relative in \
   Scripts/tests/validate-dependency-requirements-contract.sh \
