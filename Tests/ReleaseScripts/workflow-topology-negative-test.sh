@@ -268,8 +268,8 @@ source = File.binread(path)
 anchor = "  macos:\n"
 abort "macOS job fixture did not match" unless source.include?(anchor)
 if job_control == "timeout"
-  abort "macOS timeout fixture did not match" unless source.include?("    timeout-minutes: 60\n")
-  File.binwrite(path, source.sub("    timeout-minutes: 60\n", "    timeout-minutes: 1\n"))
+  abort "macOS timeout fixture did not match" unless source.include?("    timeout-minutes: 120\n")
+  File.binwrite(path, source.sub("    timeout-minutes: 120\n", "    timeout-minutes: 1\n"))
 else
   control = case job_control
   when "if"
@@ -701,6 +701,28 @@ abort "sync trigger fixture did not match" unless source.include?(old)
 File.binwrite(path, source.sub(old, "'on':\n  pull_request:\n"))
 RUBY
 expect_failure "$fixture" 'sync workflow events must be exactly schedule and workflow_dispatch'
+
+fixture=$TMP/sync-unguarded-app-token
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/sync-lexicons.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+old = "        if: ${{ steps.app-creds.outputs.has_app_creds == 'true' }}\n"
+abort "sync app-token guard fixture did not match" unless source.include?(old)
+File.binwrite(path, source.sub(old, ""))
+RUBY
+expect_failure "$fixture" 'sync workflow GitHub App token step must be guarded by app-creds and immediately precede create-pull-request'
+
+fixture=$TMP/sync-missing-token-fallback
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/sync-lexicons.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+old = "          token: ${{ steps.app-token.outputs.token || github.token }}\n"
+abort "sync token fallback fixture did not match" unless source.include?(old)
+File.binwrite(path, source.sub(old, "          token: ${{ steps.app-token.outputs.token }}\n"))
+RUBY
+expect_failure "$fixture" 'create-pull-request token must use the minted GitHub App token with github.token fallback'
 
 for wf in \
   _swift-gate.yml \

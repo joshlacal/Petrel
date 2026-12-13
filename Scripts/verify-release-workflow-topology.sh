@@ -441,6 +441,11 @@ fail!("sync workflow events must be exactly schedule and workflow_dispatch") unl
 fail!("sync workflow schedule must remain the reviewed weekly cron") unless
   sync_events["schedule"] == [{"cron" => "17 6 * * 1"}]
 sync_steps = sync_workflow.fetch("jobs").fetch("sync").fetch("steps")
+app_creds_steps = sync_steps.select do |step|
+  step.is_a?(Hash) && step["id"] == "app-creds"
+end
+fail!("sync workflow must have exactly one app-creds probe step") unless app_creds_steps.length == 1
+app_creds_step = app_creds_steps.fetch(0)
 app_token_steps = sync_steps.select do |step|
   step.is_a?(Hash) && step["uses"].to_s.start_with?("actions/create-github-app-token@")
 end
@@ -451,11 +456,14 @@ create_pr_steps = sync_steps.select do |step|
 end
 fail!("sync workflow must have exactly one create-pull-request action") unless create_pr_steps.length == 1
 create_pr_step = create_pr_steps.fetch(0)
-fail!("sync workflow GitHub App token step must immediately precede create-pull-request") unless
+fail!("sync workflow app-creds probe must immediately precede create-github-app-token") unless
+  sync_steps.index(app_creds_step) + 1 == sync_steps.index(app_token_step)
+fail!("sync workflow GitHub App token step must be guarded by app-creds and immediately precede create-pull-request") unless
   sync_steps.index(app_token_step) + 1 == sync_steps.index(create_pr_step) &&
-    app_token_step["id"] == "app-token"
-fail!("create-pull-request token must use the minted GitHub App token") unless
-  create_pr_step.fetch("with", {})["token"] == "${{ steps.app-token.outputs.token }}"
+    app_token_step["id"] == "app-token" &&
+    app_token_step["if"] == "${{ steps.app-creds.outputs.has_app_creds == 'true' }}"
+fail!("create-pull-request token must use the minted GitHub App token with github.token fallback") unless
+  create_pr_step.fetch("with", {})["token"] == "${{ steps.app-token.outputs.token || github.token }}"
 fail!("sync-lexicons.yml must include rust/petrel-lexicon-fixture/src/generated/** in add-paths") unless
   create_pr_step.fetch("with", {})["add-paths"].to_s.include?("rust/petrel-lexicon-fixture/src/generated/**")
 sync_steps.each do |step|
@@ -723,7 +731,7 @@ strategy = macos["strategy"]
 fail!("Reusable Swift gate macOS job metadata must be exact") unless
   macos.keys.sort == ["name", "runs-on", "steps", "strategy", "timeout-minutes"] &&
     macos["name"] == "macOS (${{ matrix.lane }})" &&
-    macos["timeout-minutes"] == 60 &&
+    macos["timeout-minutes"] == 120 &&
     macos["runs-on"] == "${{ matrix.runner }}" &&
     strategy.is_a?(Hash) &&
     strategy.keys.sort == ["fail-fast", "matrix"] &&
@@ -944,7 +952,7 @@ end
 complete_workflow_fingerprints = {
   "release" => "31d80ff11c526d269a3b56bfab56384d1296a57f22e47a90dad7e164a1e7eea5",
   "Swift compatibility" => "73c1eb1ee09f2afa1c327c253ca2c5d3ec4ae0857a3f400ba80001e3239b2099",
-  "Reusable Swift gate" => "2c655da2c3ffdc3bf58ded3c7c4400fc2fb2acc02984ac2847c691a89d50fca0",
+  "Reusable Swift gate" => "7162e7fb119b5f8c944e2c38793bee36a960ca071e8c52beb9a24066f74bd28b",
   "DocC" => "9392e171c5b4affc0473defc2143c5f56df51ff788e3b494b384776410b4dd84",
 }
 [

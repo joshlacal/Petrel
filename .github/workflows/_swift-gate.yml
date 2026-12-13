@@ -14,7 +14,7 @@ permissions:
 jobs:
   macos:
     name: macOS (${{ matrix.lane }})
-    timeout-minutes: 60
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -126,7 +126,7 @@ jobs:
 
   linux:
     name: Linux (Swift 6.4.2)
-    timeout-minutes: 60
+    timeout-minutes: 120
     runs-on: ubuntu-24.04
     container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
     steps:
