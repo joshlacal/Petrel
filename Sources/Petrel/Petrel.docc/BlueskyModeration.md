@@ -115,7 +115,7 @@ func configureAcceptedLabelers(client: ATProtoClient) async throws {
 
 Proxying is chosen per call. Nothing is written to the client's shared headers, so a report addressed to one labeler does not affect the requests that follow. ``BskyAgent/createModerationReport(_:labeler:)`` sends `com.atproto.moderation.createReport` with `atproto-proxy` set to the labeler's `#atproto_labeler` service for that request only; without `labeler` the report goes to the PDS's default moderation service.
 
-`ATProtoClient.setReportLabeler(did:)` and `clearReportLabeler()` are deprecated. They set or remove `atproto-proxy` in the headers shared by every request of the client, so while a report labeler was set every call, not only reports, was routed to it, and clearing removed any proxy header whoever had set it. Use `createModerationReport(_:labeler:)` instead.
+`ATProtoClient.setReportLabeler(did:)` and `clearReportLabeler()` were removed in 4.0.0. They set or remove `atproto-proxy` in the headers shared by every request of the client, so while a report labeler was set every call, not only reports, was routed to it, and clearing removed any proxy header whoever had set it. Use `createModerationReport(_:labeler:)` instead.
 
 <!-- compile-example: bsky-moderation-report-and-proxy -->
 ```swift

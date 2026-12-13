@@ -10,7 +10,6 @@ import Foundation
     import FoundationNetworking
 #endif
 import Logging
-import Synchronization
 
 public struct PetrelLogEvent: Sendable {
     public enum Level: Sendable { case debug, info, warning, error }
@@ -64,72 +63,15 @@ public class LogManager {
         }
     }
 
-    // MARK: - Observer support (Swift Concurrency safe)
-
-    // DEPRECATED: Use PetrelAuthEvents for authentication event observation instead
-
-    private actor ObserverStore {
-        private var observers: [@Sendable (PetrelLogEvent) -> Void] = []
-        private(set) var hasObservers = false
-
-        func add(_ observer: @escaping @Sendable (PetrelLogEvent) -> Void) {
-            observers.append(observer)
-            hasObservers = true
-        }
-
-        func snapshot() -> [@Sendable (PetrelLogEvent) -> Void] {
-            observers
-        }
-    }
-
-    private static let observerStore = ObserverStore()
-
-    /// Cache for observer existence check (set once, read many times).
-    private static let cachedHasObservers = Mutex(false)
-
-    /// Register a callback to receive Petrel log events.
-    /// - Warning: DEPRECATED - Use `PetrelAuthEvents.addObserver()` for authentication events.
-    /// This method is maintained for backwards compatibility but should not be used for new code.
-    @available(*, deprecated, message: "Use PetrelAuthEvents.addObserver() for authentication events instead")
-    static func addObserver(_ observer: @escaping @Sendable (PetrelLogEvent) -> Void) {
-        Task {
-            await observerStore.add(observer)
-            cachedHasObservers.withLock { hasObservers in
-                hasObservers = true
-            }
-        }
-    }
-
-    private static func notifyObservers(_ event: PetrelLogEvent) {
-        // Fast path: check cached flag first to avoid Task creation when no observers
-        let hasObservers = cachedHasObservers.withLock { cachedValue in
-            cachedValue
-        }
-        guard hasObservers else { return }
-
-        // Only notify for auth-related warnings/errors to preserve backwards compatibility
-        // Regular logging (debug/info/network) no longer triggers observers
-        guard event.category == .authentication else { return }
-        guard event.level == .warning || event.level == .error else { return }
-
-        Task(priority: .background) {
-            let current = await observerStore.snapshot()
-            current.forEach { $0(event) }
-        }
-    }
-
     public static func logInfo(_ message: @autoclosure () -> String, category: LogCategory = .general) {
         let msg = message()
         getLogger(for: category).info("\(msg)")
-        notifyObservers(.init(level: .info, category: category, message: msg))
     }
 
     public static func logDebug(_ message: @autoclosure () -> String, category: LogCategory = .general) {
         #if DEBUG
             let msg = message()
             getLogger(for: category).debug("\(msg)")
-            // In Release builds, skip observer notification for debug entirely
-            notifyObservers(.init(level: .debug, category: category, message: msg))
         #endif
     }
 
@@ -137,13 +79,11 @@ public class LogManager {
     public static func logWarning(_ message: @autoclosure () -> String, category: LogCategory = .general) {
         let msg = message()
         getLogger(for: category).warning("\(msg)")
-        notifyObservers(.init(level: .warning, category: category, message: msg))
     }
 
     public static func logError(_ message: @autoclosure () -> String, category: LogCategory = .general) {
         let msg = message()
         getLogger(for: category).error("\(msg)")
-        notifyObservers(.init(level: .error, category: category, message: msg))
     }
 
     /// Logs a sensitive value with only the first few characters visible
@@ -522,13 +462,4 @@ public enum LogCategory: Sendable {
     case network
     case authentication
     case general
-}
-
-/// Public facade to register for Petrel log events without exposing internal logger type.
-/// - Warning: DEPRECATED - Use `PetrelAuthEvents.addObserver()` for authentication events.
-@available(*, deprecated, message: "Use PetrelAuthEvents.addObserver() for authentication events instead")
-public enum PetrelLog {
-    public static func addObserver(_ observer: @escaping @Sendable (PetrelLogEvent) -> Void) {
-        LogManager.addObserver(observer)
-    }
 }
