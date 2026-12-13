@@ -4,7 +4,7 @@ buildscript {
     // The Android app compiles this directory as a subproject and uses its own plugin classpath.
     if (project == rootProject) {
         repositories { mavenCentral() }
-        dependencies { classpath("org.jetbrains.dokka:dokka-gradle-plugin:2.3.0") }
+        dependencies { classpath("org.jetbrains.dokka:dokka-gradle-plugin:2.3.1") }
     }
 }
 
@@ -57,13 +57,13 @@ dependencies {
     // Kotlin Serialization for JSON and CBOR (DAG-CBOR WebSocket frames).
     // 1.12+ is built with Kotlin 2.4, which the Catbird Android app's Kotlin
     // 2.2 compiler cannot read; keep this at the newest 2.3-built release.
-    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-cbor:1.11.0")
+    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-cbor:1.13.0")
 
     // Ktor client for HTTP networking
-    api("io.ktor:ktor-client-core:3.6.1")
-    implementation("io.ktor:ktor-client-cio:3.6.1") // CIO engine
-    implementation("io.ktor:ktor-client-okhttp:3.6.1") // Bind public-network requests to vetted DNS answers.
+    api("io.ktor:ktor-client-core:3.6.2")
+    implementation("io.ktor:ktor-client-cio:3.6.2") // CIO engine
+    implementation("io.ktor:ktor-client-okhttp:3.6.2") // Bind public-network requests to vetted DNS answers.
     // JetstreamClient takes a caller OkHttpClient; 5.x provides Response.socket for the upgrade.
     api("com.squareup.okhttp3:okhttp:5.5.1")
     constraints {
@@ -71,10 +71,10 @@ dependencies {
         // Publishing the constraint keeps a consumer's compile and runtime classpaths on one okio.
         api("com.squareup.okio:okio:3.18.2")
     }
-    implementation("io.ktor:ktor-client-content-negotiation:3.6.1")
-    implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.1")
-    implementation("io.ktor:ktor-client-logging:3.6.1")
-    implementation("io.ktor:ktor-client-websockets:3.6.1")
+    implementation("io.ktor:ktor-client-content-negotiation:3.6.2")
+    implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.2")
+    implementation("io.ktor:ktor-client-logging:3.6.2")
+    implementation("io.ktor:ktor-client-websockets:3.6.2")
 
     // secp256k1 private-key operations (signing, public-key derivation, key generation)
     // run in bitcoin-core libsecp256k1 through ACINQ's JNI bindings. The API jar is pure
@@ -84,7 +84,7 @@ dependencies {
     // desktop/server natives (linux x86_64/aarch64, macOS universal, Windows x86_64). The
     // Catbird Android app compiles this directory as a subproject and adds
     // `secp256k1-kmp-jni-android` itself, so desktop natives stay out of the APK.
-    implementation("fr.acinq.secp256k1:secp256k1-kmp-jvm:0.24.0")
+    implementation("fr.acinq.secp256k1:secp256k1-kmp-jvm:0.26.0")
     val secp256k1JvmNatives = listOf("linux", "darwin", "mingw").map { "fr.acinq.secp256k1:secp256k1-kmp-jni-jvm-$it:0.24.0" }
     secp256k1JvmNatives.forEach { natives ->
         if (project == rootProject) runtimeOnly(natives)
@@ -95,12 +95,12 @@ dependencies {
     // Testing
     testImplementation(kotlin("test"))
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
-    testImplementation("io.ktor:ktor-client-mock:3.6.1")
+    testImplementation("io.ktor:ktor-client-mock:3.6.2")
     // A third engine for the caller-supplied socket tests: it ignores maxFrameSize instead of rejecting it.
-    testImplementation("io.ktor:ktor-client-java:3.6.1")
+    testImplementation("io.ktor:ktor-client-java:3.6.2")
     // Loopback WebSocket server for subscription/Jetstream transport tests.
-    testImplementation("io.ktor:ktor-server-cio:3.6.1")
-    testImplementation("io.ktor:ktor-server-websockets:3.6.1")
+    testImplementation("io.ktor:ktor-server-cio:3.6.2")
+    testImplementation("io.ktor:ktor-server-websockets:3.6.2")
 
     // Benchmark runtime
     "benchmarkImplementation"("org.jetbrains.kotlinx:kotlinx-benchmark-runtime:0.5.0")

@@ -5,7 +5,7 @@ pluginManagement {
     }
     // Used only when this project builds on its own. The Catbird Android app
     // includes it as a subproject, and its own Kotlin plugin version applies.
-    val kotlinVersion = "2.4.21"
+    val kotlinVersion = "2.5.0"
     plugins {
         kotlin("jvm") version kotlinVersion
         kotlin("plugin.serialization") version kotlinVersion
