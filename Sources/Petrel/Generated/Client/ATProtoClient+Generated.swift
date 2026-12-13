@@ -119,6 +119,9 @@ public actor ATProtoClient {
     /// The authentication mode.
     public let authMode: AuthMode
 
+    /// How this client selects and persists its active account DID.
+    public let accountSelectionMode: AccountSelectionMode
+
     /// Default service entrypoint used when no base URL is provided.
     public static let defaultBaseURL = URL(staticString: "https://bsky.social")
 
@@ -132,6 +135,7 @@ public actor ATProtoClient {
         didResolver: (any DIDResolving)? = nil
     ) async {
         authMode = .none
+        accountSelectionMode = .persisted
         isGatewayMode = false
         authManager = nil
         accountManager = nil
@@ -164,6 +168,7 @@ public actor ATProtoClient {
     ///   - bskyAppViewDID: Optional custom Bluesky AppView service DID (default: did:web:api.bsky.app#bsky_appview).
     ///   - bskyChatDID: Optional custom Bluesky Chat service DID (default: did:web:api.bsky.chat#bsky_chat).
     ///   - accessGroup: Optional keychain access group used for credential storage.
+    ///   - accountSelectionMode: Whether active account selection persists to shared storage or is pinned to one DID (default: `.persisted`).
     public init(
         baseURL: URL = ATProtoClient.defaultBaseURL,
         oauthConfig: OAuthConfig,
@@ -173,14 +178,16 @@ public actor ATProtoClient {
         didResolver: (any DIDResolving)? = nil,
         bskyAppViewDID: String = "did:web:api.bsky.app#bsky_appview",
         bskyChatDID: String = "did:web:api.bsky.chat#bsky_chat",
-        accessGroup: String? = nil
+        accessGroup: String? = nil,
+        accountSelectionMode: AccountSelectionMode = .persisted
     ) async throws {
         try await self.init(
             baseURL: baseURL, oauthConfig: oauthConfig, namespace: namespace,
             authMode: authMode, userAgent: userAgent,
             didResolver: didResolver, bskyAppViewDID: bskyAppViewDID,
             bskyChatDID: bskyChatDID, accessGroup: accessGroup,
-            credentialStorage: .platformDefault
+            credentialStorage: .platformDefault,
+            accountSelectionMode: accountSelectionMode
         )
     }
 
@@ -196,20 +203,33 @@ public actor ATProtoClient {
         bskyAppViewDID: String = "did:web:api.bsky.app#bsky_appview",
         bskyChatDID: String = "did:web:api.bsky.chat#bsky_chat",
         accessGroup: String? = nil,
-        credentialStorage: CredentialStorageConfiguration
+        credentialStorage: CredentialStorageConfiguration,
+        accountSelectionMode: AccountSelectionMode = .persisted
     ) async throws {
         // `.none` has no credentials to manage: reject it before touching storage.
         if case .none = authMode {
             throw APIError.unauthenticatedClient("Use the unauthenticated init for .none mode")
         }
+        if case let .pinned(did) = accountSelectionMode, did.isEmpty {
+            throw AccountError.invalidAccount
+        }
         // Initialize storage first — use locals then assign to optional properties
-        let theStorage = try KeychainStorage(namespace: namespace, accessGroup: accessGroup, credentialStorage: credentialStorage)
+        let theStorage = try KeychainStorage(
+            namespace: namespace,
+            accessGroup: accessGroup,
+            credentialStorage: credentialStorage,
+            allowLegacyGatewayMigration: !accountSelectionMode.isPinned
+        )
         storage = theStorage
         self.oauthConfig = oauthConfig
         self.authMode = authMode
+        self.accountSelectionMode = accountSelectionMode
 
         // Initialize account manager
-        let theAccountManager = await AccountManager(storage: theStorage)
+        let theAccountManager = await AccountManager(
+            storage: theStorage,
+            selectionMode: accountSelectionMode
+        )
         accountManager = theAccountManager
 
         // For gateway mode, always use the gateway URL as the base URL
@@ -273,15 +293,18 @@ public actor ATProtoClient {
             accountManager: theAccountManager,
             networkService: networkService,
             oauthConfig: oauthConfig,
-            didResolver: theDidResolver
+            didResolver: theDidResolver,
+            accountSelectionMode: accountSelectionMode
         )
         authManager = theAuthManager
 
         // Now set the authentication provider on the network service
         await networkService.setAuthenticationProvider(theAuthManager)
 
-        // Validate and repair authentication state before initialization
-        await validateAuthenticationState()
+        if !accountSelectionMode.isPinned {
+            // Validate and repair authentication state before initialization
+            await validateAuthenticationState()
+        }
 
         // Try to initialize from stored account
         await initializeFromStoredAccount()
@@ -326,8 +349,8 @@ public actor ATProtoClient {
             await networkService.setServiceDID(account.bskyAppViewDID, for: "app.bsky")
             await networkService.setServiceDID(account.bskyChatDID, for: "chat.bsky")
 
-            // Check if tokens need refreshing
-            if let authManager {
+            // Check if tokens need refreshing (skipped in pinned mode)
+            if !accountSelectionMode.isPinned, let authManager {
                 do {
                     _ = try await authManager.refreshTokenIfNeeded()
                 } catch let error as AuthError where error == .dpopKeyError {
@@ -352,6 +375,7 @@ public actor ATProtoClient {
 
     /// Call this method when your app becomes active to check token refresh state
     public func applicationDidBecomeActive() {
+        guard !accountSelectionMode.isPinned else { return }
         Task {
             // Validate auth state on becoming active
             await validateAuthenticationState()

@@ -7,6 +7,27 @@
 
 import Foundation
 
+/// Determines how a client selects and persists its active account DID.
+public enum AccountSelectionMode: Sendable, Equatable, Hashable {
+    /// Persists the active account DID in shared storage (`currentDID`).
+    case persisted
+    /// Binds the client immutably to a single account DID without reading or writing shared `currentDID`.
+    case pinned(did: String)
+
+    /// The pinned DID if this mode is `.pinned`, or `nil` for `.persisted`.
+    public var pinnedDID: String? {
+        if case let .pinned(did) = self {
+            return did
+        }
+        return nil
+    }
+
+    /// Whether this mode is pinned to a single immutable DID.
+    public var isPinned: Bool {
+        pinnedDID != nil
+    }
+}
+
 /// Protocol defining the interface for account management.
 protocol AccountManaging: Actor {
     /// Adds a new account.
@@ -92,6 +113,9 @@ actor AccountManager: AccountManaging {
     /// The storage layer for account data
     private let storage: KeychainStorage
 
+    /// How this account manager selects and persists its active DID
+    private let selectionMode: AccountSelectionMode
+
     /// The current active DID
     private var currentDID: String?
 
@@ -109,25 +133,34 @@ actor AccountManager: AccountManaging {
     }
 
     /// Initializes a new AccountManager with the specified storage.
-    /// - Parameter storage: The KeychainStorage instance to use for account data.
-    init(storage: KeychainStorage) async {
+    /// - Parameters:
+    ///   - storage: The KeychainStorage instance to use for account data.
+    ///   - selectionMode: Whether active account selection persists to shared storage or is pinned to one DID.
+    init(storage: KeychainStorage, selectionMode: AccountSelectionMode = .persisted) async {
         self.storage = storage
+        self.selectionMode = selectionMode
         // Register for cross-instance account mutation events
         accountMutationObserverToken = AccountMutationHub.shared.addObserver { [weak self] scopeDID in
             guard let self else { return }
             await self.handleAccountMutation(scopeDID)
         }
 
-        // Attempt to load the last active DID
-        do {
-            currentDID = try await storage.getCurrentDID()
-            LogManager.logInfo("AccountManager initialized with current DID: \(currentDID ?? "none")")
+        switch selectionMode {
+        case let .pinned(did):
+            currentDID = did
+            LogManager.logInfo("AccountManager initialized in pinned mode for DID: \(LogManager.logDID(did))")
+        case .persisted:
+            // Attempt to load the last active DID
+            do {
+                currentDID = try await storage.getCurrentDID()
+                LogManager.logInfo("AccountManager initialized with current DID: \(currentDID ?? "none")")
 
-            // Perform startup recovery to detect and clean up inconsistent states
-            await performStartupRecovery()
-        } catch {
-            LogManager.logError("AccountManager - Error in init: \(error)")
-            LogManager.logError("AccountManager initialization - Failed to load current DID: \(error)")
+                // Perform startup recovery to detect and clean up inconsistent states
+                await performStartupRecovery()
+            } catch {
+                LogManager.logError("AccountManager - Error in init: \(error)")
+                LogManager.logError("AccountManager initialization - Failed to load current DID: \(error)")
+            }
         }
     }
 
@@ -295,7 +328,7 @@ actor AccountManager: AccountManaging {
             accountsCache[account.did] = (account: account, generation: mutationGen)
         }
         // If no current account is set, make this the current one
-        if currentDID == nil {
+        if !selectionMode.isPinned, currentDID == nil {
             try await setCurrentAccount(did: account.did)
         }
     }
@@ -363,32 +396,38 @@ actor AccountManager: AccountManaging {
             throw error
         }
         if currentDID == did {
-            currentDID = nil
-
-            // Try to switch to another account if available, unless disabled
-            let dids = try await storage.listAccountDIDs()
-            if autoSwitchOnRemoval, let firstDID = dids.first {
-                let previous = did
-                try await setCurrentAccount(did: firstDID)
-                LogManager.logWarning(
-                    "🚨 CAT_AUTH_SWITCH: Auto-switched active account from \(LogManager.logDID(previous)) to \(LogManager.logDID(firstDID)) after removal.",
-                    category: .authentication
-                )
-                LogManager.logAuthIncident(
-                    "AccountAutoSwitchAfterRemoval",
-                    details: [
-                        "previousDid": previous,
-                        "newDid": firstDID,
-                        "reason": "account_removed",
-                        "autoSwitchOnRemoval": true,
-                    ]
-                )
-                LogManager.logInfo("AccountManager - Switched to account with DID: \(firstDID)")
-            } else {
-                try await storage.saveCurrentDID("")
+            if case .pinned = selectionMode {
                 LogManager.logInfo(
-                    "AccountManager - Auto-switch disabled or no accounts left, cleared current DID"
+                    "AccountManager - Pinned account removed for DID: \(LogManager.logDID(did)); leaving shared currentDID untouched"
                 )
+            } else {
+                currentDID = nil
+
+                // Try to switch to another account if available, unless disabled
+                let dids = try await storage.listAccountDIDs()
+                if autoSwitchOnRemoval, let firstDID = dids.first {
+                    let previous = did
+                    try await setCurrentAccount(did: firstDID)
+                    LogManager.logWarning(
+                        "🚨 CAT_AUTH_SWITCH: Auto-switched active account from \(LogManager.logDID(previous)) to \(LogManager.logDID(firstDID)) after removal.",
+                        category: .authentication
+                    )
+                    LogManager.logAuthIncident(
+                        "AccountAutoSwitchAfterRemoval",
+                        details: [
+                            "previousDid": previous,
+                            "newDid": firstDID,
+                            "reason": "account_removed",
+                            "autoSwitchOnRemoval": true,
+                        ]
+                    )
+                    LogManager.logInfo("AccountManager - Switched to account with DID: \(firstDID)")
+                } else {
+                    try await storage.saveCurrentDID("")
+                    LogManager.logInfo(
+                        "AccountManager - Auto-switch disabled or no accounts left, cleared current DID"
+                    )
+                }
             }
         }
 
@@ -415,6 +454,28 @@ actor AccountManager: AccountManaging {
     /// Sets the current active account.
     /// - Parameter did: The DID of the account to set as current.
     func setCurrentAccount(did: String) async throws {
+        if case let .pinned(pinnedDID) = selectionMode {
+            guard did == pinnedDID else {
+                LogManager.logError(
+                    "AccountManager - Rejected account switch to \(LogManager.logDID(did)) on client pinned to \(LogManager.logDID(pinnedDID))"
+                )
+                throw AccountError.pinnedAccountSwitchNotAllowed(
+                    pinnedDID: pinnedDID,
+                    requestedDID: did
+                )
+            }
+            guard let account = try await storage.getAccount(for: did) else {
+                LogManager.logError("AccountManager - Cannot validate pinned account, DID not found: \(did)")
+                throw AccountError.accountNotFound
+            }
+            guard !account.did.isEmpty else {
+                LogManager.logError("AccountManager - Pinned account has invalid DID: \(did)")
+                throw AccountError.invalidAccount
+            }
+            currentDID = pinnedDID
+            return
+        }
+
         LogManager.logInfo("AccountManager - Setting current account to DID: \(did)")
 
         // Enhanced verification: Check account exists and validate its completeness
@@ -512,6 +573,12 @@ actor AccountManager: AccountManaging {
         }
 
         guard let account = await getAccount(did: did) else {
+            if case .pinned = selectionMode {
+                LogManager.logWarning(
+                    "AccountManager - Pinned DID \(LogManager.logDID(did)) has no account in storage; leaving shared state untouched"
+                )
+                return nil
+            }
             LogManager.logError(
                 "AccountManager - Current DID \(did) exists but account not found in storage"
             )
@@ -527,6 +594,12 @@ actor AccountManager: AccountManaging {
     /// Clears inconsistent authentication state for a specific DID
     /// This method aggressively cleans up all traces of a DID that has a currentDID reference but no actual account
     private func clearInconsistentAuthenticationState(for did: String) async {
+        guard !selectionMode.isPinned else {
+            LogManager.logDebug(
+                "AccountManager - Skipping inconsistent state cleanup in pinned mode for DID: \(LogManager.logDID(did))"
+            )
+            return
+        }
         LogManager.logError(
             "AccountManager - Clearing inconsistent authentication state for DID: \(LogManager.logDID(did))"
         )
@@ -649,6 +722,10 @@ actor AccountManager: AccountManaging {
     }
 
     func clearCurrentAccount() async {
+        guard !selectionMode.isPinned else {
+            LogManager.logDebug("AccountManager - Ignoring clearCurrentAccount in pinned mode")
+            return
+        }
         let previous = currentDID
         currentDID = nil
         do {
@@ -669,6 +746,12 @@ actor AccountManager: AccountManaging {
     }
 
     func clearCurrentAccount(ifMatches did: String) async {
+        guard !selectionMode.isPinned else {
+            LogManager.logDebug(
+                "AccountManager - Ignoring clearCurrentAccount(ifMatches:) in pinned mode for DID: \(LogManager.logDID(did))"
+            )
+            return
+        }
         guard currentDID == did else { return }
         do {
             let cleared = try await storage.clearCurrentDID(ifMatches: did)
@@ -692,14 +775,15 @@ actor AccountManager: AccountManaging {
 }
 
 /// Errors that can occur during account operations.
-enum AccountError: Error, LocalizedError {
+public enum AccountError: Error, LocalizedError, Equatable, Sendable {
     case accountNotFound
     case accountExists
     case invalidAccount
     case storageError
     case noActiveAccount
+    case pinnedAccountSwitchNotAllowed(pinnedDID: String, requestedDID: String)
 
-    var errorDescription: String? {
+    public var errorDescription: String? {
         switch self {
         case .accountNotFound:
             return "Account not found."
@@ -711,10 +795,12 @@ enum AccountError: Error, LocalizedError {
             return "Failed to store account information."
         case .noActiveAccount:
             return "No active account."
+        case let .pinnedAccountSwitchNotAllowed(pinnedDID, requestedDID):
+            return "Cannot switch pinned client from \(pinnedDID) to \(requestedDID)."
         }
     }
 
-    var failureReason: String? {
+    public var failureReason: String? {
         switch self {
         case .accountNotFound:
             return "The requested account does not exist in the local storage."
@@ -726,10 +812,12 @@ enum AccountError: Error, LocalizedError {
             return "Unable to save account data to secure storage."
         case .noActiveAccount:
             return "No active account is currently selected."
+        case .pinnedAccountSwitchNotAllowed:
+            return "This client is pinned to a single account DID and cannot switch to a different account."
         }
     }
 
-    var recoverySuggestion: String? {
+    public var recoverySuggestion: String? {
         switch self {
         case .accountNotFound:
             return "Please ensure the account handle is correct and try logging in again."
@@ -742,6 +830,8 @@ enum AccountError: Error, LocalizedError {
                 "Check that you have sufficient storage space and try again. If the problem persists, restart the app."
         case .noActiveAccount:
             return "Please log in to an account first."
+        case .pinnedAccountSwitchNotAllowed:
+            return "Create a new client pinned to the desired DID or use a persisted client."
         }
     }
 }
