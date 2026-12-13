@@ -32,10 +32,11 @@ private val strategies: MutableMap<ATProtoClient, ConfidentialGatewayStrategy> =
  *                       `https://api.catbird.blue`. Must NOT end in `/xrpc`.
  * @param callbackUrl    Exact callback URL registered for this consumer.
  * @param storage        Persistent store for gateway session UUIDs (per-DID).
- *                       Android apps should back this with
- *                       `EncryptedSharedPreferences`.
+ *                       Android apps should back this with encrypted storage.
  * @param currentAccount Tracks which DID is the "current" account.
  * @param httpClient Optional caller-configured transport; the strategy owns and closes it.
+ * @param permissionCallbackUrl Optional exact progressive-upgrade callback URL; defaults
+ *                              to `<callbackOrigin>/oauth/permission-callback`.
  *
  * Replaces an existing strategy on this client, if any.
  */
@@ -45,6 +46,7 @@ fun ATProtoClient.configureGateway(
     storage: GatewaySessionStorage,
     currentAccount: CurrentAccount,
     httpClient: HttpClient? = null,
+    permissionCallbackUrl: String? = null,
 ): ConfidentialGatewayStrategy {
     // Close any previously-installed strategy so its ktor engine is released.
     strategies.remove(this)?.close()
@@ -56,6 +58,7 @@ fun ATProtoClient.configureGateway(
         currentAccount = currentAccount,
         networkService = networkService,
         httpClient = httpClient,
+        permissionCallbackUrl = permissionCallbackUrl,
     )
     strategies[this] = strategy
     setAuthMode(AuthMode.Gateway)
@@ -83,10 +86,6 @@ private fun ATProtoClient.requireGateway(): ConfidentialGatewayStrategy =
 
 // --------------------------------------------------------------------
 // High-level, strongly-typed facade.
-//
-// Prefer these over the (now-deprecated) methods emitted by the generator
-// template — they go through the strategy actor, so session bookkeeping,
-// 401 classification, and per-DID storage all happen in one place.
 // --------------------------------------------------------------------
 
 /** See [ConfidentialGatewayStrategy.startOAuthFlow]. */
@@ -100,6 +99,37 @@ suspend fun ATProtoClient.gatewayStartOAuthFlowForSignUp(pdsUrl: String? = null)
 /** See [ConfidentialGatewayStrategy.handleOAuthCallback]. */
 suspend fun ATProtoClient.gatewayHandleCallback(callbackUrl: String): GatewayCallbackResult =
     requireGateway().handleOAuthCallback(callbackUrl)
+
+/** See [ConfidentialGatewayStrategy.isPermissionCallbackUrl]. */
+fun ATProtoClient.gatewayIsPermissionCallbackUrl(rawUrl: String): Boolean =
+    gatewayStrategy?.isPermissionCallbackUrl(rawUrl) == true
+
+/** See [ConfidentialGatewayStrategy.startScopeUpgrade]. */
+suspend fun ATProtoClient.gatewayStartScopeUpgrade(
+    requesting: Set<String>,
+    expectedDid: String,
+    callbackUrlOverride: String? = null,
+): String = requireGateway().startScopeUpgrade(requesting, expectedDid, callbackUrlOverride)
+
+/** See [ConfidentialGatewayStrategy.completeScopeUpgrade]. */
+suspend fun ATProtoClient.gatewayCompleteScopeUpgrade(
+    callbackUrl: String,
+    expectedDid: String,
+): Set<String> = requireGateway().completeScopeUpgrade(callbackUrl, expectedDid)
+
+/** See [ConfidentialGatewayStrategy.fetchGrantedScopes]. */
+suspend fun ATProtoClient.gatewayFetchGrantedScopes(did: String? = null): Set<String> =
+    requireGateway().fetchGrantedScopes(did)
+
+/** See [ConfidentialGatewayStrategy.cancelScopeUpgrade]. */
+suspend fun ATProtoClient.gatewayCancelScopeUpgrade(did: String? = null) {
+    requireGateway().cancelScopeUpgrade(did)
+}
+
+/** See [ConfidentialGatewayStrategy.attemptRecoveryFromServerFailures]. */
+suspend fun ATProtoClient.gatewayAttemptUpgradeRecovery(did: String? = null) {
+    requireGateway().attemptRecoveryFromServerFailures(did)
+}
 
 /** See [ConfidentialGatewayStrategy.restoreSession]. */
 suspend fun ATProtoClient.gatewayRestoreSession(did: String): String? =
@@ -120,16 +150,7 @@ suspend fun ATProtoClient.gatewayLogoutViaStrategy(did: String) {
 
 /**
  * Runs [block] with every request it makes sent as the gateway account
- * [did], whichever account this client is authorised as. Nothing is
- * selected: the current-account pointer and the client's own authorisation
- * are untouched, and requests made outside [block] are unaffected.
- *
- * Use it for a request that must go out as one specific saved account, such
- * as unregistering the push token of an account that is being signed out.
- * A terminal 401 inside [block] invalidates [did]'s session only.
- *
- * @throws GatewayException.MissingSession when [did] has no stored gateway
- *   session. [block] is not run.
+ * [did], whichever account this client is authorised as.
  */
 suspend fun <R> ATProtoClient.gatewayAs(did: String, block: suspend () -> R): R {
     val strategy = requireGateway()
@@ -154,4 +175,3 @@ var ATProtoClient.onSessionInvalidated: ((did: String) -> Unit)?
 /** See [ConfidentialGatewayStrategy.checkSession]. */
 suspend fun ATProtoClient.gatewayCheckSession(): GatewaySessionResponse =
     requireGateway().checkSession()
-
