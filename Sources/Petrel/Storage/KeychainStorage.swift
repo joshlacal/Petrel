@@ -406,6 +406,7 @@ public actor KeychainStorage {
         }
     }
     private var authContinuityObserverToken: UUID?
+    private let allowLegacyGatewayMigration: Bool
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
     private var checkedPendingDIDs: Set<String> = []
@@ -434,6 +435,7 @@ public actor KeychainStorage {
     public init(namespace: String, accessGroup: String? = nil, accessibility: KeychainAccessibility = .afterFirstUnlockThisDeviceOnly) {
         self.namespace = namespace
         self.accessGroup = accessGroup
+        allowLegacyGatewayMigration = true
         credentialBackend = CredentialStorageBackend(configuration: .platformDefault)
         keyMutationHub = Self.dpopKeyMutationHub
         KeychainManager.configureAccessibility(accessibility)
@@ -447,11 +449,28 @@ public actor KeychainStorage {
         accessibility: KeychainAccessibility = .afterFirstUnlockThisDeviceOnly,
         credentialStorage: CredentialStorageConfiguration
     ) throws {
+        try self.init(
+            namespace: namespace,
+            accessGroup: accessGroup,
+            accessibility: accessibility,
+            credentialStorage: credentialStorage,
+            allowLegacyGatewayMigration: true
+        )
+    }
+
+    init(
+        namespace: String,
+        accessGroup: String? = nil,
+        accessibility: KeychainAccessibility = .afterFirstUnlockThisDeviceOnly,
+        credentialStorage: CredentialStorageConfiguration,
+        allowLegacyGatewayMigration: Bool
+    ) throws {
         if credentialStorage.backend != nil, accessGroup != nil {
             throw KeychainError.storageUnavailable("File storage does not support Keychain access groups")
         }
         self.namespace = namespace
         self.accessGroup = accessGroup
+        self.allowLegacyGatewayMigration = allowLegacyGatewayMigration
         credentialBackend = CredentialStorageBackend(configuration: credentialStorage)
         if credentialStorage.backend == nil {
             keyMutationHub = Self.dpopKeyMutationHub
@@ -904,6 +923,12 @@ public actor KeychainStorage {
                     "KeychainStorage - Failed to read gateway session for key \(namespace).\(key): \(error). Not treating this as a missing session."
                 )
                 throw error
+            }
+            guard allowLegacyGatewayMigration else {
+                LogManager.logDebug(
+                    "KeychainStorage - No gateway session found for DID: \(did.prefix(20))... (legacy migration disabled)"
+                )
+                return nil
             }
             let gKey = scopeKey(for: did)
             let claimResult: (inFlight: Bool, completed: Bool) = Self.inFlightMigrationClaims.withLock { inFlight in
