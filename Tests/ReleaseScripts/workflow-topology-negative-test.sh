@@ -668,6 +668,17 @@ File.binwrite(path, source.sub(old, "true"))
 RUBY
 expect_failure "$fixture" 'claude.yml job condition must be exact'
 
+fixture=$TMP/claude-interactive-author-association
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/claude.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+old = "        contains(fromJSON('[\"OWNER\",\"MEMBER\",\"COLLABORATOR\"]'), github.event.comment.author_association)) ||\n"
+abort "Claude author_association fixture did not match" unless source.include?(old)
+File.binwrite(path, source.sub(old, "        true) ||\n"))
+RUBY
+expect_failure "$fixture" 'claude.yml job condition must be exact'
+
 fixture=$TMP/claude-review-runner
 make_fixture "$fixture"
 /usr/bin/ruby - "$fixture/.github/workflows/claude-code-review.yml" <<'RUBY'
@@ -732,6 +743,7 @@ for wf in \
   kotlin.yml \
   lint.yml \
   oauth-server.yml \
+  supply-chain-guardrails.yml \
   sync-lexicons.yml; do
   fixture=$TMP/job-level-permissions-${wf%.yml}
   make_fixture "$fixture"
@@ -847,5 +859,16 @@ abort "docs-pages permissions fixture did not match" unless source.include?(revi
 File.binwrite(path, source.sub(reviewed, reviewed + "      contents: write\n"))
 RUBY
 expect_failure "$fixture" 'docs-pages.yml deploy job must hold only pages: write and id-token: write'
+
+fixture=$TMP/secret-scan-extra-write-scope
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/secret-scan.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "      pull-requests: read\n"
+abort "secret-scan permissions fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "      pull-requests: write\n"))
+RUBY
+expect_failure "$fixture" 'secret-scan.yml gitleaks job must hold only contents: read and pull-requests: read'
 
 echo "workflow topology negative contracts: PASS"

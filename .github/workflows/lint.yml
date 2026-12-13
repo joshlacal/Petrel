@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   swiftformat:
-    name: SwiftFormat & SwiftLint
+    name: SwiftFormat (generated tree)
     timeout-minutes: 30
     runs-on: xcode-27
     steps:

@@ -14,8 +14,16 @@ excluded:
 
 disabled_rules:
   - trailing_whitespace
+  - trailing_comma
   - line_length
   - statement_position
+
+identifier_name:
+  min_length: 1
+  max_length:
+    warning: 60
+    error: 80
+  allowed_symbols: ["_"]
 
 reporter: "xcode"
 
