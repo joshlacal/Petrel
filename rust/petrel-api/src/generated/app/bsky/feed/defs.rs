@@ -15,7 +15,7 @@ pub struct PostView {
     pub repost_count: Option<i64>,
     pub like_count: Option<i64>,
     pub quote_count: Option<i64>,
-    /// Approximate number of times the post has been viewed. Only included in authenticated responses to the post's author when eligible to see the count. Counts less than 100 are omitted.
+    /// Approximate number of times the post has been viewed. Only included in authenticated responses to the post's author when eligible to see the count.
     pub view_count: Option<i64>,
     pub indexed_at: petrel_core::Datetime,
     /// Present if the post has been edited. Timestamp when the version of the post in this view was indexed. indexedAt is unchanged by edits.

@@ -435,14 +435,6 @@ extension ATProtocolUnknown.Registry {
         case t421
         case t422
         case t423
-        case t424
-        case t425
-        case t426
-        case t427
-        case t428
-        case t429
-        case t430
-        case t431
     }
 
     static func coreTypeMetadata(for type: String) -> CoreMetadata? {
@@ -2022,54 +2014,6 @@ extension ATProtocolUnknown.Registry {
             return CoreMetadata(
                 typeIdentifierVerified: verified,
                 isPureEligibleCoreType: verified && isGeneratedObject(AppBskyUnspeccedGetAtmosphereRecordViews.RecordView.self)
-            )
-        case "app.bsky.unspecced.getAtmosphereTimeline#activityRecord":
-            let verified = AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityRecord"
-            return CoreMetadata(
-                typeIdentifierVerified: verified,
-                isPureEligibleCoreType: verified && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord.self)
-            )
-        case "app.bsky.unspecced.getAtmosphereTimeline#viewerState":
-            let verified = AppBskyUnspeccedGetAtmosphereTimeline.ViewerState.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#viewerState"
-            return CoreMetadata(
-                typeIdentifierVerified: verified,
-                isPureEligibleCoreType: verified && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ViewerState.self)
-            )
-        case "app.bsky.unspecced.getAtmosphereTimeline#activityItem":
-            let verified = AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityItem"
-            return CoreMetadata(
-                typeIdentifierVerified: verified,
-                isPureEligibleCoreType: verified && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem.self)
-            )
-        case "app.bsky.unspecced.getAtmosphereTimeline#activityActorGroup":
-            let verified = AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityActorGroup"
-            return CoreMetadata(
-                typeIdentifierVerified: verified,
-                isPureEligibleCoreType: verified && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup.self)
-            )
-        case "app.bsky.unspecced.getAtmosphereTimeline#activitySubject":
-            let verified = AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activitySubject"
-            return CoreMetadata(
-                typeIdentifierVerified: verified,
-                isPureEligibleCoreType: verified && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject.self)
-            )
-        case "app.bsky.unspecced.getAtmosphereTimeline#activityGroupItem":
-            let verified = AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityGroupItem"
-            return CoreMetadata(
-                typeIdentifierVerified: verified,
-                isPureEligibleCoreType: verified && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem.self)
-            )
-        case "app.bsky.unspecced.getAtmosphereTimeline#activityRelatedGroup":
-            let verified = AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityRelatedGroup"
-            return CoreMetadata(
-                typeIdentifierVerified: verified,
-                isPureEligibleCoreType: verified && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup.self)
-            )
-        case "app.bsky.unspecced.getAtmosphereTimeline#activitySubjectGroup":
-            let verified = AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activitySubjectGroup"
-            return CoreMetadata(
-                typeIdentifierVerified: verified,
-                isPureEligibleCoreType: verified && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup.self)
             )
         case "app.bsky.unspecced.getAtmosphereTimelineV2#activityItem":
             let verified = AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityItem"
@@ -4020,22 +3964,6 @@ extension ATProtocolUnknown.Registry {
             return decodeCoreFoundation(AppBskyUnspeccedGetAtmosphereRecordViews.RecordRef.self, label: "app.bsky.unspecced.getAtmosphereRecordViews#recordRef", from: decoder)
         case "app.bsky.unspecced.getAtmosphereRecordViews#recordView":
             return decodeCoreFoundation(AppBskyUnspeccedGetAtmosphereRecordViews.RecordView.self, label: "app.bsky.unspecced.getAtmosphereRecordViews#recordView", from: decoder)
-        case "app.bsky.unspecced.getAtmosphereTimeline#activityRecord":
-            return decodeCoreFoundation(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord.self, label: "app.bsky.unspecced.getAtmosphereTimeline#activityRecord", from: decoder)
-        case "app.bsky.unspecced.getAtmosphereTimeline#viewerState":
-            return decodeCoreFoundation(AppBskyUnspeccedGetAtmosphereTimeline.ViewerState.self, label: "app.bsky.unspecced.getAtmosphereTimeline#viewerState", from: decoder)
-        case "app.bsky.unspecced.getAtmosphereTimeline#activityItem":
-            return decodeCoreFoundation(AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem.self, label: "app.bsky.unspecced.getAtmosphereTimeline#activityItem", from: decoder)
-        case "app.bsky.unspecced.getAtmosphereTimeline#activityActorGroup":
-            return decodeCoreFoundation(AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup.self, label: "app.bsky.unspecced.getAtmosphereTimeline#activityActorGroup", from: decoder)
-        case "app.bsky.unspecced.getAtmosphereTimeline#activitySubject":
-            return decodeCoreFoundation(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject.self, label: "app.bsky.unspecced.getAtmosphereTimeline#activitySubject", from: decoder)
-        case "app.bsky.unspecced.getAtmosphereTimeline#activityGroupItem":
-            return decodeCoreFoundation(AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem.self, label: "app.bsky.unspecced.getAtmosphereTimeline#activityGroupItem", from: decoder)
-        case "app.bsky.unspecced.getAtmosphereTimeline#activityRelatedGroup":
-            return decodeCoreFoundation(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup.self, label: "app.bsky.unspecced.getAtmosphereTimeline#activityRelatedGroup", from: decoder)
-        case "app.bsky.unspecced.getAtmosphereTimeline#activitySubjectGroup":
-            return decodeCoreFoundation(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup.self, label: "app.bsky.unspecced.getAtmosphereTimeline#activitySubjectGroup", from: decoder)
         case "app.bsky.unspecced.getAtmosphereTimelineV2#activityItem":
             return decodeCoreFoundation(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem.self, label: "app.bsky.unspecced.getAtmosphereTimelineV2#activityItem", from: decoder)
         case "app.bsky.unspecced.getAtmosphereTimelineV2#activityItemRelatedActivity":
@@ -5316,44 +5244,28 @@ extension ATProtocolUnknown.Registry {
             return .t234
         case "app.bsky.unspecced.getAtmosphereRecordViews#recordView":
             return .t235
-        case "app.bsky.unspecced.getAtmosphereTimeline#activityRecord":
-            return .t236
-        case "app.bsky.unspecced.getAtmosphereTimeline#viewerState":
-            return .t237
-        case "app.bsky.unspecced.getAtmosphereTimeline#activityItem":
-            return .t238
-        case "app.bsky.unspecced.getAtmosphereTimeline#activityActorGroup":
-            return .t239
-        case "app.bsky.unspecced.getAtmosphereTimeline#activitySubject":
-            return .t240
-        case "app.bsky.unspecced.getAtmosphereTimeline#activityGroupItem":
-            return .t241
-        case "app.bsky.unspecced.getAtmosphereTimeline#activityRelatedGroup":
-            return .t242
-        case "app.bsky.unspecced.getAtmosphereTimeline#activitySubjectGroup":
-            return .t243
         case "app.bsky.unspecced.getAtmosphereTimelineV2#activityItem":
-            return .t244
+            return .t236
         case "app.bsky.unspecced.getAtmosphereTimelineV2#activityItemRelatedActivity":
-            return .t245
+            return .t237
         case "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubject":
-            return .t246
+            return .t238
         case "app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroup":
-            return .t247
+            return .t239
         case "app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroupItem":
-            return .t248
+            return .t240
         case "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroup":
-            return .t249
+            return .t241
         case "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroupItem":
-            return .t250
+            return .t242
         case "app.bsky.unspecced.getConfig#liveNowConfig":
-            return .t251
+            return .t243
         case "app.bsky.unspecced.getPostThreadOtherV2#threadItem":
-            return .t252
+            return .t244
         case "app.bsky.unspecced.getPostThreadV2#threadItem":
-            return .t253
+            return .t245
         case "app.bsky.unspecced.getTaggedSuggestions#suggestion":
-            return .t254
+            return .t246
         default:
             return nil
         }
@@ -5363,7 +5275,7 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group12(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "app.bsky.video.defs#jobStatus":
-            return .t255
+            return .t247
         default:
             return nil
         }
@@ -5373,15 +5285,15 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group13(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "chat.bsky.actor.declaration":
-            return .t256
+            return .t248
         case "chat.bsky.actor.defs#profileViewBasic":
-            return .t257
+            return .t249
         case "chat.bsky.actor.defs#directConvoMember":
-            return .t258
+            return .t250
         case "chat.bsky.actor.defs#groupConvoMember":
-            return .t259
+            return .t251
         case "chat.bsky.actor.defs#pastGroupConvoMember":
-            return .t260
+            return .t252
         default:
             return nil
         }
@@ -5391,123 +5303,123 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group14(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "chat.bsky.convo.defs#convoRef":
-            return .t261
+            return .t253
         case "chat.bsky.convo.defs#messageRef":
-            return .t262
+            return .t254
         case "chat.bsky.convo.defs#messageInput":
-            return .t263
+            return .t255
         case "chat.bsky.convo.defs#replyRef":
-            return .t264
+            return .t256
         case "chat.bsky.convo.defs#messageView":
-            return .t265
+            return .t257
         case "chat.bsky.convo.defs#systemMessageReferredUser":
-            return .t266
+            return .t258
         case "chat.bsky.convo.defs#systemMessageView":
-            return .t267
+            return .t259
         case "chat.bsky.convo.defs#systemMessageDataAddMember":
-            return .t268
+            return .t260
         case "chat.bsky.convo.defs#systemMessageDataRemoveMember":
-            return .t269
+            return .t261
         case "chat.bsky.convo.defs#systemMessageDataMemberJoin":
-            return .t270
+            return .t262
         case "chat.bsky.convo.defs#systemMessageDataMemberLeave":
-            return .t271
+            return .t263
         case "chat.bsky.convo.defs#systemMessageDataLockConvo":
-            return .t272
+            return .t264
         case "chat.bsky.convo.defs#systemMessageDataUnlockConvo":
-            return .t273
+            return .t265
         case "chat.bsky.convo.defs#systemMessageDataLockConvoPermanently":
-            return .t274
+            return .t266
         case "chat.bsky.convo.defs#systemMessageDataEditGroup":
-            return .t275
+            return .t267
         case "chat.bsky.convo.defs#systemMessageDataCreateJoinLink":
-            return .t276
+            return .t268
         case "chat.bsky.convo.defs#systemMessageDataEditJoinLink":
-            return .t277
+            return .t269
         case "chat.bsky.convo.defs#systemMessageDataEnableJoinLink":
-            return .t278
+            return .t270
         case "chat.bsky.convo.defs#systemMessageDataDisableJoinLink":
-            return .t279
+            return .t271
         case "chat.bsky.convo.defs#deletedMessageView":
-            return .t280
+            return .t272
         case "chat.bsky.convo.defs#messageBeforeUserJoinedGroupView":
-            return .t281
+            return .t273
         case "chat.bsky.convo.defs#messageViewSender":
-            return .t282
+            return .t274
         case "chat.bsky.convo.defs#reactionView":
-            return .t283
+            return .t275
         case "chat.bsky.convo.defs#reactionViewSender":
-            return .t284
+            return .t276
         case "chat.bsky.convo.defs#messageAndReactionView":
-            return .t285
+            return .t277
         case "chat.bsky.convo.defs#convoView":
-            return .t286
+            return .t278
         case "chat.bsky.convo.defs#directConvo":
-            return .t287
+            return .t279
         case "chat.bsky.convo.defs#groupConvo":
-            return .t288
+            return .t280
         case "chat.bsky.convo.defs#logBeginConvo":
-            return .t289
+            return .t281
         case "chat.bsky.convo.defs#logAcceptConvo":
-            return .t290
+            return .t282
         case "chat.bsky.convo.defs#logLeaveConvo":
-            return .t291
+            return .t283
         case "chat.bsky.convo.defs#logMuteConvo":
-            return .t292
+            return .t284
         case "chat.bsky.convo.defs#logUnmuteConvo":
-            return .t293
+            return .t285
         case "chat.bsky.convo.defs#logCreateMessage":
-            return .t294
+            return .t286
         case "chat.bsky.convo.defs#logDeleteMessage":
-            return .t295
+            return .t287
         case "chat.bsky.convo.defs#logReadMessage":
-            return .t296
+            return .t288
         case "chat.bsky.convo.defs#logAddReaction":
-            return .t297
+            return .t289
         case "chat.bsky.convo.defs#logRemoveReaction":
-            return .t298
+            return .t290
         case "chat.bsky.convo.defs#logReadConvo":
-            return .t299
+            return .t291
         case "chat.bsky.convo.defs#logAddMember":
-            return .t300
+            return .t292
         case "chat.bsky.convo.defs#logRemoveMember":
-            return .t301
+            return .t293
         case "chat.bsky.convo.defs#logMemberJoin":
-            return .t302
+            return .t294
         case "chat.bsky.convo.defs#logMemberLeave":
-            return .t303
+            return .t295
         case "chat.bsky.convo.defs#logLockConvo":
-            return .t304
+            return .t296
         case "chat.bsky.convo.defs#logUnlockConvo":
-            return .t305
+            return .t297
         case "chat.bsky.convo.defs#logLockConvoPermanently":
-            return .t306
+            return .t298
         case "chat.bsky.convo.defs#logEditGroup":
-            return .t307
+            return .t299
         case "chat.bsky.convo.defs#logCreateJoinLink":
-            return .t308
+            return .t300
         case "chat.bsky.convo.defs#logEditJoinLink":
-            return .t309
+            return .t301
         case "chat.bsky.convo.defs#logEnableJoinLink":
-            return .t310
+            return .t302
         case "chat.bsky.convo.defs#logDisableJoinLink":
-            return .t311
+            return .t303
         case "chat.bsky.convo.defs#logIncomingJoinRequest":
-            return .t312
+            return .t304
         case "chat.bsky.convo.defs#logApproveJoinRequest":
-            return .t313
+            return .t305
         case "chat.bsky.convo.defs#logRejectJoinRequest":
-            return .t314
+            return .t306
         case "chat.bsky.convo.defs#logOutgoingJoinRequest":
-            return .t315
+            return .t307
         case "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest":
-            return .t316
+            return .t308
         case "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest":
-            return .t317
+            return .t309
         case "chat.bsky.convo.defs#logReadJoinRequests":
-            return .t318
+            return .t310
         case "chat.bsky.convo.sendMessageBatch#batchItem":
-            return .t319
+            return .t311
         default:
             return nil
         }
@@ -5517,9 +5429,9 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group15(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "chat.bsky.embed.joinLink":
-            return .t320
+            return .t312
         case "chat.bsky.embed.joinLink#view":
-            return .t321
+            return .t313
         default:
             return nil
         }
@@ -5529,19 +5441,19 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group16(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "chat.bsky.group.defs#joinLinkView":
-            return .t322
+            return .t314
         case "chat.bsky.group.defs#joinLinkPreviewView":
-            return .t323
+            return .t315
         case "chat.bsky.group.defs#disabledJoinLinkPreviewView":
-            return .t324
+            return .t316
         case "chat.bsky.group.defs#invalidJoinLinkPreviewView":
-            return .t325
+            return .t317
         case "chat.bsky.group.defs#joinLinkViewerState":
-            return .t326
+            return .t318
         case "chat.bsky.group.defs#joinRequestView":
-            return .t327
+            return .t319
         case "chat.bsky.group.defs#joinRequestConvoView":
-            return .t328
+            return .t320
         default:
             return nil
         }
@@ -5551,35 +5463,35 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group17(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "chat.bsky.moderation.defs#convoView":
-            return .t329
+            return .t321
         case "chat.bsky.moderation.defs#directConvo":
-            return .t330
+            return .t322
         case "chat.bsky.moderation.defs#groupConvo":
-            return .t331
+            return .t323
         case "chat.bsky.moderation.getActorMetadata#metadata":
-            return .t332
+            return .t324
         case "chat.bsky.moderation.subscribeModEvents#eventConvoFirstMessage":
-            return .t333
+            return .t325
         case "chat.bsky.moderation.subscribeModEvents#eventGroupChatCreated":
-            return .t334
+            return .t326
         case "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberAdded":
-            return .t335
+            return .t327
         case "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberJoined":
-            return .t336
+            return .t328
         case "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequest":
-            return .t337
+            return .t329
         case "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestApproved":
-            return .t338
+            return .t330
         case "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestRejected":
-            return .t339
+            return .t331
         case "chat.bsky.moderation.subscribeModEvents#eventChatAccepted":
-            return .t340
+            return .t332
         case "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberLeft":
-            return .t341
+            return .t333
         case "chat.bsky.moderation.subscribeModEvents#eventGroupChatUpdated":
-            return .t342
+            return .t334
         case "chat.bsky.moderation.subscribeModEvents#eventRateLimitExceeded":
-            return .t343
+            return .t335
         default:
             return nil
         }
@@ -5589,9 +5501,9 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group18(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "chat.bsky.notification.defs#preferences":
-            return .t344
+            return .t336
         case "chat.bsky.notification.defs#chatPreference":
-            return .t345
+            return .t337
         default:
             return nil
         }
@@ -5601,15 +5513,15 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group19(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "com.atproto.admin.defs#statusAttr":
-            return .t346
+            return .t338
         case "com.atproto.admin.defs#accountView":
-            return .t347
+            return .t339
         case "com.atproto.admin.defs#repoRef":
-            return .t348
+            return .t340
         case "com.atproto.admin.defs#repoBlobRef":
-            return .t349
+            return .t341
         case "com.atproto.admin.defs#threatSignature":
-            return .t350
+            return .t342
         default:
             return nil
         }
@@ -5619,7 +5531,7 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group20(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "com.atproto.identity.defs#identityInfo":
-            return .t351
+            return .t343
         default:
             return nil
         }
@@ -5629,21 +5541,21 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group21(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "com.atproto.label.defs#label":
-            return .t352
+            return .t344
         case "com.atproto.label.defs#selfLabels":
-            return .t353
+            return .t345
         case "com.atproto.label.defs#selfLabel":
-            return .t354
+            return .t346
         case "com.atproto.label.defs#labelValueDefinition":
-            return .t355
+            return .t347
         case "com.atproto.label.defs#labelValueDefinitionStrings":
-            return .t356
+            return .t348
         case "com.atproto.label.record":
-            return .t357
+            return .t349
         case "com.atproto.label.subscribeLabels#labels":
-            return .t358
+            return .t350
         case "com.atproto.label.subscribeLabels#info":
-            return .t359
+            return .t351
         default:
             return nil
         }
@@ -5653,7 +5565,7 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group22(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "com.atproto.lexicon.schema":
-            return .t360
+            return .t352
         default:
             return nil
         }
@@ -5663,7 +5575,7 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group23(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "com.atproto.managedspace.policy":
-            return .t361
+            return .t353
         default:
             return nil
         }
@@ -5673,11 +5585,11 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group24(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "com.atproto.memberspace.defs#member":
-            return .t362
+            return .t354
         case "com.atproto.memberspace.member":
-            return .t363
+            return .t355
         case "com.atproto.memberspace.policy":
-            return .t364
+            return .t356
         default:
             return nil
         }
@@ -5687,7 +5599,7 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group25(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "com.atproto.moderation.createReport#modTool":
-            return .t365
+            return .t357
         default:
             return nil
         }
@@ -5697,7 +5609,7 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group26(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "com.atproto.personalspace.policy":
-            return .t366
+            return .t358
         default:
             return nil
         }
@@ -5707,25 +5619,25 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group27(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "com.atproto.repo.applyWrites#create":
-            return .t367
+            return .t359
         case "com.atproto.repo.applyWrites#update":
-            return .t368
+            return .t360
         case "com.atproto.repo.applyWrites#delete":
-            return .t369
+            return .t361
         case "com.atproto.repo.applyWrites#createResult":
-            return .t370
+            return .t362
         case "com.atproto.repo.applyWrites#updateResult":
-            return .t371
+            return .t363
         case "com.atproto.repo.applyWrites#deleteResult":
-            return .t372
+            return .t364
         case "com.atproto.repo.defs#commitMeta":
-            return .t373
+            return .t365
         case "com.atproto.repo.listMissingBlobs#recordBlob":
-            return .t374
+            return .t366
         case "com.atproto.repo.listRecords#record":
-            return .t375
+            return .t367
         case "com.atproto.repo.strongRef":
-            return .t376
+            return .t368
         default:
             return nil
         }
@@ -5735,19 +5647,19 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group28(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "com.atproto.server.createAppPassword#appPassword":
-            return .t377
+            return .t369
         case "com.atproto.server.createInviteCodes#accountCodes":
-            return .t378
+            return .t370
         case "com.atproto.server.defs#inviteCode":
-            return .t379
+            return .t371
         case "com.atproto.server.defs#inviteCodeUse":
-            return .t380
+            return .t372
         case "com.atproto.server.describeServer#links":
-            return .t381
+            return .t373
         case "com.atproto.server.describeServer#contact":
-            return .t382
+            return .t374
         case "com.atproto.server.listAppPasswords#appPassword":
-            return .t383
+            return .t375
         default:
             return nil
         }
@@ -5757,37 +5669,37 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group29(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "com.atproto.space.applyWrites#create":
-            return .t384
+            return .t376
         case "com.atproto.space.applyWrites#update":
-            return .t385
+            return .t377
         case "com.atproto.space.applyWrites#delete":
-            return .t386
+            return .t378
         case "com.atproto.space.applyWrites#createResult":
-            return .t387
+            return .t379
         case "com.atproto.space.applyWrites#updateResult":
-            return .t388
+            return .t380
         case "com.atproto.space.applyWrites#deleteResult":
-            return .t389
+            return .t381
         case "com.atproto.space.authorizeSpaceSync#notify":
-            return .t390
+            return .t382
         case "com.atproto.space.defs#commit":
-            return .t391
+            return .t383
         case "com.atproto.space.defs#repoWrite":
-            return .t392
+            return .t384
         case "com.atproto.space.defs#repoRemoved":
-            return .t393
+            return .t385
         case "com.atproto.space.listRecords#record":
-            return .t394
+            return .t386
         case "com.atproto.space.listRepoOps#opEntry":
-            return .t395
+            return .t387
         case "com.atproto.space.listSpaces#spaceView":
-            return .t396
+            return .t388
         case "com.atproto.space.notifySpaceUpdate#spaceDeleted":
-            return .t397
+            return .t389
         case "com.atproto.space.notifySpaceUpdate#registrationExpired":
-            return .t398
+            return .t390
         case "com.atproto.space.policy":
-            return .t399
+            return .t391
         default:
             return nil
         }
@@ -5797,23 +5709,23 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group30(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "com.atproto.sync.listHosts#host":
-            return .t400
+            return .t392
         case "com.atproto.sync.listRepos#repo":
-            return .t401
+            return .t393
         case "com.atproto.sync.listReposByCollection#repo":
-            return .t402
+            return .t394
         case "com.atproto.sync.subscribeRepos#commit":
-            return .t403
+            return .t395
         case "com.atproto.sync.subscribeRepos#sync":
-            return .t404
+            return .t396
         case "com.atproto.sync.subscribeRepos#identity":
-            return .t405
+            return .t397
         case "com.atproto.sync.subscribeRepos#account":
-            return .t406
+            return .t398
         case "com.atproto.sync.subscribeRepos#info":
-            return .t407
+            return .t399
         case "com.atproto.sync.subscribeRepos#repoOp":
-            return .t408
+            return .t400
         default:
             return nil
         }
@@ -5823,11 +5735,11 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group31(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "com.atproto.temp.checkHandleAvailability#resultAvailable":
-            return .t409
+            return .t401
         case "com.atproto.temp.checkHandleAvailability#resultUnavailable":
-            return .t410
+            return .t402
         case "com.atproto.temp.checkHandleAvailability#suggestion":
-            return .t411
+            return .t403
         default:
             return nil
         }
@@ -5837,9 +5749,9 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group32(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "com.germnetwork.declaration":
-            return .t412
+            return .t404
         case "com.germnetwork.declaration#messageMe":
-            return .t413
+            return .t405
         default:
             return nil
         }
@@ -5849,23 +5761,23 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group33(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "network.bsky.jetstream.listSegments#segment":
-            return .t414
+            return .t406
         case "network.bsky.jetstream.planSnapshot#segment":
-            return .t415
+            return .t407
         case "network.bsky.jetstream.planSnapshot#blockRange":
-            return .t416
+            return .t408
         case "network.bsky.jetstream.planSnapshot#stats":
-            return .t417
+            return .t409
         case "network.bsky.jetstream.subscribeEvents#commit":
-            return .t418
+            return .t410
         case "network.bsky.jetstream.subscribeEvents#identity":
-            return .t419
+            return .t411
         case "network.bsky.jetstream.subscribeEvents#account":
-            return .t420
+            return .t412
         case "network.bsky.jetstream.subscribeEvents#sync":
-            return .t421
+            return .t413
         case "network.bsky.jetstream.subscribeEvents#info":
-            return .t422
+            return .t414
         default:
             return nil
         }
@@ -5875,9 +5787,9 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group34(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "site.standard.document#contributor":
-            return .t423
+            return .t415
         case "site.standard.document":
-            return .t424
+            return .t416
         default:
             return nil
         }
@@ -5887,9 +5799,9 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group35(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "site.standard.publication":
-            return .t425
+            return .t417
         case "site.standard.publication#preferences":
-            return .t426
+            return .t418
         default:
             return nil
         }
@@ -5899,9 +5811,9 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group36(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "site.standard.graph.recommend":
-            return .t427
+            return .t419
         case "site.standard.graph.subscription":
-            return .t428
+            return .t420
         default:
             return nil
         }
@@ -5911,11 +5823,11 @@ extension ATProtocolUnknown.Registry {
     private static func matchCoreTypeID_group37(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         case "site.standard.theme.basic":
-            return .t429
+            return .t421
         case "site.standard.theme.color#rgb":
-            return .t430
+            return .t422
         case "site.standard.theme.color#rgba":
-            return .t431
+            return .t423
         default:
             return nil
         }
@@ -6424,396 +6336,380 @@ extension ATProtocolUnknown.Registry {
         case .t235:
             return AppBskyUnspeccedGetAtmosphereRecordViews.RecordView.typeIdentifier == "app.bsky.unspecced.getAtmosphereRecordViews#recordView" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereRecordViews.RecordView.self)
         case .t236:
-            return AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityRecord" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord.self)
-        case .t237:
-            return AppBskyUnspeccedGetAtmosphereTimeline.ViewerState.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#viewerState" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ViewerState.self)
-        case .t238:
-            return AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityItem" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem.self)
-        case .t239:
-            return AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityActorGroup" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup.self)
-        case .t240:
-            return AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activitySubject" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject.self)
-        case .t241:
-            return AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityGroupItem" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem.self)
-        case .t242:
-            return AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activityRelatedGroup" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup.self)
-        case .t243:
-            return AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimeline#activitySubjectGroup" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup.self)
-        case .t244:
             return AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityItem" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem.self)
-        case .t245:
+        case .t237:
             return AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItemRelatedActivity.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityItemRelatedActivity" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItemRelatedActivity.self)
-        case .t246:
+        case .t238:
             return AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubject.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubject" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubject.self)
-        case .t247:
+        case .t239:
             return AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroup" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroup.self)
-        case .t248:
+        case .t240:
             return AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroupItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activityActorGroupItem" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroupItem.self)
-        case .t249:
+        case .t241:
             return AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroup.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroup" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroup.self)
-        case .t250:
+        case .t242:
             return AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroupItem.typeIdentifier == "app.bsky.unspecced.getAtmosphereTimelineV2#activitySubjectGroupItem" && isGeneratedObject(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroupItem.self)
-        case .t251:
+        case .t243:
             return AppBskyUnspeccedGetConfig.LiveNowConfig.typeIdentifier == "app.bsky.unspecced.getConfig#liveNowConfig" && isGeneratedObject(AppBskyUnspeccedGetConfig.LiveNowConfig.self)
-        case .t252:
+        case .t244:
             return AppBskyUnspeccedGetPostThreadOtherV2.ThreadItem.typeIdentifier == "app.bsky.unspecced.getPostThreadOtherV2#threadItem" && isGeneratedObject(AppBskyUnspeccedGetPostThreadOtherV2.ThreadItem.self)
-        case .t253:
+        case .t245:
             return AppBskyUnspeccedGetPostThreadV2.ThreadItem.typeIdentifier == "app.bsky.unspecced.getPostThreadV2#threadItem" && isGeneratedObject(AppBskyUnspeccedGetPostThreadV2.ThreadItem.self)
-        case .t254:
+        case .t246:
             return AppBskyUnspeccedGetTaggedSuggestions.Suggestion.typeIdentifier == "app.bsky.unspecced.getTaggedSuggestions#suggestion" && isGeneratedObject(AppBskyUnspeccedGetTaggedSuggestions.Suggestion.self)
-        case .t255:
+        case .t247:
             return AppBskyVideoDefs.JobStatus.typeIdentifier == "app.bsky.video.defs#jobStatus" && isGeneratedObject(AppBskyVideoDefs.JobStatus.self)
-        case .t256:
+        case .t248:
             return ChatBskyActorDeclaration.typeIdentifier == "chat.bsky.actor.declaration" && isGeneratedObject(ChatBskyActorDeclaration.self)
-        case .t257:
+        case .t249:
             return ChatBskyActorDefs.ProfileViewBasic.typeIdentifier == "chat.bsky.actor.defs#profileViewBasic" && isGeneratedObject(ChatBskyActorDefs.ProfileViewBasic.self)
-        case .t258:
+        case .t250:
             return ChatBskyActorDefs.DirectConvoMember.typeIdentifier == "chat.bsky.actor.defs#directConvoMember" && isGeneratedObject(ChatBskyActorDefs.DirectConvoMember.self)
-        case .t259:
+        case .t251:
             return ChatBskyActorDefs.GroupConvoMember.typeIdentifier == "chat.bsky.actor.defs#groupConvoMember" && isGeneratedObject(ChatBskyActorDefs.GroupConvoMember.self)
-        case .t260:
+        case .t252:
             return ChatBskyActorDefs.PastGroupConvoMember.typeIdentifier == "chat.bsky.actor.defs#pastGroupConvoMember" && isGeneratedObject(ChatBskyActorDefs.PastGroupConvoMember.self)
-        case .t261:
+        case .t253:
             return ChatBskyConvoDefs.ConvoRef.typeIdentifier == "chat.bsky.convo.defs#convoRef" && isGeneratedObject(ChatBskyConvoDefs.ConvoRef.self)
-        case .t262:
+        case .t254:
             return ChatBskyConvoDefs.MessageRef.typeIdentifier == "chat.bsky.convo.defs#messageRef" && isGeneratedObject(ChatBskyConvoDefs.MessageRef.self)
-        case .t263:
+        case .t255:
             return ChatBskyConvoDefs.MessageInput.typeIdentifier == "chat.bsky.convo.defs#messageInput" && isGeneratedObject(ChatBskyConvoDefs.MessageInput.self)
-        case .t264:
+        case .t256:
             return ChatBskyConvoDefs.ReplyRef.typeIdentifier == "chat.bsky.convo.defs#replyRef" && isGeneratedObject(ChatBskyConvoDefs.ReplyRef.self)
-        case .t265:
+        case .t257:
             return ChatBskyConvoDefs.MessageView.typeIdentifier == "chat.bsky.convo.defs#messageView" && isGeneratedObject(ChatBskyConvoDefs.MessageView.self)
-        case .t266:
+        case .t258:
             return ChatBskyConvoDefs.SystemMessageReferredUser.typeIdentifier == "chat.bsky.convo.defs#systemMessageReferredUser" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageReferredUser.self)
-        case .t267:
+        case .t259:
             return ChatBskyConvoDefs.SystemMessageView.typeIdentifier == "chat.bsky.convo.defs#systemMessageView" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageView.self)
-        case .t268:
+        case .t260:
             return ChatBskyConvoDefs.SystemMessageDataAddMember.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataAddMember" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataAddMember.self)
-        case .t269:
+        case .t261:
             return ChatBskyConvoDefs.SystemMessageDataRemoveMember.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataRemoveMember" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataRemoveMember.self)
-        case .t270:
+        case .t262:
             return ChatBskyConvoDefs.SystemMessageDataMemberJoin.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataMemberJoin" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataMemberJoin.self)
-        case .t271:
+        case .t263:
             return ChatBskyConvoDefs.SystemMessageDataMemberLeave.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataMemberLeave" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataMemberLeave.self)
-        case .t272:
+        case .t264:
             return ChatBskyConvoDefs.SystemMessageDataLockConvo.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataLockConvo" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataLockConvo.self)
-        case .t273:
+        case .t265:
             return ChatBskyConvoDefs.SystemMessageDataUnlockConvo.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataUnlockConvo" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataUnlockConvo.self)
-        case .t274:
+        case .t266:
             return ChatBskyConvoDefs.SystemMessageDataLockConvoPermanently.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataLockConvoPermanently" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataLockConvoPermanently.self)
-        case .t275:
+        case .t267:
             return ChatBskyConvoDefs.SystemMessageDataEditGroup.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataEditGroup" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataEditGroup.self)
-        case .t276:
+        case .t268:
             return ChatBskyConvoDefs.SystemMessageDataCreateJoinLink.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataCreateJoinLink" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataCreateJoinLink.self)
-        case .t277:
+        case .t269:
             return ChatBskyConvoDefs.SystemMessageDataEditJoinLink.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataEditJoinLink" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataEditJoinLink.self)
-        case .t278:
+        case .t270:
             return ChatBskyConvoDefs.SystemMessageDataEnableJoinLink.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataEnableJoinLink" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataEnableJoinLink.self)
-        case .t279:
+        case .t271:
             return ChatBskyConvoDefs.SystemMessageDataDisableJoinLink.typeIdentifier == "chat.bsky.convo.defs#systemMessageDataDisableJoinLink" && isGeneratedObject(ChatBskyConvoDefs.SystemMessageDataDisableJoinLink.self)
-        case .t280:
+        case .t272:
             return ChatBskyConvoDefs.DeletedMessageView.typeIdentifier == "chat.bsky.convo.defs#deletedMessageView" && isGeneratedObject(ChatBskyConvoDefs.DeletedMessageView.self)
-        case .t281:
+        case .t273:
             return ChatBskyConvoDefs.MessageBeforeUserJoinedGroupView.typeIdentifier == "chat.bsky.convo.defs#messageBeforeUserJoinedGroupView" && isGeneratedObject(ChatBskyConvoDefs.MessageBeforeUserJoinedGroupView.self)
-        case .t282:
+        case .t274:
             return ChatBskyConvoDefs.MessageViewSender.typeIdentifier == "chat.bsky.convo.defs#messageViewSender" && isGeneratedObject(ChatBskyConvoDefs.MessageViewSender.self)
-        case .t283:
+        case .t275:
             return ChatBskyConvoDefs.ReactionView.typeIdentifier == "chat.bsky.convo.defs#reactionView" && isGeneratedObject(ChatBskyConvoDefs.ReactionView.self)
-        case .t284:
+        case .t276:
             return ChatBskyConvoDefs.ReactionViewSender.typeIdentifier == "chat.bsky.convo.defs#reactionViewSender" && isGeneratedObject(ChatBskyConvoDefs.ReactionViewSender.self)
-        case .t285:
+        case .t277:
             return ChatBskyConvoDefs.MessageAndReactionView.typeIdentifier == "chat.bsky.convo.defs#messageAndReactionView" && isGeneratedObject(ChatBskyConvoDefs.MessageAndReactionView.self)
-        case .t286:
+        case .t278:
             return ChatBskyConvoDefs.ConvoView.typeIdentifier == "chat.bsky.convo.defs#convoView" && isGeneratedObject(ChatBskyConvoDefs.ConvoView.self)
-        case .t287:
+        case .t279:
             return ChatBskyConvoDefs.DirectConvo.typeIdentifier == "chat.bsky.convo.defs#directConvo" && isGeneratedObject(ChatBskyConvoDefs.DirectConvo.self)
-        case .t288:
+        case .t280:
             return ChatBskyConvoDefs.GroupConvo.typeIdentifier == "chat.bsky.convo.defs#groupConvo" && isGeneratedObject(ChatBskyConvoDefs.GroupConvo.self)
-        case .t289:
+        case .t281:
             return ChatBskyConvoDefs.LogBeginConvo.typeIdentifier == "chat.bsky.convo.defs#logBeginConvo" && isGeneratedObject(ChatBskyConvoDefs.LogBeginConvo.self)
-        case .t290:
+        case .t282:
             return ChatBskyConvoDefs.LogAcceptConvo.typeIdentifier == "chat.bsky.convo.defs#logAcceptConvo" && isGeneratedObject(ChatBskyConvoDefs.LogAcceptConvo.self)
-        case .t291:
+        case .t283:
             return ChatBskyConvoDefs.LogLeaveConvo.typeIdentifier == "chat.bsky.convo.defs#logLeaveConvo" && isGeneratedObject(ChatBskyConvoDefs.LogLeaveConvo.self)
-        case .t292:
+        case .t284:
             return ChatBskyConvoDefs.LogMuteConvo.typeIdentifier == "chat.bsky.convo.defs#logMuteConvo" && isGeneratedObject(ChatBskyConvoDefs.LogMuteConvo.self)
-        case .t293:
+        case .t285:
             return ChatBskyConvoDefs.LogUnmuteConvo.typeIdentifier == "chat.bsky.convo.defs#logUnmuteConvo" && isGeneratedObject(ChatBskyConvoDefs.LogUnmuteConvo.self)
-        case .t294:
+        case .t286:
             return ChatBskyConvoDefs.LogCreateMessage.typeIdentifier == "chat.bsky.convo.defs#logCreateMessage" && isGeneratedObject(ChatBskyConvoDefs.LogCreateMessage.self)
-        case .t295:
+        case .t287:
             return ChatBskyConvoDefs.LogDeleteMessage.typeIdentifier == "chat.bsky.convo.defs#logDeleteMessage" && isGeneratedObject(ChatBskyConvoDefs.LogDeleteMessage.self)
-        case .t296:
+        case .t288:
             return ChatBskyConvoDefs.LogReadMessage.typeIdentifier == "chat.bsky.convo.defs#logReadMessage" && isGeneratedObject(ChatBskyConvoDefs.LogReadMessage.self)
-        case .t297:
+        case .t289:
             return ChatBskyConvoDefs.LogAddReaction.typeIdentifier == "chat.bsky.convo.defs#logAddReaction" && isGeneratedObject(ChatBskyConvoDefs.LogAddReaction.self)
-        case .t298:
+        case .t290:
             return ChatBskyConvoDefs.LogRemoveReaction.typeIdentifier == "chat.bsky.convo.defs#logRemoveReaction" && isGeneratedObject(ChatBskyConvoDefs.LogRemoveReaction.self)
-        case .t299:
+        case .t291:
             return ChatBskyConvoDefs.LogReadConvo.typeIdentifier == "chat.bsky.convo.defs#logReadConvo" && isGeneratedObject(ChatBskyConvoDefs.LogReadConvo.self)
-        case .t300:
+        case .t292:
             return ChatBskyConvoDefs.LogAddMember.typeIdentifier == "chat.bsky.convo.defs#logAddMember" && isGeneratedObject(ChatBskyConvoDefs.LogAddMember.self)
-        case .t301:
+        case .t293:
             return ChatBskyConvoDefs.LogRemoveMember.typeIdentifier == "chat.bsky.convo.defs#logRemoveMember" && isGeneratedObject(ChatBskyConvoDefs.LogRemoveMember.self)
-        case .t302:
+        case .t294:
             return ChatBskyConvoDefs.LogMemberJoin.typeIdentifier == "chat.bsky.convo.defs#logMemberJoin" && isGeneratedObject(ChatBskyConvoDefs.LogMemberJoin.self)
-        case .t303:
+        case .t295:
             return ChatBskyConvoDefs.LogMemberLeave.typeIdentifier == "chat.bsky.convo.defs#logMemberLeave" && isGeneratedObject(ChatBskyConvoDefs.LogMemberLeave.self)
-        case .t304:
+        case .t296:
             return ChatBskyConvoDefs.LogLockConvo.typeIdentifier == "chat.bsky.convo.defs#logLockConvo" && isGeneratedObject(ChatBskyConvoDefs.LogLockConvo.self)
-        case .t305:
+        case .t297:
             return ChatBskyConvoDefs.LogUnlockConvo.typeIdentifier == "chat.bsky.convo.defs#logUnlockConvo" && isGeneratedObject(ChatBskyConvoDefs.LogUnlockConvo.self)
-        case .t306:
+        case .t298:
             return ChatBskyConvoDefs.LogLockConvoPermanently.typeIdentifier == "chat.bsky.convo.defs#logLockConvoPermanently" && isGeneratedObject(ChatBskyConvoDefs.LogLockConvoPermanently.self)
-        case .t307:
+        case .t299:
             return ChatBskyConvoDefs.LogEditGroup.typeIdentifier == "chat.bsky.convo.defs#logEditGroup" && isGeneratedObject(ChatBskyConvoDefs.LogEditGroup.self)
-        case .t308:
+        case .t300:
             return ChatBskyConvoDefs.LogCreateJoinLink.typeIdentifier == "chat.bsky.convo.defs#logCreateJoinLink" && isGeneratedObject(ChatBskyConvoDefs.LogCreateJoinLink.self)
-        case .t309:
+        case .t301:
             return ChatBskyConvoDefs.LogEditJoinLink.typeIdentifier == "chat.bsky.convo.defs#logEditJoinLink" && isGeneratedObject(ChatBskyConvoDefs.LogEditJoinLink.self)
-        case .t310:
+        case .t302:
             return ChatBskyConvoDefs.LogEnableJoinLink.typeIdentifier == "chat.bsky.convo.defs#logEnableJoinLink" && isGeneratedObject(ChatBskyConvoDefs.LogEnableJoinLink.self)
-        case .t311:
+        case .t303:
             return ChatBskyConvoDefs.LogDisableJoinLink.typeIdentifier == "chat.bsky.convo.defs#logDisableJoinLink" && isGeneratedObject(ChatBskyConvoDefs.LogDisableJoinLink.self)
-        case .t312:
+        case .t304:
             return ChatBskyConvoDefs.LogIncomingJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logIncomingJoinRequest" && isGeneratedObject(ChatBskyConvoDefs.LogIncomingJoinRequest.self)
-        case .t313:
+        case .t305:
             return ChatBskyConvoDefs.LogApproveJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logApproveJoinRequest" && isGeneratedObject(ChatBskyConvoDefs.LogApproveJoinRequest.self)
-        case .t314:
+        case .t306:
             return ChatBskyConvoDefs.LogRejectJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logRejectJoinRequest" && isGeneratedObject(ChatBskyConvoDefs.LogRejectJoinRequest.self)
-        case .t315:
+        case .t307:
             return ChatBskyConvoDefs.LogOutgoingJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logOutgoingJoinRequest" && isGeneratedObject(ChatBskyConvoDefs.LogOutgoingJoinRequest.self)
-        case .t316:
+        case .t308:
             return ChatBskyConvoDefs.LogWithdrawIncomingJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logWithdrawIncomingJoinRequest" && isGeneratedObject(ChatBskyConvoDefs.LogWithdrawIncomingJoinRequest.self)
-        case .t317:
+        case .t309:
             return ChatBskyConvoDefs.LogWithdrawOutgoingJoinRequest.typeIdentifier == "chat.bsky.convo.defs#logWithdrawOutgoingJoinRequest" && isGeneratedObject(ChatBskyConvoDefs.LogWithdrawOutgoingJoinRequest.self)
-        case .t318:
+        case .t310:
             return ChatBskyConvoDefs.LogReadJoinRequests.typeIdentifier == "chat.bsky.convo.defs#logReadJoinRequests" && isGeneratedObject(ChatBskyConvoDefs.LogReadJoinRequests.self)
-        case .t319:
+        case .t311:
             return ChatBskyConvoSendMessageBatch.BatchItem.typeIdentifier == "chat.bsky.convo.sendMessageBatch#batchItem" && isGeneratedObject(ChatBskyConvoSendMessageBatch.BatchItem.self)
-        case .t320:
+        case .t312:
             return ChatBskyEmbedJoinLink.typeIdentifier == "chat.bsky.embed.joinLink" && isGeneratedObject(ChatBskyEmbedJoinLink.self)
-        case .t321:
+        case .t313:
             return ChatBskyEmbedJoinLink.View.typeIdentifier == "chat.bsky.embed.joinLink#view" && isGeneratedObject(ChatBskyEmbedJoinLink.View.self)
-        case .t322:
+        case .t314:
             return ChatBskyGroupDefs.JoinLinkView.typeIdentifier == "chat.bsky.group.defs#joinLinkView" && isGeneratedObject(ChatBskyGroupDefs.JoinLinkView.self)
-        case .t323:
+        case .t315:
             return ChatBskyGroupDefs.JoinLinkPreviewView.typeIdentifier == "chat.bsky.group.defs#joinLinkPreviewView" && isGeneratedObject(ChatBskyGroupDefs.JoinLinkPreviewView.self)
-        case .t324:
+        case .t316:
             return ChatBskyGroupDefs.DisabledJoinLinkPreviewView.typeIdentifier == "chat.bsky.group.defs#disabledJoinLinkPreviewView" && isGeneratedObject(ChatBskyGroupDefs.DisabledJoinLinkPreviewView.self)
-        case .t325:
+        case .t317:
             return ChatBskyGroupDefs.InvalidJoinLinkPreviewView.typeIdentifier == "chat.bsky.group.defs#invalidJoinLinkPreviewView" && isGeneratedObject(ChatBskyGroupDefs.InvalidJoinLinkPreviewView.self)
-        case .t326:
+        case .t318:
             return ChatBskyGroupDefs.JoinLinkViewerState.typeIdentifier == "chat.bsky.group.defs#joinLinkViewerState" && isGeneratedObject(ChatBskyGroupDefs.JoinLinkViewerState.self)
-        case .t327:
+        case .t319:
             return ChatBskyGroupDefs.JoinRequestView.typeIdentifier == "chat.bsky.group.defs#joinRequestView" && isGeneratedObject(ChatBskyGroupDefs.JoinRequestView.self)
-        case .t328:
+        case .t320:
             return ChatBskyGroupDefs.JoinRequestConvoView.typeIdentifier == "chat.bsky.group.defs#joinRequestConvoView" && isGeneratedObject(ChatBskyGroupDefs.JoinRequestConvoView.self)
-        case .t329:
+        case .t321:
             return ChatBskyModerationDefs.ConvoView.typeIdentifier == "chat.bsky.moderation.defs#convoView" && isGeneratedObject(ChatBskyModerationDefs.ConvoView.self)
-        case .t330:
+        case .t322:
             return ChatBskyModerationDefs.DirectConvo.typeIdentifier == "chat.bsky.moderation.defs#directConvo" && isGeneratedObject(ChatBskyModerationDefs.DirectConvo.self)
-        case .t331:
+        case .t323:
             return ChatBskyModerationDefs.GroupConvo.typeIdentifier == "chat.bsky.moderation.defs#groupConvo" && isGeneratedObject(ChatBskyModerationDefs.GroupConvo.self)
-        case .t332:
+        case .t324:
             return ChatBskyModerationGetActorMetadata.Metadata.typeIdentifier == "chat.bsky.moderation.getActorMetadata#metadata" && isGeneratedObject(ChatBskyModerationGetActorMetadata.Metadata.self)
-        case .t333:
+        case .t325:
             return ChatBskyModerationSubscribeModEvents.EventConvoFirstMessage.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventConvoFirstMessage" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventConvoFirstMessage.self)
-        case .t334:
+        case .t326:
             return ChatBskyModerationSubscribeModEvents.EventGroupChatCreated.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatCreated" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatCreated.self)
-        case .t335:
+        case .t327:
             return ChatBskyModerationSubscribeModEvents.EventGroupChatMemberAdded.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberAdded" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberAdded.self)
-        case .t336:
+        case .t328:
             return ChatBskyModerationSubscribeModEvents.EventGroupChatMemberJoined.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberJoined" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberJoined.self)
-        case .t337:
+        case .t329:
             return ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequest.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequest" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequest.self)
-        case .t338:
+        case .t330:
             return ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestApproved.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestApproved" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestApproved.self)
-        case .t339:
+        case .t331:
             return ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestRejected.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatJoinRequestRejected" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestRejected.self)
-        case .t340:
+        case .t332:
             return ChatBskyModerationSubscribeModEvents.EventChatAccepted.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventChatAccepted" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventChatAccepted.self)
-        case .t341:
+        case .t333:
             return ChatBskyModerationSubscribeModEvents.EventGroupChatMemberLeft.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatMemberLeft" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberLeft.self)
-        case .t342:
+        case .t334:
             return ChatBskyModerationSubscribeModEvents.EventGroupChatUpdated.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventGroupChatUpdated" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventGroupChatUpdated.self)
-        case .t343:
+        case .t335:
             return ChatBskyModerationSubscribeModEvents.EventRateLimitExceeded.typeIdentifier == "chat.bsky.moderation.subscribeModEvents#eventRateLimitExceeded" && isGeneratedObject(ChatBskyModerationSubscribeModEvents.EventRateLimitExceeded.self)
-        case .t344:
+        case .t336:
             return ChatBskyNotificationDefs.Preferences.typeIdentifier == "chat.bsky.notification.defs#preferences" && isGeneratedObject(ChatBskyNotificationDefs.Preferences.self)
-        case .t345:
+        case .t337:
             return ChatBskyNotificationDefs.ChatPreference.typeIdentifier == "chat.bsky.notification.defs#chatPreference" && isGeneratedObject(ChatBskyNotificationDefs.ChatPreference.self)
-        case .t346:
+        case .t338:
             return ComAtprotoAdminDefs.StatusAttr.typeIdentifier == "com.atproto.admin.defs#statusAttr" && isGeneratedObject(ComAtprotoAdminDefs.StatusAttr.self)
-        case .t347:
+        case .t339:
             return ComAtprotoAdminDefs.AccountView.typeIdentifier == "com.atproto.admin.defs#accountView" && isGeneratedObject(ComAtprotoAdminDefs.AccountView.self)
-        case .t348:
+        case .t340:
             return ComAtprotoAdminDefs.RepoRef.typeIdentifier == "com.atproto.admin.defs#repoRef" && isGeneratedObject(ComAtprotoAdminDefs.RepoRef.self)
-        case .t349:
+        case .t341:
             return ComAtprotoAdminDefs.RepoBlobRef.typeIdentifier == "com.atproto.admin.defs#repoBlobRef" && isGeneratedObject(ComAtprotoAdminDefs.RepoBlobRef.self)
-        case .t350:
+        case .t342:
             return ComAtprotoAdminDefs.ThreatSignature.typeIdentifier == "com.atproto.admin.defs#threatSignature" && isGeneratedObject(ComAtprotoAdminDefs.ThreatSignature.self)
-        case .t351:
+        case .t343:
             return ComAtprotoIdentityDefs.IdentityInfo.typeIdentifier == "com.atproto.identity.defs#identityInfo" && isGeneratedObject(ComAtprotoIdentityDefs.IdentityInfo.self)
-        case .t352:
+        case .t344:
             return ComAtprotoLabelDefs.Label.typeIdentifier == "com.atproto.label.defs#label" && isGeneratedObject(ComAtprotoLabelDefs.Label.self)
-        case .t353:
+        case .t345:
             return ComAtprotoLabelDefs.SelfLabels.typeIdentifier == "com.atproto.label.defs#selfLabels" && isGeneratedObject(ComAtprotoLabelDefs.SelfLabels.self)
-        case .t354:
+        case .t346:
             return ComAtprotoLabelDefs.SelfLabel.typeIdentifier == "com.atproto.label.defs#selfLabel" && isGeneratedObject(ComAtprotoLabelDefs.SelfLabel.self)
-        case .t355:
+        case .t347:
             return ComAtprotoLabelDefs.LabelValueDefinition.typeIdentifier == "com.atproto.label.defs#labelValueDefinition" && isGeneratedObject(ComAtprotoLabelDefs.LabelValueDefinition.self)
-        case .t356:
+        case .t348:
             return ComAtprotoLabelDefs.LabelValueDefinitionStrings.typeIdentifier == "com.atproto.label.defs#labelValueDefinitionStrings" && isGeneratedObject(ComAtprotoLabelDefs.LabelValueDefinitionStrings.self)
-        case .t357:
+        case .t349:
             return ComAtprotoLabelRecord.typeIdentifier == "com.atproto.label.record" && isGeneratedObject(ComAtprotoLabelRecord.self)
-        case .t358:
+        case .t350:
             return ComAtprotoLabelSubscribeLabels.Labels.typeIdentifier == "com.atproto.label.subscribeLabels#labels" && isGeneratedObject(ComAtprotoLabelSubscribeLabels.Labels.self)
-        case .t359:
+        case .t351:
             return ComAtprotoLabelSubscribeLabels.Info.typeIdentifier == "com.atproto.label.subscribeLabels#info" && isGeneratedObject(ComAtprotoLabelSubscribeLabels.Info.self)
-        case .t360:
+        case .t352:
             return ComAtprotoLexiconSchema.typeIdentifier == "com.atproto.lexicon.schema" && isGeneratedObject(ComAtprotoLexiconSchema.self)
-        case .t361:
+        case .t353:
             return ComAtprotoManagedspacePolicy.typeIdentifier == "com.atproto.managedspace.policy" && isGeneratedObject(ComAtprotoManagedspacePolicy.self)
-        case .t362:
+        case .t354:
             return ComAtprotoMemberspaceDefs.Member.typeIdentifier == "com.atproto.memberspace.defs#member" && isGeneratedObject(ComAtprotoMemberspaceDefs.Member.self)
-        case .t363:
+        case .t355:
             return ComAtprotoMemberspaceMember.typeIdentifier == "com.atproto.memberspace.member" && isGeneratedObject(ComAtprotoMemberspaceMember.self)
-        case .t364:
+        case .t356:
             return ComAtprotoMemberspacePolicy.typeIdentifier == "com.atproto.memberspace.policy" && isGeneratedObject(ComAtprotoMemberspacePolicy.self)
-        case .t365:
+        case .t357:
             return ComAtprotoModerationCreateReport.ModTool.typeIdentifier == "com.atproto.moderation.createReport#modTool" && isGeneratedObject(ComAtprotoModerationCreateReport.ModTool.self)
-        case .t366:
+        case .t358:
             return ComAtprotoPersonalspacePolicy.typeIdentifier == "com.atproto.personalspace.policy" && isGeneratedObject(ComAtprotoPersonalspacePolicy.self)
-        case .t367:
+        case .t359:
             return ComAtprotoRepoApplyWrites.Create.typeIdentifier == "com.atproto.repo.applyWrites#create" && isGeneratedObject(ComAtprotoRepoApplyWrites.Create.self)
-        case .t368:
+        case .t360:
             return ComAtprotoRepoApplyWrites.Update.typeIdentifier == "com.atproto.repo.applyWrites#update" && isGeneratedObject(ComAtprotoRepoApplyWrites.Update.self)
-        case .t369:
+        case .t361:
             return ComAtprotoRepoApplyWrites.Delete.typeIdentifier == "com.atproto.repo.applyWrites#delete" && isGeneratedObject(ComAtprotoRepoApplyWrites.Delete.self)
-        case .t370:
+        case .t362:
             return ComAtprotoRepoApplyWrites.CreateResult.typeIdentifier == "com.atproto.repo.applyWrites#createResult" && isGeneratedObject(ComAtprotoRepoApplyWrites.CreateResult.self)
-        case .t371:
+        case .t363:
             return ComAtprotoRepoApplyWrites.UpdateResult.typeIdentifier == "com.atproto.repo.applyWrites#updateResult" && isGeneratedObject(ComAtprotoRepoApplyWrites.UpdateResult.self)
-        case .t372:
+        case .t364:
             return ComAtprotoRepoApplyWrites.DeleteResult.typeIdentifier == "com.atproto.repo.applyWrites#deleteResult" && isGeneratedObject(ComAtprotoRepoApplyWrites.DeleteResult.self)
-        case .t373:
+        case .t365:
             return ComAtprotoRepoDefs.CommitMeta.typeIdentifier == "com.atproto.repo.defs#commitMeta" && isGeneratedObject(ComAtprotoRepoDefs.CommitMeta.self)
-        case .t374:
+        case .t366:
             return ComAtprotoRepoListMissingBlobs.RecordBlob.typeIdentifier == "com.atproto.repo.listMissingBlobs#recordBlob" && isGeneratedObject(ComAtprotoRepoListMissingBlobs.RecordBlob.self)
-        case .t375:
+        case .t367:
             return ComAtprotoRepoListRecords.Record.typeIdentifier == "com.atproto.repo.listRecords#record" && isGeneratedObject(ComAtprotoRepoListRecords.Record.self)
-        case .t376:
+        case .t368:
             return ComAtprotoRepoStrongRef.typeIdentifier == "com.atproto.repo.strongRef" && isGeneratedObject(ComAtprotoRepoStrongRef.self)
-        case .t377:
+        case .t369:
             return ComAtprotoServerCreateAppPassword.AppPassword.typeIdentifier == "com.atproto.server.createAppPassword#appPassword" && isGeneratedObject(ComAtprotoServerCreateAppPassword.AppPassword.self)
-        case .t378:
+        case .t370:
             return ComAtprotoServerCreateInviteCodes.AccountCodes.typeIdentifier == "com.atproto.server.createInviteCodes#accountCodes" && isGeneratedObject(ComAtprotoServerCreateInviteCodes.AccountCodes.self)
-        case .t379:
+        case .t371:
             return ComAtprotoServerDefs.InviteCode.typeIdentifier == "com.atproto.server.defs#inviteCode" && isGeneratedObject(ComAtprotoServerDefs.InviteCode.self)
-        case .t380:
+        case .t372:
             return ComAtprotoServerDefs.InviteCodeUse.typeIdentifier == "com.atproto.server.defs#inviteCodeUse" && isGeneratedObject(ComAtprotoServerDefs.InviteCodeUse.self)
-        case .t381:
+        case .t373:
             return ComAtprotoServerDescribeServer.Links.typeIdentifier == "com.atproto.server.describeServer#links" && isGeneratedObject(ComAtprotoServerDescribeServer.Links.self)
-        case .t382:
+        case .t374:
             return ComAtprotoServerDescribeServer.Contact.typeIdentifier == "com.atproto.server.describeServer#contact" && isGeneratedObject(ComAtprotoServerDescribeServer.Contact.self)
-        case .t383:
+        case .t375:
             return ComAtprotoServerListAppPasswords.AppPassword.typeIdentifier == "com.atproto.server.listAppPasswords#appPassword" && isGeneratedObject(ComAtprotoServerListAppPasswords.AppPassword.self)
-        case .t384:
+        case .t376:
             return ComAtprotoSpaceApplyWrites.Create.typeIdentifier == "com.atproto.space.applyWrites#create" && isGeneratedObject(ComAtprotoSpaceApplyWrites.Create.self)
-        case .t385:
+        case .t377:
             return ComAtprotoSpaceApplyWrites.Update.typeIdentifier == "com.atproto.space.applyWrites#update" && isGeneratedObject(ComAtprotoSpaceApplyWrites.Update.self)
-        case .t386:
+        case .t378:
             return ComAtprotoSpaceApplyWrites.Delete.typeIdentifier == "com.atproto.space.applyWrites#delete" && isGeneratedObject(ComAtprotoSpaceApplyWrites.Delete.self)
-        case .t387:
+        case .t379:
             return ComAtprotoSpaceApplyWrites.CreateResult.typeIdentifier == "com.atproto.space.applyWrites#createResult" && isGeneratedObject(ComAtprotoSpaceApplyWrites.CreateResult.self)
-        case .t388:
+        case .t380:
             return ComAtprotoSpaceApplyWrites.UpdateResult.typeIdentifier == "com.atproto.space.applyWrites#updateResult" && isGeneratedObject(ComAtprotoSpaceApplyWrites.UpdateResult.self)
-        case .t389:
+        case .t381:
             return ComAtprotoSpaceApplyWrites.DeleteResult.typeIdentifier == "com.atproto.space.applyWrites#deleteResult" && isGeneratedObject(ComAtprotoSpaceApplyWrites.DeleteResult.self)
-        case .t390:
+        case .t382:
             return ComAtprotoSpaceAuthorizeSpaceSync.Notify.typeIdentifier == "com.atproto.space.authorizeSpaceSync#notify" && isGeneratedObject(ComAtprotoSpaceAuthorizeSpaceSync.Notify.self)
-        case .t391:
+        case .t383:
             return ComAtprotoSpaceDefs.Commit.typeIdentifier == "com.atproto.space.defs#commit" && isGeneratedObject(ComAtprotoSpaceDefs.Commit.self)
-        case .t392:
+        case .t384:
             return ComAtprotoSpaceDefs.RepoWrite.typeIdentifier == "com.atproto.space.defs#repoWrite" && isGeneratedObject(ComAtprotoSpaceDefs.RepoWrite.self)
-        case .t393:
+        case .t385:
             return ComAtprotoSpaceDefs.RepoRemoved.typeIdentifier == "com.atproto.space.defs#repoRemoved" && isGeneratedObject(ComAtprotoSpaceDefs.RepoRemoved.self)
-        case .t394:
+        case .t386:
             return ComAtprotoSpaceListRecords.Record.typeIdentifier == "com.atproto.space.listRecords#record" && isGeneratedObject(ComAtprotoSpaceListRecords.Record.self)
-        case .t395:
+        case .t387:
             return ComAtprotoSpaceListRepoOps.OpEntry.typeIdentifier == "com.atproto.space.listRepoOps#opEntry" && isGeneratedObject(ComAtprotoSpaceListRepoOps.OpEntry.self)
-        case .t396:
+        case .t388:
             return ComAtprotoSpaceListSpaces.SpaceView.typeIdentifier == "com.atproto.space.listSpaces#spaceView" && isGeneratedObject(ComAtprotoSpaceListSpaces.SpaceView.self)
-        case .t397:
+        case .t389:
             return ComAtprotoSpaceNotifySpaceUpdate.SpaceDeleted.typeIdentifier == "com.atproto.space.notifySpaceUpdate#spaceDeleted" && isGeneratedObject(ComAtprotoSpaceNotifySpaceUpdate.SpaceDeleted.self)
-        case .t398:
+        case .t390:
             return ComAtprotoSpaceNotifySpaceUpdate.RegistrationExpired.typeIdentifier == "com.atproto.space.notifySpaceUpdate#registrationExpired" && isGeneratedObject(ComAtprotoSpaceNotifySpaceUpdate.RegistrationExpired.self)
-        case .t399:
+        case .t391:
             return ComAtprotoSpacePolicy.typeIdentifier == "com.atproto.space.policy" && isGeneratedObject(ComAtprotoSpacePolicy.self)
-        case .t400:
+        case .t392:
             return ComAtprotoSyncListHosts.Host.typeIdentifier == "com.atproto.sync.listHosts#host" && isGeneratedObject(ComAtprotoSyncListHosts.Host.self)
-        case .t401:
+        case .t393:
             return ComAtprotoSyncListRepos.Repo.typeIdentifier == "com.atproto.sync.listRepos#repo" && isGeneratedObject(ComAtprotoSyncListRepos.Repo.self)
-        case .t402:
+        case .t394:
             return ComAtprotoSyncListReposByCollection.Repo.typeIdentifier == "com.atproto.sync.listReposByCollection#repo" && isGeneratedObject(ComAtprotoSyncListReposByCollection.Repo.self)
-        case .t403:
+        case .t395:
             return ComAtprotoSyncSubscribeRepos.Commit.typeIdentifier == "com.atproto.sync.subscribeRepos#commit" && isGeneratedObject(ComAtprotoSyncSubscribeRepos.Commit.self)
-        case .t404:
+        case .t396:
             return ComAtprotoSyncSubscribeRepos.Sync.typeIdentifier == "com.atproto.sync.subscribeRepos#sync" && isGeneratedObject(ComAtprotoSyncSubscribeRepos.Sync.self)
-        case .t405:
+        case .t397:
             return ComAtprotoSyncSubscribeRepos.Identity.typeIdentifier == "com.atproto.sync.subscribeRepos#identity" && isGeneratedObject(ComAtprotoSyncSubscribeRepos.Identity.self)
-        case .t406:
+        case .t398:
             return ComAtprotoSyncSubscribeRepos.Account.typeIdentifier == "com.atproto.sync.subscribeRepos#account" && isGeneratedObject(ComAtprotoSyncSubscribeRepos.Account.self)
-        case .t407:
+        case .t399:
             return ComAtprotoSyncSubscribeRepos.Info.typeIdentifier == "com.atproto.sync.subscribeRepos#info" && isGeneratedObject(ComAtprotoSyncSubscribeRepos.Info.self)
-        case .t408:
+        case .t400:
             return ComAtprotoSyncSubscribeRepos.RepoOp.typeIdentifier == "com.atproto.sync.subscribeRepos#repoOp" && isGeneratedObject(ComAtprotoSyncSubscribeRepos.RepoOp.self)
-        case .t409:
+        case .t401:
             return ComAtprotoTempCheckHandleAvailability.ResultAvailable.typeIdentifier == "com.atproto.temp.checkHandleAvailability#resultAvailable" && isGeneratedObject(ComAtprotoTempCheckHandleAvailability.ResultAvailable.self)
-        case .t410:
+        case .t402:
             return ComAtprotoTempCheckHandleAvailability.ResultUnavailable.typeIdentifier == "com.atproto.temp.checkHandleAvailability#resultUnavailable" && isGeneratedObject(ComAtprotoTempCheckHandleAvailability.ResultUnavailable.self)
-        case .t411:
+        case .t403:
             return ComAtprotoTempCheckHandleAvailability.Suggestion.typeIdentifier == "com.atproto.temp.checkHandleAvailability#suggestion" && isGeneratedObject(ComAtprotoTempCheckHandleAvailability.Suggestion.self)
-        case .t412:
+        case .t404:
             return ComGermnetworkDeclaration.typeIdentifier == "com.germnetwork.declaration" && isGeneratedObject(ComGermnetworkDeclaration.self)
-        case .t413:
+        case .t405:
             return ComGermnetworkDeclaration.MessageMe.typeIdentifier == "com.germnetwork.declaration#messageMe" && isGeneratedObject(ComGermnetworkDeclaration.MessageMe.self)
-        case .t414:
+        case .t406:
             return NetworkBskyJetstreamListSegments.Segment.typeIdentifier == "network.bsky.jetstream.listSegments#segment" && isGeneratedObject(NetworkBskyJetstreamListSegments.Segment.self)
-        case .t415:
+        case .t407:
             return NetworkBskyJetstreamPlanSnapshot.Segment.typeIdentifier == "network.bsky.jetstream.planSnapshot#segment" && isGeneratedObject(NetworkBskyJetstreamPlanSnapshot.Segment.self)
-        case .t416:
+        case .t408:
             return NetworkBskyJetstreamPlanSnapshot.BlockRange.typeIdentifier == "network.bsky.jetstream.planSnapshot#blockRange" && isGeneratedObject(NetworkBskyJetstreamPlanSnapshot.BlockRange.self)
-        case .t417:
+        case .t409:
             return NetworkBskyJetstreamPlanSnapshot.Stats.typeIdentifier == "network.bsky.jetstream.planSnapshot#stats" && isGeneratedObject(NetworkBskyJetstreamPlanSnapshot.Stats.self)
-        case .t418:
+        case .t410:
             return NetworkBskyJetstreamSubscribeEvents.Commit.typeIdentifier == "network.bsky.jetstream.subscribeEvents#commit" && isGeneratedObject(NetworkBskyJetstreamSubscribeEvents.Commit.self)
-        case .t419:
+        case .t411:
             return NetworkBskyJetstreamSubscribeEvents.Identity.typeIdentifier == "network.bsky.jetstream.subscribeEvents#identity" && isGeneratedObject(NetworkBskyJetstreamSubscribeEvents.Identity.self)
-        case .t420:
+        case .t412:
             return NetworkBskyJetstreamSubscribeEvents.Account.typeIdentifier == "network.bsky.jetstream.subscribeEvents#account" && isGeneratedObject(NetworkBskyJetstreamSubscribeEvents.Account.self)
-        case .t421:
+        case .t413:
             return NetworkBskyJetstreamSubscribeEvents.Sync.typeIdentifier == "network.bsky.jetstream.subscribeEvents#sync" && isGeneratedObject(NetworkBskyJetstreamSubscribeEvents.Sync.self)
-        case .t422:
+        case .t414:
             return NetworkBskyJetstreamSubscribeEvents.Info.typeIdentifier == "network.bsky.jetstream.subscribeEvents#info" && isGeneratedObject(NetworkBskyJetstreamSubscribeEvents.Info.self)
-        case .t423:
+        case .t415:
             return SiteStandardDocument.Contributor.typeIdentifier == "site.standard.document#contributor" && isGeneratedObject(SiteStandardDocument.Contributor.self)
-        case .t424:
+        case .t416:
             return SiteStandardDocument.typeIdentifier == "site.standard.document" && isGeneratedObject(SiteStandardDocument.self)
-        case .t425:
+        case .t417:
             return SiteStandardPublication.typeIdentifier == "site.standard.publication" && isGeneratedObject(SiteStandardPublication.self)
-        case .t426:
+        case .t418:
             return SiteStandardPublication.Preferences.typeIdentifier == "site.standard.publication#preferences" && isGeneratedObject(SiteStandardPublication.Preferences.self)
-        case .t427:
+        case .t419:
             return SiteStandardGraphRecommend.typeIdentifier == "site.standard.graph.recommend" && isGeneratedObject(SiteStandardGraphRecommend.self)
-        case .t428:
+        case .t420:
             return SiteStandardGraphSubscription.typeIdentifier == "site.standard.graph.subscription" && isGeneratedObject(SiteStandardGraphSubscription.self)
-        case .t429:
+        case .t421:
             return SiteStandardThemeBasic.typeIdentifier == "site.standard.theme.basic" && isGeneratedObject(SiteStandardThemeBasic.self)
-        case .t430:
+        case .t422:
             return SiteStandardThemeColor.Rgb.typeIdentifier == "site.standard.theme.color#rgb" && isGeneratedObject(SiteStandardThemeColor.Rgb.self)
-        case .t431:
+        case .t423:
             return SiteStandardThemeColor.Rgba.typeIdentifier == "site.standard.theme.color#rgba" && isGeneratedObject(SiteStandardThemeColor.Rgba.self)
         }
     }
@@ -6872,59 +6768,59 @@ extension ATProtocolUnknown.Registry {
             return try decodeCoreNewCodable_group9(id, from: &decoder)
         case .t202, .t203, .t204, .t205, .t206:
             return try decodeCoreNewCodable_group10(id, from: &decoder)
-        case .t207, .t208, .t209, .t210, .t211, .t212, .t213, .t214, .t215, .t216, .t217, .t218, .t219, .t220, .t221, .t222, .t223, .t224, .t225, .t226, .t227, .t228, .t229, .t230, .t231, .t232, .t233, .t234, .t235, .t236, .t237, .t238, .t239, .t240, .t241, .t242, .t243, .t244, .t245, .t246, .t247, .t248, .t249, .t250, .t251, .t252, .t253, .t254:
+        case .t207, .t208, .t209, .t210, .t211, .t212, .t213, .t214, .t215, .t216, .t217, .t218, .t219, .t220, .t221, .t222, .t223, .t224, .t225, .t226, .t227, .t228, .t229, .t230, .t231, .t232, .t233, .t234, .t235, .t236, .t237, .t238, .t239, .t240, .t241, .t242, .t243, .t244, .t245, .t246:
             return try decodeCoreNewCodable_group11(id, from: &decoder)
-        case .t255:
+        case .t247:
             return try decodeCoreNewCodable_group12(id, from: &decoder)
-        case .t256, .t257, .t258, .t259, .t260:
+        case .t248, .t249, .t250, .t251, .t252:
             return try decodeCoreNewCodable_group13(id, from: &decoder)
-        case .t261, .t262, .t263, .t264, .t265, .t266, .t267, .t268, .t269, .t270, .t271, .t272, .t273, .t274, .t275, .t276, .t277, .t278, .t279, .t280, .t281, .t282, .t283, .t284, .t285, .t286, .t287, .t288, .t289, .t290, .t291, .t292, .t293, .t294, .t295, .t296, .t297, .t298, .t299, .t300, .t301, .t302, .t303, .t304, .t305, .t306, .t307, .t308, .t309, .t310, .t311, .t312, .t313, .t314, .t315, .t316, .t317, .t318, .t319:
+        case .t253, .t254, .t255, .t256, .t257, .t258, .t259, .t260, .t261, .t262, .t263, .t264, .t265, .t266, .t267, .t268, .t269, .t270, .t271, .t272, .t273, .t274, .t275, .t276, .t277, .t278, .t279, .t280, .t281, .t282, .t283, .t284, .t285, .t286, .t287, .t288, .t289, .t290, .t291, .t292, .t293, .t294, .t295, .t296, .t297, .t298, .t299, .t300, .t301, .t302, .t303, .t304, .t305, .t306, .t307, .t308, .t309, .t310, .t311:
             return try decodeCoreNewCodable_group14(id, from: &decoder)
-        case .t320, .t321:
+        case .t312, .t313:
             return try decodeCoreNewCodable_group15(id, from: &decoder)
-        case .t322, .t323, .t324, .t325, .t326, .t327, .t328:
+        case .t314, .t315, .t316, .t317, .t318, .t319, .t320:
             return try decodeCoreNewCodable_group16(id, from: &decoder)
-        case .t329, .t330, .t331, .t332, .t333, .t334, .t335, .t336, .t337, .t338, .t339, .t340, .t341, .t342, .t343:
+        case .t321, .t322, .t323, .t324, .t325, .t326, .t327, .t328, .t329, .t330, .t331, .t332, .t333, .t334, .t335:
             return try decodeCoreNewCodable_group17(id, from: &decoder)
-        case .t344, .t345:
+        case .t336, .t337:
             return try decodeCoreNewCodable_group18(id, from: &decoder)
-        case .t346, .t347, .t348, .t349, .t350:
+        case .t338, .t339, .t340, .t341, .t342:
             return try decodeCoreNewCodable_group19(id, from: &decoder)
-        case .t351:
+        case .t343:
             return try decodeCoreNewCodable_group20(id, from: &decoder)
-        case .t352, .t353, .t354, .t355, .t356, .t357, .t358, .t359:
+        case .t344, .t345, .t346, .t347, .t348, .t349, .t350, .t351:
             return try decodeCoreNewCodable_group21(id, from: &decoder)
-        case .t360:
+        case .t352:
             return try decodeCoreNewCodable_group22(id, from: &decoder)
-        case .t361:
+        case .t353:
             return try decodeCoreNewCodable_group23(id, from: &decoder)
-        case .t362, .t363, .t364:
+        case .t354, .t355, .t356:
             return try decodeCoreNewCodable_group24(id, from: &decoder)
-        case .t365:
+        case .t357:
             return try decodeCoreNewCodable_group25(id, from: &decoder)
-        case .t366:
+        case .t358:
             return try decodeCoreNewCodable_group26(id, from: &decoder)
-        case .t367, .t368, .t369, .t370, .t371, .t372, .t373, .t374, .t375, .t376:
+        case .t359, .t360, .t361, .t362, .t363, .t364, .t365, .t366, .t367, .t368:
             return try decodeCoreNewCodable_group27(id, from: &decoder)
-        case .t377, .t378, .t379, .t380, .t381, .t382, .t383:
+        case .t369, .t370, .t371, .t372, .t373, .t374, .t375:
             return try decodeCoreNewCodable_group28(id, from: &decoder)
-        case .t384, .t385, .t386, .t387, .t388, .t389, .t390, .t391, .t392, .t393, .t394, .t395, .t396, .t397, .t398, .t399:
+        case .t376, .t377, .t378, .t379, .t380, .t381, .t382, .t383, .t384, .t385, .t386, .t387, .t388, .t389, .t390, .t391:
             return try decodeCoreNewCodable_group29(id, from: &decoder)
-        case .t400, .t401, .t402, .t403, .t404, .t405, .t406, .t407, .t408:
+        case .t392, .t393, .t394, .t395, .t396, .t397, .t398, .t399, .t400:
             return try decodeCoreNewCodable_group30(id, from: &decoder)
-        case .t409, .t410, .t411:
+        case .t401, .t402, .t403:
             return try decodeCoreNewCodable_group31(id, from: &decoder)
-        case .t412, .t413:
+        case .t404, .t405:
             return try decodeCoreNewCodable_group32(id, from: &decoder)
-        case .t414, .t415, .t416, .t417, .t418, .t419, .t420, .t421, .t422:
+        case .t406, .t407, .t408, .t409, .t410, .t411, .t412, .t413, .t414:
             return try decodeCoreNewCodable_group33(id, from: &decoder)
-        case .t423, .t424:
+        case .t415, .t416:
             return try decodeCoreNewCodable_group34(id, from: &decoder)
-        case .t425, .t426:
+        case .t417, .t418:
             return try decodeCoreNewCodable_group35(id, from: &decoder)
-        case .t427, .t428:
+        case .t419, .t420:
             return try decodeCoreNewCodable_group36(id, from: &decoder)
-        case .t429, .t430, .t431:
+        case .t421, .t422, .t423:
             return try decodeCoreNewCodable_group37(id, from: &decoder)
         }
     }
@@ -7552,42 +7448,26 @@ extension ATProtocolUnknown.Registry {
         case .t235:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereRecordViews.RecordView.self, from: &decoder)
         case .t236:
-            return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord.self, from: &decoder)
-        case .t237:
-            return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimeline.ViewerState.self, from: &decoder)
-        case .t238:
-            return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem.self, from: &decoder)
-        case .t239:
-            return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup.self, from: &decoder)
-        case .t240:
-            return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject.self, from: &decoder)
-        case .t241:
-            return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem.self, from: &decoder)
-        case .t242:
-            return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup.self, from: &decoder)
-        case .t243:
-            return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup.self, from: &decoder)
-        case .t244:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem.self, from: &decoder)
-        case .t245:
+        case .t237:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItemRelatedActivity.self, from: &decoder)
-        case .t246:
+        case .t238:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubject.self, from: &decoder)
-        case .t247:
+        case .t239:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroup.self, from: &decoder)
-        case .t248:
+        case .t240:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroupItem.self, from: &decoder)
-        case .t249:
+        case .t241:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroup.self, from: &decoder)
-        case .t250:
+        case .t242:
             return try decodeCoreNC(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroupItem.self, from: &decoder)
-        case .t251:
+        case .t243:
             return try decodeCoreNC(AppBskyUnspeccedGetConfig.LiveNowConfig.self, from: &decoder)
-        case .t252:
+        case .t244:
             return try decodeCoreNC(AppBskyUnspeccedGetPostThreadOtherV2.ThreadItem.self, from: &decoder)
-        case .t253:
+        case .t245:
             return try decodeCoreNC(AppBskyUnspeccedGetPostThreadV2.ThreadItem.self, from: &decoder)
-        case .t254:
+        case .t246:
             return try decodeCoreNC(AppBskyUnspeccedGetTaggedSuggestions.Suggestion.self, from: &decoder)
         default:
             return nil
@@ -7601,7 +7481,7 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t255:
+        case .t247:
             return try decodeCoreNC(AppBskyVideoDefs.JobStatus.self, from: &decoder)
         default:
             return nil
@@ -7615,15 +7495,15 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t256:
+        case .t248:
             return try decodeCoreNC(ChatBskyActorDeclaration.self, from: &decoder)
-        case .t257:
+        case .t249:
             return try decodeCoreNC(ChatBskyActorDefs.ProfileViewBasic.self, from: &decoder)
-        case .t258:
+        case .t250:
             return try decodeCoreNC(ChatBskyActorDefs.DirectConvoMember.self, from: &decoder)
-        case .t259:
+        case .t251:
             return try decodeCoreNC(ChatBskyActorDefs.GroupConvoMember.self, from: &decoder)
-        case .t260:
+        case .t252:
             return try decodeCoreNC(ChatBskyActorDefs.PastGroupConvoMember.self, from: &decoder)
         default:
             return nil
@@ -7637,123 +7517,123 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t261:
+        case .t253:
             return try decodeCoreNC(ChatBskyConvoDefs.ConvoRef.self, from: &decoder)
-        case .t262:
+        case .t254:
             return try decodeCoreNC(ChatBskyConvoDefs.MessageRef.self, from: &decoder)
-        case .t263:
+        case .t255:
             return try decodeCoreNC(ChatBskyConvoDefs.MessageInput.self, from: &decoder)
-        case .t264:
+        case .t256:
             return try decodeCoreNC(ChatBskyConvoDefs.ReplyRef.self, from: &decoder)
-        case .t265:
+        case .t257:
             return try decodeCoreNC(ChatBskyConvoDefs.MessageView.self, from: &decoder)
-        case .t266:
+        case .t258:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageReferredUser.self, from: &decoder)
-        case .t267:
+        case .t259:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageView.self, from: &decoder)
-        case .t268:
+        case .t260:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataAddMember.self, from: &decoder)
-        case .t269:
+        case .t261:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataRemoveMember.self, from: &decoder)
-        case .t270:
+        case .t262:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataMemberJoin.self, from: &decoder)
-        case .t271:
+        case .t263:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataMemberLeave.self, from: &decoder)
-        case .t272:
+        case .t264:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataLockConvo.self, from: &decoder)
-        case .t273:
+        case .t265:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataUnlockConvo.self, from: &decoder)
-        case .t274:
+        case .t266:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataLockConvoPermanently.self, from: &decoder)
-        case .t275:
+        case .t267:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataEditGroup.self, from: &decoder)
-        case .t276:
+        case .t268:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataCreateJoinLink.self, from: &decoder)
-        case .t277:
+        case .t269:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataEditJoinLink.self, from: &decoder)
-        case .t278:
+        case .t270:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataEnableJoinLink.self, from: &decoder)
-        case .t279:
+        case .t271:
             return try decodeCoreNC(ChatBskyConvoDefs.SystemMessageDataDisableJoinLink.self, from: &decoder)
-        case .t280:
+        case .t272:
             return try decodeCoreNC(ChatBskyConvoDefs.DeletedMessageView.self, from: &decoder)
-        case .t281:
+        case .t273:
             return try decodeCoreNC(ChatBskyConvoDefs.MessageBeforeUserJoinedGroupView.self, from: &decoder)
-        case .t282:
+        case .t274:
             return try decodeCoreNC(ChatBskyConvoDefs.MessageViewSender.self, from: &decoder)
-        case .t283:
+        case .t275:
             return try decodeCoreNC(ChatBskyConvoDefs.ReactionView.self, from: &decoder)
-        case .t284:
+        case .t276:
             return try decodeCoreNC(ChatBskyConvoDefs.ReactionViewSender.self, from: &decoder)
-        case .t285:
+        case .t277:
             return try decodeCoreNC(ChatBskyConvoDefs.MessageAndReactionView.self, from: &decoder)
-        case .t286:
+        case .t278:
             return try decodeCoreNC(ChatBskyConvoDefs.ConvoView.self, from: &decoder)
-        case .t287:
+        case .t279:
             return try decodeCoreNC(ChatBskyConvoDefs.DirectConvo.self, from: &decoder)
-        case .t288:
+        case .t280:
             return try decodeCoreNC(ChatBskyConvoDefs.GroupConvo.self, from: &decoder)
-        case .t289:
+        case .t281:
             return try decodeCoreNC(ChatBskyConvoDefs.LogBeginConvo.self, from: &decoder)
-        case .t290:
+        case .t282:
             return try decodeCoreNC(ChatBskyConvoDefs.LogAcceptConvo.self, from: &decoder)
-        case .t291:
+        case .t283:
             return try decodeCoreNC(ChatBskyConvoDefs.LogLeaveConvo.self, from: &decoder)
-        case .t292:
+        case .t284:
             return try decodeCoreNC(ChatBskyConvoDefs.LogMuteConvo.self, from: &decoder)
-        case .t293:
+        case .t285:
             return try decodeCoreNC(ChatBskyConvoDefs.LogUnmuteConvo.self, from: &decoder)
-        case .t294:
+        case .t286:
             return try decodeCoreNC(ChatBskyConvoDefs.LogCreateMessage.self, from: &decoder)
-        case .t295:
+        case .t287:
             return try decodeCoreNC(ChatBskyConvoDefs.LogDeleteMessage.self, from: &decoder)
-        case .t296:
+        case .t288:
             return try decodeCoreNC(ChatBskyConvoDefs.LogReadMessage.self, from: &decoder)
-        case .t297:
+        case .t289:
             return try decodeCoreNC(ChatBskyConvoDefs.LogAddReaction.self, from: &decoder)
-        case .t298:
+        case .t290:
             return try decodeCoreNC(ChatBskyConvoDefs.LogRemoveReaction.self, from: &decoder)
-        case .t299:
+        case .t291:
             return try decodeCoreNC(ChatBskyConvoDefs.LogReadConvo.self, from: &decoder)
-        case .t300:
+        case .t292:
             return try decodeCoreNC(ChatBskyConvoDefs.LogAddMember.self, from: &decoder)
-        case .t301:
+        case .t293:
             return try decodeCoreNC(ChatBskyConvoDefs.LogRemoveMember.self, from: &decoder)
-        case .t302:
+        case .t294:
             return try decodeCoreNC(ChatBskyConvoDefs.LogMemberJoin.self, from: &decoder)
-        case .t303:
+        case .t295:
             return try decodeCoreNC(ChatBskyConvoDefs.LogMemberLeave.self, from: &decoder)
-        case .t304:
+        case .t296:
             return try decodeCoreNC(ChatBskyConvoDefs.LogLockConvo.self, from: &decoder)
-        case .t305:
+        case .t297:
             return try decodeCoreNC(ChatBskyConvoDefs.LogUnlockConvo.self, from: &decoder)
-        case .t306:
+        case .t298:
             return try decodeCoreNC(ChatBskyConvoDefs.LogLockConvoPermanently.self, from: &decoder)
-        case .t307:
+        case .t299:
             return try decodeCoreNC(ChatBskyConvoDefs.LogEditGroup.self, from: &decoder)
-        case .t308:
+        case .t300:
             return try decodeCoreNC(ChatBskyConvoDefs.LogCreateJoinLink.self, from: &decoder)
-        case .t309:
+        case .t301:
             return try decodeCoreNC(ChatBskyConvoDefs.LogEditJoinLink.self, from: &decoder)
-        case .t310:
+        case .t302:
             return try decodeCoreNC(ChatBskyConvoDefs.LogEnableJoinLink.self, from: &decoder)
-        case .t311:
+        case .t303:
             return try decodeCoreNC(ChatBskyConvoDefs.LogDisableJoinLink.self, from: &decoder)
-        case .t312:
+        case .t304:
             return try decodeCoreNC(ChatBskyConvoDefs.LogIncomingJoinRequest.self, from: &decoder)
-        case .t313:
+        case .t305:
             return try decodeCoreNC(ChatBskyConvoDefs.LogApproveJoinRequest.self, from: &decoder)
-        case .t314:
+        case .t306:
             return try decodeCoreNC(ChatBskyConvoDefs.LogRejectJoinRequest.self, from: &decoder)
-        case .t315:
+        case .t307:
             return try decodeCoreNC(ChatBskyConvoDefs.LogOutgoingJoinRequest.self, from: &decoder)
-        case .t316:
+        case .t308:
             return try decodeCoreNC(ChatBskyConvoDefs.LogWithdrawIncomingJoinRequest.self, from: &decoder)
-        case .t317:
+        case .t309:
             return try decodeCoreNC(ChatBskyConvoDefs.LogWithdrawOutgoingJoinRequest.self, from: &decoder)
-        case .t318:
+        case .t310:
             return try decodeCoreNC(ChatBskyConvoDefs.LogReadJoinRequests.self, from: &decoder)
-        case .t319:
+        case .t311:
             return try decodeCoreNC(ChatBskyConvoSendMessageBatch.BatchItem.self, from: &decoder)
         default:
             return nil
@@ -7767,9 +7647,9 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t320:
+        case .t312:
             return try decodeCoreNC(ChatBskyEmbedJoinLink.self, from: &decoder)
-        case .t321:
+        case .t313:
             return try decodeCoreNC(ChatBskyEmbedJoinLink.View.self, from: &decoder)
         default:
             return nil
@@ -7783,19 +7663,19 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t322:
+        case .t314:
             return try decodeCoreNC(ChatBskyGroupDefs.JoinLinkView.self, from: &decoder)
-        case .t323:
+        case .t315:
             return try decodeCoreNC(ChatBskyGroupDefs.JoinLinkPreviewView.self, from: &decoder)
-        case .t324:
+        case .t316:
             return try decodeCoreNC(ChatBskyGroupDefs.DisabledJoinLinkPreviewView.self, from: &decoder)
-        case .t325:
+        case .t317:
             return try decodeCoreNC(ChatBskyGroupDefs.InvalidJoinLinkPreviewView.self, from: &decoder)
-        case .t326:
+        case .t318:
             return try decodeCoreNC(ChatBskyGroupDefs.JoinLinkViewerState.self, from: &decoder)
-        case .t327:
+        case .t319:
             return try decodeCoreNC(ChatBskyGroupDefs.JoinRequestView.self, from: &decoder)
-        case .t328:
+        case .t320:
             return try decodeCoreNC(ChatBskyGroupDefs.JoinRequestConvoView.self, from: &decoder)
         default:
             return nil
@@ -7809,35 +7689,35 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t329:
+        case .t321:
             return try decodeCoreNC(ChatBskyModerationDefs.ConvoView.self, from: &decoder)
-        case .t330:
+        case .t322:
             return try decodeCoreNC(ChatBskyModerationDefs.DirectConvo.self, from: &decoder)
-        case .t331:
+        case .t323:
             return try decodeCoreNC(ChatBskyModerationDefs.GroupConvo.self, from: &decoder)
-        case .t332:
+        case .t324:
             return try decodeCoreNC(ChatBskyModerationGetActorMetadata.Metadata.self, from: &decoder)
-        case .t333:
+        case .t325:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventConvoFirstMessage.self, from: &decoder)
-        case .t334:
+        case .t326:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventGroupChatCreated.self, from: &decoder)
-        case .t335:
+        case .t327:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberAdded.self, from: &decoder)
-        case .t336:
+        case .t328:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberJoined.self, from: &decoder)
-        case .t337:
+        case .t329:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequest.self, from: &decoder)
-        case .t338:
+        case .t330:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestApproved.self, from: &decoder)
-        case .t339:
+        case .t331:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestRejected.self, from: &decoder)
-        case .t340:
+        case .t332:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventChatAccepted.self, from: &decoder)
-        case .t341:
+        case .t333:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberLeft.self, from: &decoder)
-        case .t342:
+        case .t334:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventGroupChatUpdated.self, from: &decoder)
-        case .t343:
+        case .t335:
             return try decodeCoreNC(ChatBskyModerationSubscribeModEvents.EventRateLimitExceeded.self, from: &decoder)
         default:
             return nil
@@ -7851,9 +7731,9 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t344:
+        case .t336:
             return try decodeCoreNC(ChatBskyNotificationDefs.Preferences.self, from: &decoder)
-        case .t345:
+        case .t337:
             return try decodeCoreNC(ChatBskyNotificationDefs.ChatPreference.self, from: &decoder)
         default:
             return nil
@@ -7867,15 +7747,15 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t346:
+        case .t338:
             return try decodeCoreNC(ComAtprotoAdminDefs.StatusAttr.self, from: &decoder)
-        case .t347:
+        case .t339:
             return try decodeCoreNC(ComAtprotoAdminDefs.AccountView.self, from: &decoder)
-        case .t348:
+        case .t340:
             return try decodeCoreNC(ComAtprotoAdminDefs.RepoRef.self, from: &decoder)
-        case .t349:
+        case .t341:
             return try decodeCoreNC(ComAtprotoAdminDefs.RepoBlobRef.self, from: &decoder)
-        case .t350:
+        case .t342:
             return try decodeCoreNC(ComAtprotoAdminDefs.ThreatSignature.self, from: &decoder)
         default:
             return nil
@@ -7889,7 +7769,7 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t351:
+        case .t343:
             return try decodeCoreNC(ComAtprotoIdentityDefs.IdentityInfo.self, from: &decoder)
         default:
             return nil
@@ -7903,21 +7783,21 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t352:
+        case .t344:
             return try decodeCoreNC(ComAtprotoLabelDefs.Label.self, from: &decoder)
-        case .t353:
+        case .t345:
             return try decodeCoreNC(ComAtprotoLabelDefs.SelfLabels.self, from: &decoder)
-        case .t354:
+        case .t346:
             return try decodeCoreNC(ComAtprotoLabelDefs.SelfLabel.self, from: &decoder)
-        case .t355:
+        case .t347:
             return try decodeCoreNC(ComAtprotoLabelDefs.LabelValueDefinition.self, from: &decoder)
-        case .t356:
+        case .t348:
             return try decodeCoreNC(ComAtprotoLabelDefs.LabelValueDefinitionStrings.self, from: &decoder)
-        case .t357:
+        case .t349:
             return try decodeCoreNC(ComAtprotoLabelRecord.self, from: &decoder)
-        case .t358:
+        case .t350:
             return try decodeCoreNC(ComAtprotoLabelSubscribeLabels.Labels.self, from: &decoder)
-        case .t359:
+        case .t351:
             return try decodeCoreNC(ComAtprotoLabelSubscribeLabels.Info.self, from: &decoder)
         default:
             return nil
@@ -7931,7 +7811,7 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t360:
+        case .t352:
             return try decodeCoreNC(ComAtprotoLexiconSchema.self, from: &decoder)
         default:
             return nil
@@ -7945,7 +7825,7 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t361:
+        case .t353:
             return try decodeCoreNC(ComAtprotoManagedspacePolicy.self, from: &decoder)
         default:
             return nil
@@ -7959,11 +7839,11 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t362:
+        case .t354:
             return try decodeCoreNC(ComAtprotoMemberspaceDefs.Member.self, from: &decoder)
-        case .t363:
+        case .t355:
             return try decodeCoreNC(ComAtprotoMemberspaceMember.self, from: &decoder)
-        case .t364:
+        case .t356:
             return try decodeCoreNC(ComAtprotoMemberspacePolicy.self, from: &decoder)
         default:
             return nil
@@ -7977,7 +7857,7 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t365:
+        case .t357:
             return try decodeCoreNC(ComAtprotoModerationCreateReport.ModTool.self, from: &decoder)
         default:
             return nil
@@ -7991,7 +7871,7 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t366:
+        case .t358:
             return try decodeCoreNC(ComAtprotoPersonalspacePolicy.self, from: &decoder)
         default:
             return nil
@@ -8005,25 +7885,25 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t367:
+        case .t359:
             return try decodeCoreNC(ComAtprotoRepoApplyWrites.Create.self, from: &decoder)
-        case .t368:
+        case .t360:
             return try decodeCoreNC(ComAtprotoRepoApplyWrites.Update.self, from: &decoder)
-        case .t369:
+        case .t361:
             return try decodeCoreNC(ComAtprotoRepoApplyWrites.Delete.self, from: &decoder)
-        case .t370:
+        case .t362:
             return try decodeCoreNC(ComAtprotoRepoApplyWrites.CreateResult.self, from: &decoder)
-        case .t371:
+        case .t363:
             return try decodeCoreNC(ComAtprotoRepoApplyWrites.UpdateResult.self, from: &decoder)
-        case .t372:
+        case .t364:
             return try decodeCoreNC(ComAtprotoRepoApplyWrites.DeleteResult.self, from: &decoder)
-        case .t373:
+        case .t365:
             return try decodeCoreNC(ComAtprotoRepoDefs.CommitMeta.self, from: &decoder)
-        case .t374:
+        case .t366:
             return try decodeCoreNC(ComAtprotoRepoListMissingBlobs.RecordBlob.self, from: &decoder)
-        case .t375:
+        case .t367:
             return try decodeCoreNC(ComAtprotoRepoListRecords.Record.self, from: &decoder)
-        case .t376:
+        case .t368:
             return try decodeCoreNC(ComAtprotoRepoStrongRef.self, from: &decoder)
         default:
             return nil
@@ -8037,19 +7917,19 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t377:
+        case .t369:
             return try decodeCoreNC(ComAtprotoServerCreateAppPassword.AppPassword.self, from: &decoder)
-        case .t378:
+        case .t370:
             return try decodeCoreNC(ComAtprotoServerCreateInviteCodes.AccountCodes.self, from: &decoder)
-        case .t379:
+        case .t371:
             return try decodeCoreNC(ComAtprotoServerDefs.InviteCode.self, from: &decoder)
-        case .t380:
+        case .t372:
             return try decodeCoreNC(ComAtprotoServerDefs.InviteCodeUse.self, from: &decoder)
-        case .t381:
+        case .t373:
             return try decodeCoreNC(ComAtprotoServerDescribeServer.Links.self, from: &decoder)
-        case .t382:
+        case .t374:
             return try decodeCoreNC(ComAtprotoServerDescribeServer.Contact.self, from: &decoder)
-        case .t383:
+        case .t375:
             return try decodeCoreNC(ComAtprotoServerListAppPasswords.AppPassword.self, from: &decoder)
         default:
             return nil
@@ -8063,37 +7943,37 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t384:
+        case .t376:
             return try decodeCoreNC(ComAtprotoSpaceApplyWrites.Create.self, from: &decoder)
-        case .t385:
+        case .t377:
             return try decodeCoreNC(ComAtprotoSpaceApplyWrites.Update.self, from: &decoder)
-        case .t386:
+        case .t378:
             return try decodeCoreNC(ComAtprotoSpaceApplyWrites.Delete.self, from: &decoder)
-        case .t387:
+        case .t379:
             return try decodeCoreNC(ComAtprotoSpaceApplyWrites.CreateResult.self, from: &decoder)
-        case .t388:
+        case .t380:
             return try decodeCoreNC(ComAtprotoSpaceApplyWrites.UpdateResult.self, from: &decoder)
-        case .t389:
+        case .t381:
             return try decodeCoreNC(ComAtprotoSpaceApplyWrites.DeleteResult.self, from: &decoder)
-        case .t390:
+        case .t382:
             return try decodeCoreNC(ComAtprotoSpaceAuthorizeSpaceSync.Notify.self, from: &decoder)
-        case .t391:
+        case .t383:
             return try decodeCoreNC(ComAtprotoSpaceDefs.Commit.self, from: &decoder)
-        case .t392:
+        case .t384:
             return try decodeCoreNC(ComAtprotoSpaceDefs.RepoWrite.self, from: &decoder)
-        case .t393:
+        case .t385:
             return try decodeCoreNC(ComAtprotoSpaceDefs.RepoRemoved.self, from: &decoder)
-        case .t394:
+        case .t386:
             return try decodeCoreNC(ComAtprotoSpaceListRecords.Record.self, from: &decoder)
-        case .t395:
+        case .t387:
             return try decodeCoreNC(ComAtprotoSpaceListRepoOps.OpEntry.self, from: &decoder)
-        case .t396:
+        case .t388:
             return try decodeCoreNC(ComAtprotoSpaceListSpaces.SpaceView.self, from: &decoder)
-        case .t397:
+        case .t389:
             return try decodeCoreNC(ComAtprotoSpaceNotifySpaceUpdate.SpaceDeleted.self, from: &decoder)
-        case .t398:
+        case .t390:
             return try decodeCoreNC(ComAtprotoSpaceNotifySpaceUpdate.RegistrationExpired.self, from: &decoder)
-        case .t399:
+        case .t391:
             return try decodeCoreNC(ComAtprotoSpacePolicy.self, from: &decoder)
         default:
             return nil
@@ -8107,23 +7987,23 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t400:
+        case .t392:
             return try decodeCoreNC(ComAtprotoSyncListHosts.Host.self, from: &decoder)
-        case .t401:
+        case .t393:
             return try decodeCoreNC(ComAtprotoSyncListRepos.Repo.self, from: &decoder)
-        case .t402:
+        case .t394:
             return try decodeCoreNC(ComAtprotoSyncListReposByCollection.Repo.self, from: &decoder)
-        case .t403:
+        case .t395:
             return try decodeCoreNC(ComAtprotoSyncSubscribeRepos.Commit.self, from: &decoder)
-        case .t404:
+        case .t396:
             return try decodeCoreNC(ComAtprotoSyncSubscribeRepos.Sync.self, from: &decoder)
-        case .t405:
+        case .t397:
             return try decodeCoreNC(ComAtprotoSyncSubscribeRepos.Identity.self, from: &decoder)
-        case .t406:
+        case .t398:
             return try decodeCoreNC(ComAtprotoSyncSubscribeRepos.Account.self, from: &decoder)
-        case .t407:
+        case .t399:
             return try decodeCoreNC(ComAtprotoSyncSubscribeRepos.Info.self, from: &decoder)
-        case .t408:
+        case .t400:
             return try decodeCoreNC(ComAtprotoSyncSubscribeRepos.RepoOp.self, from: &decoder)
         default:
             return nil
@@ -8137,11 +8017,11 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t409:
+        case .t401:
             return try decodeCoreNC(ComAtprotoTempCheckHandleAvailability.ResultAvailable.self, from: &decoder)
-        case .t410:
+        case .t402:
             return try decodeCoreNC(ComAtprotoTempCheckHandleAvailability.ResultUnavailable.self, from: &decoder)
-        case .t411:
+        case .t403:
             return try decodeCoreNC(ComAtprotoTempCheckHandleAvailability.Suggestion.self, from: &decoder)
         default:
             return nil
@@ -8155,9 +8035,9 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t412:
+        case .t404:
             return try decodeCoreNC(ComGermnetworkDeclaration.self, from: &decoder)
-        case .t413:
+        case .t405:
             return try decodeCoreNC(ComGermnetworkDeclaration.MessageMe.self, from: &decoder)
         default:
             return nil
@@ -8171,23 +8051,23 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t414:
+        case .t406:
             return try decodeCoreNC(NetworkBskyJetstreamListSegments.Segment.self, from: &decoder)
-        case .t415:
+        case .t407:
             return try decodeCoreNC(NetworkBskyJetstreamPlanSnapshot.Segment.self, from: &decoder)
-        case .t416:
+        case .t408:
             return try decodeCoreNC(NetworkBskyJetstreamPlanSnapshot.BlockRange.self, from: &decoder)
-        case .t417:
+        case .t409:
             return try decodeCoreNC(NetworkBskyJetstreamPlanSnapshot.Stats.self, from: &decoder)
-        case .t418:
+        case .t410:
             return try decodeCoreNC(NetworkBskyJetstreamSubscribeEvents.Commit.self, from: &decoder)
-        case .t419:
+        case .t411:
             return try decodeCoreNC(NetworkBskyJetstreamSubscribeEvents.Identity.self, from: &decoder)
-        case .t420:
+        case .t412:
             return try decodeCoreNC(NetworkBskyJetstreamSubscribeEvents.Account.self, from: &decoder)
-        case .t421:
+        case .t413:
             return try decodeCoreNC(NetworkBskyJetstreamSubscribeEvents.Sync.self, from: &decoder)
-        case .t422:
+        case .t414:
             return try decodeCoreNC(NetworkBskyJetstreamSubscribeEvents.Info.self, from: &decoder)
         default:
             return nil
@@ -8201,9 +8081,9 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t423:
+        case .t415:
             return try decodeCoreNC(SiteStandardDocument.Contributor.self, from: &decoder)
-        case .t424:
+        case .t416:
             return try decodeCoreNC(SiteStandardDocument.self, from: &decoder)
         default:
             return nil
@@ -8217,9 +8097,9 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t425:
+        case .t417:
             return try decodeCoreNC(SiteStandardPublication.self, from: &decoder)
-        case .t426:
+        case .t418:
             return try decodeCoreNC(SiteStandardPublication.Preferences.self, from: &decoder)
         default:
             return nil
@@ -8233,9 +8113,9 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t427:
+        case .t419:
             return try decodeCoreNC(SiteStandardGraphRecommend.self, from: &decoder)
-        case .t428:
+        case .t420:
             return try decodeCoreNC(SiteStandardGraphSubscription.self, from: &decoder)
         default:
             return nil
@@ -8249,11 +8129,11 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t429:
+        case .t421:
             return try decodeCoreNC(SiteStandardThemeBasic.self, from: &decoder)
-        case .t430:
+        case .t422:
             return try decodeCoreNC(SiteStandardThemeColor.Rgb.self, from: &decoder)
-        case .t431:
+        case .t423:
             return try decodeCoreNC(SiteStandardThemeColor.Rgba.self, from: &decoder)
         default:
             return nil
@@ -8314,59 +8194,59 @@ extension ATProtocolUnknown.Registry {
             return try decodeCoreDAGCBOR_group9(id, from: &decoder)
         case .t202, .t203, .t204, .t205, .t206:
             return try decodeCoreDAGCBOR_group10(id, from: &decoder)
-        case .t207, .t208, .t209, .t210, .t211, .t212, .t213, .t214, .t215, .t216, .t217, .t218, .t219, .t220, .t221, .t222, .t223, .t224, .t225, .t226, .t227, .t228, .t229, .t230, .t231, .t232, .t233, .t234, .t235, .t236, .t237, .t238, .t239, .t240, .t241, .t242, .t243, .t244, .t245, .t246, .t247, .t248, .t249, .t250, .t251, .t252, .t253, .t254:
+        case .t207, .t208, .t209, .t210, .t211, .t212, .t213, .t214, .t215, .t216, .t217, .t218, .t219, .t220, .t221, .t222, .t223, .t224, .t225, .t226, .t227, .t228, .t229, .t230, .t231, .t232, .t233, .t234, .t235, .t236, .t237, .t238, .t239, .t240, .t241, .t242, .t243, .t244, .t245, .t246:
             return try decodeCoreDAGCBOR_group11(id, from: &decoder)
-        case .t255:
+        case .t247:
             return try decodeCoreDAGCBOR_group12(id, from: &decoder)
-        case .t256, .t257, .t258, .t259, .t260:
+        case .t248, .t249, .t250, .t251, .t252:
             return try decodeCoreDAGCBOR_group13(id, from: &decoder)
-        case .t261, .t262, .t263, .t264, .t265, .t266, .t267, .t268, .t269, .t270, .t271, .t272, .t273, .t274, .t275, .t276, .t277, .t278, .t279, .t280, .t281, .t282, .t283, .t284, .t285, .t286, .t287, .t288, .t289, .t290, .t291, .t292, .t293, .t294, .t295, .t296, .t297, .t298, .t299, .t300, .t301, .t302, .t303, .t304, .t305, .t306, .t307, .t308, .t309, .t310, .t311, .t312, .t313, .t314, .t315, .t316, .t317, .t318, .t319:
+        case .t253, .t254, .t255, .t256, .t257, .t258, .t259, .t260, .t261, .t262, .t263, .t264, .t265, .t266, .t267, .t268, .t269, .t270, .t271, .t272, .t273, .t274, .t275, .t276, .t277, .t278, .t279, .t280, .t281, .t282, .t283, .t284, .t285, .t286, .t287, .t288, .t289, .t290, .t291, .t292, .t293, .t294, .t295, .t296, .t297, .t298, .t299, .t300, .t301, .t302, .t303, .t304, .t305, .t306, .t307, .t308, .t309, .t310, .t311:
             return try decodeCoreDAGCBOR_group14(id, from: &decoder)
-        case .t320, .t321:
+        case .t312, .t313:
             return try decodeCoreDAGCBOR_group15(id, from: &decoder)
-        case .t322, .t323, .t324, .t325, .t326, .t327, .t328:
+        case .t314, .t315, .t316, .t317, .t318, .t319, .t320:
             return try decodeCoreDAGCBOR_group16(id, from: &decoder)
-        case .t329, .t330, .t331, .t332, .t333, .t334, .t335, .t336, .t337, .t338, .t339, .t340, .t341, .t342, .t343:
+        case .t321, .t322, .t323, .t324, .t325, .t326, .t327, .t328, .t329, .t330, .t331, .t332, .t333, .t334, .t335:
             return try decodeCoreDAGCBOR_group17(id, from: &decoder)
-        case .t344, .t345:
+        case .t336, .t337:
             return try decodeCoreDAGCBOR_group18(id, from: &decoder)
-        case .t346, .t347, .t348, .t349, .t350:
+        case .t338, .t339, .t340, .t341, .t342:
             return try decodeCoreDAGCBOR_group19(id, from: &decoder)
-        case .t351:
+        case .t343:
             return try decodeCoreDAGCBOR_group20(id, from: &decoder)
-        case .t352, .t353, .t354, .t355, .t356, .t357, .t358, .t359:
+        case .t344, .t345, .t346, .t347, .t348, .t349, .t350, .t351:
             return try decodeCoreDAGCBOR_group21(id, from: &decoder)
-        case .t360:
+        case .t352:
             return try decodeCoreDAGCBOR_group22(id, from: &decoder)
-        case .t361:
+        case .t353:
             return try decodeCoreDAGCBOR_group23(id, from: &decoder)
-        case .t362, .t363, .t364:
+        case .t354, .t355, .t356:
             return try decodeCoreDAGCBOR_group24(id, from: &decoder)
-        case .t365:
+        case .t357:
             return try decodeCoreDAGCBOR_group25(id, from: &decoder)
-        case .t366:
+        case .t358:
             return try decodeCoreDAGCBOR_group26(id, from: &decoder)
-        case .t367, .t368, .t369, .t370, .t371, .t372, .t373, .t374, .t375, .t376:
+        case .t359, .t360, .t361, .t362, .t363, .t364, .t365, .t366, .t367, .t368:
             return try decodeCoreDAGCBOR_group27(id, from: &decoder)
-        case .t377, .t378, .t379, .t380, .t381, .t382, .t383:
+        case .t369, .t370, .t371, .t372, .t373, .t374, .t375:
             return try decodeCoreDAGCBOR_group28(id, from: &decoder)
-        case .t384, .t385, .t386, .t387, .t388, .t389, .t390, .t391, .t392, .t393, .t394, .t395, .t396, .t397, .t398, .t399:
+        case .t376, .t377, .t378, .t379, .t380, .t381, .t382, .t383, .t384, .t385, .t386, .t387, .t388, .t389, .t390, .t391:
             return try decodeCoreDAGCBOR_group29(id, from: &decoder)
-        case .t400, .t401, .t402, .t403, .t404, .t405, .t406, .t407, .t408:
+        case .t392, .t393, .t394, .t395, .t396, .t397, .t398, .t399, .t400:
             return try decodeCoreDAGCBOR_group30(id, from: &decoder)
-        case .t409, .t410, .t411:
+        case .t401, .t402, .t403:
             return try decodeCoreDAGCBOR_group31(id, from: &decoder)
-        case .t412, .t413:
+        case .t404, .t405:
             return try decodeCoreDAGCBOR_group32(id, from: &decoder)
-        case .t414, .t415, .t416, .t417, .t418, .t419, .t420, .t421, .t422:
+        case .t406, .t407, .t408, .t409, .t410, .t411, .t412, .t413, .t414:
             return try decodeCoreDAGCBOR_group33(id, from: &decoder)
-        case .t423, .t424:
+        case .t415, .t416:
             return try decodeCoreDAGCBOR_group34(id, from: &decoder)
-        case .t425, .t426:
+        case .t417, .t418:
             return try decodeCoreDAGCBOR_group35(id, from: &decoder)
-        case .t427, .t428:
+        case .t419, .t420:
             return try decodeCoreDAGCBOR_group36(id, from: &decoder)
-        case .t429, .t430, .t431:
+        case .t421, .t422, .t423:
             return try decodeCoreDAGCBOR_group37(id, from: &decoder)
         }
     }
@@ -8994,42 +8874,26 @@ extension ATProtocolUnknown.Registry {
         case .t235:
             return try decodeCoreCBOR(AppBskyUnspeccedGetAtmosphereRecordViews.RecordView.self, from: &decoder)
         case .t236:
-            return try decodeCoreCBOR(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRecord.self, from: &decoder)
-        case .t237:
-            return try decodeCoreCBOR(AppBskyUnspeccedGetAtmosphereTimeline.ViewerState.self, from: &decoder)
-        case .t238:
-            return try decodeCoreCBOR(AppBskyUnspeccedGetAtmosphereTimeline.ActivityItem.self, from: &decoder)
-        case .t239:
-            return try decodeCoreCBOR(AppBskyUnspeccedGetAtmosphereTimeline.ActivityActorGroup.self, from: &decoder)
-        case .t240:
-            return try decodeCoreCBOR(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubject.self, from: &decoder)
-        case .t241:
-            return try decodeCoreCBOR(AppBskyUnspeccedGetAtmosphereTimeline.ActivityGroupItem.self, from: &decoder)
-        case .t242:
-            return try decodeCoreCBOR(AppBskyUnspeccedGetAtmosphereTimeline.ActivityRelatedGroup.self, from: &decoder)
-        case .t243:
-            return try decodeCoreCBOR(AppBskyUnspeccedGetAtmosphereTimeline.ActivitySubjectGroup.self, from: &decoder)
-        case .t244:
             return try decodeCoreCBOR(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItem.self, from: &decoder)
-        case .t245:
+        case .t237:
             return try decodeCoreCBOR(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityItemRelatedActivity.self, from: &decoder)
-        case .t246:
+        case .t238:
             return try decodeCoreCBOR(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubject.self, from: &decoder)
-        case .t247:
+        case .t239:
             return try decodeCoreCBOR(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroup.self, from: &decoder)
-        case .t248:
+        case .t240:
             return try decodeCoreCBOR(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivityActorGroupItem.self, from: &decoder)
-        case .t249:
+        case .t241:
             return try decodeCoreCBOR(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroup.self, from: &decoder)
-        case .t250:
+        case .t242:
             return try decodeCoreCBOR(AppBskyUnspeccedGetAtmosphereTimelineV2.ActivitySubjectGroupItem.self, from: &decoder)
-        case .t251:
+        case .t243:
             return try decodeCoreCBOR(AppBskyUnspeccedGetConfig.LiveNowConfig.self, from: &decoder)
-        case .t252:
+        case .t244:
             return try decodeCoreCBOR(AppBskyUnspeccedGetPostThreadOtherV2.ThreadItem.self, from: &decoder)
-        case .t253:
+        case .t245:
             return try decodeCoreCBOR(AppBskyUnspeccedGetPostThreadV2.ThreadItem.self, from: &decoder)
-        case .t254:
+        case .t246:
             return try decodeCoreCBOR(AppBskyUnspeccedGetTaggedSuggestions.Suggestion.self, from: &decoder)
         default:
             return nil
@@ -9043,7 +8907,7 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t255:
+        case .t247:
             return try decodeCoreCBOR(AppBskyVideoDefs.JobStatus.self, from: &decoder)
         default:
             return nil
@@ -9057,15 +8921,15 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t256:
+        case .t248:
             return try decodeCoreCBOR(ChatBskyActorDeclaration.self, from: &decoder)
-        case .t257:
+        case .t249:
             return try decodeCoreCBOR(ChatBskyActorDefs.ProfileViewBasic.self, from: &decoder)
-        case .t258:
+        case .t250:
             return try decodeCoreCBOR(ChatBskyActorDefs.DirectConvoMember.self, from: &decoder)
-        case .t259:
+        case .t251:
             return try decodeCoreCBOR(ChatBskyActorDefs.GroupConvoMember.self, from: &decoder)
-        case .t260:
+        case .t252:
             return try decodeCoreCBOR(ChatBskyActorDefs.PastGroupConvoMember.self, from: &decoder)
         default:
             return nil
@@ -9079,123 +8943,123 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t261:
+        case .t253:
             return try decodeCoreCBOR(ChatBskyConvoDefs.ConvoRef.self, from: &decoder)
-        case .t262:
+        case .t254:
             return try decodeCoreCBOR(ChatBskyConvoDefs.MessageRef.self, from: &decoder)
-        case .t263:
+        case .t255:
             return try decodeCoreCBOR(ChatBskyConvoDefs.MessageInput.self, from: &decoder)
-        case .t264:
+        case .t256:
             return try decodeCoreCBOR(ChatBskyConvoDefs.ReplyRef.self, from: &decoder)
-        case .t265:
+        case .t257:
             return try decodeCoreCBOR(ChatBskyConvoDefs.MessageView.self, from: &decoder)
-        case .t266:
+        case .t258:
             return try decodeCoreCBOR(ChatBskyConvoDefs.SystemMessageReferredUser.self, from: &decoder)
-        case .t267:
+        case .t259:
             return try decodeCoreCBOR(ChatBskyConvoDefs.SystemMessageView.self, from: &decoder)
-        case .t268:
+        case .t260:
             return try decodeCoreCBOR(ChatBskyConvoDefs.SystemMessageDataAddMember.self, from: &decoder)
-        case .t269:
+        case .t261:
             return try decodeCoreCBOR(ChatBskyConvoDefs.SystemMessageDataRemoveMember.self, from: &decoder)
-        case .t270:
+        case .t262:
             return try decodeCoreCBOR(ChatBskyConvoDefs.SystemMessageDataMemberJoin.self, from: &decoder)
-        case .t271:
+        case .t263:
             return try decodeCoreCBOR(ChatBskyConvoDefs.SystemMessageDataMemberLeave.self, from: &decoder)
-        case .t272:
+        case .t264:
             return try decodeCoreCBOR(ChatBskyConvoDefs.SystemMessageDataLockConvo.self, from: &decoder)
-        case .t273:
+        case .t265:
             return try decodeCoreCBOR(ChatBskyConvoDefs.SystemMessageDataUnlockConvo.self, from: &decoder)
-        case .t274:
+        case .t266:
             return try decodeCoreCBOR(ChatBskyConvoDefs.SystemMessageDataLockConvoPermanently.self, from: &decoder)
-        case .t275:
+        case .t267:
             return try decodeCoreCBOR(ChatBskyConvoDefs.SystemMessageDataEditGroup.self, from: &decoder)
-        case .t276:
+        case .t268:
             return try decodeCoreCBOR(ChatBskyConvoDefs.SystemMessageDataCreateJoinLink.self, from: &decoder)
-        case .t277:
+        case .t269:
             return try decodeCoreCBOR(ChatBskyConvoDefs.SystemMessageDataEditJoinLink.self, from: &decoder)
-        case .t278:
+        case .t270:
             return try decodeCoreCBOR(ChatBskyConvoDefs.SystemMessageDataEnableJoinLink.self, from: &decoder)
-        case .t279:
+        case .t271:
             return try decodeCoreCBOR(ChatBskyConvoDefs.SystemMessageDataDisableJoinLink.self, from: &decoder)
-        case .t280:
+        case .t272:
             return try decodeCoreCBOR(ChatBskyConvoDefs.DeletedMessageView.self, from: &decoder)
-        case .t281:
+        case .t273:
             return try decodeCoreCBOR(ChatBskyConvoDefs.MessageBeforeUserJoinedGroupView.self, from: &decoder)
-        case .t282:
+        case .t274:
             return try decodeCoreCBOR(ChatBskyConvoDefs.MessageViewSender.self, from: &decoder)
-        case .t283:
+        case .t275:
             return try decodeCoreCBOR(ChatBskyConvoDefs.ReactionView.self, from: &decoder)
-        case .t284:
+        case .t276:
             return try decodeCoreCBOR(ChatBskyConvoDefs.ReactionViewSender.self, from: &decoder)
-        case .t285:
+        case .t277:
             return try decodeCoreCBOR(ChatBskyConvoDefs.MessageAndReactionView.self, from: &decoder)
-        case .t286:
+        case .t278:
             return try decodeCoreCBOR(ChatBskyConvoDefs.ConvoView.self, from: &decoder)
-        case .t287:
+        case .t279:
             return try decodeCoreCBOR(ChatBskyConvoDefs.DirectConvo.self, from: &decoder)
-        case .t288:
+        case .t280:
             return try decodeCoreCBOR(ChatBskyConvoDefs.GroupConvo.self, from: &decoder)
-        case .t289:
+        case .t281:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogBeginConvo.self, from: &decoder)
-        case .t290:
+        case .t282:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogAcceptConvo.self, from: &decoder)
-        case .t291:
+        case .t283:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogLeaveConvo.self, from: &decoder)
-        case .t292:
+        case .t284:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogMuteConvo.self, from: &decoder)
-        case .t293:
+        case .t285:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogUnmuteConvo.self, from: &decoder)
-        case .t294:
+        case .t286:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogCreateMessage.self, from: &decoder)
-        case .t295:
+        case .t287:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogDeleteMessage.self, from: &decoder)
-        case .t296:
+        case .t288:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogReadMessage.self, from: &decoder)
-        case .t297:
+        case .t289:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogAddReaction.self, from: &decoder)
-        case .t298:
+        case .t290:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogRemoveReaction.self, from: &decoder)
-        case .t299:
+        case .t291:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogReadConvo.self, from: &decoder)
-        case .t300:
+        case .t292:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogAddMember.self, from: &decoder)
-        case .t301:
+        case .t293:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogRemoveMember.self, from: &decoder)
-        case .t302:
+        case .t294:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogMemberJoin.self, from: &decoder)
-        case .t303:
+        case .t295:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogMemberLeave.self, from: &decoder)
-        case .t304:
+        case .t296:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogLockConvo.self, from: &decoder)
-        case .t305:
+        case .t297:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogUnlockConvo.self, from: &decoder)
-        case .t306:
+        case .t298:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogLockConvoPermanently.self, from: &decoder)
-        case .t307:
+        case .t299:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogEditGroup.self, from: &decoder)
-        case .t308:
+        case .t300:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogCreateJoinLink.self, from: &decoder)
-        case .t309:
+        case .t301:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogEditJoinLink.self, from: &decoder)
-        case .t310:
+        case .t302:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogEnableJoinLink.self, from: &decoder)
-        case .t311:
+        case .t303:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogDisableJoinLink.self, from: &decoder)
-        case .t312:
+        case .t304:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogIncomingJoinRequest.self, from: &decoder)
-        case .t313:
+        case .t305:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogApproveJoinRequest.self, from: &decoder)
-        case .t314:
+        case .t306:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogRejectJoinRequest.self, from: &decoder)
-        case .t315:
+        case .t307:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogOutgoingJoinRequest.self, from: &decoder)
-        case .t316:
+        case .t308:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogWithdrawIncomingJoinRequest.self, from: &decoder)
-        case .t317:
+        case .t309:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogWithdrawOutgoingJoinRequest.self, from: &decoder)
-        case .t318:
+        case .t310:
             return try decodeCoreCBOR(ChatBskyConvoDefs.LogReadJoinRequests.self, from: &decoder)
-        case .t319:
+        case .t311:
             return try decodeCoreCBOR(ChatBskyConvoSendMessageBatch.BatchItem.self, from: &decoder)
         default:
             return nil
@@ -9209,9 +9073,9 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t320:
+        case .t312:
             return try decodeCoreCBOR(ChatBskyEmbedJoinLink.self, from: &decoder)
-        case .t321:
+        case .t313:
             return try decodeCoreCBOR(ChatBskyEmbedJoinLink.View.self, from: &decoder)
         default:
             return nil
@@ -9225,19 +9089,19 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t322:
+        case .t314:
             return try decodeCoreCBOR(ChatBskyGroupDefs.JoinLinkView.self, from: &decoder)
-        case .t323:
+        case .t315:
             return try decodeCoreCBOR(ChatBskyGroupDefs.JoinLinkPreviewView.self, from: &decoder)
-        case .t324:
+        case .t316:
             return try decodeCoreCBOR(ChatBskyGroupDefs.DisabledJoinLinkPreviewView.self, from: &decoder)
-        case .t325:
+        case .t317:
             return try decodeCoreCBOR(ChatBskyGroupDefs.InvalidJoinLinkPreviewView.self, from: &decoder)
-        case .t326:
+        case .t318:
             return try decodeCoreCBOR(ChatBskyGroupDefs.JoinLinkViewerState.self, from: &decoder)
-        case .t327:
+        case .t319:
             return try decodeCoreCBOR(ChatBskyGroupDefs.JoinRequestView.self, from: &decoder)
-        case .t328:
+        case .t320:
             return try decodeCoreCBOR(ChatBskyGroupDefs.JoinRequestConvoView.self, from: &decoder)
         default:
             return nil
@@ -9251,35 +9115,35 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t329:
+        case .t321:
             return try decodeCoreCBOR(ChatBskyModerationDefs.ConvoView.self, from: &decoder)
-        case .t330:
+        case .t322:
             return try decodeCoreCBOR(ChatBskyModerationDefs.DirectConvo.self, from: &decoder)
-        case .t331:
+        case .t323:
             return try decodeCoreCBOR(ChatBskyModerationDefs.GroupConvo.self, from: &decoder)
-        case .t332:
+        case .t324:
             return try decodeCoreCBOR(ChatBskyModerationGetActorMetadata.Metadata.self, from: &decoder)
-        case .t333:
+        case .t325:
             return try decodeCoreCBOR(ChatBskyModerationSubscribeModEvents.EventConvoFirstMessage.self, from: &decoder)
-        case .t334:
+        case .t326:
             return try decodeCoreCBOR(ChatBskyModerationSubscribeModEvents.EventGroupChatCreated.self, from: &decoder)
-        case .t335:
+        case .t327:
             return try decodeCoreCBOR(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberAdded.self, from: &decoder)
-        case .t336:
+        case .t328:
             return try decodeCoreCBOR(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberJoined.self, from: &decoder)
-        case .t337:
+        case .t329:
             return try decodeCoreCBOR(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequest.self, from: &decoder)
-        case .t338:
+        case .t330:
             return try decodeCoreCBOR(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestApproved.self, from: &decoder)
-        case .t339:
+        case .t331:
             return try decodeCoreCBOR(ChatBskyModerationSubscribeModEvents.EventGroupChatJoinRequestRejected.self, from: &decoder)
-        case .t340:
+        case .t332:
             return try decodeCoreCBOR(ChatBskyModerationSubscribeModEvents.EventChatAccepted.self, from: &decoder)
-        case .t341:
+        case .t333:
             return try decodeCoreCBOR(ChatBskyModerationSubscribeModEvents.EventGroupChatMemberLeft.self, from: &decoder)
-        case .t342:
+        case .t334:
             return try decodeCoreCBOR(ChatBskyModerationSubscribeModEvents.EventGroupChatUpdated.self, from: &decoder)
-        case .t343:
+        case .t335:
             return try decodeCoreCBOR(ChatBskyModerationSubscribeModEvents.EventRateLimitExceeded.self, from: &decoder)
         default:
             return nil
@@ -9293,9 +9157,9 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t344:
+        case .t336:
             return try decodeCoreCBOR(ChatBskyNotificationDefs.Preferences.self, from: &decoder)
-        case .t345:
+        case .t337:
             return try decodeCoreCBOR(ChatBskyNotificationDefs.ChatPreference.self, from: &decoder)
         default:
             return nil
@@ -9309,15 +9173,15 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t346:
+        case .t338:
             return try decodeCoreCBOR(ComAtprotoAdminDefs.StatusAttr.self, from: &decoder)
-        case .t347:
+        case .t339:
             return try decodeCoreCBOR(ComAtprotoAdminDefs.AccountView.self, from: &decoder)
-        case .t348:
+        case .t340:
             return try decodeCoreCBOR(ComAtprotoAdminDefs.RepoRef.self, from: &decoder)
-        case .t349:
+        case .t341:
             return try decodeCoreCBOR(ComAtprotoAdminDefs.RepoBlobRef.self, from: &decoder)
-        case .t350:
+        case .t342:
             return try decodeCoreCBOR(ComAtprotoAdminDefs.ThreatSignature.self, from: &decoder)
         default:
             return nil
@@ -9331,7 +9195,7 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t351:
+        case .t343:
             return try decodeCoreCBOR(ComAtprotoIdentityDefs.IdentityInfo.self, from: &decoder)
         default:
             return nil
@@ -9345,21 +9209,21 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t352:
+        case .t344:
             return try decodeCoreCBOR(ComAtprotoLabelDefs.Label.self, from: &decoder)
-        case .t353:
+        case .t345:
             return try decodeCoreCBOR(ComAtprotoLabelDefs.SelfLabels.self, from: &decoder)
-        case .t354:
+        case .t346:
             return try decodeCoreCBOR(ComAtprotoLabelDefs.SelfLabel.self, from: &decoder)
-        case .t355:
+        case .t347:
             return try decodeCoreCBOR(ComAtprotoLabelDefs.LabelValueDefinition.self, from: &decoder)
-        case .t356:
+        case .t348:
             return try decodeCoreCBOR(ComAtprotoLabelDefs.LabelValueDefinitionStrings.self, from: &decoder)
-        case .t357:
+        case .t349:
             return try decodeCoreCBOR(ComAtprotoLabelRecord.self, from: &decoder)
-        case .t358:
+        case .t350:
             return try decodeCoreCBOR(ComAtprotoLabelSubscribeLabels.Labels.self, from: &decoder)
-        case .t359:
+        case .t351:
             return try decodeCoreCBOR(ComAtprotoLabelSubscribeLabels.Info.self, from: &decoder)
         default:
             return nil
@@ -9373,7 +9237,7 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t360:
+        case .t352:
             return try decodeCoreCBOR(ComAtprotoLexiconSchema.self, from: &decoder)
         default:
             return nil
@@ -9387,7 +9251,7 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t361:
+        case .t353:
             return try decodeCoreCBOR(ComAtprotoManagedspacePolicy.self, from: &decoder)
         default:
             return nil
@@ -9401,11 +9265,11 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t362:
+        case .t354:
             return try decodeCoreCBOR(ComAtprotoMemberspaceDefs.Member.self, from: &decoder)
-        case .t363:
+        case .t355:
             return try decodeCoreCBOR(ComAtprotoMemberspaceMember.self, from: &decoder)
-        case .t364:
+        case .t356:
             return try decodeCoreCBOR(ComAtprotoMemberspacePolicy.self, from: &decoder)
         default:
             return nil
@@ -9419,7 +9283,7 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t365:
+        case .t357:
             return try decodeCoreCBOR(ComAtprotoModerationCreateReport.ModTool.self, from: &decoder)
         default:
             return nil
@@ -9433,7 +9297,7 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t366:
+        case .t358:
             return try decodeCoreCBOR(ComAtprotoPersonalspacePolicy.self, from: &decoder)
         default:
             return nil
@@ -9447,25 +9311,25 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t367:
+        case .t359:
             return try decodeCoreCBOR(ComAtprotoRepoApplyWrites.Create.self, from: &decoder)
-        case .t368:
+        case .t360:
             return try decodeCoreCBOR(ComAtprotoRepoApplyWrites.Update.self, from: &decoder)
-        case .t369:
+        case .t361:
             return try decodeCoreCBOR(ComAtprotoRepoApplyWrites.Delete.self, from: &decoder)
-        case .t370:
+        case .t362:
             return try decodeCoreCBOR(ComAtprotoRepoApplyWrites.CreateResult.self, from: &decoder)
-        case .t371:
+        case .t363:
             return try decodeCoreCBOR(ComAtprotoRepoApplyWrites.UpdateResult.self, from: &decoder)
-        case .t372:
+        case .t364:
             return try decodeCoreCBOR(ComAtprotoRepoApplyWrites.DeleteResult.self, from: &decoder)
-        case .t373:
+        case .t365:
             return try decodeCoreCBOR(ComAtprotoRepoDefs.CommitMeta.self, from: &decoder)
-        case .t374:
+        case .t366:
             return try decodeCoreCBOR(ComAtprotoRepoListMissingBlobs.RecordBlob.self, from: &decoder)
-        case .t375:
+        case .t367:
             return try decodeCoreCBOR(ComAtprotoRepoListRecords.Record.self, from: &decoder)
-        case .t376:
+        case .t368:
             return try decodeCoreCBOR(ComAtprotoRepoStrongRef.self, from: &decoder)
         default:
             return nil
@@ -9479,19 +9343,19 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t377:
+        case .t369:
             return try decodeCoreCBOR(ComAtprotoServerCreateAppPassword.AppPassword.self, from: &decoder)
-        case .t378:
+        case .t370:
             return try decodeCoreCBOR(ComAtprotoServerCreateInviteCodes.AccountCodes.self, from: &decoder)
-        case .t379:
+        case .t371:
             return try decodeCoreCBOR(ComAtprotoServerDefs.InviteCode.self, from: &decoder)
-        case .t380:
+        case .t372:
             return try decodeCoreCBOR(ComAtprotoServerDefs.InviteCodeUse.self, from: &decoder)
-        case .t381:
+        case .t373:
             return try decodeCoreCBOR(ComAtprotoServerDescribeServer.Links.self, from: &decoder)
-        case .t382:
+        case .t374:
             return try decodeCoreCBOR(ComAtprotoServerDescribeServer.Contact.self, from: &decoder)
-        case .t383:
+        case .t375:
             return try decodeCoreCBOR(ComAtprotoServerListAppPasswords.AppPassword.self, from: &decoder)
         default:
             return nil
@@ -9505,37 +9369,37 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t384:
+        case .t376:
             return try decodeCoreCBOR(ComAtprotoSpaceApplyWrites.Create.self, from: &decoder)
-        case .t385:
+        case .t377:
             return try decodeCoreCBOR(ComAtprotoSpaceApplyWrites.Update.self, from: &decoder)
-        case .t386:
+        case .t378:
             return try decodeCoreCBOR(ComAtprotoSpaceApplyWrites.Delete.self, from: &decoder)
-        case .t387:
+        case .t379:
             return try decodeCoreCBOR(ComAtprotoSpaceApplyWrites.CreateResult.self, from: &decoder)
-        case .t388:
+        case .t380:
             return try decodeCoreCBOR(ComAtprotoSpaceApplyWrites.UpdateResult.self, from: &decoder)
-        case .t389:
+        case .t381:
             return try decodeCoreCBOR(ComAtprotoSpaceApplyWrites.DeleteResult.self, from: &decoder)
-        case .t390:
+        case .t382:
             return try decodeCoreCBOR(ComAtprotoSpaceAuthorizeSpaceSync.Notify.self, from: &decoder)
-        case .t391:
+        case .t383:
             return try decodeCoreCBOR(ComAtprotoSpaceDefs.Commit.self, from: &decoder)
-        case .t392:
+        case .t384:
             return try decodeCoreCBOR(ComAtprotoSpaceDefs.RepoWrite.self, from: &decoder)
-        case .t393:
+        case .t385:
             return try decodeCoreCBOR(ComAtprotoSpaceDefs.RepoRemoved.self, from: &decoder)
-        case .t394:
+        case .t386:
             return try decodeCoreCBOR(ComAtprotoSpaceListRecords.Record.self, from: &decoder)
-        case .t395:
+        case .t387:
             return try decodeCoreCBOR(ComAtprotoSpaceListRepoOps.OpEntry.self, from: &decoder)
-        case .t396:
+        case .t388:
             return try decodeCoreCBOR(ComAtprotoSpaceListSpaces.SpaceView.self, from: &decoder)
-        case .t397:
+        case .t389:
             return try decodeCoreCBOR(ComAtprotoSpaceNotifySpaceUpdate.SpaceDeleted.self, from: &decoder)
-        case .t398:
+        case .t390:
             return try decodeCoreCBOR(ComAtprotoSpaceNotifySpaceUpdate.RegistrationExpired.self, from: &decoder)
-        case .t399:
+        case .t391:
             return try decodeCoreCBOR(ComAtprotoSpacePolicy.self, from: &decoder)
         default:
             return nil
@@ -9549,23 +9413,23 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t400:
+        case .t392:
             return try decodeCoreCBOR(ComAtprotoSyncListHosts.Host.self, from: &decoder)
-        case .t401:
+        case .t393:
             return try decodeCoreCBOR(ComAtprotoSyncListRepos.Repo.self, from: &decoder)
-        case .t402:
+        case .t394:
             return try decodeCoreCBOR(ComAtprotoSyncListReposByCollection.Repo.self, from: &decoder)
-        case .t403:
+        case .t395:
             return try decodeCoreCBOR(ComAtprotoSyncSubscribeRepos.Commit.self, from: &decoder)
-        case .t404:
+        case .t396:
             return try decodeCoreCBOR(ComAtprotoSyncSubscribeRepos.Sync.self, from: &decoder)
-        case .t405:
+        case .t397:
             return try decodeCoreCBOR(ComAtprotoSyncSubscribeRepos.Identity.self, from: &decoder)
-        case .t406:
+        case .t398:
             return try decodeCoreCBOR(ComAtprotoSyncSubscribeRepos.Account.self, from: &decoder)
-        case .t407:
+        case .t399:
             return try decodeCoreCBOR(ComAtprotoSyncSubscribeRepos.Info.self, from: &decoder)
-        case .t408:
+        case .t400:
             return try decodeCoreCBOR(ComAtprotoSyncSubscribeRepos.RepoOp.self, from: &decoder)
         default:
             return nil
@@ -9579,11 +9443,11 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t409:
+        case .t401:
             return try decodeCoreCBOR(ComAtprotoTempCheckHandleAvailability.ResultAvailable.self, from: &decoder)
-        case .t410:
+        case .t402:
             return try decodeCoreCBOR(ComAtprotoTempCheckHandleAvailability.ResultUnavailable.self, from: &decoder)
-        case .t411:
+        case .t403:
             return try decodeCoreCBOR(ComAtprotoTempCheckHandleAvailability.Suggestion.self, from: &decoder)
         default:
             return nil
@@ -9597,9 +9461,9 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t412:
+        case .t404:
             return try decodeCoreCBOR(ComGermnetworkDeclaration.self, from: &decoder)
-        case .t413:
+        case .t405:
             return try decodeCoreCBOR(ComGermnetworkDeclaration.MessageMe.self, from: &decoder)
         default:
             return nil
@@ -9613,23 +9477,23 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t414:
+        case .t406:
             return try decodeCoreCBOR(NetworkBskyJetstreamListSegments.Segment.self, from: &decoder)
-        case .t415:
+        case .t407:
             return try decodeCoreCBOR(NetworkBskyJetstreamPlanSnapshot.Segment.self, from: &decoder)
-        case .t416:
+        case .t408:
             return try decodeCoreCBOR(NetworkBskyJetstreamPlanSnapshot.BlockRange.self, from: &decoder)
-        case .t417:
+        case .t409:
             return try decodeCoreCBOR(NetworkBskyJetstreamPlanSnapshot.Stats.self, from: &decoder)
-        case .t418:
+        case .t410:
             return try decodeCoreCBOR(NetworkBskyJetstreamSubscribeEvents.Commit.self, from: &decoder)
-        case .t419:
+        case .t411:
             return try decodeCoreCBOR(NetworkBskyJetstreamSubscribeEvents.Identity.self, from: &decoder)
-        case .t420:
+        case .t412:
             return try decodeCoreCBOR(NetworkBskyJetstreamSubscribeEvents.Account.self, from: &decoder)
-        case .t421:
+        case .t413:
             return try decodeCoreCBOR(NetworkBskyJetstreamSubscribeEvents.Sync.self, from: &decoder)
-        case .t422:
+        case .t414:
             return try decodeCoreCBOR(NetworkBskyJetstreamSubscribeEvents.Info.self, from: &decoder)
         default:
             return nil
@@ -9643,9 +9507,9 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t423:
+        case .t415:
             return try decodeCoreCBOR(SiteStandardDocument.Contributor.self, from: &decoder)
-        case .t424:
+        case .t416:
             return try decodeCoreCBOR(SiteStandardDocument.self, from: &decoder)
         default:
             return nil
@@ -9659,9 +9523,9 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t425:
+        case .t417:
             return try decodeCoreCBOR(SiteStandardPublication.self, from: &decoder)
-        case .t426:
+        case .t418:
             return try decodeCoreCBOR(SiteStandardPublication.Preferences.self, from: &decoder)
         default:
             return nil
@@ -9675,9 +9539,9 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t427:
+        case .t419:
             return try decodeCoreCBOR(SiteStandardGraphRecommend.self, from: &decoder)
-        case .t428:
+        case .t420:
             return try decodeCoreCBOR(SiteStandardGraphSubscription.self, from: &decoder)
         default:
             return nil
@@ -9691,11 +9555,11 @@ extension ATProtocolUnknown.Registry {
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
         switch id {
-        case .t429:
+        case .t421:
             return try decodeCoreCBOR(SiteStandardThemeBasic.self, from: &decoder)
-        case .t430:
+        case .t422:
             return try decodeCoreCBOR(SiteStandardThemeColor.Rgb.self, from: &decoder)
-        case .t431:
+        case .t423:
             return try decodeCoreCBOR(SiteStandardThemeColor.Rgba.self, from: &decoder)
         default:
             return nil

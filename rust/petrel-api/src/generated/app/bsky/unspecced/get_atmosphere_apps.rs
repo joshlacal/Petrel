@@ -6,7 +6,7 @@ pub const NSID: &str = "app.bsky.unspecced.getAtmosphereApps";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Parameters {
-    /// Only return apps with this category (exact match). Omit to return all apps.
+    /// Use 'featured' to return up to 10 featured apps in curated order. Other values match the app card's category exactly. Omit to return all apps.
     pub category: Option<String>,
 }
 

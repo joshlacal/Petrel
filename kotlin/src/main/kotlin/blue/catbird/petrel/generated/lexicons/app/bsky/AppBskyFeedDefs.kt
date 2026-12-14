@@ -566,7 +566,7 @@ object AppBskyFeedDefsSkeletonFeedPostReasonUnionSerializer : kotlinx.serializat
         val replyCount: Long? = null,        @SerialName("repostCount")
         val repostCount: Long? = null,        @SerialName("likeCount")
         val likeCount: Long? = null,        @SerialName("quoteCount")
-        val quoteCount: Long? = null,/** Approximate number of times the post has been viewed. Only included in authenticated responses to the post's author when eligible to see the count. Counts less than 100 are omitted. */        @SerialName("viewCount")
+        val quoteCount: Long? = null,/** Approximate number of times the post has been viewed. Only included in authenticated responses to the post's author when eligible to see the count. */        @SerialName("viewCount")
         val viewCount: Long? = null,        @SerialName("indexedAt")
         val indexedAt: ATProtocolDate,/** Present if the post has been edited. Timestamp when the version of the post in this view was indexed. indexedAt is unchanged by edits. */        @SerialName("editedAt")
         val editedAt: ATProtocolDate? = null,        @SerialName("viewer")

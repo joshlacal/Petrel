@@ -19175,6 +19175,8 @@ public struct AppBskyActorDefs {
         public static let typeIdentifier = "app.bsky.actor.defs#bskyAppStatePref"
 
         public let activeProgressGuide: BskyAppProgressGuide?
+        /// Hide post view counts in the app. Defaults to false.
+        public let hidePostViewCounts: Bool?
         /// Indicates if the user is participating in the beta features program.
         public let isBetaUser: Bool?
         /// An array of tokens which identify nudges (modals, popups, tours, highlight dots) that should be shown to the user.
@@ -19188,12 +19190,14 @@ public struct AppBskyActorDefs {
 
         public init(
             activeProgressGuide: BskyAppProgressGuide? = nil,
+            hidePostViewCounts: Bool? = nil,
             isBetaUser: Bool? = nil,
             queuedNudges: [String]? = nil,
             nuxs: [AppBskyActorDefs.Nux]? = nil,
             extraFields: [String: ATProtoData] = [:]
         ) {
             self.activeProgressGuide = activeProgressGuide
+            self.hidePostViewCounts = hidePostViewCounts
             self.isBetaUser = isBetaUser
             self.queuedNudges = queuedNudges
             self.nuxs = nuxs
@@ -19203,6 +19207,7 @@ public struct AppBskyActorDefs {
 
         init(
             activeProgressGuide: BskyAppProgressGuide?,
+            hidePostViewCounts: Bool?,
             isBetaUser: Bool?,
             queuedNudges: [String]?,
             nuxs: [AppBskyActorDefs.Nux]?,
@@ -19210,6 +19215,7 @@ public struct AppBskyActorDefs {
             _wireTypeTag: String?
         ) {
             self.activeProgressGuide = activeProgressGuide
+            self.hidePostViewCounts = hidePostViewCounts
             self.isBetaUser = isBetaUser
             self.queuedNudges = queuedNudges
             self.nuxs = nuxs
@@ -19249,6 +19255,14 @@ public struct AppBskyActorDefs {
                 malformedFields.insert("activeProgressGuide")
             }
             do {
+                hidePostViewCounts = try container.decodeIfPresent(Bool.self, forKey: "hidePostViewCounts", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("hidePostViewCounts", error)
+                hidePostViewCounts = nil
+                malformedFields.insert("hidePostViewCounts")
+            }
+            do {
                 isBetaUser = try container.decodeIfPresent(Bool.self, forKey: "isBetaUser", rejectingNull: strict)
             } catch {
                 guard !strict else { throw error }
@@ -19285,6 +19299,9 @@ public struct AppBskyActorDefs {
             if let value = activeProgressGuide {
                 try container.encode(value, forKey: .activeProgressGuide)
             }
+            if let value = hidePostViewCounts {
+                try container.encode(value, forKey: .hidePostViewCounts)
+            }
             if let value = isBetaUser {
                 try container.encode(value, forKey: .isBetaUser)
             }
@@ -19305,6 +19322,7 @@ public struct AppBskyActorDefs {
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case activeProgressGuide
+            case hidePostViewCounts
             case isBetaUser
             case queuedNudges
             case nuxs
@@ -19315,6 +19333,7 @@ public struct AppBskyActorDefs {
             var staticString: StaticString {
                 switch self {
                 case .activeProgressGuide: "activeProgressGuide"
+                case .hidePostViewCounts: "hidePostViewCounts"
                 case .isBetaUser: "isBetaUser"
                 case .queuedNudges: "queuedNudges"
                 case .nuxs: "nuxs"
@@ -19337,6 +19356,8 @@ public struct AppBskyActorDefs {
                         if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x7355_6174_6542_7369) | (_NewCodableMacroSupport.loadU64(_base, offset: 2) ^ 0x7265_7355_6174_6542)) == 0 { return Self.isBetaUser }
                     case 12:
                         if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x754E_6465_7565_7571) | (_NewCodableMacroSupport.loadU64(_base, offset: 4) ^ 0x7365_6764_754E_6465)) == 0 { return Self.queuedNudges }
+                    case 18:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "hidePostViewCounts", count: 18) { return Self.hidePostViewCounts }
                     case 19:
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "activeProgressGuide", count: 19) { return Self.activeProgressGuide }
                     default: break
@@ -19352,6 +19373,8 @@ public struct AppBskyActorDefs {
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "isBetaUser", count: 10) { return Self.isBetaUser }
                     case 12:
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "queuedNudges", count: 12) { return Self.queuedNudges }
+                    case 18:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "hidePostViewCounts", count: 18) { return Self.hidePostViewCounts }
                     case 19:
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "activeProgressGuide", count: 19) { return Self.activeProgressGuide }
                     default: break
@@ -19371,6 +19394,7 @@ public struct AppBskyActorDefs {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_activeProgressGuide: BskyAppProgressGuide?
+                var _nc_hidePostViewCounts: Bool?
                 var _nc_isBetaUser: Bool?
                 var _nc_queuedNudges: [String]?
                 var _nc_nuxs: [AppBskyActorDefs.Nux]?
@@ -19390,22 +19414,26 @@ public struct AppBskyActorDefs {
                         if (_ncSeen & (1 << 0)) != 0 { return }
                         _ncSeen |= 1 << 0
                         _nc_activeProgressGuide = try _LexiconNewCodableHelpers.decodeOptionalLenient(BskyAppProgressGuide.self, name: "activeProgressGuide", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .isBetaUser:
+                    case .hidePostViewCounts:
                         if (_ncSeen & (1 << 1)) != 0 { return }
                         _ncSeen |= 1 << 1
-                        _nc_isBetaUser = try _LexiconNewCodableHelpers.decodeOptionalLenient(Bool.self, name: "isBetaUser", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .queuedNudges:
+                        _nc_hidePostViewCounts = try _LexiconNewCodableHelpers.decodeOptionalLenient(Bool.self, name: "hidePostViewCounts", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .isBetaUser:
                         if (_ncSeen & (1 << 2)) != 0 { return }
                         _ncSeen |= 1 << 2
-                        _nc_queuedNudges = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "queuedNudges", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .nuxs:
+                        _nc_isBetaUser = try _LexiconNewCodableHelpers.decodeOptionalLenient(Bool.self, name: "isBetaUser", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .queuedNudges:
                         if (_ncSeen & (1 << 3)) != 0 { return }
                         _ncSeen |= 1 << 3
+                        _nc_queuedNudges = try _LexiconNewCodableHelpers.decodeOptionalLenient([String].self, name: "queuedNudges", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .nuxs:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_nuxs = try _LexiconNewCodableHelpers.decodeOptionalLenient([AppBskyActorDefs.Nux].self, name: "nuxs", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            if (_ncSeen & (1 << 4)) != 0 { return }
-                            _ncSeen |= 1 << 4
+                            if (_ncSeen & (1 << 5)) != 0 { return }
+                            _ncSeen |= 1 << 5
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
@@ -19421,6 +19449,7 @@ public struct AppBskyActorDefs {
                 }
                 return Self(
                     activeProgressGuide: _nc_activeProgressGuide,
+                    hidePostViewCounts: _nc_hidePostViewCounts,
                     isBetaUser: _nc_isBetaUser,
                     queuedNudges: _nc_queuedNudges,
                     nuxs: _nc_nuxs,
@@ -19438,6 +19467,7 @@ public struct AppBskyActorDefs {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_activeProgressGuide: BskyAppProgressGuide?
+                var _nc_hidePostViewCounts: Bool?
                 var _nc_isBetaUser: Bool?
                 var _nc_queuedNudges: [String]?
                 var _nc_nuxs: [AppBskyActorDefs.Nux]?
@@ -19448,7 +19478,7 @@ public struct AppBskyActorDefs {
                     spec: do {
                         if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
                             if !hidingTypeTag {
-                                _ncSeen |= 1 << 4
+                                _ncSeen |= 1 << 5
                                 _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
                             } else {
                                 try _d._skipUnknownValue(&_c)
@@ -19460,16 +19490,20 @@ public struct AppBskyActorDefs {
                             _ncSeen |= 1 << 0
                             if !_c.hasMore { break spec }
                         }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"isBetaUser\":", Bool.self, name: "isBetaUser", into: &_nc_isBetaUser, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"hidePostViewCounts\":", Bool.self, name: "hidePostViewCounts", into: &_nc_hidePostViewCounts, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
                             _ncSeen |= 1 << 1
                             if !_c.hasMore { break spec }
                         }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"queuedNudges\":", [String].self, name: "queuedNudges", into: &_nc_queuedNudges, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"isBetaUser\":", Bool.self, name: "isBetaUser", into: &_nc_isBetaUser, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
                             _ncSeen |= 1 << 2
                             if !_c.hasMore { break spec }
                         }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"nuxs\":", [AppBskyActorDefs.Nux].self, name: "nuxs", into: &_nc_nuxs, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"queuedNudges\":", [String].self, name: "queuedNudges", into: &_nc_queuedNudges, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
                             _ncSeen |= 1 << 3
+                            if !_c.hasMore { break spec }
+                        }
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"nuxs\":", [AppBskyActorDefs.Nux].self, name: "nuxs", into: &_nc_nuxs, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
+                            _ncSeen |= 1 << 4
                             if !_c.hasMore { break spec }
                         }
                     }
@@ -19483,30 +19517,37 @@ public struct AppBskyActorDefs {
                             _ncSeen |= 1 << 0
                             _nc_activeProgressGuide = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(BskyAppProgressGuide.self, name: "activeProgressGuide", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .isBetaUser:
+                    case .hidePostViewCounts:
                         if (_ncSeen & (1 << 1)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 1
-                            _nc_isBetaUser = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(Bool.self, name: "isBetaUser", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_hidePostViewCounts = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(Bool.self, name: "hidePostViewCounts", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .queuedNudges:
+                    case .isBetaUser:
                         if (_ncSeen & (1 << 2)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 2
-                            _nc_queuedNudges = try _LexiconNewCodableHelpers.decodeOptionalLenientFast([String].self, name: "queuedNudges", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_isBetaUser = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(Bool.self, name: "isBetaUser", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .nuxs:
+                    case .queuedNudges:
                         if (_ncSeen & (1 << 3)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 3
+                            _nc_queuedNudges = try _LexiconNewCodableHelpers.decodeOptionalLenientFast([String].self, name: "queuedNudges", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case .nuxs:
+                        if (_ncSeen & (1 << 4)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 4
                             _nc_nuxs = try _LexiconNewCodableHelpers.decodeOptionalLenientFast([AppBskyActorDefs.Nux].self, name: "nuxs", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
                     case ._petrelDollarType:
-                        if !hidingTypeTag && (_ncSeen & (1 << 4)) == 0 {
-                            _ncSeen |= 1 << 4
+                        if !hidingTypeTag && (_ncSeen & (1 << 5)) == 0 {
+                            _ncSeen |= 1 << 5
                             _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
                         } else {
                             try _d._skipUnknownValue(&_c)
@@ -19518,6 +19559,7 @@ public struct AppBskyActorDefs {
                 }
                 return Self(
                     activeProgressGuide: _nc_activeProgressGuide,
+                    hidePostViewCounts: _nc_hidePostViewCounts,
                     isBetaUser: _nc_isBetaUser,
                     queuedNudges: _nc_queuedNudges,
                     nuxs: _nc_nuxs,
@@ -19533,9 +19575,12 @@ public struct AppBskyActorDefs {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(153)
+                d._reserveCompactCapacity(187)
                 if let value = self.activeProgressGuide {
                     try d.encode(field: _NewCodableFields.activeProgressGuide, value: value)
+                }
+                if let value = self.hidePostViewCounts {
+                    try d.encode(field: _NewCodableFields.hidePostViewCounts, value: value)
                 }
                 if let value = self.isBetaUser {
                     try d.encode(field: _NewCodableFields.isBetaUser, value: value)
@@ -19568,6 +19613,7 @@ public struct AppBskyActorDefs {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_activeProgressGuide: BskyAppProgressGuide?
+                var _nc_hidePostViewCounts: Bool?
                 var _nc_isBetaUser: Bool?
                 var _nc_queuedNudges: [String]?
                 var _nc_nuxs: [AppBskyActorDefs.Nux]?
@@ -19587,22 +19633,26 @@ public struct AppBskyActorDefs {
                         if (_ncSeen & (1 << 0)) != 0 { return }
                         _ncSeen |= 1 << 0
                         _nc_activeProgressGuide = try _LexiconCBORHelpers.decodeOptionalLenient(BskyAppProgressGuide.self, name: "activeProgressGuide", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .isBetaUser:
+                    case .hidePostViewCounts:
                         if (_ncSeen & (1 << 1)) != 0 { return }
                         _ncSeen |= 1 << 1
-                        _nc_isBetaUser = try _LexiconCBORHelpers.decodeOptionalLenient(Bool.self, name: "isBetaUser", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .queuedNudges:
+                        _nc_hidePostViewCounts = try _LexiconCBORHelpers.decodeOptionalLenient(Bool.self, name: "hidePostViewCounts", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .isBetaUser:
                         if (_ncSeen & (1 << 2)) != 0 { return }
                         _ncSeen |= 1 << 2
-                        _nc_queuedNudges = try _LexiconCBORHelpers.decodeOptionalLenient([String].self, name: "queuedNudges", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .nuxs:
+                        _nc_isBetaUser = try _LexiconCBORHelpers.decodeOptionalLenient(Bool.self, name: "isBetaUser", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .queuedNudges:
                         if (_ncSeen & (1 << 3)) != 0 { return }
                         _ncSeen |= 1 << 3
+                        _nc_queuedNudges = try _LexiconCBORHelpers.decodeOptionalLenient([String].self, name: "queuedNudges", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .nuxs:
+                        if (_ncSeen & (1 << 4)) != 0 { return }
+                        _ncSeen |= 1 << 4
                         _nc_nuxs = try _LexiconCBORHelpers.decodeOptionalLenient([AppBskyActorDefs.Nux].self, name: "nuxs", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            if (_ncSeen & (1 << 4)) != 0 { return }
-                            _ncSeen |= 1 << 4
+                            if (_ncSeen & (1 << 5)) != 0 { return }
+                            _ncSeen |= 1 << 5
                             _ncWireTypeTag = _LexiconCBORHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
@@ -19618,6 +19668,7 @@ public struct AppBskyActorDefs {
                 }
                 return Self(
                     activeProgressGuide: _nc_activeProgressGuide,
+                    hidePostViewCounts: _nc_hidePostViewCounts,
                     isBetaUser: _nc_isBetaUser,
                     queuedNudges: _nc_queuedNudges,
                     nuxs: _nc_nuxs,
@@ -19636,6 +19687,7 @@ public struct AppBskyActorDefs {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_activeProgressGuide: BskyAppProgressGuide?
+                var _nc_hidePostViewCounts: Bool?
                 var _nc_isBetaUser: Bool?
                 var _nc_queuedNudges: [String]?
                 var _nc_nuxs: [AppBskyActorDefs.Nux]?
@@ -19651,30 +19703,37 @@ public struct AppBskyActorDefs {
                             _ncSeen |= 1 << 0
                             _nc_activeProgressGuide = try _LexiconCBORHelpers.decodeOptionalLenientFast(BskyAppProgressGuide.self, name: "activeProgressGuide", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .isBetaUser:
+                    case .hidePostViewCounts:
                         if (_ncSeen & (1 << 1)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 1
-                            _nc_isBetaUser = try _LexiconCBORHelpers.decodeOptionalLenientFast(Bool.self, name: "isBetaUser", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_hidePostViewCounts = try _LexiconCBORHelpers.decodeOptionalLenientFast(Bool.self, name: "hidePostViewCounts", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .queuedNudges:
+                    case .isBetaUser:
                         if (_ncSeen & (1 << 2)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 2
-                            _nc_queuedNudges = try _LexiconCBORHelpers.decodeOptionalLenientFast([String].self, name: "queuedNudges", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_isBetaUser = try _LexiconCBORHelpers.decodeOptionalLenientFast(Bool.self, name: "isBetaUser", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .nuxs:
+                    case .queuedNudges:
                         if (_ncSeen & (1 << 3)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 3
+                            _nc_queuedNudges = try _LexiconCBORHelpers.decodeOptionalLenientFast([String].self, name: "queuedNudges", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case .nuxs:
+                        if (_ncSeen & (1 << 4)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 4
                             _nc_nuxs = try _LexiconCBORHelpers.decodeOptionalLenientFast([AppBskyActorDefs.Nux].self, name: "nuxs", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
                     case ._petrelDollarType:
-                        if !hidingTypeTag && (_ncSeen & (1 << 4)) == 0 {
-                            _ncSeen |= 1 << 4
+                        if !hidingTypeTag && (_ncSeen & (1 << 5)) == 0 {
+                            _ncSeen |= 1 << 5
                             _ncWireTypeTag = try _LexiconCBORHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
                         } else {
                             try _d._skipUnknownValue(&_c)
@@ -19686,6 +19745,7 @@ public struct AppBskyActorDefs {
                 }
                 return Self(
                     activeProgressGuide: _nc_activeProgressGuide,
+                    hidePostViewCounts: _nc_hidePostViewCounts,
                     isBetaUser: _nc_isBetaUser,
                     queuedNudges: _nc_queuedNudges,
                     nuxs: _nc_nuxs,
@@ -19715,6 +19775,9 @@ public struct AppBskyActorDefs {
                 if let value = self.queuedNudges {
                     try d.encode(field: _NewCodableFields.queuedNudges, value: value)
                 }
+                if let value = self.hidePostViewCounts {
+                    try d.encode(field: _NewCodableFields.hidePostViewCounts, value: value)
+                }
                 if let value = self.activeProgressGuide {
                     try d.encode(field: _NewCodableFields.activeProgressGuide, value: value)
                 }
@@ -19739,10 +19802,11 @@ public struct AppBskyActorDefs {
             var _mapCount = 0
             _mapCount &+= (_cborTag != nil ? 1 : 0)
             _mapCount &+= (activeProgressGuide != nil ? 1 : 0)
+            _mapCount &+= (hidePostViewCounts != nil ? 1 : 0)
             _mapCount &+= (isBetaUser != nil ? 1 : 0)
             _mapCount &+= (queuedNudges != nil ? 1 : 0)
             _mapCount &+= (nuxs != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 133)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 163)
             if let value = nuxs {
                 encoder._appendPreformattedCBOR("\u{64}nuxs")
                 try encoder.encode(value)
@@ -19759,6 +19823,10 @@ public struct AppBskyActorDefs {
                 encoder._appendPreformattedCBOR("\u{6c}queuedNudges")
                 try encoder.encode(value)
             }
+            if let value = hidePostViewCounts {
+                encoder._appendPreformattedCBOR("\u{72}hidePostViewCounts")
+                try encoder.encode(value)
+            }
             if let value = activeProgressGuide {
                 encoder._appendPreformattedCBOR("\u{73}activeProgressGuide")
                 try encoder.encode(value)
@@ -19768,6 +19836,11 @@ public struct AppBskyActorDefs {
 
         public func hash(into hasher: inout Hasher) {
             if let value = activeProgressGuide {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            if let value = hidePostViewCounts {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -19799,6 +19872,9 @@ public struct AppBskyActorDefs {
             if lhs.activeProgressGuide != rhs.activeProgressGuide {
                 return false
             }
+            if lhs.hidePostViewCounts != rhs.hidePostViewCounts {
+                return false
+            }
             if lhs.isBetaUser != rhs.isBetaUser {
                 return false
             }
@@ -19812,10 +19888,14 @@ public struct AppBskyActorDefs {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 4)
+            var map = OrderedCBORMap(minimumCapacity: 5)
             if let value = activeProgressGuide {
                 let activeProgressGuideValue = try value.toCBORValue()
                 map.append(key: "activeProgressGuide", value: activeProgressGuideValue)
+            }
+            if let value = hidePostViewCounts {
+                let hidePostViewCountsValue = try value.toCBORValue()
+                map.append(key: "hidePostViewCounts", value: hidePostViewCountsValue)
             }
             if let value = isBetaUser {
                 let isBetaUserValue = try value.toCBORValue()
@@ -19835,13 +19915,14 @@ public struct AppBskyActorDefs {
             return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "activeProgressGuide", "isBetaUser", "queuedNudges", "nuxs"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "activeProgressGuide", "hidePostViewCounts", "isBetaUser", "queuedNudges", "nuxs"]
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "activeProgressGuide": return activeProgressGuide != nil
+            case "hidePostViewCounts": return hidePostViewCounts != nil
             case "isBetaUser": return isBetaUser != nil
             case "queuedNudges": return queuedNudges != nil
             case "nuxs": return nuxs != nil
@@ -19852,6 +19933,7 @@ public struct AppBskyActorDefs {
         private enum CodingKeys: String, CodingKey {
             case typeIdentifier = "$type"
             case activeProgressGuide
+            case hidePostViewCounts
             case isBetaUser
             case queuedNudges
             case nuxs
