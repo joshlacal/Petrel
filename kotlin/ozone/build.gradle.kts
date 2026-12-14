@@ -13,7 +13,7 @@ dependencies {
     api(findProject(":petrel-kotlin") ?: rootProject)
     implementation("androidx.compose.runtime:runtime:1.12.1")
     testImplementation(kotlin("test"))
-    testImplementation("io.ktor:ktor-client-mock:3.6.1")
+    testImplementation("io.ktor:ktor-client-mock:3.6.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }
 
