@@ -7936,6 +7936,8 @@ impl<'de> serde::Deserialize<'de> for LabelerPrefItem {
 #[derive(Debug, Clone, PartialEq)]
 pub struct BskyAppStatePref {
     pub active_progress_guide: Option<BskyAppProgressGuide>,
+    /// Hide post view counts in the app. Defaults to false.
+    pub hide_post_view_counts: Option<bool>,
     /// Indicates if the user is participating in the beta features program.
     pub is_beta_user: Option<bool>,
     /// An array of tokens which identify nudges (modals, popups, tours, highlight dots) that should be shown to the user.
@@ -7947,11 +7949,12 @@ pub struct BskyAppStatePref {
 
 impl BskyAppStatePref {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.actor.defs#bskyAppStatePref";
-    pub const DECLARED_FIELDS: &'static [&'static str] = &["activeProgressGuide", "isBetaUser", "queuedNudges", "nuxs"];
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["activeProgressGuide", "hidePostViewCounts", "isBetaUser", "queuedNudges", "nuxs"];
 
     pub fn new() -> Self {
         Self {
             active_progress_guide: None,
+            hide_post_view_counts: None,
             is_beta_user: None,
             queued_nudges: None,
             nuxs: None,
@@ -7973,6 +7976,13 @@ impl BskyAppStatePref {
     pub fn clear_active_progress_guide(&mut self) {
         self.active_progress_guide = None;
         petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "activeProgressGuide");
+    }
+
+    /// Clears `hide_post_view_counts` and removes any degraded raw `"hidePostViewCounts"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_hide_post_view_counts(&mut self) {
+        self.hide_post_view_counts = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "hidePostViewCounts");
     }
 
     /// Clears `is_beta_user` and removes any degraded raw `"isBetaUser"`
@@ -8001,6 +8011,7 @@ impl BskyAppStatePref {
     pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("activeProgressGuide", &self.active_progress_guide)?;
+        writer.optional("hidePostViewCounts", &self.hide_post_view_counts)?;
         writer.optional("isBetaUser", &self.is_beta_user)?;
         writer.optional("queuedNudges", &self.queued_nudges)?;
         writer.optional("nuxs", &self.nuxs)?;
@@ -8019,6 +8030,7 @@ impl petrel_core::ToValue for BskyAppStatePref {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.optional("activeProgressGuide", &self.active_progress_guide)?;
+        writer.optional("hidePostViewCounts", &self.hide_post_view_counts)?;
         writer.optional("isBetaUser", &self.is_beta_user)?;
         writer.optional("queuedNudges", &self.queued_nudges)?;
         writer.optional("nuxs", &self.nuxs)?;
@@ -8033,7 +8045,7 @@ impl petrel_core::ToValue for BskyAppStatePref {
                 serializer,
             );
         }
-        let len = usize::from(self.active_progress_guide.is_some()) + usize::from(self.is_beta_user.is_some()) + usize::from(self.queued_nudges.is_some()) + usize::from(self.nuxs.is_some());
+        let len = usize::from(self.active_progress_guide.is_some()) + usize::from(self.hide_post_view_counts.is_some()) + usize::from(self.is_beta_user.is_some()) + usize::from(self.queued_nudges.is_some()) + usize::from(self.nuxs.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, None)?;
         serde::ser::SerializeMap::end(map)
@@ -8054,7 +8066,7 @@ impl petrel_core::ToValue for BskyAppStatePref {
                 serializer,
             );
         }
-        let len = 1 + usize::from(self.active_progress_guide.is_some()) + usize::from(self.is_beta_user.is_some()) + usize::from(self.queued_nudges.is_some()) + usize::from(self.nuxs.is_some());
+        let len = 1 + usize::from(self.active_progress_guide.is_some()) + usize::from(self.hide_post_view_counts.is_some()) + usize::from(self.is_beta_user.is_some()) + usize::from(self.queued_nudges.is_some()) + usize::from(self.nuxs.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, Some(type_id))?;
         serde::ser::SerializeMap::end(map)
@@ -8071,6 +8083,7 @@ impl BskyAppStatePref {
             map.serialize_entry("$type", tag)?;
         }
         petrel_core::serde_bridge::ser_optional(map, "activeProgressGuide", &self.active_progress_guide)?;
+        petrel_core::serde_bridge::ser_optional(map, "hidePostViewCounts", &self.hide_post_view_counts)?;
         petrel_core::serde_bridge::ser_optional(map, "isBetaUser", &self.is_beta_user)?;
         petrel_core::serde_bridge::ser_optional(map, "nuxs", &self.nuxs)?;
         petrel_core::serde_bridge::ser_optional(map, "queuedNudges", &self.queued_nudges)?;
@@ -8082,6 +8095,7 @@ impl BskyAppStatePref {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             active_progress_guide: reader.optional("activeProgressGuide")?,
+            hide_post_view_counts: reader.optional("hidePostViewCounts")?,
             is_beta_user: reader.optional("isBetaUser")?,
             queued_nudges: reader.optional("queuedNudges")?,
             nuxs: reader.optional("nuxs")?,
@@ -8104,6 +8118,7 @@ impl petrel_core::serde_bridge::StreamLenientMap for BskyAppStatePref {
         let mut f_1 = None;
         let mut f_2 = None;
         let mut f_3 = None;
+        let mut f_4 = None;
         while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
             state.note_key();
             match &*key {
@@ -8115,26 +8130,33 @@ impl petrel_core::serde_bridge::StreamLenientMap for BskyAppStatePref {
                     seen_mask |= 1_u64 << 0;
                     f_0 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "activeProgressGuide", 0, &mut state)?;
                 }
-                "isBetaUser" => {
+                "hidePostViewCounts" => {
                     if (seen_mask & (1_u64 << 1)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 1;
-                    f_1 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "isBetaUser", 1, &mut state)?;
+                    f_1 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "hidePostViewCounts", 1, &mut state)?;
                 }
-                "queuedNudges" => {
+                "isBetaUser" => {
                     if (seen_mask & (1_u64 << 2)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 2;
-                    f_2 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "queuedNudges", 2, &mut state)?;
+                    f_2 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "isBetaUser", 2, &mut state)?;
                 }
-                "nuxs" => {
+                "queuedNudges" => {
                     if (seen_mask & (1_u64 << 3)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 3;
-                    f_3 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "nuxs", 3, &mut state)?;
+                    f_3 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "queuedNudges", 3, &mut state)?;
+                }
+                "nuxs" => {
+                    if (seen_mask & (1_u64 << 4)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 4;
+                    f_4 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "nuxs", 4, &mut state)?;
                 }
                 _ => state.read_unknown(&mut access, key)?,
             }
@@ -8144,9 +8166,10 @@ impl petrel_core::serde_bridge::StreamLenientMap for BskyAppStatePref {
         }
         Ok(Ok(Self {
             active_progress_guide: f_0,
-            is_beta_user: f_1,
-            queued_nudges: f_2,
-            nuxs: f_3,
+            hide_post_view_counts: f_1,
+            is_beta_user: f_2,
+            queued_nudges: f_3,
+            nuxs: f_4,
             extra_data: state.finish_extra(),
         }))
     }

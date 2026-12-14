@@ -34,7 +34,7 @@ object AppBskyUnspeccedGetAtmosphereAppsDefs {
 
 @Serializable
     data class AppBskyUnspeccedGetAtmosphereAppsParameters(
-// Only return apps with this category (exact match). Omit to return all apps.        @SerialName("category")
+// Use 'featured' to return up to 10 featured apps in curated order. Other values match the app card's category exactly. Omit to return all apps.        @SerialName("category")
         val category: String? = null    )
 
     @Serializable

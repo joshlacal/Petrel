@@ -20,7 +20,7 @@ public struct AppBskyFeedDefs {
         public let repostCount: Int?
         public let likeCount: Int?
         public let quoteCount: Int?
-        /// Approximate number of times the post has been viewed. Only included in authenticated responses to the post's author when eligible to see the count. Counts less than 100 are omitted.
+        /// Approximate number of times the post has been viewed. Only included in authenticated responses to the post's author when eligible to see the count.
         public let viewCount: Int?
         public let indexedAt: ATProtocolDate
         /// Present if the post has been edited. Timestamp when the version of the post in this view was indexed. indexedAt is unchanged by edits.

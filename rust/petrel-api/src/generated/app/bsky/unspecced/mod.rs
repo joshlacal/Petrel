@@ -9,7 +9,6 @@ pub mod get_atmosphere_explore_tab;
 pub mod get_atmosphere_recommended_activity;
 pub mod get_atmosphere_record_view;
 pub mod get_atmosphere_record_views;
-pub mod get_atmosphere_timeline;
 pub mod get_atmosphere_timeline_v2;
 pub mod get_config;
 pub mod get_onboarding_suggested_starter_packs;
