@@ -34,15 +34,9 @@ jobs:
           persist-credentials: false
       - name: Setup locked generator and release tools
         uses: ./.github/actions/setup-generator-tools
-      - name: Install SwiftLint if missing
-        shell: bash
-        run: |
-          set -euo pipefail
-          command -v swiftlint >/dev/null 2>&1 || brew install swiftlint
-          swiftlint version
       - name: SwiftLint (new violations fail; existing ones are in the baseline)
         shell: bash
-        run: swiftlint lint --quiet --strict --baseline .swiftlint-baseline.json
+        run: Scripts/run-swiftlint.sh
       - name: SwiftFormat (files listed in .swiftformat --exclude are grandfathered)
         shell: bash
         run: |

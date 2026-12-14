@@ -68,7 +68,7 @@ _DYNAMIC_SHELL_DISPATCHER_TOKEN = re.compile(
     )
     + r")(?![A-Za-z0-9_.-])"
 )
-_APPROVED_DYNAMIC_EXECUTABLES = {"$PETREL_PYTHON", "$RELEASE_MINT"}
+_APPROVED_DYNAMIC_EXECUTABLES = {"$PETREL_PYTHON", "$RELEASE_MINT", "$RELEASE_XCRUN"}
 
 
 def _segment_executables(tokens):
@@ -1757,6 +1757,8 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
         name: REPOSITORY_ROOT / ".github" / "workflows" / name
         for name in ("generator.yml", "lint.yml", "sync-lexicons.yml")
     }
+    SETUP_ACTION_NAME = ".github/actions/setup-generator-tools/action.yml"
+    SETUP_ACTION = REPOSITORY_ROOT / SETUP_ACTION_NAME
 
     @classmethod
     def setUpClass(cls):
@@ -1764,18 +1766,16 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
             name: path.read_text(encoding="utf-8")
             for name, path in cls.WORKFLOWS.items()
         }
+        cls.setup_action_text = cls.SETUP_ACTION.read_text(encoding="utf-8")
 
     def test_all_macos_release_jobs_use_the_same_verified_stable_tuple_and_bootstrap_order(self):
-        github_environment_block = """          {
-            printf 'RELEASE_PYTHON312=%s\\n' "$RELEASE_PYTHON312"
-            printf 'DEVELOPER_DIR=%s\\n' "$DEVELOPER_DIR"
-            printf 'RELEASE_SWIFT=%s\\n' "$RELEASE_SWIFT"
-            printf 'RELEASE_XCODEBUILD=%s\\n' "$RELEASE_XCODEBUILD"
-            printf 'RELEASE_XCRUN=%s\\n' "$RELEASE_XCRUN"
-            printf 'RELEASE_MINT=%s\\n' "$RELEASE_MINT"
-            printf 'MINT_PATH=%s\\n' "$MINT_PATH"
-            printf 'MINT_LINK_PATH=%s\\n' "$MINT_LINK_PATH"
-          } >> "$GITHUB_ENV"""
+        github_environment_block = """        for name in RELEASE_PYTHON312 RELEASE_TOOLCHAIN_LANE RELEASE_TOOLCHAIN_SELECTION \\
+          RELEASE_EVIDENCE_CLASS RELEASE_DEVELOPER_DIR RELEASE_XCODE_VERSION \\
+          RELEASE_XCODE_BUILD RELEASE_IOS_RUNTIME RELEASE_WATCHOS_RUNTIME RELEASE_TVOS_RUNTIME \\
+          RELEASE_VISIONOS_RUNTIME DEVELOPER_DIR RELEASE_SWIFT RELEASE_XCODEBUILD RELEASE_XCRUN \\
+          RELEASE_MINT MINT_PATH MINT_LINK_PATH; do
+          printf '%s=%s\\n' "$name" "${!name}" >> "$GITHUB_ENV"
+        done"""
         ordered_fragments = (
             _PINNED_SETUP_PYTHON_ACTION,
             "steps.release-python.outputs.python-path",
@@ -1795,38 +1795,47 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
         for name, text in self.text.items():
             with self.subTest(workflow=name):
                 self.assertIn("runs-on: xcode-27", text)
-                self.assertIn("python-version: '3.12'", text)
-                self.assertTrue(has_one_isolated_setup_python_action(text))
-                runtime_entries = re.findall(
-                    r"^\s*export (RELEASE_(?:IOS|WATCHOS|TVOS|VISIONOS)_RUNTIME)=([^\s]+)$",
-                    text,
-                    re.MULTILINE,
-                )
-                self.assertEqual(
-                    runtime_entries,
-                    [
-                        ("RELEASE_IOS_RUNTIME", "27.2"),
-                        ("RELEASE_WATCHOS_RUNTIME", "27.2"),
-                        ("RELEASE_TVOS_RUNTIME", "27.2"),
-                        ("RELEASE_VISIONOS_RUNTIME", "27.2"),
-                    ],
-                )
-                github_path_writes = [
-                    line.strip()
-                    for line in text.splitlines()
-                    if "GITHUB_PATH" in line
-                ]
-                self.assertEqual(
-                    github_path_writes,
-                    ['dirname "$RELEASE_SWIFT" >> "$GITHUB_PATH"'],
-                )
-                self.assertEqual(text.count(github_environment_block), 1)
-                positions = []
-                for fragment in ordered_fragments:
-                    self.assertIn(fragment, text)
-                    positions.append(text.index(fragment))
-                self.assertEqual(positions, sorted(positions))
+                self.assertIn("uses: ./.github/actions/setup-generator-tools", text)
+                self.assertNotIn("actions/setup-python@", text)
                 self.assertNotRegex(text.lower(), r"xcode[-_]?beta|local-validation")
+
+        action_text = self.setup_action_text
+        self.assertIn("python-version: '3.12'", action_text)
+        self.assertTrue(has_one_isolated_setup_python_action(action_text))
+        runtime_entries = re.findall(
+            r"^\s*export (RELEASE_(?:IOS|WATCHOS|TVOS|VISIONOS)_RUNTIME)=([^\s]+)$",
+            action_text,
+            re.MULTILINE,
+        )
+        self.assertEqual(
+            runtime_entries,
+            [
+                ("RELEASE_IOS_RUNTIME", "27.2"),
+                ("RELEASE_WATCHOS_RUNTIME", "27.2"),
+                ("RELEASE_TVOS_RUNTIME", "27.2"),
+                ("RELEASE_VISIONOS_RUNTIME", "27.2"),
+            ],
+        )
+        github_path_writes = [
+            line.strip()
+            for line in action_text.splitlines()
+            if "GITHUB_PATH" in line
+        ]
+        self.assertEqual(
+            github_path_writes,
+            ['dirname "$RELEASE_SWIFT" >> "$GITHUB_PATH"'],
+        )
+        self.assertEqual(action_text.count(github_environment_block), 1)
+        positions = []
+        for fragment in ordered_fragments:
+            self.assertIn(fragment, action_text)
+            positions.append(
+                action_text.rindex(fragment)
+                if fragment == "Scripts/bootstrap-release-tools.sh"
+                else action_text.index(fragment)
+            )
+        self.assertEqual(positions, sorted(positions))
+        self.assertNotRegex(action_text.lower(), r"xcode[-_]?beta|local-validation")
 
     def test_workflows_exclude_ambient_and_homebrew_tool_invocations(self):
         bypass_examples = {
@@ -1843,7 +1852,9 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
             },
             bypass_examples,
         )
-        for name, text in self.text.items():
+        sources = dict(self.text)
+        sources[self.SETUP_ACTION_NAME] = self.setup_action_text
+        for name, text in sources.items():
             with self.subTest(workflow=name):
                 offending = [
                     (line.strip(), executable)
@@ -1931,44 +1942,44 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
                 self.assertTrue(workflow_ambient_executables(line))
 
     def test_setup_python_isolation_proof_rejects_a_second_unisolated_action(self):
-        marker = f"      - uses: {_PINNED_SETUP_PYTHON_ACTION}"
+        marker = f"    - uses: {_PINNED_SETUP_PYTHON_ACTION}"
         unisolated_step = (
-            f"      - uses: {_PINNED_SETUP_PYTHON_ACTION}\n"
-            "        with:\n"
-            "          python-version: '3.13'\n"
+            f"    - uses: {_PINNED_SETUP_PYTHON_ACTION}\n"
+            "      with:\n"
+            "        python-version: '3.13'\n"
         )
+        self.assertIn(marker, self.setup_action_text)
+        mutated = self.setup_action_text.replace(marker, unisolated_step + marker, 1)
+        self.assertFalse(has_one_isolated_setup_python_action(mutated))
         for name, text in self.text.items():
             with self.subTest(workflow=name):
-                self.assertIn(marker, text)
-                mutated = text.replace(marker, unisolated_step + marker, 1)
-                self.assertFalse(has_one_isolated_setup_python_action(mutated))
+                self.assertNotIn("actions/setup-python@", text)
 
     def test_setup_python_isolation_proof_rejects_misnested_or_wrong_step_keys(self):
         original = (
-            f"      - uses: {_PINNED_SETUP_PYTHON_ACTION}\n"
-            "        id: release-python\n"
-            "        with:\n"
-            "          python-version: '3.12'\n"
-            "          update-environment: false\n"
+            f"    - uses: {_PINNED_SETUP_PYTHON_ACTION}\n"
+            "      id: release-python\n"
+            "      with:\n"
+            "        python-version: '3.12'\n"
+            "        update-environment: false\n"
         )
         mutations = (
             (
-                f"      - uses: {_PINNED_SETUP_PYTHON_ACTION}\n"
-                "        id: release-python\n"
-                "        with:\n"
-                "          python-version: '3.12'\n"
-                "        env:\n"
-                "          update-environment: false\n"
+                f"    - uses: {_PINNED_SETUP_PYTHON_ACTION}\n"
+                "      id: release-python\n"
+                "      with:\n"
+                "        python-version: '3.12'\n"
+                "      env:\n"
+                "        update-environment: false\n"
             ),
             original.replace("id: release-python", "id: ambient-python"),
             original.replace("python-version: '3.12'", "python-version: '3.13'"),
         )
-        for name, text in self.text.items():
-            self.assertIn(original, text, name)
-            for mutated_step in mutations:
-                with self.subTest(workflow=name, mutation=mutated_step):
-                    mutated = text.replace(original, mutated_step, 1)
-                    self.assertFalse(has_one_isolated_setup_python_action(mutated))
+        self.assertIn(original, self.setup_action_text, self.SETUP_ACTION_NAME)
+        for mutated_step in mutations:
+            with self.subTest(action=self.SETUP_ACTION_NAME, mutation=mutated_step):
+                mutated = self.setup_action_text.replace(original, mutated_step, 1)
+                self.assertFalse(has_one_isolated_setup_python_action(mutated))
 
     def test_generator_runs_tests_then_the_clean_projection_twice_and_checks_all_diff(self):
         text = self.text["generator.yml"]
@@ -2009,10 +2020,19 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
     def test_lint_uses_only_the_fully_qualified_pinned_mint_command(self):
         text = self.text["lint.yml"]
         self.assertIn(
-            '"$RELEASE_MINT" run --executable swiftformat nicklockwood/SwiftFormat@0.61.1',
+            '"$RELEASE_MINT" run --executable swiftformat nicklockwood/SwiftFormat@0.61.1 \\\n'
+            '            Sources Tests --lint',
             text,
         )
-        self.assertIn("--lint Sources/Petrel/Generated", text)
+        self.assertIn("Scripts/run-swiftlint.sh", text)
+        swiftformat_config = (REPOSITORY_ROOT / ".swiftformat").read_text(encoding="utf-8")
+        for generated_tree in (
+            "Sources/Petrel/Generated",
+            "Sources/PetrelLexicon/Generated",
+            "Sources/PetrelOzone/Generated",
+            "Tests/LexiconFixture/Generated",
+        ):
+            self.assertNotIn(generated_tree, swiftformat_config)
 
     def test_sync_mirrors_both_upstreams_and_regenerates_every_projection(self):
         text = self.text["sync-lexicons.yml"]
@@ -2059,6 +2079,7 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
             ("generator/manifests/petrel-core.json", "all"),
             ("generator/manifests/petrel-ozone.json", "all"),
             ("Tests/LexiconFixture/lexgen.json", "swift"),
+            ("Tests/LexiconFixture/lexgen.json", "rust"),
         ):
             self.assertIn(
                 f'--manifest {manifest_path} \\\n            --language {language}',
@@ -2070,7 +2091,7 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
             text,
         )
         self.assertLess(
-            text.index("Scripts/bootstrap-release-tools.sh"),
+            text.index("uses: ./.github/actions/setup-generator-tools"),
             text.index("Scripts/sync-standard-lexicons.sh \\"),
         )
         lines = text.splitlines()
@@ -2094,8 +2115,10 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
                 "rust/petrel-api/src/generated/**",
                 "rust/petrel-lexicon/src/generated/**",
                 "rust/petrel-ozone/src/generated/**",
+                "rust/petrel-lexicon-fixture/src/generated/**",
             ],
         )
+
 
     def test_recorded_upstream_commits_are_full_commit_ids(self):
         provenance = json.loads(
