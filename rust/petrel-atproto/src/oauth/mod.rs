@@ -22,6 +22,7 @@
 //!   `client_id` a CAB returns.
 
 mod client;
+mod device_delegation;
 mod dpop;
 mod identity_adapter;
 mod metadata;
@@ -36,12 +37,18 @@ pub use client::{
     DpopKeyStore, OAuthClient, OAuthConfig, OAuthError, OAuthIdentity, OAuthIdentityError,
     OAuthIdentityResolver, OAuthStartOptions, OAuthTarget, PendingOAuthFlow,
 };
+pub use device_delegation::{
+    DeviceDelegationRequest, DeviceDelegationResponse, EphemeralDpopKey, MAX_DEVICE_LABEL_BYTES,
+    PreparedDeviceDelegationKey, RedeemDeviceDelegationOptions, is_valid_device_label,
+    is_valid_dpop_jkt,
+};
 pub(crate) use dpop::is_refreshable_token_rejection;
 pub use dpop::{DpopError, DpopNonces, dpop_proof, dpop_target};
 pub use identity_adapter::OAuthIdentityAdapter;
 pub use metadata::{
-    AuthorizationServerMetadata, ClientAuthenticationMethod, MetadataDocument, MetadataError,
-    ProtectedResourceMetadata, ValidatedAuthorizationServer,
+    AuthorizationServerMetadata, ClientAuthenticationMethod, DEVICE_DELEGATION_ENDPOINT_FIELD,
+    DEVICE_DELEGATION_GRANT_TYPE, MetadataDocument, MetadataError, ProtectedResourceMetadata,
+    ValidatedAuthorizationServer,
 };
 pub use models::{Account, Session, SessionRecord};
 pub use protocol::{AssertionBackendError, AssertionBackendErrorCode, OAuthProtocolError};

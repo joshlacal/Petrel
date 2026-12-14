@@ -79,7 +79,7 @@ final class OAuthTestURLProtocol: URLProtocol {
     @discardableResult
     func withOAuthTestNetwork<T>(
         _ backends: [any OAuthTestBackend],
-        storage backend: InMemorySecureStorage = InMemorySecureStorage(),
+        storage backend: any SecureStorage = InMemorySecureStorage(),
         _ body: () async throws -> T
     ) async throws -> T {
         try await withSerializedStorageOverrideTest {
@@ -198,7 +198,7 @@ final class FakeOAuthServer: OAuthTestBackend, @unchecked Sendable {
     static let stallAllowance = 5 * 60
 
     enum Endpoint: String, Sendable {
-        case protectedResourceMetadata, authorizationServerMetadata, par, token, revoke, resource, unknown
+        case protectedResourceMetadata, authorizationServerMetadata, par, token, revoke, deviceDelegation, resource, unknown
     }
 
     /// How the server authenticates clients.
@@ -243,6 +243,15 @@ final class FakeOAuthServer: OAuthTestBackend, @unchecked Sendable {
         let clientID: String
     }
 
+    private struct DelegatedCode {
+        let grantID: String
+        let sub: String
+        let scope: String
+        let jkt: String
+        let clientID: String
+        var consumed: Bool = false
+    }
+
     // MARK: Configuration (set before use)
 
     let pdsOrigin: String
@@ -250,6 +259,9 @@ final class FakeOAuthServer: OAuthTestBackend, @unchecked Sendable {
     var clientAuthentication: ClientAuthentication = .none
     var accessTokenLifetime: Int? = 3600
     var rotatesRefreshTokens = true
+    /// When true, advertises `atproto_device_delegation_endpoint` and the
+    /// `urn:atproto:params:oauth:grant-type:device-delegation` grant type.
+    var supportsDeviceDelegation = false
     /// Members merged over the generated authorization-server metadata; `NSNull` removes a member.
     var authorizationServerMetadataOverrides: [String: Any] = [:]
     /// Replaces the generated protected-resource metadata entirely when set.
@@ -283,6 +295,7 @@ final class FakeOAuthServer: OAuthTestBackend, @unchecked Sendable {
     private var recorded: [RecordedRequest] = []
     private var pushed: [String: PushedRequest] = [:]
     private var codes: [String: AuthorizationCode] = [:]
+    private var delegatedCodes: [String: DelegatedCode] = [:]
     private var grants: [String: Grant] = [:]
     private var accessTokens: [String: String] = [:]
     private var refreshTokens: [String: (grantID: String, used: Bool)] = [:]
@@ -302,6 +315,7 @@ final class FakeOAuthServer: OAuthTestBackend, @unchecked Sendable {
     var parEndpoint: String { "\(issuer)/as/par" }
     var tokenEndpoint: String { "\(issuer)/as/token" }
     var revocationEndpoint: String { "\(issuer)/as/revoke" }
+    var deviceDelegationEndpoint: String { "\(issuer)/as/device-delegation" }
     var authorizationEndpoint: String { "\(issuer)/as/authorize" }
 
     // MARK: Inspection
@@ -399,6 +413,7 @@ final class FakeOAuthServer: OAuthTestBackend, @unchecked Sendable {
         case (issuer, "/as/par"): endpoint = .par
         case (issuer, "/as/token"): endpoint = .token
         case (issuer, "/as/revoke"): endpoint = .revoke
+        case (issuer, "/as/device-delegation"): endpoint = .deviceDelegation
         case (pdsOrigin, _) where url.path.hasPrefix("/xrpc/"): endpoint = .resource
         default: endpoint = .unknown
         }
@@ -416,6 +431,8 @@ final class FakeOAuthServer: OAuthTestBackend, @unchecked Sendable {
                 return authorizationServerResponse(endpoint, request: request, form: form, proof: proof, handler: handleToken)
             case .revoke:
                 return authorizationServerResponse(endpoint, request: request, form: form, proof: proof, handler: handleRevoke)
+            case .deviceDelegation:
+                return handleDeviceDelegation(request: request, body: body, proof: proof)
             case .resource:
                 return handleResource(request: request, proof: proof)
             case .unknown:
@@ -468,7 +485,9 @@ final class FakeOAuthServer: OAuthTestBackend, @unchecked Sendable {
             "pushed_authorization_request_endpoint": parEndpoint,
             "revocation_endpoint": revocationEndpoint,
             "response_types_supported": ["code"],
-            "grant_types_supported": ["authorization_code", "refresh_token"],
+            "grant_types_supported": supportsDeviceDelegation
+                ? ["authorization_code", "refresh_token", OAuthDeviceDelegation.grantType]
+                : ["authorization_code", "refresh_token"],
             "code_challenge_methods_supported": ["S256"],
             "token_endpoint_auth_methods_supported": ["none", "private_key_jwt"],
             "token_endpoint_auth_signing_alg_values_supported": ["ES256"],
@@ -479,6 +498,9 @@ final class FakeOAuthServer: OAuthTestBackend, @unchecked Sendable {
             "client_id_metadata_document_supported": true,
             "protected_resources": [pdsOrigin],
         ]
+        if supportsDeviceDelegation {
+            metadata[OAuthDeviceDelegation.metadataEndpointField] = deviceDelegationEndpoint
+        }
         for (key, value) in authorizationServerMetadataOverrides {
             if value is NSNull {
                 metadata.removeValue(forKey: key)
@@ -680,9 +702,123 @@ final class FakeOAuthServer: OAuthTestBackend, @unchecked Sendable {
             }
             return (200, issueTokens(grantID: entry.grantID, grantType: "refresh_token"))
 
+        case OAuthDeviceDelegation.grantType:
+            guard supportsDeviceDelegation else {
+                return oauthError(400, "unsupported_grant_type")
+            }
+            guard let code = form["code"], var entry = delegatedCodes[code] else {
+                return oauthError(400, "invalid_grant", "unknown delegation code")
+            }
+            if entry.consumed {
+                if var grant = grants[entry.grantID] {
+                    grant.revoked = true
+                    grants[entry.grantID] = grant
+                }
+                return oauthError(400, "invalid_grant", "delegation code replayed")
+            }
+            entry.consumed = true
+            delegatedCodes[code] = entry
+            guard proof.thumbprint == entry.jkt, form["client_id"] == entry.clientID else {
+                // Burn the code immediately on wrong jkt or client_id.
+                return oauthError(400, "invalid_grant", "jkt or client mismatch")
+            }
+            grants[entry.grantID] = Grant(
+                sub: entry.sub,
+                scope: entry.scope,
+                jkt: entry.jkt,
+                clientID: entry.clientID
+            )
+            return (200, issueTokens(grantID: entry.grantID, grantType: OAuthDeviceDelegation.grantType))
+
         default:
             return oauthError(400, "unsupported_grant_type")
         }
+    }
+
+    private func handleDeviceDelegation(
+        request: URLRequest,
+        body: Data,
+        proof: DecodedDPoPProof?
+    ) -> (Int, [String: String], Any) {
+        var headers: [String: String] = ["Cache-Control": "no-store", "Pragma": "no-cache"]
+        if !omitsNonceOn.contains(.deviceDelegation) {
+            headers["DPoP-Nonce"] = authorizationServerNonce
+        }
+        guard supportsDeviceDelegation else {
+            return (404, headers, ["error": "not_found"])
+        }
+        guard request.httpMethod == "POST",
+              request.value(forHTTPHeaderField: "Content-Type")?.lowercased().hasPrefix("application/json") == true
+        else {
+            return (400, headers, oauthError(400, "invalid_request", "JSON POST required").payload)
+        }
+        guard let authHeader = request.value(forHTTPHeaderField: "Authorization"),
+              authHeader.hasPrefix("DPoP ")
+        else {
+            headers["WWW-Authenticate"] = "DPoP error=\"invalid_token\""
+            return (401, headers, oauthError(401, "invalid_token", "DPoP token required").payload)
+        }
+        let accessToken = String(authHeader.dropFirst("DPoP ".count))
+        guard let proof else {
+            headers["WWW-Authenticate"] = "DPoP error=\"use_dpop_nonce\""
+            return (401, headers, oauthError(401, "use_dpop_nonce", "DPoP proof required").payload)
+        }
+        if let failure = verify(proof, request: request, expectedNonce: authorizationServerNonce, accessToken: accessToken) {
+            headers["WWW-Authenticate"] = "DPoP error=\"\(failure.error)\""
+            return (401, headers, oauthError(401, failure.error, failure.description).payload)
+        }
+        guard let grantID = accessTokens[accessToken],
+              let delegatorGrant = grants[grantID],
+              !delegatorGrant.revoked,
+              delegatorGrant.jkt == proof.thumbprint
+        else {
+            headers["WWW-Authenticate"] = "DPoP error=\"invalid_token\""
+            return (401, headers, oauthError(401, "invalid_token", "access token invalid or revoked").payload)
+        }
+        if let forced = forcedErrors[.deviceDelegation] {
+            if forced.status == 429 {
+                headers["Retry-After"] = "42"
+            }
+            return (forced.status, headers, oauthError(forced.status, forced.error).payload)
+        }
+        guard let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else {
+            return (400, headers, oauthError(400, "invalid_request", "malformed JSON").payload)
+        }
+        let allowedKeys: Set<String> = ["jkt", "scope", "client_id", "device_label"]
+        guard Set(json.keys).isSubset(of: allowedKeys),
+              let jkt = json["jkt"] as? String,
+              OAuthDeviceDelegation.isValidJKT(jkt),
+              let requestedScope = json["scope"] as? String
+        else {
+            return (400, headers, oauthError(400, "invalid_request", "invalid delegation parameters").payload)
+        }
+        if let requestedClient = json["client_id"] as? String, requestedClient != delegatorGrant.clientID {
+            return (403, headers, oauthError(403, "unauthorized_client", "client_id mismatch").payload)
+        }
+        let delegatorScopes = Set(delegatorGrant.scope.split(whereSeparator: \.isWhitespace).map(String.init))
+        let requestedScopes = Set(requestedScope.split(whereSeparator: \.isWhitespace).map(String.init))
+        guard requestedScopes.contains("atproto"), requestedScopes.isSubset(of: delegatorScopes) else {
+            return (400, headers, oauthError(400, "invalid_scope", "requested scopes exceed delegator").payload)
+        }
+        counter += 1
+        let code = "deleg-code-\(counter)"
+        let newGrantID = "deleg-grant-\(counter)"
+        let normalizedScope = requestedScopes.sorted().joined(separator: " ")
+        delegatedCodes[code] = DelegatedCode(
+            grantID: newGrantID,
+            sub: delegatorGrant.sub,
+            scope: normalizedScope,
+            jkt: jkt,
+            clientID: delegatorGrant.clientID
+        )
+        return (201, headers, [
+            "code": code,
+            "expires_in": 60,
+            "scope": normalizedScope,
+            "jkt": jkt,
+            "issuer": issuer,
+            "token_endpoint": tokenEndpoint,
+        ])
     }
 
     private func issueTokens(grantID: String, grantType: String) -> [String: Any] {
@@ -881,6 +1017,7 @@ struct OAuthTestClient {
 
     static func make(
         namespace: String,
+        accessGroup: String? = nil,
         server: FakeOAuthServer,
         resolver: OAuthTestDIDResolver = OAuthTestDIDResolver(),
         didResolver: (any DIDResolving)? = nil,
@@ -889,7 +1026,7 @@ struct OAuthTestClient {
         cabBackendSession: URLSession? = nil
     ) async -> OAuthTestClient {
         let didResolver: any DIDResolving = didResolver ?? resolver
-        let storage = KeychainStorage(namespace: namespace)
+        let storage = KeychainStorage(namespace: namespace, accessGroup: accessGroup)
         let accountManager = await AccountManager(storage: storage)
         let networkService = NetworkService(baseURL: server.pdsURL)
         let config = OAuthConfig(clientId: clientID, redirectUri: redirectURI, scope: scope)

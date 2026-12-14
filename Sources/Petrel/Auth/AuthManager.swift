@@ -283,6 +283,63 @@ actor AuthManager: AuthStrategy, AuthContinuityProviding {
         activeStrategy is any OAuthCoreBackedStrategy
     }
 
+    /// Whether the Authorization Server for `did` (or the current account) advertises
+    /// optional ATProto OAuth device-delegation support.
+    func supportsDeviceDelegation(for did: String? = nil) async -> Bool {
+        guard let strategy = activeStrategy as? any OAuthCoreBackedStrategy else {
+            return false
+        }
+        return await strategy.supportsDeviceDelegation(for: did)
+    }
+
+    /// Requests a single-use delegated authorization code bound to `jkt` from the
+    /// Authorization Server using the active DPoP-bound OAuth session.
+    func requestDeviceDelegation(
+        jkt: String,
+        scope: String? = nil,
+        clientId: String? = nil,
+        deviceLabel: String? = nil,
+        for did: String? = nil
+    ) async throws -> DeviceDelegationResponse {
+        guard let strategy = activeStrategy as? any OAuthCoreBackedStrategy else {
+            throw OAuthConfigurationError.unsupportedByAuthMode
+        }
+        return try await strategy.requestDeviceDelegation(
+            jkt: jkt,
+            scope: scope,
+            clientId: clientId,
+            deviceLabel: deviceLabel,
+            for: did
+        )
+    }
+
+    /// Redeems a single-use delegated authorization code at the Authorization Server
+    /// using the pre-generated `dpopKey` and persists the resulting independent session.
+    func redeemDeviceDelegation(
+        code: String,
+        issuer: String,
+        tokenEndpoint: String? = nil,
+        dpopKey: DeviceDelegationDPoPKey,
+        clientId: String? = nil,
+        expectedDID: String? = nil,
+        bskyAppViewDID: String? = nil,
+        bskyChatDID: String? = nil
+    ) async throws -> (did: String, handle: String?, pdsURL: URL) {
+        guard let strategy = activeStrategy as? any OAuthCoreBackedStrategy else {
+            throw OAuthConfigurationError.unsupportedByAuthMode
+        }
+        return try await strategy.redeemDeviceDelegation(
+            code: code,
+            issuer: issuer,
+            tokenEndpoint: tokenEndpoint,
+            dpopKey: dpopKey,
+            clientId: clientId,
+            expectedDID: expectedDID,
+            bskyAppViewDID: bskyAppViewDID,
+            bskyChatDID: bskyChatDID
+        )
+    }
+
     /// Switches the OAuth client to confidential-client authentication with
     /// assertions signed in process (`private_key_jwt`).
     func useClientAssertionSigner(_ signer: any OAuthClientAssertionSigner) async throws {

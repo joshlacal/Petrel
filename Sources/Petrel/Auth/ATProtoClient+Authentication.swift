@@ -91,6 +91,70 @@ public extension ATProtoClient {
         ATProtoScopeSet(rawScopes: await getGrantedScopes(for: did))
     }
 
+    // MARK: - Device Delegation (Optional ATProto AS Extension)
+
+    /// Generates a fresh ephemeral P-256 DPoP keypair and its 43-character RFC 7638
+    /// `jkt` thumbprint prior to login for ATProto OAuth device delegation.
+    static func generateDeviceDelegationDPoPKey() throws -> DeviceDelegationDPoPKey {
+        try DeviceDelegationDPoPKey.generate()
+    }
+
+    /// Returns whether the Authorization Server for `did` (or the current account)
+    /// advertises optional ATProto OAuth device delegation (`atproto_device_delegation_endpoint`
+    /// and `urn:atproto:params:oauth:grant-type:device-delegation`).
+    func supportsDeviceDelegation(for did: String? = nil) async -> Bool {
+        guard let manager = try? await authenticationManager() else { return false }
+        return await manager.supportsDeviceDelegation(for: did)
+    }
+
+    /// Requests a single-use, 60-second delegated authorization code bound to `jkt`
+    /// from the signed-in account's Authorization Server.
+    ///
+    /// Throws ``DeviceDelegationError/unsupportedByAuthorizationServer(issuer:)`` if the
+    /// Authorization Server does not advertise device-delegation support so callers can
+    /// fall back cleanly to standard ATProto OAuth.
+    func requestDeviceDelegation(
+        jkt: String,
+        scope: String? = nil,
+        clientId: String? = nil,
+        deviceLabel: String? = nil,
+        for did: String? = nil
+    ) async throws -> DeviceDelegationResponse {
+        try await authenticationManager().requestDeviceDelegation(
+            jkt: jkt,
+            scope: scope,
+            clientId: clientId,
+            deviceLabel: deviceLabel,
+            for: did
+        )
+    }
+
+    /// Redeems a single-use device-delegation code directly at the Authorization Server's
+    /// token endpoint using the New Device's pre-generated ``DeviceDelegationDPoPKey``
+    /// and persists the resulting independent OAuth session.
+    @discardableResult
+    func redeemDeviceDelegation(
+        code: String,
+        issuer: String,
+        tokenEndpoint: String? = nil,
+        dpopKey: DeviceDelegationDPoPKey,
+        clientId: String? = nil,
+        expectedDID: String? = nil,
+        bskyAppViewDID: String? = nil,
+        bskyChatDID: String? = nil
+    ) async throws -> (did: String, handle: String?, pdsURL: URL) {
+        try await authenticationManager().redeemDeviceDelegation(
+            code: code,
+            issuer: issuer,
+            tokenEndpoint: tokenEndpoint,
+            dpopKey: dpopKey,
+            clientId: clientId,
+            expectedDID: expectedDID,
+            bskyAppViewDID: bskyAppViewDID,
+            bskyChatDID: bskyChatDID
+        )
+    }
+
     // MARK: - Confidential client
 
     /// Makes this OAuth client a confidential client that authenticates to

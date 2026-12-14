@@ -202,6 +202,14 @@ class OAuthClient(
         val client_assertion: String,
     )
 
+    @Serializable
+    private data class WireDeviceDelegationBody(
+        val jkt: String,
+        val scope: String,
+        val client_id: String? = null,
+        val device_label: String? = null,
+    )
+
     val clientAuth: ClientAuth get() = config.authentication
 
     fun close() {
@@ -693,6 +701,405 @@ class OAuthClient(
         }
         runCatching { storage.saveCurrentDid(did) }
         return OAuthCallbackOutcome(session = session, account = account, state = state)
+    }
+
+    // -----------------------------------------------------------------------
+    // Optional ATProto AS Device-Delegation Extension
+    // -----------------------------------------------------------------------
+
+    /**
+     * Generates a fresh ephemeral P-256 DPoP keypair inside this client's [DpopKeyStore]
+     * and returns its `keyId` and 43-character RFC 7638 `jkt` thumbprint prior to login.
+     */
+    suspend fun prepareDeviceDelegationKey(): PreparedDeviceDelegationKey {
+        val keyId = randomBase64Url(32)
+        val signer = keyStore.create(keyId)
+        val jkt = try {
+            signer.thumbprint()
+        } catch (e: DpopException) {
+            runCatching { keyStore.delete(keyId) }
+            throw OAuthException.Dpop(e)
+        }
+        return PreparedDeviceDelegationKey(keyId = keyId, jkt = jkt)
+    }
+
+    /** Discards an unused prepared device-delegation key (e.g. if QR login is cancelled). */
+    suspend fun discardDeviceDelegationKey(key: PreparedDeviceDelegationKey) {
+        asNonces.clearKey(key.jkt)
+        keyStore.delete(key.keyId)
+    }
+
+    /**
+     * Returns `true` when the Authorization Server governing [did] advertises both
+     * `atproto_device_delegation_endpoint` and `urn:atproto:params:oauth:grant-type:device-delegation`.
+     */
+    suspend fun supportsDeviceDelegation(did: String): Boolean {
+        val record = getSessionRecord(did) ?: throw OAuthException.MissingSession()
+        val server = resolveServerForDelegation(record.account)
+        return server.supportsDeviceDelegation
+    }
+
+    /**
+     * Requests a single-use, 60-second delegated authorization code bound to `request.jkt`
+     * from the signed-in account's Authorization Server.
+     *
+     * Throws [OAuthException.DeviceDelegationUnsupported] without posting if the AS does
+     * not advertise device-delegation support.
+     */
+    suspend fun requestDeviceDelegation(
+        did: String,
+        request: DeviceDelegationRequest,
+    ): DeviceDelegationResponse {
+        if (!OAuthDeviceDelegation.isValidJkt(request.jkt)) {
+            throw OAuthException.InvalidRequest("jkt must be a 43-character base64url SHA-256 thumbprint")
+        }
+        if (request.deviceLabel != null && !OAuthDeviceDelegation.isValidDeviceLabel(request.deviceLabel)) {
+            throw OAuthException.InvalidRequest("device_label exceeds 128 UTF-8 bytes or contains control chars")
+        }
+        if (request.clientId != null &&
+            (request.clientId.length > 4_096 ||
+                OAuthOriginPolicy.validateEndpointUrl(request.clientId, allowLoopback = config.allowLoopback) == null)
+        ) {
+            throw OAuthException.InvalidClientId()
+        }
+
+        var record = getSessionRecord(did) ?: throw OAuthException.MissingSession()
+        val requestedScope = (request.scope ?: record.session.scope).trim()
+        val parsedScope = runCatching { ScopeSet.parse(requestedScope) }.getOrNull()
+            ?: throw OAuthException.InvalidScope()
+        if (!parsedScope.includesAtproto()) {
+            throw OAuthException.InvalidScope()
+        }
+
+        val server = resolveServerForDelegation(record.account)
+        val endpoint = server.validatedDeviceDelegationEndpoint
+            ?: throw OAuthException.DeviceDelegationUnsupported(server.issuer)
+
+        val payloadJson = StrictJson.STRICT_JSON.encodeToString(
+            WireDeviceDelegationBody.serializer(),
+            WireDeviceDelegationBody(
+                jkt = request.jkt,
+                scope = requestedScope,
+                client_id = request.clientId,
+                device_label = request.deviceLabel,
+            ),
+        ).encodeToByteArray()
+
+        var retriedRefresh = false
+        while (true) {
+            val key = boundKey(record.dpopKeyId, record.dpopJkt)
+            val (resp, bodyBytes) = sendDeviceDelegationRequest(
+                endpoint = endpoint,
+                accessToken = record.session.accessToken,
+                bodyBytes = payloadJson,
+                key = key,
+            )
+
+            if (resp.status.value == 401 &&
+                !retriedRefresh &&
+                record.session.refreshToken != null &&
+                isRefreshableTokenRejection(resp, bodyBytes)
+            ) {
+                retriedRefresh = true
+                refreshGeneration(did, force = true, record.generationHash())
+                record = getSessionRecord(did) ?: throw OAuthException.MissingSession()
+                continue
+            }
+
+            if (resp.status.value == 201 || resp.status.value == 200) {
+                val decoded = try {
+                    StrictJson.decode(bodyBytes, DeviceDelegationResponse.serializer(), setOf("expires_in")).first
+                } catch (_: Exception) {
+                    throw OAuthException.InvalidResponse()
+                }
+                val validCode = decoded.code.isNotEmpty() &&
+                    decoded.code.all { it.code in 0x21..0x7E }
+                val returnedScopeOk = runCatching { ScopeSet.parse(decoded.scope).includesAtproto() }.getOrDefault(false)
+                val returnedTokenEndpoint = OAuthOriginPolicy.validateEndpointUrl(
+                    decoded.token_endpoint,
+                    allowLoopback = config.allowLoopback,
+                )
+                if (!validCode ||
+                    decoded.expires_in <= 0L ||
+                    decoded.jkt != request.jkt ||
+                    decoded.issuer != server.issuer ||
+                    returnedTokenEndpoint == null ||
+                    returnedTokenEndpoint != server.tokenEndpoint ||
+                    !returnedScopeOk
+                ) {
+                    throw OAuthException.InvalidResponse()
+                }
+                return decoded
+            }
+
+            throw mapDeviceDelegationError(resp, bodyBytes)
+        }
+    }
+
+    /**
+     * Redeems a single-use delegated authorization code using a [PreparedDeviceDelegationKey]
+     * from [prepareDeviceDelegationKey], verifies live DID -> PDS -> AS linkage, and persists
+     * the new independent OAuth session.
+     */
+    suspend fun redeemDeviceDelegation(
+        code: String,
+        issuer: String,
+        key: PreparedDeviceDelegationKey,
+        options: RedeemDeviceDelegationOptions = RedeemDeviceDelegationOptions(),
+    ): OAuthCallbackOutcome {
+        return try {
+            redeemDeviceDelegationInternal(code, issuer, key.keyId, key.jkt, options)
+        } catch (t: Throwable) {
+            asNonces.clearKey(key.jkt)
+            runCatching { keyStore.delete(key.keyId) }
+            throw t
+        }
+    }
+
+    /**
+     * Convenience overload for redeeming a delegated code using a standalone [EphemeralDpopKey]
+     * generated pre-login. Imports the key into this client's [DpopKeyStore] under a fresh key ID.
+     */
+    suspend fun redeemDeviceDelegation(
+        code: String,
+        issuer: String,
+        key: EphemeralDpopKey,
+        options: RedeemDeviceDelegationOptions = RedeemDeviceDelegationOptions(),
+    ): OAuthCallbackOutcome {
+        val keyId = randomBase64Url(32)
+        val raw = key.privateKeyBytes()
+        try {
+            keyStore.importPrivateKey(keyId, raw)
+        } catch (e: DpopException) {
+            throw OAuthException.Dpop(e)
+        } finally {
+            raw.fill(0)
+        }
+        return redeemDeviceDelegation(
+            code = code,
+            issuer = issuer,
+            key = PreparedDeviceDelegationKey(keyId = keyId, jkt = key.jkt),
+            options = options,
+        )
+    }
+
+    private suspend fun redeemDeviceDelegationInternal(
+        code: String,
+        issuer: String,
+        keyId: String,
+        jkt: String,
+        options: RedeemDeviceDelegationOptions,
+    ): OAuthCallbackOutcome {
+        if (code.isEmpty() || code.length > 4_096 || !code.all { it.code in 0x21..0x7E }) {
+            throw OAuthException.InvalidRequest("delegation code is empty or malformed")
+        }
+        if (!OAuthDeviceDelegation.isValidJkt(jkt)) {
+            throw OAuthException.KeyBindingMismatch()
+        }
+        if (options.clientId != null && options.clientId != config.clientId) {
+            throw OAuthException.InvalidClientId()
+        }
+
+        val canonicalIssuer = try {
+            OAuthOriginPolicy.requireCanonicalOrigin(issuer)
+        } catch (e: OAuthMetadataException) {
+            throw OAuthException.Metadata(e)
+        }
+        val server = discoverIssuer(canonicalIssuer)
+        if (!server.supportsDeviceDelegation) {
+            throw OAuthException.DeviceDelegationUnsupported(server.issuer)
+        }
+        if (options.tokenEndpoint != null) {
+            val validatedTokenEndpoint = OAuthOriginPolicy.validateEndpointUrl(
+                options.tokenEndpoint,
+                allowLoopback = config.allowLoopback,
+            ) ?: throw OAuthException.InvalidRequest("invalid token_endpoint")
+            if (validatedTokenEndpoint != server.tokenEndpoint) {
+                throw OAuthException.InvalidRequest("token_endpoint mismatch against AS metadata")
+            }
+        }
+
+        val signer = boundKey(keyId, jkt)
+        val (resp, bodyBytes) = sendAs(
+            server = server,
+            endpoint = AsEndpoint.Token,
+            parameters = listOf(
+                "grant_type" to OAuthDeviceDelegation.GRANT_TYPE,
+                "code" to code,
+            ),
+            key = signer,
+        )
+        requireSuccessStatus(resp, bodyBytes)
+
+        return try {
+            verifyAndSaveDelegated(server, keyId, jkt, options.expectedDid, bodyBytes)
+        } catch (t: Throwable) {
+            revokeReturnedBestEffort(server, signer, bodyBytes)
+            throw t
+        }
+    }
+
+    private suspend fun verifyAndSaveDelegated(
+        server: ValidatedAuthorizationServer,
+        keyId: String,
+        jkt: String,
+        expectedDid: String?,
+        bodyBytes: ByteArray,
+    ): OAuthCallbackOutcome {
+        val tokens = decodeTokenResponse(bodyBytes)
+        val did = try {
+            DID.parse(tokens.sub).value
+        } catch (_: Exception) {
+            throw OAuthException.InvalidResponse()
+        }
+        if (expectedDid != null && expectedDid != did) {
+            throw OAuthException.IdentityChanged()
+        }
+        val identity = try {
+            resolver.resolveIdentity(did, forceRefresh = true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: OAuthException) {
+            throw e
+        } catch (_: Throwable) {
+            throw OAuthException.IdentityResolutionFailed()
+        }
+        val pdsOrigin = DpopProof.canonicalOrigin(identity.pdsUrl, allowFragment = false)
+            ?: throw OAuthException.IdentityResolutionFailed()
+        if (identity.did != did) {
+            throw OAuthException.IdentityChanged()
+        }
+        val verifiedAs = discoverPds(pdsOrigin)
+        if (verifiedAs.issuer != server.issuer) {
+            throw OAuthException.IdentityChanged()
+        }
+        try {
+            server.validatesResource(pdsOrigin)
+        } catch (e: OAuthMetadataException) {
+            throw OAuthException.Metadata(e)
+        }
+
+        val session = buildValidatedSession(tokens, did, clockEpochSeconds(), oldRefresh = null, expectedJkt = jkt)
+        val account = OAuthAccount(
+            did = did,
+            handle = identity.handle,
+            pds = pdsOrigin,
+            authorizationServer = server.metadata,
+            expectedIssuer = server.issuer,
+        )
+        val record = OAuthSessionRecord(
+            account = account,
+            session = session,
+            dpopKeyId = keyId,
+            dpopJkt = jkt,
+        )
+
+        val refreshState = refreshStateFor(did)
+        refreshState.mutex.withLock {
+            val previous = storage.getSession(did)
+            storage.saveSession(record)
+            refreshState.recordSuccess()
+            refreshState.usedRefreshDigests.clear()
+            if (previous != null && previous.dpopKeyId != record.dpopKeyId) {
+                if (previous.dpopJkt != record.dpopJkt) {
+                    asNonces.clearKey(previous.dpopJkt)
+                    resourceNonces.clearKey(previous.dpopJkt)
+                }
+                runCatching { keyStore.delete(previous.dpopKeyId) }
+            }
+        }
+        runCatching { storage.saveCurrentDid(did) }
+        return OAuthCallbackOutcome(session = session, account = account, state = "")
+    }
+
+    private suspend fun resolveServerForDelegation(account: OAuthAccount): ValidatedAuthorizationServer {
+        val server = resolveAccountServer(account)
+        if (server.supportsDeviceDelegation) return server
+        return runCatching {
+            val fresh = discoverIssuer(server.issuer)
+            fresh.validatesResource(account.pds)
+            fresh
+        }.getOrDefault(server)
+    }
+
+    private suspend fun sendDeviceDelegationRequest(
+        endpoint: String,
+        accessToken: String,
+        bodyBytes: ByteArray,
+        key: DpopSigner,
+    ): Pair<HttpResponse, ByteArray> {
+        if (!permitsUrl(endpoint)) {
+            throw OAuthException.InvalidRequest("disallowed device delegation endpoint")
+        }
+        val jkt = try {
+            key.thumbprint()
+        } catch (e: DpopException) {
+            throw OAuthException.Dpop(e)
+        }
+        var nonce = asNonces.get(jkt, endpoint)
+        for (attempt in 0..1) {
+            val proof = try {
+                DpopProof.create(
+                    signer = key,
+                    method = "POST",
+                    targetUrl = endpoint,
+                    nowEpochSeconds = clockEpochSeconds(),
+                    accessToken = accessToken,
+                    nonce = nonce,
+                )
+            } catch (e: DpopException) {
+                throw OAuthException.Dpop(e)
+            }
+            val (resp, respBytes) = try {
+                http.preparePost(endpoint) {
+                    header(HttpHeaders.ContentType, "application/json")
+                    header(HttpHeaders.Accept, "application/json")
+                    header(HttpHeaders.Authorization, "DPoP $accessToken")
+                    header("DPoP", proof)
+                    setBody(bodyBytes)
+                }.execute { it to readBoundedBytes(it, MAX_OAUTH_RESPONSE_BYTES) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                throw OAuthException.Transport("OAuth device-delegation request failed: ${t.message}", t)
+            }
+            if (resp.status.value in 300..399) {
+                throw OAuthException.Redirect()
+            }
+            val updatedNonce = runCatching {
+                DpopProof.extractNonceHeader(resp.headers.getAll("DPoP-Nonce").orEmpty())
+            }.getOrNull()
+            if (updatedNonce != null) {
+                asNonces.put(jkt, endpoint, updatedNonce)
+                if (attempt == 0 && isUseDpopNonce(resp, respBytes)) {
+                    nonce = updatedNonce
+                    continue
+                }
+            }
+            return resp to respBytes
+        }
+        error("unreachable")
+    }
+
+    private fun mapDeviceDelegationError(response: HttpResponse, bodyBytes: ByteArray): OAuthException {
+        if (isUseDpopNonce(response, bodyBytes)) {
+            return OAuthException.NonceRetryExhausted()
+        }
+        val retryAfter = response.headers[HttpHeaders.RetryAfter]?.trim()?.toLongOrNull()
+        return when (oauthErrorCode(bodyBytes)) {
+            "invalid_scope" -> OAuthException.InvalidScope()
+            "invalid_grant" -> OAuthException.InvalidGrant()
+            "unauthorized_client" -> OAuthException.UnauthorizedClient()
+            "access_denied" -> OAuthException.AuthorizationRejected()
+            "slow_down" -> OAuthException.DeviceDelegationRateLimited(retryAfter)
+            "invalid_token" -> OAuthException.ExpiredSession()
+            "invalid_request" -> OAuthException.InvalidRequest()
+            else -> when (response.status.value) {
+                429 -> OAuthException.DeviceDelegationRateLimited(retryAfter)
+                401 -> OAuthException.ExpiredSession()
+                else -> OAuthException.ServerStatus(response.status.value)
+            }
+        }
     }
 
     // -----------------------------------------------------------------------

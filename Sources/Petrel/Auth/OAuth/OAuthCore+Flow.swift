@@ -49,7 +49,7 @@ extension OAuthCore {
         progressDelegate = delegate
     }
 
-    private func emitProgress(_ event: AuthProgressEvent) async {
+    func emitProgress(_ event: AuthProgressEvent) async {
         await progressDelegate?.authenticationProgress(event)
     }
 
@@ -422,7 +422,7 @@ extension OAuthCore {
     /// A resolver that can bypass its cache declares so by conforming to
     /// ``CacheBypassingDIDResolving`` and is then asked for a fresh answer. No
     /// cache is kept here.
-    private func resolveSubject(_ did: String) async throws -> (handle: String, pdsURL: URL) {
+    func resolveSubject(_ did: String) async throws -> (handle: String, pdsURL: URL) {
         if let resolver = didResolver as? any CacheBypassingDIDResolving {
             return try await resolver.resolveDIDToHandleAndPDSURL(did: did, forceRefresh: true)
         }

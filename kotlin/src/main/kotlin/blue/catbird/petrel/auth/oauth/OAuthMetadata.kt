@@ -169,6 +169,7 @@ data class AuthorizationServerMetadata(
     val token_endpoint: String? = null,
     val pushed_authorization_request_endpoint: String? = null,
     val revocation_endpoint: String? = null,
+    val atproto_device_delegation_endpoint: String? = null,
     val response_types_supported: List<String> = emptyList(),
     val grant_types_supported: List<String> = emptyList(),
     val code_challenge_methods_supported: List<String> = emptyList(),
@@ -202,6 +203,15 @@ data class AuthorizationServerMetadata(
         val tokEndpoint = requireEndpoint(token_endpoint, "token_endpoint")
         val parEndpoint = requireEndpoint(pushed_authorization_request_endpoint, "pushed_authorization_request_endpoint")
         val revEndpoint = revocation_endpoint?.let { requireEndpoint(it, "revocation_endpoint") }
+        val delegEndpoint = atproto_device_delegation_endpoint?.let { raw ->
+            val validated = requireEndpoint(raw, OAuthDeviceDelegation.METADATA_ENDPOINT_FIELD)
+            val parsedUri = runCatching { URI(validated) }.getOrNull()
+                ?: throw OAuthMetadataException.InvalidEndpoint(OAuthDeviceDelegation.METADATA_ENDPOINT_FIELD)
+            if (parsedUri.rawQuery != null) {
+                throw OAuthMetadataException.InvalidEndpoint(OAuthDeviceDelegation.METADATA_ENDPOINT_FIELD)
+            }
+            validated
+        }
 
         protected_resources?.forEach { item ->
             val canon = OAuthOriginPolicy.requireCanonicalOrigin(item)
@@ -218,6 +228,7 @@ data class AuthorizationServerMetadata(
             tokenEndpoint = tokEndpoint,
             parEndpoint = parEndpoint,
             revocationEndpoint = revEndpoint,
+            deviceDelegationEndpoint = delegEndpoint,
         )
     }
 
@@ -261,8 +272,17 @@ data class ValidatedAuthorizationServer(
     val tokenEndpoint: String,
     val parEndpoint: String,
     val revocationEndpoint: String?,
+    val deviceDelegationEndpoint: String? = null,
 ) {
     val issuer: String get() = metadata.issuer
+
+    val validatedDeviceDelegationEndpoint: String?
+        get() = deviceDelegationEndpoint?.takeIf {
+            OAuthDeviceDelegation.GRANT_TYPE in metadata.grant_types_supported
+        }
+
+    val supportsDeviceDelegation: Boolean
+        get() = validatedDeviceDelegationEndpoint != null
 
     fun validatesResource(resourceOrigin: String) {
         OAuthOriginPolicy.requireCanonicalOrigin(resourceOrigin)

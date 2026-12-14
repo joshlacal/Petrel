@@ -184,7 +184,7 @@ impl OAuthProtocol {
         }
     }
 
-    async fn discover_issuer(
+    pub(super) async fn discover_issuer(
         &self,
         issuer: &str,
     ) -> Result<ValidatedAuthorizationServer, MetadataError> {
@@ -293,6 +293,65 @@ impl OAuthProtocol {
             let updated_nonce = nonce_header(response.headers()).ok().flatten();
             if let Some(value) = updated_nonce {
                 self.nonces.put(&jkt, url, value)?;
+                if attempt == 0 && use_dpop_nonce(&response) {
+                    nonce = Some(value.to_owned());
+                    continue;
+                }
+            }
+            return Ok(response);
+        }
+        unreachable!("the second attempt always returns its response")
+    }
+
+    /// Sends a DPoP-authenticated JSON POST carrying `Authorization: DPoP <access_token>`
+    /// and a DPoP proof with `ath` to an authorization-server device-delegation endpoint,
+    /// handling one `use_dpop_nonce` challenge retry.
+    pub(super) async fn send_device_delegation_request(
+        &self,
+        endpoint: &Url,
+        access_token: &str,
+        body: Bytes,
+        key: &dyn DpopSigner,
+    ) -> Result<Response<Bytes>, OAuthProtocolError> {
+        if !self.permits(endpoint) || endpoint.query().is_some() {
+            return Err(OAuthProtocolError::InvalidRequest);
+        }
+        let options = self.options(30, false);
+        let jkt = key.public_jwk().thumbprint()?;
+        let mut nonce = self.nonces.get(&jkt, endpoint);
+        let auth_header = format!("DPoP {access_token}");
+        let auth_value =
+            HeaderValue::from_str(&auth_header).map_err(|_| OAuthProtocolError::InvalidRequest)?;
+        for attempt in 0..2 {
+            let proof = dpop_proof(
+                key,
+                &Method::POST,
+                endpoint,
+                unix_now()?,
+                Some(access_token),
+                nonce.as_deref(),
+            )
+            .await?;
+            let proof_value =
+                HeaderValue::from_str(&proof).map_err(|_| OAuthProtocolError::InvalidRequest)?;
+            let request = Request::post(endpoint.as_str())
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::ACCEPT, "application/json")
+                .header(header::AUTHORIZATION, auth_value.clone())
+                .header("DPoP", proof_value)
+                .body(body.clone())
+                .map_err(|_| OAuthProtocolError::InvalidRequest)?;
+            let response = self
+                .transport
+                .send_dyn(request, &options)
+                .await
+                .map_err(OAuthProtocolError::Transport)?;
+            if response.status().is_redirection() {
+                return Err(OAuthProtocolError::Redirect);
+            }
+            let updated_nonce = nonce_header(response.headers()).ok().flatten();
+            if let Some(value) = updated_nonce {
+                self.nonces.put(&jkt, endpoint, value)?;
                 if attempt == 0 && use_dpop_nonce(&response) {
                     nonce = Some(value.to_owned());
                     continue;

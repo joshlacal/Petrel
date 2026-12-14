@@ -27,6 +27,7 @@ data class OAuthPublishedServerMetadata(
     val token_endpoint: String,
     val pushed_authorization_request_endpoint: String,
     val revocation_endpoint: String,
+    val atproto_device_delegation_endpoint: String? = null,
     val jwks_uri: String? = null,
     val response_types_supported: List<String>,
     val response_modes_supported: List<String>,
@@ -165,10 +166,19 @@ class OAuthAuthorizationServer(
         token_endpoint = "${config.issuer}/oauth/token",
         pushed_authorization_request_endpoint = "${config.issuer}/oauth/par",
         revocation_endpoint = "${config.issuer}/oauth/revoke",
+        atproto_device_delegation_endpoint = if (config.deviceDelegationEnabled) {
+            "${config.issuer}/oauth/device-delegation"
+        } else {
+            null
+        },
         jwks_uri = if (config.accessTokenFormat is OAuthAccessTokenFormat.SignedJwt) "${config.issuer}/oauth/jwks" else null,
         response_types_supported = listOf("code"),
         response_modes_supported = listOf("query", "fragment"),
-        grant_types_supported = listOf("authorization_code", "refresh_token"),
+        grant_types_supported = if (config.deviceDelegationEnabled) {
+            listOf("authorization_code", "refresh_token", blue.catbird.petrel.auth.oauth.OAuthDeviceDelegation.GRANT_TYPE)
+        } else {
+            listOf("authorization_code", "refresh_token")
+        },
         code_challenge_methods_supported = listOf("S256"),
         token_endpoint_auth_methods_supported = listOf("none", "private_key_jwt"),
         token_endpoint_auth_signing_alg_values_supported = listOf("ES256", "ES256K"),

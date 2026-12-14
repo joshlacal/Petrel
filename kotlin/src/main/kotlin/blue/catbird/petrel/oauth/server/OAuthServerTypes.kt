@@ -148,6 +148,7 @@ data class OAuthServerConfig(
     val confidentialClientRefreshTtlSeconds: Long = 90L * 86_400L,
     val publicClientSessionLifetimeSeconds: Long = 14L * 86_400L,
     val confidentialClientSessionLifetimeSeconds: Long = 365L * 86_400L,
+    val deviceDelegationEnabled: Boolean = false,
     val parTtlSeconds: Long = 90L,
     val codeTtlSeconds: Long = 60L,
     val browserFlowTtlSeconds: Long = 600L,

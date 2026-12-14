@@ -3,6 +3,12 @@
 use serde::{Deserialize, Serialize};
 use url::Url;
 
+/// OAuth 2.0 grant type URI for the optional ATProto AS Device-Delegation Extension.
+pub const DEVICE_DELEGATION_GRANT_TYPE: &str =
+    "urn:atproto:params:oauth:grant-type:device-delegation";
+/// Authorization Server metadata key advertising the optional device-delegation endpoint.
+pub const DEVICE_DELEGATION_ENDPOINT_FIELD: &str = "atproto_device_delegation_endpoint";
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ClientAuthenticationMethod {
     Public,
@@ -188,6 +194,8 @@ pub struct AuthorizationServerMetadata {
     pub token_endpoint: Option<String>,
     pub pushed_authorization_request_endpoint: Option<String>,
     pub revocation_endpoint: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub atproto_device_delegation_endpoint: Option<String>,
     #[serde(default)]
     pub response_types_supported: Vec<String>,
     #[serde(default)]
@@ -217,6 +225,7 @@ pub struct ValidatedAuthorizationServer {
     pub(super) token_endpoint: Url,
     pub(super) par_endpoint: Url,
     pub(super) revocation_endpoint: Option<Url>,
+    pub(super) device_delegation_endpoint: Option<Url>,
 }
 
 impl ValidatedAuthorizationServer {
@@ -230,6 +239,28 @@ impl ValidatedAuthorizationServer {
 
     pub fn authorization_endpoint(&self) -> &Url {
         &self.authorization_endpoint
+    }
+
+    pub fn token_endpoint(&self) -> &Url {
+        &self.token_endpoint
+    }
+
+    /// Returns the validated `atproto_device_delegation_endpoint` when the server
+    /// advertises both the endpoint URL and the `urn:atproto:params:oauth:grant-type:device-delegation`
+    /// grant type; returns `None` on non-delegating servers.
+    pub fn device_delegation_endpoint(&self) -> Option<&Url> {
+        let endpoint = self.device_delegation_endpoint.as_ref()?;
+        self.metadata
+            .grant_types_supported
+            .iter()
+            .any(|grant| grant == DEVICE_DELEGATION_GRANT_TYPE)
+            .then_some(endpoint)
+    }
+
+    /// Returns `true` when this authorization server advertises optional ATProto
+    /// OAuth device-delegation support.
+    pub fn supports_device_delegation(&self) -> bool {
+        self.device_delegation_endpoint().is_some()
     }
 
     /// Verifies that the authorization server claims `resource_origin` when
@@ -302,6 +333,21 @@ impl AuthorizationServerMetadata {
             .as_deref()
             .map(|url| endpoint(Some(url), "revocation_endpoint"))
             .transpose()?;
+        let device_delegation_endpoint = self
+            .atproto_device_delegation_endpoint
+            .as_deref()
+            .map(|url| {
+                endpoint(Some(url), DEVICE_DELEGATION_ENDPOINT_FIELD).and_then(|parsed| {
+                    if parsed.query().is_some() {
+                        Err(MetadataError::InvalidEndpoint(
+                            DEVICE_DELEGATION_ENDPOINT_FIELD,
+                        ))
+                    } else {
+                        Ok(parsed)
+                    }
+                })
+            })
+            .transpose()?;
         if let Some(protected) = &self.protected_resources {
             for item in protected {
                 let url = require_canonical_origin(item)?;
@@ -320,6 +366,7 @@ impl AuthorizationServerMetadata {
             token_endpoint,
             par_endpoint,
             revocation_endpoint,
+            device_delegation_endpoint,
         })
     }
 

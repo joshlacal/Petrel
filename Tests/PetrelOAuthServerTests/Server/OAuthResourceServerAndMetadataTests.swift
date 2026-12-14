@@ -134,6 +134,19 @@ struct OAuthMetadataTests {
         #expect(wrong.headers["Allow"]?.contains("POST") == true)
         #expect(Set(OAuthAuthorizationServer.routes.map(\.path)).count == 11)
     }
+
+    @Test("server metadata omits device delegation by default and advertises when enabled")
+    func deviceDelegationMetadataOptIn() throws {
+        let issuer = try #require(URL(string: "https://as.example"))
+        let grant = "urn:atproto:params:oauth:grant-type:device-delegation"
+        let defaultMeta = try OAuthAuthorizationServerMetadata(issuer: issuer)
+        #expect(defaultMeta.atprotoDeviceDelegationEndpoint == nil)
+        #expect(!defaultMeta.grantTypesSupported.contains(grant))
+
+        let enabledMeta = try OAuthAuthorizationServerMetadata(issuer: issuer, supportsDeviceDelegation: true)
+        #expect(enabledMeta.atprotoDeviceDelegationEndpoint?.absoluteString == "https://as.example/oauth/device-delegation")
+        #expect(enabledMeta.grantTypesSupported.contains(grant))
+    }
 }
 
 @Suite("Resource server verifier")

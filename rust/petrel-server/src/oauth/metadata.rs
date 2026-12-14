@@ -10,6 +10,8 @@ pub struct OAuthAuthorizationServerMetadata {
     pub token_endpoint: String,
     pub pushed_authorization_request_endpoint: String,
     pub revocation_endpoint: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub atproto_device_delegation_endpoint: Option<String>,
     pub jwks_uri: String,
     pub scopes_supported: Vec<String>,
     pub response_types_supported: Vec<String>,
@@ -35,6 +37,7 @@ impl OAuthAuthorizationServerMetadata {
             token_endpoint: format!("{base}/oauth/token"),
             pushed_authorization_request_endpoint: format!("{base}/oauth/par"),
             revocation_endpoint: format!("{base}/oauth/revoke"),
+            atproto_device_delegation_endpoint: None,
             jwks_uri: format!("{base}/oauth/jwks"),
             scopes_supported: config.scopes_supported.clone(),
             response_types_supported: vec!["code".to_owned()],
@@ -58,6 +61,19 @@ impl OAuthAuthorizationServerMetadata {
             authorization_response_iss_parameter_supported: true,
             client_id_metadata_document_supported: true,
         }
+    }
+
+    /// Advertises optional ATProto OAuth device-delegation support
+    /// (`atproto_device_delegation_endpoint` + `urn:atproto:params:oauth:grant-type:device-delegation`).
+    #[must_use]
+    pub fn with_device_delegation(mut self) -> Self {
+        const GRANT: &str = "urn:atproto:params:oauth:grant-type:device-delegation";
+        let base = self.issuer.trim_end_matches('/');
+        self.atproto_device_delegation_endpoint = Some(format!("{base}/oauth/device-delegation"));
+        if !self.grant_types_supported.iter().any(|g| g == GRANT) {
+            self.grant_types_supported.push(GRANT.to_owned());
+        }
+        self
     }
 }
 

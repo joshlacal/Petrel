@@ -90,6 +90,48 @@ extension OAuthCoreBackedStrategy {
         try await core.completeAuthorizationFlow(callbackURL: url)
     }
 
+    func supportsDeviceDelegation(for did: String? = nil) async -> Bool {
+        await core.supportsDeviceDelegation(for: did)
+    }
+
+    func requestDeviceDelegation(
+        jkt: String,
+        scope: String? = nil,
+        clientId: String? = nil,
+        deviceLabel: String? = nil,
+        for did: String? = nil
+    ) async throws -> DeviceDelegationResponse {
+        try await core.requestDeviceDelegation(
+            jkt: jkt,
+            scope: scope,
+            clientId: clientId,
+            deviceLabel: deviceLabel,
+            for: did
+        )
+    }
+
+    func redeemDeviceDelegation(
+        code: String,
+        issuer: String,
+        tokenEndpoint: String? = nil,
+        dpopKey: DeviceDelegationDPoPKey,
+        clientId: String? = nil,
+        expectedDID: String? = nil,
+        bskyAppViewDID: String? = nil,
+        bskyChatDID: String? = nil
+    ) async throws -> (did: String, handle: String?, pdsURL: URL) {
+        try await core.redeemDeviceDelegation(
+            code: code,
+            issuer: issuer,
+            tokenEndpoint: tokenEndpoint,
+            dpopKey: dpopKey,
+            clientId: clientId,
+            expectedDID: expectedDID,
+            bskyAppViewDID: bskyAppViewDID,
+            bskyChatDID: bskyChatDID
+        )
+    }
+
     func loginWithPassword(
         identifier _: String,
         password _: String,

@@ -1938,6 +1938,7 @@ fn revoke_test_as_metadata() -> petrel::oauth::AuthorizationServerMetadata {
             "https://as.revoke.example/oauth/par".to_owned(),
         ),
         revocation_endpoint: Some("https://as.revoke.example/oauth/revoke".to_owned()),
+        atproto_device_delegation_endpoint: None,
         response_types_supported: vec!["code".to_owned()],
         grant_types_supported: vec!["authorization_code".to_owned(), "refresh_token".to_owned()],
         code_challenge_methods_supported: vec!["S256".to_owned()],

@@ -83,7 +83,108 @@ sealed class OAuthException(message: String, cause: Throwable? = null) : Excepti
     class ExpiredSession : OAuthException("the OAuth session has expired")
     class UsedRefreshToken : OAuthException("the authorization server did not rotate the refresh token")
     class RefreshBackoff : OAuthException("another refresh is deferred by the per-account circuit breaker")
+    data class DeviceDelegationUnsupported(val issuer: String) :
+        OAuthException("authorization server $issuer does not support ATProto OAuth device delegation")
+    data class DeviceDelegationRateLimited(val retryAfterSeconds: Long? = null) :
+        OAuthException("authorization server rate-limited device delegation")
+    class UnauthorizedClient : OAuthException("client is not authorized for device delegation")
+    class InvalidRequest(detail: String = "invalid OAuth request parameter") : OAuthException(detail)
 }
+
+/**
+ * Constants and validation helpers for the optional ATProto OAuth AS
+ * Device-Delegation Extension.
+ */
+object OAuthDeviceDelegation {
+    const val GRANT_TYPE: String = "urn:atproto:params:oauth:grant-type:device-delegation"
+    const val METADATA_ENDPOINT_FIELD: String = "atproto_device_delegation_endpoint"
+    const val MAX_DEVICE_LABEL_BYTES: Int = 128
+
+    /** Validates an unpadded 43-character base64url 32-byte RFC 7638 SHA-256 JWK thumbprint. */
+    fun isValidJkt(jkt: String): Boolean {
+        if (jkt.length != 43) return false
+        if (!jkt.all { c ->
+                (c in 'A'..'Z') || (c in 'a'..'z') || (c in '0'..'9') || c == '-' || c == '_'
+            }
+        ) {
+            return false
+        }
+        val decoded = runCatching { JwtBase64Url.decode(jkt, 64) }.getOrNull() ?: return false
+        return decoded.size == 32
+    }
+
+    /** Validates a non-authoritative `device_label` hint (<= 128 UTF-8 bytes, no control chars). */
+    fun isValidDeviceLabel(label: String): Boolean {
+        val utf8 = label.encodeToByteArray()
+        if (utf8.size > MAX_DEVICE_LABEL_BYTES) return false
+        return utf8.all { b ->
+            val u = b.toInt() and 0xFF
+            u >= 0x20 && u != 0x7F
+        }
+    }
+}
+
+/**
+ * Standalone pre-login ES256 (P-256) DPoP keypair and its 43-character RFC 7638 `jkt`.
+ */
+class EphemeralDpopKey private constructor(
+    val signer: blue.catbird.petrel.auth.dpop.SoftwareDpopSigner,
+    val jkt: String,
+) {
+    fun privateKeyBytes(): ByteArray = signer.toPrivateKeyBytes().copyOf()
+
+    companion object {
+        fun generate(): EphemeralDpopKey {
+            val signer = blue.catbird.petrel.auth.dpop.SoftwareDpopSigner.generate()
+            return EphemeralDpopKey(signer = signer, jkt = signer.thumbprint())
+        }
+
+        fun fromPrivateKeyBytes(bytes: ByteArray): EphemeralDpopKey {
+            val signer = blue.catbird.petrel.auth.dpop.SoftwareDpopSigner.fromPrivateKeyBytes(bytes)
+            return EphemeralDpopKey(signer = signer, jkt = signer.thumbprint())
+        }
+    }
+}
+
+/**
+ * Handle to an ephemeral DPoP keypair already created in [OAuthClient]'s [DpopKeyStore].
+ */
+data class PreparedDeviceDelegationKey(
+    val keyId: String,
+    val jkt: String,
+)
+
+/**
+ * Parameters for `POST <atproto_device_delegation_endpoint>`.
+ */
+data class DeviceDelegationRequest(
+    val jkt: String,
+    val scope: String? = null,
+    val clientId: String? = null,
+    val deviceLabel: String? = null,
+)
+
+/**
+ * Response from `POST <atproto_device_delegation_endpoint>`.
+ */
+@Serializable
+data class DeviceDelegationResponse(
+    val code: String,
+    val expires_in: Long,
+    val scope: String,
+    val jkt: String,
+    val issuer: String,
+    val token_endpoint: String,
+)
+
+/**
+ * Optional binding checks when redeeming a delegated code on a New Device.
+ */
+data class RedeemDeviceDelegationOptions(
+    val tokenEndpoint: String? = null,
+    val clientId: String? = null,
+    val expectedDid: String? = null,
+)
 
 @Serializable
 data class OAuthAccount(

@@ -836,7 +836,7 @@ actor OAuthCore {
 
     /// The one place OAuth protocol requests leave the process. Transport
     /// failures surface as `NetworkError`; cancellation is passed through.
-    private func sendToAuthorizationServer(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+    func sendToAuthorizationServer(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         do {
             return try await networkService.executeAuthProtocolRequest(request)
         } catch let error as NetworkError {
@@ -956,7 +956,7 @@ actor OAuthCore {
 
     /// Files a server-issued nonce under the key that signed the request: the
     /// flow's ephemeral key before an account exists, the account's stores after.
-    private func recordNonce(_ nonce: String, endpoint: String, key: DPoPKeySource) async {
+    func recordNonce(_ nonce: String, endpoint: String, key: DPoPKeySource) async {
         switch key {
         case let .flow(rawRepresentation):
             recordOAuthFlowNonce(nonce, for: endpoint, ephemeralKeyRawRepresentation: rawRepresentation)

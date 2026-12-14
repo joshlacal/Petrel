@@ -47,6 +47,8 @@ public struct OAuthAuthorizationServerMetadata: Codable, Sendable, Equatable {
     public let pushedAuthorizationRequestEndpoint: URL
     /// `revocation_endpoint`.
     public let revocationEndpoint: URL
+    /// `atproto_device_delegation_endpoint`, when the server enables optional device delegation.
+    public let atprotoDeviceDelegationEndpoint: URL?
     /// `jwks_uri`, when the server signs access tokens.
     public let jwksURI: URL?
     /// `response_types_supported`.
@@ -73,7 +75,12 @@ public struct OAuthAuthorizationServerMetadata: Codable, Sendable, Equatable {
     public let clientIDMetadataDocumentSupported: Bool
 
     /// Creates the metadata for an issuer, deriving every endpoint from it.
-    public init(issuer: URL, scopesSupported: [String] = ["atproto"], publishesSigningKeys: Bool = false) throws {
+    public init(
+        issuer: URL,
+        scopesSupported: [String] = ["atproto"],
+        publishesSigningKeys: Bool = false,
+        supportsDeviceDelegation: Bool = false
+    ) throws {
         self.issuer = try OAuthPublishedURL.validateIssuer(issuer)
         jwksURI = publishesSigningKeys
             ? try OAuthPublishedURL.endpoint(issuer: self.issuer, path: "oauth/jwks")
@@ -82,9 +89,16 @@ public struct OAuthAuthorizationServerMetadata: Codable, Sendable, Equatable {
         tokenEndpoint = try OAuthPublishedURL.endpoint(issuer: self.issuer, path: "oauth/token")
         pushedAuthorizationRequestEndpoint = try OAuthPublishedURL.endpoint(issuer: self.issuer, path: "oauth/par")
         revocationEndpoint = try OAuthPublishedURL.endpoint(issuer: self.issuer, path: "oauth/revoke")
+        atprotoDeviceDelegationEndpoint = supportsDeviceDelegation
+            ? try OAuthPublishedURL.endpoint(issuer: self.issuer, path: "oauth/device-delegation")
+            : nil
         responseTypesSupported = ["code"]
         responseModesSupported = ["query", "fragment"]
-        grantTypesSupported = ["authorization_code", "refresh_token"]
+        var grants = ["authorization_code", "refresh_token"]
+        if supportsDeviceDelegation {
+            grants.append("urn:atproto:params:oauth:grant-type:device-delegation")
+        }
+        grantTypesSupported = grants
         codeChallengeMethodsSupported = ["S256"]
         tokenEndpointAuthMethodsSupported = ["none", "private_key_jwt"]
         tokenEndpointAuthSigningAlgValuesSupported = OAuthJWSAlgorithm.allCases.map(\.rawValue)
@@ -101,6 +115,7 @@ public struct OAuthAuthorizationServerMetadata: Codable, Sendable, Equatable {
         case tokenEndpoint = "token_endpoint"
         case pushedAuthorizationRequestEndpoint = "pushed_authorization_request_endpoint"
         case revocationEndpoint = "revocation_endpoint"
+        case atprotoDeviceDelegationEndpoint = "atproto_device_delegation_endpoint"
         case jwksURI = "jwks_uri"
         case responseTypesSupported = "response_types_supported"
         case responseModesSupported = "response_modes_supported"
@@ -130,12 +145,14 @@ public struct OAuthMetadataPublication: Sendable, Equatable {
         resource: URL,
         issuer: URL,
         scopesSupported: [String] = ["atproto"],
-        publishesSigningKeys: Bool = false
+        publishesSigningKeys: Bool = false,
+        supportsDeviceDelegation: Bool = false
     ) throws {
         let authorizationServer = try OAuthAuthorizationServerMetadata(
             issuer: issuer,
             scopesSupported: scopesSupported,
-            publishesSigningKeys: publishesSigningKeys
+            publishesSigningKeys: publishesSigningKeys,
+            supportsDeviceDelegation: supportsDeviceDelegation
         )
         protectedResource = try OAuthProtectedResourceMetadata(
             resource: resource,

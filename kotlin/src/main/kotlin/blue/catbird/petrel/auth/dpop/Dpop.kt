@@ -180,6 +180,15 @@ interface DpopKeyStore {
     suspend fun create(id: String): DpopSigner
     suspend fun get(id: String): DpopSigner?
     suspend fun delete(id: String)
+
+    /**
+     * Imports an externally generated P-256 private key under [id] when the store
+     * supports software key import (for pre-login [EphemeralDpopKey] redemption).
+     * Hardware-backed stores should use `OAuthClient.prepareDeviceDelegationKey()`.
+     */
+    suspend fun importPrivateKey(id: String, privateKeyBytes: ByteArray): DpopSigner {
+        throw DpopException.CryptoFailure("this DpopKeyStore does not support importing external keys")
+    }
 }
 
 class InMemoryDpopKeyStore : DpopKeyStore {
@@ -188,6 +197,13 @@ class InMemoryDpopKeyStore : DpopKeyStore {
     override suspend fun create(id: String): DpopSigner {
         val signer = withContext(Dispatchers.Default) { SoftwareDpopSigner.generate() }
         synchronized(keys) { keys.put(id, signer.toPrivateKeyBytes())?.fill(0) }
+        return signer
+    }
+
+    override suspend fun importPrivateKey(id: String, privateKeyBytes: ByteArray): DpopSigner {
+        val copy = privateKeyBytes.copyOf()
+        val signer = withContext(Dispatchers.Default) { SoftwareDpopSigner.fromPrivateKeyBytes(copy) }
+        synchronized(keys) { keys.put(id, copy)?.fill(0) }
         return signer
     }
 

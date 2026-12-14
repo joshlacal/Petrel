@@ -24,7 +24,7 @@ public struct AuthorizationServerMetadata: Codable, Sendable, Hashable {
     let subjectTypesSupported: [String]?
     let responseTypesSupported: [String]?
     let responseModesSupported: [String]?
-    let grantTypesSupported: [String]?
+    public let grantTypesSupported: [String]?
     let codeChallengeMethodsSupported: [String]?
     let uiLocalesSupported: [String]?
     let displayValuesSupported: [String]?
@@ -44,6 +44,9 @@ public struct AuthorizationServerMetadata: Codable, Sendable, Hashable {
     let tokenEndpointAuthSigningAlgValuesSupported: [String]?
     /// The RFC 7009 revocation endpoint, when the server offers one.
     public let revocationEndpoint: String?
+    /// Optional ATProto OAuth device-delegation endpoint (`atproto_device_delegation_endpoint`),
+    /// advertised when the authorization server supports delegated QR device onboarding.
+    public let atprotoDeviceDelegationEndpoint: String?
     let introspectionEndpoint: String?
     /// The RFC 9126 pushed authorization request endpoint.
     public let pushedAuthorizationRequestEndpoint: String
@@ -79,6 +82,7 @@ public struct AuthorizationServerMetadata: Codable, Sendable, Hashable {
         case tokenEndpointAuthSigningAlgValuesSupported =
             "token_endpoint_auth_signing_alg_values_supported"
         case revocationEndpoint = "revocation_endpoint"
+        case atprotoDeviceDelegationEndpoint = "atproto_device_delegation_endpoint"
         case introspectionEndpoint = "introspection_endpoint"
         case pushedAuthorizationRequestEndpoint = "pushed_authorization_request_endpoint"
         case requirePushedAuthorizationRequests = "require_pushed_authorization_requests"

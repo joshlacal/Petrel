@@ -89,6 +89,14 @@ pub enum OAuthError {
     UsedRefreshToken,
     #[error("another refresh is deferred by the per-account circuit breaker")]
     RefreshBackoff,
+    #[error("authorization server does not support ATProto OAuth device delegation")]
+    DeviceDelegationUnsupported,
+    #[error("authorization server rate-limited device delegation")]
+    DeviceDelegationRateLimited { retry_after_secs: Option<u64> },
+    #[error("client is not authorized for device delegation")]
+    UnauthorizedClient,
+    #[error("invalid OAuth request parameter")]
+    InvalidRequest,
 }
 
 impl From<crate::crypto::CryptoError> for OAuthError {
@@ -99,10 +107,10 @@ impl From<crate::crypto::CryptoError> for OAuthError {
 
 #[derive(Clone, Debug)]
 pub struct OAuthConfig {
-    client_id: String,
+    pub(super) client_id: String,
     redirect_uri: Url,
-    scope: ScopeSet,
-    authentication: ClientAuth,
+    pub(super) scope: ScopeSet,
+    pub(super) authentication: ClientAuth,
     allow_loopback: bool,
 }
 
@@ -329,8 +337,8 @@ pub struct OAuthClient {
     pub(super) keys: Arc<dyn DpopKeyStore>,
     pub(super) resource_nonces: DpopNonces,
     pub(super) instance_id: [u8; 16],
-    resolver: Arc<dyn OAuthIdentityResolver>,
-    config: OAuthConfig,
+    pub(super) resolver: Arc<dyn OAuthIdentityResolver>,
+    pub(super) config: OAuthConfig,
     pub(super) accounts: Mutex<HashMap<Did, Arc<AsyncMutex<RefreshState>>>>,
     start_locks: Mutex<HashMap<StartTargetKey, Arc<AsyncMutex<()>>>>,
     start_seq: AtomicU64,

@@ -145,6 +145,18 @@ enum OAuthOrigin {
         else { return false }
         return true
     }
+
+    /// Whether `value` is an absolute `https` URL (or loopback `http`) without
+    /// credentials, query, or fragment — required for `atproto_device_delegation_endpoint`.
+    static func isEndpointURLWithoutQuery(_ value: String) -> Bool {
+        guard let url = URL(string: value),
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.user == nil, components.password == nil,
+              components.query == nil, components.fragment == nil,
+              canonical(of: url) != nil
+        else { return false }
+        return true
+    }
 }
 
 extension AuthorizationServerMetadata {
@@ -180,6 +192,14 @@ extension AuthorizationServerMetadata {
         }
         if let revocationEndpoint, !OAuthOrigin.isEndpointURL(revocationEndpoint) {
             throw OAuthMetadataError.invalidEndpoint(field: "revocation_endpoint", value: revocationEndpoint)
+        }
+        if let atprotoDeviceDelegationEndpoint,
+           !OAuthOrigin.isEndpointURLWithoutQuery(atprotoDeviceDelegationEndpoint)
+        {
+            throw OAuthMetadataError.invalidEndpoint(
+                field: OAuthDeviceDelegation.metadataEndpointField,
+                value: atprotoDeviceDelegationEndpoint
+            )
         }
 
         try Self.require("code", in: responseTypesSupported, field: "response_types_supported")
@@ -225,6 +245,25 @@ extension AuthorizationServerMetadata {
         guard let list, list.contains(value) else {
             throw OAuthMetadataError.missingRequiredValue(field: field, value: value)
         }
+    }
+
+    /// Whether this authorization server advertises both the optional
+    /// `atproto_device_delegation_endpoint` and the
+    /// `urn:atproto:params:oauth:grant-type:device-delegation` grant type.
+    public var supportsDeviceDelegation: Bool {
+        validatedDeviceDelegationEndpoint != nil
+    }
+
+    /// The validated `atproto_device_delegation_endpoint` URL when the server
+    /// advertises full device-delegation support, or `nil` on non-delegating servers.
+    public var validatedDeviceDelegationEndpoint: String? {
+        guard let endpoint = atprotoDeviceDelegationEndpoint,
+              OAuthOrigin.isEndpointURLWithoutQuery(endpoint),
+              grantTypesSupported?.contains(OAuthDeviceDelegation.grantType) == true
+        else {
+            return nil
+        }
+        return endpoint
     }
 }
 
