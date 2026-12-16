@@ -2790,6 +2790,8 @@ final class ConfidentialGatewayScopeUpgradeTests: XCTestCase {
             let reqs = GatewayUpgradeTestURLProtocol.recordedRequests()
             let sessionReq = reqs.first(where: { $0.url?.path == "/auth/session" })
             XCTAssertEqual(sessionReq?.value(forHTTPHeaderField: "Authorization"), "Bearer \(initialSession)")
+            XCTAssertEqual(sessionReq?.cachePolicy, .reloadIgnoringLocalCacheData)
+            XCTAssertEqual(sessionReq?.value(forHTTPHeaderField: "Cache-Control"), "no-cache, no-store")
 
             // 1. Non-200 (401) must throw, never return empty set
             GatewayUpgradeTestURLProtocol.setHandler { request in

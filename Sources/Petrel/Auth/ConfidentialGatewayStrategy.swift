@@ -1706,7 +1706,12 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         candidateGrants: [String],
         for expectedDID: String
     ) async throws -> Set<String> {
-        let requiredScopes = Set(pendingState.priorScopes).union(Set(pendingState.requestedScopes))
+        let requiredScopes = GatewayScopeGrantMatching.requiredForUpgrade(
+            prior: pendingState.priorScopes,
+            requested: pendingState.requestedScopes,
+            replacements: configuration.upgradeScopeReplacements,
+            accountDID: expectedDID
+        )
 
         // 1. Commit candidate
         var commitReq = URLRequest(url: gatewayURL.appendingPathComponent("auth/upgrade/commit"))
@@ -1891,7 +1896,12 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             throw AuthError.invalidCallbackURL
         }
 
-        let requiredScopes = Set(pendingState.priorScopes).union(Set(pendingState.requestedScopes))
+        let requiredScopes = GatewayScopeGrantMatching.requiredForUpgrade(
+            prior: pendingState.priorScopes,
+            requested: pendingState.requestedScopes,
+            replacements: configuration.upgradeScopeReplacements,
+            accountDID: expectedDID
+        )
 
         // Exchange for candidate
         var exchangeReq = URLRequest(url: gatewayURL.appendingPathComponent("auth/upgrade/exchange"))
@@ -2437,8 +2447,14 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
 
     /// Fetch session details from gateway's /auth/session endpoint
     private func fetchSessionFromGateway(sessionId: String) async throws -> GatewaySessionInfo {
-        var request = URLRequest(url: gatewayURL.appendingPathComponent("auth/session"))
+        // All accounts and successive session bearers use this same URL. Permission checks
+        // and upgrade recovery need the current server grant, including after a switch.
+        var request = URLRequest(
+            url: gatewayURL.appendingPathComponent("auth/session"),
+            cachePolicy: .reloadIgnoringLocalCacheData
+        )
         request.httpMethod = "GET"
+        request.setValue("no-cache, no-store", forHTTPHeaderField: "Cache-Control")
         request.setValue("Bearer \(sessionId)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
