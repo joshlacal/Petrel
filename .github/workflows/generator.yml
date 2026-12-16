@@ -31,7 +31,8 @@ concurrency:
 jobs:
   regen-diff:
     name: Regenerate and diff
-    timeout-minutes: 30
+    # Cold setup and tests take ~10 minutes, then each Swift pass can take ~18 minutes.
+    timeout-minutes: 75
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
