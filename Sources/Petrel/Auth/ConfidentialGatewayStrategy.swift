@@ -2019,7 +2019,9 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         // current authoritative grants on the active session, but must not mutate state.
 
         guard let session = try await storage.getGatewaySession(for: targetDID), !session.isEmpty else {
-            throw GatewayError.missingSession
+            // An authoritative absence invalidates cached grants. A thrown storage
+            // error still propagates as-is so temporary unavailability is retryable.
+            throw GatewayError.invalidSession
         }
         let sessionInfo = try await fetchSessionFromGateway(sessionId: session)
 

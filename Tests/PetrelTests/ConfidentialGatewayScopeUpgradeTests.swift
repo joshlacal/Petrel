@@ -2859,7 +2859,9 @@ final class ConfidentialGatewayScopeUpgradeTests: XCTestCase {
             do {
                 _ = try await client.fetchGrantedScopes(for: "did:plc:nonexistent")
                 XCTFail("Expected throw on missing session")
-            } catch {}
+            } catch {
+                XCTAssertEqual(GatewaySignInFailure(error), .sessionUnusable)
+            }
         }
     }
 
