@@ -40,6 +40,17 @@ public enum GatewayScopeGrantMatching {
         return explicit.union(prior.filter { !grants(retired, cover: $0, accountDID: accountDID) })
     }
 
+    private static func parseParameter(_ pair: Substring) -> (String, String)? {
+        let fields = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+        guard fields.count == 2, !fields[0].isEmpty,
+              let value = String(fields[1]).removingPercentEncoding, !value.isEmpty,
+              !value.contains("&")
+        else {
+            return nil
+        }
+        return (String(fields[0]), value)
+    }
+
     /// A `space:` scope as its type plus sorted parameters, with an absent or `self`
     /// authority written as `accountDID`. `nil` for any other scope, or one with a
     /// parameter that is not `name=value`.
@@ -50,44 +61,27 @@ public enum GatewayScopeGrantMatching {
         let parts = scope.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
         let spaceType = String(parts[0])
         var parameters: [String] = []
-        var hasAuthority = false
-        var hasAction = false
-        var hasSpaceKey = false
+        var names: Set<String> = []
         if parts.count == 2 {
             for pair in parts[1].split(separator: "&", omittingEmptySubsequences: false) {
-                let fields = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-                guard fields.count == 2, !fields[0].isEmpty,
-                      let value = String(fields[1]).removingPercentEncoding, !value.isEmpty,
-                      !value.contains("&")
-                else {
+                guard let (name, value) = parseParameter(pair) else { return nil }
+                let firstOccurrence = names.insert(name).inserted
+                if !firstOccurrence, name == "authority" || name == "skey" {
                     return nil
                 }
-                let name = String(fields[0])
-                if name == "authority" {
-                    guard !hasAuthority else { return nil }
-                    hasAuthority = true
-                    parameters.append("authority=\(value == "self" ? accountDID : value)")
-                } else {
-                    if name == "action" {
-                        hasAction = true
-                    }
-                    if name == "skey" {
-                        guard !hasSpaceKey else { return nil }
-                        hasSpaceKey = true
-                    }
-                    parameters.append("\(name)=\(value)")
-                }
+                let normalized = name == "authority" && value == "self" ? accountDID : value
+                parameters.append("\(name)=\(normalized)")
             }
         }
-        if !hasAuthority {
+        if !names.contains("authority") {
             parameters.append("authority=\(accountDID)")
         }
         // AT Protocol SpacePermission defaults. An explicit read_self action is narrower
         // than read, so never add defaults to a grant that already lists any action.
-        if !hasAction {
+        if !names.contains("action") {
             parameters += ["action=read", "action=create", "action=update", "action=delete"]
         }
-        if !hasSpaceKey {
+        if !names.contains("skey") {
             parameters.append("skey=*")
         }
         return spaceType + "?" + parameters.sorted().joined(separator: "&")

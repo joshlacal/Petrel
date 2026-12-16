@@ -1706,12 +1706,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         candidateGrants: [String],
         for expectedDID: String
     ) async throws -> Set<String> {
-        let requiredScopes = GatewayScopeGrantMatching.requiredForUpgrade(
-            prior: pendingState.priorScopes,
-            requested: pendingState.requestedScopes,
-            replacements: configuration.upgradeScopeReplacements,
-            accountDID: expectedDID
-        )
+        let requiredScopes = configuration.requiredScopes(prior: pendingState.priorScopes, requested: pendingState.requestedScopes, for: expectedDID)
 
         // 1. Commit candidate
         var commitReq = URLRequest(url: gatewayURL.appendingPathComponent("auth/upgrade/commit"))
@@ -1896,12 +1891,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             throw AuthError.invalidCallbackURL
         }
 
-        let requiredScopes = GatewayScopeGrantMatching.requiredForUpgrade(
-            prior: pendingState.priorScopes,
-            requested: pendingState.requestedScopes,
-            replacements: configuration.upgradeScopeReplacements,
-            accountDID: expectedDID
-        )
+        let requiredScopes = configuration.requiredScopes(prior: pendingState.priorScopes, requested: pendingState.requestedScopes, for: expectedDID)
 
         // Exchange for candidate
         var exchangeReq = URLRequest(url: gatewayURL.appendingPathComponent("auth/upgrade/exchange"))
@@ -2015,12 +2005,10 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
                 throw GatewayError.invalidSession
             }
         }
-        // Pre-candidate pending state (e.g. browser flow in progress) does not block querying
-        // current authoritative grants on the active session, but must not mutate state.
+        // A browser flow in progress still permits a read of the active session.
+        // An absent session invalidates cached grants. Storage errors remain retryable.
 
         guard let session = try await storage.getGatewaySession(for: targetDID), !session.isEmpty else {
-            // An authoritative absence invalidates cached grants. A thrown storage
-            // error still propagates as-is so temporary unavailability is retryable.
             throw GatewayError.invalidSession
         }
         let sessionInfo = try await fetchSessionFromGateway(sessionId: session)
@@ -2447,15 +2435,9 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         try await storage.saveGatewaySession(session, for: did)
     }
 
-    /// Fetch session details from gateway's /auth/session endpoint
+    /// All accounts share this URL. Check the current grant even just after a switch.
     private func fetchSessionFromGateway(sessionId: String) async throws -> GatewaySessionInfo {
-        // All accounts and successive session bearers use this same URL. Permission checks
-        // and upgrade recovery need the current server grant, including after a switch.
-        var request = URLRequest(
-            url: gatewayURL.appendingPathComponent("auth/session"),
-            cachePolicy: .reloadIgnoringLocalCacheData
-        )
-        request.httpMethod = "GET"
+        var request = URLRequest(url: gatewayURL.appendingPathComponent("auth/session"), cachePolicy: .reloadIgnoringLocalCacheData)
         request.setValue("no-cache, no-store", forHTTPHeaderField: "Cache-Control")
         request.setValue("Bearer \(sessionId)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")

@@ -62,6 +62,15 @@ public struct GatewayConfiguration: Sendable, Equatable {
     /// This does not add scopes to a request or make either grant valid for the other's use.
     public let upgradeScopeReplacements: [String: String]
 
+    func requiredScopes(prior: [String], requested: [String], for accountDID: String) -> Set<String> {
+        GatewayScopeGrantMatching.requiredForUpgrade(
+            prior: prior,
+            requested: requested,
+            replacements: upgradeScopeReplacements,
+            accountDID: accountDID
+        )
+    }
+
     /// Creates a gateway configuration.
     /// - Throws: ``ValidationError`` when a callback URL is not an exact `https` URL.
     public init(
