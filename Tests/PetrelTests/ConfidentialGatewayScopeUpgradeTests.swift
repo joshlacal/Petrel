@@ -2771,15 +2771,14 @@ final class ConfidentialGatewayScopeUpgradeTests: XCTestCase {
             GatewayUpgradeTestURLProtocol.setHandler { request in
                 if request.url?.path == "/auth/session" {
                     let resp = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
-                    let body = """
+                    return (resp, Data("""
                     {
                         "did": "\(alice)",
                         "handle": "alice.test",
                         "created_at": "2026-08-24T10:00:00Z",
                         "granted_scopes": ["atproto", "transition:generic", "identity:handle"]
                     }
-                    """.data(using: .utf8)!
-                    return (resp, body)
+                    """.utf8))
                 }
                 return (HTTPURLResponse(url: request.url!, statusCode: 404, httpVersion: nil, headerFields: nil)!, Data())
             }
@@ -2790,6 +2789,8 @@ final class ConfidentialGatewayScopeUpgradeTests: XCTestCase {
             let reqs = GatewayUpgradeTestURLProtocol.recordedRequests()
             let sessionReq = reqs.first(where: { $0.url?.path == "/auth/session" })
             XCTAssertEqual(sessionReq?.value(forHTTPHeaderField: "Authorization"), "Bearer \(initialSession)")
+            XCTAssertEqual(sessionReq?.cachePolicy, .reloadIgnoringLocalCacheData)
+            XCTAssertEqual(sessionReq?.value(forHTTPHeaderField: "Cache-Control"), "no-cache, no-store")
 
             // 1. Non-200 (401) must throw, never return empty set
             GatewayUpgradeTestURLProtocol.setHandler { request in
@@ -2804,15 +2805,14 @@ final class ConfidentialGatewayScopeUpgradeTests: XCTestCase {
             // 2. Response with active == false must throw
             GatewayUpgradeTestURLProtocol.setHandler { request in
                 let resp = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
-                let body = """
+                return (resp, Data("""
                 {
                     "did": "\(alice)",
                     "handle": "alice.test",
                     "active": false,
                     "granted_scopes": ["atproto", "identity:handle"]
                 }
-                """.data(using: .utf8)!
-                return (resp, body)
+                """.utf8))
             }
             do {
                 _ = try await client.fetchGrantedScopes(for: self.aliceDID)
@@ -2822,14 +2822,13 @@ final class ConfidentialGatewayScopeUpgradeTests: XCTestCase {
             // 3. Response without 'atproto' scope must throw
             GatewayUpgradeTestURLProtocol.setHandler { request in
                 let resp = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
-                let body = """
+                return (resp, Data("""
                 {
                     "did": "\(alice)",
                     "handle": "alice.test",
                     "granted_scopes": ["identity:handle"]
                 }
-                """.data(using: .utf8)!
-                return (resp, body)
+                """.utf8))
             }
             do {
                 _ = try await client.fetchGrantedScopes(for: self.aliceDID)
@@ -2839,14 +2838,13 @@ final class ConfidentialGatewayScopeUpgradeTests: XCTestCase {
             // 4. Response with mismatched DID must throw
             GatewayUpgradeTestURLProtocol.setHandler { request in
                 let resp = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
-                let body = """
+                return (resp, Data("""
                 {
                     "did": "\(bob)",
                     "handle": "bob.test",
                     "granted_scopes": ["atproto", "identity:handle"]
                 }
-                """.data(using: .utf8)!
-                return (resp, body)
+                """.utf8))
             }
             do {
                 _ = try await client.fetchGrantedScopes(for: self.aliceDID)
@@ -2857,7 +2855,9 @@ final class ConfidentialGatewayScopeUpgradeTests: XCTestCase {
             do {
                 _ = try await client.fetchGrantedScopes(for: "did:plc:nonexistent")
                 XCTFail("Expected throw on missing session")
-            } catch {}
+            } catch {
+                XCTAssertEqual(GatewaySignInFailure(error), .sessionUnusable)
+            }
         }
     }
 

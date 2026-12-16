@@ -69,6 +69,62 @@ final class GatewayScopeGrantMatchingTests: XCTestCase {
         XCTAssertNil(GatewayScopeGrantMatching.canonicalSpaceScope("repo:a.b.c?action=create", accountDID: did))
     }
 
+    func testOnlyEquivalentSpaceDefaultsCover() {
+        let defaults = "space:blue.catbird.labyrinth.mailbox?skey=*&authority=\(did)"
+            + "&collection=blue.catbird.labyrinth.device&collection=blue.catbird.labyrinth.epoch"
+        XCTAssertTrue(covers([defaults], mailbox))
+        XCTAssertTrue(covers([mailbox], defaults))
+        XCTAssertFalse(covers([defaults + "&action=read_self"], mailbox))
+        XCTAssertFalse(covers([mailbox.replacingOccurrences(of: "=read", with: "=read_self")], mailbox))
+        XCTAssertFalse(covers([defaults.replacingOccurrences(of: "skey=*", with: "skey=other")], mailbox))
+        XCTAssertNil(GatewayScopeGrantMatching.canonicalSpaceScope(defaults + "&skey=*", accountDID: did))
+    }
+
+    func testEncodedAmpersandsCannotSynthesizeAnotherParameter() {
+        let merged = mailbox.replacingOccurrences(of: ".device&collection=", with: ".device%26collection=")
+        XCTAssertFalse(covers([merged], mailbox))
+        XCTAssertFalse(covers([mailbox], merged))
+    }
+
+    func testUpgradeRetiresOnlyExplicitlyRequestedReplacements() {
+        let oldKeys = "repo:blue.catbird.labyrinth.mailboxKeys"
+        let newKeys = "repo:blue.catbird.partridge.mailboxKeys"
+        let current = mailbox.replacingOccurrences(of: "labyrinth", with: "partridge")
+        let prior = [mailbox + "&authority=\(did)", oldKeys, "atproto"]
+        let replacements = [mailbox: current, oldKeys: newKeys]
+        let required = GatewayScopeGrantMatching.requiredForUpgrade(
+            prior: prior, requested: [current], replacements: replacements, accountDID: did
+        )
+        XCTAssertEqual(required, [current, oldKeys, "atproto"])
+        let resolved = current + "&authority=" + did.replacingOccurrences(of: ":", with: "%3A")
+        let granted: Set<String> = [resolved, oldKeys, "atproto"]
+        XCTAssertTrue(GatewayScopeGrantMatching.grants(granted, coverAll: required, accountDID: did))
+        XCTAssertFalse(covers(granted, mailbox))
+        for missing in granted {
+            XCTAssertFalse(GatewayScopeGrantMatching.grants(
+                granted.subtracting([missing]), coverAll: required, accountDID: did
+            ))
+        }
+    }
+
+    func testNoImplicitMigrationOnUpgrade() {
+        let current = mailbox.replacingOccurrences(of: "labyrinth", with: "partridge")
+        let required = GatewayScopeGrantMatching.requiredForUpgrade(
+            prior: [mailbox], requested: [current], replacements: [:], accountDID: did
+        )
+        XCTAssertEqual(required, [mailbox, current])
+        let partial = current.replacingOccurrences(of: "&action=read", with: "")
+        let unrequested = GatewayScopeGrantMatching.requiredForUpgrade(
+            prior: [mailbox], requested: [partial], replacements: [mailbox: current], accountDID: did
+        )
+        XCTAssertEqual(unrequested, [mailbox, partial])
+        let otherGrants = [mailbox + "&authority=\(otherDID)", mailbox + "&authority=*", mailbox + "&action=other"]
+        let unrelated = GatewayScopeGrantMatching.requiredForUpgrade(
+            prior: otherGrants, requested: [current], replacements: [mailbox: current], accountDID: did
+        )
+        XCTAssertEqual(unrelated, Set(otherGrants + [current]))
+    }
+
     func testCoverAllNeedsEveryScope() {
         let granted: Set<String> = ["atproto", "blob:*/*", mailbox + "&authority=\(did)"]
         XCTAssertTrue(GatewayScopeGrantMatching.grants(granted, coverAll: ["atproto", mailbox], accountDID: did))

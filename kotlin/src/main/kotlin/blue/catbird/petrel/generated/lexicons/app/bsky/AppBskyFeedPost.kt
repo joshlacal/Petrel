@@ -181,6 +181,43 @@ object AppBskyFeedPostLabelsUnionSerializer : kotlinx.serialization.KSerializer<
 
 @OptIn(ExperimentalSerializationApi::class)
 @KeepGeneratedSerializer
+@Serializable(with = AppBskyFeedPostTopicSerializer::class)
+data class AppBskyFeedPostTopic(
+    /** The author-selected display value of the topic. */
+    @SerialName("value")
+    val value: String,
+    /** Unrecognized wire properties retained when this value is read and edited. */
+    @Transient val extraFields: Map<String, JsonElement> = emptyMap(),
+) {
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    constructor(
+        value: String,
+    ) : this(
+        value,
+        emptyMap(),
+    )
+
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        value: String = this.value,
+    ): AppBskyFeedPostTopic = copy(
+        value = value,
+        extraFields = this.extraFields,
+    )
+    companion object {
+        const val TYPE_IDENTIFIER = "app.bsky.feed.post#topic"
+    }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+object AppBskyFeedPostTopicSerializer : ExtensibleLexiconSerializer<AppBskyFeedPostTopic>(
+"",
+    AppBskyFeedPostTopic.generatedSerializer(),
+    { it.extraFields },
+{ value, fields -> value.copy(extraFields = fields) },
+)
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
 @Serializable(with = AppBskyFeedPostReplyRefSerializer::class)
 data class AppBskyFeedPostReplyRef(
     @SerialName("root")
@@ -342,6 +379,9 @@ data class AppBskyFeedPost(
     /** Additional hashtags, in addition to any included in post text and facets. */
     @SerialName("tags")
     val tags: List<String>? = null,
+    /** The author-selected topic of the post. */
+    @SerialName("topic")
+    val topic: AppBskyFeedPostTopic? = null,
     /** Client-declared timestamp when this post was originally created. */
     @SerialName("createdAt")
     val createdAt: ATProtocolDate,
@@ -358,6 +398,7 @@ data class AppBskyFeedPost(
         langs: List<Language>? = null,
         labels: AppBskyFeedPostLabelsUnion? = null,
         tags: List<String>? = null,
+        topic: AppBskyFeedPostTopic? = null,
         createdAt: ATProtocolDate,
     ) : this(
         text,
@@ -368,6 +409,7 @@ data class AppBskyFeedPost(
         langs,
         labels,
         tags,
+        topic,
         createdAt,
         emptyMap(),
     )
@@ -382,6 +424,7 @@ data class AppBskyFeedPost(
         langs: List<Language>? = this.langs,
         labels: AppBskyFeedPostLabelsUnion? = this.labels,
         tags: List<String>? = this.tags,
+        topic: AppBskyFeedPostTopic? = this.topic,
         createdAt: ATProtocolDate = this.createdAt,
     ): AppBskyFeedPost = copy(
         text = text,
@@ -392,6 +435,7 @@ data class AppBskyFeedPost(
         langs = langs,
         labels = labels,
         tags = tags,
+        topic = topic,
         createdAt = createdAt,
         extraFields = this.extraFields,
     )

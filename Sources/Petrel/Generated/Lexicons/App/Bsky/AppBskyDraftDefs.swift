@@ -1288,6 +1288,8 @@ public struct AppBskyDraftDefs {
         public let text: String
         /// Self-label values for this post. Effectively content warnings.
         public let labels: DraftPostLabelsUnion?
+        /// The author-selected topic of the post.
+        public let topic: AppBskyFeedPost.Topic?
         public let embedImages: [DraftEmbedImage]?
         public let embedGallery: DraftEmbedGallery?
         public let embedVideos: [DraftEmbedVideo]?
@@ -1301,6 +1303,7 @@ public struct AppBskyDraftDefs {
         public init(
             text: String,
             labels: DraftPostLabelsUnion? = nil,
+            topic: AppBskyFeedPost.Topic? = nil,
             embedImages: [DraftEmbedImage]? = nil,
             embedGallery: DraftEmbedGallery? = nil,
             embedVideos: [DraftEmbedVideo]? = nil,
@@ -1310,6 +1313,7 @@ public struct AppBskyDraftDefs {
         ) {
             self.text = text
             self.labels = labels
+            self.topic = topic
             self.embedImages = embedImages
             self.embedGallery = embedGallery
             self.embedVideos = embedVideos
@@ -1322,6 +1326,7 @@ public struct AppBskyDraftDefs {
         init(
             text: String,
             labels: DraftPostLabelsUnion?,
+            topic: AppBskyFeedPost.Topic?,
             embedImages: [DraftEmbedImage]?,
             embedGallery: DraftEmbedGallery?,
             embedVideos: [DraftEmbedVideo]?,
@@ -1332,6 +1337,7 @@ public struct AppBskyDraftDefs {
         ) {
             self.text = text
             self.labels = labels
+            self.topic = topic
             self.embedImages = embedImages
             self.embedGallery = embedGallery
             self.embedVideos = embedVideos
@@ -1372,6 +1378,14 @@ public struct AppBskyDraftDefs {
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("labels", error)
                 labels = nil
                 malformedFields.insert("labels")
+            }
+            do {
+                topic = try container.decodeIfPresent(AppBskyFeedPost.Topic.self, forKey: "topic", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("topic", error)
+                topic = nil
+                malformedFields.insert("topic")
             }
             do {
                 embedImages = try container.decodeIfPresent([DraftEmbedImage].self, forKey: "embedImages", rejectingNull: strict)
@@ -1427,6 +1441,9 @@ public struct AppBskyDraftDefs {
             if let value = labels {
                 try container.encode(value, forKey: .labels)
             }
+            if let value = topic {
+                try container.encode(value, forKey: .topic)
+            }
             if let value = embedImages {
                 try container.encode(value, forKey: .embedImages)
             }
@@ -1454,6 +1471,7 @@ public struct AppBskyDraftDefs {
         enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case text
             case labels
+            case topic
             case embedImages
             case embedGallery
             case embedVideos
@@ -1467,6 +1485,7 @@ public struct AppBskyDraftDefs {
                 switch self {
                 case .text: "text"
                 case .labels: "labels"
+                case .topic: "topic"
                 case .embedImages: "embedImages"
                 case .embedGallery: "embedGallery"
                 case .embedVideos: "embedVideos"
@@ -1486,7 +1505,11 @@ public struct AppBskyDraftDefs {
                     case 4:
                         if _NewCodableMacroSupport.loadU32(_base) == 0x7478_6574 { return Self.text }
                     case 5:
-                        if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                        switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) {
+                        case 0x6369_706F_6970_6F74: return Self.topic
+                        case 0x6570_7974_7079_7424: return Self._petrelDollarType
+                        default: break
+                        }
                     case 6:
                         if _NewCodableMacroSupport.loadPacked5to7(_base, count: 6) == 0x736C_6562_6562_616C { return Self.labels }
                     case 11:
@@ -1515,6 +1538,7 @@ public struct AppBskyDraftDefs {
                     case 4:
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "text", count: 4) { return Self.text }
                     case 5:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "topic", count: 5) { return Self.topic }
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
                     case 6:
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "labels", count: 6) { return Self.labels }
@@ -1544,6 +1568,7 @@ public struct AppBskyDraftDefs {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_text: String?
                 var _nc_labels: DraftPostLabelsUnion?
+                var _nc_topic: AppBskyFeedPost.Topic?
                 var _nc_embedImages: [DraftEmbedImage]?
                 var _nc_embedGallery: DraftEmbedGallery?
                 var _nc_embedVideos: [DraftEmbedVideo]?
@@ -1569,30 +1594,34 @@ public struct AppBskyDraftDefs {
                         if (_ncSeen & (1 << 1)) != 0 { return }
                         _ncSeen |= 1 << 1
                         _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenient(DraftPostLabelsUnion.self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .embedImages:
+                    case .topic:
                         if (_ncSeen & (1 << 2)) != 0 { return }
                         _ncSeen |= 1 << 2
-                        _nc_embedImages = try _LexiconNewCodableHelpers.decodeOptionalLenient([DraftEmbedImage].self, name: "embedImages", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .embedGallery:
+                        _nc_topic = try _LexiconNewCodableHelpers.decodeOptionalLenient(AppBskyFeedPost.Topic.self, name: "topic", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .embedImages:
                         if (_ncSeen & (1 << 3)) != 0 { return }
                         _ncSeen |= 1 << 3
-                        _nc_embedGallery = try _LexiconNewCodableHelpers.decodeOptionalLenient(DraftEmbedGallery.self, name: "embedGallery", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .embedVideos:
+                        _nc_embedImages = try _LexiconNewCodableHelpers.decodeOptionalLenient([DraftEmbedImage].self, name: "embedImages", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .embedGallery:
                         if (_ncSeen & (1 << 4)) != 0 { return }
                         _ncSeen |= 1 << 4
-                        _nc_embedVideos = try _LexiconNewCodableHelpers.decodeOptionalLenient([DraftEmbedVideo].self, name: "embedVideos", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .embedExternals:
+                        _nc_embedGallery = try _LexiconNewCodableHelpers.decodeOptionalLenient(DraftEmbedGallery.self, name: "embedGallery", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .embedVideos:
                         if (_ncSeen & (1 << 5)) != 0 { return }
                         _ncSeen |= 1 << 5
-                        _nc_embedExternals = try _LexiconNewCodableHelpers.decodeOptionalLenient([DraftEmbedExternal].self, name: "embedExternals", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .embedRecords:
+                        _nc_embedVideos = try _LexiconNewCodableHelpers.decodeOptionalLenient([DraftEmbedVideo].self, name: "embedVideos", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .embedExternals:
                         if (_ncSeen & (1 << 6)) != 0 { return }
                         _ncSeen |= 1 << 6
+                        _nc_embedExternals = try _LexiconNewCodableHelpers.decodeOptionalLenient([DraftEmbedExternal].self, name: "embedExternals", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .embedRecords:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
                         _nc_embedRecords = try _LexiconNewCodableHelpers.decodeOptionalLenient([DraftEmbedRecord].self, name: "embedRecords", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            if (_ncSeen & (1 << 7)) != 0 { return }
-                            _ncSeen |= 1 << 7
+                            if (_ncSeen & (1 << 8)) != 0 { return }
+                            _ncSeen |= 1 << 8
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
@@ -1612,6 +1641,7 @@ public struct AppBskyDraftDefs {
                 return Self(
                     text: _nc_text,
                     labels: _nc_labels,
+                    topic: _nc_topic,
                     embedImages: _nc_embedImages,
                     embedGallery: _nc_embedGallery,
                     embedVideos: _nc_embedVideos,
@@ -1633,6 +1663,7 @@ public struct AppBskyDraftDefs {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_text: String?
                 var _nc_labels: DraftPostLabelsUnion?
+                var _nc_topic: AppBskyFeedPost.Topic?
                 var _nc_embedImages: [DraftEmbedImage]?
                 var _nc_embedGallery: DraftEmbedGallery?
                 var _nc_embedVideos: [DraftEmbedVideo]?
@@ -1657,44 +1688,51 @@ public struct AppBskyDraftDefs {
                             _ncSeen |= 1 << 1
                             _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(DraftPostLabelsUnion.self, name: "labels", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .embedImages:
+                    case .topic:
                         if (_ncSeen & (1 << 2)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 2
-                            _nc_embedImages = try _LexiconNewCodableHelpers.decodeOptionalLenientFast([DraftEmbedImage].self, name: "embedImages", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_topic = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(AppBskyFeedPost.Topic.self, name: "topic", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .embedGallery:
+                    case .embedImages:
                         if (_ncSeen & (1 << 3)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 3
-                            _nc_embedGallery = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(DraftEmbedGallery.self, name: "embedGallery", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_embedImages = try _LexiconNewCodableHelpers.decodeOptionalLenientFast([DraftEmbedImage].self, name: "embedImages", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .embedVideos:
+                    case .embedGallery:
                         if (_ncSeen & (1 << 4)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 4
-                            _nc_embedVideos = try _LexiconNewCodableHelpers.decodeOptionalLenientFast([DraftEmbedVideo].self, name: "embedVideos", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_embedGallery = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(DraftEmbedGallery.self, name: "embedGallery", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .embedExternals:
+                    case .embedVideos:
                         if (_ncSeen & (1 << 5)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 5
-                            _nc_embedExternals = try _LexiconNewCodableHelpers.decodeOptionalLenientFast([DraftEmbedExternal].self, name: "embedExternals", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_embedVideos = try _LexiconNewCodableHelpers.decodeOptionalLenientFast([DraftEmbedVideo].self, name: "embedVideos", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .embedRecords:
+                    case .embedExternals:
                         if (_ncSeen & (1 << 6)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 6
+                            _nc_embedExternals = try _LexiconNewCodableHelpers.decodeOptionalLenientFast([DraftEmbedExternal].self, name: "embedExternals", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case .embedRecords:
+                        if (_ncSeen & (1 << 7)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 7
                             _nc_embedRecords = try _LexiconNewCodableHelpers.decodeOptionalLenientFast([DraftEmbedRecord].self, name: "embedRecords", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
                     case ._petrelDollarType:
-                        if !hidingTypeTag && (_ncSeen & (1 << 7)) == 0 {
-                            _ncSeen |= 1 << 7
+                        if !hidingTypeTag && (_ncSeen & (1 << 8)) == 0 {
+                            _ncSeen |= 1 << 8
                             _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
                         } else {
                             try _d._skipUnknownValue(&_c)
@@ -1710,6 +1748,7 @@ public struct AppBskyDraftDefs {
                 return Self(
                     text: _nc_text,
                     labels: _nc_labels,
+                    topic: _nc_topic,
                     embedImages: _nc_embedImages,
                     embedGallery: _nc_embedGallery,
                     embedVideos: _nc_embedVideos,
@@ -1727,10 +1766,13 @@ public struct AppBskyDraftDefs {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(226)
+                d._reserveCompactCapacity(247)
                 try d._encodePreformatted("\"text\":", value: self.text)
                 if let value = self.labels {
                     try d.encode(field: _NewCodableFields.labels, value: value)
+                }
+                if let value = self.topic {
+                    try d.encode(field: _NewCodableFields.topic, value: value)
                 }
                 if let value = self.embedImages {
                     try d.encode(field: _NewCodableFields.embedImages, value: value)
@@ -1770,6 +1812,7 @@ public struct AppBskyDraftDefs {
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_text: String?
                 var _nc_labels: DraftPostLabelsUnion?
+                var _nc_topic: AppBskyFeedPost.Topic?
                 var _nc_embedImages: [DraftEmbedImage]?
                 var _nc_embedGallery: DraftEmbedGallery?
                 var _nc_embedVideos: [DraftEmbedVideo]?
@@ -1795,30 +1838,34 @@ public struct AppBskyDraftDefs {
                         if (_ncSeen & (1 << 1)) != 0 { return }
                         _ncSeen |= 1 << 1
                         _nc_labels = try _LexiconCBORHelpers.decodeOptionalLenient(DraftPostLabelsUnion.self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .embedImages:
+                    case .topic:
                         if (_ncSeen & (1 << 2)) != 0 { return }
                         _ncSeen |= 1 << 2
-                        _nc_embedImages = try _LexiconCBORHelpers.decodeOptionalLenient([DraftEmbedImage].self, name: "embedImages", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .embedGallery:
+                        _nc_topic = try _LexiconCBORHelpers.decodeOptionalLenient(AppBskyFeedPost.Topic.self, name: "topic", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .embedImages:
                         if (_ncSeen & (1 << 3)) != 0 { return }
                         _ncSeen |= 1 << 3
-                        _nc_embedGallery = try _LexiconCBORHelpers.decodeOptionalLenient(DraftEmbedGallery.self, name: "embedGallery", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .embedVideos:
+                        _nc_embedImages = try _LexiconCBORHelpers.decodeOptionalLenient([DraftEmbedImage].self, name: "embedImages", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .embedGallery:
                         if (_ncSeen & (1 << 4)) != 0 { return }
                         _ncSeen |= 1 << 4
-                        _nc_embedVideos = try _LexiconCBORHelpers.decodeOptionalLenient([DraftEmbedVideo].self, name: "embedVideos", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .embedExternals:
+                        _nc_embedGallery = try _LexiconCBORHelpers.decodeOptionalLenient(DraftEmbedGallery.self, name: "embedGallery", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .embedVideos:
                         if (_ncSeen & (1 << 5)) != 0 { return }
                         _ncSeen |= 1 << 5
-                        _nc_embedExternals = try _LexiconCBORHelpers.decodeOptionalLenient([DraftEmbedExternal].self, name: "embedExternals", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .embedRecords:
+                        _nc_embedVideos = try _LexiconCBORHelpers.decodeOptionalLenient([DraftEmbedVideo].self, name: "embedVideos", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .embedExternals:
                         if (_ncSeen & (1 << 6)) != 0 { return }
                         _ncSeen |= 1 << 6
+                        _nc_embedExternals = try _LexiconCBORHelpers.decodeOptionalLenient([DraftEmbedExternal].self, name: "embedExternals", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .embedRecords:
+                        if (_ncSeen & (1 << 7)) != 0 { return }
+                        _ncSeen |= 1 << 7
                         _nc_embedRecords = try _LexiconCBORHelpers.decodeOptionalLenient([DraftEmbedRecord].self, name: "embedRecords", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            if (_ncSeen & (1 << 7)) != 0 { return }
-                            _ncSeen |= 1 << 7
+                            if (_ncSeen & (1 << 8)) != 0 { return }
+                            _ncSeen |= 1 << 8
                             _ncWireTypeTag = _LexiconCBORHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
@@ -1838,6 +1885,7 @@ public struct AppBskyDraftDefs {
                 return Self(
                     text: _nc_text,
                     labels: _nc_labels,
+                    topic: _nc_topic,
                     embedImages: _nc_embedImages,
                     embedGallery: _nc_embedGallery,
                     embedVideos: _nc_embedVideos,
@@ -1859,6 +1907,7 @@ public struct AppBskyDraftDefs {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_text: String?
                 var _nc_labels: DraftPostLabelsUnion?
+                var _nc_topic: AppBskyFeedPost.Topic?
                 var _nc_embedImages: [DraftEmbedImage]?
                 var _nc_embedGallery: DraftEmbedGallery?
                 var _nc_embedVideos: [DraftEmbedVideo]?
@@ -1883,44 +1932,51 @@ public struct AppBskyDraftDefs {
                             _ncSeen |= 1 << 1
                             _nc_labels = try _LexiconCBORHelpers.decodeOptionalLenientFast(DraftPostLabelsUnion.self, name: "labels", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .embedImages:
+                    case .topic:
                         if (_ncSeen & (1 << 2)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 2
-                            _nc_embedImages = try _LexiconCBORHelpers.decodeOptionalLenientFast([DraftEmbedImage].self, name: "embedImages", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_topic = try _LexiconCBORHelpers.decodeOptionalLenientFast(AppBskyFeedPost.Topic.self, name: "topic", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .embedGallery:
+                    case .embedImages:
                         if (_ncSeen & (1 << 3)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 3
-                            _nc_embedGallery = try _LexiconCBORHelpers.decodeOptionalLenientFast(DraftEmbedGallery.self, name: "embedGallery", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_embedImages = try _LexiconCBORHelpers.decodeOptionalLenientFast([DraftEmbedImage].self, name: "embedImages", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .embedVideos:
+                    case .embedGallery:
                         if (_ncSeen & (1 << 4)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 4
-                            _nc_embedVideos = try _LexiconCBORHelpers.decodeOptionalLenientFast([DraftEmbedVideo].self, name: "embedVideos", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_embedGallery = try _LexiconCBORHelpers.decodeOptionalLenientFast(DraftEmbedGallery.self, name: "embedGallery", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .embedExternals:
+                    case .embedVideos:
                         if (_ncSeen & (1 << 5)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 5
-                            _nc_embedExternals = try _LexiconCBORHelpers.decodeOptionalLenientFast([DraftEmbedExternal].self, name: "embedExternals", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_embedVideos = try _LexiconCBORHelpers.decodeOptionalLenientFast([DraftEmbedVideo].self, name: "embedVideos", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .embedRecords:
+                    case .embedExternals:
                         if (_ncSeen & (1 << 6)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 6
+                            _nc_embedExternals = try _LexiconCBORHelpers.decodeOptionalLenientFast([DraftEmbedExternal].self, name: "embedExternals", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case .embedRecords:
+                        if (_ncSeen & (1 << 7)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 7
                             _nc_embedRecords = try _LexiconCBORHelpers.decodeOptionalLenientFast([DraftEmbedRecord].self, name: "embedRecords", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
                     case ._petrelDollarType:
-                        if !hidingTypeTag && (_ncSeen & (1 << 7)) == 0 {
-                            _ncSeen |= 1 << 7
+                        if !hidingTypeTag && (_ncSeen & (1 << 8)) == 0 {
+                            _ncSeen |= 1 << 8
                             _ncWireTypeTag = try _LexiconCBORHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
                         } else {
                             try _d._skipUnknownValue(&_c)
@@ -1936,6 +1992,7 @@ public struct AppBskyDraftDefs {
                 return Self(
                     text: _nc_text,
                     labels: _nc_labels,
+                    topic: _nc_topic,
                     embedImages: _nc_embedImages,
                     embedGallery: _nc_embedGallery,
                     embedVideos: _nc_embedVideos,
@@ -1958,6 +2015,9 @@ public struct AppBskyDraftDefs {
                 try d.encode(field: _NewCodableFields.text, value: self.text)
                 if let tag = typeTag ?? wireTypeTag {
                     try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
+                }
+                if let value = self.topic {
+                    try d.encode(field: _NewCodableFields.topic, value: value)
                 }
                 if let value = self.labels {
                     try d.encode(field: _NewCodableFields.labels, value: value)
@@ -1998,17 +2058,22 @@ public struct AppBskyDraftDefs {
             var _mapCount = 1
             _mapCount &+= (_cborTag != nil ? 1 : 0)
             _mapCount &+= (labels != nil ? 1 : 0)
+            _mapCount &+= (topic != nil ? 1 : 0)
             _mapCount &+= (embedImages != nil ? 1 : 0)
             _mapCount &+= (embedGallery != nil ? 1 : 0)
             _mapCount &+= (embedVideos != nil ? 1 : 0)
             _mapCount &+= (embedExternals != nil ? 1 : 0)
             _mapCount &+= (embedRecords != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 194)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 211)
             encoder._appendPreformattedCBOR("\u{64}text")
             try encoder.encode(text)
             if let _cborTag {
                 encoder._appendPreformattedCBOR("\u{65}$type")
                 try encoder.encodeString(_cborTag)
+            }
+            if let value = topic {
+                encoder._appendPreformattedCBOR("\u{65}topic")
+                try encoder.encode(value)
             }
             if let value = labels {
                 encoder._appendPreformattedCBOR("\u{66}labels")
@@ -2040,6 +2105,11 @@ public struct AppBskyDraftDefs {
         public func hash(into hasher: inout Hasher) {
             hasher.combine(text)
             if let value = labels {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            if let value = topic {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -2084,6 +2154,9 @@ public struct AppBskyDraftDefs {
             if lhs.labels != rhs.labels {
                 return false
             }
+            if lhs.topic != rhs.topic {
+                return false
+            }
             if lhs.embedImages != rhs.embedImages {
                 return false
             }
@@ -2103,12 +2176,16 @@ public struct AppBskyDraftDefs {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 7)
+            var map = OrderedCBORMap(minimumCapacity: 8)
             let textValue = try text.toCBORValue()
             map.append(key: "text", value: textValue)
             if let value = labels {
                 let labelsValue = try value.toCBORValue()
                 map.append(key: "labels", value: labelsValue)
+            }
+            if let value = topic {
+                let topicValue = try value.toCBORValue()
+                map.append(key: "topic", value: topicValue)
             }
             if let value = embedImages {
                 let embedImagesValue = try value.toCBORValue()
@@ -2136,7 +2213,7 @@ public struct AppBskyDraftDefs {
             return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "text", "labels", "embedImages", "embedGallery", "embedVideos", "embedExternals", "embedRecords"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "text", "labels", "topic", "embedImages", "embedGallery", "embedVideos", "embedExternals", "embedRecords"]
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
@@ -2144,6 +2221,7 @@ public struct AppBskyDraftDefs {
             switch name {
             case "text": return true
             case "labels": return labels != nil
+            case "topic": return topic != nil
             case "embedImages": return embedImages != nil
             case "embedGallery": return embedGallery != nil
             case "embedVideos": return embedVideos != nil
@@ -2157,6 +2235,7 @@ public struct AppBskyDraftDefs {
             case typeIdentifier = "$type"
             case text
             case labels
+            case topic
             case embedImages
             case embedGallery
             case embedVideos

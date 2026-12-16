@@ -1706,7 +1706,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         candidateGrants: [String],
         for expectedDID: String
     ) async throws -> Set<String> {
-        let requiredScopes = Set(pendingState.priorScopes).union(Set(pendingState.requestedScopes))
+        let requiredScopes = configuration.requiredScopes(prior: pendingState.priorScopes, requested: pendingState.requestedScopes, for: expectedDID)
 
         // 1. Commit candidate
         var commitReq = URLRequest(url: gatewayURL.appendingPathComponent("auth/upgrade/commit"))
@@ -1891,7 +1891,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             throw AuthError.invalidCallbackURL
         }
 
-        let requiredScopes = Set(pendingState.priorScopes).union(Set(pendingState.requestedScopes))
+        let requiredScopes = configuration.requiredScopes(prior: pendingState.priorScopes, requested: pendingState.requestedScopes, for: expectedDID)
 
         // Exchange for candidate
         var exchangeReq = URLRequest(url: gatewayURL.appendingPathComponent("auth/upgrade/exchange"))
@@ -2005,11 +2005,11 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
                 throw GatewayError.invalidSession
             }
         }
-        // Pre-candidate pending state (e.g. browser flow in progress) does not block querying
-        // current authoritative grants on the active session, but must not mutate state.
+        // A browser flow in progress still permits a read of the active session.
+        // An absent session invalidates cached grants. Storage errors remain retryable.
 
         guard let session = try await storage.getGatewaySession(for: targetDID), !session.isEmpty else {
-            throw GatewayError.missingSession
+            throw GatewayError.invalidSession
         }
         let sessionInfo = try await fetchSessionFromGateway(sessionId: session)
 
@@ -2435,10 +2435,10 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         try await storage.saveGatewaySession(session, for: did)
     }
 
-    /// Fetch session details from gateway's /auth/session endpoint
+    /// All accounts share this URL. Check the current grant even just after a switch.
     private func fetchSessionFromGateway(sessionId: String) async throws -> GatewaySessionInfo {
-        var request = URLRequest(url: gatewayURL.appendingPathComponent("auth/session"))
-        request.httpMethod = "GET"
+        var request = URLRequest(url: gatewayURL.appendingPathComponent("auth/session"), cachePolicy: .reloadIgnoringLocalCacheData)
+        request.setValue("no-cache, no-store", forHTTPHeaderField: "Cache-Control")
         request.setValue("Bearer \(sessionId)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 

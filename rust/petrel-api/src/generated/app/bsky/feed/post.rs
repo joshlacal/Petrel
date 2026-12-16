@@ -21,6 +21,8 @@ pub struct Post {
     pub labels: Option<PostLabels>,
     /// Additional hashtags, in addition to any included in post text and facets.
     pub tags: Option<Vec<String>>,
+    /// The author-selected topic of the post.
+    pub topic: Option<Topic>,
     /// Client-declared timestamp when this post was originally created.
     pub created_at: petrel_core::Datetime,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
@@ -28,7 +30,7 @@ pub struct Post {
 
 impl Post {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.feed.post";
-    pub const DECLARED_FIELDS: &'static [&'static str] = &["text", "entities", "facets", "reply", "embed", "langs", "labels", "tags", "createdAt"];
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["text", "entities", "facets", "reply", "embed", "langs", "labels", "tags", "topic", "createdAt"];
 
     pub fn new(text: String, created_at: petrel_core::Datetime) -> Self {
         Self {
@@ -40,6 +42,7 @@ impl Post {
             langs: None,
             labels: None,
             tags: None,
+            topic: None,
             created_at,
             extra_data: None,
         }
@@ -103,6 +106,13 @@ impl Post {
         petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "tags");
     }
 
+    /// Clears `topic` and removes any degraded raw `"topic"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_topic(&mut self) {
+        self.topic = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "topic");
+    }
+
     /// Encodes this value while omitting any degraded declared fields from
     /// `extra_data` (only genuinely unknown wire fields are written back).
     pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
@@ -115,6 +125,7 @@ impl Post {
         writer.optional("langs", &self.langs)?;
         writer.optional("labels", &self.labels)?;
         writer.optional("tags", &self.tags)?;
+        writer.optional("topic", &self.topic)?;
         writer.field("createdAt", &self.created_at)?;
         writer.extra_unknown_only(self.extra_data.as_ref());
         Ok(writer.finish())
@@ -137,6 +148,7 @@ impl petrel_core::ToValue for Post {
         writer.optional("langs", &self.langs)?;
         writer.optional("labels", &self.labels)?;
         writer.optional("tags", &self.tags)?;
+        writer.optional("topic", &self.topic)?;
         writer.field("createdAt", &self.created_at)?;
         writer.extra(self.extra_data.as_ref());
         Ok(writer.finish())
@@ -149,7 +161,7 @@ impl petrel_core::ToValue for Post {
                 serializer,
             );
         }
-        let len = 3usize + usize::from(self.entities.is_some()) + usize::from(self.facets.is_some()) + usize::from(self.reply.is_some()) + usize::from(self.embed.is_some()) + usize::from(self.langs.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.tags.is_some());
+        let len = 3usize + usize::from(self.entities.is_some()) + usize::from(self.facets.is_some()) + usize::from(self.reply.is_some()) + usize::from(self.embed.is_some()) + usize::from(self.langs.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.tags.is_some()) + usize::from(self.topic.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, Some("app.bsky.feed.post"))?;
         serde::ser::SerializeMap::end(map)
@@ -197,6 +209,7 @@ impl Post {
         petrel_core::serde_bridge::ser_optional(map, "reply", &self.reply)?;
         petrel_core::serde_bridge::ser_optional(map, "tags", &self.tags)?;
         petrel_core::serde_bridge::ser_field(map, "text", &self.text)?;
+        petrel_core::serde_bridge::ser_optional(map, "topic", &self.topic)?;
         Ok(())
     }
 
@@ -212,6 +225,7 @@ impl Post {
             langs: reader.optional("langs")?,
             labels: reader.optional("labels")?,
             tags: reader.optional("tags")?,
+            topic: reader.optional("topic")?,
             created_at: reader.required("createdAt")?,
             extra_data: reader.finish_for_type(Self::TYPE_IDENTIFIER)?,
         })
@@ -237,6 +251,7 @@ impl petrel_core::serde_bridge::StreamLenientMap for Post {
         let mut f_6 = None;
         let mut f_7 = None;
         let mut f_8 = None;
+        let mut f_9 = None;
         while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
             state.note_key();
             match &*key {
@@ -297,12 +312,19 @@ impl petrel_core::serde_bridge::StreamLenientMap for Post {
                     seen_mask |= 1_u64 << 7;
                     f_7 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "tags", 7, &mut state)?;
                 }
-                "createdAt" => {
+                "topic" => {
                     if (seen_mask & (1_u64 << 8)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 8;
-                    f_8 = petrel_core::serde_bridge::de_required_field(&mut access, "createdAt", &mut state)?;
+                    f_8 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "topic", 8, &mut state)?;
+                }
+                "createdAt" => {
+                    if (seen_mask & (1_u64 << 9)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 9;
+                    f_9 = petrel_core::serde_bridge::de_required_field(&mut access, "createdAt", &mut state)?;
                 }
                 _ => state.read_unknown(&mut access, key)?,
             }
@@ -311,7 +333,7 @@ impl petrel_core::serde_bridge::StreamLenientMap for Post {
             return Ok(Err(wrapper));
         }
         if state.is_recovering()
-            && ((seen_mask & 257_u64) != 257_u64
+            && ((seen_mask & 513_u64) != 513_u64
                 || state.has_failed_required())
         {
             let mut map = state.into_degraded_map(Self::DECLARED_FIELDS);
@@ -323,7 +345,8 @@ impl petrel_core::serde_bridge::StreamLenientMap for Post {
             petrel_core::serde_bridge::recover_field(&mut map, "langs", f_5.as_ref());
             petrel_core::serde_bridge::recover_field(&mut map, "labels", f_6.as_ref());
             petrel_core::serde_bridge::recover_field(&mut map, "tags", f_7.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "createdAt", f_8.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "topic", f_8.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "createdAt", f_9.as_ref());
             return Ok(Err(petrel_core::Value::Object(map)));
         }
         Ok(Ok(Self {
@@ -335,7 +358,8 @@ impl petrel_core::serde_bridge::StreamLenientMap for Post {
             langs: f_5,
             labels: f_6,
             tags: f_7,
-            created_at: f_8.ok_or_else(|| serde::de::Error::missing_field("createdAt"))?,
+            topic: f_8,
+            created_at: f_9.ok_or_else(|| serde::de::Error::missing_field("createdAt"))?,
             extra_data: state.finish_extra(),
         }))
     }
@@ -405,6 +429,221 @@ impl serde::Serialize for Post {
 }
 
 impl<'de> serde::Deserialize<'de> for Post {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize(deserializer)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Topic {
+    /// The author-selected display value of the topic.
+    pub value: String,
+    pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
+}
+
+impl Topic {
+    pub const TYPE_IDENTIFIER: &'static str = "app.bsky.feed.post#topic";
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["value"];
+
+    pub fn new(value: String) -> Self {
+        Self {
+            value,
+            extra_data: None,
+        }
+    }
+
+    /// Drops any degraded declared fields retained in `extra_data` while
+    /// keeping genuinely unknown wire fields intact.
+    pub fn strip_degraded_fields(&mut self) {
+        petrel_core::serde_bridge::strip_declared_extra_keys(
+            &mut self.extra_data,
+            Self::DECLARED_FIELDS,
+        );
+    }
+
+    /// Encodes this value while omitting any degraded declared fields from
+    /// `extra_data` (only genuinely unknown wire fields are written back).
+    pub fn to_value_without_degraded(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("value", &self.value)?;
+        writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
+}
+
+impl petrel_core::ToValue for Topic {
+    fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
+        let mut writer = petrel_core::ObjectWriter::new();
+        writer.field("value", &self.value)?;
+        writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
+        Ok(writer.finish())
+    }
+
+    fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if self.extra_data.is_some() {
+            return serde::Serialize::serialize(
+                &self.to_value().map_err(serde::ser::Error::custom)?,
+                serializer,
+            );
+        }
+        let len = 1usize;
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, None)?;
+        serde::ser::SerializeMap::end(map)
+    }
+
+    fn serialize_tagged_value<S: serde::Serializer>(
+        &self,
+        type_id: &str,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        if type_id.is_empty() || self.extra_data.is_some() {
+            return serde::Serialize::serialize(
+                &petrel_core::unknown::tagged(
+                    self.to_value().map_err(serde::ser::Error::custom)?,
+                    type_id,
+                )
+                .map_err(serde::ser::Error::custom)?,
+                serializer,
+            );
+        }
+        let len = 2;
+        let mut map = serializer.serialize_map(Some(len))?;
+        self.serialize_fields(&mut map, Some(type_id))?;
+        serde::ser::SerializeMap::end(map)
+    }
+}
+
+impl Topic {
+    fn serialize_fields<M: serde::ser::SerializeMap>(
+        &self,
+        map: &mut M,
+        type_tag: Option<&str>,
+    ) -> Result<(), M::Error> {
+        if let Some(tag) = type_tag {
+            map.serialize_entry("$type", tag)?;
+        }
+        petrel_core::serde_bridge::ser_field(map, "value", &self.value)?;
+        Ok(())
+    }
+
+    /// Reads the fields. The reader decides whether a malformed optional
+    /// field is an error (an XRPC input) or is kept as raw data.
+    fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
+        Ok(Self {
+            value: reader.required("value")?,
+            extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
+        })
+    }
+}
+
+impl petrel_core::serde_bridge::StreamLenientMap for Topic {
+    const HAS_EXTRA: bool = true;
+
+    #[allow(clippy::too_many_lines)]
+    fn deserialize_stream_map_with_state<'de, A: serde::de::MapAccess<'de>>(
+        mut access: A,
+        mut state: petrel_core::serde_bridge::StreamMapState<'_>,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        let _depth = petrel_core::serde_bridge::enter_stream_depth::<A::Error>()?;
+        let mut seen_mask: u64 = 0;
+        let mut f_0 = None;
+        while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
+            state.note_key();
+            match &*key {
+                "$type" => state.read_type_tag(&mut access, Some(Self::TYPE_IDENTIFIER))?,
+                "value" => {
+                    if (seen_mask & (1_u64 << 0)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 0;
+                    f_0 = petrel_core::serde_bridge::de_required_field(&mut access, "value", &mut state)?;
+                }
+                _ => state.read_unknown(&mut access, key)?,
+            }
+        }
+        if let Some(wrapper) = state.take_single_wrapper() {
+            return Ok(Err(wrapper));
+        }
+        if state.is_recovering()
+            && ((seen_mask & 1_u64) != 1_u64
+                || state.has_failed_required())
+        {
+            let mut map = state.into_degraded_map(Self::DECLARED_FIELDS);
+            petrel_core::serde_bridge::recover_field(&mut map, "value", f_0.as_ref());
+            return Ok(Err(petrel_core::Value::Object(map)));
+        }
+        Ok(Ok(Self {
+            value: f_0.ok_or_else(|| serde::de::Error::missing_field("value"))?,
+            extra_data: state.finish_extra(),
+        }))
+    }
+}
+
+impl petrel_core::FromValue for Topic {
+    const SUPPORTS_RAW_RECOVERY: bool = true;
+
+    fn from_value(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        Self::decode_fields(petrel_core::ObjectReader::new(value)?)
+    }
+
+    fn from_value_strict(value: petrel_core::Value) -> Result<Self, petrel_core::DecodeError> {
+        Self::decode_fields(petrel_core::ObjectReader::new_strict(value)?)
+    }
+
+    fn into_raw_value_lossy(self) -> Option<petrel_core::Value> {
+        petrel_core::ToValue::to_value(&self).ok()
+    }
+
+    fn deserialize_lenient<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct::<Self, D>(deserializer)
+    }
+
+    fn deserialize_lenient_opt<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<petrel_core::serde_bridge::LenientOpt<Self>, D::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_opt::<Self, D>(deserializer)
+    }
+
+    fn deserialize_untagged_after_type<'de, A: serde::de::MapAccess<'de>>(
+        access: A,
+    ) -> Result<Self, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type::<Self, A>(access)
+    }
+
+    fn deserialize_untagged_after_type_opt<'de, A: serde::de::MapAccess<'de>>(
+        type_tag: &str,
+        access: A,
+    ) -> Result<Result<Self, petrel_core::Value>, A::Error> {
+        petrel_core::serde_bridge::deserialize_map_struct_after_type_opt::<Self, A>(type_tag, access)
+    }
+}
+
+impl petrel_core::XrpcInput for Topic {
+    fn into_body(self) -> Result<Option<Vec<u8>>, petrel_core::EncodeError> {
+        petrel_core::xrpc::json_body(&self)
+    }
+
+    fn from_body(body: &[u8]) -> Result<Self, petrel_core::DecodeError> {
+        petrel_core::from_json_strict(body)
+    }
+}
+
+impl petrel_core::XrpcOutput for Topic {
+    fn from_body(body: &[u8]) -> Result<Self, petrel_core::DecodeError> {
+        petrel_core::from_json(body)
+    }
+}
+
+impl serde::Serialize for Topic {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        petrel_core::serde_bridge::serialize(self, serializer)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Topic {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         petrel_core::serde_bridge::deserialize(deserializer)
     }

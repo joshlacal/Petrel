@@ -3,13 +3,13 @@
   "sources": [
     {
       "repository": "https://github.com/bluesky-social/atproto",
-      "commit": "fec4a5d4f60410f4b753ae7cd4692db1239c1056",
+      "commit": "a0c2f47a56d4fb335e5f93a60a6cab85a19a0b7d",
       "path": "lexicons",
       "namespaces": ["com.atproto", "tools.ozone"]
     },
     {
       "repository": "https://github.com/bluesky-social/bsky",
-      "commit": "fa940b21fa0d793c2961ef7574e56bf159a16282",
+      "commit": "ba281265e9b1b5e5ad5d51ca511c9f0a7d0583f5",
       "path": "lexicons",
       "namespaces": ["app.bsky", "chat.bsky", "network.bsky"]
     }

@@ -19,6 +19,7 @@ public struct AppBskyFeedSearchPostsV2 {
         public let urls: [URI]?
         public let embeddedAtUris: [ATProtocolURI]?
         public let hashtags: [String]?
+        public let topics: [String]?
         public let excludeAuthors: [ATIdentifier]?
         public let excludeMentions: [ATIdentifier]?
         public let excludeDomains: [String]?
@@ -50,6 +51,7 @@ public struct AppBskyFeedSearchPostsV2 {
             urls: [URI]? = nil,
             embeddedAtUris: [ATProtocolURI]? = nil,
             hashtags: [String]? = nil,
+            topics: [String]? = nil,
             excludeAuthors: [ATIdentifier]? = nil,
             excludeMentions: [ATIdentifier]? = nil,
             excludeDomains: [String]? = nil,
@@ -80,6 +82,7 @@ public struct AppBskyFeedSearchPostsV2 {
             self.urls = urls
             self.embeddedAtUris = embeddedAtUris
             self.hashtags = hashtags
+            self.topics = topics
             self.excludeAuthors = excludeAuthors
             self.excludeMentions = excludeMentions
             self.excludeDomains = excludeDomains
@@ -113,6 +116,7 @@ public struct AppBskyFeedSearchPostsV2 {
             QueryParameterEncoder.append(urls, name: "urls", to: &queryItems)
             QueryParameterEncoder.append(embeddedAtUris, name: "embeddedAtUris", to: &queryItems)
             QueryParameterEncoder.append(hashtags, name: "hashtags", to: &queryItems)
+            QueryParameterEncoder.append(topics, name: "topics", to: &queryItems)
             QueryParameterEncoder.append(excludeAuthors, name: "excludeAuthors", to: &queryItems)
             QueryParameterEncoder.append(excludeMentions, name: "excludeMentions", to: &queryItems)
             QueryParameterEncoder.append(excludeDomains, name: "excludeDomains", to: &queryItems)
@@ -692,7 +696,7 @@ public extension ATProtoClient.App.Bsky.Feed {
 
 extension AppBskyFeedSearchPostsV2.Parameters: XRPCCursorPaginatedParameters {
     public func withCursor(_ cursor: String?) -> Self {
-        Self(cursor: cursor, limit: limit, query: query, sort: sort, authors: authors, mentions: mentions, domains: domains, urls: urls, embeddedAtUris: embeddedAtUris, hashtags: hashtags, excludeAuthors: excludeAuthors, excludeMentions: excludeMentions, excludeDomains: excludeDomains, excludeUrls: excludeUrls, excludeEmbeddedAtUris: excludeEmbeddedAtUris, excludeHashtags: excludeHashtags, since: since, until: until, allTime: allTime, languages: languages, excludeLanguages: excludeLanguages, hasMedia: hasMedia, hasVideo: hasVideo, replyParentUri: replyParentUri, threadRootUri: threadRootUri, excludeReplies: excludeReplies, repliesOnly: repliesOnly, following: following, queryLanguage: queryLanguage)
+        Self(cursor: cursor, limit: limit, query: query, sort: sort, authors: authors, mentions: mentions, domains: domains, urls: urls, embeddedAtUris: embeddedAtUris, hashtags: hashtags, topics: topics, excludeAuthors: excludeAuthors, excludeMentions: excludeMentions, excludeDomains: excludeDomains, excludeUrls: excludeUrls, excludeEmbeddedAtUris: excludeEmbeddedAtUris, excludeHashtags: excludeHashtags, since: since, until: until, allTime: allTime, languages: languages, excludeLanguages: excludeLanguages, hasMedia: hasMedia, hasVideo: hasVideo, replyParentUri: replyParentUri, threadRootUri: threadRootUri, excludeReplies: excludeReplies, repliesOnly: repliesOnly, following: following, queryLanguage: queryLanguage)
     }
 }
 
