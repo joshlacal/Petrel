@@ -21,7 +21,7 @@ let package = Package(
         .iOS(.v18),
     ],
     dependencies: [
-        .package(url: "https://github.com/joshlacal/Petrel.git", from: "3.3.0"),
+        .package(url: "https://github.com/joshlacal/Petrel.git", from: "3.4.0"),
     ],
     targets: [
         .target(
@@ -34,7 +34,7 @@ let package = Package(
 )
 ```
 
-For strict source stability across minor Lexicon regenerations, pin `.upToNextMinor(from: "3.3.0")`. On Linux, install `libsecret-1-dev`, `libglib2.0-dev` and `pkg-config` first, and see
+For strict source stability across minor Lexicon regenerations, pin `.upToNextMinor(from: "3.4.0")`. On Linux, install `libsecret-1-dev`, `libglib2.0-dev` and `pkg-config` first, and see
 [LINUX_SUPPORT.md](LINUX_SUPPORT.md).
 
 ## Make a first query

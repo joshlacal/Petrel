@@ -42,7 +42,7 @@ let package = Package(
         .iOS(.v18),
     ],
     dependencies: [
-        .package(url: "https://github.com/joshlacal/Petrel.git", from: "3.3.0"),
+        .package(url: "https://github.com/joshlacal/Petrel.git", from: "3.4.0"),
     ],
     targets: [
         .target(
@@ -56,7 +56,7 @@ let package = Package(
 ```
 
 Lexicon regenerations ship as minor versions and can change generated initializers. For
-source stability, use `.upToNextMinor(from: "3.3.0")`. On Linux, install
+source stability, use `.upToNextMinor(from: "3.4.0")`. On Linux, install
 `libsecret-1-dev`, `libglib2.0-dev` and `pkg-config` first.
 
 ## Example
@@ -158,7 +158,7 @@ The rows follow the capability columns of [atproto.com/sdks](https://atproto.com
 - [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [STRUCTURE.md](STRUCTURE.md),
   [KOTLIN_GENERATOR.md](KOTLIN_GENERATOR.md), [RUST_GENERATOR.md](RUST_GENERATOR.md).
 
-Swift Package Manager resolves the Swift release from its Git tag (`3.3.0` is the latest tagged release; `main` includes the latest weekly upstream Lexicon sync `#184` queued for the next minor tag). The Rust and Kotlin guides describe their own installation requirements. For a source checkout, follow the [Rust installation guide](rust/README.md) or the [Kotlin installation guide](kotlin/README.md).
+Swift Package Manager resolves [Petrel 3.4.0](https://github.com/joshlacal/Petrel/releases/tag/3.4.0) from its Git tag. This version includes the updated Lexicons for post topics and search. The Rust and Kotlin guides describe their own installation requirements. For a source checkout, follow the [Rust installation guide](rust/README.md) or the [Kotlin installation guide](kotlin/README.md).
 
 Password sign-in (`AuthMode.legacy`, `loginWithPassword`) remains for existing app-password
 integrations. Use an app password, not the account password, and prefer OAuth.

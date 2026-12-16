@@ -90,11 +90,11 @@ Formatting across languages and overlays:
 
 ## Release Versioning and Compatibility
 
-Downstream Swift packages consume Petrel using `.upToNextMinor(from: "3.3.0")`. **The minor version component is the API compatibility boundary**:
+Downstream Swift packages consume Petrel using `.upToNextMinor(from: "3.4.0")`. **The minor version component is the API compatibility boundary**:
 
 | Change | Version Bump | Example |
 |---|---|---|
-| Bug fix or internal optimization with no changes to public declarations | **patch** | `3.3.0` → `3.3.1` |
+| Bug fix or internal optimization with no changes to public declarations | **patch** | `3.4.0` → `3.4.1` |
 | Lexicon regeneration (e.g. weekly upstream sync `#184`) or `api-breakage-allowlist.txt` addition | **minor** | `3.3.0` → `3.4.0` |
 | Deliberate breaking redesign or removal of deprecated 3.x shims | **major** | `3.x` → `4.0.0` |
 

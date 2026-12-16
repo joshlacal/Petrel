@@ -4,7 +4,7 @@ Petrel provides AT Protocol and Bluesky SDKs for Swift, Rust, and Kotlin, along 
 
 ## Supported Versions
 
-Security fixes land on `main` and are backported to the current major release line (`3.x` for the Swift package and `petrel-gen` — currently `3.3.x` — and the current workspace versions of the Rust and Kotlin SDKs).
+Security fixes land on `main` and are backported to the current major release line (`3.x` for the Swift package and `petrel-gen` and the current workspace versions of the Rust and Kotlin SDKs).
 
 ## Reporting a Vulnerability
 
