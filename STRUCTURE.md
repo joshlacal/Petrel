@@ -14,7 +14,9 @@ Petrel/
 ├── Plugins/                   # `PetrelLexgen` (`petrel-lexgen`) and `PetrelCodegenPlugin` (`petrel-codegen`) command plugins
 ├── Server/                    # Nested Swift package (example OAuth server + CAB daemon), not a root dependency
 ├── generator/                 # Python Lexicon code generator (`petrel-gen`, Swift + Kotlin + Rust)
-├── kotlin/                    # Generated Kotlin bindings and runtime (Gradle)
+├── SwiftGenerator/            # Independent Swift port of the Lexicon generator (non-release)
+├── Benchmarks/                # SwiftSerialization benchmark harness (SIMDSerialization vs Foundation)
+├── kotlin/                    # Generated Kotlin bindings and runtime (`:petrel-kotlin`, `:petrel-ozone-kotlin`)
 ├── rust/                      # Rust SDK workspace (native + wasm32 crates and generated bindings)
 ├── Examples/                  # Example programs and standalone starter packages
 ├── Scripts/                   # CI, release and maintenance scripts (Scripts/tests: their tests)
@@ -27,10 +29,10 @@ Petrel/
 | Product | Directory | What it is |
 |---|---|---|
 | `Petrel` | `Sources/Petrel` | The client SDK: `ATProtoClient`, generated XRPC API, authentication (OAuth, app passwords, gateway, CAB), identity resolution, service auth, Bluesky helpers, credential storage. Re-exports `PetrelCore`, `PetrelCrypto` and `PetrelOAuthScopes`. |
-| `PetrelCore` | `Sources/PetrelCore` | Data model: CID, DAG-CBOR, DAG-JSON bridge, CAR reading. |
+| `PetrelCore` | `Sources/PetrelCore` | Data model: CID, DAG-CBOR, `SIMDSerialization` JSON/CBOR bridge, CAR reading, and borrowed `RawSpan` record decoders. |
 | `PetrelCrypto` | `Sources/PetrelCrypto` | P-256 and K-256 keys, signing and low-S verification, `did:key` encoding, service-auth JWTs. |
 | `PetrelRepo` | `Sources/PetrelRepo` | Repositories: the `Repository` type (open, verify, edit, export), MST, commits signed on both curves, CAR import/export, proofs, commit diffs. The MST code adapts the atproto reference implementation; see `THIRD_PARTY_NOTICES.md`. |
-| `PetrelFirehose` | `Sources/PetrelFirehose` | Event-stream (firehose, labeler, any Lexicon subscription) consumer with commit verification. |
+| `PetrelFirehose` | `Sources/PetrelFirehose` | Event-stream (firehose, labeler, any Lexicon subscription) consumer with commit verification and opt-in `draft-holmgren-at-repository-04` §8.6 `RepositoryResynchronizer`. |
 | `PetrelJetstream` | `Sources/PetrelJetstream` | Jetstream consumer, including zstd-compressed streams. |
 | `PetrelPLC` | `Sources/PetrelPLC` | `did:plc` operations, audit-log verification, PLC directory client. |
 | `PetrelPLCPDS` | `Sources/PetrelPLCPDS` | Changing a `did:plc` identity through the account's PDS. |
@@ -42,7 +44,7 @@ Petrel/
 | `PetrelOzone` | `Sources/PetrelOzone` | Generated `tools.ozone` moderation-service API. |
 | `PetrelLexicon` | `Sources/PetrelLexicon` | Runtime Lexicon schemas: parsing, data validation, network resolution. |
 
-Other root targets: `PetrelLoad` (internal load/concurrency harness target), `CLibSecret` and
+Other root targets: `PetrelSyntaxCore` (zero-allocation syntax parsers), `PetrelMacrosPlugin` (compile-time macros), `PetrelLoad` (internal load/concurrency harness target), `CLibSecret` and
 `CLibSecretShim` (libsecret bridge, Linux only), `CPetrelBLAKE3` (vendored BLAKE3 C sources),
 `FirehoseDemo` (example executable in `Examples/`), and the `PetrelLexgen` and
 `PetrelCodegenPlugin` command plugins.
@@ -94,7 +96,8 @@ bindings go to `Sources/Petrel/Generated`, Kotlin bindings to `kotlin/src/main/k
 
 ```bash
 python3 run.py --manifest generator/manifests/petrel-core.json
-swiftformat Sources/Petrel/Generated   # SwiftFormat 0.61.1, as pinned in CI
+python3 run.py --manifest generator/manifests/petrel-ozone.json
+swiftformat Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Tests/LexiconFixture/Generated   # SwiftFormat 0.61.1, as pinned in CI
 ```
 
 CI regenerates and requires an empty diff.

@@ -115,6 +115,14 @@ func verifyFirehoseCommit(_ commit: RelayCommitEvent) async throws {
 }
 ```
 
+Per `draft-holmgren-at-repository-04`, event-stream frames are bounded to 5 MiB (`#commit`
+`blocks` to 2 MiB, single record blocks to 1 MiB) and any floating-point number anywhere in
+a frame is rejected. When your consumer tracks per-repository state and needs automatic
+recovery across `prevData` gaps or newer `#sync` frames (§8.6), pass a `RepositoryResynchronizer`
+backed by `HTTPRepositoryResyncFetcher` to `subscription.events(resynchronizer:)` so Petrel
+fetches and verifies `com.atproto.sync.getRepo` (across up to 5 SSRF-checked redirects) and
+replays buffered commits in order.
+
 `PetrelFirehose` also reads any other subscription, such as
 `com.atproto.label.subscribeLabels`, with `EventStreamSubscription`, and the generated
 subscription methods on ``ATProtoClient`` (see <doc:XRPCClient>) are available for simple

@@ -243,7 +243,9 @@ Implement ``OAuthClientAssertionSigner`` yourself to keep the key in a KMS or HS
 | `.gateway(_:)` | on your backend | Apps that send every request through a confidential OAuth gateway, configured with ``GatewayConfiguration`` |
 | `.legacy` | session tokens in the client's secure storage | App-password sign-in |
 
-If a gateway callback fails, pass the thrown error to `GatewaySignInFailure(error)`. When it recognizes the error, the result identifies a step such as loading the pending sign-in, connecting to the gateway or exchanging the code. A transport failure can include a URL error code, and a gateway response can include its HTTP status. See ``GatewaySignInFailure`` for the cases.
+If a gateway callback fails, pass the thrown error to `GatewaySignInFailure(error)`. When it recognizes the error, the result identifies a step such as loading the pending sign-in, connecting to the gateway or exchanging the code. A transport failure can include a URL error code, and a gateway response can include its HTTP status. See ``GatewaySignInFailure`` for the cases. Gateway requests coordinate through a reader-writer gate with cached pending-upgrade state, and an abandoned or rejected progressive scope upgrade leaves the existing active session intact rather than locking the account.
+
+In multi-account apps where one ``ATProtoClient`` must remain bound to a specific account regardless of global active-account switches, enable opt-in pinned-account selection mode on the client.
 
 ### Sign in with an app password
 

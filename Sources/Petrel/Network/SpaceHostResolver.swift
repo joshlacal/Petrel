@@ -188,8 +188,7 @@ public actor SpaceHostResolver {
             throw SpaceHostResolutionError.networkError("Invalid public service endpoint")
         }
         #if DEBUG && canImport(Network) && canImport(Security)
-            let fixture = DebugFixtureTransport.current
-            let fixtureAllowed = fixture?.permits(url) == true
+            let fixtureAllowed = DebugFixtureTransport.current?.permits(url) == true
         #else
             let fixtureAllowed = false
         #endif
@@ -199,19 +198,12 @@ public actor SpaceHostResolver {
         ) else {
             throw SpaceHostResolutionError.networkError("Public service endpoint is not allowed")
         }
-        let approvedAddresses: Set<String>?
-        if !fixtureAllowed {
-            approvedAddresses = try await NetworkService.validateAndResolveURL(url)
-        } else {
-            approvedAddresses = nil
-        }
+        let approvedAddresses = try await resolveApprovedAddresses(for: url, fixtureAllowed: fixtureAllowed)
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.timeoutInterval = 10
         let data: Data
         let response: URLResponse
-        // Release and Linux builds have no fixture transport, so `fixtureAllowed` is the literal
-        // `false` there and an unguarded fixture branch is dead code the warning gate rejects.
         #if DEBUG && canImport(Network) && canImport(Security)
             if fixtureAllowed, let fixtureSession {
                 (data, response) = try await fixtureSession.data(for: request)
@@ -232,6 +224,13 @@ public actor SpaceHostResolver {
             throw SpaceHostResolutionError.networkError("Invalid public service response")
         }
         return (data, http)
+    }
+
+    private static func resolveApprovedAddresses(for url: URL, fixtureAllowed: Bool) async throws -> Set<String>? {
+        #if DEBUG && canImport(Network) && canImport(Security)
+            if fixtureAllowed { return nil }
+        #endif
+        return try await NetworkService.validateAndResolveURL(url)
     }
 
     private static func fetchThroughHardenedSession(
@@ -285,12 +284,7 @@ public actor SpaceHostResolver {
         #else
             let fixtureAllowed = false
         #endif
-        let approvedAddresses: Set<String>?
-        if !fixtureAllowed {
-            approvedAddresses = try await NetworkService.validateAndResolveURL(url)
-        } else {
-            approvedAddresses = nil
-        }
+        let approvedAddresses = try await resolveApprovedAddresses(for: url, fixtureAllowed: fixtureAllowed)
 
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.httpMethod = "GET"
@@ -336,7 +330,10 @@ public actor SpaceHostResolver {
             let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
             throw SpaceHostResolutionError.networkError("HTTP status \(statusCode)")
         }
+        return try decodeDIDDocument(data, expectedDID: did)
+    }
 
+    private static func decodeDIDDocument(_ data: Data, expectedDID did: String) throws -> DIDDocument {
         let document: DIDDocument
         do {
             document = try PetrelJSON.decode(DIDDocument.self, from: data)

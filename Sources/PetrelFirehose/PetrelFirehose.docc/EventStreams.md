@@ -147,12 +147,12 @@ finished processing; Petrel sends it as the `cursor` query parameter on every (r
 | Situation | Behaviour | Specification |
 |---|---|---|
 | Unknown `op`, or unknown `t` (including deprecated `#handle`, `#migrate`, `#tombstone`) | skipped; reported as `.ignoredFrame`; cursor moves past it | "Clients should ignore frames with headers that have unknown `op` or `t` values" |
-| Unknown fields in header or payload | ignored | "Unknown fields in both headers and payloads should be ignored" |
-| `#account` with an unknown `status`, or `active: true` with a status | delivered | `status` has open `knownValues` |
-| `#commit` with `tooBig` / `rebase` / `blobs`, in any state or absent | delivered; the fields are ignored | deprecated fields |
+| Unknown fields in header or payload (containing no floats) | ignored | "Unknown fields in both headers and payloads should be ignored" |
+| `#account` with an unknown `status` | delivered (`deleted`, `deactivated`, `takendown`, and `suspended` must not have `active: true` in strict mode) | `status` has open `knownValues` (`draft-holmgren-at-repository-04`) |
+| `#commit` with `tooBig` / `rebase` / `blobs` | delivered in lenient mode (encoders omit removed `rebase`; strict mode rejects `rebase` unless `false` and requires `tooBig == false`) | `draft-holmgren-at-repository-04` |
 | Update or delete operation without `prev` | delivered | `prev` is optional in the Lexicon |
 | A payload that does not match its schema | skipped; reported as `.ignoredFrame` with the reason | one bad event must not stall the stream |
-| Invalid framing or CBOR, or a frame above 5 MiB | stream ends with ``RelayVerifierError`` | "hard errors, and the client should drop the entire connection" |
+| Invalid framing or CBOR, any float anywhere in the frame, `#commit` `blocks` above 2 MiB, or a frame above 5 MiB | stream ends with ``RelayVerifierError`` / ``FirehoseSubscriptionError/frameTooLarge`` | `draft-holmgren-at-repository-04` binary limits (5,242,880 B frame, 2 MiB `#commit` `blocks`, 1 MiB record) and no-float rule |
 | Error frame (`op: -1`) | socket closed; stream ends with `EventStreamError` | "Streams should be closed immediately following … an error frame" |
 | Exact repeat of the previous frame (same `seq` and bytes) | dropped silently | relay replay-to-live handover seam |
 | Different frame reusing the previous `seq`, or decreasing `seq` within a connection | stream ends with ``FirehoseSubscriptionError`` | suggested client behaviour |
@@ -322,4 +322,15 @@ record block matches its CID. After it succeeds, the event's ``RelayCommitEvent/
 are authentic. ``RelaySyncEvent/verify(keyResolver:limits:now:maximumClockSkew:)`` does the
 same for a `#sync` event. Both apply `RepositoryCommitDiff` from `PetrelRepo`; the
 `PetrelRepo` article "Working with repositories" describes it.
+
+### Opt-in repository re-synchronization (`draft-holmgren-at-repository-04` §8.6)
+
+When maintaining local repository state across firehose disconnects or relay gaps, attach a
+`RepositoryResynchronizer` (with `HTTPRepositoryResyncFetcher`) via
+`subscription.events(resynchronizer:)`. After cryptographic verification, the resynchronizer
+detects `prevData` discontinuities and newer `#sync` revisions, fetches
+`com.atproto.sync.getRepo` from the upstream host (with optional canonical-host fallback and up
+to 5 SSRF-validated HTTP redirects), verifies the CAR with tolerant §3.3 record reading,
+rebuilds the `path -> CID` map, and replays any `#commit` events buffered while the fetch was in
+flight (`#sync` frames with `rev <= tracked.rev` are verified and ignored).
 
