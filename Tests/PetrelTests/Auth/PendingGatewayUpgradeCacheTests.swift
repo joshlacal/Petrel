@@ -51,7 +51,7 @@ private final class GroupCountingSecureStorage: SecureStorage, @unchecked Sendab
     }
 
     func delete(key: String, namespace: String, accessGroup: String?) throws {
-        lock.withLock {
+        _ = lock.withLock {
             items.removeValue(forKey: fullKey(key, namespace, accessGroup))
         }
     }
