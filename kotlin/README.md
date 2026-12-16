@@ -26,16 +26,16 @@ dependencies {
 
 The optional Ozone module provides typed moderation-service endpoints such as `client.tools.ozone.inbox.listNotifications(...)`. With the composite build above, add `implementation("blue.catbird:petrel-ozone-kotlin")` and import the namespace and endpoint from `blue.catbird.petrel.generated`. Both modules use the same client, session and transport. [Ozone schema manifest](../generator/manifests/petrel-ozone.json)
 
-For integration testing with a local Maven repository, run `./gradlew publishToMavenLocal` from `kotlin/`. Add `mavenLocal()`, `mavenCentral()`, and `google()` to the consuming build’s dependency repositories and use `implementation("blue.catbird:petrel-kotlin:3.1.0")`. This version is the default for this source checkout; it comes from `petrelVersion` in `kotlin/gradle.properties`. The publication includes Kotlin sources and the HTML API reference in the `javadoc` archive.
+For integration testing with a local Maven repository, run `./gradlew publishToMavenLocal` from `kotlin/`. Add `mavenLocal()`, `mavenCentral()`, and `google()` to the consuming build’s dependency repositories and use `implementation("blue.catbird:petrel-kotlin:3.4.0")`. The version comes from `petrelVersion` in `kotlin/gradle.properties`. Composite builds compile the local checkout directly. Maven Central publication is a separate step. The publication includes Kotlin sources and the HTML API reference in the `javadoc` archive.
 
 ### secp256k1 native library
 
-Petrel signs with K-256 (secp256k1) keys through bitcoin-core libsecp256k1, using ACINQ's `fr.acinq.secp256k1:secp256k1-kmp` 0.24.0 bindings (Apache 2.0). Repository commits, PLC operations, service-auth tokens and generated or imported K-256 keys depend on it. On desktop and server JVMs the published artifact pulls in the native library as a runtime dependency. The library ships for Linux x86_64 and aarch64 (glibc), macOS x86_64 and arm64, and Windows x86_64. Android apps exclude those desktop jars and add the Android library, which ships for arm64-v8a, armeabi-v7a, x86 and x86_64:
+Petrel signs with K-256 (secp256k1) keys through bitcoin-core libsecp256k1, using ACINQ's `fr.acinq.secp256k1:secp256k1-kmp` 0.24.0 bindings (Apache 2.0). Repository commits, PLC operations, service-auth tokens and generated or imported K-256 keys depend on it. On desktop and server JVMs the published artifact pulls in the native library as a runtime dependency. The library ships for Linux x86_64 and aarch64 (glibc), macOS x86_64 and arm64, and Windows x86_64. Android apps exclude those desktop jars and add the Android library, which ships for arm64-v8a, armeabi-v7a, x86 and x86_64. This example uses the local Maven build above.
 
 ```kotlin
 // build.gradle.kts in an Android application module
 dependencies {
-    implementation("blue.catbird:petrel-kotlin:3.1.0") {
+    implementation("blue.catbird:petrel-kotlin:3.4.0") {
         exclude(group = "fr.acinq.secp256k1", module = "secp256k1-kmp-jni-jvm-linux")
         exclude(group = "fr.acinq.secp256k1", module = "secp256k1-kmp-jni-jvm-darwin")
         exclude(group = "fr.acinq.secp256k1", module = "secp256k1-kmp-jni-jvm-mingw")
