@@ -26,7 +26,7 @@ dependencies {
 
 The optional Ozone module provides typed moderation-service endpoints such as `client.tools.ozone.inbox.listNotifications(...)`. With the composite build above, add `implementation("blue.catbird:petrel-ozone-kotlin")` and import the namespace and endpoint from `blue.catbird.petrel.generated`. Both modules use the same client, session and transport. [Ozone schema manifest](../generator/manifests/petrel-ozone.json)
 
-For integration testing with a local Maven repository, run `./gradlew publishToMavenLocal` from `kotlin/`. Add `mavenLocal()`, `mavenCentral()`, and `google()` to the consuming build’s dependency repositories and use `implementation("blue.catbird:petrel-kotlin:3.1.0")`. This version is the current Maven-artifact default in `kotlin/gradle.properties` (`petrelVersion=3.1.0`, published on its own cadence); composite builds (`includeBuild("../Petrel/kotlin")`) compile the current `main` tree (`3.3.0` + upstream Lexicon sync `#184`) directly. The publication includes Kotlin sources and the HTML API reference in the `javadoc` archive.
+For integration testing with a local Maven repository, run `./gradlew publishToMavenLocal` from `kotlin/`. Add `mavenLocal()`, `mavenCentral()`, and `google()` to the consuming build’s dependency repositories and use `implementation("blue.catbird:petrel-kotlin:3.1.0")`. This version is the default for this source checkout; it comes from `petrelVersion` in `kotlin/gradle.properties`. The publication includes Kotlin sources and the HTML API reference in the `javadoc` archive.
 
 ### secp256k1 native library
 
