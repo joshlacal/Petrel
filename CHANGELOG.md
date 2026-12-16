@@ -5,6 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Changed
+
+- Local Kotlin builds now default to `3.4.0`. Maven Central publication is separate.
+
+## [3.4.0] - 2026-12-16
+
+The [3.4.0 tag](https://github.com/joshlacal/Petrel/releases/tag/3.4.0) is available
+through Swift Package Manager. Kotlin and Rust changes below describe the tagged
+source. Maven Central and crates.io releases follow their own schedules.
+
 ### Added
 
 - Swift, Kotlin and Rust support author-selected topics on posts and drafts.
@@ -20,7 +30,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   `hidePostViewCounts` preference and the `featured` category for
   `app.bsky.unspecced.getAtmosphereApps`. Review generated initializer calls when
   moving off 3.3.x.
-- Local Kotlin builds now default to `3.4.0`. Maven Central publication is separate.
 
 ### Removed
 
