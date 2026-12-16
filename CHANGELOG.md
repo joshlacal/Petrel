@@ -7,6 +7,40 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Swift, Kotlin and Rust support author-selected topics on posts and drafts.
+  Use `app.bsky.feed.searchTopics` for suggestions and the `topics` filter on
+  `app.bsky.feed.searchPostsV2` to find posts by topic.
+- Swift gateway clients can configure `GatewayConfiguration.upgradeScopeReplacements`.
+  An upgrade may drop a retired permission only when the app requests its configured
+  replacement and receives that grant for the account.
+
+### Changed
+
+- Updated the standard Lexicons across all three SDKs, including the
+  `hidePostViewCounts` preference and the `featured` category for
+  `app.bsky.unspecced.getAtmosphereApps`. Review generated initializer calls when
+  moving off 3.3.x.
+- Local Kotlin builds now default to `3.4.0`. Maven Central publication is separate.
+
+### Removed
+
+- The upstream Lexicons removed `app.bsky.unspecced.getAtmosphereTimeline`.
+  Its generated client and types are gone in Swift, Kotlin and Rust.
+
+### Fixed
+
+- Swift gateway clients bypass the local response cache when checking a session
+  after an account switch. A missing or empty stored session now invalidates
+  cached grants. Storage errors remain retryable.
+
+## [3.3.0] - 2026-12-13
+
+### Added
+
+- Swift clients can pin account selection with `AccountSelectionMode.pinned(did:)`
+  to keep one account active independently of the shared account selection.
+- Kotlin gateway clients support incremental permission requests and recovery
+  from interrupted upgrades.
 - **Opt-in firehose repository re-synchronization (`draft-holmgren-at-repository-04` §8.6)**
   across Swift (`PetrelFirehose`), Rust (`petrel-firehose`) and Kotlin
   (`blue.catbird.petrel.runtime.subscription`):
@@ -25,6 +59,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- Swift coordinates concurrent gateway reads with exclusive updates and caches
+  pending upgrades. A bounded DNS cache shares lookups for the same host.
 - **Repository and firehose code follows `draft-holmgren-at-repository-04`** (Swift, Rust and
   Kotlin), where it conflicted with the draft:
   - A TID's first character must be one of `234567ab`, so the 64-bit top bit is always clear.
