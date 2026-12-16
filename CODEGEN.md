@@ -8,12 +8,12 @@ the core Lexicons are bundled with the tool.
 
 ## Install
 
-Requires Python 3.10 or later.
+Requires Python 3.10 or later (uses Python's standard-library JSON parser via `generator/json_io.py` plus `jinja2` and `aiofiles` — no native C extensions such as `orjson` are required).
 
 ```bash
-uv tool install "git+https://github.com/joshlacal/Petrel.git@3.2.0"
+uv tool install "git+https://github.com/joshlacal/Petrel.git@3.3.0"
 # or
-pipx install "git+https://github.com/joshlacal/Petrel.git@3.2.0"
+pipx install "git+https://github.com/joshlacal/Petrel.git@3.3.0"
 
 petrel-gen --version
 petrel-gen info
@@ -23,7 +23,7 @@ petrel-gen info
 
 ```bash
 mkdir PetrelStatusphere && cd PetrelStatusphere
-petrel-gen init --namespace xyz.statusphere --name PetrelStatusphere --petrel-version 3.2.0
+petrel-gen init --namespace xyz.statusphere --name PetrelStatusphere --petrel-version 3.3.0
 petrel-gen inspect lexicons/xyz/statusphere/status.json
 petrel-gen generate --manifest petrel-manifest.json
 swiftformat Sources/PetrelStatusphere/Generated
@@ -32,11 +32,13 @@ swiftformat Sources/PetrelStatusphere/Generated
 `init` creates `Package.swift`, `petrel-manifest.json`, a `Makefile`, a starter schema at
 `lexicons/xyz/statusphere/status.json`, a hand-written module file under
 `Sources/PetrelStatusphere/` (never overwritten), and a Kotlin Gradle project under `kotlin/`.
-Add more schemas under `lexicons/` and run `generate` again.
+Add a `"rust"` block to `petrel-manifest.json` if your overlay also publishes a Rust crate, add
+more schemas under `lexicons/`, and run `generate` again.
 
 `generate` writes Swift to `Sources/PetrelStatusphere/Generated/` (one file per Lexicon, an
 `ATProtoClient` extension that adds `client.xyz.statusphere`, and a
-`PetrelStatusphereLexicons.register()` function) and Kotlin to the configured Kotlin output.
+`PetrelStatusphereLexicons.register()` function), Kotlin to the configured Kotlin output, and
+Rust modules to the configured Rust output when present.
 
 ## Using an overlay
 
@@ -83,7 +85,7 @@ Scaffolds an overlay package.
 | `--dir <path>` | `.` | Directory to scaffold into. |
 | `--sample-record <leaf>` | `status` | Leaf name of the starter record schema. |
 | `--no-sample` | | Create an empty `lexicons/` directory. |
-| `--petrel-version <ver>` | `3.0.0` | Version used in `.upToNextMinor(from:)`. |
+| `--petrel-version <ver>` | `3.0.0` | Version used in `.upToNextMinor(from:)` (pass `3.3.0` for the current release line). |
 | `--petrel-path <path>` | | Depend on a local Petrel checkout with `.package(path:)`. |
 | `--force` | | Overwrite existing scaffold files. |
 
@@ -118,8 +120,12 @@ Validates one Lexicon file (`-` reads stdin) and previews the result.
 Prints the version, the path to the bundled core Lexicons and the core namespace roots.
 `--json` prints the same as JSON.
 
-Inside the Petrel repository, `python3 run.py --manifest generator/manifests/petrel-core.json`
-still works.
+Inside a Petrel repository checkout, manifest-based generation runs directly via `run.py`:
+
+```bash
+python3 run.py --manifest generator/manifests/petrel-core.json --language all
+python3 run.py --manifest generator/manifests/petrel-ozone.json --language all
+```
 
 ## SwiftPM plugins
 
@@ -146,7 +152,7 @@ The scaffolded `Makefile` has `generate`, `format-swift` and `check` targets.
 
 ## Manifest reference
 
-Overlay manifest written by `init`:
+Overlay manifest written by `init` (shown with an optional `rust` projection block):
 
 ```json
 {
@@ -167,11 +173,17 @@ Overlay manifest written by `init`:
   },
   "kotlin": {
     "output": "kotlin/src/main/kotlin/blue/catbird/petrel/generated"
+  },
+  "rust": {
+    "output": "rust/petrel-statusphere/src/generated",
+    "crate": "petrel_statusphere",
+    "reference_crate": "petrel_api::generated",
+    "crate_path": "crate::generated"
   }
 }
 ```
 
-Petrel's own manifest is `generator/manifests/petrel-core.json` (`kind: "core"`).
+Petrel's own manifests are `generator/manifests/petrel-core.json` (`kind: "core"`) and `generator/manifests/petrel-ozone.json` (`kind: "overlay"`).
 
 | Field | Type | Description |
 | :-- | :-- | :-- |
@@ -184,29 +196,31 @@ Petrel's own manifest is `generator/manifests/petrel-core.json` (`kind: "core"`)
 | `swift.output` | string | Swift output directory. Stale files with the generated header are removed; other files are left alone. |
 | `swift.emit_server_contracts` | bool or string[] | Emit server handler protocols and strict input decoding, for all endpoints or those under the listed prefixes. Default `false`. |
 | `swift.emit_xrpc_error_parsing` | bool or string[] | Parse generic XRPC error bodies into thrown errors for endpoints that declare no `errors`. Endpoints that declare `errors` always get a typed error enum. Default `false`. |
+| `swift.lexicon_documents` | object | Optional `{"output": "...", "type": "...", "access": "public"}` bundle of raw Lexicon JSON schemas for `PetrelLexicon` runtime validation. |
 | `kotlin.output` | string | Kotlin output directory. |
 | `rust.output` | string | Rust output directory (`mod.rs` + `.rs` modules). |
-| `rust.crate` | string | Crate name for this package (e.g. `petrel_api`, `petrel_catbird`). |
+| `rust.crate` | string | Crate name for this package (e.g. `petrel_api`, `petrel_ozone`). |
 | `rust.crate_path` | string | Root path prefix for same-crate refs (default `crate`, or `crate::generated`). |
 | `rust.reference_crate` | string | External crate path prefix for overlay reference-set refs (default `petrel_api`). |
 | `rust.features` | bool | Emit `#[cfg(feature = "...")]` namespace gates in depth-1 `mod.rs` files. |
 | `rust.property_type_overrides` | object | Optional `{nsid: {"Struct.prop": "RustType"}}` overrides; unused entries raise. |
+| `rust.lexicon_documents` | object | Optional `{"output": "...", "module": "..."}` raw Lexicon schema bundle for `petrel-lexicon`. |
 
 Omit `swift`, `kotlin`, or `rust` to skip generating that language.
 
 ## Formatting
 
 Generation is deterministic: regenerating unchanged schemas and formatting must produce no
-diff. CI pins SwiftFormat 0.61.1; other versions can wrap differently.
+diff. Petrel core CI pins SwiftFormat `0.61.1`; other versions can wrap differently.
 
-- Petrel core: `swiftformat Sources/Petrel/Generated`, which picks up Petrel's `.swiftformat`.
-- Overlays: run `swiftformat Sources/<Name>/Generated` from the overlay root so SwiftFormat picks up its configuration. PetrelCatbird has its own `.swiftformat`.
+- Petrel core & Ozone: `swiftformat Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Tests/LexiconFixture/Generated`, picking up Petrel's `.swiftformat`.
+- Overlays: run `swiftformat Sources/<Name>/Generated` from the overlay root so SwiftFormat picks up the overlay's `.swiftformat`.
 - Kotlin: do not reformat. The generator's output is final.
 - Rust: do not reformat. The generator's output is final (`#[rustfmt::skip] pub mod generated;` in `lib.rs`).
 
 ## Versioning
 
-For a 3.2.x overlay, depend on Petrel with `.upToNextMinor(from: "3.2.0")`. Pass `--petrel-version 3.2.0` when scaffolding it because the generator defaults to the 3.0.x line. Every Lexicon regeneration is a minor
+For a 3.3.x overlay, depend on Petrel with `.upToNextMinor(from: "3.3.0")`. Pass `--petrel-version 3.3.0` when scaffolding it because `init` defaults to `3.0.0`. Every Lexicon regeneration is a minor
 release, because added optional fields change generated initializers, and tightened formats
 or `required` lists change property types and optionality. Patch releases contain no public
 declaration changes.

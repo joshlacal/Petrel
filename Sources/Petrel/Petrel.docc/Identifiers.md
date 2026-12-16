@@ -154,9 +154,12 @@ func parseNSIDAndRecordKey() throws {
 ## TIDs
 
 A ``TID`` is a 64-bit timestamp identifier written as 13 base32-sortable
-characters. ``TIDGenerator`` produces them: every identifier from a generator is
-strictly greater than the one before it, however fast it is called and even if
-the system clock stalls or steps backwards.
+characters. Following `draft-holmgren-at-repository-04`, its first character
+must be one of `234567ab` so the 64-bit top bit is always clear (strings
+starting `c` through `j` are rejected). ``TIDGenerator`` produces valid
+monotonic identifiers: every identifier from a generator is strictly greater
+than the one before it, however fast it is called and even if the system clock
+stalls or steps backwards.
 
 <!-- compile-example: identifiers-tids -->
 ```swift
@@ -226,7 +229,7 @@ the space must name its author DID, collection and record key. On a space URI
 ``ATProtocolURI/spaceType`` and ``ATProtocolURI/skey`` describe the space, and
 `collection`, `recordKey` and ``ATProtocolURI/authorDID`` describe the record
 within it. A reference to a space alone, the Lexicon `space-ref` format, is
-the separate type ``SpaceRef``.
+the separate type ``SpaceRef`` (while `PetrelOAuthScopes` also supports `at:global` alongside `at:space/` targets in permission scope parameters).
 
 To accept only the published specification grammar, pass
 ``ATProtocolURI/Grammar/restricted``. For a decoded value, check `isSpace` or
