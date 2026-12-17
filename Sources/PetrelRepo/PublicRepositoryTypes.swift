@@ -245,8 +245,7 @@ public struct PublicRepositoryPath: Hashable, Sendable, CustomStringConvertible 
 /// `dag-cbor`, SHA-256).
 ///
 /// The rule itself is `CID.blessedKind` in `PetrelCore`; this type only
-/// applies it and reports in the repository error vocabulary. `CID` is the
-/// one CID type in Petrel: ``PetrelCID`` is a deprecated alias for it.
+/// applies it and reports in the repository error vocabulary.
 public enum PublicRepositoryCID {
     /// Requires `cid` to be a blessed DAG-CBOR CID.
     public static func validate(_ cid: CID) throws {

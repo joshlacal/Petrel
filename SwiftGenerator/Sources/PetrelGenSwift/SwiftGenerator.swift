@@ -41,7 +41,6 @@ public struct SwiftGenerator {
                 ("Core/Types/ATProtocolUnknownRegistry.swift",
                  RegistryEmitter.render(registry: registry, inlinable: try inlinableRegistry(registry), concrete: concreteDecode)),
                 ("Client/ATProtoClient+Generated.swift", ClientEmitter.renderClient(lexicons.emitNamespaceTree)),
-                ("Compatibility/Petrel020Compatibility.swift", ClientEmitter.renderCompatibility()),
             ]
         case .overlay:
             let package = lexicons.manifest.packageName

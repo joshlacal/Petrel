@@ -664,7 +664,6 @@ class GeneratedTreeInlinableAuditTests(unittest.TestCase):
             min_lexicon_files=350,
             expected_support_relpaths={
                 "Client/ATProtoClient+Generated.swift",
-                "Compatibility/Petrel020Compatibility.swift",
                 "Core/Types/ATProtocolUnknownRegistry.swift",
             },
             registry_relpath="Core/Types/ATProtocolUnknownRegistry.swift",
