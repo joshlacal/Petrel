@@ -3,7 +3,7 @@ import Foundation
 
 // lexicon: 1, id: app.bsky.unspecced.getAtmosphereRecommendedActivity
 
-/// Get recommended Standard.site articles and Grain galleries for Atmosphere Activity in recommendation order. Authentication is optional. Unavailable items are omitted, so the response may contain fewer than the requested limit.
+/// Get mixed Atmosphere Activity recommendations in recommendation order. Authentication is optional. Unavailable items are omitted, so the response may contain fewer than the requested limit. Send feedback for the returned items to feedUri via feedDid.
 public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
     public static let typeIdentifier = "app.bsky.unspecced.getAtmosphereRecommendedActivity"
     public static let typeNSID = NSID(_validatedNSID: "app.bsky.unspecced.getAtmosphereRecommendedActivity", authority: "app.bsky.unspecced", name: "getAtmosphereRecommendedActivity")
@@ -522,13 +522,21 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
         public let items: [Item]
         /// Snowflake for this recommendation, use when submitting recommendation events.
         public let recIdStr: String
+        /// Feed URI to send interaction feedback for this recommendation batch to.
+        public let feedUri: ATProtocolURI?
+        /// Service DID of the feed generator that receives interaction feedback for this recommendation batch.
+        public let feedDid: DID?
 
         public init(
             items: [Item],
-            recIdStr: String
+            recIdStr: String,
+            feedUri: ATProtocolURI? = nil,
+            feedDid: DID? = nil
         ) {
             self.items = items
             self.recIdStr = recIdStr
+            self.feedUri = feedUri
+            self.feedDid = feedDid
         }
 
         public init(from decoder: Decoder) throws {
@@ -550,11 +558,25 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
 
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
-            strict _: Bool,
+            strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
             items = try container.decode([Item].self, forKey: "items")
             recIdStr = try container.decode(String.self, forKey: "recIdStr")
+            do {
+                feedUri = try container.decodeIfPresent(ATProtocolURI.self, forKey: "feedUri", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("feedUri", error)
+                feedUri = nil
+            }
+            do {
+                feedDid = try container.decodeIfPresent(DID.self, forKey: "feedDid", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("feedDid", error)
+                feedDid = nil
+            }
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -565,12 +587,20 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(items, forKey: .items)
             try container.encode(recIdStr, forKey: .recIdStr)
+            if let value = feedUri {
+                try container.encode(value, forKey: .feedUri)
+            }
+            if let value = feedDid {
+                try container.encode(value, forKey: .feedDid)
+            }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case items
             case recIdStr
+            case feedUri
+            case feedDid
             case _petrelDollarType
             case _petrelUnknown
 
@@ -579,6 +609,8 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
                 switch self {
                 case .items: "items"
                 case .recIdStr: "recIdStr"
+                case .feedUri: "feedUri"
+                case .feedDid: "feedDid"
                 case ._petrelDollarType: "$type"
                 // Decode-only classification: decode reads raw keys, and generated encoders never
                 // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
@@ -596,6 +628,12 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
                         case 0x6570_7974_7079_7424: return Self._petrelDollarType
                         default: break
                         }
+                    case 7:
+                        switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 7) {
+                        case 0x6972_5564_6465_6566: return Self.feedUri
+                        case 0x6469_4464_6465_6566: return Self.feedDid
+                        default: break
+                        }
                     case 8:
                         if _NewCodableMacroSupport.loadU64(_base) == 0x7274_5364_4963_6572 { return Self.recIdStr }
                     default: break
@@ -606,6 +644,9 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
                     case 5:
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "items", count: 5) { return Self.items }
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 7:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "feedUri", count: 7) { return Self.feedUri }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "feedDid", count: 7) { return Self.feedDid }
                     case 8:
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "recIdStr", count: 8) { return Self.recIdStr }
                     default: break
@@ -622,9 +663,12 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_items: [Item]?
                 var _nc_recIdStr: String?
+                var _nc_feedUri: ATProtocolURI?
+                var _nc_feedDid: DID?
                 var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -639,6 +683,14 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
                         if (_ncSeen & (1 << 1)) != 0 { return }
                         _ncSeen |= 1 << 1
                         _nc_recIdStr = try valueDecoder.decode(String.self)
+                    case .feedUri:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_feedUri = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ATProtocolURI.self, name: "feedUri", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .feedDid:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_feedDid = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(DID.self, name: "feedDid", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -653,7 +705,9 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
                 }
                 return Self(
                     items: _nc_items,
-                    recIdStr: _nc_recIdStr
+                    recIdStr: _nc_recIdStr,
+                    feedUri: _nc_feedUri,
+                    feedDid: _nc_feedDid
                 )
             }
         }
@@ -664,9 +718,12 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_items: [Item]?
                 var _nc_recIdStr: String?
+                var _nc_feedUri: ATProtocolURI?
+                var _nc_feedDid: DID?
                 var _ncSeen: UInt32 = 0
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
@@ -684,6 +741,20 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
                             _ncSeen |= 1 << 1
                             try _d._decodeField(into: &_nc_recIdStr)
                         }
+                    case .feedUri:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            _nc_feedUri = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(ATProtocolURI.self, name: "feedUri", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .feedDid:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            _nc_feedDid = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(DID.self, name: "feedDid", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
                     case ._petrelDollarType:
                         try _d._skipUnknownValue(&_c)
                     case ._petrelUnknown:
@@ -700,7 +771,9 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
                 }
                 return Self(
                     items: _nc_items.unsafelyUnwrapped,
-                    recIdStr: _nc_recIdStr.unsafelyUnwrapped
+                    recIdStr: _nc_recIdStr.unsafelyUnwrapped,
+                    feedUri: _nc_feedUri,
+                    feedDid: _nc_feedDid
                 )
             }
         }
@@ -711,8 +784,15 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                d._reserveCompactCapacity(95)
                 try d.encode(field: _NewCodableFields.items, value: self.items)
                 try d._encodePreformatted(",\"recIdStr\":", value: self.recIdStr)
+                if let value = self.feedUri {
+                    try d._encodePreformatted(",\"feedUri\":", value: value)
+                }
+                if let value = self.feedDid {
+                    try d._encodePreformatted(",\"feedDid\":", value: value)
+                }
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
@@ -726,9 +806,12 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_items: [Item]?
                 var _nc_recIdStr: String?
+                var _nc_feedUri: ATProtocolURI?
+                var _nc_feedDid: DID?
                 var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -743,6 +826,14 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
                         if (_ncSeen & (1 << 1)) != 0 { return }
                         _ncSeen |= 1 << 1
                         _nc_recIdStr = try valueDecoder.decode(String.self)
+                    case .feedUri:
+                        if (_ncSeen & (1 << 2)) != 0 { return }
+                        _ncSeen |= 1 << 2
+                        _nc_feedUri = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(ATProtocolURI.self, name: "feedUri", from: &valueDecoder, strict: strict, rejectingNull: true)
+                    case .feedDid:
+                        if (_ncSeen & (1 << 3)) != 0 { return }
+                        _ncSeen |= 1 << 3
+                        _nc_feedDid = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(DID.self, name: "feedDid", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -757,7 +848,9 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
                 }
                 return Self(
                     items: _nc_items,
-                    recIdStr: _nc_recIdStr
+                    recIdStr: _nc_recIdStr,
+                    feedUri: _nc_feedUri,
+                    feedDid: _nc_feedDid
                 )
             }
         }
@@ -768,9 +861,12 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
             from decoder: inout CBORParserDecoder,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_items: [Item]?
                 var _nc_recIdStr: String?
+                var _nc_feedUri: ATProtocolURI?
+                var _nc_feedDid: DID?
                 var _ncSeen: UInt32 = 0
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
@@ -788,6 +884,20 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
                             _ncSeen |= 1 << 1
                             try _d._decodeField(into: &_nc_recIdStr)
                         }
+                    case .feedUri:
+                        if (_ncSeen & (1 << 2)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 2
+                            _nc_feedUri = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(ATProtocolURI.self, name: "feedUri", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
+                    case .feedDid:
+                        if (_ncSeen & (1 << 3)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 3
+                            _nc_feedDid = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(DID.self, name: "feedDid", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                        }
                     case ._petrelDollarType:
                         try _d._skipUnknownValue(&_c)
                     case ._petrelUnknown:
@@ -804,7 +914,9 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
                 }
                 return Self(
                     items: _nc_items.unsafelyUnwrapped,
-                    recIdStr: _nc_recIdStr.unsafelyUnwrapped
+                    recIdStr: _nc_recIdStr.unsafelyUnwrapped,
+                    feedUri: _nc_feedUri,
+                    feedDid: _nc_feedDid
                 )
             }
         }
@@ -817,30 +929,50 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
         ) throws(CodingError.Encoding) {
             var _mapCount = 2
             _mapCount &+= (typeTag != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 41)
+            _mapCount &+= (feedUri != nil ? 1 : 0)
+            _mapCount &+= (feedDid != nil ? 1 : 0)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 79)
             if let typeTag {
                 encoder._appendPreformattedCBOR("\u{65}$type")
                 try encoder.encodeString(typeTag)
             }
             encoder._appendPreformattedCBOR("\u{65}items")
             try encoder.encode(items)
+            if let value = feedDid {
+                encoder._appendPreformattedCBOR("\u{67}feedDid")
+                try encoder.encode(value)
+            }
+            if let value = feedUri {
+                encoder._appendPreformattedCBOR("\u{67}feedUri")
+                try encoder.encode(value)
+            }
             encoder._appendPreformattedCBOR("\u{68}recIdStr")
             try encoder.encode(recIdStr)
             encoder._endCanonicalMap()
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 2)
+            var map = OrderedCBORMap(minimumCapacity: 4)
             let itemsValue = try items.toCBORValue()
             map.append(key: "items", value: itemsValue)
             let recIdStrValue = try recIdStr.toCBORValue()
             map.append(key: "recIdStr", value: recIdStrValue)
+            if let value = feedUri {
+                let feedUriValue = try value.toCBORValue()
+                map.append(key: "feedUri", value: feedUriValue)
+            }
+            if let value = feedDid {
+                let feedDidValue = try value.toCBORValue()
+                map.append(key: "feedDid", value: feedDidValue)
+            }
             return map
         }
 
         private enum CodingKeys: String, CodingKey {
             case items
             case recIdStr
+            case feedUri
+            case feedDid
         }
     }
 
@@ -1141,7 +1273,7 @@ public struct AppBskyUnspeccedGetAtmosphereRecommendedActivity {
 public extension ATProtoClient.App.Bsky.Unspecced {
     // MARK: - getAtmosphereRecommendedActivity
 
-    /// Get recommended Standard.site articles and Grain galleries for Atmosphere Activity in recommendation order. Authentication is optional. Unavailable items are omitted, so the response may contain fewer than the requested limit.
+    /// Get mixed Atmosphere Activity recommendations in recommendation order. Authentication is optional. Unavailable items are omitted, so the response may contain fewer than the requested limit. Send feedback for the returned items to feedUri via feedDid.
     ///
     /// - Parameter input: The input parameters for the request
     /// - Returns: The HTTP status code (always 2xx) and the decoded response body.

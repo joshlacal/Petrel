@@ -15,6 +15,7 @@ public struct AppBskyActorDefs {
         public let displayName: String?
         public let pronouns: String?
         public let avatar: URI?
+        public let banner: URI?
         let _associated: IndirectBox<ProfileAssociated>?
         public var associated: ProfileAssociated? {
             _associated?.value
@@ -46,6 +47,7 @@ public struct AppBskyActorDefs {
             displayName: String? = nil,
             pronouns: String? = nil,
             avatar: URI? = nil,
+            banner: URI? = nil,
             associated: ProfileAssociated? = nil,
             viewer: ViewerState? = nil,
             labels: [ComAtprotoLabelDefs.Label]? = nil,
@@ -60,6 +62,7 @@ public struct AppBskyActorDefs {
             self.displayName = displayName
             self.pronouns = pronouns
             self.avatar = avatar
+            self.banner = banner
             _associated = associated.map { IndirectBox($0) }
             _viewer = viewer.map { IndirectBox($0) }
             self.labels = labels
@@ -77,6 +80,7 @@ public struct AppBskyActorDefs {
             displayName: String?,
             pronouns: String?,
             avatar: URI?,
+            banner: URI?,
             associated: IndirectBox<ProfileAssociated>?,
             viewer: IndirectBox<ViewerState>?,
             labels: [ComAtprotoLabelDefs.Label]?,
@@ -92,6 +96,7 @@ public struct AppBskyActorDefs {
             self.displayName = displayName
             self.pronouns = pronouns
             self.avatar = avatar
+            self.banner = banner
             _associated = associated
             _viewer = viewer
             self.labels = labels
@@ -151,6 +156,14 @@ public struct AppBskyActorDefs {
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("avatar", error)
                 avatar = nil
                 malformedFields.insert("avatar")
+            }
+            do {
+                banner = try container.decodeIfPresent(URI.self, forKey: "banner", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("banner", error)
+                banner = nil
+                malformedFields.insert("banner")
             }
             do {
                 _associated = try (container.decodeIfPresent(ProfileAssociated.self, forKey: "associated", rejectingNull: strict)).map { IndirectBox($0) }
@@ -229,6 +242,9 @@ public struct AppBskyActorDefs {
             if let value = avatar {
                 try container.encode(value, forKey: .avatar)
             }
+            if let value = banner {
+                try container.encode(value, forKey: .banner)
+            }
             if let value = _associated?.value {
                 try container.encode(value, forKey: .associated)
             }
@@ -265,6 +281,7 @@ public struct AppBskyActorDefs {
             case displayName
             case pronouns
             case avatar
+            case banner
             case associated
             case viewer
             case labels
@@ -283,6 +300,7 @@ public struct AppBskyActorDefs {
                 case .displayName: "displayName"
                 case .pronouns: "pronouns"
                 case .avatar: "avatar"
+                case .banner: "banner"
                 case .associated: "associated"
                 case .viewer: "viewer"
                 case .labels: "labels"
@@ -313,6 +331,7 @@ public struct AppBskyActorDefs {
                         switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 6) {
                         case 0x656C_646E_646E_6168: return Self.handle
                         case 0x7261_7461_7461_7661: return Self.avatar
+                        case 0x7265_6E6E_6E6E_6162: return Self.banner
                         case 0x7265_7765_7765_6976: return Self.viewer
                         case 0x736C_6562_6562_616C: return Self.labels
                         case 0x7375_7461_7461_7473: return Self.status
@@ -341,6 +360,7 @@ public struct AppBskyActorDefs {
                     case 6:
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "handle", count: 6) { return Self.handle }
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "avatar", count: 6) { return Self.avatar }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "banner", count: 6) { return Self.banner }
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "viewer", count: 6) { return Self.viewer }
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "labels", count: 6) { return Self.labels }
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "status", count: 6) { return Self.status }
@@ -375,6 +395,7 @@ public struct AppBskyActorDefs {
                 var _nc_displayName: String?
                 var _nc_pronouns: String?
                 var _nc_avatar: URI?
+                var _nc_banner: URI?
                 var _nc_associated: IndirectBox<ProfileAssociated>?
                 var _nc_viewer: IndirectBox<ViewerState>?
                 var _nc_labels: [ComAtprotoLabelDefs.Label]?
@@ -414,38 +435,42 @@ public struct AppBskyActorDefs {
                         if (_ncSeen & (1 << 4)) != 0 { return }
                         _ncSeen |= 1 << 4
                         _nc_avatar = try _LexiconNewCodableHelpers.decodeOptionalLenient(URI.self, name: "avatar", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .associated:
+                    case .banner:
                         if (_ncSeen & (1 << 5)) != 0 { return }
                         _ncSeen |= 1 << 5
-                        _nc_associated = try _LexiconNewCodableHelpers.decodeOptionalLenient(ProfileAssociated.self, name: "associated", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
-                    case .viewer:
+                        _nc_banner = try _LexiconNewCodableHelpers.decodeOptionalLenient(URI.self, name: "banner", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .associated:
                         if (_ncSeen & (1 << 6)) != 0 { return }
                         _ncSeen |= 1 << 6
-                        _nc_viewer = try _LexiconNewCodableHelpers.decodeOptionalLenient(ViewerState.self, name: "viewer", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
-                    case .labels:
+                        _nc_associated = try _LexiconNewCodableHelpers.decodeOptionalLenient(ProfileAssociated.self, name: "associated", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                    case .viewer:
                         if (_ncSeen & (1 << 7)) != 0 { return }
                         _ncSeen |= 1 << 7
-                        _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenient([ComAtprotoLabelDefs.Label].self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .createdAt:
+                        _nc_viewer = try _LexiconNewCodableHelpers.decodeOptionalLenient(ViewerState.self, name: "viewer", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                    case .labels:
                         if (_ncSeen & (1 << 8)) != 0 { return }
                         _ncSeen |= 1 << 8
-                        _nc_createdAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "createdAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .verification:
+                        _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenient([ComAtprotoLabelDefs.Label].self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .createdAt:
                         if (_ncSeen & (1 << 9)) != 0 { return }
                         _ncSeen |= 1 << 9
-                        _nc_verification = try _LexiconNewCodableHelpers.decodeOptionalLenient(VerificationState.self, name: "verification", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .status:
+                        _nc_createdAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "createdAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .verification:
                         if (_ncSeen & (1 << 10)) != 0 { return }
                         _ncSeen |= 1 << 10
-                        _nc_status = try _LexiconNewCodableHelpers.decodeOptionalLenient(StatusView.self, name: "status", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
-                    case .debug:
+                        _nc_verification = try _LexiconNewCodableHelpers.decodeOptionalLenient(VerificationState.self, name: "verification", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .status:
                         if (_ncSeen & (1 << 11)) != 0 { return }
                         _ncSeen |= 1 << 11
+                        _nc_status = try _LexiconNewCodableHelpers.decodeOptionalLenient(StatusView.self, name: "status", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                    case .debug:
+                        if (_ncSeen & (1 << 12)) != 0 { return }
+                        _ncSeen |= 1 << 12
                         _nc_debug = try _LexiconNewCodableHelpers.decodeOptionalNullAware(ATProtocolUnknown.self, name: "debug", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            if (_ncSeen & (1 << 12)) != 0 { return }
-                            _ncSeen |= 1 << 12
+                            if (_ncSeen & (1 << 13)) != 0 { return }
+                            _ncSeen |= 1 << 13
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
@@ -471,6 +496,7 @@ public struct AppBskyActorDefs {
                     displayName: _nc_displayName,
                     pronouns: _nc_pronouns,
                     avatar: _nc_avatar,
+                    banner: _nc_banner,
                     associated: _nc_associated,
                     viewer: _nc_viewer,
                     labels: _nc_labels,
@@ -496,6 +522,7 @@ public struct AppBskyActorDefs {
                 var _nc_displayName: String?
                 var _nc_pronouns: String?
                 var _nc_avatar: URI?
+                var _nc_banner: URI?
                 var _nc_associated: IndirectBox<ProfileAssociated>?
                 var _nc_viewer: IndirectBox<ViewerState>?
                 var _nc_labels: [ComAtprotoLabelDefs.Label]?
@@ -510,7 +537,7 @@ public struct AppBskyActorDefs {
                     spec: do {
                         if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
                             if !hidingTypeTag {
-                                _ncSeen |= 1 << 12
+                                _ncSeen |= 1 << 13
                                 _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
                             } else {
                                 try _d._skipUnknownValue(&_c)
@@ -546,38 +573,42 @@ public struct AppBskyActorDefs {
                             _ncSeen |= 1 << 4
                             if !_c.hasMore { break spec }
                         }
-                        if _d._tryMatchSpecKey("\"associated\":", cursor: _c) {
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"banner\":", URI.self, name: "banner", into: &_nc_banner, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
                             _ncSeen |= 1 << 5
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"associated\":", cursor: _c) {
+                            _ncSeen |= 1 << 6
                             _nc_associated = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(ProfileAssociated.self, name: "associated", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                             _c.hasMore = try _d._advanceObjectField(&_c)
                             if !_c.hasMore { break spec }
                         }
                         if _d._tryMatchSpecKey("\"viewer\":", cursor: _c) {
-                            _ncSeen |= 1 << 6
+                            _ncSeen |= 1 << 7
                             _nc_viewer = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(ViewerState.self, name: "viewer", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                             _c.hasMore = try _d._advanceObjectField(&_c)
                             if !_c.hasMore { break spec }
                         }
                         if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"labels\":", [ComAtprotoLabelDefs.Label].self, name: "labels", into: &_nc_labels, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 7
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"createdAt\":", ATProtocolDate.self, name: "createdAt", into: &_nc_createdAt, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
                             _ncSeen |= 1 << 8
                             if !_c.hasMore { break spec }
                         }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"verification\":", VerificationState.self, name: "verification", into: &_nc_verification, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"createdAt\":", ATProtocolDate.self, name: "createdAt", into: &_nc_createdAt, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
                             _ncSeen |= 1 << 9
                             if !_c.hasMore { break spec }
                         }
-                        if _d._tryMatchSpecKey("\"status\":", cursor: _c) {
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"verification\":", VerificationState.self, name: "verification", into: &_nc_verification, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
                             _ncSeen |= 1 << 10
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"status\":", cursor: _c) {
+                            _ncSeen |= 1 << 11
                             _nc_status = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(StatusView.self, name: "status", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                             _c.hasMore = try _d._advanceObjectField(&_c)
                             if !_c.hasMore { break spec }
                         }
                         if _d._tryMatchSpecKey("\"debug\":", cursor: _c) {
-                            _ncSeen |= 1 << 11
+                            _ncSeen |= 1 << 12
                             _nc_debug = try _LexiconNewCodableHelpers.decodeOptionalNullAwareFast(ATProtocolUnknown.self, name: "debug", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                             _c.hasMore = try _d._advanceObjectField(&_c)
                             if !_c.hasMore { break spec }
@@ -621,58 +652,65 @@ public struct AppBskyActorDefs {
                             _ncSeen |= 1 << 4
                             _nc_avatar = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(URI.self, name: "avatar", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .associated:
+                    case .banner:
                         if (_ncSeen & (1 << 5)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 5
-                            _nc_associated = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(ProfileAssociated.self, name: "associated", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                            _nc_banner = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(URI.self, name: "banner", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .viewer:
+                    case .associated:
                         if (_ncSeen & (1 << 6)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 6
-                            _nc_viewer = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(ViewerState.self, name: "viewer", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                            _nc_associated = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(ProfileAssociated.self, name: "associated", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                         }
-                    case .labels:
+                    case .viewer:
                         if (_ncSeen & (1 << 7)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 7
-                            _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenientFast([ComAtprotoLabelDefs.Label].self, name: "labels", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_viewer = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(ViewerState.self, name: "viewer", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                         }
-                    case .createdAt:
+                    case .labels:
                         if (_ncSeen & (1 << 8)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 8
-                            _nc_createdAt = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(ATProtocolDate.self, name: "createdAt", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenientFast([ComAtprotoLabelDefs.Label].self, name: "labels", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .verification:
+                    case .createdAt:
                         if (_ncSeen & (1 << 9)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 9
-                            _nc_verification = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(VerificationState.self, name: "verification", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_createdAt = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(ATProtocolDate.self, name: "createdAt", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .status:
+                    case .verification:
                         if (_ncSeen & (1 << 10)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 10
-                            _nc_status = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(StatusView.self, name: "status", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                            _nc_verification = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(VerificationState.self, name: "verification", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .debug:
+                    case .status:
                         if (_ncSeen & (1 << 11)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 11
+                            _nc_status = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(StatusView.self, name: "status", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                        }
+                    case .debug:
+                        if (_ncSeen & (1 << 12)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 12
                             _nc_debug = try _LexiconNewCodableHelpers.decodeOptionalNullAwareFast(ATProtocolUnknown.self, name: "debug", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
                     case ._petrelDollarType:
-                        if !hidingTypeTag && (_ncSeen & (1 << 12)) == 0 {
-                            _ncSeen |= 1 << 12
+                        if !hidingTypeTag && (_ncSeen & (1 << 13)) == 0 {
+                            _ncSeen |= 1 << 13
                             _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
                         } else {
                             try _d._skipUnknownValue(&_c)
@@ -695,6 +733,7 @@ public struct AppBskyActorDefs {
                     displayName: _nc_displayName,
                     pronouns: _nc_pronouns,
                     avatar: _nc_avatar,
+                    banner: _nc_banner,
                     associated: _nc_associated,
                     viewer: _nc_viewer,
                     labels: _nc_labels,
@@ -714,7 +753,7 @@ public struct AppBskyActorDefs {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(324)
+                d._reserveCompactCapacity(346)
                 try d._encodePreformatted("\"did\":", value: self.did)
                 try d._encodePreformatted(",\"handle\":", value: self.handle)
                 if let value = self.displayName {
@@ -725,6 +764,9 @@ public struct AppBskyActorDefs {
                 }
                 if let value = self.avatar {
                     try d._encodePreformatted(",\"avatar\":", value: value)
+                }
+                if let value = self.banner {
+                    try d._encodePreformatted(",\"banner\":", value: value)
                 }
                 if let value = self._associated?.value {
                     try d.encode(field: _NewCodableFields.associated, value: value)
@@ -773,6 +815,7 @@ public struct AppBskyActorDefs {
                 var _nc_displayName: String?
                 var _nc_pronouns: String?
                 var _nc_avatar: URI?
+                var _nc_banner: URI?
                 var _nc_associated: IndirectBox<ProfileAssociated>?
                 var _nc_viewer: IndirectBox<ViewerState>?
                 var _nc_labels: [ComAtprotoLabelDefs.Label]?
@@ -812,38 +855,42 @@ public struct AppBskyActorDefs {
                         if (_ncSeen & (1 << 4)) != 0 { return }
                         _ncSeen |= 1 << 4
                         _nc_avatar = try _LexiconCBORHelpers.decodeOptionalLenient(URI.self, name: "avatar", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .associated:
+                    case .banner:
                         if (_ncSeen & (1 << 5)) != 0 { return }
                         _ncSeen |= 1 << 5
-                        _nc_associated = try _LexiconCBORHelpers.decodeOptionalLenient(ProfileAssociated.self, name: "associated", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
-                    case .viewer:
+                        _nc_banner = try _LexiconCBORHelpers.decodeOptionalLenient(URI.self, name: "banner", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .associated:
                         if (_ncSeen & (1 << 6)) != 0 { return }
                         _ncSeen |= 1 << 6
-                        _nc_viewer = try _LexiconCBORHelpers.decodeOptionalLenient(ViewerState.self, name: "viewer", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
-                    case .labels:
+                        _nc_associated = try _LexiconCBORHelpers.decodeOptionalLenient(ProfileAssociated.self, name: "associated", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                    case .viewer:
                         if (_ncSeen & (1 << 7)) != 0 { return }
                         _ncSeen |= 1 << 7
-                        _nc_labels = try _LexiconCBORHelpers.decodeOptionalLenient([ComAtprotoLabelDefs.Label].self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .createdAt:
+                        _nc_viewer = try _LexiconCBORHelpers.decodeOptionalLenient(ViewerState.self, name: "viewer", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                    case .labels:
                         if (_ncSeen & (1 << 8)) != 0 { return }
                         _ncSeen |= 1 << 8
-                        _nc_createdAt = try _LexiconCBORHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "createdAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .verification:
+                        _nc_labels = try _LexiconCBORHelpers.decodeOptionalLenient([ComAtprotoLabelDefs.Label].self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .createdAt:
                         if (_ncSeen & (1 << 9)) != 0 { return }
                         _ncSeen |= 1 << 9
-                        _nc_verification = try _LexiconCBORHelpers.decodeOptionalLenient(VerificationState.self, name: "verification", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .status:
+                        _nc_createdAt = try _LexiconCBORHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "createdAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .verification:
                         if (_ncSeen & (1 << 10)) != 0 { return }
                         _ncSeen |= 1 << 10
-                        _nc_status = try _LexiconCBORHelpers.decodeOptionalLenient(StatusView.self, name: "status", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
-                    case .debug:
+                        _nc_verification = try _LexiconCBORHelpers.decodeOptionalLenient(VerificationState.self, name: "verification", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .status:
                         if (_ncSeen & (1 << 11)) != 0 { return }
                         _ncSeen |= 1 << 11
+                        _nc_status = try _LexiconCBORHelpers.decodeOptionalLenient(StatusView.self, name: "status", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                    case .debug:
+                        if (_ncSeen & (1 << 12)) != 0 { return }
+                        _ncSeen |= 1 << 12
                         _nc_debug = try _LexiconCBORHelpers.decodeOptionalNullAware(ATProtocolUnknown.self, name: "debug", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            if (_ncSeen & (1 << 12)) != 0 { return }
-                            _ncSeen |= 1 << 12
+                            if (_ncSeen & (1 << 13)) != 0 { return }
+                            _ncSeen |= 1 << 13
                             _ncWireTypeTag = _LexiconCBORHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
@@ -869,6 +916,7 @@ public struct AppBskyActorDefs {
                     displayName: _nc_displayName,
                     pronouns: _nc_pronouns,
                     avatar: _nc_avatar,
+                    banner: _nc_banner,
                     associated: _nc_associated,
                     viewer: _nc_viewer,
                     labels: _nc_labels,
@@ -895,6 +943,7 @@ public struct AppBskyActorDefs {
                 var _nc_displayName: String?
                 var _nc_pronouns: String?
                 var _nc_avatar: URI?
+                var _nc_banner: URI?
                 var _nc_associated: IndirectBox<ProfileAssociated>?
                 var _nc_viewer: IndirectBox<ViewerState>?
                 var _nc_labels: [ComAtprotoLabelDefs.Label]?
@@ -942,58 +991,65 @@ public struct AppBskyActorDefs {
                             _ncSeen |= 1 << 4
                             _nc_avatar = try _LexiconCBORHelpers.decodeOptionalLenientFast(URI.self, name: "avatar", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .associated:
+                    case .banner:
                         if (_ncSeen & (1 << 5)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 5
-                            _nc_associated = try _LexiconCBORHelpers.decodeOptionalLenientFast(ProfileAssociated.self, name: "associated", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                            _nc_banner = try _LexiconCBORHelpers.decodeOptionalLenientFast(URI.self, name: "banner", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .viewer:
+                    case .associated:
                         if (_ncSeen & (1 << 6)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 6
-                            _nc_viewer = try _LexiconCBORHelpers.decodeOptionalLenientFast(ViewerState.self, name: "viewer", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                            _nc_associated = try _LexiconCBORHelpers.decodeOptionalLenientFast(ProfileAssociated.self, name: "associated", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                         }
-                    case .labels:
+                    case .viewer:
                         if (_ncSeen & (1 << 7)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 7
-                            _nc_labels = try _LexiconCBORHelpers.decodeOptionalLenientFast([ComAtprotoLabelDefs.Label].self, name: "labels", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_viewer = try _LexiconCBORHelpers.decodeOptionalLenientFast(ViewerState.self, name: "viewer", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                         }
-                    case .createdAt:
+                    case .labels:
                         if (_ncSeen & (1 << 8)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 8
-                            _nc_createdAt = try _LexiconCBORHelpers.decodeOptionalLenientFast(ATProtocolDate.self, name: "createdAt", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_labels = try _LexiconCBORHelpers.decodeOptionalLenientFast([ComAtprotoLabelDefs.Label].self, name: "labels", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .verification:
+                    case .createdAt:
                         if (_ncSeen & (1 << 9)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 9
-                            _nc_verification = try _LexiconCBORHelpers.decodeOptionalLenientFast(VerificationState.self, name: "verification", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_createdAt = try _LexiconCBORHelpers.decodeOptionalLenientFast(ATProtocolDate.self, name: "createdAt", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .status:
+                    case .verification:
                         if (_ncSeen & (1 << 10)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 10
-                            _nc_status = try _LexiconCBORHelpers.decodeOptionalLenientFast(StatusView.self, name: "status", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                            _nc_verification = try _LexiconCBORHelpers.decodeOptionalLenientFast(VerificationState.self, name: "verification", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .debug:
+                    case .status:
                         if (_ncSeen & (1 << 11)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 11
+                            _nc_status = try _LexiconCBORHelpers.decodeOptionalLenientFast(StatusView.self, name: "status", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                        }
+                    case .debug:
+                        if (_ncSeen & (1 << 12)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 12
                             _nc_debug = try _LexiconCBORHelpers.decodeOptionalNullAwareFast(ATProtocolUnknown.self, name: "debug", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
                     case ._petrelDollarType:
-                        if !hidingTypeTag && (_ncSeen & (1 << 12)) == 0 {
-                            _ncSeen |= 1 << 12
+                        if !hidingTypeTag && (_ncSeen & (1 << 13)) == 0 {
+                            _ncSeen |= 1 << 13
                             _ncWireTypeTag = try _LexiconCBORHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
                         } else {
                             try _d._skipUnknownValue(&_c)
@@ -1016,6 +1072,7 @@ public struct AppBskyActorDefs {
                     displayName: _nc_displayName,
                     pronouns: _nc_pronouns,
                     avatar: _nc_avatar,
+                    banner: _nc_banner,
                     associated: _nc_associated,
                     viewer: _nc_viewer,
                     labels: _nc_labels,
@@ -1046,6 +1103,9 @@ public struct AppBskyActorDefs {
                 }
                 if let value = self.avatar {
                     try d.encode(field: _NewCodableFields.avatar, value: value)
+                }
+                if let value = self.banner {
+                    try d.encode(field: _NewCodableFields.banner, value: value)
                 }
                 try d.encode(field: _NewCodableFields.handle, value: self.handle)
                 if let value = self.labels {
@@ -1095,6 +1155,7 @@ public struct AppBskyActorDefs {
             _mapCount &+= (displayName != nil ? 1 : 0)
             _mapCount &+= (pronouns != nil ? 1 : 0)
             _mapCount &+= (avatar != nil ? 1 : 0)
+            _mapCount &+= (banner != nil ? 1 : 0)
             _mapCount &+= (_associated?.value != nil ? 1 : 0)
             _mapCount &+= (_viewer?.value != nil ? 1 : 0)
             _mapCount &+= (labels != nil ? 1 : 0)
@@ -1102,7 +1163,7 @@ public struct AppBskyActorDefs {
             _mapCount &+= (verification != nil ? 1 : 0)
             _mapCount &+= (_status?.value != nil ? 1 : 0)
             _mapCount &+= (debug != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 272)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 290)
             encoder._appendPreformattedCBOR("\u{63}did")
             try encoder.encode(did)
             if let _cborTag {
@@ -1115,6 +1176,10 @@ public struct AppBskyActorDefs {
             }
             if let value = avatar {
                 encoder._appendPreformattedCBOR("\u{66}avatar")
+                try encoder.encode(value)
+            }
+            if let value = banner {
+                encoder._appendPreformattedCBOR("\u{66}banner")
                 try encoder.encode(value)
             }
             encoder._appendPreformattedCBOR("\u{66}handle")
@@ -1168,6 +1233,11 @@ public struct AppBskyActorDefs {
                 hasher.combine(nil as Int?)
             }
             if let value = avatar {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            if let value = banner {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -1231,6 +1301,9 @@ public struct AppBskyActorDefs {
             if lhs.avatar != rhs.avatar {
                 return false
             }
+            if lhs.banner != rhs.banner {
+                return false
+            }
             if lhs._associated?.value != rhs._associated?.value {
                 return false
             }
@@ -1256,7 +1329,7 @@ public struct AppBskyActorDefs {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 12)
+            var map = OrderedCBORMap(minimumCapacity: 13)
             let didValue = try did.toCBORValue()
             map.append(key: "did", value: didValue)
             let handleValue = try handle.toCBORValue()
@@ -1272,6 +1345,10 @@ public struct AppBskyActorDefs {
             if let value = avatar {
                 let avatarValue = try value.toCBORValue()
                 map.append(key: "avatar", value: avatarValue)
+            }
+            if let value = banner {
+                let bannerValue = try value.toCBORValue()
+                map.append(key: "banner", value: bannerValue)
             }
             if let value = _associated?.value {
                 let associatedValue = try value.toCBORValue()
@@ -1307,7 +1384,7 @@ public struct AppBskyActorDefs {
             return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "did", "handle", "displayName", "pronouns", "avatar", "associated", "viewer", "labels", "createdAt", "verification", "status", "debug"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "did", "handle", "displayName", "pronouns", "avatar", "banner", "associated", "viewer", "labels", "createdAt", "verification", "status", "debug"]
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
@@ -1318,6 +1395,7 @@ public struct AppBskyActorDefs {
             case "displayName": return displayName != nil
             case "pronouns": return pronouns != nil
             case "avatar": return avatar != nil
+            case "banner": return banner != nil
             case "associated": return _associated?.value != nil
             case "viewer": return _viewer?.value != nil
             case "labels": return labels != nil
@@ -1336,6 +1414,7 @@ public struct AppBskyActorDefs {
             case displayName
             case pronouns
             case avatar
+            case banner
             case associated
             case viewer
             case labels
@@ -1355,6 +1434,7 @@ public struct AppBskyActorDefs {
         public let pronouns: String?
         public let description: String?
         public let avatar: URI?
+        public let banner: URI?
         let _associated: IndirectBox<ProfileAssociated>?
         public var associated: ProfileAssociated? {
             _associated?.value
@@ -1388,6 +1468,7 @@ public struct AppBskyActorDefs {
             pronouns: String? = nil,
             description: String? = nil,
             avatar: URI? = nil,
+            banner: URI? = nil,
             associated: ProfileAssociated? = nil,
             indexedAt: ATProtocolDate? = nil,
             createdAt: ATProtocolDate? = nil,
@@ -1404,6 +1485,7 @@ public struct AppBskyActorDefs {
             self.pronouns = pronouns
             self.description = description
             self.avatar = avatar
+            self.banner = banner
             _associated = associated.map { IndirectBox($0) }
             self.indexedAt = indexedAt
             self.createdAt = createdAt
@@ -1423,6 +1505,7 @@ public struct AppBskyActorDefs {
             pronouns: String?,
             description: String?,
             avatar: URI?,
+            banner: URI?,
             associated: IndirectBox<ProfileAssociated>?,
             indexedAt: ATProtocolDate?,
             createdAt: ATProtocolDate?,
@@ -1440,6 +1523,7 @@ public struct AppBskyActorDefs {
             self.pronouns = pronouns
             self.description = description
             self.avatar = avatar
+            self.banner = banner
             _associated = associated
             self.indexedAt = indexedAt
             self.createdAt = createdAt
@@ -1508,6 +1592,14 @@ public struct AppBskyActorDefs {
                 _LexiconDecodeDiagnostics.optionalPropertyDegraded("avatar", error)
                 avatar = nil
                 malformedFields.insert("avatar")
+            }
+            do {
+                banner = try container.decodeIfPresent(URI.self, forKey: "banner", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("banner", error)
+                banner = nil
+                malformedFields.insert("banner")
             }
             do {
                 _associated = try (container.decodeIfPresent(ProfileAssociated.self, forKey: "associated", rejectingNull: strict)).map { IndirectBox($0) }
@@ -1597,6 +1689,9 @@ public struct AppBskyActorDefs {
             if let value = avatar {
                 try container.encode(value, forKey: .avatar)
             }
+            if let value = banner {
+                try container.encode(value, forKey: .banner)
+            }
             if let value = _associated?.value {
                 try container.encode(value, forKey: .associated)
             }
@@ -1637,6 +1732,7 @@ public struct AppBskyActorDefs {
             case pronouns
             case description
             case avatar
+            case banner
             case associated
             case indexedAt
             case createdAt
@@ -1657,6 +1753,7 @@ public struct AppBskyActorDefs {
                 case .pronouns: "pronouns"
                 case .description: "description"
                 case .avatar: "avatar"
+                case .banner: "banner"
                 case .associated: "associated"
                 case .indexedAt: "indexedAt"
                 case .createdAt: "createdAt"
@@ -1688,6 +1785,7 @@ public struct AppBskyActorDefs {
                         switch _NewCodableMacroSupport.loadPacked5to7(_base, count: 6) {
                         case 0x656C_646E_646E_6168: return Self.handle
                         case 0x7261_7461_7461_7661: return Self.avatar
+                        case 0x7265_6E6E_6E6E_6162: return Self.banner
                         case 0x7265_7765_7765_6976: return Self.viewer
                         case 0x736C_6562_6562_616C: return Self.labels
                         case 0x7375_7461_7461_7473: return Self.status
@@ -1728,6 +1826,7 @@ public struct AppBskyActorDefs {
                     case 6:
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "handle", count: 6) { return Self.handle }
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "avatar", count: 6) { return Self.avatar }
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "banner", count: 6) { return Self.banner }
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "viewer", count: 6) { return Self.viewer }
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "labels", count: 6) { return Self.labels }
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "status", count: 6) { return Self.status }
@@ -1765,6 +1864,7 @@ public struct AppBskyActorDefs {
                 var _nc_pronouns: String?
                 var _nc_description: String?
                 var _nc_avatar: URI?
+                var _nc_banner: URI?
                 var _nc_associated: IndirectBox<ProfileAssociated>?
                 var _nc_indexedAt: ATProtocolDate?
                 var _nc_createdAt: ATProtocolDate?
@@ -1809,42 +1909,46 @@ public struct AppBskyActorDefs {
                         if (_ncSeen & (1 << 5)) != 0 { return }
                         _ncSeen |= 1 << 5
                         _nc_avatar = try _LexiconNewCodableHelpers.decodeOptionalLenient(URI.self, name: "avatar", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .associated:
+                    case .banner:
                         if (_ncSeen & (1 << 6)) != 0 { return }
                         _ncSeen |= 1 << 6
-                        _nc_associated = try _LexiconNewCodableHelpers.decodeOptionalLenient(ProfileAssociated.self, name: "associated", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
-                    case .indexedAt:
+                        _nc_banner = try _LexiconNewCodableHelpers.decodeOptionalLenient(URI.self, name: "banner", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .associated:
                         if (_ncSeen & (1 << 7)) != 0 { return }
                         _ncSeen |= 1 << 7
-                        _nc_indexedAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "indexedAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .createdAt:
+                        _nc_associated = try _LexiconNewCodableHelpers.decodeOptionalLenient(ProfileAssociated.self, name: "associated", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                    case .indexedAt:
                         if (_ncSeen & (1 << 8)) != 0 { return }
                         _ncSeen |= 1 << 8
-                        _nc_createdAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "createdAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .viewer:
+                        _nc_indexedAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "indexedAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .createdAt:
                         if (_ncSeen & (1 << 9)) != 0 { return }
                         _ncSeen |= 1 << 9
-                        _nc_viewer = try _LexiconNewCodableHelpers.decodeOptionalLenient(ViewerState.self, name: "viewer", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
-                    case .labels:
+                        _nc_createdAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "createdAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .viewer:
                         if (_ncSeen & (1 << 10)) != 0 { return }
                         _ncSeen |= 1 << 10
-                        _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenient([ComAtprotoLabelDefs.Label].self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .verification:
+                        _nc_viewer = try _LexiconNewCodableHelpers.decodeOptionalLenient(ViewerState.self, name: "viewer", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                    case .labels:
                         if (_ncSeen & (1 << 11)) != 0 { return }
                         _ncSeen |= 1 << 11
-                        _nc_verification = try _LexiconNewCodableHelpers.decodeOptionalLenient(VerificationState.self, name: "verification", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .status:
+                        _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenient([ComAtprotoLabelDefs.Label].self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .verification:
                         if (_ncSeen & (1 << 12)) != 0 { return }
                         _ncSeen |= 1 << 12
-                        _nc_status = try _LexiconNewCodableHelpers.decodeOptionalLenient(StatusView.self, name: "status", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
-                    case .debug:
+                        _nc_verification = try _LexiconNewCodableHelpers.decodeOptionalLenient(VerificationState.self, name: "verification", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .status:
                         if (_ncSeen & (1 << 13)) != 0 { return }
                         _ncSeen |= 1 << 13
+                        _nc_status = try _LexiconNewCodableHelpers.decodeOptionalLenient(StatusView.self, name: "status", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                    case .debug:
+                        if (_ncSeen & (1 << 14)) != 0 { return }
+                        _ncSeen |= 1 << 14
                         _nc_debug = try _LexiconNewCodableHelpers.decodeOptionalNullAware(ATProtocolUnknown.self, name: "debug", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            if (_ncSeen & (1 << 14)) != 0 { return }
-                            _ncSeen |= 1 << 14
+                            if (_ncSeen & (1 << 15)) != 0 { return }
+                            _ncSeen |= 1 << 15
                             _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
@@ -1871,6 +1975,7 @@ public struct AppBskyActorDefs {
                     pronouns: _nc_pronouns,
                     description: _nc_description,
                     avatar: _nc_avatar,
+                    banner: _nc_banner,
                     associated: _nc_associated,
                     indexedAt: _nc_indexedAt,
                     createdAt: _nc_createdAt,
@@ -1898,6 +2003,7 @@ public struct AppBskyActorDefs {
                 var _nc_pronouns: String?
                 var _nc_description: String?
                 var _nc_avatar: URI?
+                var _nc_banner: URI?
                 var _nc_associated: IndirectBox<ProfileAssociated>?
                 var _nc_indexedAt: ATProtocolDate?
                 var _nc_createdAt: ATProtocolDate?
@@ -1913,7 +2019,7 @@ public struct AppBskyActorDefs {
                     spec: do {
                         if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
                             if !hidingTypeTag {
-                                _ncSeen |= 1 << 14
+                                _ncSeen |= 1 << 15
                                 _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
                             } else {
                                 try _d._skipUnknownValue(&_c)
@@ -1953,42 +2059,46 @@ public struct AppBskyActorDefs {
                             _ncSeen |= 1 << 5
                             if !_c.hasMore { break spec }
                         }
-                        if _d._tryMatchSpecKey("\"associated\":", cursor: _c) {
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"banner\":", URI.self, name: "banner", into: &_nc_banner, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
                             _ncSeen |= 1 << 6
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"associated\":", cursor: _c) {
+                            _ncSeen |= 1 << 7
                             _nc_associated = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(ProfileAssociated.self, name: "associated", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                             _c.hasMore = try _d._advanceObjectField(&_c)
                             if !_c.hasMore { break spec }
                         }
                         if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"indexedAt\":", ATProtocolDate.self, name: "indexedAt", into: &_nc_indexedAt, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 7
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"createdAt\":", ATProtocolDate.self, name: "createdAt", into: &_nc_createdAt, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
                             _ncSeen |= 1 << 8
                             if !_c.hasMore { break spec }
                         }
-                        if _d._tryMatchSpecKey("\"viewer\":", cursor: _c) {
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"createdAt\":", ATProtocolDate.self, name: "createdAt", into: &_nc_createdAt, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
                             _ncSeen |= 1 << 9
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"viewer\":", cursor: _c) {
+                            _ncSeen |= 1 << 10
                             _nc_viewer = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(ViewerState.self, name: "viewer", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                             _c.hasMore = try _d._advanceObjectField(&_c)
                             if !_c.hasMore { break spec }
                         }
                         if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"labels\":", [ComAtprotoLabelDefs.Label].self, name: "labels", into: &_nc_labels, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
-                            _ncSeen |= 1 << 10
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"verification\":", VerificationState.self, name: "verification", into: &_nc_verification, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
                             _ncSeen |= 1 << 11
                             if !_c.hasMore { break spec }
                         }
-                        if _d._tryMatchSpecKey("\"status\":", cursor: _c) {
+                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientFast("\"verification\":", VerificationState.self, name: "verification", into: &_nc_verification, from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields) {
                             _ncSeen |= 1 << 12
+                            if !_c.hasMore { break spec }
+                        }
+                        if _d._tryMatchSpecKey("\"status\":", cursor: _c) {
+                            _ncSeen |= 1 << 13
                             _nc_status = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(StatusView.self, name: "status", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                             _c.hasMore = try _d._advanceObjectField(&_c)
                             if !_c.hasMore { break spec }
                         }
                         if _d._tryMatchSpecKey("\"debug\":", cursor: _c) {
-                            _ncSeen |= 1 << 13
+                            _ncSeen |= 1 << 14
                             _nc_debug = try _LexiconNewCodableHelpers.decodeOptionalNullAwareFast(ATProtocolUnknown.self, name: "debug", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                             _c.hasMore = try _d._advanceObjectField(&_c)
                             if !_c.hasMore { break spec }
@@ -2039,65 +2149,72 @@ public struct AppBskyActorDefs {
                             _ncSeen |= 1 << 5
                             _nc_avatar = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(URI.self, name: "avatar", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .associated:
+                    case .banner:
                         if (_ncSeen & (1 << 6)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 6
-                            _nc_associated = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(ProfileAssociated.self, name: "associated", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                            _nc_banner = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(URI.self, name: "banner", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .indexedAt:
+                    case .associated:
                         if (_ncSeen & (1 << 7)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 7
-                            _nc_indexedAt = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(ATProtocolDate.self, name: "indexedAt", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_associated = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(ProfileAssociated.self, name: "associated", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                         }
-                    case .createdAt:
+                    case .indexedAt:
                         if (_ncSeen & (1 << 8)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 8
-                            _nc_createdAt = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(ATProtocolDate.self, name: "createdAt", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_indexedAt = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(ATProtocolDate.self, name: "indexedAt", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .viewer:
+                    case .createdAt:
                         if (_ncSeen & (1 << 9)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 9
-                            _nc_viewer = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(ViewerState.self, name: "viewer", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                            _nc_createdAt = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(ATProtocolDate.self, name: "createdAt", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .labels:
+                    case .viewer:
                         if (_ncSeen & (1 << 10)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 10
-                            _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenientFast([ComAtprotoLabelDefs.Label].self, name: "labels", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_viewer = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(ViewerState.self, name: "viewer", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                         }
-                    case .verification:
+                    case .labels:
                         if (_ncSeen & (1 << 11)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 11
-                            _nc_verification = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(VerificationState.self, name: "verification", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_labels = try _LexiconNewCodableHelpers.decodeOptionalLenientFast([ComAtprotoLabelDefs.Label].self, name: "labels", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .status:
+                    case .verification:
                         if (_ncSeen & (1 << 12)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 12
-                            _nc_status = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(StatusView.self, name: "status", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                            _nc_verification = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(VerificationState.self, name: "verification", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .debug:
+                    case .status:
                         if (_ncSeen & (1 << 13)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 13
+                            _nc_status = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(StatusView.self, name: "status", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                        }
+                    case .debug:
+                        if (_ncSeen & (1 << 14)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 14
                             _nc_debug = try _LexiconNewCodableHelpers.decodeOptionalNullAwareFast(ATProtocolUnknown.self, name: "debug", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
                     case ._petrelDollarType:
-                        if !hidingTypeTag && (_ncSeen & (1 << 14)) == 0 {
-                            _ncSeen |= 1 << 14
+                        if !hidingTypeTag && (_ncSeen & (1 << 15)) == 0 {
+                            _ncSeen |= 1 << 15
                             _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
                         } else {
                             try _d._skipUnknownValue(&_c)
@@ -2121,6 +2238,7 @@ public struct AppBskyActorDefs {
                     pronouns: _nc_pronouns,
                     description: _nc_description,
                     avatar: _nc_avatar,
+                    banner: _nc_banner,
                     associated: _nc_associated,
                     indexedAt: _nc_indexedAt,
                     createdAt: _nc_createdAt,
@@ -2141,7 +2259,7 @@ public struct AppBskyActorDefs {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(376)
+                d._reserveCompactCapacity(398)
                 try d._encodePreformatted("\"did\":", value: self.did)
                 try d._encodePreformatted(",\"handle\":", value: self.handle)
                 if let value = self.displayName {
@@ -2155,6 +2273,9 @@ public struct AppBskyActorDefs {
                 }
                 if let value = self.avatar {
                     try d._encodePreformatted(",\"avatar\":", value: value)
+                }
+                if let value = self.banner {
+                    try d._encodePreformatted(",\"banner\":", value: value)
                 }
                 if let value = self._associated?.value {
                     try d.encode(field: _NewCodableFields.associated, value: value)
@@ -2207,6 +2328,7 @@ public struct AppBskyActorDefs {
                 var _nc_pronouns: String?
                 var _nc_description: String?
                 var _nc_avatar: URI?
+                var _nc_banner: URI?
                 var _nc_associated: IndirectBox<ProfileAssociated>?
                 var _nc_indexedAt: ATProtocolDate?
                 var _nc_createdAt: ATProtocolDate?
@@ -2251,42 +2373,46 @@ public struct AppBskyActorDefs {
                         if (_ncSeen & (1 << 5)) != 0 { return }
                         _ncSeen |= 1 << 5
                         _nc_avatar = try _LexiconCBORHelpers.decodeOptionalLenient(URI.self, name: "avatar", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .associated:
+                    case .banner:
                         if (_ncSeen & (1 << 6)) != 0 { return }
                         _ncSeen |= 1 << 6
-                        _nc_associated = try _LexiconCBORHelpers.decodeOptionalLenient(ProfileAssociated.self, name: "associated", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
-                    case .indexedAt:
+                        _nc_banner = try _LexiconCBORHelpers.decodeOptionalLenient(URI.self, name: "banner", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .associated:
                         if (_ncSeen & (1 << 7)) != 0 { return }
                         _ncSeen |= 1 << 7
-                        _nc_indexedAt = try _LexiconCBORHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "indexedAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .createdAt:
+                        _nc_associated = try _LexiconCBORHelpers.decodeOptionalLenient(ProfileAssociated.self, name: "associated", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                    case .indexedAt:
                         if (_ncSeen & (1 << 8)) != 0 { return }
                         _ncSeen |= 1 << 8
-                        _nc_createdAt = try _LexiconCBORHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "createdAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .viewer:
+                        _nc_indexedAt = try _LexiconCBORHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "indexedAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .createdAt:
                         if (_ncSeen & (1 << 9)) != 0 { return }
                         _ncSeen |= 1 << 9
-                        _nc_viewer = try _LexiconCBORHelpers.decodeOptionalLenient(ViewerState.self, name: "viewer", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
-                    case .labels:
+                        _nc_createdAt = try _LexiconCBORHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "createdAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .viewer:
                         if (_ncSeen & (1 << 10)) != 0 { return }
                         _ncSeen |= 1 << 10
-                        _nc_labels = try _LexiconCBORHelpers.decodeOptionalLenient([ComAtprotoLabelDefs.Label].self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .verification:
+                        _nc_viewer = try _LexiconCBORHelpers.decodeOptionalLenient(ViewerState.self, name: "viewer", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                    case .labels:
                         if (_ncSeen & (1 << 11)) != 0 { return }
                         _ncSeen |= 1 << 11
-                        _nc_verification = try _LexiconCBORHelpers.decodeOptionalLenient(VerificationState.self, name: "verification", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .status:
+                        _nc_labels = try _LexiconCBORHelpers.decodeOptionalLenient([ComAtprotoLabelDefs.Label].self, name: "labels", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .verification:
                         if (_ncSeen & (1 << 12)) != 0 { return }
                         _ncSeen |= 1 << 12
-                        _nc_status = try _LexiconCBORHelpers.decodeOptionalLenient(StatusView.self, name: "status", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
-                    case .debug:
+                        _nc_verification = try _LexiconCBORHelpers.decodeOptionalLenient(VerificationState.self, name: "verification", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                    case .status:
                         if (_ncSeen & (1 << 13)) != 0 { return }
                         _ncSeen |= 1 << 13
+                        _nc_status = try _LexiconCBORHelpers.decodeOptionalLenient(StatusView.self, name: "status", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                    case .debug:
+                        if (_ncSeen & (1 << 14)) != 0 { return }
+                        _ncSeen |= 1 << 14
                         _nc_debug = try _LexiconCBORHelpers.decodeOptionalNullAware(ATProtocolUnknown.self, name: "debug", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                     case ._petrelDollarType:
                         if !hidingTypeTag {
-                            if (_ncSeen & (1 << 14)) != 0 { return }
-                            _ncSeen |= 1 << 14
+                            if (_ncSeen & (1 << 15)) != 0 { return }
+                            _ncSeen |= 1 << 15
                             _ncWireTypeTag = _LexiconCBORHelpers.decodeWireTypeTag(from: &valueDecoder)
                         }
                     case ._petrelUnknown:
@@ -2313,6 +2439,7 @@ public struct AppBskyActorDefs {
                     pronouns: _nc_pronouns,
                     description: _nc_description,
                     avatar: _nc_avatar,
+                    banner: _nc_banner,
                     associated: _nc_associated,
                     indexedAt: _nc_indexedAt,
                     createdAt: _nc_createdAt,
@@ -2341,6 +2468,7 @@ public struct AppBskyActorDefs {
                 var _nc_pronouns: String?
                 var _nc_description: String?
                 var _nc_avatar: URI?
+                var _nc_banner: URI?
                 var _nc_associated: IndirectBox<ProfileAssociated>?
                 var _nc_indexedAt: ATProtocolDate?
                 var _nc_createdAt: ATProtocolDate?
@@ -2396,65 +2524,72 @@ public struct AppBskyActorDefs {
                             _ncSeen |= 1 << 5
                             _nc_avatar = try _LexiconCBORHelpers.decodeOptionalLenientFast(URI.self, name: "avatar", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .associated:
+                    case .banner:
                         if (_ncSeen & (1 << 6)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 6
-                            _nc_associated = try _LexiconCBORHelpers.decodeOptionalLenientFast(ProfileAssociated.self, name: "associated", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                            _nc_banner = try _LexiconCBORHelpers.decodeOptionalLenientFast(URI.self, name: "banner", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .indexedAt:
+                    case .associated:
                         if (_ncSeen & (1 << 7)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 7
-                            _nc_indexedAt = try _LexiconCBORHelpers.decodeOptionalLenientFast(ATProtocolDate.self, name: "indexedAt", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_associated = try _LexiconCBORHelpers.decodeOptionalLenientFast(ProfileAssociated.self, name: "associated", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                         }
-                    case .createdAt:
+                    case .indexedAt:
                         if (_ncSeen & (1 << 8)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 8
-                            _nc_createdAt = try _LexiconCBORHelpers.decodeOptionalLenientFast(ATProtocolDate.self, name: "createdAt", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_indexedAt = try _LexiconCBORHelpers.decodeOptionalLenientFast(ATProtocolDate.self, name: "indexedAt", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .viewer:
+                    case .createdAt:
                         if (_ncSeen & (1 << 9)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 9
-                            _nc_viewer = try _LexiconCBORHelpers.decodeOptionalLenientFast(ViewerState.self, name: "viewer", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                            _nc_createdAt = try _LexiconCBORHelpers.decodeOptionalLenientFast(ATProtocolDate.self, name: "createdAt", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .labels:
+                    case .viewer:
                         if (_ncSeen & (1 << 10)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 10
-                            _nc_labels = try _LexiconCBORHelpers.decodeOptionalLenientFast([ComAtprotoLabelDefs.Label].self, name: "labels", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_viewer = try _LexiconCBORHelpers.decodeOptionalLenientFast(ViewerState.self, name: "viewer", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                         }
-                    case .verification:
+                    case .labels:
                         if (_ncSeen & (1 << 11)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 11
-                            _nc_verification = try _LexiconCBORHelpers.decodeOptionalLenientFast(VerificationState.self, name: "verification", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_labels = try _LexiconCBORHelpers.decodeOptionalLenientFast([ComAtprotoLabelDefs.Label].self, name: "labels", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .status:
+                    case .verification:
                         if (_ncSeen & (1 << 12)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 12
-                            _nc_status = try _LexiconCBORHelpers.decodeOptionalLenientFast(StatusView.self, name: "status", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                            _nc_verification = try _LexiconCBORHelpers.decodeOptionalLenientFast(VerificationState.self, name: "verification", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .debug:
+                    case .status:
                         if (_ncSeen & (1 << 13)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 13
+                            _nc_status = try _LexiconCBORHelpers.decodeOptionalLenientFast(StatusView.self, name: "status", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
+                        }
+                    case .debug:
+                        if (_ncSeen & (1 << 14)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 14
                             _nc_debug = try _LexiconCBORHelpers.decodeOptionalNullAwareFast(ATProtocolUnknown.self, name: "debug", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
                     case ._petrelDollarType:
-                        if !hidingTypeTag && (_ncSeen & (1 << 14)) == 0 {
-                            _ncSeen |= 1 << 14
+                        if !hidingTypeTag && (_ncSeen & (1 << 15)) == 0 {
+                            _ncSeen |= 1 << 15
                             _ncWireTypeTag = try _LexiconCBORHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
                         } else {
                             try _d._skipUnknownValue(&_c)
@@ -2478,6 +2613,7 @@ public struct AppBskyActorDefs {
                     pronouns: _nc_pronouns,
                     description: _nc_description,
                     avatar: _nc_avatar,
+                    banner: _nc_banner,
                     associated: _nc_associated,
                     indexedAt: _nc_indexedAt,
                     createdAt: _nc_createdAt,
@@ -2509,6 +2645,9 @@ public struct AppBskyActorDefs {
                 }
                 if let value = self.avatar {
                     try d.encode(field: _NewCodableFields.avatar, value: value)
+                }
+                if let value = self.banner {
+                    try d.encode(field: _NewCodableFields.banner, value: value)
                 }
                 try d.encode(field: _NewCodableFields.handle, value: self.handle)
                 if let value = self.labels {
@@ -2565,6 +2704,7 @@ public struct AppBskyActorDefs {
             _mapCount &+= (pronouns != nil ? 1 : 0)
             _mapCount &+= (description != nil ? 1 : 0)
             _mapCount &+= (avatar != nil ? 1 : 0)
+            _mapCount &+= (banner != nil ? 1 : 0)
             _mapCount &+= (_associated?.value != nil ? 1 : 0)
             _mapCount &+= (indexedAt != nil ? 1 : 0)
             _mapCount &+= (createdAt != nil ? 1 : 0)
@@ -2573,7 +2713,7 @@ public struct AppBskyActorDefs {
             _mapCount &+= (verification != nil ? 1 : 0)
             _mapCount &+= (_status?.value != nil ? 1 : 0)
             _mapCount &+= (debug != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 316)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 334)
             encoder._appendPreformattedCBOR("\u{63}did")
             try encoder.encode(did)
             if let _cborTag {
@@ -2586,6 +2726,10 @@ public struct AppBskyActorDefs {
             }
             if let value = avatar {
                 encoder._appendPreformattedCBOR("\u{66}avatar")
+                try encoder.encode(value)
+            }
+            if let value = banner {
+                encoder._appendPreformattedCBOR("\u{66}banner")
                 try encoder.encode(value)
             }
             encoder._appendPreformattedCBOR("\u{66}handle")
@@ -2652,6 +2796,11 @@ public struct AppBskyActorDefs {
                 hasher.combine(nil as Int?)
             }
             if let value = avatar {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
+            if let value = banner {
                 hasher.combine(value)
             } else {
                 hasher.combine(nil as Int?)
@@ -2723,6 +2872,9 @@ public struct AppBskyActorDefs {
             if lhs.avatar != rhs.avatar {
                 return false
             }
+            if lhs.banner != rhs.banner {
+                return false
+            }
             if lhs._associated?.value != rhs._associated?.value {
                 return false
             }
@@ -2751,7 +2903,7 @@ public struct AppBskyActorDefs {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 14)
+            var map = OrderedCBORMap(minimumCapacity: 15)
             let didValue = try did.toCBORValue()
             map.append(key: "did", value: didValue)
             let handleValue = try handle.toCBORValue()
@@ -2771,6 +2923,10 @@ public struct AppBskyActorDefs {
             if let value = avatar {
                 let avatarValue = try value.toCBORValue()
                 map.append(key: "avatar", value: avatarValue)
+            }
+            if let value = banner {
+                let bannerValue = try value.toCBORValue()
+                map.append(key: "banner", value: bannerValue)
             }
             if let value = _associated?.value {
                 let associatedValue = try value.toCBORValue()
@@ -2810,7 +2966,7 @@ public struct AppBskyActorDefs {
             return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "did", "handle", "displayName", "pronouns", "description", "avatar", "associated", "indexedAt", "createdAt", "viewer", "labels", "verification", "status", "debug"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "did", "handle", "displayName", "pronouns", "description", "avatar", "banner", "associated", "indexedAt", "createdAt", "viewer", "labels", "verification", "status", "debug"]
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
@@ -2822,6 +2978,7 @@ public struct AppBskyActorDefs {
             case "pronouns": return pronouns != nil
             case "description": return description != nil
             case "avatar": return avatar != nil
+            case "banner": return banner != nil
             case "associated": return _associated?.value != nil
             case "indexedAt": return indexedAt != nil
             case "createdAt": return createdAt != nil
@@ -2842,6 +2999,7 @@ public struct AppBskyActorDefs {
             case pronouns
             case description
             case avatar
+            case banner
             case associated
             case indexedAt
             case createdAt

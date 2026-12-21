@@ -30,11 +30,15 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let starterPacks: [ATProtocolURI]
+        /// Snowflake for this recommendation, use when submitting recommendation events.
+        public let recIdStr: String?
 
         public init(
-            starterPacks: [ATProtocolURI]
+            starterPacks: [ATProtocolURI],
+            recIdStr: String? = nil
         ) {
             self.starterPacks = starterPacks
+            self.recIdStr = recIdStr
         }
 
         public init(from decoder: Decoder) throws {
@@ -56,10 +60,17 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
 
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
-            strict _: Bool,
+            strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
             starterPacks = try container.decode([ATProtocolURI].self, forKey: "starterPacks")
+            do {
+                recIdStr = try container.decodeIfPresent(String.self, forKey: "recIdStr", rejectingNull: strict)
+            } catch {
+                guard !strict else { throw error }
+                _LexiconDecodeDiagnostics.optionalPropertyDegraded("recIdStr", error)
+                recIdStr = nil
+            }
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -69,11 +80,15 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(starterPacks, forKey: .starterPacks)
+            if let value = recIdStr {
+                try container.encode(value, forKey: .recIdStr)
+            }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case starterPacks
+            case recIdStr
             case _petrelDollarType
             case _petrelUnknown
 
@@ -81,6 +96,7 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
             var staticString: StaticString {
                 switch self {
                 case .starterPacks: "starterPacks"
+                case .recIdStr: "recIdStr"
                 case ._petrelDollarType: "$type"
                 // Decode-only classification: decode reads raw keys, and generated encoders never
                 // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
@@ -94,6 +110,8 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
                     switch _count {
                     case 5:
                         if _NewCodableMacroSupport.loadPacked5to7(_base, count: 5) == 0x6570_7974_7079_7424 { return Self._petrelDollarType }
+                    case 8:
+                        if _NewCodableMacroSupport.loadU64(_base) == 0x7274_5364_4963_6572 { return Self.recIdStr }
                     case 12:
                         if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x5072_6574_7261_7473) | (_NewCodableMacroSupport.loadU64(_base, offset: 4) ^ 0x736B_6361_5072_6574)) == 0 { return Self.starterPacks }
                     default: break
@@ -103,6 +121,8 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
                     switch _count {
                     case 5:
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 8:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "recIdStr", count: 8) { return Self.recIdStr }
                     case 12:
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "starterPacks", count: 12) { return Self.starterPacks }
                     default: break
@@ -119,8 +139,10 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_starterPacks: [ATProtocolURI]?
+                var _nc_recIdStr: String?
                 var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -131,6 +153,10 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
                         if (_ncSeen & (1 << 0)) != 0 { return }
                         _ncSeen |= 1 << 0
                         _nc_starterPacks = try valueDecoder.decode([ATProtocolURI].self)
+                    case .recIdStr:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_recIdStr = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "recIdStr", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -141,7 +167,8 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("starterPacks", at: structDecoder.codingPath)
                 }
                 return Self(
-                    starterPacks: _nc_starterPacks
+                    starterPacks: _nc_starterPacks,
+                    recIdStr: _nc_recIdStr
                 )
             }
         }
@@ -152,8 +179,10 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
             from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_starterPacks: [ATProtocolURI]?
+                var _nc_recIdStr: String?
                 var _ncSeen: UInt32 = 0
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
@@ -163,6 +192,13 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
                         } else {
                             _ncSeen |= 1 << 0
                             _nc_starterPacks = try _d.decode([ATProtocolURI].self)
+                        }
+                    case .recIdStr:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            _nc_recIdStr = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(String.self, name: "recIdStr", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
                         }
                     case ._petrelDollarType:
                         try _d._skipUnknownValue(&_c)
@@ -175,7 +211,8 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("starterPacks", at: _d.codingPath)
                 }
                 return Self(
-                    starterPacks: _nc_starterPacks
+                    starterPacks: _nc_starterPacks,
+                    recIdStr: _nc_recIdStr
                 )
             }
         }
@@ -187,6 +224,9 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 try d.encode(field: _NewCodableFields.starterPacks, value: self.starterPacks)
+                if let value = self.recIdStr {
+                    try d._encodePreformatted(",\"recIdStr\":", value: value)
+                }
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
@@ -200,8 +240,10 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
             from decoder: inout D,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 var _nc_starterPacks: [ATProtocolURI]?
+                var _nc_recIdStr: String?
                 var _ncSeen: UInt32 = 0
                 var _field: _NewCodableFields = ._petrelUnknown
                 try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
@@ -212,6 +254,10 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
                         if (_ncSeen & (1 << 0)) != 0 { return }
                         _ncSeen |= 1 << 0
                         _nc_starterPacks = try valueDecoder.decode([ATProtocolURI].self)
+                    case .recIdStr:
+                        if (_ncSeen & (1 << 1)) != 0 { return }
+                        _ncSeen |= 1 << 1
+                        _nc_recIdStr = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(String.self, name: "recIdStr", from: &valueDecoder, strict: strict, rejectingNull: true)
                     case ._petrelDollarType:
                         break
                     case ._petrelUnknown:
@@ -222,7 +268,8 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
                     try _LexiconCBORHelpers.throwMissingRequiredField("starterPacks", at: structDecoder.codingPath)
                 }
                 return Self(
-                    starterPacks: _nc_starterPacks
+                    starterPacks: _nc_starterPacks,
+                    recIdStr: _nc_recIdStr
                 )
             }
         }
@@ -233,8 +280,10 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
             from decoder: inout CBORParserDecoder,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_starterPacks: [ATProtocolURI]?
+                var _nc_recIdStr: String?
                 var _ncSeen: UInt32 = 0
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
@@ -244,6 +293,13 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
                         } else {
                             _ncSeen |= 1 << 0
                             _nc_starterPacks = try _d.decode([ATProtocolURI].self)
+                        }
+                    case .recIdStr:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            _nc_recIdStr = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(String.self, name: "recIdStr", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
                         }
                     case ._petrelDollarType:
                         try _d._skipUnknownValue(&_c)
@@ -256,7 +312,8 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
                     try _LexiconCBORHelpers.throwMissingRequiredField("starterPacks", at: _d.codingPath)
                 }
                 return Self(
-                    starterPacks: _nc_starterPacks
+                    starterPacks: _nc_starterPacks,
+                    recIdStr: _nc_recIdStr
                 )
             }
         }
@@ -269,10 +326,15 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
         ) throws(CodingError.Encoding) {
             var _mapCount = 1
             _mapCount &+= (typeTag != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 28)
+            _mapCount &+= (recIdStr != nil ? 1 : 0)
+            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 48)
             if let typeTag {
                 encoder._appendPreformattedCBOR("\u{65}$type")
                 try encoder.encodeString(typeTag)
+            }
+            if let value = recIdStr {
+                encoder._appendPreformattedCBOR("\u{68}recIdStr")
+                try encoder.encode(value)
             }
             encoder._appendPreformattedCBOR("\u{6c}starterPacks")
             try encoder.encode(starterPacks)
@@ -280,14 +342,19 @@ public struct AppBskyUnspeccedGetOnboardingSuggestedStarterPacksSkeleton {
         }
 
         public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 1)
+            var map = OrderedCBORMap(minimumCapacity: 2)
             let starterPacksValue = try starterPacks.toCBORValue()
             map.append(key: "starterPacks", value: starterPacksValue)
+            if let value = recIdStr {
+                let recIdStrValue = try value.toCBORValue()
+                map.append(key: "recIdStr", value: recIdStrValue)
+            }
             return map
         }
 
         private enum CodingKeys: String, CodingKey {
             case starterPacks
+            case recIdStr
         }
     }
 }
