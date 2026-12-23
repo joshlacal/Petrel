@@ -19,6 +19,7 @@ extension ATProtocolUnknown.Registry {
         {%- endif %}
     }
 
+    @_optimize(size)
     static func coreTypeMetadata(for type: String) -> CoreMetadata? {
         switch coreDispatchPrefix(type) {
         {%- for group in dispatch_groups %}
@@ -31,6 +32,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     {%- for group in dispatch_groups %}
+    @_optimize(size)
     private static func coreTypeMetadata_group{{ group.index }}(_ type: String) -> CoreMetadata? {
         switch type {
         {%- for case in group.cases %}
@@ -47,6 +49,7 @@ extension ATProtocolUnknown.Registry {
     }
     {%- endfor %}
 
+    @_optimize(size)
     static func decodeCoreTyped(_ type: String, from decoder: Decoder) -> _ATProtocolUnknownBox? {
         switch coreDispatchPrefix(type) {
         {%- for group in dispatch_groups %}
@@ -59,6 +62,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     {%- for group in dispatch_groups %}
+    @_optimize(size)
     private static func decodeCoreTyped_group{{ group.index }}(_ type: String, from decoder: Decoder) -> _ATProtocolUnknownBox? {
         switch type {
         {%- for case in group.cases %}
@@ -92,6 +96,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     {% if inlinable_registry %}@usableFromInline
     {% endif %}internal static func _matchCoreTypeIDSlow(_ span: UTF8Span) -> CoreTypeID? {
         guard let range = coreDispatchPrefixRange(span.span) else {
@@ -111,6 +116,7 @@ extension ATProtocolUnknown.Registry {
 
     {%- for group in dispatch_groups %}
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     private static func matchCoreTypeID_group{{ group.index }}(_ span: UTF8Span) -> CoreTypeID? {
         switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {
         {%- for case in group.cases %}
@@ -141,6 +147,7 @@ extension ATProtocolUnknown.Registry {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     {% if inlinable_registry %}@usableFromInline
     {% endif %}internal static func _isPureEligibleCoreTypeSlow(_ id: CoreTypeID) -> Bool {
         switch id {
@@ -272,6 +279,8 @@ extension ATProtocolUnknown.Registry {
         {%- endif %}
     }
 
+    {%- set active_cbor_groups = cbor_dispatch_groups if cbor_dispatch_groups is defined else dispatch_groups %}
+    {%- set cbor_filtered = (cbor_all_cases is defined) and ((cbor_all_cases | length) < (all_cases | length)) %}
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @inline(never)
     @_optimize(size)
@@ -280,21 +289,30 @@ extension ATProtocolUnknown.Registry {
         _ id: CoreTypeID,
         from decoder: inout D
     ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {
+        {%- if active_cbor_groups %}
         switch id {
-        {%- for group in dispatch_groups %}
+        {%- for group in active_cbor_groups %}
         {%- if group.cases %}
         case {% for case in group.cases %}.{{ case.id_case }}{% if not loop.last %}, {% endif %}{% endfor %}:
             return try decodeCoreDAGCBOR_group{{ group.index }}(id, from: &decoder)
         {%- endif %}
         {%- endfor %}
+        {%- if cbor_filtered %}
+        default:
+            return nil
+        {%- endif %}
         {%- if not all_cases %}
         case ._empty:
             return nil
         {%- endif %}
         }
+        {%- else %}
+        return nil
+        {%- endif %}
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     static func decodeCoreDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
         _ type: String,
         from decoder: inout D
@@ -305,7 +323,7 @@ extension ATProtocolUnknown.Registry {
         return try decodeCoreDAGCBOR(id, from: &decoder)
     }
 
-    {%- for group in dispatch_groups %}
+    {%- for group in active_cbor_groups %}
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @_optimize(size)
     private static func decodeCoreDAGCBOR_group{{ group.index }}<D: CBORDecoderProtocol & ~Escapable>(

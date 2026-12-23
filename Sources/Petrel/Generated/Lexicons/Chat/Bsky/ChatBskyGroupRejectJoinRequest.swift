@@ -20,6 +20,7 @@ public struct ChatBskyGroupRejectJoinRequest {
             self.member = member
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -37,6 +38,7 @@ public struct ChatBskyGroupRejectJoinRequest {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict _: Bool,
@@ -46,14 +48,16 @@ public struct ChatBskyGroupRejectJoinRequest {
             member = try container.decode(DID.self, forKey: "member")
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(convoId, forKey: .convoId)
-            try container.encode(member, forKey: .member)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
+            try container.encode(convoId, forKey: "convoId")
+            try container.encode(member, forKey: "member")
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -104,53 +108,10 @@ public struct ChatBskyGroupRejectJoinRequest {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_convoId: String?
-                var _nc_member: DID?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .convoId:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_convoId = try valueDecoder.decode(String.self)
-                    case .member:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_member = try valueDecoder.decode(DID.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_convoId else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("convoId", at: structDecoder.codingPath)
-                }
-                guard let _nc_member else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("member", at: structDecoder.codingPath)
-                }
-                return Self(
-                    convoId: _nc_convoId,
-                    member: _nc_member
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
-            hidingTypeTag: Bool
+            hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_convoId: String?
@@ -194,6 +155,7 @@ public struct ChatBskyGroupRejectJoinRequest {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -206,135 +168,12 @@ public struct ChatBskyGroupRejectJoinRequest {
                 }
             }
         }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_convoId: String?
-                var _nc_member: DID?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .convoId:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_convoId = try valueDecoder.decode(String.self)
-                    case .member:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_member = try valueDecoder.decode(DID.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_convoId else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("convoId", at: structDecoder.codingPath)
-                }
-                guard let _nc_member else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("member", at: structDecoder.codingPath)
-                }
-                return Self(
-                    convoId: _nc_convoId,
-                    member: _nc_member
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
-                var _nc_convoId: String?
-                var _nc_member: DID?
-                var _ncSeen: UInt32 = 0
-                while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
-                    case .convoId:
-                        if (_ncSeen & (1 << 0)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 0
-                            try _d._decodeField(into: &_nc_convoId)
-                        }
-                    case .member:
-                        if (_ncSeen & (1 << 1)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 1
-                            _nc_member = try _d.decode(DID.self)
-                        }
-                    case ._petrelDollarType:
-                        try _d._skipUnknownValue(&_c)
-                    case ._petrelUnknown:
-                        try _d._skipUnknownValue(&_c)
-                    }
-                    _c.hasMore = try _d._advanceObjectField(&_c)
-                }
-                if _slowPath((_ncSeen & 0x3) != 0x3) {
-                    try _LexiconCBORHelpers.throwMissingRequiredField(
-                        missingBit: (0x3 & ~_ncSeen).trailingZeroBitCount,
-                        nulSeparatedNames: "convoId\0member",
-                        at: _d.codingPath
-                    )
-                }
-                return Self(
-                    convoId: _nc_convoId.unsafelyUnwrapped,
-                    member: _nc_member.unsafelyUnwrapped
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            var _mapCount = 2
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 41)
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
-            }
-            encoder._appendPreformattedCBOR("\u{66}member")
-            try encoder.encode(member)
-            encoder._appendPreformattedCBOR("\u{67}convoId")
-            try encoder.encode(convoId)
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 2)
-            let convoIdValue = try convoId.toCBORValue()
-            map.append(key: "convoId", value: convoIdValue)
-            let memberValue = try member.toCBORValue()
-            map.append(key: "member", value: memberValue)
-            return map
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case convoId
-            case member
-        }
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public init() {}
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -352,22 +191,25 @@ public struct ChatBskyGroupRejectJoinRequest {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer _: KeyedDecodingContainer<LexiconCodingKey>,
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {}
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             if let typeTag {
                 var tagContainer = encoder.container(keyedBy: LexiconCodingKey.self)
                 try tagContainer.encode(typeTag, forKey: "$type")
             } else {
-                _ = encoder.container(keyedBy: CodingKeys.self)
+                _ = encoder.container(keyedBy: LexiconCodingKey.self)
             }
         }
 
@@ -407,34 +249,10 @@ public struct ChatBskyGroupRejectJoinRequest {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { _ throws(CodingError.Decoding) in
-                    switch _field {
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                return Self(
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
-            hidingTypeTag: Bool
+            hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 while _c.hasMore {
@@ -452,6 +270,7 @@ public struct ChatBskyGroupRejectJoinRequest {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -462,73 +281,6 @@ public struct ChatBskyGroupRejectJoinRequest {
                 }
             }
         }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { _ throws(CodingError.Decoding) in
-                    switch _field {
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                return Self(
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
-                while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
-                    case ._petrelDollarType:
-                        try _d._skipUnknownValue(&_c)
-                    case ._petrelUnknown:
-                        try _d._skipUnknownValue(&_c)
-                    }
-                    _c.hasMore = try _d._advanceObjectField(&_c)
-                }
-                return Self(
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            var _mapCount = 0
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 4)
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
-            }
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            return OrderedCBORMap()
-        }
-
-        private enum CodingKeys: CodingKey {}
     }
 
     public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
@@ -620,70 +372,42 @@ public extension ATProtoClient.Chat.Bsky.Group {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ChatBskyGroupRejectJoinRequest.Input: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension ChatBskyGroupRejectJoinRequest.Input: _LexiconObjectNewCodable {}
 
 extension ChatBskyGroupRejectJoinRequest.Input: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ChatBskyGroupRejectJoinRequest.Input: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ChatBskyGroupRejectJoinRequest.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension ChatBskyGroupRejectJoinRequest.Output: _LexiconObjectNewCodable {}
 
 extension ChatBskyGroupRejectJoinRequest.Output: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ChatBskyGroupRejectJoinRequest.Output: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }

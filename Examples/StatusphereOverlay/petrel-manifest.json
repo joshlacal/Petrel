@@ -11,6 +11,7 @@
   },
   "swift": {
     "output": "Examples/StatusphereOverlay/Sources/PetrelStatusphere/Generated",
-    "inlinable_new_codable": "none"
+    "inlinable_new_codable": "none",
+    "concrete_new_codable_decode": true
   }
 }

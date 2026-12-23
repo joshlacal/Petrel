@@ -10,7 +10,13 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from base_code_generator import validate_lexicon_schema
-from swift_code_generator import SwiftCodeGenerator, compute_dag_cbor_hot_defs, convert_json_to_swift
+from swift_code_generator import (
+    SwiftCodeGenerator,
+    compute_cbor_reachable_defs,
+    compute_dag_cbor_hot_defs,
+    compute_hot_json_spec_defs,
+    convert_json_to_swift,
+)
 from kotlin_code_generator import KotlinCodeGenerator
 from kotlin_type_converter import convert_to_pascal_case
 from rust_type_converter import (
@@ -18,7 +24,7 @@ from rust_type_converter import (
     rust_module_file_segments,
     rust_module_segments,
 )
-from utils import convert_to_camel_case, swift_member_name, namespace_type_name
+from utils import convert_to_camel_case, normalize_ref, swift_member_name, namespace_type_name
 from cycle_detector import CycleDetector
 from generated_projection import write_swift_projection, write_kotlin_projection, write_rust_projection
 
@@ -451,6 +457,107 @@ def build_namespace_hierarchy(lexicon_ids):
             current = current.setdefault(part, {})
     return hierarchy
 
+def collect_union_variant_defs(lexicons) -> frozenset[str]:
+    """Return canonical def IDs (`nsid` or `nsid#frag`) named in any `refs: [...]` union list."""
+    variants: set[str] = set()
+
+    def walk(node, current_nsid: str) -> None:
+        if isinstance(node, dict):
+            refs = node.get('refs')
+            if isinstance(refs, list):
+                for ref in refs:
+                    if isinstance(ref, str):
+                        variants.add(normalize_ref(ref, current_nsid))
+            for val in node.values():
+                walk(val, current_nsid)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item, current_nsid)
+
+    for lexicon in lexicons:
+        walk(lexicon.get('defs', {}), lexicon.get('id', ''))
+    return frozenset(variants)
+
+
+def _prune_cross_module_non_cbor_overlay_defs(
+    emit_lexicons,
+    reference_lexicons,
+    cbor_reachable_defs: frozenset[str],
+    seed_ids=(),
+) -> frozenset[str]:
+    """Ensure no CBOR-enabled overlay def references a core reference def that was compiled
+    without `PetrelCBORCodable` / `_LexiconObjectCBORCodable`."""
+    if not reference_lexicons:
+        return cbor_reachable_defs
+    ref_cbor_defs = compute_cbor_reachable_defs(reference_lexicons, seed_ids=seed_ids)
+    ref_schemas: dict[str, dict] = {}
+    for lex in reference_lexicons:
+        lid = lex.get('id', '')
+        for dname, dschema in (lex.get('defs') or {}).items():
+            if isinstance(dschema, dict):
+                key = lid if dname == 'main' else f"{lid}#{dname}"
+                ref_schemas[key] = dschema
+
+    def _ref_requires_generated_cbor(ref_id: str) -> bool:
+        schema = ref_schemas.get(ref_id)
+        if not isinstance(schema, dict):
+            return False
+        stype = schema.get('type')
+        if stype in ('object', 'record', 'union', 'subscription'):
+            return True
+        if stype == 'string' and ('enum' in schema or 'knownValues' in schema):
+            return True
+        if stype == 'array' and isinstance(schema.get('items'), dict) and 'refs' in schema['items']:
+            return True
+        return False
+
+    emit_defs: dict[str, tuple[str, dict]] = {}
+    for lex in emit_lexicons:
+        lid = lex.get('id', '')
+        for dname, dschema in (lex.get('defs') or {}).items():
+            if isinstance(dschema, dict):
+                key = lid if dname == 'main' else f"{lid}#{dname}"
+                emit_defs[key] = (lid, dschema)
+
+    def _direct_refs(node, current_nsid: str) -> set[str]:
+        out: set[str] = set()
+        if isinstance(node, dict):
+            if node.get('type') == 'ref' and isinstance(node.get('ref'), str):
+                out.add(normalize_ref(node['ref'], current_nsid))
+            refs = node.get('refs')
+            if isinstance(refs, list):
+                for r in refs:
+                    if isinstance(r, str):
+                        out.add(normalize_ref(r, current_nsid))
+            for k, v in node.items():
+                if k in ('properties', 'items', 'record', 'message', 'schema') or isinstance(v, (dict, list)):
+                    out.update(_direct_refs(v, current_nsid))
+        elif isinstance(node, list):
+            for item in node:
+                out.update(_direct_refs(item, current_nsid))
+        return out
+
+    allowed = set(cbor_reachable_defs)
+    changed = True
+    while changed:
+        changed = False
+        for def_id in list(allowed):
+            if def_id not in emit_defs:
+                continue
+            lid, schema = emit_defs[def_id]
+            for target_id in _direct_refs(schema, lid):
+                if target_id in ref_schemas:
+                    if _ref_requires_generated_cbor(target_id) and target_id not in ref_cbor_defs:
+                        allowed.remove(def_id)
+                        changed = True
+                        break
+                elif target_id in emit_defs and target_id not in allowed:
+                    allowed.remove(def_id)
+                    changed = True
+                    break
+    return frozenset(allowed)
+
+
 async def generate_swift_from_lexicons_recursive(
     folder_path,
     output_folder: str,
@@ -464,7 +571,7 @@ async def generate_swift_from_lexicons_recursive(
     property_type_overrides=None,
     lexicon_documents=None,
     inlinable_new_codable='tiered',
-    concrete_new_codable_decode=False,
+    concrete_new_codable_decode=True,
 ):
     """
     lexicon_documents: `{"output": <dir>, "type": <Swift enum name>, "access": "internal"|"public"}`
@@ -509,10 +616,26 @@ async def generate_swift_from_lexicons_recursive(
 
     # Detect circular dependencies
     cycle_detector.detect_cycles()
+    emit_lexicon_dicts = [lex for _, lex in lexicons]
+    ref_lexicon_dicts = [lex for _, lex in reference_lexicons]
+    all_lexicon_dicts = emit_lexicon_dicts + ref_lexicon_dicts
     hot_dag_cbor_defs = compute_dag_cbor_hot_defs(
-        [lex for _, lex in lexicons + reference_lexicons],
+        all_lexicon_dicts,
         seed_ids=HOT_CORE_UNKNOWN_TYPES,
     )
+    cbor_reachable_defs = compute_cbor_reachable_defs(
+        all_lexicon_dicts,
+        seed_ids=HOT_CORE_UNKNOWN_TYPES,
+    )
+    if overlay and ref_lexicon_dicts:
+        cbor_reachable_defs = _prune_cross_module_non_cbor_overlay_defs(
+            emit_lexicon_dicts,
+            ref_lexicon_dicts,
+            cbor_reachable_defs,
+            seed_ids=HOT_CORE_UNKNOWN_TYPES,
+        )
+    hot_json_spec_defs = compute_hot_json_spec_defs(all_lexicon_dicts)
+    union_variant_defs = collect_union_variant_defs(all_lexicon_dicts)
 
     # Debug output
     print(f"Loaded {len(cycle_detector.type_properties)} types, {len(cycle_detector.union_variants)} unions")
@@ -549,15 +672,23 @@ async def generate_swift_from_lexicons_recursive(
                 current_level[part] = {}
             current_level = current_level[part]
 
+        main_type = defs.get('main', {}).get('type', '') if isinstance(defs.get('main'), dict) else ''
         for type_name, type_info in defs.items():
             type_kind = type_info.get('type', '')
             swift_lex_id = convert_to_camel_case(lexicon_id)
             swift_type_name = "." + convert_to_camel_case(type_name) if type_name != 'main' else ""
-            # Only objects and records are ever named by a `$type` on the wire. A
-            # union or array definition is not: its members carry their own types.
+            # Only `$type`-polymorphic objects and records belong in `ATProtocolUnknownRegistry`
+            # and `*Lexicons.register()`: exclude local non-union `#helper` objects defined inside
+            # `query` / `procedure` endpoints while keeping every `record`, standalone `main`
+            # `object`, `subscription` object, union variant, and `*.defs` / non-endpoint object.
             if type_kind in ['object', 'record']:
                 type_key = f"{lexicon_id}#{type_name}" if type_name != 'main' else lexicon_id
-                type_dict[type_key] = f"{swift_lex_id}{swift_type_name}"
+                if (
+                    type_kind == 'record'
+                    or type_key in union_variant_defs
+                    or main_type not in ('query', 'procedure')
+                ):
+                    type_dict[type_key] = f"{swift_lex_id}{swift_type_name}"
 
         should_emit_server_contracts = False
         if isinstance(emit_server_contracts, bool):
@@ -586,6 +717,8 @@ async def generate_swift_from_lexicons_recursive(
             inlinable_new_codable=inlinable_policy.matches(lexicon_id),
             concrete_new_codable_decode=concrete_decode,
             hot_dag_cbor_defs=hot_dag_cbor_defs,
+            cbor_reachable_defs=cbor_reachable_defs,
+            hot_json_spec_defs=hot_json_spec_defs,
         ).convert()
         if overlay:
             # Overlay files compile in a separate module and need the core import.
@@ -637,6 +770,7 @@ async def generate_swift_from_lexicons_recursive(
             type_dict,
             inlinable_registry=inlinable_registry,
             concrete_registry=concrete_decode,
+            cbor_reachable_defs=cbor_reachable_defs,
         )
         swift_namespace_classes = generate_swift_namespace_classes(namespace_hierarchy)
         atproto_client = render_atproto_client(swift_namespace_classes)
@@ -750,26 +884,39 @@ HOT_CORE_UNKNOWN_TYPES = (
 def generate_ATProtocolUnknownRegistry(
     type_dict,
     inlinable_registry: bool = True,
-    concrete_registry: bool = False,
+    concrete_registry: bool = True,
+    cbor_reachable_defs=None,
 ):
     from templates import TemplateManager
     template_manager = TemplateManager()
     template = template_manager.env.get_template('ATProtocolUnknownRegistry.jinja')
     grouped = {}
+    cbor_grouped = {}
     all_cases = []
+    cbor_all_cases = []
     cases_by_type = {}
     for idx, (type_key, swift_type) in enumerate(type_dict.items()):
+        cbor_ok = True if cbor_reachable_defs is None else (type_key in cbor_reachable_defs)
         entry = {
             'id_case': f't{idx}',
             'type_name': type_key,
             'swift_type': swift_type,
+            'cbor_enabled': cbor_ok,
         }
         all_cases.append(entry)
         cases_by_type[type_key] = entry
-        grouped.setdefault(_core_dispatch_prefix(type_key), []).append(entry)
+        prefix = _core_dispatch_prefix(type_key)
+        grouped.setdefault(prefix, []).append(entry)
+        if cbor_ok:
+            cbor_all_cases.append(entry)
+            cbor_grouped.setdefault(prefix, []).append(entry)
     dispatch_groups = [
         {'index': idx, 'prefix': prefix, 'cases': cases}
         for idx, (prefix, cases) in enumerate(grouped.items())
+    ]
+    cbor_dispatch_groups = [
+        {'index': idx, 'prefix': prefix, 'cases': cases}
+        for idx, (prefix, cases) in enumerate(cbor_grouped.items())
     ]
     hot_cases = [
         cases_by_type[type_key]
@@ -779,7 +926,9 @@ def generate_ATProtocolUnknownRegistry(
 
     return template.render(
         dispatch_groups=dispatch_groups,
+        cbor_dispatch_groups=cbor_dispatch_groups,
         all_cases=all_cases,
+        cbor_all_cases=cbor_all_cases,
         hot_cases=hot_cases,
         inlinable_registry=bool(inlinable_registry),
         concrete_registry=bool(concrete_registry),
@@ -858,6 +1007,7 @@ def generate_overlay_registration(type_dict, package_name):
         '/// decoder registry so they decode eagerly into typed boxes when embedded in core responses.',
         '/// Call once at app startup, before decoding any responses containing these types.',
         f'public enum {package_name}Lexicons {{',
+        '    @_optimize(size)',
         '    public static func register() {',
     ]
     for type_key, swift_type in type_dict.items():
@@ -1447,7 +1597,7 @@ async def run_manifest(
         swift_concrete_decode = (
             swift_cfg['concrete_new_codable_decode']
             if 'concrete_new_codable_decode' in swift_cfg
-            else False
+            else True
         )
         tasks.append(generate_swift_from_lexicons_recursive(
             emit_dirs, swift_cfg['output'],

@@ -15,6 +15,7 @@ if str(TESTS_DIR) not in sys.path:
 from main import generate_ATProtocolUnknownRegistry  # noqa: E402
 from swift_code_generator import (  # noqa: E402
     SwiftCodeGenerator,
+    compute_cbor_reachable_defs,
     compute_dag_cbor_hot_defs,
 )
 from swift_test_stubs import CONTAINER_STUB  # noqa: E402
@@ -121,8 +122,11 @@ class DagCborDirectGenerationTests(unittest.TestCase):
         self.assertLess(idx_type, idx_embed)
         self.assertLess(idx_embed, idx_created)
         self.assertIn("encoder._beginCanonicalMap(", encode_body)
+        self.assertIn("encoder._beginDynamicCanonicalMap(", encode_body)
+        self.assertIn("encoder._encodeDynamicMapEntry(", encode_body)
+        self.assertIn("encoder._endDynamicCanonicalMap(", encode_body)
         self.assertIn("encoder._endCanonicalMap()", encode_body)
-        self.assertIn("_encodeDAGCBORWithExtraFields", encode_body)
+        self.assertNotIn("_encodeDAGCBORWithExtraFields", generated)
 
         # Verify spec decode checks keys in the same canonical order
         decode_start = generated.index("from decoder: inout CBORParserDecoder,")
@@ -168,10 +172,11 @@ class DagCborDirectGenerationTests(unittest.TestCase):
         self.assertIn("typeTag: UTF8Span,", generated)
         self.assertIn("from decoder: inout CBORParserDecoder", generated)
         self.assertNotIn("JSONDecoder", generated.split("decodeEventStreamPayload")[1].split("public func encode(")[0])
-        self.assertIn("return .commit(try Commit.decode(from: &d))", generated)
+        self.assertIn("_LexiconUnionCBORCoding.decodeFromGeneric(Self.self, from: &decoder)", generated)
+        self.assertIn("return .commit(try d.decode(Commit.self))", generated)
 
         # Commit.blocks is Bytes -> decodes/encodes directly without base64
-        commit_cbor_decode = generated.split("public static func _decodeDAGCBOR(")[1].split("internal func _encodeDAGCBORWithExtraFields")[0]
+        commit_cbor_decode = generated.split("public static func _decodeDAGCBOR(")[1].split("public func _encodeDAGCBOR(")[0]
         self.assertNotIn("base64", commit_cbor_decode.lower())
         commit_cbor_encode = generated.split("public func _encodeDAGCBOR(")[1].split("public func hash(")[0]
         self.assertNotIn("base64", commit_cbor_encode.lower())
@@ -248,8 +253,7 @@ class DagCborDirectGenerationTests(unittest.TestCase):
             ctx=ctx,
         )
         cbor_part = rendered[rendered.index("_decodeDAGCBOR"):rendered.index("public func hash(")]
-        self.assertIn("_LexiconCBORHelpers.decodeRequiredData(name: \"raw\"", cbor_part)
-        self.assertIn("_LexiconCBORHelpers.decodeOptionalData(name: \"optRaw\"", cbor_part)
+        self.assertNotIn("_decodeDAGCBOR<D", cbor_part)
         self.assertIn("_LexiconCBORHelpers.decodeRequiredDataFast(name: \"raw\"", cbor_part)
         self.assertIn("_LexiconCBORHelpers.decodeOptionalDataFast(name: \"optRaw\"", cbor_part)
         self.assertIn("_LexiconCBORHelpers.encodeData(", cbor_part)
@@ -285,9 +289,26 @@ class DagCborDirectGenerationTests(unittest.TestCase):
         self.assertNotIn("@_optimize(size)", "\n".join(hot_concrete_sig))
         self.assertIn("spec: do {", hot_swift.split("from decoder: inout CBORParserDecoder")[1].split("while _c.hasMore {")[0])
 
-        # Cold HTTP wrapper gets @_optimize(size) and skips spec decode, reusing _readFieldKey
-        cold_swift = SwiftCodeGenerator(query, hot_dag_cbor_defs=hot_defs).convert()
-        cold_cbor_section = cold_swift[cold_swift.index("public static func _decodeDAGCBOR(\n            from decoder: inout CBORParserDecoder") - 120:]
+        # Cold HTTP query Output omits DAG-CBOR & per-struct toCBORValue() altogether,
+        # while a cold IPLD-reachable object (`other#card` with empty hot_defs) keeps
+        # `@_optimize(size)` loop-only `_decodeDAGCBOR` without speculative fast path.
+        cbor_reachable = compute_cbor_reachable_defs([post, sub, query, other])
+        self.assertIn("com.example.other#card", cbor_reachable)
+        self.assertNotIn("com.example.api.getStatus", cbor_reachable)
+
+        query_swift = SwiftCodeGenerator(
+            query, hot_dag_cbor_defs=hot_defs, cbor_reachable_defs=cbor_reachable
+        ).convert()
+        self.assertNotIn("_decodeDAGCBOR", query_swift)
+        self.assertNotIn("_encodeDAGCBOR", query_swift)
+        self.assertNotIn("_LexiconObjectCBORCodable", query_swift)
+        self.assertNotIn("_PetrelFastDAGCBORCodable", query_swift)
+        self.assertNotIn("func toCBORValue()", query_swift)
+
+        cold_cbor_swift = SwiftCodeGenerator(
+            other, hot_dag_cbor_defs=set(), cbor_reachable_defs=cbor_reachable
+        ).convert()
+        cold_cbor_section = cold_cbor_swift[cold_cbor_swift.index("public static func _decodeDAGCBOR(\n            from decoder: inout CBORParserDecoder") - 120:]
         self.assertIn("@_optimize(size)", cold_cbor_section[:140])
         self.assertNotIn("_tryMatchCanonicalCBORKey", cold_cbor_section)
         self.assertIn("switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c)", cold_cbor_section)

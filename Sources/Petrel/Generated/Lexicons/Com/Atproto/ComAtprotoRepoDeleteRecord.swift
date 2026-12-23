@@ -34,6 +34,7 @@ public struct ComAtprotoRepoDeleteRecord {
             self.swapCommit = swapCommit
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -51,6 +52,7 @@ public struct ComAtprotoRepoDeleteRecord {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict: Bool,
@@ -63,20 +65,22 @@ public struct ComAtprotoRepoDeleteRecord {
             swapCommit = try container.decodeIfPresent(CIDString.self, forKey: "swapCommit", rejectingNull: strict)
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(repo, forKey: .repo)
-            try container.encode(collection, forKey: .collection)
-            try container.encode(rkey, forKey: .rkey)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
+            try container.encode(repo, forKey: "repo")
+            try container.encode(collection, forKey: "collection")
+            try container.encode(rkey, forKey: "rkey")
             if let value = swapRecord {
-                try container.encode(value, forKey: .swapRecord)
+                try container.encode(value, forKey: "swapRecord")
             }
             if let value = swapCommit {
-                try container.encode(value, forKey: .swapCommit)
+                try container.encode(value, forKey: "swapCommit")
             }
         }
 
@@ -149,74 +153,10 @@ public struct ComAtprotoRepoDeleteRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
         @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_repo: ATIdentifier?
-                var _nc_collection: NSID?
-                var _nc_rkey: RecordKey?
-                var _nc_swapRecord: CIDString?
-                var _nc_swapCommit: CIDString?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .repo:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_repo = try valueDecoder.decode(ATIdentifier.self)
-                    case .collection:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_collection = try valueDecoder.decode(NSID.self)
-                    case .rkey:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_rkey = try valueDecoder.decode(RecordKey.self)
-                    case .swapRecord:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_swapRecord = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(CIDString.self, name: "swapRecord", from: &valueDecoder, strict: strict)
-                    case .swapCommit:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_swapCommit = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(CIDString.self, name: "swapCommit", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_repo else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("repo", at: structDecoder.codingPath)
-                }
-                guard let _nc_collection else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("collection", at: structDecoder.codingPath)
-                }
-                guard let _nc_rkey else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("rkey", at: structDecoder.codingPath)
-                }
-                return Self(
-                    repo: _nc_repo,
-                    collection: _nc_collection,
-                    rkey: _nc_rkey,
-                    swapRecord: _nc_swapRecord,
-                    swapCommit: _nc_swapCommit
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
-            hidingTypeTag: Bool
+            hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
@@ -226,51 +166,6 @@ public struct ComAtprotoRepoDeleteRecord {
                 var _nc_swapRecord: CIDString?
                 var _nc_swapCommit: CIDString?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"repo\":", cursor: _c) {
-                            _ncSeen |= 1 << 0
-                            _nc_repo = try _d.decode(ATIdentifier.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"collection\":", cursor: _c) {
-                            _ncSeen |= 1 << 1
-                            _nc_collection = try _d.decode(NSID.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"rkey\":", cursor: _c) {
-                            _ncSeen |= 1 << 2
-                            _nc_rkey = try _d.decode(RecordKey.self)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if _d._tryMatchSpecKey("\"swapRecord\":", cursor: _c) {
-                            _ncSeen |= 1 << 3
-                            _nc_swapRecord = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(CIDString.self, name: "swapRecord", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if _d._tryMatchSpecKey("\"swapCommit\":", cursor: _c) {
-                            _ncSeen |= 1 << 4
-                            _nc_swapCommit = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(CIDString.self, name: "swapCommit", from: &_d, strict: strict)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .repo:
@@ -333,6 +228,7 @@ public struct ComAtprotoRepoDeleteRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -353,205 +249,6 @@ public struct ComAtprotoRepoDeleteRecord {
                 }
             }
         }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_repo: ATIdentifier?
-                var _nc_collection: NSID?
-                var _nc_rkey: RecordKey?
-                var _nc_swapRecord: CIDString?
-                var _nc_swapCommit: CIDString?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .repo:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_repo = try valueDecoder.decode(ATIdentifier.self)
-                    case .collection:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_collection = try valueDecoder.decode(NSID.self)
-                    case .rkey:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_rkey = try valueDecoder.decode(RecordKey.self)
-                    case .swapRecord:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_swapRecord = try _LexiconCBORHelpers.decodeOptionalNonNullable(CIDString.self, name: "swapRecord", from: &valueDecoder, strict: strict)
-                    case .swapCommit:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_swapCommit = try _LexiconCBORHelpers.decodeOptionalNonNullable(CIDString.self, name: "swapCommit", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_repo else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("repo", at: structDecoder.codingPath)
-                }
-                guard let _nc_collection else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("collection", at: structDecoder.codingPath)
-                }
-                guard let _nc_rkey else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("rkey", at: structDecoder.codingPath)
-                }
-                return Self(
-                    repo: _nc_repo,
-                    collection: _nc_collection,
-                    rkey: _nc_rkey,
-                    swapRecord: _nc_swapRecord,
-                    swapCommit: _nc_swapCommit
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
-                var _nc_repo: ATIdentifier?
-                var _nc_collection: NSID?
-                var _nc_rkey: RecordKey?
-                var _nc_swapRecord: CIDString?
-                var _nc_swapCommit: CIDString?
-                var _ncSeen: UInt32 = 0
-                while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
-                    case .repo:
-                        if (_ncSeen & (1 << 0)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 0
-                            _nc_repo = try _d.decode(ATIdentifier.self)
-                        }
-                    case .collection:
-                        if (_ncSeen & (1 << 1)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 1
-                            _nc_collection = try _d.decode(NSID.self)
-                        }
-                    case .rkey:
-                        if (_ncSeen & (1 << 2)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 2
-                            _nc_rkey = try _d.decode(RecordKey.self)
-                        }
-                    case .swapRecord:
-                        if (_ncSeen & (1 << 3)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 3
-                            _nc_swapRecord = try _LexiconCBORHelpers.decodeOptionalNonNullable(CIDString.self, name: "swapRecord", from: &_d, strict: strict)
-                        }
-                    case .swapCommit:
-                        if (_ncSeen & (1 << 4)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 4
-                            _nc_swapCommit = try _LexiconCBORHelpers.decodeOptionalNonNullable(CIDString.self, name: "swapCommit", from: &_d, strict: strict)
-                        }
-                    case ._petrelDollarType:
-                        try _d._skipUnknownValue(&_c)
-                    case ._petrelUnknown:
-                        try _d._skipUnknownValue(&_c)
-                    }
-                    _c.hasMore = try _d._advanceObjectField(&_c)
-                }
-                if _slowPath((_ncSeen & 0x7) != 0x7) {
-                    try _LexiconCBORHelpers.throwMissingRequiredField(
-                        missingBit: (0x7 & ~_ncSeen).trailingZeroBitCount,
-                        nulSeparatedNames: "repo\0collection\0rkey",
-                        at: _d.codingPath
-                    )
-                }
-                return Self(
-                    repo: _nc_repo.unsafelyUnwrapped,
-                    collection: _nc_collection.unsafelyUnwrapped,
-                    rkey: _nc_rkey.unsafelyUnwrapped,
-                    swapRecord: _nc_swapRecord,
-                    swapCommit: _nc_swapCommit
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            var _mapCount = 3
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            _mapCount &+= (swapRecord != nil ? 1 : 0)
-            _mapCount &+= (swapCommit != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 102)
-            encoder._appendPreformattedCBOR("\u{64}repo")
-            try encoder.encode(repo)
-            encoder._appendPreformattedCBOR("\u{64}rkey")
-            try encoder.encode(rkey)
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
-            }
-            encoder._appendPreformattedCBOR("\u{6a}collection")
-            try encoder.encode(collection)
-            if let value = swapCommit {
-                encoder._appendPreformattedCBOR("\u{6a}swapCommit")
-                try encoder.encode(value)
-            }
-            if let value = swapRecord {
-                encoder._appendPreformattedCBOR("\u{6a}swapRecord")
-                try encoder.encode(value)
-            }
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 5)
-            let repoValue = try repo.toCBORValue()
-            map.append(key: "repo", value: repoValue)
-            let collectionValue = try collection.toCBORValue()
-            map.append(key: "collection", value: collectionValue)
-            let rkeyValue = try rkey.toCBORValue()
-            map.append(key: "rkey", value: rkeyValue)
-            if let value = swapRecord {
-                let swapRecordValue = try value.toCBORValue()
-                map.append(key: "swapRecord", value: swapRecordValue)
-            }
-            if let value = swapCommit {
-                let swapCommitValue = try value.toCBORValue()
-                map.append(key: "swapCommit", value: swapCommitValue)
-            }
-            return map
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case repo
-            case collection
-            case rkey
-            case swapRecord
-            case swapCommit
-        }
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
@@ -563,6 +260,7 @@ public struct ComAtprotoRepoDeleteRecord {
             self.commit = commit
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -580,28 +278,25 @@ public struct ComAtprotoRepoDeleteRecord {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            do {
-                commit = try container.decodeIfPresent(ComAtprotoRepoDefs.CommitMeta.self, forKey: "commit", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("commit", error)
-                commit = nil
-            }
+            commit = try container.decodeOptionalLenient(ComAtprotoRepoDefs.CommitMeta.self, forKey: "commit", strict: strict, rejectingNull: true)
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
             if let value = commit {
-                try container.encode(value, forKey: .commit)
+                try container.encode(value, forKey: "commit")
             }
         }
 
@@ -647,59 +342,15 @@ public struct ComAtprotoRepoDeleteRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
         @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_commit: ComAtprotoRepoDefs.CommitMeta?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .commit:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_commit = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(ComAtprotoRepoDefs.CommitMeta.self, name: "commit", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                return Self(
-                    commit: _nc_commit
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
-            hidingTypeTag: Bool
+            hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_commit: ComAtprotoRepoDefs.CommitMeta?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"commit\":", ComAtprotoRepoDefs.CommitMeta.self, name: "commit", into: &_nc_commit, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .commit:
@@ -723,6 +374,7 @@ public struct ComAtprotoRepoDeleteRecord {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -735,104 +387,6 @@ public struct ComAtprotoRepoDeleteRecord {
                     try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
                 }
             }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_commit: ComAtprotoRepoDefs.CommitMeta?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .commit:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_commit = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(ComAtprotoRepoDefs.CommitMeta.self, name: "commit", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                return Self(
-                    commit: _nc_commit
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
-                var _nc_commit: ComAtprotoRepoDefs.CommitMeta?
-                var _ncSeen: UInt32 = 0
-                while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
-                    case .commit:
-                        if (_ncSeen & (1 << 0)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 0
-                            _nc_commit = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(ComAtprotoRepoDefs.CommitMeta.self, name: "commit", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                        }
-                    case ._petrelDollarType:
-                        try _d._skipUnknownValue(&_c)
-                    case ._petrelUnknown:
-                        try _d._skipUnknownValue(&_c)
-                    }
-                    _c.hasMore = try _d._advanceObjectField(&_c)
-                }
-                return Self(
-                    commit: _nc_commit
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            var _mapCount = 0
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            _mapCount &+= (commit != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 22)
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
-            }
-            if let value = commit {
-                encoder._appendPreformattedCBOR("\u{66}commit")
-                try encoder.encode(value)
-            }
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 1)
-            if let value = commit {
-                let commitValue = try value.toCBORValue()
-                map.append(key: "commit", value: commitValue)
-            }
-            return map
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case commit
         }
     }
 
@@ -924,70 +478,42 @@ public extension ATProtoClient.Com.Atproto.Repo {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ComAtprotoRepoDeleteRecord.Input: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension ComAtprotoRepoDeleteRecord.Input: _LexiconObjectNewCodable {}
 
 extension ComAtprotoRepoDeleteRecord.Input: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ComAtprotoRepoDeleteRecord.Input: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ComAtprotoRepoDeleteRecord.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension ComAtprotoRepoDeleteRecord.Output: _LexiconObjectNewCodable {}
 
 extension ComAtprotoRepoDeleteRecord.Output: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ComAtprotoRepoDeleteRecord.Output: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }

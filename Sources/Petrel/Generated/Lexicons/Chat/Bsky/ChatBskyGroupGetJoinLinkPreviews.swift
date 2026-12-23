@@ -34,6 +34,7 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
             self.joinLinkPreviews = joinLinkPreviews
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -51,6 +52,7 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict _: Bool,
@@ -59,13 +61,15 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
             joinLinkPreviews = try container.decode([OutputJoinLinkPreviewsUnion].self, forKey: "joinLinkPreviews")
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(joinLinkPreviews, forKey: .joinLinkPreviews)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
+            try container.encode(joinLinkPreviews, forKey: "joinLinkPreviews")
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -110,44 +114,10 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_joinLinkPreviews: [OutputJoinLinkPreviewsUnion]?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .joinLinkPreviews:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_joinLinkPreviews = try valueDecoder.decode([OutputJoinLinkPreviewsUnion].self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_joinLinkPreviews else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("joinLinkPreviews", at: structDecoder.codingPath)
-                }
-                return Self(
-                    joinLinkPreviews: _nc_joinLinkPreviews
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
-            hidingTypeTag: Bool
+            hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_joinLinkPreviews: [OutputJoinLinkPreviewsUnion]?
@@ -178,6 +148,7 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -188,103 +159,6 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_joinLinkPreviews: [OutputJoinLinkPreviewsUnion]?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .joinLinkPreviews:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_joinLinkPreviews = try valueDecoder.decode([OutputJoinLinkPreviewsUnion].self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_joinLinkPreviews else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("joinLinkPreviews", at: structDecoder.codingPath)
-                }
-                return Self(
-                    joinLinkPreviews: _nc_joinLinkPreviews
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
-                var _nc_joinLinkPreviews: [OutputJoinLinkPreviewsUnion]?
-                var _ncSeen: UInt32 = 0
-                while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
-                    case .joinLinkPreviews:
-                        if (_ncSeen & (1 << 0)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 0
-                            _nc_joinLinkPreviews = try _d.decode([OutputJoinLinkPreviewsUnion].self)
-                        }
-                    case ._petrelDollarType:
-                        try _d._skipUnknownValue(&_c)
-                    case ._petrelUnknown:
-                        try _d._skipUnknownValue(&_c)
-                    }
-                    _c.hasMore = try _d._advanceObjectField(&_c)
-                }
-                guard let _nc_joinLinkPreviews else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("joinLinkPreviews", at: _d.codingPath)
-                }
-                return Self(
-                    joinLinkPreviews: _nc_joinLinkPreviews
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            var _mapCount = 1
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 32)
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
-            }
-            encoder._appendPreformattedCBOR("\u{70}joinLinkPreviews")
-            try encoder.encode(joinLinkPreviews)
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 1)
-            let joinLinkPreviewsValue = try joinLinkPreviews.toCBORValue()
-            map.append(key: "joinLinkPreviews", value: joinLinkPreviewsValue)
-            return map
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case joinLinkPreviews
         }
     }
 
@@ -307,6 +181,7 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
             self = .chatBskyGroupDefsInvalidJoinLinkPreviewView(value)
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: LexiconCodingKey.self)
             let typeValue = try container.decode(String.self, forKey: "$type")
@@ -327,6 +202,7 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
             }
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             switch self {
             case let .chatBskyGroupDefsJoinLinkPreviewView(value):
@@ -388,36 +264,7 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
         @inline(never)
         @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputJoinLinkPreviewsUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "OutputJoinLinkPreviewsUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(d.decode(ATProtocolUnknown.self))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .chatBskyGroupDefsJoinLinkPreviewView:
-                        return try .chatBskyGroupDefsJoinLinkPreviewView(
-                            _LexiconUnionNewCoding.decodeMember(ChatBskyGroupDefs.JoinLinkPreviewView.self, from: &d)
-                        )
-                    case .chatBskyGroupDefsDisabledJoinLinkPreviewView:
-                        return try .chatBskyGroupDefsDisabledJoinLinkPreviewView(
-                            _LexiconUnionNewCoding.decodeMember(ChatBskyGroupDefs.DisabledJoinLinkPreviewView.self, from: &d)
-                        )
-                    case .chatBskyGroupDefsInvalidJoinLinkPreviewView:
-                        return try .chatBskyGroupDefsInvalidJoinLinkPreviewView(
-                            _LexiconUnionNewCoding.decodeMember(ChatBskyGroupDefs.InvalidJoinLinkPreviewView.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "OutputJoinLinkPreviewsUnion: unexpected unknown tag")
-                    }
-                }
-            }
+            try _LexiconUnionNewCoding.decodeFromGeneric(Self.self, from: &decoder)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -456,6 +303,7 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .chatBskyGroupDefsJoinLinkPreviewView(value):
@@ -464,92 +312,6 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
                 try _LexiconUnionNewCoding.encodeMember(value, typeTag: "chat.bsky.group.defs#disabledJoinLinkPreviewView", to: &encoder)
             case let .chatBskyGroupDefsInvalidJoinLinkPreviewView(value):
                 try _LexiconUnionNewCoding.encodeMember(value, typeTag: "chat.bsky.group.defs#invalidJoinLinkPreviewView", to: &encoder)
-            case let .unexpected(container):
-                try container.encode(to: &encoder)
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputJoinLinkPreviewsUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "OutputJoinLinkPreviewsUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(ATProtocolUnknown.decode(from: &d))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .chatBskyGroupDefsJoinLinkPreviewView:
-                        return try .chatBskyGroupDefsJoinLinkPreviewView(
-                            _LexiconUnionCBORCoding.decodeMember(ChatBskyGroupDefs.JoinLinkPreviewView.self, from: &d)
-                        )
-                    case .chatBskyGroupDefsDisabledJoinLinkPreviewView:
-                        return try .chatBskyGroupDefsDisabledJoinLinkPreviewView(
-                            _LexiconUnionCBORCoding.decodeMember(ChatBskyGroupDefs.DisabledJoinLinkPreviewView.self, from: &d)
-                        )
-                    case .chatBskyGroupDefsInvalidJoinLinkPreviewView:
-                        return try .chatBskyGroupDefsInvalidJoinLinkPreviewView(
-                            _LexiconUnionCBORCoding.decodeMember(ChatBskyGroupDefs.InvalidJoinLinkPreviewView.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "OutputJoinLinkPreviewsUnion: unexpected unknown tag")
-                    }
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> OutputJoinLinkPreviewsUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "OutputJoinLinkPreviewsUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(d.decode(ATProtocolUnknown.self))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .chatBskyGroupDefsJoinLinkPreviewView:
-                        return try .chatBskyGroupDefsJoinLinkPreviewView(
-                            _LexiconUnionCBORCoding.decodeMember(ChatBskyGroupDefs.JoinLinkPreviewView.self, from: &d)
-                        )
-                    case .chatBskyGroupDefsDisabledJoinLinkPreviewView:
-                        return try .chatBskyGroupDefsDisabledJoinLinkPreviewView(
-                            _LexiconUnionCBORCoding.decodeMember(ChatBskyGroupDefs.DisabledJoinLinkPreviewView.self, from: &d)
-                        )
-                    case .chatBskyGroupDefsInvalidJoinLinkPreviewView:
-                        return try .chatBskyGroupDefsInvalidJoinLinkPreviewView(
-                            _LexiconUnionCBORCoding.decodeMember(ChatBskyGroupDefs.InvalidJoinLinkPreviewView.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "OutputJoinLinkPreviewsUnion: unexpected unknown tag")
-                    }
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
-            switch self {
-            case let .chatBskyGroupDefsJoinLinkPreviewView(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.group.defs#joinLinkPreviewView", to: &encoder)
-            case let .chatBskyGroupDefsDisabledJoinLinkPreviewView(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.group.defs#disabledJoinLinkPreviewView", to: &encoder)
-            case let .chatBskyGroupDefsInvalidJoinLinkPreviewView(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.group.defs#invalidJoinLinkPreviewView", to: &encoder)
             case let .unexpected(container):
                 try container.encode(to: &encoder)
             }
@@ -599,30 +361,6 @@ public struct ChatBskyGroupGetJoinLinkPreviews {
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? OutputJoinLinkPreviewsUnion else { return false }
             return self == other
-        }
-
-        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
-        /// own entries in order (see OrderedCBORMap.unionVariant).
-        public func toCBORValue() throws -> Any {
-            switch self {
-            case let .chatBskyGroupDefsJoinLinkPreviewView(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "chat.bsky.group.defs#joinLinkPreviewView",
-                    payload: value.toCBORValue()
-                )
-            case let .chatBskyGroupDefsDisabledJoinLinkPreviewView(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "chat.bsky.group.defs#disabledJoinLinkPreviewView",
-                    payload: value.toCBORValue()
-                )
-            case let .chatBskyGroupDefsInvalidJoinLinkPreviewView(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "chat.bsky.group.defs#invalidJoinLinkPreviewView",
-                    payload: value.toCBORValue()
-                )
-            case let .unexpected(container):
-                return try container.toCBORValue()
-            }
         }
     }
 }
@@ -683,70 +421,42 @@ public extension ATProtoClient.Chat.Bsky.Group {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ChatBskyGroupGetJoinLinkPreviews.OutputJoinLinkPreviewsUnion: PetrelJSONCodable, PetrelCBORCodable {}
+extension ChatBskyGroupGetJoinLinkPreviews.OutputJoinLinkPreviewsUnion: PetrelJSONCodable {}
 
 extension ChatBskyGroupGetJoinLinkPreviews.OutputJoinLinkPreviewsUnion: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ChatBskyGroupGetJoinLinkPreviews.OutputJoinLinkPreviewsUnion: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ChatBskyGroupGetJoinLinkPreviews.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension ChatBskyGroupGetJoinLinkPreviews.Output: _LexiconObjectNewCodable {}
 
 extension ChatBskyGroupGetJoinLinkPreviews.Output: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ChatBskyGroupGetJoinLinkPreviews.Output: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }

@@ -1,3 +1,4 @@
+{%- set cbor_enabled = cbor_enabled if cbor_enabled is defined else true -%}
 public struct {{ enum_name }}: Codable, ATProtocolCodable, ATProtocolValue {
             public let rawValue: String
             
@@ -11,36 +12,40 @@ public struct {{ enum_name }}: Codable, ATProtocolCodable, ATProtocolValue {
                 self.rawValue = rawValue
             }
             
+            @_optimize(size)
             public init(from decoder: Decoder) throws {
                 let container = try decoder.singleValueContainer()
                 rawValue = try container.decode(String.self)
             }
             
+            @_optimize(size)
             public func encode(to encoder: Encoder) throws {
                 var container = encoder.singleValueContainer()
                 try container.encode(rawValue)
             }
 
             @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            @_optimize(size)
             {% if inlinable_new_codable %}@inlinable
             {% endif %}public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ enum_name }} {
                 {{ enum_name }}(rawValue: try decoder.decode(String.self))
             }
-            {%- if concrete_new_codable_decode %}
 
             @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-            public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> {{ enum_name }} {
+            {% if inlinable_new_codable %}@inlinable
+            {% endif %}public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> {{ enum_name }} {
                 {{ enum_name }}(rawValue: try decoder.decode(String.self))
             }
-            {%- endif %}
 
             @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
             {% if inlinable_new_codable %}@inlinable
             {% endif %}public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
                 try encoder.encodeString(rawValue)
             }
+            {%- if cbor_enabled %}
 
             @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            @_optimize(size)
             {% if inlinable_new_codable %}@inlinable
             {% endif %}public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ enum_name }} {
                 {{ enum_name }}(rawValue: try decoder.decode(String.self))
@@ -57,6 +62,7 @@ public struct {{ enum_name }}: Codable, ATProtocolCodable, ATProtocolValue {
             {% endif %}public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
                 try encoder.encodeString(rawValue)
             }
+            {%- endif %}
             
             public func isEqual(to other: any ATProtocolValue) -> Bool {
                 guard let otherValue = other as? {{ enum_name }} else { return false }
@@ -64,6 +70,7 @@ public struct {{ enum_name }}: Codable, ATProtocolCodable, ATProtocolValue {
             }
             
             // DAGCBOR encoding with field ordering
+            @_optimize(size)
             public func toCBORValue() throws -> Any {
                 // For string-based enum types, we return the raw string value directly
                 return rawValue

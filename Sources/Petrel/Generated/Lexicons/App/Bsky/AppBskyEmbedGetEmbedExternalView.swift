@@ -61,6 +61,7 @@ public struct AppBskyEmbedGetEmbedExternalView {
             self.unverifiedAssociatedRecords = unverifiedAssociatedRecords
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -78,78 +79,45 @@ public struct AppBskyEmbedGetEmbedExternalView {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            do {
-                view = try container.decodeIfPresent(AppBskyEmbedExternal.View.self, forKey: "view", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("view", error)
-                view = nil
-            }
-            do {
-                data = try container.decodeIfPresent(OutputDataUnion.self, forKey: "data", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("data", error)
-                data = nil
-            }
-            do {
-                associatedRefs = try container.decodeIfPresent([ComAtprotoRepoStrongRef].self, forKey: "associatedRefs", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("associatedRefs", error)
-                associatedRefs = nil
-            }
-            do {
-                associatedRecords = try container.decodeIfPresent([ATProtocolUnknown].self, forKey: "associatedRecords", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("associatedRecords", error)
-                associatedRecords = nil
-            }
-            do {
-                unverifiedAssociatedRefs = try container.decodeIfPresent([ComAtprotoRepoStrongRef].self, forKey: "unverifiedAssociatedRefs", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("unverifiedAssociatedRefs", error)
-                unverifiedAssociatedRefs = nil
-            }
-            do {
-                unverifiedAssociatedRecords = try container.decodeIfPresent([ATProtocolUnknown].self, forKey: "unverifiedAssociatedRecords", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("unverifiedAssociatedRecords", error)
-                unverifiedAssociatedRecords = nil
-            }
+            view = try container.decodeOptionalLenient(AppBskyEmbedExternal.View.self, forKey: "view", strict: strict, rejectingNull: true)
+            data = try container.decodeOptionalLenient(OutputDataUnion.self, forKey: "data", strict: strict, rejectingNull: true)
+            associatedRefs = try container.decodeOptionalLenient([ComAtprotoRepoStrongRef].self, forKey: "associatedRefs", strict: strict, rejectingNull: true)
+            associatedRecords = try container.decodeOptionalLenient([ATProtocolUnknown].self, forKey: "associatedRecords", strict: strict, rejectingNull: true)
+            unverifiedAssociatedRefs = try container.decodeOptionalLenient([ComAtprotoRepoStrongRef].self, forKey: "unverifiedAssociatedRefs", strict: strict, rejectingNull: true)
+            unverifiedAssociatedRecords = try container.decodeOptionalLenient([ATProtocolUnknown].self, forKey: "unverifiedAssociatedRecords", strict: strict, rejectingNull: true)
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
             if let value = view {
-                try container.encode(value, forKey: .view)
+                try container.encode(value, forKey: "view")
             }
             if let value = data {
-                try container.encode(value, forKey: .data)
+                try container.encode(value, forKey: "data")
             }
             if let value = associatedRefs {
-                try container.encode(value, forKey: .associatedRefs)
+                try container.encode(value, forKey: "associatedRefs")
             }
             if let value = associatedRecords {
-                try container.encode(value, forKey: .associatedRecords)
+                try container.encode(value, forKey: "associatedRecords")
             }
             if let value = unverifiedAssociatedRefs {
-                try container.encode(value, forKey: .unverifiedAssociatedRefs)
+                try container.encode(value, forKey: "unverifiedAssociatedRefs")
             }
             if let value = unverifiedAssociatedRecords {
-                try container.encode(value, forKey: .unverifiedAssociatedRecords)
+                try container.encode(value, forKey: "unverifiedAssociatedRecords")
             }
         }
 
@@ -226,71 +194,10 @@ public struct AppBskyEmbedGetEmbedExternalView {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
         @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_view: AppBskyEmbedExternal.View?
-                var _nc_data: OutputDataUnion?
-                var _nc_associatedRefs: [ComAtprotoRepoStrongRef]?
-                var _nc_associatedRecords: [ATProtocolUnknown]?
-                var _nc_unverifiedAssociatedRefs: [ComAtprotoRepoStrongRef]?
-                var _nc_unverifiedAssociatedRecords: [ATProtocolUnknown]?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .view:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_view = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(AppBskyEmbedExternal.View.self, name: "view", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .data:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_data = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(OutputDataUnion.self, name: "data", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .associatedRefs:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_associatedRefs = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ComAtprotoRepoStrongRef].self, name: "associatedRefs", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .associatedRecords:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_associatedRecords = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ATProtocolUnknown].self, name: "associatedRecords", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .unverifiedAssociatedRefs:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_unverifiedAssociatedRefs = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ComAtprotoRepoStrongRef].self, name: "unverifiedAssociatedRefs", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .unverifiedAssociatedRecords:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_unverifiedAssociatedRecords = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ATProtocolUnknown].self, name: "unverifiedAssociatedRecords", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                return Self(
-                    view: _nc_view,
-                    data: _nc_data,
-                    associatedRefs: _nc_associatedRefs,
-                    associatedRecords: _nc_associatedRecords,
-                    unverifiedAssociatedRefs: _nc_unverifiedAssociatedRefs,
-                    unverifiedAssociatedRecords: _nc_unverifiedAssociatedRecords
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
-            hidingTypeTag: Bool
+            hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
@@ -301,39 +208,6 @@ public struct AppBskyEmbedGetEmbedExternalView {
                 var _nc_unverifiedAssociatedRefs: [ComAtprotoRepoStrongRef]?
                 var _nc_unverifiedAssociatedRecords: [ATProtocolUnknown]?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"view\":", AppBskyEmbedExternal.View.self, name: "view", into: &_nc_view, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"data\":", OutputDataUnion.self, name: "data", into: &_nc_data, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"associatedRefs\":", [ComAtprotoRepoStrongRef].self, name: "associatedRefs", into: &_nc_associatedRefs, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 2
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"associatedRecords\":", [ATProtocolUnknown].self, name: "associatedRecords", into: &_nc_associatedRecords, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 3
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"unverifiedAssociatedRefs\":", [ComAtprotoRepoStrongRef].self, name: "unverifiedAssociatedRefs", into: &_nc_unverifiedAssociatedRefs, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 4
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _LexiconNewCodableHelpers.trySpecOptionalLenientNoExtraFast("\"unverifiedAssociatedRecords\":", [ATProtocolUnknown].self, name: "unverifiedAssociatedRecords", into: &_nc_unverifiedAssociatedRecords, from: &_d, cursor: &_c, strict: strict, rejectingNull: true) {
-                            _ncSeen |= 1 << 5
-                            if !_c.hasMore { break spec }
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .view:
@@ -397,6 +271,7 @@ public struct AppBskyEmbedGetEmbedExternalView {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -426,229 +301,6 @@ public struct AppBskyEmbedGetEmbedExternalView {
                 }
             }
         }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_view: AppBskyEmbedExternal.View?
-                var _nc_data: OutputDataUnion?
-                var _nc_associatedRefs: [ComAtprotoRepoStrongRef]?
-                var _nc_associatedRecords: [ATProtocolUnknown]?
-                var _nc_unverifiedAssociatedRefs: [ComAtprotoRepoStrongRef]?
-                var _nc_unverifiedAssociatedRecords: [ATProtocolUnknown]?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .view:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_view = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(AppBskyEmbedExternal.View.self, name: "view", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .data:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_data = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(OutputDataUnion.self, name: "data", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .associatedRefs:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_associatedRefs = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra([ComAtprotoRepoStrongRef].self, name: "associatedRefs", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .associatedRecords:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_associatedRecords = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra([ATProtocolUnknown].self, name: "associatedRecords", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .unverifiedAssociatedRefs:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_unverifiedAssociatedRefs = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra([ComAtprotoRepoStrongRef].self, name: "unverifiedAssociatedRefs", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .unverifiedAssociatedRecords:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_unverifiedAssociatedRecords = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra([ATProtocolUnknown].self, name: "unverifiedAssociatedRecords", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                return Self(
-                    view: _nc_view,
-                    data: _nc_data,
-                    associatedRefs: _nc_associatedRefs,
-                    associatedRecords: _nc_associatedRecords,
-                    unverifiedAssociatedRefs: _nc_unverifiedAssociatedRefs,
-                    unverifiedAssociatedRecords: _nc_unverifiedAssociatedRecords
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
-                var _nc_view: AppBskyEmbedExternal.View?
-                var _nc_data: OutputDataUnion?
-                var _nc_associatedRefs: [ComAtprotoRepoStrongRef]?
-                var _nc_associatedRecords: [ATProtocolUnknown]?
-                var _nc_unverifiedAssociatedRefs: [ComAtprotoRepoStrongRef]?
-                var _nc_unverifiedAssociatedRecords: [ATProtocolUnknown]?
-                var _ncSeen: UInt32 = 0
-                while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
-                    case .view:
-                        if (_ncSeen & (1 << 0)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 0
-                            _nc_view = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(AppBskyEmbedExternal.View.self, name: "view", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                        }
-                    case .data:
-                        if (_ncSeen & (1 << 1)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 1
-                            _nc_data = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(OutputDataUnion.self, name: "data", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                        }
-                    case .associatedRefs:
-                        if (_ncSeen & (1 << 2)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 2
-                            _nc_associatedRefs = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast([ComAtprotoRepoStrongRef].self, name: "associatedRefs", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                        }
-                    case .associatedRecords:
-                        if (_ncSeen & (1 << 3)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 3
-                            _nc_associatedRecords = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast([ATProtocolUnknown].self, name: "associatedRecords", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                        }
-                    case .unverifiedAssociatedRefs:
-                        if (_ncSeen & (1 << 4)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 4
-                            _nc_unverifiedAssociatedRefs = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast([ComAtprotoRepoStrongRef].self, name: "unverifiedAssociatedRefs", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                        }
-                    case .unverifiedAssociatedRecords:
-                        if (_ncSeen & (1 << 5)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 5
-                            _nc_unverifiedAssociatedRecords = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast([ATProtocolUnknown].self, name: "unverifiedAssociatedRecords", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                        }
-                    case ._petrelDollarType:
-                        try _d._skipUnknownValue(&_c)
-                    case ._petrelUnknown:
-                        try _d._skipUnknownValue(&_c)
-                    }
-                    _c.hasMore = try _d._advanceObjectField(&_c)
-                }
-                return Self(
-                    view: _nc_view,
-                    data: _nc_data,
-                    associatedRefs: _nc_associatedRefs,
-                    associatedRecords: _nc_associatedRecords,
-                    unverifiedAssociatedRefs: _nc_unverifiedAssociatedRefs,
-                    unverifiedAssociatedRecords: _nc_unverifiedAssociatedRecords
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            var _mapCount = 0
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            _mapCount &+= (view != nil ? 1 : 0)
-            _mapCount &+= (data != nil ? 1 : 0)
-            _mapCount &+= (associatedRefs != nil ? 1 : 0)
-            _mapCount &+= (associatedRecords != nil ? 1 : 0)
-            _mapCount &+= (unverifiedAssociatedRefs != nil ? 1 : 0)
-            _mapCount &+= (unverifiedAssociatedRecords != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 166)
-            if let value = data {
-                encoder._appendPreformattedCBOR("\u{64}data")
-                try encoder.encode(value)
-            }
-            if let value = view {
-                encoder._appendPreformattedCBOR("\u{64}view")
-                try encoder.encode(value)
-            }
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
-            }
-            if let value = associatedRefs {
-                encoder._appendPreformattedCBOR("\u{6e}associatedRefs")
-                try encoder.encode(value)
-            }
-            if let value = associatedRecords {
-                encoder._appendPreformattedCBOR("\u{71}associatedRecords")
-                try encoder.encode(value)
-            }
-            if let value = unverifiedAssociatedRefs {
-                encoder._appendPreformattedCBOR("\u{78}\u{18}unverifiedAssociatedRefs")
-                try encoder.encode(value)
-            }
-            if let value = unverifiedAssociatedRecords {
-                encoder._appendPreformattedCBOR("\u{78}\u{1b}unverifiedAssociatedRecords")
-                try encoder.encode(value)
-            }
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 6)
-            if let value = view {
-                let viewValue = try value.toCBORValue()
-                map.append(key: "view", value: viewValue)
-            }
-            if let value = data {
-                let dataValue = try value.toCBORValue()
-                map.append(key: "data", value: dataValue)
-            }
-            if let value = associatedRefs {
-                let associatedRefsValue = try value.toCBORValue()
-                map.append(key: "associatedRefs", value: associatedRefsValue)
-            }
-            if let value = associatedRecords {
-                let associatedRecordsValue = try value.toCBORValue()
-                map.append(key: "associatedRecords", value: associatedRecordsValue)
-            }
-            if let value = unverifiedAssociatedRefs {
-                let unverifiedAssociatedRefsValue = try value.toCBORValue()
-                map.append(key: "unverifiedAssociatedRefs", value: unverifiedAssociatedRefsValue)
-            }
-            if let value = unverifiedAssociatedRecords {
-                let unverifiedAssociatedRecordsValue = try value.toCBORValue()
-                map.append(key: "unverifiedAssociatedRecords", value: unverifiedAssociatedRecordsValue)
-            }
-            return map
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case view
-            case data
-            case associatedRefs
-            case associatedRecords
-            case unverifiedAssociatedRefs
-            case unverifiedAssociatedRecords
-        }
     }
 
     public indirect enum OutputDataUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
@@ -675,6 +327,7 @@ public struct AppBskyEmbedGetEmbedExternalView {
             self = .appBskyEmbedExternalViewLivestream(value)
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: LexiconCodingKey.self)
             let typeValue = try container.decode(String.self, forKey: "$type")
@@ -698,6 +351,7 @@ public struct AppBskyEmbedGetEmbedExternalView {
             }
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             switch self {
             case let .appBskyEmbedExternalViewArticle(value):
@@ -769,43 +423,11 @@ public struct AppBskyEmbedGetEmbedExternalView {
         @inline(never)
         @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputDataUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "OutputDataUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(d.decode(ATProtocolUnknown.self))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .appBskyEmbedExternalViewArticle:
-                        return try .appBskyEmbedExternalViewArticle(
-                            _LexiconUnionNewCoding.decodeMember(AppBskyEmbedExternal.ViewArticle.self, from: &d)
-                        )
-                    case .appBskyEmbedExternalViewArticlePublication:
-                        return try .appBskyEmbedExternalViewArticlePublication(
-                            _LexiconUnionNewCoding.decodeMember(AppBskyEmbedExternal.ViewArticlePublication.self, from: &d)
-                        )
-                    case .appBskyEmbedExternalViewGallery:
-                        return try .appBskyEmbedExternalViewGallery(
-                            _LexiconUnionNewCoding.decodeMember(AppBskyEmbedExternal.ViewGallery.self, from: &d)
-                        )
-                    case .appBskyEmbedExternalViewLivestream:
-                        return try .appBskyEmbedExternalViewLivestream(
-                            _LexiconUnionNewCoding.decodeMember(AppBskyEmbedExternal.ViewLivestream.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "OutputDataUnion: unexpected unknown tag")
-                    }
-                }
-            }
+            try _LexiconUnionNewCoding.decodeFromGeneric(Self.self, from: &decoder)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> OutputDataUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
@@ -844,6 +466,7 @@ public struct AppBskyEmbedGetEmbedExternalView {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .appBskyEmbedExternalViewArticle(value):
@@ -854,102 +477,6 @@ public struct AppBskyEmbedGetEmbedExternalView {
                 try _LexiconUnionNewCoding.encodeMember(value, typeTag: "app.bsky.embed.external#viewGallery", to: &encoder)
             case let .appBskyEmbedExternalViewLivestream(value):
                 try _LexiconUnionNewCoding.encodeMember(value, typeTag: "app.bsky.embed.external#viewLivestream", to: &encoder)
-            case let .unexpected(container):
-                try container.encode(to: &encoder)
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputDataUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "OutputDataUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(ATProtocolUnknown.decode(from: &d))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .appBskyEmbedExternalViewArticle:
-                        return try .appBskyEmbedExternalViewArticle(
-                            _LexiconUnionCBORCoding.decodeMember(AppBskyEmbedExternal.ViewArticle.self, from: &d)
-                        )
-                    case .appBskyEmbedExternalViewArticlePublication:
-                        return try .appBskyEmbedExternalViewArticlePublication(
-                            _LexiconUnionCBORCoding.decodeMember(AppBskyEmbedExternal.ViewArticlePublication.self, from: &d)
-                        )
-                    case .appBskyEmbedExternalViewGallery:
-                        return try .appBskyEmbedExternalViewGallery(
-                            _LexiconUnionCBORCoding.decodeMember(AppBskyEmbedExternal.ViewGallery.self, from: &d)
-                        )
-                    case .appBskyEmbedExternalViewLivestream:
-                        return try .appBskyEmbedExternalViewLivestream(
-                            _LexiconUnionCBORCoding.decodeMember(AppBskyEmbedExternal.ViewLivestream.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "OutputDataUnion: unexpected unknown tag")
-                    }
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> OutputDataUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "OutputDataUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(d.decode(ATProtocolUnknown.self))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .appBskyEmbedExternalViewArticle:
-                        return try .appBskyEmbedExternalViewArticle(
-                            _LexiconUnionCBORCoding.decodeMember(AppBskyEmbedExternal.ViewArticle.self, from: &d)
-                        )
-                    case .appBskyEmbedExternalViewArticlePublication:
-                        return try .appBskyEmbedExternalViewArticlePublication(
-                            _LexiconUnionCBORCoding.decodeMember(AppBskyEmbedExternal.ViewArticlePublication.self, from: &d)
-                        )
-                    case .appBskyEmbedExternalViewGallery:
-                        return try .appBskyEmbedExternalViewGallery(
-                            _LexiconUnionCBORCoding.decodeMember(AppBskyEmbedExternal.ViewGallery.self, from: &d)
-                        )
-                    case .appBskyEmbedExternalViewLivestream:
-                        return try .appBskyEmbedExternalViewLivestream(
-                            _LexiconUnionCBORCoding.decodeMember(AppBskyEmbedExternal.ViewLivestream.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "OutputDataUnion: unexpected unknown tag")
-                    }
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
-            switch self {
-            case let .appBskyEmbedExternalViewArticle(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "app.bsky.embed.external#viewArticle", to: &encoder)
-            case let .appBskyEmbedExternalViewArticlePublication(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "app.bsky.embed.external#viewArticlePublication", to: &encoder)
-            case let .appBskyEmbedExternalViewGallery(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "app.bsky.embed.external#viewGallery", to: &encoder)
-            case let .appBskyEmbedExternalViewLivestream(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "app.bsky.embed.external#viewLivestream", to: &encoder)
             case let .unexpected(container):
                 try container.encode(to: &encoder)
             }
@@ -1007,35 +534,6 @@ public struct AppBskyEmbedGetEmbedExternalView {
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? OutputDataUnion else { return false }
             return self == other
-        }
-
-        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
-        /// own entries in order (see OrderedCBORMap.unionVariant).
-        public func toCBORValue() throws -> Any {
-            switch self {
-            case let .appBskyEmbedExternalViewArticle(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "app.bsky.embed.external#viewArticle",
-                    payload: value.toCBORValue()
-                )
-            case let .appBskyEmbedExternalViewArticlePublication(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "app.bsky.embed.external#viewArticlePublication",
-                    payload: value.toCBORValue()
-                )
-            case let .appBskyEmbedExternalViewGallery(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "app.bsky.embed.external#viewGallery",
-                    payload: value.toCBORValue()
-                )
-            case let .appBskyEmbedExternalViewLivestream(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "app.bsky.embed.external#viewLivestream",
-                    payload: value.toCBORValue()
-                )
-            case let .unexpected(container):
-                return try container.toCBORValue()
-            }
         }
     }
 }
@@ -1096,70 +594,42 @@ public extension ATProtoClient.App.Bsky.Embed {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension AppBskyEmbedGetEmbedExternalView.OutputDataUnion: PetrelJSONCodable, PetrelCBORCodable {}
+extension AppBskyEmbedGetEmbedExternalView.OutputDataUnion: PetrelJSONCodable {}
 
 extension AppBskyEmbedGetEmbedExternalView.OutputDataUnion: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension AppBskyEmbedGetEmbedExternalView.OutputDataUnion: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension AppBskyEmbedGetEmbedExternalView.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension AppBskyEmbedGetEmbedExternalView.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyEmbedGetEmbedExternalView.Output: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension AppBskyEmbedGetEmbedExternalView.Output: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }

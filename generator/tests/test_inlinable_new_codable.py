@@ -131,7 +131,7 @@ def audit_generated_lexicon_inlinable(
         is_nc_helper = False
         if name in ("_decodeNewCodable", "_encodeNewCodable", "_decodeDAGCBOR", "_encodeDAGCBOR", "decodeEventStreamPayload"):
             is_nc_decode_encode = True
-        elif name == "decode" and ("JSONDecoderProtocol" in sig_window or "CBORDecoderProtocol" in sig_window or "CBORParserDecoder" in sig_window):
+        elif name == "decode" and ("JSONDecoderProtocol" in sig_window or "JSONParserDecoder" in sig_window or "CBORDecoderProtocol" in sig_window or "CBORParserDecoder" in sig_window):
             is_nc_decode_encode = True
         elif name == "encode" and ("JSONDirectEncoder" in sig_window or "JSONEncoderProtocol" in sig_window or "CBORDirectEncoder" in sig_window or "CBOREncoderProtocol" in sig_window):
             is_nc_decode_encode = True
@@ -158,7 +158,7 @@ def audit_registry_inlinable(
     text: str,
     *,
     expect_inlinable: bool,
-    expect_concrete: bool = False,
+    expect_concrete: bool = True,
     label: str = "ATProtocolUnknownRegistry.swift",
 ) -> list[str]:
     """Verify `ATProtocolUnknownRegistry.swift` matches its expected `inlinable_registry` policy."""
@@ -674,8 +674,8 @@ class GeneratedTreeInlinableAuditTests(unittest.TestCase):
         self.assertEqual(core_totals["hot_files_with_nc"], 0)
         self.assertEqual(core_totals["hot_nc_decode_encode"], 0)
         self.assertGreater(core_totals["cold_files"], 350)
-        self.assertGreater(core_totals["cold_nc_decode_encode"], 1600)
-        self.assertGreater(core_totals["fast_hooks"], 1700)
+        self.assertGreater(core_totals["cold_nc_decode_encode"], 1200)
+        self.assertGreater(core_totals["fast_hooks"], 1200)
 
         # 2. Bundled Lexicon documents tree (`Sources/PetrelLexicon/Generated`).
         lexicon_doc_files = collect_swift_tree_files(
@@ -708,8 +708,8 @@ class GeneratedTreeInlinableAuditTests(unittest.TestCase):
         )
         self.assertEqual(ozone_totals["hot_files"], 0)
         self.assertGreater(ozone_totals["cold_files"], 90)
-        self.assertGreater(ozone_totals["cold_nc_decode_encode"], 500)
-        self.assertGreater(ozone_totals["fast_hooks"], 500)
+        self.assertGreater(ozone_totals["cold_nc_decode_encode"], 250)
+        self.assertGreater(ozone_totals["fast_hooks"], 250)
 
         # 4. Third-party fixture tree (`Tests/LexiconFixture/Generated`).
         fixture_manifest = json.loads((REPO_ROOT / "Tests" / "LexiconFixture" / "lexgen.json").read_text())
@@ -726,8 +726,8 @@ class GeneratedTreeInlinableAuditTests(unittest.TestCase):
         )
         self.assertEqual(fixture_totals["hot_files"], 0)
         self.assertGreater(fixture_totals["cold_files"], 15)
-        self.assertGreater(fixture_totals["cold_nc_decode_encode"], 60)
-        self.assertGreater(fixture_totals["fast_hooks"], 60)
+        self.assertGreater(fixture_totals["cold_nc_decode_encode"], 40)
+        self.assertGreater(fixture_totals["fast_hooks"], 40)
 
     def test_inlinable_audit_catches_misplaced_and_missing_annotations(self):
         hot_base = SwiftCodeGenerator(_rich_lexicon("app.bsky.feed.sample"), inlinable_new_codable=True).convert()

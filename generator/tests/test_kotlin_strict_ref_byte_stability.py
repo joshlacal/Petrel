@@ -185,16 +185,16 @@ class KotlinStrictRefByteStabilityTests(unittest.TestCase):
         # `_PetrelFastDAGCBORCodable`, and `decodeEventStreamPayload`).
         expected = {
             "blue.catbird.test.ordinaryObject": (
-                "e2d430a4f69c36b4aaa5c6250992e951e3b7cb8af35e1eb5b0baef302fc13c0c"
+                "cc5c41875f29a064ded4cd3bc5383883b3fa11e6e5979f6bf099e8525c9fbe56"
             ),
             "blue.catbird.test.ordinaryProcedure": (
-                "13d7103c3d11c11b6e32c65b15bd48e4f2fb5f0a47b6d04f2abda3d2cab5dd5d"
+                "f525b77f1a5cfbb07666bbe88967e70119b7a92e773ba2a199d5589b9dbcd289"
             ),
             "blue.catbird.test.ordinaryRecord": (
-                "70c5976a7c1667264aaf91577216a556d318220e8abf85c74548aea974d97b35"
+                "88a7631ee4856d91740e1109e80c539e0c2fceb26119629d550cddc77b1c7ac5"
             ),
             "blue.catbird.test.ordinarySubscription": (
-                "11da7be4a8b33e45b7f749723d9ebf4eac4cc69a09014b6efd2da37d1c3cb41f"
+                "8b87a49bc560ff831131580f9bf6b1c88e2e62249e89f2c66e92187a84c4d949"
             ),
         }
         for lexicon in ordinary_lexicons():
