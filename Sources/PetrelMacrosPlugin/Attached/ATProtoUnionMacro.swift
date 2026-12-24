@@ -378,61 +378,12 @@ public struct ATProtoUnionMacro: MemberMacro, ExtensionMacro {
             ? ""
             : ": " + unconditionalProtocols.joined(separator: ", ")
 
-        let fastCodableExt: DeclSyntax = """
-        extension \(type.trimmed)\(raw: inheritanceClause) {
-            @_optimize(size)
-            \(raw: access)static func _petrelFastDecodeJSON(from data: _PetrelMacroData) throws -> Self? {
-                if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                    return try PetrelJSON._fastDecodeHook(Self.self, from: data)
-                }
-                return nil
-            }
-
-            @_optimize(size)
-            \(raw: access)func _petrelFastEncodeJSON() throws -> _PetrelMacroData? {
-                if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                    return try PetrelJSON._fastEncodeHook(self)
-                }
-                return nil
-            }
-
-            @_optimize(size)
-            \(raw: access)static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-                if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                    return try PetrelDAGCBOR._fastDecodeHook(Self.self, from: bytes)
-                }
-                return nil
-            }
-
-            @_optimize(size)
-            \(raw: access)func _petrelFastEncodeDAGCBOR() throws -> _PetrelMacroData? {
-                if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                    return try PetrelDAGCBOR._fastEncodeHook(self)
-                }
-                return nil
-            }
-        }
-        """
-        if let ext = fastCodableExt.as(ExtensionDeclSyntax.self) {
+        if let ext = buildFastCodableExtension(of: type, inheritanceClause: inheritanceClause, access: access) {
             extensions.append(ext)
         }
 
-        if !existing.contains("PetrelJSONCodable") {
-            let ncExt: DeclSyntax = """
-            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-            extension \(type.trimmed): PetrelJSONCodable {}
-            """
-            if let ext = ncExt.as(ExtensionDeclSyntax.self) {
-                extensions.append(ext)
-            }
-        }
-
-        if !existing.contains("PetrelCBORCodable") {
-            let cborExt: DeclSyntax = """
-            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-            extension \(type.trimmed): PetrelCBORCodable {}
-            """
-            if let ext = cborExt.as(ExtensionDeclSyntax.self) {
+        for protocolName in ["PetrelJSONCodable", "PetrelCBORCodable"] where !existing.contains(protocolName) {
+            if let ext = buildAvailabilityGatedConformance(of: type, to: protocolName) {
                 extensions.append(ext)
             }
         }

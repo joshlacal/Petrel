@@ -20,6 +20,8 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
         public let banner: URI?
         public let url: URI?
         public let category: String?
+        /// Hex color (#rrggbb) to show behind the app's avatar.
+        public let overlayColor: String?
         let _profile: IndirectBox<AppBskyActorDefs.ProfileViewDetailed>?
         /// The app's optional Bluesky account profile. Omitted when no profile is configured or the profile is unavailable.
         public var profile: AppBskyActorDefs.ProfileViewDetailed? {
@@ -39,6 +41,7 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
             banner: URI? = nil,
             url: URI? = nil,
             category: String? = nil,
+            overlayColor: String? = nil,
             profile: AppBskyActorDefs.ProfileViewDetailed? = nil,
             extraFields: [String: ATProtoData] = [:]
         ) {
@@ -49,6 +52,7 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
             self.banner = banner
             self.url = url
             self.category = category
+            self.overlayColor = overlayColor
             _profile = profile.map { IndirectBox($0) }
             self.extraFields = extraFields
             wireTypeTag = nil
@@ -62,6 +66,7 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
             banner: URI?,
             url: URI?,
             category: String?,
+            overlayColor: String?,
             profile: IndirectBox<AppBskyActorDefs.ProfileViewDetailed>?,
             extraFields: [String: ATProtoData],
             _wireTypeTag: String?
@@ -73,6 +78,7 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
             self.banner = banner
             self.url = url
             self.category = category
+            self.overlayColor = overlayColor
             _profile = profile
             self.extraFields = extraFields
             wireTypeTag = _wireTypeTag
@@ -110,6 +116,7 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
             banner = try container.decodeOptionalLenient(URI.self, forKey: "banner", strict: strict, rejectingNull: true, malformedFields: &malformedFields)
             url = try container.decodeOptionalLenient(URI.self, forKey: "url", strict: strict, rejectingNull: true, malformedFields: &malformedFields)
             category = try container.decodeOptionalLenient(String.self, forKey: "category", strict: strict, rejectingNull: true, malformedFields: &malformedFields)
+            overlayColor = try container.decodeOptionalLenient(String.self, forKey: "overlayColor", strict: strict, rejectingNull: true, malformedFields: &malformedFields)
             _profile = try (container.decodeOptionalLenient(AppBskyActorDefs.ProfileViewDetailed.self, forKey: "profile", strict: strict, rejectingNull: true, malformedFields: &malformedFields)).map { IndirectBox($0) }
             extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
@@ -144,6 +151,9 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
             if let value = category {
                 try container.encode(value, forKey: "category")
             }
+            if let value = overlayColor {
+                try container.encode(value, forKey: "overlayColor")
+            }
             if let value = _profile?.value {
                 try container.encode(value, forKey: "profile")
             }
@@ -164,6 +174,7 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
             case banner
             case url
             case category
+            case overlayColor
             case profile
             case _petrelDollarType
             case _petrelUnknown
@@ -178,6 +189,7 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
                 case .banner: "banner"
                 case .url: "url"
                 case .category: "category"
+                case .overlayColor: "overlayColor"
                 case .profile: "profile"
                 case ._petrelDollarType: "$type"
                 // Decode-only classification: decode reads raw keys, and generated encoders never
@@ -210,6 +222,8 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
                         if _NewCodableMacroSupport.loadU64(_base) == 0x7972_6F67_6574_6163 { return Self.category }
                     case 11:
                         if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x7470_6972_6373_6564) | (_NewCodableMacroSupport.loadU64(_base, offset: 3) ^ 0x6E6F_6974_7069_7263)) == 0 { return Self.description }
+                    case 12:
+                        if ((_NewCodableMacroSupport.loadU64(_base) ^ 0x4379_616C_7265_766F) | (_NewCodableMacroSupport.loadU64(_base, offset: 4) ^ 0x726F_6C6F_4379_616C)) == 0 { return Self.overlayColor }
                     default: break
                     }
                     return _petrelUnknown
@@ -232,6 +246,8 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "category", count: 8) { return Self.category }
                     case 11:
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "description", count: 11) { return Self.description }
+                    case 12:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "overlayColor", count: 12) { return Self.overlayColor }
                     default: break
                     }
                     return _petrelUnknown
@@ -254,6 +270,7 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
                 var _nc_banner: URI?
                 var _nc_url: URI?
                 var _nc_category: String?
+                var _nc_overlayColor: String?
                 var _nc_profile: IndirectBox<AppBskyActorDefs.ProfileViewDetailed>?
                 var _ncExtraFields: [String: ATProtoData] = [:]
                 var _ncWireTypeTag: String?
@@ -309,16 +326,23 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
                             _ncSeen |= 1 << 6
                             _nc_category = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(String.self, name: "category", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
-                    case .profile:
+                    case .overlayColor:
                         if (_ncSeen & (1 << 7)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 7
+                            _nc_overlayColor = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(String.self, name: "overlayColor", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                        }
+                    case .profile:
+                        if (_ncSeen & (1 << 8)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 8
                             _nc_profile = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(AppBskyActorDefs.ProfileViewDetailed.self, name: "profile", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields).map(IndirectBox.init)
                         }
                     case ._petrelDollarType:
-                        if !hidingTypeTag && (_ncSeen & (1 << 8)) == 0 {
-                            _ncSeen |= 1 << 8
+                        if !hidingTypeTag && (_ncSeen & (1 << 9)) == 0 {
+                            _ncSeen |= 1 << 9
                             _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
                         } else {
                             try _d._skipUnknownValue(&_c)
@@ -336,6 +360,7 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
                     banner: _nc_banner,
                     url: _nc_url,
                     category: _nc_category,
+                    overlayColor: _nc_overlayColor,
                     profile: _nc_profile,
                     extraFields: _ncExtraFields,
                     _wireTypeTag: _ncWireTypeTag
@@ -350,7 +375,7 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(218)
+                d._reserveCompactCapacity(246)
                 if let value = self.id {
                     try d.encode(field: _NewCodableFields.id, value: value)
                 }
@@ -371,6 +396,9 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
                 }
                 if let value = self.category {
                     try d.encode(field: _NewCodableFields.category, value: value)
+                }
+                if let value = self.overlayColor {
+                    try d.encode(field: _NewCodableFields.overlayColor, value: value)
                 }
                 if let value = self._profile?.value {
                     try d.encode(field: _NewCodableFields.profile, value: value)
@@ -423,6 +451,11 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
             } else {
                 hasher.combine(nil as Int?)
             }
+            if let value = overlayColor {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
             if let value = _profile?.value {
                 hasher.combine(value)
             } else {
@@ -458,13 +491,16 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
             if lhs.category != rhs.category {
                 return false
             }
+            if lhs.overlayColor != rhs.overlayColor {
+                return false
+            }
             if lhs._profile?.value != rhs._profile?.value {
                 return false
             }
             return lhs.extraFields == rhs.extraFields
         }
 
-        private static let knownFieldKeys: Swift.Set<String> = ["$type", "id", "title", "description", "logo", "banner", "url", "category", "profile"]
+        private static let knownFieldKeys: Swift.Set<String> = ["$type", "id", "title", "description", "logo", "banner", "url", "category", "overlayColor", "profile"]
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
@@ -478,6 +514,7 @@ public struct AppBskyUnspeccedGetAtmosphereApps {
             case "banner": return banner != nil
             case "url": return url != nil
             case "category": return category != nil
+            case "overlayColor": return overlayColor != nil
             case "profile": return _profile?.value != nil
             default: return false
             }

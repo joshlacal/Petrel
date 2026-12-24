@@ -25,7 +25,8 @@ object AppBskyUnspeccedGetSuggestedStarterPacksSkeletonDefs {
     @Serializable
     data class AppBskyUnspeccedGetSuggestedStarterPacksSkeletonOutput(
         @SerialName("starterPacks")
-        val starterPacks: List<ATProtocolURI>    )
+        val starterPacks: List<ATProtocolURI>,// Snowflake for this recommendation, use when submitting recommendation events.        @SerialName("recIdStr")
+        val recIdStr: String? = null    )
 
 /**
  * Get a skeleton of suggested starterpacks. Intended to be called and hydrated by app.bsky.unspecced.getSuggestedStarterpacks

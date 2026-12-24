@@ -26,11 +26,15 @@ public struct AppBskyUnspeccedGetSuggestedFeeds {
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
         public let feeds: [AppBskyFeedDefs.GeneratorView]
+        /// Snowflake for this recommendation, use when submitting recommendation events.
+        public let recIdStr: String?
 
         public init(
-            feeds: [AppBskyFeedDefs.GeneratorView]
+            feeds: [AppBskyFeedDefs.GeneratorView],
+            recIdStr: String? = nil
         ) {
             self.feeds = feeds
+            self.recIdStr = recIdStr
         }
 
         @_optimize(size)
@@ -54,10 +58,11 @@ public struct AppBskyUnspeccedGetSuggestedFeeds {
         @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
-            strict _: Bool,
+            strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
             feeds = try container.decode([AppBskyFeedDefs.GeneratorView].self, forKey: "feeds")
+            recIdStr = try container.decodeOptionalLenient(String.self, forKey: "recIdStr", strict: strict, rejectingNull: true)
         }
 
         @_optimize(size)
@@ -69,11 +74,15 @@ public struct AppBskyUnspeccedGetSuggestedFeeds {
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
             var container = encoder.container(keyedBy: LexiconCodingKey.self)
             try container.encode(feeds, forKey: "feeds")
+            if let value = recIdStr {
+                try container.encode(value, forKey: "recIdStr")
+            }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField, Equatable {
             case feeds
+            case recIdStr
             case _petrelDollarType
             case _petrelUnknown
 
@@ -81,6 +90,7 @@ public struct AppBskyUnspeccedGetSuggestedFeeds {
             var staticString: StaticString {
                 switch self {
                 case .feeds: "feeds"
+                case .recIdStr: "recIdStr"
                 case ._petrelDollarType: "$type"
                 // Decode-only classification: decode reads raw keys, and generated encoders never
                 // encode `._petrelUnknown` (generator test `test_no_reachable_fatal_errors`).
@@ -98,6 +108,8 @@ public struct AppBskyUnspeccedGetSuggestedFeeds {
                         case 0x6570_7974_7079_7424: return Self._petrelDollarType
                         default: break
                         }
+                    case 8:
+                        if _NewCodableMacroSupport.loadU64(_base) == 0x7274_5364_4963_6572 { return Self.recIdStr }
                     default: break
                     }
                     return _petrelUnknown
@@ -106,6 +118,8 @@ public struct AppBskyUnspeccedGetSuggestedFeeds {
                     case 5:
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "feeds", count: 5) { return Self.feeds }
                         if _NewCodableMacroSupport.rawBytesEqual(_base, "$type", count: 5) { return Self._petrelDollarType }
+                    case 8:
+                        if _NewCodableMacroSupport.rawBytesEqual(_base, "recIdStr", count: 8) { return Self.recIdStr }
                     default: break
                     }
                     return _petrelUnknown
@@ -119,8 +133,10 @@ public struct AppBskyUnspeccedGetSuggestedFeeds {
             from decoder: inout JSONParserDecoder,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
+            let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_feeds: [AppBskyFeedDefs.GeneratorView]?
+                var _nc_recIdStr: String?
                 var _ncSeen: UInt32 = 0
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
@@ -130,6 +146,13 @@ public struct AppBskyUnspeccedGetSuggestedFeeds {
                         } else {
                             _ncSeen |= 1 << 0
                             _nc_feeds = try _d.decode([AppBskyFeedDefs.GeneratorView].self)
+                        }
+                    case .recIdStr:
+                        if (_ncSeen & (1 << 1)) != 0 {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeen |= 1 << 1
+                            _nc_recIdStr = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(String.self, name: "recIdStr", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
                         }
                     case ._petrelDollarType:
                         try _d._skipUnknownValue(&_c)
@@ -142,7 +165,8 @@ public struct AppBskyUnspeccedGetSuggestedFeeds {
                     try _LexiconNewCodableHelpers.throwMissingRequiredField("feeds", at: _d.codingPath)
                 }
                 return Self(
-                    feeds: _nc_feeds
+                    feeds: _nc_feeds,
+                    recIdStr: _nc_recIdStr
                 )
             }
         }
@@ -155,6 +179,9 @@ public struct AppBskyUnspeccedGetSuggestedFeeds {
         ) throws(CodingError.Encoding) {
             try encoder.encodeDictionary { d throws(CodingError.Encoding) in
                 try d.encode(field: _NewCodableFields.feeds, value: self.feeds)
+                if let value = self.recIdStr {
+                    try d._encodePreformatted(",\"recIdStr\":", value: value)
+                }
                 if let typeTag {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }

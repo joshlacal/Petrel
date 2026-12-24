@@ -25,7 +25,8 @@ object AppBskyUnspeccedGetSuggestedFeedsSkeletonDefs {
     @Serializable
     data class AppBskyUnspeccedGetSuggestedFeedsSkeletonOutput(
         @SerialName("feeds")
-        val feeds: List<ATProtocolURI>    )
+        val feeds: List<ATProtocolURI>,// Snowflake for this recommendation, use when submitting recommendation events.        @SerialName("recIdStr")
+        val recIdStr: String? = null    )
 
 /**
  * Get a skeleton of suggested feeds. Intended to be called and hydrated by app.bsky.unspecced.getSuggestedFeeds

@@ -7,7 +7,7 @@
     "interop": "node run.mjs"
   },
   "dependencies": {
-    "@atproto/jwk-jose": "0.2.5",
-    "@atproto/oauth-client-node": "0.5.25"
+    "@atproto/jwk-jose": "0.3.0",
+    "@atproto/oauth-client-node": "0.6.1"
   }
 }

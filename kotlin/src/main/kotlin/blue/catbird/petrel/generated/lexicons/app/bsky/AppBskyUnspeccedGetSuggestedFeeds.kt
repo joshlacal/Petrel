@@ -24,7 +24,8 @@ object AppBskyUnspeccedGetSuggestedFeedsDefs {
     @Serializable
     data class AppBskyUnspeccedGetSuggestedFeedsOutput(
         @SerialName("feeds")
-        val feeds: List<AppBskyFeedDefsGeneratorView>    )
+        val feeds: List<AppBskyFeedDefsGeneratorView>,// Snowflake for this recommendation, use when submitting recommendation events.        @SerialName("recIdStr")
+        val recIdStr: String? = null    )
 
 /**
  * Get a list of suggested feeds

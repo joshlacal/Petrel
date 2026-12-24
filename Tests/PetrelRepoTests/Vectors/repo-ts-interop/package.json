@@ -4,7 +4,7 @@
   "description": "Reference TypeScript packages that verify Petrel-written repositories",
   "dependencies": {
     "@atproto/crypto": "0.5.9",
-    "@atproto/lex-data": "0.1.12",
-    "@atproto/repo": "0.12.1"
+    "@atproto/lex-data": "0.1.13",
+    "@atproto/repo": "0.13.0"
   }
 }

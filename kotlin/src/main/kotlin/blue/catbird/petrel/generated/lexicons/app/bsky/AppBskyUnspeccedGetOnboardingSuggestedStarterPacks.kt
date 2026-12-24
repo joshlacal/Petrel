@@ -24,7 +24,8 @@ object AppBskyUnspeccedGetOnboardingSuggestedStarterPacksDefs {
     @Serializable
     data class AppBskyUnspeccedGetOnboardingSuggestedStarterPacksOutput(
         @SerialName("starterPacks")
-        val starterPacks: List<AppBskyGraphDefsStarterPackView>    )
+        val starterPacks: List<AppBskyGraphDefsStarterPackView>,// Snowflake for this recommendation, use when submitting recommendation events.        @SerialName("recIdStr")
+        val recIdStr: String? = null    )
 
 /**
  * Get a list of suggested starterpacks for onboarding
