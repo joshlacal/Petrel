@@ -108,17 +108,13 @@ HOT_JSON_SPEC_SEED_DEFS = (
     "app.bsky.richtext.facet",
     "com.atproto.repo.strongRef",
     "com.atproto.label.defs#label",
-    # Notifications & DMs / MLS hot message list views
+    # Notifications & DMs hot message list views
     "app.bsky.notification.listNotifications",
     "app.bsky.notification.listNotifications#notification",
     "chat.bsky.convo.getMessages",
     "chat.bsky.convo.listConvos",
     "chat.bsky.convo.defs#messageView",
     "chat.bsky.convo.defs#convoView",
-    "blue.catbird.mlsChat.getMessages",
-    "blue.catbird.mlsChat.getConvos",
-    "blue.catbird.mlsChat.defs#messageView",
-    "blue.catbird.mlsChat.defs#convoView",
 )
 
 # Standalone single-lexicon fallback prefixes used ONLY when `SwiftCodeGenerator(lexicon)`
