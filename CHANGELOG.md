@@ -8,6 +8,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 ### Changed
 
 - Local Kotlin builds now default to `3.4.0`. Maven Central publication is separate.
+- The Swift generator no longer names application lexicons in its built-in hot JSON
+  decoding seeds. Overlay manifests can add their own with `swift.hot_json_spec_seed_defs`.
+  Petrel's generated output is unchanged.
 
 ## [3.4.0] - 2026-12-16
 

@@ -15,6 +15,7 @@ from swift_code_generator import (
     compute_cbor_reachable_defs,
     compute_dag_cbor_hot_defs,
     compute_hot_json_spec_defs,
+    HOT_JSON_SPEC_SEED_DEFS,
     convert_json_to_swift,
 )
 from kotlin_code_generator import KotlinCodeGenerator
@@ -572,8 +573,14 @@ async def generate_swift_from_lexicons_recursive(
     lexicon_documents=None,
     inlinable_new_codable='tiered',
     concrete_new_codable_decode=True,
+    hot_json_spec_seed_defs=(),
 ):
     """
+    hot_json_spec_seed_defs: extra def IDs (`nsid` or `nsid#frag`) from the manifest
+    (`swift.hot_json_spec_seed_defs`) that seed hot JSON speculative decoding on top of
+    the built-in AT Protocol seeds. Overlay packages use it for their own hot views, so
+    the generic generator names no application lexicons.
+
     lexicon_documents: `{"output": <dir>, "type": <Swift enum name>, "access": "internal"|"public"}`
     from the manifest (`swift.lexicon_documents`). Writes one Swift file holding
     every emitted Lexicon document as JSON, so a runtime validator can check data
@@ -634,7 +641,10 @@ async def generate_swift_from_lexicons_recursive(
             cbor_reachable_defs,
             seed_ids=HOT_CORE_UNKNOWN_TYPES,
         )
-    hot_json_spec_defs = compute_hot_json_spec_defs(all_lexicon_dicts)
+    hot_json_spec_defs = compute_hot_json_spec_defs(
+        all_lexicon_dicts,
+        seed_ids=tuple(HOT_JSON_SPEC_SEED_DEFS) + tuple(hot_json_spec_seed_defs or ()),
+    )
     union_variant_defs = collect_union_variant_defs(all_lexicon_dicts)
 
     # Debug output
@@ -1610,6 +1620,7 @@ async def run_manifest(
             lexicon_documents=swift_cfg.get('lexicon_documents'),
             inlinable_new_codable=swift_inlinable,
             concrete_new_codable_decode=swift_concrete_decode,
+            hot_json_spec_seed_defs=swift_cfg.get('hot_json_spec_seed_defs', ()),
         ))
     kotlin_cfg = manifest.get('kotlin')
     if kotlin_cfg and language in ('kotlin', 'both', 'all'):
